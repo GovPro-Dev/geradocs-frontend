@@ -924,6 +924,82 @@ describe("modelo de estrutura", () => {
     })
   })
 
+  it("os avisos de norma alterada viram os da tela, e manter vai à rota do aviso (ADR-100)", async () => {
+    let pedido: { metodo: string; url: string } | undefined
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>
+        HttpResponse.json({
+          ...comMinuta,
+          sections: [
+            {
+              ...comMinuta.sections[0],
+              regulationNotices: [
+                {
+                  id: "a1",
+                  source: "GENERAL_REGULATION",
+                  regulationLabel: "Lei nº 14.133/2021",
+                  provision: "art. 75, II",
+                  change: "ALTERED",
+                  before: "II - antes;",
+                  after: "II - depois;",
+                  amendedBy: "Lei nº 15.299, de 2026",
+                  validFrom: "2027-01-09",
+                },
+                {
+                  id: "a2",
+                  source: "ORGANIZATION_REGULATION",
+                  regulationLabel: "Decreto nº 9.378, de 01/02/2023",
+                  replacedBy: "Decreto nº 10.210, de 01/02/2023",
+                },
+                { id: "a3", source: "GENERAL_REGULATION", regulationLabel: "Lei nº 14.133/2021", change: "ANNOTATION" },
+              ],
+            },
+            { ...comMinuta.sections[1], regulationNotices: [] },
+          ],
+        }),
+      ),
+      http.put(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/regulation-notices/:aviso/kept`,
+        ({ request }) => {
+          pedido = { metodo: request.method, url: new URL(request.url).pathname }
+          return HttpResponse.json(comMinuta)
+        },
+      ),
+    )
+    const { abrirDocumento, manterDianteDoAviso } = await carregarClienteLimpo()
+
+    const documento = await abrirDocumento(PROCESSO, "Edital")
+
+    expect(documento.secoes[0]?.avisosDeNorma).toEqual([
+      {
+        id: "a1",
+        origem: "lei",
+        norma: "Lei nº 14.133/2021",
+        dispositivo: "art. 75, II",
+        mudanca: "ALTERED",
+        antes: "II - antes;",
+        depois: "II - depois;",
+        alteradaPor: "Lei nº 15.299, de 2026",
+        vigenteDesde: "2027-01-09",
+      },
+      {
+        id: "a2",
+        origem: "orgao",
+        norma: "Decreto nº 9.378, de 01/02/2023",
+        substituidaPor: "Decreto nº 10.210, de 01/02/2023",
+      },
+      // Mudança que a tela não conhece fica sem tipo, e não quebra.
+      { id: "a3", origem: "lei", norma: "Lei nº 14.133/2021" },
+    ])
+    expect(documento.secoes[1]?.avisosDeNorma).toBeUndefined()
+
+    expect((await manterDianteDoAviso(PROCESSO, "Edital", "PC 01", "a1")).tipo).toBe("Edital")
+    expect(pedido).toEqual({
+      metodo: "PUT",
+      url: expect.stringMatching(/\/documents\/EDITAL\/sections\/PC%2001\/regulation-notices\/a1\/kept$/),
+    })
+  })
+
   it("as justificativas vão às rotas delas, e em branco retiram", async () => {
     const pedidos: { url: string; corpo: unknown }[] = []
     servidor.use(

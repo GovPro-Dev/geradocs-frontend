@@ -136,6 +136,10 @@ describe("cliente das normas do órgão", () => {
       notes: null,
     })
     expect((recebido!.get("file") as File).name).toBe("decreto.pdf")
+
+    // A que substitui leva a substituída; o servidor a revoga e avisa quem a cita (ADR-100).
+    await cadastrarNorma({ dados, arquivo: new File(["%PDF"], "decreto.pdf"), substitui: ID })
+    expect(JSON.parse(await (recebido!.get("dados") as Blob).text())).toMatchObject({ replaces: ID })
   })
 
   it("corrige devolvendo a versão lida, e manda vazio como ausente", async () => {

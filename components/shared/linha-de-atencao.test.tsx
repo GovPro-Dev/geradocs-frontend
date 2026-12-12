@@ -57,5 +57,16 @@ describe("linha de atenção", () => {
     renderizar(<LinhaDeAtencao>Só a frase.</LinhaDeAtencao>)
     expect(screen.getByText("Só a frase.")).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    // Sem a frase longa, a frase só ocupa o que sobra ao lado dos botões.
+    expect(screen.getByText("Só a frase.").parentElement).not.toHaveClass("basis-64")
+  })
+
+  it("a frase longa pede largura própria, e os botões descem quando não cabem ao lado", () => {
+    renderizar(
+      <LinhaDeAtencao fraseLonga acoes={<Button size="sm">Agir</Button>}>
+        Uma frase longa de aviso.
+      </LinhaDeAtencao>,
+    )
+    expect(screen.getByText("Uma frase longa de aviso.").parentElement).toHaveClass("basis-64", "flex-1")
   })
 })

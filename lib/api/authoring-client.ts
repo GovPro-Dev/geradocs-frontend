@@ -8,6 +8,7 @@ import { painelDaSecao, painelDoAssunto } from "@/lib/documentos";
 import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import type {
+  AvisoDeNorma,
   ModeloDeEstrutura,
   SecaoDocumento,
   StatusDocumento,
@@ -56,6 +57,8 @@ interface SecaoApi {
   modelDeviationJustification?: string | null;
   /** A seção de que esta é subtópico (ADR-061); nula nas seções. */
   parentSectionCode?: string | null;
+  /** As normas citadas que mudaram (ADR-100). */
+  regulationNotices?: components["schemas"]["RegulationNoticeView"][];
 }
 
 interface ModeloApi {
@@ -225,6 +228,23 @@ function status(secao: SecaoApi): StatusDocumento {
   return secao.resolved ? "Completo" : "Não iniciado";
 }
 
+const MUDANCAS = new Set(["ALTERED", "INCLUDED", "REVOKED"])
+
+function mapearAviso(aviso: components["schemas"]["RegulationNoticeView"]): AvisoDeNorma {
+  return {
+    id: aviso.id,
+    origem: aviso.source === "ORGANIZATION_REGULATION" ? "orgao" : "lei",
+    norma: aviso.regulationLabel,
+    ...(aviso.provision ? { dispositivo: aviso.provision } : {}),
+    ...(aviso.change && MUDANCAS.has(aviso.change) ? { mudanca: aviso.change as AvisoDeNorma["mudanca"] } : {}),
+    ...(aviso.before ? { antes: aviso.before } : {}),
+    ...(aviso.after ? { depois: aviso.after } : {}),
+    ...(aviso.amendedBy ? { alteradaPor: aviso.amendedBy } : {}),
+    ...(aviso.validFrom ? { vigenteDesde: aviso.validFrom } : {}),
+    ...(aviso.replacedBy ? { substituidaPor: aviso.replacedBy } : {}),
+  };
+}
+
 /**
  * @param tipo necessário para achar o painel do editor: ele é declarado no
  *             catálogo da tela, não no contrato, e a junção é pelo código
@@ -261,6 +281,7 @@ function mapearSecao(secao: SecaoApi, tipo: TipoDocumento, doContexto: Set<strin
       ? { desvioDaMinuta: { clausulas: secao.modelDeviation.clauses, faltam: secao.modelDeviation.missing } }
       : {}),
     ...(secao.modelDeviationJustification ? { justificativaDoDesvio: secao.modelDeviationJustification } : {}),
+    ...(secao.regulationNotices?.length ? { avisosDeNorma: secao.regulationNotices.map(mapearAviso) } : {}),
   };
 }
 
@@ -436,6 +457,25 @@ export async function justificarDesvio(
     await requisicaoProtegida<DocumentoApi>(
       `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/model-deviation`,
       { method: "PUT", body: JSON.stringify({ text: texto }) },
+    ),
+    tipo,
+  );
+}
+
+/**
+ * Mantém a seção como está diante do aviso de norma alterada: a decisão vai à
+ * trilha e o aviso sai (ADR-100 do back-end).
+ */
+export async function manterDianteDoAviso(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  avisoId: string,
+): Promise<DocumentoEmElaboracao> {
+  return mapear(
+    await requisicaoProtegida<DocumentoApi>(
+      `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/regulation-notices/${encodeURIComponent(avisoId)}/kept`,
+      { method: "PUT" },
     ),
     tipo,
   );
