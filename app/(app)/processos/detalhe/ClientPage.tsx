@@ -40,6 +40,7 @@ import { EncerramentoComPendencias } from "@/components/processos/encerramento-c
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
+import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
 import {
   CATALOGO,
@@ -317,6 +318,8 @@ export default function HubProcesso() {
     const concluidas = secoesLista.filter((s) => s.status === "Completo").length
     const total = secoesLista.length
     const progresso = finalizado ? 100 : total > 0 ? Math.round((concluidas / total) * 100) : 0
+    // As normas citadas que mudaram (ADR-100 do back-end): o servidor só os manda no documento em elaboração.
+    const avisosDeNorma = contarAvisos(secoesLista)
     // Enquanto as seções não chegam, o cartão não afirma "0%" nem "Elaborar":
     // no Render frio isso durava até 15 s, em documento já completo.
     const carregandoSecoes = !finalizado && secoesPorTipo[tipo].isPending
@@ -415,6 +418,11 @@ export default function HubProcesso() {
           {dependePendente && (
             <Tag tone="warning">
               Fundamenta-se em {bloqueios.map((d) => CATALOGO[d].titulo).join(" e ")}
+            </Tag>
+          )}
+          {avisosDeNorma > 0 && (
+            <Tag tone="warning">
+              {avisosDeNorma === 1 ? "1 aviso de norma alterada" : `${avisosDeNorma} avisos de norma alterada`}
             </Tag>
           )}
           {finalizado ? (

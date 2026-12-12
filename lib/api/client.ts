@@ -60,6 +60,7 @@ import {
   trocarModeloDoDocumento,
   justificarDesvio as justificarDesvioDoDocumento,
   justificarModelo as justificarModeloDoDocumento,
+  manterDianteDoAviso as manterDianteDoAvisoDoDocumento,
   type PreviaDaTroca,
   versoesComTexto,
 } from "@/lib/api/authoring-client"
@@ -337,6 +338,16 @@ export async function justificarDesvio(
   texto: string,
 ): Promise<DocumentoEmElaboracao> {
   return justificarDesvioDoDocumento(processoId, tipo, secaoId, texto)
+}
+
+/** Mantém a seção como está diante do aviso de norma alterada (ADR-100 do back-end). */
+export async function manterDianteDoAviso(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  avisoId: string,
+): Promise<DocumentoEmElaboracao> {
+  return manterDianteDoAvisoDoDocumento(processoId, tipo, secaoId, avisoId)
 }
 
 export interface AtualizarSecaoInput {

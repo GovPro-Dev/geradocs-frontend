@@ -334,6 +334,33 @@ export interface SecaoDocumento {
   desvioDaMinuta?: { clausulas: number; faltam: string[] }
   /** Por que a seção se afasta da minuta, quando escrito. */
   justificativaDoDesvio?: string
+  /**
+   * As normas citadas na seção que mudaram depois de escritas (ADR-100 do
+   * back-end). Só no documento em elaboração; nada trava.
+   */
+  avisosDeNorma?: AvisoDeNorma[]
+}
+
+/**
+ * O aviso de que uma norma citada na seção mudou (ADR-100 do back-end): um
+ * dispositivo da lei com redação nova, ou a norma do órgão revogada.
+ */
+export interface AvisoDeNorma {
+  id: string
+  origem: "lei" | "orgao"
+  /** "Lei nº 14.133/2021" ou "Decreto nº 9.378, de 01/02/2023". */
+  norma: string
+  /** "art. 75, II"; só no aviso da lei. */
+  dispositivo?: string
+  mudanca?: "ALTERED" | "INCLUDED" | "REVOKED"
+  antes?: string
+  depois?: string
+  /** "Lei nº 15.299, de 2026". */
+  alteradaPor?: string
+  /** "AAAA-MM-DD". */
+  vigenteDesde?: string
+  /** A norma do órgão que substituiu a revogada. */
+  substituidaPor?: string
 }
 
 /** Uma minuta-padrão que o documento pode seguir (ADR-052 do back-end). */
@@ -376,6 +403,8 @@ export type EventoProcesso =
   | "dfd_anexado"
   // ADR-061: o servidor confirma o que a plataforma sugere, e fica registrado.
   | "contextos_confirmados"
+  // ADR-100 do back-end: diante do aviso de norma alterada, o servidor manteve a seção como está.
+  | "aviso_de_norma_mantido"
 
 /**
  * Um evento da trilha, como o servidor o registrou.

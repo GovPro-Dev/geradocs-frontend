@@ -3,8 +3,10 @@
 import { useState } from "react"
 
 import { Button, Dropdown, FileUpload, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
-import { ESPECIES_DE_NORMA, type DadosDaNorma, type EspecieNorma } from "@/lib/api/regulation-client"
-import { FORMATOS_DA_NORMA, eALeiGeral, errosDaNorma } from "@/lib/normas/norma"
+import { ESPECIES_DE_NORMA, type DadosDaNorma, type EspecieNorma, type Norma } from "@/lib/api/regulation-client"
+import { FORMATOS_DA_NORMA, citacaoDaNorma, eALeiGeral, errosDaNorma } from "@/lib/normas/norma"
+
+const NENHUMA = ""
 
 /**
  * Cadastro e correção da norma.
@@ -17,15 +19,19 @@ export function FormularioDeNorma({
   modo,
   inicial,
   pendente,
+  substituiveis = [],
   onEnviar,
   onCancelar,
 }: {
   modo: "cadastro" | "correcao"
   inicial: DadosDaNorma
   pendente: boolean
-  onEnviar: (dados: DadosDaNorma, arquivo: File | null) => void
+  /** As normas vigentes que a nova pode substituir, só no cadastro (ADR-100 do back-end). */
+  substituiveis?: Norma[]
+  onEnviar: (dados: DadosDaNorma, arquivo: File | null, substitui?: string) => void
   onCancelar: () => void
 }) {
+  const [substitui, setSubstitui] = useState(NENHUMA)
   const [dados, setDados] = useState<DadosDaNorma>(inicial)
   const [nomeDoArquivo, setNomeDoArquivo] = useState<string | null>(null)
   const [arquivo, setArquivo] = useState<File | null>(null)
@@ -40,7 +46,7 @@ export function FormularioDeNorma({
 
   const enviar = () => {
     setTentou(true)
-    if (!temErro) onEnviar(dados, arquivo)
+    if (!temErro) onEnviar(dados, arquivo, substitui === NENHUMA ? undefined : substitui)
   }
 
   return (
@@ -100,6 +106,25 @@ export function FormularioDeNorma({
         />
         {tentou && erros.observacao && <ValidationMsg type="error" msg={erros.observacao} />}
       </FormField>
+
+      {modo === "cadastro" && substituiveis.length > 0 && (
+        <FormField label="Substitui a norma">
+          <Dropdown
+            value={substitui}
+            onChange={setSubstitui}
+            ariaLabel="Norma que esta substitui"
+            options={[
+              { value: NENHUMA, label: "Nenhuma" },
+              ...substituiveis.map((norma) => ({ value: norma.id, label: citacaoDaNorma(norma) })),
+            ]}
+          />
+          {substitui !== NENHUMA && (
+            <p className="m-0 mt-1 text-xs text-text-3">
+              Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso.
+            </p>
+          )}
+        </FormField>
+      )}
 
       {modo === "cadastro" && (
         <FormField label="Arquivo da norma" required>

@@ -426,6 +426,15 @@ describe("seções do documento", () => {
     expect(elaboracao.justificarDesvio).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "Alteração.")
   })
 
+  it("manter diante do aviso de norma passa direto ao servidor (ADR-100)", async () => {
+    const api = await fachadaLimpa()
+    vi.mocked(elaboracao.manterDianteDoAviso).mockResolvedValue(documento as never)
+
+    await api.manterDianteDoAviso(PROCESSO, "ETP", "1", "a1")
+
+    expect(elaboracao.manterDianteDoAviso).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "a1")
+  })
+
   it("revisar pede a revisão do texto e não grava a sugestão", async () => {
     const api = await fachadaLimpa()
     vi.mocked(elaboracao.gerarTextoDaSecao).mockResolvedValue("Texto revisado.")
