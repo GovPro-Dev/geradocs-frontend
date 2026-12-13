@@ -6,7 +6,7 @@ import { useState } from "react"
 import { Button, FilterTabs, SearchInput, StatusBadge, Tag } from "@/components/ui"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
 import { rotuloDaModalidade } from "@/lib/dominio"
-import { IconDownload, IconFilter } from "@/components/ui/icons"
+import { IconDownload, IconFilter, IconFolder } from "@/components/ui/icons"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
@@ -68,7 +68,15 @@ export default function Processos() {
           }}
         />
 
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
+          {/* O processo aberto antes, no órgão, entra pelo mesmo assistente (ADR-103 do back-end). */}
+          <Button
+            variant="secondary"
+            icon={<IconFolder size={14} />}
+            onClick={() => router.push("/processos/incorporar")}
+          >
+            Incorporar Processo
+          </Button>
           <Button
             variant="secondary"
             icon={<IconFilter size={14} />}
@@ -127,7 +135,11 @@ export default function Processos() {
                       </button>
                       {/* O número do processo administrativo, que é como o
                           servidor se refere a ele fora da plataforma. */}
-                      <div className="mt-0.75 font-mono text-xs text-text-muted">{p.numero}</div>
+                      <div className="mt-0.75 flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-xs text-text-muted">{p.numero}</span>
+                        {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
+                        {p.incorporacao && <Tag tone="neutral">Incorporado</Tag>}
+                      </div>
                     </td>
                     <td className="max-w-40 px-4 py-3.5 text-sm text-text-3">{p.secretaria}</td>
                     <td className="px-4 py-3.5">

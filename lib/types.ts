@@ -161,6 +161,17 @@ export interface Processo {
    * documento no lugar do PROC.
    */
   numeroNoOrgao?: string
+  /**
+   * Presente só no processo incorporado: aberto antes, no órgão, e trazido
+   * para a plataforma (ADR-103 do back-end). Ausente é o processo nativo,
+   * aberto aqui. A origem é fixada na abertura e não muda.
+   */
+  incorporacao?: {
+    /** A data em que o processo foi aberto no órgão (`AAAA-MM-DD`). */
+    abertoNoOrgaoEm: string
+    /** Quando o processo foi incorporado à plataforma. */
+    incorporadoEm: string
+  }
   /** Entidade dona do processo (escopo multi-tenant). */
   entidadeId: string
   /** Descrição/nomenclatura do processo — identifica-o no painel, listas e documentos. */
@@ -223,6 +234,11 @@ export interface NovoProcessoInput {
   objeto: string
   /** O número do processo no órgão (ADR-096 do back-end), quando já existe. */
   numeroNoOrgao?: string
+  /**
+   * Presente só ao incorporar um processo aberto antes, no órgão (ADR-103 do
+   * back-end): exige o número no órgão e a data de abertura lá.
+   */
+  incorporacao?: { abertoNoOrgaoEm: string }
   objetoDemanda?: string
   modalidade: Modalidade
   /** O inciso do Art. 75, quando a modalidade é a dispensa. */
@@ -405,6 +421,8 @@ export type EventoProcesso =
   | "contextos_confirmados"
   // ADR-100 do back-end: diante do aviso de norma alterada, o servidor manteve a seção como está.
   | "aviso_de_norma_mantido"
+  // ADR-103 do back-end: o processo aberto antes, no órgão, foi trazido para a plataforma.
+  | "incorporacao"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
