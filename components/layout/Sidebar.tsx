@@ -10,6 +10,7 @@ import govproLogo from "@/public/govpro-logo-white.svg";
 
 import {
   IconBuilding,
+  IconCheckCircle,
   IconClipboard,
   IconClipboardList,
   IconDashboard,
@@ -41,6 +42,7 @@ const ICONES: Record<IconeNav, ReactNode> = {
   pca: <IconClipboardList size={18} />,
   usuarios: <IconUser size={18} />,
   entidades: <IconBuilding size={18} />,
+  prontidao: <IconCheckCircle size={18} />,
   servidores: <IconUser size={18} />,
 };
 

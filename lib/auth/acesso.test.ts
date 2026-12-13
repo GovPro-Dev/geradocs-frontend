@@ -22,6 +22,9 @@ const matriz: Array<{ rota: string; permitidos: PerfilAcesso[] }> = [
   { rota: "/configuracoes/pca", permitidos: ["coordenador"] },
   { rota: "/configuracoes/usuarios", permitidos: ["coordenador"] },
   { rota: "/configuracoes/orgao", permitidos: ["coordenador"] },
+  // O painel de prontidão é do órgão inteiro (ADR-101); o resto de Configurações, não.
+  { rota: "/configuracoes/prontidao", permitidos: ["servidor", "coordenador"] },
+  { rota: "/configuracoes/prontidao/", permitidos: ["servidor", "coordenador"] },
   { rota: "/processos", permitidos: ["servidor", "coordenador"] },
   { rota: "/processos/novo", permitidos: ["servidor", "coordenador"] },
   { rota: "/documentos", permitidos: ["servidor", "coordenador"] },
@@ -76,8 +79,10 @@ describe("navegação por perfil", () => {
     expect(navPrincipal("servidor")).toEqual(navPrincipal("coordenador"))
   })
 
-  it("só o coordenador tem a seção de configurações", () => {
-    expect(navSistema("servidor")).toHaveLength(0)
+  it("o servidor tem só a prontidão do órgão em configurações; o administrador geral, nada", () => {
+    expect(navSistema("servidor")).toEqual([
+      { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" },
+    ])
     expect(navSistema("admin_geral")).toHaveLength(0)
   })
 
@@ -93,6 +98,7 @@ describe("navegação por perfil", () => {
       "/configuracoes/pca",
       "/configuracoes/usuarios",
       "/configuracoes/orgao",
+      "/configuracoes/prontidao",
     ])
   })
 

@@ -138,6 +138,34 @@ test("os dados do órgão não têm violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("a prontidão do órgão não tem violação grave, com itens em cada situação", async ({ page }) => {
+  await comSessao(page, sessaoServidor)
+  await page.route("**/api/v1/organization-readiness", (r) =>
+    r.fulfill({
+      json: {
+        regulatingDecree: { status: "ATTENTION", reason: "WITHOUT_TEXT", decree: { id: "d1", citation: "Decreto nº 10.210" } },
+        regulationsWithoutText: { status: "ATTENTION", regulations: [{ id: "d1", citation: "Decreto nº 10.210" }] },
+        generalRegulations: {
+          status: "READY",
+          regulations: [{ code: "LEI-14133-2021", citation: "Lei nº 14.133/2021", version: 3, compiledOn: "2026-12-07" }],
+        },
+        dispensationLimits: { status: "READY", currentYear: 2026, fiscalYear: 2026, legalSource: "Decreto nº 12.807/2025" },
+        letterhead: { status: "MISSING", configured: false, hasLogo: false },
+        departments: { status: "READY", total: 2, incomplete: [] },
+        pca: { status: "MISSING", year: 2026 },
+        staff: { status: "READY", activeCoordinators: 1, pendingCoordinators: 0, otherStaff: 2, occupiedSeats: 3, maxUsers: 10 },
+        sizing: { status: "READY" },
+        organizationModels: { status: "INFO", count: 1 },
+        jurisprudence: { status: "INFO", count: 0 },
+      },
+    }),
+  )
+  await page.goto(rota("/configuracoes/prontidao"))
+  await expect(page.getByText(/itens prontos/)).toBeVisible()
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("as normas do órgão, com as normas gerais, não têm violação grave", async ({ page }) => {
   await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
   await comNormasGerais(page)

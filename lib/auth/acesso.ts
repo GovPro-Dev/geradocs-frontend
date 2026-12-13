@@ -18,6 +18,9 @@ export const ROTA_PAINEL = "/painel"
 const ACESSO_ROTA: Array<{ prefixo: string; perfis: PerfilAcesso[] }> = [
   { prefixo: "/admin", perfis: ["admin_geral"] },
   { prefixo: "/configuracoes", perfis: ["coordenador"] },
+  // O painel de prontidão é do órgão inteiro (ADR-101): o servidor vê o que
+  // falta, e quem resolve é o coordenador.
+  { prefixo: "/configuracoes/prontidao", perfis: ["servidor", "coordenador"] },
   { prefixo: "/processos", perfis: ["servidor", "coordenador"] },
   { prefixo: "/documentos", perfis: ["servidor", "coordenador"] },
   // Normas e modelos são especificação técnica do órgão: quem mantém é o
@@ -48,6 +51,7 @@ export type IconeNav =
   | "usuarios"
   | "entidades"
   | "servidores"
+  | "prontidao"
 
 export interface ItemNav {
   href: string
@@ -92,7 +96,13 @@ export function navSistema(perfil: PerfilAcesso): ItemNav[] {
       { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
       { href: "/configuracoes/usuarios", label: "Usuários", icone: "usuarios" },
       { href: "/configuracoes/orgao", label: "Dados do Órgão", icone: "entidades" },
+      // O painel de prontidão (ADR-101) confere o que as telas acima guardam.
+      { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" },
     ]
+  }
+  // O servidor não mantém cadastro nenhum, mas vê o que falta ao órgão (ADR-101).
+  if (perfil === "servidor") {
+    return [{ href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" }]
   }
   return []
 }
