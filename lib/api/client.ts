@@ -228,8 +228,10 @@ export interface AtualizarProcessoInput {
   formaDaDispensa?: FormaDaDispensa
   /** A natureza do objeto (ADR-053); `null` retira a declaração. */
   naturezaDoObjeto?: NaturezaDoObjeto | null
-  /** O número do processo no órgão (ADR-096); em branco retira. */
+  /** O número do processo no órgão (ADR-096); em branco retira, menos no incorporado. */
   numeroNoOrgao?: string
+  /** A abertura no órgão (`AAAA-MM-DD`), só no processo incorporado (ADR-103). */
+  abertoNoOrgaoEm?: string
 }
 
 /**
@@ -270,6 +272,7 @@ export async function atualizarProcesso(input: AtualizarProcessoInput): Promise<
     formaDaDispensa: input.formaDaDispensa,
     naturezaDoObjeto: input.naturezaDoObjeto,
     numeroNoOrgao: input.numeroNoOrgao,
+    abertoNoOrgaoEm: input.abertoNoOrgaoEm,
     secretariaId: input.secretariaId,
     responsavelId: input.responsavelId,
     motivo,
