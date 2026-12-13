@@ -77,7 +77,7 @@ import {
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
-import { declararDimensionamento, obterDimensionamento } from "@/lib/api/implantation-client"
+import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
   corrigirNorma,
@@ -1494,6 +1494,14 @@ export function useDimensionamento() {
       onSuccess: (salvo) => queryClient.setQueryData(CHAVE_DIMENSIONAMENTO, salvo),
     }),
   }
+}
+
+/**
+ * O painel de prontidão do órgão (ADR-101). Lido de novo a cada vez que a tela
+ * abre: o que ele confere muda nas outras telas (normas, timbre, secretarias).
+ */
+export function useProntidao() {
+  return useQuery({ queryKey: ["implantacao", "prontidao"], queryFn: obterProntidao, staleTime: 0, refetchOnMount: "always" })
 }
 
 /* ── Onboarding da GovPri (§130) ────────────────────────────────────────────── */

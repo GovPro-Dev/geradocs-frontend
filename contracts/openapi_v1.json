@@ -2371,6 +2371,45 @@
         "required" : [ "objectSource", "title" ],
         "type" : "object"
       },
+      "OrganizationReadinessResponse" : {
+        "properties" : {
+          "departments" : {
+            "$ref" : "#/components/schemas/ReadinessDepartments"
+          },
+          "dispensationLimits" : {
+            "$ref" : "#/components/schemas/ReadinessDispensationLimits"
+          },
+          "generalRegulations" : {
+            "$ref" : "#/components/schemas/ReadinessGeneralRegulations"
+          },
+          "jurisprudence" : {
+            "$ref" : "#/components/schemas/ReadinessCount"
+          },
+          "letterhead" : {
+            "$ref" : "#/components/schemas/ReadinessLetterhead"
+          },
+          "organizationModels" : {
+            "$ref" : "#/components/schemas/ReadinessCount"
+          },
+          "pca" : {
+            "$ref" : "#/components/schemas/ReadinessPca"
+          },
+          "regulatingDecree" : {
+            "$ref" : "#/components/schemas/ReadinessRegulatingDecree"
+          },
+          "regulationsWithoutText" : {
+            "$ref" : "#/components/schemas/ReadinessRegulationsWithoutText"
+          },
+          "sizing" : {
+            "$ref" : "#/components/schemas/ReadinessItem"
+          },
+          "staff" : {
+            "$ref" : "#/components/schemas/ReadinessStaff"
+          }
+        },
+        "required" : [ "departments", "dispensationLimits", "generalRegulations", "jurisprudence", "letterhead", "organizationModels", "pca", "regulatingDecree", "regulationsWithoutText", "sizing", "staff" ],
+        "type" : "object"
+      },
       "OrganizationResponse" : {
         "properties" : {
           "activeUsers" : {
@@ -3094,6 +3133,240 @@
           }
         },
         "required" : [ "bodySizePt", "font", "footerText", "headerText", "headingSizePt", "lineHeight", "marginBottomMm", "marginLeftMm", "marginRightMm", "marginTopMm" ],
+        "type" : "object"
+      },
+      "ReadinessActRef" : {
+        "properties" : {
+          "citation" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "citation", "id" ],
+        "type" : "object"
+      },
+      "ReadinessCount" : {
+        "description" : "ReadinessItem opcional: só informa quantos o órgão tem.",
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "status" ],
+        "type" : "object"
+      },
+      "ReadinessDepartments" : {
+        "description" : "Secretarias ativas e as de ficha incompleta (ADR-044).",
+        "properties" : {
+          "incomplete" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadinessIncompleteDepartment"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "incomplete", "status", "total" ],
+        "type" : "object"
+      },
+      "ReadinessDispensationLimits" : {
+        "description" : "Os valores do art. 75, I e II, que a conferência de dispensa usa no exercício corrente.",
+        "properties" : {
+          "currentYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "fiscalYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "legalSource" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "currentYear", "status" ],
+        "type" : "object"
+      },
+      "ReadinessGeneralAct" : {
+        "properties" : {
+          "citation" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "compiledOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "citation", "code", "compiledOn", "version" ],
+        "type" : "object"
+      },
+      "ReadinessGeneralRegulations" : {
+        "description" : "A Lei 14.133 e o decreto de valores, que vêm com a plataforma.",
+        "properties" : {
+          "regulations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadinessGeneralAct"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "regulations", "status" ],
+        "type" : "object"
+      },
+      "ReadinessIncompleteDepartment" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "missing" : {
+            "items" : {
+              "enum" : [ "ADDRESS", "INSTITUTIONAL_EMAIL", "MANAGEMENT_UNIT", "SECRETARY_APPOINTMENT", "SECRETARY_NAME" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "missing", "name" ],
+        "type" : "object"
+      },
+      "ReadinessItem" : {
+        "properties" : {
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
+      "ReadinessLetterhead" : {
+        "properties" : {
+          "configured" : {
+            "type" : "boolean"
+          },
+          "hasLogo" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "configured", "hasLogo", "status" ],
+        "type" : "object"
+      },
+      "ReadinessPca" : {
+        "properties" : {
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "status", "year" ],
+        "type" : "object"
+      },
+      "ReadinessRegulatingDecree" : {
+        "description" : "O decreto do órgão que regulamenta a Lei 14.133: Decreto cujo título, observação ou começo do texto diz que regulamenta a lei. Vigente e com texto, pronto.",
+        "properties" : {
+          "decree" : {
+            "$ref" : "#/components/schemas/ReadinessActRef"
+          },
+          "reason" : {
+            "enum" : [ "FOUND", "NOT_FOUND", "REVOKED", "WITHOUT_TEXT" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "status" ],
+        "type" : "object"
+      },
+      "ReadinessRegulationsWithoutText" : {
+        "description" : "Normas vigentes digitalizadas, que a IA não lê.",
+        "properties" : {
+          "regulations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadinessActRef"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "regulations", "status" ],
+        "type" : "object"
+      },
+      "ReadinessStaff" : {
+        "description" : "Quem usa a plataforma: coordenadores, demais servidores e vagas do limite de usuários.",
+        "properties" : {
+          "activeCoordinators" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "maxUsers" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "occupiedSeats" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "otherStaff" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pendingCoordinators" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ATTENTION", "INFO", "MISSING", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "activeCoordinators", "maxUsers", "occupiedSeats", "otherStaff", "pendingCoordinators", "status" ],
         "type" : "object"
       },
       "RegulationFileResponse" : {
@@ -4704,6 +4977,24 @@
           }
         },
         "tags" : [ "profile-controller" ]
+      }
+    },
+    "/api/v1/organization-readiness" : {
+      "get" : {
+        "operationId" : "getOrganizationReadiness",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationReadinessResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "organization-readiness-controller" ]
       }
     },
     "/api/v1/organization-sizing" : {
