@@ -1745,53 +1745,6 @@
         "required" : [ "demand", "foreseen" ],
         "type" : "object"
       },
-      "GeneralRegulationResponse" : {
-        "properties" : {
-          "characters" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "citation" : {
-            "type" : "string"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "compiledOn" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "kind" : {
-            "type" : "string"
-          },
-          "kindLabel" : {
-            "type" : "string"
-          },
-          "number" : {
-            "type" : "string"
-          },
-          "publishedOn" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "validFrom" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "version" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "characters", "citation", "code", "compiledOn", "kind", "kindLabel", "number", "publishedOn", "sourceUrl", "title", "version" ],
-        "type" : "object"
-      },
       "GenerateDocumentRequest" : {
         "properties" : {
           "formats" : {
@@ -4471,53 +4424,6 @@
           }
         },
         "tags" : [ "document-template-admin-controller" ]
-      }
-    },
-    "/api/v1/general-regulations" : {
-      "get" : {
-        "operationId" : "listGeneralRegulations",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/GeneralRegulationResponse"
-                  },
-                  "type" : "array"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "general-regulation-controller" ]
-      }
-    },
-    "/api/v1/general-regulations/{code}/text" : {
-      "get" : {
-        "operationId" : "generalRegulationText",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "code",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "text/plain;charset=UTF-8" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "general-regulation-controller" ]
       }
     },
     "/api/v1/generated-documents" : {

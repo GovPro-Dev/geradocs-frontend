@@ -6,7 +6,7 @@
  * 10 MB só para ouvir que a ementa está vazia.
  */
 
-import type { DadosDaNorma, EspecieNorma, Norma } from "@/lib/api/regulation-client"
+import type { DadosDaNorma, Norma } from "@/lib/api/regulation-client"
 
 /** Os formatos que o servidor aceita, para o seletor de arquivo. */
 export const FORMATOS_DA_NORMA = ".pdf,.docx,.txt"
@@ -82,14 +82,4 @@ export function errosDaNorma(
   if (arquivo === null) erros.arquivo = "Anexe o arquivo da norma (PDF, DOCX ou TXT)."
   else if (arquivo && arquivo.size > TAMANHO_MAXIMO_DA_NORMA) erros.arquivo = "O arquivo precisa ter no máximo 10 MB."
   return erros
-}
-
-/**
- * A lei que o órgão estaria cadastrando de novo. Só o número importa:
- * "14.133", "14133" e "14.133/2021" são a mesma lei.
- */
-export function eALeiGeral(especie: EspecieNorma, numero: string): boolean {
-  if (especie !== "LAW") return false
-  const digitos = numero.replace(/[^0-9/]/g, "").split("/")[0]
-  return digitos === "14133"
 }

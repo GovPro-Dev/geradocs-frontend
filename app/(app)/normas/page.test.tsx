@@ -135,35 +135,6 @@ describe("normas do órgão", () => {
     expect(screen.getByPlaceholderText("Ex.: Acórdão 1.234/2024-TCU-Plenário")).toBeInTheDocument()
   })
 
-  it("cadastrar a Lei 14.133 avisa que ela já vem com a plataforma, sem impedir", async () => {
-    comPerfil("COORDENADOR")
-    comNormas([])
-    renderizar(<NormasDoOrgao />)
-
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
-    await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "14.133/2021")
-    expect(screen.queryByText(/já vem com a plataforma/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
-    await userEvent.click(screen.getByRole("option", { name: "Lei" }))
-
-    expect(
-      screen.getByText("A Lei nº 14.133/2021 já vem com a plataforma, em Normas gerais: não precisa cadastrá-la."),
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)).toBeEnabled()
-  })
-
-  it("abaixo do acervo do órgão, as normas gerais da plataforma, só para leitura", async () => {
-    comPerfil("COORDENADOR")
-    comNormas([decreto])
-    renderizar(<NormasDoOrgao />)
-
-    expect(await screen.findByRole("heading", { name: "Normas gerais" })).toBeInTheDocument()
-    expect(await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeInTheDocument()
-    // A contagem do acervo é só das normas do órgão.
-    expect(screen.getByText(/1 norma · 1 vigente/)).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: "Revogar" })).toHaveLength(1)
-  })
-
   it("o acórdão aparece no acervo citado pelo número", async () => {
     comPerfil("SERVIDOR")
     comNormas([

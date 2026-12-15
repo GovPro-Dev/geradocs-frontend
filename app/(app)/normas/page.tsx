@@ -8,7 +8,6 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estado
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
 import { FormularioDeNorma } from "@/components/normas/formulario-de-norma"
-import { NormasGerais } from "@/components/normas/normas-gerais"
 import { useNormas, usePerfil } from "@/lib/api/hooks"
 import { DADOS_VAZIOS } from "@/lib/normas/norma"
 
@@ -106,7 +105,6 @@ export default function NormasDoOrgao() {
         </>
       )}
 
-      <NormasGerais />
     </div>
   )
 }

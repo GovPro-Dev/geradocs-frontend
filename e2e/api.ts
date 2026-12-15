@@ -286,38 +286,3 @@ export const CITACAO_PCA = [
   "- Cimento CP-II 50 kg.",
   "Quanto a eles, registra-se: [justificar a contratação não prevista no Plano de Contratações Anual].",
 ].join("\n\n")
-
-const normasGerais = [
-  {
-    code: "LEI-14133-2021",
-    kind: "LAW",
-    kindLabel: "Lei",
-    number: "14.133",
-    publishedOn: "2021-04-01",
-    title: "Lei de Licitações e Contratos Administrativos.",
-    citation: "Lei nº 14.133, de 1º de abril de 2021",
-    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm",
-    compiledOn: "2026-12-12",
-    version: 1,
-    characters: 267673,
-  },
-  {
-    code: "DECRETO-12807-2025",
-    kind: "DECREE",
-    kindLabel: "Decreto",
-    number: "12.807",
-    publishedOn: "2025-12-29",
-    title: "Atualiza os valores estabelecidos na Lei nº 14.133, de 1º de abril de 2021.",
-    citation: "Decreto nº 12.807, de 29 de dezembro de 2025",
-    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm",
-    compiledOn: "2026-12-12",
-    version: 1,
-    characters: 1865,
-  },
-]
-
-/** O acervo do órgão vazio e as normas gerais da plataforma (ADR-098). */
-export async function comNormasGerais(page: Page) {
-  await page.route("**/api/v1/regulations", (r) => r.fulfill({ json: [] }))
-  await page.route("**/api/v1/general-regulations", (r) => r.fulfill({ json: normasGerais }))
-}
