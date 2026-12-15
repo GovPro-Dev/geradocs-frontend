@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useId, useRef, useState } from "react"
 
-import { Button } from "@/components/ui"
+import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
@@ -10,6 +10,7 @@ import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
+import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
 import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
 
@@ -393,14 +394,20 @@ function contagem(n: number, singular: string, plural: string) {
 function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: React.ReactNode }) {
   const [aberta, setAberta] = useState(false)
   const detalhesId = useId()
+  const avisos = separarAvisosDoRascunho(fontes.warnings)
   const partes = [
     contagem(fontes.evidence.length, "dado de origem", "dados de origem"),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
-    ...(fontes.warnings.length > 0 ? [contagem(fontes.warnings.length, "fonte não integrada", "fontes não integradas")] : []),
+    ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
   ]
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
+      {avisos.federais.map((aviso) => (
+        <InfoBanner key={aviso} tone="warning">
+          {aviso}
+        </InfoBanner>
+      ))}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <IconInfo size={13} />
@@ -423,9 +430,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
       {aberta && (
         <div id={detalhesId} className="flex flex-col gap-2 text-text-3">
           <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
-          {fontes.warnings.length > 0 && (
-            <ListaDaBase titulo="Fontes não integradas" itens={fontes.warnings} />
-          )}
+          {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
           {fontes.evidence.length > 0 && (
             <ListaDaBase

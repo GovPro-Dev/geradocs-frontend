@@ -279,6 +279,31 @@ describe("caminhos da seção", () => {
       expect(screen.queryByText("Lacunas no DFD")).not.toBeInTheDocument()
     })
 
+    it("o aviso de referência federal aparece aberto, e não como fonte não integrada (teste de tela, 10/12/2026)", async () => {
+      comIa(true)
+      const federal =
+        "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal."
+      renderizar(
+        <OrientacaoDaIaContexto.Provider
+          value={{
+            texto: "",
+            onTexto: vi.fn(),
+            avisos: [],
+            rascunhoDaIa: {
+              fontes: { ...fontes, missingFacts: [], warnings: [federal], evidence: [fontes.evidence[0]!] },
+              onDescartar: vi.fn(),
+              pedeConfirmacao: false,
+            },
+          }}
+        >
+          <CaminhosDaSecao gerando={false} onGerarComIa={vi.fn()} />
+        </OrientacaoDaIaContexto.Provider>,
+      )
+
+      expect(await screen.findByText(federal)).toBeInTheDocument()
+      expect(screen.queryByText(/fonte não integrada/)).not.toBeInTheDocument()
+    })
+
     it("enquanto a IA gera de novo, a base do rascunho anterior sai de cena", async () => {
       comIa(true)
       comRascunho({ gerando: true })
