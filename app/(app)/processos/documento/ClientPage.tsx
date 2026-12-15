@@ -23,6 +23,7 @@ import {
   usePropostaPendente,
   useRejeitarPropostaDeIa,
   useSecoes,
+  useVersoesExternas,
 } from "@/lib/api/hooks"
 import { CATALOGO, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
@@ -48,6 +49,7 @@ import {
   PainelDoPrecoDeReferencia,
 } from "@/components/documentos/paineis-da-cotacao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
+import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
 import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import {
@@ -125,6 +127,9 @@ export default function EditorDocumento() {
   const rejeitarProposta = useRejeitarPropostaDeIa(processoId, tipo)
   const limparPropostaPendente = useLimparPropostaPendente(processoId, tipo)
   const gerarDocumento = useGerarDocumento()
+  // O documento feito fora, quando há: a versão 0 vigente (ADR-105 do back-end).
+  const versoesExternas = useVersoesExternas(processoId)
+  const versaoZero = (versoesExternas.data ?? []).find((v) => v.tipo === tipo && v.vigente)
 
   const documentoGerado = (documentos.data ?? []).find(
     (d) => d.processoId === processoId && d.tipo === tipo,
@@ -606,6 +611,20 @@ export default function EditorDocumento() {
               processo dizendo uma coisa, esta tela mostrando outra e nada
               avisando (§80).
             */}
+            {/*
+              O que o órgão produziu fora continua guardado como chegou: quem
+              redige aqui pode baixá-lo para conferir, sem sair do editor.
+            */}
+            {versaoZero && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-sm bg-ice px-2 py-1.5">
+                <span className="min-w-0 text-2xs leading-snug text-text-3">
+                  <span className="font-semibold text-text-2">Versão 0 feita fora</span> · revisão{" "}
+                  {versaoZero.revisao}
+                  <span className="block break-words">{versaoZero.nomeDoArquivo}</span>
+                </span>
+                <BaixarVersaoExterna processoId={processoId} versao={versaoZero} />
+              </div>
+            )}
             {documento.data?.alteradoDesdeAVersao && (
               <div className="mt-1.5 rounded-sm bg-tint-warning-bg px-2 py-1 text-2xs leading-snug text-tint-warning-fg">
                 Alterado desde a última geração.

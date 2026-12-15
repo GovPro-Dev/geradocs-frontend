@@ -31,10 +31,17 @@ import {
   IconZap,
 } from "@/components/ui/icons";
 import {
+  useAnexarVersoesExternas,
   useConfigTenant,
   useCriarProcesso,
   usePerfil,
 } from "@/lib/api/hooks";
+import { useToast } from "@/components/shared/providers";
+import {
+  CamposDoDocumentoExterno,
+  RASCUNHO_EXTERNO_VAZIO,
+  type RascunhoDoDocumentoExterno,
+} from "@/components/processos/documento-externo";
 import {
   CATALOGO,
   REGRA_DA_DISPENSA,
@@ -51,6 +58,7 @@ import { rotuloDaModalidade } from "@/lib/dominio";
 import { formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
   problemaNaAberturaNoOrgao,
+  problemaNoRascunhoExterno,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
 } from "@/lib/dominio";
@@ -186,6 +194,8 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   const router = useRouter();
   const { data: tenant, isSuccess: tenantCarregado } = useConfigTenant();
   const criarProcesso = useCriarProcesso();
+  const anexarDeFora = useAnexarVersoesExternas();
+  const showToast = useToast();
   const perfil = usePerfil();
 
   // Só depois da resposta: enquanto carrega, a lista vazia é ausência de dado,
@@ -194,6 +204,15 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
     tenantCarregado && (tenant?.secretarias.length ?? 0) === 0;
 
   const [step, setStep] = useState(1);
+  /*
+    Ao incorporar, um quarto passo: os documentos que o órgão já produziu, cada
+    um anexado como versão 0 (ADR-105 do back-end). O processo novo não tem
+    documento feito fora, e o passo não existe para ele.
+  */
+  const passos = incorporar
+    ? ["Modalidade", "Identificação", "Documentos", "Documentos de Fora"]
+    : ["Modalidade", "Identificação", "Documentos"];
+  const ultimoPasso = passos.length;
 
   // Passo 1 — modalidade
   const [modalidade, setModalidade] = useState("");
@@ -229,6 +248,10 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   const [opcionaisSelecionados, setOpcionaisSelecionados] = useState<
     TipoDocumento[]
   >([]);
+
+  // Passo 4 — o arquivo de cada documento feito fora, quando houver.
+  const [deFora, setDeFora] = useState<Partial<Record<TipoDocumento, RascunhoDoDocumentoExterno>>>({});
+  const rascunhoDe = (tipo: TipoDocumento) => deFora[tipo] ?? RASCUNHO_EXTERNO_VAZIO;
 
   // Os documentos cabíveis dependem da modalidade: a contratação direta não gera
   // edital de licitação e o ETP nela entra só "se for o caso" (Art. 72, I).
@@ -378,7 +401,8 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
       dfdOuObjeto &&
       problemaNoNumero === null &&
       problemaNaAbertura === null) ||
-    step === 3;
+    step === 3 ||
+    (step === 4 && documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null));
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
   // Não antecipamos um número no cliente para evitar colisões entre usuários.
@@ -386,6 +410,61 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   // a pessoa que usa o sistema, não a máquina que responde.
   const numeroProcesso = "Gerado na criação";
   const secretariaNome = tenant?.secretarias.find((item) => item.id === secretaria)?.nome ?? "";
+
+  /*
+    Só os documentos que ficaram no processo: quem voltou e trocou a
+    modalidade pode ter escolhido arquivo para um documento que já não cabe.
+  */
+  const anexosDeFora = incorporar
+    ? documentosEscolhidos.flatMap((tipo) => {
+        const rascunho = rascunhoDe(tipo);
+        return rascunho.arquivo
+          ? [
+              {
+                tipo,
+                arquivo: rascunho.arquivo,
+                ...(rascunho.autor.trim() ? { autor: rascunho.autor.trim() } : {}),
+                ...(rascunho.datadoEm ? { datadoEm: rascunho.datadoEm } : {}),
+              },
+            ]
+          : [];
+      })
+    : [];
+
+  /*
+    O processo já existe quando os arquivos sobem. Falhou algum, a pessoa vai
+    ao processo, onde o cartão do documento deixa anexar de novo; criar outra
+    vez duplicaria o processo.
+  */
+  const anexarDocumentosDeFora = (processoId: string) => {
+    const detalhe = `/processos/detalhe?id=${encodeURIComponent(processoId)}`;
+    anexarDeFora.mutate(
+      { processoId, anexos: anexosDeFora },
+      {
+        onSuccess: ({ anexados, falhas }) => {
+          if (falhas.length === 0) {
+            showToast(
+              anexados.length === 1
+                ? "Processo incorporado com 1 documento de fora."
+                : `Processo incorporado com ${anexados.length} documentos de fora.`,
+            );
+            router.push("/processos");
+            return;
+          }
+          showToast(
+            `Processo incorporado. Não foi possível anexar: ${falhas
+              .map((f) => `${f.tipo} (${f.mensagem})`)
+              .join("; ")}. Anexe pelo cartão do documento.`,
+          );
+          router.push(detalhe);
+        },
+        onError: () => {
+          showToast("Processo incorporado. Confira os documentos de fora no processo.");
+          router.push(detalhe);
+        },
+      },
+    );
+  };
 
   const handleCreate = () => {
     if (!modalidadeSel) return;
@@ -413,8 +492,11 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
         },
       },
       {
-        onSuccess: () => {
-          // DFD, ETP e documentos ainda são as próximas etapas do back-end.
+        onSuccess: (processo) => {
+          if (anexosDeFora.length > 0) {
+            anexarDocumentosDeFora(processo.id);
+            return;
+          }
           // A lista já é integrada e exibe o rascunho persistido.
           router.push("/processos");
         },
@@ -426,10 +508,7 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <div className="mb-8">
-        <StepIndicator
-          steps={["Modalidade", "Identificação", "Documentos"]}
-          current={step}
-        />
+        <StepIndicator steps={passos} current={step} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -757,6 +836,40 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
             </div>
           )}
 
+          {/* ── Passo 4, só ao incorporar ── */}
+          {step === 4 && (
+            <div>
+              <h2 className={headingClasses}>Documentos de Fora</h2>
+              <p className={subtextClasses}>
+                Anexe o que o órgão já produziu. O arquivo fica guardado como chegou, como versão 0, e pode
+                ser baixado a qualquer momento. Sem arquivo, o documento é elaborado na plataforma.
+              </p>
+              <div className="flex flex-col gap-3">
+                {documentosEscolhidos.map((tipo) => (
+                  <section
+                    key={tipo}
+                    aria-label={CATALOGO[tipo].titulo}
+                    className="rounded-card border border-border bg-surface p-4"
+                  >
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      <span className="font-display text-base font-bold text-text-1">
+                        {CATALOGO[tipo].titulo}
+                      </span>
+                      <Tag tone={rascunhoDe(tipo).arquivo ? "info" : "neutral"}>
+                        {rascunhoDe(tipo).arquivo ? "Versão 0 feita fora" : "Elaborar na plataforma"}
+                      </Tag>
+                    </div>
+                    <CamposDoDocumentoExterno
+                      tipo={tipo}
+                      valor={rascunhoDe(tipo)}
+                      onChange={(valor) => setDeFora((atual) => ({ ...atual, [tipo]: valor }))}
+                    />
+                  </section>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Ações */}
           <div className="mt-8 flex flex-wrap gap-3">
             {step > 1 && (
@@ -773,20 +886,22 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
             </p>
             <Button
               size="lg"
-              disabled={!canProceed || criarProcesso.isPending}
+              disabled={!canProceed || criarProcesso.isPending || anexarDeFora.isPending}
               ariaDescribedBy="motivo-avancar"
               onClick={() => {
-                if (step < 3) setStep((s) => s + 1);
+                if (step < ultimoPasso) setStep((s) => s + 1);
                 else handleCreate();
               }}
             >
-              {criarProcesso.isPending
+              {anexarDeFora.isPending
+                ? "Anexando documentos de fora..."
+                : criarProcesso.isPending
                 ? incorporar
                   ? "Incorporando processo..."
                   : "Criando processo..."
-                : step === 3 && incorporar
+                : step === ultimoPasso && incorporar
                   ? "Incorporar Processo →"
-                  : step === 3
+                  : step === ultimoPasso
                   ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
                     // lista. Promessa de navegação que não se cumpre é pior que
                     // rótulo genérico: a pessoa procura a tela que não abriu.
@@ -841,6 +956,14 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                   rotulo: "Documentos",
                   valor: documentosEscolhidos.join(" · "),
                 },
+                ...(incorporar
+                  ? [
+                      {
+                        rotulo: "Documentos de fora",
+                        valor: anexosDeFora.map((a) => a.tipo).join(" · "),
+                      },
+                    ]
+                  : []),
               ].map((item) => (
                 <div key={item.rotulo}>
                   <dt className="text-2xs font-semibold tracking-caps text-text-muted uppercase">
