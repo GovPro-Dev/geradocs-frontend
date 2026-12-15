@@ -497,3 +497,125 @@ describe("processo novo: sem o passo dos documentos de fora", () => {
     expect(screen.queryByText("Documentos de fora")).not.toBeInTheDocument()
   })
 })
+
+/** O espaço do órgão no quarto passo (ADR-106 do back-end): barra antes de criar o processo. */
+describe("incorporar processo: o espaço do órgão", () => {
+  const MB = 1024 * 1024
+  const pdfDe = (nome: string, bytes: number) => {
+    const arquivo = pdf(nome)
+    Object.defineProperty(arquivo, "size", { value: bytes })
+    return arquivo
+  }
+
+  function comEspaco(limitBytes: number, usedBytes: number) {
+    const lidas: string[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/organizations/:id/external-storage`, ({ params }) => {
+        lidas.push(String(params.id))
+        return HttpResponse.json({
+          limitBytes,
+          usedBytes,
+          remainingBytes: Math.max(0, limitBytes - usedBytes),
+          defined: true,
+        })
+      }),
+    )
+    return lidas
+  }
+
+  it("mostra o espaço da entidade de quem incorpora", async () => {
+    const lidas = comEspaco(100 * MB, 40 * MB)
+    renderizar(<IncorporarProcesso />)
+    await irAosDocumentosDeFora()
+
+    expect(await screen.findByText("Espaço do órgão para documentos de fora: 60 MB livres de 100 MB.")).toBeInTheDocument()
+    expect(new Set(lidas)).toEqual(new Set([ORGANIZACAO]))
+  })
+
+  it("os arquivos que, somados, não cabem não criam o processo; tirar um libera", async () => {
+    comEspaco(20 * MB, 0)
+    const envios = capturarDocumentosDeFora()
+    let criou = false
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, () => {
+        criou = true
+        return HttpResponse.json(incorporado)
+      }),
+    )
+    renderizar(<IncorporarProcesso />)
+    await irAosDocumentosDeFora()
+    await screen.findByText(/20 MB livres de 20 MB/)
+
+    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 12 * MB))
+    expect(incorporarBotao()).toBeEnabled()
+    escolherArquivo("Termo de Referência", pdfDe("tr.pdf", 9 * MB))
+    expect(
+      screen.getByText(
+        "Os documentos de fora somam 21 MB, e restam 20 MB de 20 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
+      ),
+    ).toBeInTheDocument()
+    expect(incorporarBotao()).toBeDisabled()
+    await userEvent.click(incorporarBotao())
+    expect(criou).toBe(false)
+
+    await userEvent.click(within(documento("Termo de Referência")).getByRole("button", { name: "Remover arquivo" }))
+    expect(screen.queryByText(/somam/)).not.toBeInTheDocument()
+    await userEvent.click(incorporarBotao())
+    await waitFor(() => expect(envios.map((e) => e.tipo)).toEqual(["ETP"]))
+    expect(criou).toBe(true)
+  })
+
+  it("um arquivo só que não cabe recebe a recusa do servidor; o já recusado por tamanho não soma", async () => {
+    comEspaco(20 * MB, 15 * MB)
+    renderizar(<IncorporarProcesso />)
+    await irAosDocumentosDeFora()
+    await screen.findByText(/5 MB livres de 20 MB/)
+
+    escolherArquivo("Edital de Licitação", pdfDe("edital.pdf", 21 * MB))
+    expect(screen.getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
+    expect(screen.queryByText(/não cabe/)).not.toBeInTheDocument()
+
+    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 6 * MB))
+    expect(
+      screen.getByText(
+        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 5 MB de 20 MB. Fale com o administrador da plataforma para ampliar o limite.",
+      ),
+    ).toBeInTheDocument()
+    expect(incorporarBotao()).toBeDisabled()
+  })
+
+  it("com o envio desligado, só incorpora sem arquivo", async () => {
+    comEspaco(0, 0)
+    renderizar(<IncorporarProcesso />)
+    await irAosDocumentosDeFora()
+    expect(await screen.findByText("Envio de documentos de fora desligado para o órgão.")).toBeInTheDocument()
+    expect(incorporarBotao()).toBeEnabled()
+
+    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 1))
+    expect(screen.getByText(/está desligado para o órgão/)).toBeInTheDocument()
+    expect(incorporarBotao()).toBeDisabled()
+  })
+
+  it("sem a leitura do espaço, não mostra nem barra: o servidor decide", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/organizations/:id/external-storage`, () =>
+        HttpResponse.json({ detail: "Falhou." }, { status: 500 }),
+      ),
+    )
+    renderizar(<IncorporarProcesso />)
+    await irAosDocumentosDeFora()
+
+    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 20 * MB))
+    escolherArquivo("Termo de Referência", pdfDe("tr.pdf", 20 * MB))
+    expect(screen.queryByText(/Espaço do órgão/)).not.toBeInTheDocument()
+    expect(incorporarBotao()).toBeEnabled()
+  })
+
+  it("o processo novo não lê o espaço: não tem documento de fora", async () => {
+    const lidas = comEspaco(100 * MB, 0)
+    renderizar(<NovoProcesso />)
+    expect(await screen.findByText("Identificação")).toBeInTheDocument()
+    await preencherIdentificacao()
+    expect(lidas).toEqual([])
+  })
+})

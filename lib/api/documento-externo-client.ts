@@ -1,7 +1,7 @@
 import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
-import type { AnexoExternoInput, TipoDocumento, VersaoExterna } from "@/lib/types";
+import type { AnexoExternoInput, EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types";
 
 /**
  * O documento feito fora da plataforma: a versão 0, guardada como chegou
@@ -122,4 +122,29 @@ export async function anexarVersoesExternas(
     }
   }
   return resultado;
+}
+
+type EspacoApi = components["schemas"]["ExternalStorageResponse"];
+
+function paraEspaco(r: EspacoApi): EspacoExterno {
+  return { teto: r.limitBytes, ocupado: r.usedBytes, restante: r.remainingBytes, definido: r.defined };
+}
+
+function espacoDa(entidadeId: string): string {
+  return `/organizations/${encodeURIComponent(entidadeId)}/external-storage`;
+}
+
+/** O espaço dos documentos de fora do órgão (ADR-106 do back-end); quem é do órgão lê. */
+export async function lerEspacoExterno(entidadeId: string): Promise<EspacoExterno> {
+  return paraEspaco(await requisicaoProtegida<EspacoApi>(espacoDa(entidadeId)));
+}
+
+/** Só o administrador da plataforma define, em megabytes inteiros; o servidor recusa os demais. */
+export async function definirEspacoExterno(entidadeId: string, megabytes: number): Promise<EspacoExterno> {
+  return paraEspaco(
+    await requisicaoProtegida<EspacoApi>(espacoDa(entidadeId), {
+      method: "PUT",
+      body: JSON.stringify({ limitMegabytes: megabytes }),
+    }),
+  );
 }

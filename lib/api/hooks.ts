@@ -44,6 +44,8 @@ import { confirmarContextos, contextosDoProcesso } from "@/lib/api/contextos-cli
 import {
   anexarVersaoExterna,
   anexarVersoesExternas,
+  definirEspacoExterno,
+  lerEspacoExterno,
   listarVersoesExternas,
 } from "@/lib/api/documento-externo-client"
 import {
@@ -134,6 +136,7 @@ export const chaves = {
   juntadas: (processoId?: string) => ["juntadas", processoId ?? "todas"] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
+  espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -1178,17 +1181,46 @@ export function useVersoesExternas(processoId: string) {
 }
 
 /**
- * Os documentos de fora escolhidos no assistente, enviados depois que o
- * processo existe. O processo é novo: nada dele está em cache para invalidar.
+ * O espaço dos documentos de fora do órgão (ADR-106 do back-end). Todo anexo
+ * muda o ocupado, e a recusa pode vir de um envio de outra pessoa: depois de
+ * cada tentativa, o espaço é lido de novo.
  */
-export function useAnexarVersoesExternas() {
-  return useMutation({
-    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
-      anexarVersoesExternas(input.processoId, input.anexos),
+export function useEspacoExterno(entidadeId: string) {
+  return useQuery({
+    queryKey: chaves.espacoExterno(entidadeId),
+    queryFn: () => lerEspacoExterno(entidadeId),
+    enabled: entidadeId !== "",
   })
 }
 
-/** Anexa o documento feito fora; a lista e a trilha do processo mudam juntas. */
+/** Só o administrador da plataforma define; o servidor recusa os demais. */
+export function useDefinirEspacoExterno() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ entidadeId, megabytes }: { entidadeId: string; megabytes: number }) =>
+      definirEspacoExterno(entidadeId, megabytes),
+    onSuccess: (_resposta, { entidadeId }) => {
+      void queryClient.invalidateQueries({ queryKey: chaves.espacoExterno(entidadeId) })
+    },
+  })
+}
+
+/**
+ * Os documentos de fora escolhidos no assistente, enviados depois que o
+ * processo existe. O processo é novo: do cache, só o espaço do órgão muda.
+ */
+export function useAnexarVersoesExternas() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
+      anexarVersoesExternas(input.processoId, input.anexos),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/** Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. */
 export function useAnexarVersaoExterna(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -1197,6 +1229,9 @@ export function useAnexarVersaoExterna(processoId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
     },
   })
 }

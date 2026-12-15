@@ -7,7 +7,14 @@ import {
   problemaNoArquivoExterno,
   problemaNoAutorExterno,
   problemaNoRascunhoExterno,
+  TETO_EXTERNO_MAXIMO_MB,
+  formatarMegabytes,
+  problemaDeEspaco,
+  problemaNoTetoExterno,
+  resumoDoEspaco,
+  tamanhoNoAviso,
 } from "@/lib/dominio"
+import type { EspacoExterno } from "@/lib/types"
 
 /** As regras do documento feito fora, as mesmas do servidor (ADR-105 do back-end). */
 const HOJE = "2026-12-12"
@@ -74,5 +81,97 @@ describe("o rascunho do assistente", () => {
       "A data do documento não pode ser futura.",
     )
     expect(problemaNoRascunhoExterno({ arquivo, autor: "", datadoEm: "" })).toBeNull()
+  })
+})
+
+/** O espaço dos documentos de fora do órgão, com as recusas do servidor (ADR-106 do back-end). */
+const MB = 1024 * 1024
+const espaco = (teto: number, ocupado: number): EspacoExterno => ({
+  teto,
+  ocupado,
+  restante: Math.max(0, teto - ocupado),
+  definido: true,
+})
+
+describe("o tamanho nos avisos, como o servidor escreve", () => {
+  it("megabytes com no máximo uma casa, quilobytes inteiros e nunca menos de 1 KB", () => {
+    expect(tamanhoNoAviso(100 * MB)).toBe("100 MB")
+    expect(tamanhoNoAviso(1.5 * MB)).toBe("1,5 MB")
+    expect(tamanhoNoAviso(MB)).toBe("1 MB")
+    expect(tamanhoNoAviso(4096 * MB)).toBe("4.096 MB")
+    expect(tamanhoNoAviso(1500.5 * MB)).toBe("1.500,5 MB")
+    expect(tamanhoNoAviso(1.25 * MB)).toBe("1,3 MB")
+    expect(tamanhoNoAviso(1_258_291)).toBe("1,2 MB")
+    expect(tamanhoNoAviso(MB - 1)).toBe("1.024 KB")
+    expect(tamanhoNoAviso(1536)).toBe("2 KB")
+    expect(tamanhoNoAviso(1024)).toBe("1 KB")
+    expect(tamanhoNoAviso(1)).toBe("1 KB")
+  })
+
+  it("o teto em megabytes inteiros, com separador de milhar", () => {
+    expect(formatarMegabytes(0)).toBe("0 MB")
+    expect(formatarMegabytes(100 * MB)).toBe("100 MB")
+    expect(formatarMegabytes(4096 * MB)).toBe("4.096 MB")
+  })
+})
+
+describe("o teto que o administrador digita", () => {
+  it("aceita megabytes inteiros de 0 a 4.096, com espaços em volta", () => {
+    expect(TETO_EXTERNO_MAXIMO_MB).toBe(4096)
+    for (const valor of ["0", "1", "100", " 250 ", "4096", "0100"]) expect(problemaNoTetoExterno(valor)).toBeNull()
+  })
+
+  it("recusa fração, negativo, acima do máximo, texto e vazio", () => {
+    for (const valor of ["1,5", "1.5", "-1", "4097", "99999", "abc", "", "1e3"]) {
+      expect(problemaNoTetoExterno(valor)).toBe("O teto vai de 0 a 4.096 MB, em megabytes inteiros.")
+    }
+  })
+})
+
+describe("os arquivos contra o espaço do órgão", () => {
+  it("sem o espaço lido, sem arquivo ou cabendo exatamente, não barra", () => {
+    expect(problemaDeEspaco([50 * MB], undefined)).toBeNull()
+    expect(problemaDeEspaco([], espaco(0, 0))).toBeNull()
+    expect(problemaDeEspaco([0], espaco(0, 0))).toBeNull()
+    expect(problemaDeEspaco([MB, MB], espaco(2 * MB, 0))).toBeNull()
+  })
+
+  it("teto zero: o envio está desligado", () => {
+    expect(problemaDeEspaco([1], espaco(0, 0))).toBe(
+      "O envio de documentos feitos fora está desligado para o órgão. Fale com o administrador da plataforma para liberar.",
+    )
+  })
+
+  it("nada sobrando, inclusive com o teto baixado abaixo do ocupado: chegou ao limite", () => {
+    const limite =
+      "Os documentos feitos fora do órgão chegaram ao limite de 100 MB. Fale com o administrador da plataforma para enviar outro arquivo."
+    expect(problemaDeEspaco([1], espaco(100 * MB, 100 * MB))).toBe(limite)
+    expect(problemaDeEspaco([1], espaco(100 * MB, 150 * MB))).toBe(limite)
+  })
+
+  it("um arquivo maior que o que resta: a mesma recusa do servidor", () => {
+    expect(problemaDeEspaco([1.5 * MB], espaco(2 * MB, 0.5 * MB))).toBeNull()
+    expect(problemaDeEspaco([1.5 * MB + 1], espaco(2 * MB, 0.5 * MB))).toBe(
+      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite.",
+    )
+  })
+
+  it("vários arquivos que, somados, não cabem: diz a soma", () => {
+    expect(problemaDeEspaco([MB, 0, MB], espaco(2 * MB, 0.5 * MB))).toBe(
+      "Os documentos de fora somam 2 MB, e restam 1,5 MB de 2 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
+    )
+  })
+})
+
+describe("o espaço em uma linha", () => {
+  it("livre, esgotado e desligado", () => {
+    expect(resumoDoEspaco(espaco(100 * MB, 0))).toBe("Espaço do órgão para documentos de fora: 100 MB livres de 100 MB.")
+    expect(resumoDoEspaco(espaco(4096 * MB, 1024))).toBe(
+      "Espaço do órgão para documentos de fora: 4.096 MB livres de 4.096 MB.",
+    )
+    expect(resumoDoEspaco(espaco(100 * MB, 100 * MB))).toBe(
+      "Espaço do órgão para documentos de fora esgotado: o limite é de 100 MB.",
+    )
+    expect(resumoDoEspaco(espaco(0, 0))).toBe("Envio de documentos de fora desligado para o órgão.")
   })
 })
