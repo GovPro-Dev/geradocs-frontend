@@ -77,6 +77,19 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/versions`, () =>
     HttpResponse.json([]),
   ),
+  // O documento sem versão 0 feita fora: a etapa final e a errata perguntam
+  // sempre, e o caso comum não pede escolha (ADR-109 do back-end).
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+    HttpResponse.json({
+      revision: null,
+      pieceNumber: null,
+      choiceRequired: false,
+      incorporationBlockedReason: null,
+      differences: [],
+      errataAvailable: false,
+      pagesAvailable: false,
+    }),
+  ),
   // A impressão do arquivo, desde o 11.1: gerar um documento passa por aqui, e
   // sem a rota toda geração no teste falharia por rota ausente.
   http.post(`${API}/procurement-processes/:id/documents/:tipo/generations`, () =>

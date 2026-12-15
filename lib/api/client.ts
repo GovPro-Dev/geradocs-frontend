@@ -57,6 +57,7 @@ import {
   reordenarSecoes,
   renomearSecao,
   salvarSecao,
+  situacaoDaVersaoZero as situacaoDaVersaoZeroNaApi,
   trocarModeloDoDocumento,
   justificarDesvio as justificarDesvioDoDocumento,
   justificarModelo as justificarModeloDoDocumento,
@@ -592,6 +593,11 @@ export async function compararVersoes(
   return compararVersoesNaApi(processoId, tipo, de, para)
 }
 
+/** O que a v1 pode ser diante da versão 0 feita fora (ADR-109 do back-end). */
+export async function situacaoDaVersaoZero(processoId: string, tipo: TipoDocumento) {
+  return situacaoDaVersaoZeroNaApi(processoId, tipo)
+}
+
 export interface GerarDocumentoInput {
   processoId: string
   tipo: TipoDocumento
@@ -605,6 +611,8 @@ export interface GerarDocumentoInput {
   retificacao?: Retificacao
   /** Quem elaborou e o ato normativo (ADR-044); ausentes, vale o padrão do servidor. */
   elaboracao?: Elaboracao
+  /** A v1 incorpora a versão 0 feita fora, com o mesmo texto (ADR-109 do back-end). */
+  incorporacao?: boolean
 }
 
 /**
@@ -622,7 +630,13 @@ export interface GerarDocumentoInput {
  */
 
 export async function gerarDocumento(input: GerarDocumentoInput): Promise<DocumentoGerado> {
-  const concluido = await concluirDocumento(input.processoId, input.tipo, input.retificacao, input.elaboracao)
+  const concluido = await concluirDocumento(
+    input.processoId,
+    input.tipo,
+    input.retificacao,
+    input.elaboracao,
+    input.incorporacao === true,
+  )
   const processo = await obterProcesso(input.processoId)
 
   // O arquivo é impresso pelo servidor, a partir da versão que acabou de ser

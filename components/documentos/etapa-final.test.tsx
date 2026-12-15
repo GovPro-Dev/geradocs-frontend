@@ -100,7 +100,8 @@ describe("etapa final do documento", () => {
     expect((await screen.findByText(/em branco e sem dispensa/)).parentElement).toHaveTextContent(
       "Ficam fora do documento, em branco e sem dispensa: Seção 3. Se não se aplicam, dispense-as com justificativa (Art. 18, § 2º).",
     )
-    expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
+    // O botão espera a situação da versão 0 (ADR-109 do back-end) e então libera.
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
   })
 
   it("obrigatória pendente e dispensável em branco vão num aviso só, junto do botão", async () => {
@@ -149,7 +150,8 @@ describe("etapa final do documento", () => {
   it("com tudo resolvido, não há aviso", async () => {
     renderizarEtapa([secao("1", true, "Completo", "Necessidade."), secao("3", false, "Completo", "", "Não se aplica.")])
 
-    expect(await screen.findByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
+    const botao = await screen.findByRole("button", { name: /Finalizar e Gerar/ })
+    await vi.waitFor(() => expect(botao).toBeEnabled())
     expect(screen.queryByText(/falta preencher|ficam fora|também ficam fora/i)).not.toBeInTheDocument()
   })
 
@@ -266,6 +268,109 @@ describe("etapa final do documento", () => {
  * <p>Por padrão é quem conclui; informar outra pessoa exige nome e CPF válidos.
  * No ETP vem a portaria; no Edital, o decreto.
  */
+describe("etapa final: a v1 diante da versão 0 feita fora (ADR-109 do back-end)", () => {
+  const completas = [secao("1", true, "Completo", "Necessidade."), secao("13", true, "Completo", "Posição.")]
+
+  function comVersaoZero(bloqueio: string | null = null) {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({
+          revision: 2,
+          pieceNumber: "17",
+          choiceRequired: true,
+          incorporationBlockedReason: bloqueio,
+          differences: bloqueio ? ["Seção 1"] : [],
+          errataAvailable: true,
+          pagesAvailable: true,
+        }),
+      ),
+    )
+  }
+
+  it("pergunta incorporação ou retificação, e o botão espera a escolha", async () => {
+    comVersaoZero()
+    const { gerar } = renderizarEtapa(completas)
+
+    expect(await screen.findByText("Versão 1 (v1)")).toBeInTheDocument()
+    expect(screen.getByText(/O ETP tem versão 0 feita fora \(revisão 2\)/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Regeração/ })).not.toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Finalizar e Gerar ETP" })
+    expect(botao).toBeDisabled()
+    expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Diga se a v1 é incorporação ou retificação.",
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: /Incorporação/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Incorporar e Gerar ETP" }))
+
+    expect(gerar).toHaveBeenCalledWith(false, {}, undefined, true)
+  })
+
+  it("a retificação da v1 pede o que foi corrigido e vai sem incorporação", async () => {
+    comVersaoZero()
+    const { gerar } = renderizarEtapa(completas)
+
+    await userEvent.click(await screen.findByRole("button", { name: /Retificação: Erro material/ }))
+    const botao = screen.getByRole("button", { name: "Retificar e Gerar ETP" })
+    expect(botao).toBeDisabled()
+    await userEvent.type(screen.getByLabelText("O que está sendo retificado"), "Prazo corrigido.")
+    await userEvent.click(botao)
+
+    expect(gerar).toHaveBeenCalledWith(false, {}, { motivo: "erro_material", detalhe: "Prazo corrigido." }, false)
+  })
+
+  it("com outro texto, a incorporação fica travada e o motivo do servidor aparece", async () => {
+    comVersaoZero("A v1 não tem o mesmo texto da versão 0 em: Seção 1. Conclua como retificação.")
+    const { gerar } = renderizarEtapa(completas)
+
+    expect(
+      await screen.findByText("A v1 não tem o mesmo texto da versão 0 em: Seção 1. Conclua como retificação."),
+    ).toBeInTheDocument()
+    const incorporacao = screen.getByRole("button", { name: /Incorporação/ })
+    expect(incorporacao).toBeDisabled()
+    await userEvent.click(incorporacao)
+    expect(screen.getByRole("button", { name: "Finalizar e Gerar ETP" })).toBeDisabled()
+    expect(gerar).not.toHaveBeenCalled()
+  })
+
+  it("enquanto a situação da versão 0 não chega, o botão espera", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, async () => {
+        await new Promise(() => undefined)
+        return HttpResponse.json({})
+      }),
+    )
+    renderizarEtapa(completas)
+    expect(await screen.findByRole("button", { name: "Finalizar e Gerar ETP" })).toBeDisabled()
+  })
+
+  it("se a situação falha, gera como antes: quem decide é o servidor", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({ detail: "Falhou." }, { status: 500 }),
+      ),
+    )
+    const { gerar } = renderizarEtapa(completas)
+    const botao = await screen.findByRole("button", { name: "Finalizar e Gerar ETP" })
+    await vi.waitFor(() => expect(botao).toBeEnabled())
+    await userEvent.click(botao)
+    expect(gerar).toHaveBeenCalledWith(false, {})
+  })
+
+  it("depois da v1, não pergunta pela versão 0", async () => {
+    let perguntou = false
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () => {
+        perguntou = true
+        return HttpResponse.json({})
+      }),
+    )
+    renderizarEtapa(completas, true)
+    expect(await screen.findByText("Nova Versão (v3)")).toBeInTheDocument()
+    expect(perguntou).toBe(false)
+  })
+})
+
 describe("etapa final: quem elaborou", () => {
   const prontas = [secao("1", true, "Completo", "Necessidade descrita.")]
 

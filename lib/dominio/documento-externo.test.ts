@@ -6,6 +6,8 @@ import {
   problemaNaDataDoDocumento,
   problemaNoArquivoExterno,
   problemaNoAutorExterno,
+  problemaNoNumeroDaPeca,
+  PECA_MAXIMA_EXTERNA,
   problemaNoRascunhoExterno,
   TETO_EXTERNO_MAXIMO_MB,
   formatarMegabytes,
@@ -44,6 +46,25 @@ describe("quem elaborou", () => {
     expect(problemaNoAutorExterno("a".repeat(201))).toBe(
       "Quem elaborou o documento precisa ter no máximo 200 caracteres.",
     )
+  })
+})
+
+describe("o número da peça (ADR-109 do back-end)", () => {
+  it("é opcional; tem no máximo 40 caracteres, sem os espaços das pontas", () => {
+    expect(problemaNoNumeroDaPeca("")).toBeNull()
+    expect(problemaNoNumeroDaPeca(` ${"9".repeat(PECA_MAXIMA_EXTERNA)} `)).toBeNull()
+    expect(problemaNoNumeroDaPeca("9".repeat(41))).toBe("O número da peça precisa ter no máximo 40 caracteres.")
+  })
+
+  it("entra no rascunho depois da data", () => {
+    const arquivo = { name: "etp.pdf", size: 10 }
+    expect(problemaNoRascunhoExterno({ arquivo, autor: "", datadoEm: "", peca: "9".repeat(41) }, HOJE)).toBe(
+      "O número da peça precisa ter no máximo 40 caracteres.",
+    )
+    expect(problemaNoRascunhoExterno({ arquivo, autor: "", datadoEm: "2999-01-01", peca: "9".repeat(41) }, HOJE)).toBe(
+      "A data do documento não pode ser futura.",
+    )
+    expect(problemaNoRascunhoExterno({ arquivo, autor: "", datadoEm: "", peca: "17" }, HOJE)).toBeNull()
   })
 })
 

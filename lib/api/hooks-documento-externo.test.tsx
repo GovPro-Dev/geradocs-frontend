@@ -9,6 +9,7 @@ import {
   useAnexarVersaoExterna,
   useAnexarVersoesExternas,
   useDefinirEspacoExterno,
+  useDefinirNumeroDaPeca,
   useEspacoExterno,
   useVersoesExternas,
 } from "@/lib/api/hooks"
@@ -21,6 +22,7 @@ vi.mock("@/lib/api/documento-externo-client", () => ({
   baixarVersaoExterna: vi.fn(),
   lerEspacoExterno: vi.fn(),
   definirEspacoExterno: vi.fn(),
+  definirNumeroDaPeca: vi.fn(),
 }))
 
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
@@ -102,6 +104,34 @@ describe("documentos de fora", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(invalidou.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toEqual([JSON.stringify(["espaco-externo"])])
+  })
+})
+
+describe("o número da peça (ADR-109 do back-end)", () => {
+  it("corrige e recarrega a lista, a trilha, a situação da versão 0 e a errata do processo", async () => {
+    const { wrapper, invalidou } = ambiente()
+    vi.mocked(cliente.definirNumeroDaPeca).mockResolvedValue({} as never)
+    const { result } = renderHook(() => useDefinirNumeroDaPeca(PROCESSO), { wrapper })
+    result.current.mutate({ tipo: "TR", revisao: 2, peca: "17" })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(cliente.definirNumeroDaPeca).toHaveBeenCalledWith(PROCESSO, "TR", 2, "17")
+    expect(invalidou.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toEqual([
+      JSON.stringify(chaves.versoesExternas(PROCESSO)),
+      JSON.stringify(chaves.trilha(PROCESSO)),
+      JSON.stringify(["versao-zero", PROCESSO]),
+      JSON.stringify(["comparacao-versoes", PROCESSO]),
+    ])
+  })
+
+  it("a recusa não recarrega nada", async () => {
+    const { wrapper, invalidou } = ambiente()
+    vi.mocked(cliente.definirNumeroDaPeca).mockRejectedValue(new Error("O processo está encerrado."))
+    const { result } = renderHook(() => useDefinirNumeroDaPeca(PROCESSO), { wrapper })
+    result.current.mutate({ tipo: "TR", revisao: 2, peca: "17" })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(invalidou).not.toHaveBeenCalled()
   })
 })
 

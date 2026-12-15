@@ -47,6 +47,7 @@ import {
   anexarVersaoExterna,
   anexarVersoesExternas,
   definirEspacoExterno,
+  definirNumeroDaPeca,
   lerEspacoExterno,
   listarVersoesExternas,
 } from "@/lib/api/documento-externo-client"
@@ -750,6 +751,22 @@ export function useComparacaoDeVersoes(
   })
 }
 
+/**
+ * O que a v1 pode ser diante da versão 0 feita fora (ADR-109 do back-end):
+ * a etapa final pergunta incorporação ou retificação, e a errata oferece a
+ * versão 0 quando a divisão foi conferida.
+ */
+export function useVersaoZero(processoId: string, tipo: TipoDocumento, ativo = true) {
+  return useQuery({
+    queryKey: ["versao-zero", processoId, tipo],
+    queryFn: () => api.situacaoDaVersaoZero(processoId, tipo),
+    enabled: processoId !== "" && ativo,
+    // As diferenças seguem o texto das seções, que muda a cada salvamento:
+    // a etapa final lê de novo ao abrir, e não a situação de antes da edição.
+    refetchOnMount: "always",
+  })
+}
+
 /** As versões com o texto de cada uma, para comparar o que mudou. */
 export function useVersoesComTexto(processoId: string, tipo: TipoDocumento) {
   return useQuery({
@@ -788,6 +805,7 @@ export function useGerarDocumento() {
       void queryClient.invalidateQueries({ queryKey: ["versoes"] })
       void queryClient.invalidateQueries({ queryKey: ["corpo-documento"] })
       void queryClient.invalidateQueries({ queryKey: ["versoes-com-texto"] })
+      void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
       void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(input.processoId) })
     },
@@ -1229,6 +1247,24 @@ export function useAnexarVersoesExternas() {
   })
 }
 
+/**
+ * Corrige o número da peça de uma revisão (ADR-109 do back-end): a lista, a
+ * trilha e a situação da versão 0, que a errata e a etapa final leem, mudam juntas.
+ */
+export function useDefinirNumeroDaPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { tipo: TipoDocumento; revisao: number; peca: string }) =>
+      definirNumeroDaPeca(processoId, input.tipo, input.revisao, input.peca),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["versao-zero", processoId] })
+      void queryClient.invalidateQueries({ queryKey: ["comparacao-versoes", processoId] })
+    },
+  })
+}
+
 /** Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. */
 export function useAnexarVersaoExterna(processoId: string) {
   const queryClient = useQueryClient()
@@ -1284,6 +1320,7 @@ export function useConfirmarDivisao(processoId: string, tipo: TipoDocumento, rev
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
       void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: ["versao-zero", processoId] })
     },
   })
 }

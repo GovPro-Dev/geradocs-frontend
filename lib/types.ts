@@ -475,6 +475,8 @@ export interface VersaoExterna {
   autor?: string
   /** A data do documento (`AAAA-MM-DD`), como o servidor informou. */
   datadoEm?: string
+  /** O número da peça, quando informado; a errata o cita (ADR-109 do back-end). */
+  peca?: string
   /** O nome de quem anexou. */
   anexadoPor: string
   anexadoEm: string
@@ -543,6 +545,8 @@ export interface AnexoExternoInput {
   autor?: string
   /** `AAAA-MM-DD` */
   datadoEm?: string
+  /** O número da peça no processo físico ou no outro sistema (ADR-109 do back-end). */
+  peca?: string
 }
 
 /**

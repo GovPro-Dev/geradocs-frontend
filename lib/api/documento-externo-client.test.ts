@@ -30,6 +30,7 @@ const revisaoApi = {
   attachedAt: "2026-12-13T01:30:00Z",
   segmentationConfirmedBy: "Ana Souza",
   segmentationConfirmedAt: "2026-12-14T12:00:00Z",
+  pieceNumber: "000016",
 }
 
 describe("a lista das revisões de fora", () => {
@@ -50,6 +51,7 @@ describe("a lista das revisões de fora", () => {
             externalDatedOn: undefined,
             segmentationConfirmedBy: undefined,
             segmentationConfirmedAt: undefined,
+            pieceNumber: null,
           },
         ]),
       ),
@@ -68,6 +70,7 @@ describe("a lista das revisões de fora", () => {
         temTexto: true,
         autor: "Maria da Silva",
         datadoEm: "2025-10-20",
+        peca: "000016",
         anexadoPor: "Ana Souza",
         anexadoEm: "2026-12-13T01:30:00Z",
         divisaoConferidaPor: "Ana Souza",
@@ -135,7 +138,11 @@ describe("anexar o documento feito fora", () => {
     expect(capturado.url).toBe(`${urlDaApi}/procurement-processes/${PROCESSO}/documents/ETP/external-versions`)
     expect(capturado.arquivo?.name).toBe("ETP assinado.pdf")
     expect(capturado.tipoDosDados).toBe("application/json")
-    expect(capturado.dados).toEqual({ externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" })
+    expect(capturado.dados).toEqual({
+      externalAuthor: "Maria da Silva",
+      externalDatedOn: "2025-10-20",
+      pieceNumber: null,
+    })
     expect(versao.revisao).toBe(2)
   })
 
@@ -146,17 +153,21 @@ describe("anexar o documento feito fora", () => {
 
     await anexarVersaoExterna(PROCESSO, "Mapa", { arquivo, autor: "   ", datadoEm: "2025-10-20" })
     expect(capturado.url).toContain("/documents/MAPA/external-versions")
-    expect(capturado.dados).toEqual({ externalAuthor: null, externalDatedOn: "2025-10-20" })
+    expect(capturado.dados).toEqual({ externalAuthor: null, externalDatedOn: "2025-10-20", pieceNumber: null })
 
     await anexarVersaoExterna(PROCESSO, "Cotação", { arquivo, autor: "Maria" })
     expect(capturado.url).toContain("/documents/COTACAO/external-versions")
-    expect(capturado.dados).toEqual({ externalAuthor: "Maria", externalDatedOn: null })
+    expect(capturado.dados).toEqual({ externalAuthor: "Maria", externalDatedOn: null, pieceNumber: null })
+
+    // Só o número da peça também manda a parte, sem os espaços das pontas.
+    await anexarVersaoExterna(PROCESSO, "ETP", { arquivo, peca: "  000016 " })
+    expect(capturado.dados).toEqual({ externalAuthor: null, externalDatedOn: null, pieceNumber: "000016" })
   })
 
   it("sem dados opcionais, a parte `dados` não vai", async () => {
     const capturado = capturarAnexo()
     const { anexarVersaoExterna } = await cliente()
-    await anexarVersaoExterna(PROCESSO, "Contrato", { arquivo: new File(["%PDF"], "c.pdf") })
+    await anexarVersaoExterna(PROCESSO, "Contrato", { arquivo: new File(["%PDF"], "c.pdf"), peca: "   " })
     expect(capturado.url).toContain("/documents/CONTRATO/external-versions")
     expect(capturado.dados).toBeUndefined()
     expect(capturado.tipoDosDados).toBeNull()
@@ -173,6 +184,45 @@ describe("anexar o documento feito fora", () => {
     await expect(
       anexarVersaoExterna(PROCESSO, "TR", { arquivo: new File(["%PDF"], "tr.pdf") }),
     ).rejects.toThrow("Os documentos feitos fora do órgão chegaram ao limite de 100 MB.")
+  })
+})
+
+describe("corrigir o número da peça (ADR-109 do back-end)", () => {
+  it("envia sem espaços, e em branco apaga", async () => {
+    const corpos: unknown[] = []
+    let url = ""
+    servidor.use(
+      http.put(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions/:revisao/piece-number`,
+        async ({ request }) => {
+          url = request.url
+          const corpo = (await request.json()) as { pieceNumber: string | null }
+          corpos.push(corpo)
+          return HttpResponse.json({ ...revisaoApi, pieceNumber: corpo.pieceNumber })
+        },
+      ),
+    )
+    const { definirNumeroDaPeca } = await cliente()
+
+    expect((await definirNumeroDaPeca(PROCESSO, "TR", 2, " 17 ")).peca).toBe("17")
+    expect(url).toBe(`${urlDaApi}/procurement-processes/${PROCESSO}/documents/TR/external-versions/2/piece-number`)
+    expect((await definirNumeroDaPeca(PROCESSO, "TR", 2, "  ")).peca).toBeUndefined()
+    expect(corpos).toEqual([{ pieceNumber: "17" }, { pieceNumber: null }])
+  })
+
+  it("a recusa do servidor chega com o motivo dele", async () => {
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions/:revisao/piece-number`, () =>
+        HttpResponse.json(
+          { detail: "O processo está encerrado. Reabra-o para corrigir o número da peça." },
+          { status: 400 },
+        ),
+      ),
+    )
+    const { definirNumeroDaPeca } = await cliente()
+    await expect(definirNumeroDaPeca(PROCESSO, "ETP", 1, "17")).rejects.toThrow(
+      "O processo está encerrado. Reabra-o para corrigir o número da peça.",
+    )
   })
 })
 

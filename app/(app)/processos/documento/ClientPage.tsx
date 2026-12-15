@@ -870,15 +870,17 @@ export default function EditorDocumento() {
               abertura={documento.data?.abertura}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               pendente={gerarDocumento.isPending}
-              onGerar={(regerar, elaboracao, retificacao) =>
+              onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
                 gerarDocumento.mutate(
-                  { processoId, tipo, elaboracao, retificacao },
+                  { processoId, tipo, elaboracao, retificacao, ...(incorporacao ? { incorporacao } : {}) },
                   {
                     // Vai ao documento gerado, e não de volta à capa: é ele
                     // que a pessoa quer ver e baixar (ADR-049).
                     onSuccess: (doc) => {
                       showToast(
-                        retificacao
+                        incorporacao
+                          ? `${tipo} incorporado (${rotuloDaVersao(doc.versao)}).`
+                          : retificacao
                           ? `${tipo} retificado (${rotuloDaVersao(doc.versao)}).`
                           : `${tipo} ${regerar ? "regerado" : "gerado"}.`,
                       )

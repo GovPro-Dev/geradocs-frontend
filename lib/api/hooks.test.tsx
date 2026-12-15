@@ -137,6 +137,12 @@ describe("consultas: cada uma pede ao servidor o que a sua chave promete", () =>
       api.getConsolidacaoDaDemanda,
     ],
     [
+      "useVersaoZero",
+      () => hooks.useVersaoZero(PROCESSO, "ETP"),
+      ["versao-zero", PROCESSO, "ETP"],
+      api.situacaoDaVersaoZero,
+    ],
+    [
       "useComparacaoDeVersoes",
       () => hooks.useComparacaoDeVersoes(PROCESSO, "ETP", 1, 2),
       ["comparacao-versoes", PROCESSO, "ETP", 1, 2],
@@ -176,6 +182,11 @@ describe("consultas que só disparam quando têm o que perguntar", () => {
       "useConsolidacaoDaDemanda sem id",
       () => hooks.useConsolidacaoDaDemanda(""),
       api.getConsolidacaoDaDemanda,
+    ],
+    [
+      "useVersaoZero desligado depois da v1",
+      () => hooks.useVersaoZero(PROCESSO, "ETP", false),
+      api.situacaoDaVersaoZero,
     ],
     [
       "useComparacaoDeVersoes sem as duas versões",
@@ -435,6 +446,7 @@ describe("documento: seções, estrutura e geração", () => {
       ["versoes"],
       ["corpo-documento"],
       ["versoes-com-texto"],
+      ["versao-zero"],
       chaves.processo(PROCESSO),
     ]) {
       expect(invalidadas(invalidou)).toContain(chave(esperada))

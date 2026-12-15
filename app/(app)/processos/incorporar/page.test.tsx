@@ -414,6 +414,7 @@ describe("incorporar processo: os documentos de fora", () => {
     const etp = documento("Estudo Técnico Preliminar")
     fireEvent.change(within(etp).getByLabelText("Quem Elaborou"), { target: { value: "  Maria da Silva " } })
     fireEvent.change(within(etp).getByLabelText("Data do Documento"), { target: { value: "2025-10-20" } })
+    fireEvent.change(within(etp).getByLabelText("Nº da Peça"), { target: { value: " 000016 " } })
     escolherArquivo("Termo de Referência", new File(["PK"], "tr.docx"))
     expect(screen.getByText("Documentos de fora").nextElementSibling).toHaveTextContent("ETP · TR")
 
@@ -424,7 +425,7 @@ describe("incorporar processo: os documentos de fora", () => {
       expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=etp&fila=tr`),
     )
     expect(envios).toEqual([
-      { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" } },
+      { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20", pieceNumber: "000016" } },
       { tipo: "TR", arquivo: "tr.docx", dados: null },
     ])
     expect(toast).toHaveBeenCalledWith(
@@ -445,7 +446,7 @@ describe("incorporar processo: os documentos de fora", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=edital&fila=`),
     )
-    expect(envios).toEqual([{ tipo: "EDITAL", arquivo: "edital.pdf", dados: { externalAuthor: null, externalDatedOn: "2025-11-03" } }])
+    expect(envios).toEqual([{ tipo: "EDITAL", arquivo: "edital.pdf", dados: { externalAuthor: null, externalDatedOn: "2025-11-03", pieceNumber: null } }])
     expect(toast).toHaveBeenCalledWith(
       "Processo incorporado com 1 documento de fora. Confira a divisão dele em seções.",
     )

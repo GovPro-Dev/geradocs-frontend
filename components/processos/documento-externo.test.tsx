@@ -161,6 +161,103 @@ describe("a versão 0 no cartão", () => {
   })
 })
 
+describe("o número da peça na capa (ADR-109 do back-end)", () => {
+  function respondeCom(corpos: unknown[], resposta?: Response) {
+    servidor.use(
+      http.put(
+        `${urlDaApi}/procurement-processes/:id/documents/ETP/external-versions/2/piece-number`,
+        async ({ request }) => {
+          const corpo = (await request.json()) as { pieceNumber: string | null }
+          corpos.push(corpo)
+          return (
+            resposta ??
+            HttpResponse.json({
+              documentType: "ETP",
+              revision: 2,
+              current: true,
+              fileName: "etp.pdf",
+              mediaType: "application/pdf",
+              byteSize: 8,
+              sha256: "a".repeat(64),
+              textAvailable: true,
+              attachedBy: "Ana Souza",
+              attachedAt: "2026-12-13T01:30:00Z",
+              pieceNumber: corpo.pieceNumber,
+            })
+          )
+        },
+      ),
+    )
+  }
+
+  it("mostra a peça; com o processo encerrado, não deixa corrigir", () => {
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "000016" })]} />)
+    expect(screen.getByText("Peça nº")).toHaveTextContent("Peça nº 000016")
+    expect(screen.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument()
+  })
+
+  it("sem peça e sem poder corrigir, não diz nada", () => {
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2)]} />)
+    expect(screen.queryByText(/peça/i)).not.toBeInTheDocument()
+  })
+
+  it("informa a peça sem os espaços das pontas, e a recusa longa trava o salvar", async () => {
+    const corpos: unknown[] = []
+    respondeCom(corpos)
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2)]} podeCorrigirPeca />)
+    expect(screen.getByText("Sem número da peça.")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Informar Nº da Peça" }))
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "9".repeat(41) } })
+    expect(screen.getByText("O número da peça precisa ter no máximo 40 caracteres.")).toBeInTheDocument()
+    const salvar = screen.getByRole("button", { name: "Salvar" })
+    expect(salvar).toBeDisabled()
+    expect(document.getElementById(salvar.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "O número da peça precisa ter no máximo 40 caracteres.",
+    )
+
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: " 17 " } })
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
+
+    await waitFor(() => expect(screen.queryByLabelText("Nº da Peça")).not.toBeInTheDocument())
+    expect(corpos).toEqual([{ pieceNumber: "17" }])
+  })
+
+  it("corrigir começa do número atual; em branco apaga; cancelar não envia", async () => {
+    const corpos: unknown[] = []
+    respondeCom(corpos)
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "16" })]} podeCorrigirPeca />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir" }))
+    expect(screen.getByLabelText("Nº da Peça")).toHaveValue("16")
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(corpos).toEqual([])
+
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir" }))
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "" } })
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
+    await waitFor(() => expect(corpos).toEqual([{ pieceNumber: null }]))
+  })
+
+  it("a recusa do servidor aparece ali mesmo, e o campo continua aberto", async () => {
+    respondeCom(
+      [],
+      HttpResponse.json(
+        { detail: "O processo está encerrado. Reabra-o para corrigir o número da peça." },
+        { status: 400 },
+      ),
+    )
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "16" })]} podeCorrigirPeca />)
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir" }))
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
+
+    expect(
+      await screen.findByText("O processo está encerrado. Reabra-o para corrigir o número da peça."),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("Nº da Peça")).toBeInTheDocument()
+  })
+})
+
 describe("baixar a revisão", () => {
   it("busca pela rota autenticada da revisão, salva com o nome do servidor e libera a memória", async () => {
     let pedido = ""
@@ -243,11 +340,21 @@ describe("anexar pelo cartão", () => {
     escolher(new File(["%PDF-1.7"], "etp.pdf", { type: "application/pdf" }))
     fireEvent.change(screen.getByLabelText("Quem Elaborou"), { target: { value: " Maria " } })
     fireEvent.change(screen.getByLabelText("Data do Documento"), { target: { value: "2025-10-20" } })
+    // O número da peça longo demais trava o envio, com a mesma regra do servidor.
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "9".repeat(41) } })
+    expect(screen.getByText("O número da peça precisa ter no máximo 40 caracteres.")).toBeInTheDocument()
+    expect(anexar).toBeDisabled()
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: " 000016 " } })
     expect(anexar).toBeEnabled()
     await userEvent.click(anexar)
 
     await waitFor(() => expect(fechar).toHaveBeenCalled())
-    expect(enviados).toEqual([{ arquivo: "etp.pdf", dados: { externalAuthor: "Maria", externalDatedOn: "2025-10-20" } }])
+    expect(enviados).toEqual([
+      {
+        arquivo: "etp.pdf",
+        dados: { externalAuthor: "Maria", externalDatedOn: "2025-10-20", pieceNumber: "000016" },
+      },
+    ])
     expect(toast).toHaveBeenCalledWith("ETP anexado como versão 0, revisão 1.")
   })
 

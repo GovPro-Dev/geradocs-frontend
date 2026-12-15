@@ -40,6 +40,7 @@ function mapear(item: VersaoExternaApi): VersaoExterna {
     temTexto: item.textAvailable,
     ...(item.externalAuthor ? { autor: item.externalAuthor } : {}),
     ...(item.externalDatedOn ? { datadoEm: item.externalDatedOn } : {}),
+    ...(item.pieceNumber ? { peca: item.pieceNumber } : {}),
     anexadoPor: item.attachedBy,
     anexadoEm: item.attachedAt,
     ...(item.segmentationConfirmedBy ? { divisaoConferidaPor: item.segmentationConfirmedBy } : {}),
@@ -71,11 +72,18 @@ export async function anexarVersaoExterna(
   const corpo = new FormData();
   corpo.append("file", anexo.arquivo);
   const autor = anexo.autor?.trim();
-  if (autor || anexo.datadoEm) {
+  const peca = anexo.peca?.trim();
+  if (autor || anexo.datadoEm || peca) {
     corpo.append(
       "dados",
       new Blob(
-        [JSON.stringify({ externalAuthor: autor || null, externalDatedOn: anexo.datadoEm || null })],
+        [
+          JSON.stringify({
+            externalAuthor: autor || null,
+            externalDatedOn: anexo.datadoEm || null,
+            pieceNumber: peca || null,
+          }),
+        ],
         { type: "application/json" },
       ),
     );
@@ -84,6 +92,24 @@ export async function anexarVersaoExterna(
     await requisicaoProtegida<VersaoExternaApi>(
       `${base(processoId)}/documents/${tipos[tipo]}/external-versions`,
       { method: "POST", body: corpo },
+    ),
+  );
+}
+
+/**
+ * Corrige o número da peça de uma revisão (ADR-109 do back-end). Em branco,
+ * apaga. A correção vai para a trilha do processo.
+ */
+export async function definirNumeroDaPeca(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  peca: string,
+): Promise<VersaoExterna> {
+  return mapear(
+    await requisicaoProtegida<VersaoExternaApi>(
+      `${base(processoId)}/documents/${tipos[tipo]}/external-versions/${revisao}/piece-number`,
+      { method: "PUT", body: JSON.stringify({ pieceNumber: peca.trim() || null }) },
     ),
   );
 }
