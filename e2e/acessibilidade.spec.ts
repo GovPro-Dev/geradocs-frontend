@@ -11,6 +11,7 @@ import {
   sessaoServidor,
   semSessao,
 } from "./api"
+import { naConferencia } from "./divisao"
 
 /**
  * Acessibilidade tem peso próprio aqui: o produto é usado por servidores
@@ -117,6 +118,13 @@ test("a incorporação de processo não tem violação grave", async ({ page }) 
   await comSessao(page)
   await page.goto(rota("/processos/incorporar"))
 
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("a conferência da divisão do documento feito fora não tem violação grave", async ({ page }) => {
+  await naConferencia(page)
+  await page.goto(rota(`/processos/conferir-divisao?id=${processo.id}&tipo=etp`))
+  await expect(page.getByRole("button", { name: "Confirmar Divisão" })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 

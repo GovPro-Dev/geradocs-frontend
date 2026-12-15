@@ -1232,3 +1232,132 @@ describe("quando o servidor recusa a geração por IA", () => {
     expect(await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "")).toMatchObject({ content: "Texto." })
   })
 })
+
+describe("a divisão do documento feito fora (ADR-107 e ADR-108)", () => {
+  const rotaDaDivisao = `${urlDaApi}/procurement-processes/${PROCESSO}/documents/TR/external-versions/2/segmentation`
+
+  const propostaApi = {
+    documentType: "TR",
+    revision: 2,
+    structureTitle: "Termo de Referência",
+    modelCode: "AGU-TR-SERVICOS",
+    modelVersion: "2026-05",
+    text: "PREFEITURA\n1. CONDIÇÕES\nTexto\nAssinado\n5. FORO\nForo",
+    sections: [],
+    segments: [
+      { kind: "UNPLACED", start: 0, end: 11, block: 0, reason: "PREAMBLE" },
+      { kind: "SECTION", start: 11, end: 29, block: 1, heading: "1. CONDIÇÕES", sectionCode: "TS01", matchedBy: "TITLE" },
+      { kind: "STAMP", start: 29, end: 38, block: 0 },
+      { kind: "UNPLACED", start: 38, end: 50, block: 2, heading: "5. FORO", reason: "NO_SECTION" },
+      { kind: "UNPLACED", start: 50, end: 50, block: 3, reason: "SECTION_TAKEN" },
+      { kind: "UNPLACED", start: 50, end: 50, block: 4, reason: "DIVERGENT" },
+      { kind: "UNPLACED", start: 50, end: 50, block: 5, reason: "AMBIGUOUS" },
+    ],
+    documentSections: [
+      { code: "TS01", title: "Condições Gerais", anchor: true, written: false },
+      { code: "AH-1", title: "Observações", anchor: false, written: true },
+    ],
+  }
+
+  it("a proposta pede a minuta escolhida e traduz trechos e seções", async () => {
+    let pedido = ""
+    servidor.use(
+      http.post(rotaDaDivisao, ({ request }) => {
+        pedido = request.url
+        return HttpResponse.json(propostaApi)
+      }),
+    )
+    const { proporDivisao } = await carregarClienteLimpo()
+
+    const proposta = await proporDivisao(PROCESSO, "TR", 2, "AGU-TR-SERVICOS")
+
+    expect(new URL(pedido).searchParams.get("modelCode")).toBe("AGU-TR-SERVICOS")
+    expect(proposta).toEqual({
+      tipo: "TR",
+      revisao: 2,
+      estrutura: "Termo de Referência",
+      codigoDoModelo: "AGU-TR-SERVICOS",
+      texto: propostaApi.text,
+      trechos: [
+        { inicio: 0, fim: 11, bloco: 0, tipo: "sem-lugar", motivo: "preambulo" },
+        { inicio: 11, fim: 29, bloco: 1, tipo: "secao", titulo: "1. CONDIÇÕES", secao: "TS01" },
+        { inicio: 29, fim: 38, bloco: 0, tipo: "carimbo" },
+        { inicio: 38, fim: 50, bloco: 2, tipo: "sem-lugar", titulo: "5. FORO", motivo: "sem-secao" },
+        { inicio: 50, fim: 50, bloco: 3, tipo: "sem-lugar", motivo: "secao-ocupada" },
+        { inicio: 50, fim: 50, bloco: 4, tipo: "sem-lugar", motivo: "divergente" },
+        { inicio: 50, fim: 50, bloco: 5, tipo: "sem-lugar", motivo: "empate" },
+      ],
+      secoes: [
+        { codigo: "TS01", titulo: "Condições Gerais", ancora: true, escrita: false },
+        { codigo: "AH-1", titulo: "Observações", ancora: false, escrita: true },
+      ],
+    })
+  })
+
+  it("sem minuta escolhida, a proposta vai sem consulta e sem o código do modelo", async () => {
+    let pedido = ""
+    servidor.use(
+      http.post(rotaDaDivisao, ({ request }) => {
+        pedido = request.url
+        return HttpResponse.json({ ...propostaApi, modelCode: undefined, modelVersion: undefined })
+      }),
+    )
+    const { proporDivisao } = await carregarClienteLimpo()
+
+    const proposta = await proporDivisao(PROCESSO, "TR", 2)
+
+    expect(new URL(pedido).search).toBe("")
+    expect(proposta).not.toHaveProperty("codigoDoModelo")
+  })
+
+  it("a confirmação manda cada destino no vocabulário do contrato e devolve o documento", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.put(rotaDaDivisao, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({ ...documentoApi, documentType: "TR" })
+      }),
+    )
+    const { confirmarDivisao } = await carregarClienteLimpo()
+
+    const documento = await confirmarDivisao(PROCESSO, "TR", 2, {
+      codigoDoModelo: "AGU-TR-SERVICOS",
+      substituir: true,
+      destinos: [
+        { bloco: 0, destino: { tipo: "fora" } },
+        { bloco: 1, destino: { tipo: "secao", secao: "TS01" } },
+        { bloco: 2, destino: { tipo: "nova", ancora: "TS01" } },
+      ],
+    })
+
+    expect(corpo).toEqual({
+      modelCode: "AGU-TR-SERVICOS",
+      replaceExisting: true,
+      choices: [
+        { block: 0, destination: "OUT" },
+        { block: 1, destination: "SECTION", sectionCode: "TS01" },
+        { block: 2, destination: "NEW_SECTION", anchorSectionCode: "TS01" },
+      ],
+    })
+    expect(documento.tipo).toBe("TR")
+  })
+
+  it("sem minuta, a confirmação não manda o código; a recusa do servidor chega com o código dela", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.put(rotaDaDivisao, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(
+          { status: 409, code: "SECTIONS_ALREADY_WRITTEN", detail: "As seções Observações já têm texto." },
+          { status: 409 },
+        )
+      }),
+    )
+    const { confirmarDivisao } = await carregarClienteLimpo()
+
+    await expect(
+      confirmarDivisao(PROCESSO, "TR", 2, { substituir: false, destinos: [{ bloco: 0, destino: { tipo: "fora" } }] }),
+    ).rejects.toMatchObject({ status: 409, code: "SECTIONS_ALREADY_WRITTEN" })
+    expect(corpo).toEqual({ replaceExisting: false, choices: [{ block: 0, destination: "OUT" }] })
+  })
+})

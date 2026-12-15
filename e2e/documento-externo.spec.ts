@@ -134,13 +134,16 @@ test("no assistente: cada documento escolhe arquivo ou elaboração, e os arquiv
   )
 
   await incorporar.click()
-  await expect(page).toHaveURL(/\/processos\/?$/)
+  // A incorporação termina na conferência da divisão, um documento por vez (ADR-108 do back-end).
+  await expect(page).toHaveURL(new RegExp(`/processos/conferir-divisao/?\\?id=${incorporado.id}&tipo=etp&fila=tr$`))
   expect(ordem).toEqual(["processo", "ETP", "TR"])
   expect(envios).toEqual([
     { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" } },
     { tipo: "TR", arquivo: "tr.docx", dados: null },
   ])
-  await expect(page.getByText("Processo incorporado com 2 documentos de fora.")).toBeVisible()
+  await expect(
+    page.getByText("Processo incorporado com 2 documentos de fora. Confira a divisão de cada um em seções."),
+  ).toBeVisible()
 })
 
 test("no assistente: um arquivo recusado não desfaz o processo, e a pessoa vai a ele", async ({ page }) => {

@@ -42,6 +42,8 @@ function mapear(item: VersaoExternaApi): VersaoExterna {
     ...(item.externalDatedOn ? { datadoEm: item.externalDatedOn } : {}),
     anexadoPor: item.attachedBy,
     anexadoEm: item.attachedAt,
+    ...(item.segmentationConfirmedBy ? { divisaoConferidaPor: item.segmentationConfirmedBy } : {}),
+    ...(item.segmentationConfirmedAt ? { divisaoConferidaEm: item.segmentationConfirmedAt } : {}),
   };
 }
 

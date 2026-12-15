@@ -419,12 +419,17 @@ describe("incorporar processo: os documentos de fora", () => {
 
     await userEvent.click(incorporarBotao())
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/processos"))
+    // A incorporação segue para a conferência da divisão, um documento por vez, na ordem do fluxo.
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=etp&fila=tr`),
+    )
     expect(envios).toEqual([
       { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" } },
       { tipo: "TR", arquivo: "tr.docx", dados: null },
     ])
-    expect(toast).toHaveBeenCalledWith("Processo incorporado com 2 documentos de fora.")
+    expect(toast).toHaveBeenCalledWith(
+      "Processo incorporado com 2 documentos de fora. Confira a divisão de cada um em seções.",
+    )
   })
 
   it("com um documento só, a mensagem fala dele no singular", async () => {
@@ -437,9 +442,13 @@ describe("incorporar processo: os documentos de fora", () => {
     })
     await userEvent.click(incorporarBotao())
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/processos"))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=edital&fila=`),
+    )
     expect(envios).toEqual([{ tipo: "EDITAL", arquivo: "edital.pdf", dados: { externalAuthor: null, externalDatedOn: "2025-11-03" } }])
-    expect(toast).toHaveBeenCalledWith("Processo incorporado com 1 documento de fora.")
+    expect(toast).toHaveBeenCalledWith(
+      "Processo incorporado com 1 documento de fora. Confira a divisão dele em seções.",
+    )
   })
 
   it("se um arquivo é recusado, os outros sobem e a pessoa vai ao processo para anexar de novo", async () => {

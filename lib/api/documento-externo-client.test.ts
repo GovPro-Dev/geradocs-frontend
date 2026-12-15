@@ -28,6 +28,8 @@ const revisaoApi = {
   externalDatedOn: "2025-10-20",
   attachedBy: "Ana Souza",
   attachedAt: "2026-12-13T01:30:00Z",
+  segmentationConfirmedBy: "Ana Souza",
+  segmentationConfirmedAt: "2026-12-14T12:00:00Z",
 }
 
 describe("a lista das revisões de fora", () => {
@@ -46,6 +48,8 @@ describe("a lista das revisões de fora", () => {
             textAvailable: false,
             externalAuthor: undefined,
             externalDatedOn: undefined,
+            segmentationConfirmedBy: undefined,
+            segmentationConfirmedAt: undefined,
           },
         ]),
       ),
@@ -66,6 +70,8 @@ describe("a lista das revisões de fora", () => {
         datadoEm: "2025-10-20",
         anexadoPor: "Ana Souza",
         anexadoEm: "2026-12-13T01:30:00Z",
+        divisaoConferidaPor: "Ana Souza",
+        divisaoConferidaEm: "2026-12-14T12:00:00Z",
       },
       {
         tipo: "Cotação",
