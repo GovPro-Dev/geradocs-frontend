@@ -945,12 +945,6 @@
             "minimum" : 0.0,
             "type" : "number"
           },
-          "externalProtocolNumber" : {
-            "maxLength" : 60,
-            "minLength" : 0,
-            "pattern" : "[^\\p{Cntrl}]*",
-            "type" : "string"
-          },
           "legalBasis" : {
             "maxLength" : 1000,
             "minLength" : 0,
@@ -2823,9 +2817,6 @@
           "estimatedValue" : {
             "type" : "number"
           },
-          "externalProtocolNumber" : {
-            "type" : "string"
-          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -3771,12 +3762,6 @@
           "estimatedValue" : {
             "minimum" : 0.0,
             "type" : "number"
-          },
-          "externalProtocolNumber" : {
-            "maxLength" : 60,
-            "minLength" : 0,
-            "pattern" : "[^\\p{Cntrl}]*",
-            "type" : "string"
           },
           "legalBasis" : {
             "maxLength" : 1000,

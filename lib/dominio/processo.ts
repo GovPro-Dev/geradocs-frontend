@@ -69,16 +69,3 @@ export function statusDoDocumentoNoProcesso(tipo: TipoDocumento): Partial<Pick<P
   if (tipo === "TR") return { trStatus: "Completo" }
   return {}
 }
-
-/** O tamanho máximo do número do processo no órgão, como o back-end aceita (ADR-096). */
-export const NUMERO_NO_ORGAO_MAX = 60
-
-/**
- * O que impede salvar o número do processo no órgão, ou `null` quando ele
- * serve. Em branco é "não informado", e serve: o campo é opcional.
- */
-export function problemaNoNumeroNoOrgao(valor: string): string | null {
-  return valor.trim().length > NUMERO_NO_ORGAO_MAX
-    ? `O número do processo no órgão tem até ${NUMERO_NO_ORGAO_MAX} caracteres.`
-    : null
-}

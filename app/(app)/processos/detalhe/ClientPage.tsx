@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 
-import { Button, ChoiceCard, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
+import { Button, ChoiceCard, Dropdown, InfoBanner, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -55,7 +55,6 @@ import {
   documentosPorFazerSemCobranca,
   houveTroca,
   impactoTrocaModalidade,
-  problemaNoNumeroNoOrgao,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
@@ -110,7 +109,6 @@ export default function HubProcesso() {
   const [contextosEscolhidos, setContextosEscolhidos] = useState<string[]>([])
   const [objeto, setObjeto] = useState("")
   const [objetoDemanda, setObjetoDemanda] = useState("")
-  const [numeroNoOrgao, setNumeroNoOrgao] = useState("")
   const [secretaria, setSecretaria] = useState("")
   const [responsavel, setResponsavel] = useState("")
   const [valor, setValor] = useState("")
@@ -137,7 +135,6 @@ export default function HubProcesso() {
     if (!processo.data) return
     setObjeto(processo.data.objeto)
     setObjetoDemanda(processo.data.objetoDemanda ?? "")
-    setNumeroNoOrgao(processo.data.numeroNoOrgao ?? "")
     setSecretaria(processo.data.secretariaId ?? "")
     setResponsavel(processo.data.responsavelId ?? "")
     setValor(formatNumeroBR(processo.data.valorEstimado))
@@ -190,7 +187,6 @@ export default function HubProcesso() {
   // Moeda em reais, positiva e com duas casas: a máscara do campo já garante o
   // formato, e aqui só falta o maior que zero.
   const valorValido = !editando || parseValorBR(valor) > 0
-  const problemaNoNumero = editando ? problemaNoNumeroNoOrgao(numeroNoOrgao) : null
 
   /**
    * Grava a capa inteira de uma vez: os dados do processo (com a troca de
@@ -203,8 +199,6 @@ export default function HubProcesso() {
         id: processoId,
         objeto: objeto.trim() || undefined,
         objetoDemanda: objetoDemanda.trim(),
-        // Só quando muda: a troca vai para a trilha (ADR-096), e em branco apaga.
-        ...(numeroNoOrgao.trim() !== (proc.numeroNoOrgao ?? "") ? { numeroNoOrgao: numeroNoOrgao.trim() } : {}),
         // A troca de secretaria vai para a trilha; mantida, nem é enviada.
         secretariaId: secretaria && secretaria !== proc.secretariaId ? secretaria : undefined,
         // Como a secretaria: só a troca vai, e para a trilha.
@@ -512,11 +506,6 @@ export default function HubProcesso() {
               Processo, que é do que eles falam.
             */}
             <span className="font-mono text-xs text-text-muted">{proc.numero}</span>
-            {proc.numeroNoOrgao && (
-              <span className="ml-2 text-xs text-text-muted">
-                · Processo no órgão nº <span className="font-mono">{proc.numeroNoOrgao}</span>
-              </span>
-            )}
             {!editando && (
               <h1 className="mt-2 mb-0 font-display text-2xl font-extrabold tracking-tight break-words text-text-1">{proc.objeto}</h1>
             )}
@@ -530,17 +519,15 @@ export default function HubProcesso() {
               <p id="motivo-salvar-capa" className="sr-only">
                 {!valorValido
                   ? "Informe um valor estimado maior que zero."
-                  : problemaNoNumero ?? "Escolha a forma da dispensa: direta ou com disputa."}
+                  : "Escolha a forma da dispensa: direta ou com disputa."}
               </p>
               <Button variant="secondary" size="sm" disabled={pendente} onClick={cancelarEdicao}>
                 Cancelar
               </Button>
               <Button
                 size="sm"
-                disabled={pendente || !trocaDefinida || !valorValido || problemaNoNumero !== null}
-                ariaDescribedBy={
-                  trocaDefinida && valorValido && problemaNoNumero === null ? undefined : "motivo-salvar-capa"
-                }
+                disabled={pendente || !trocaDefinida || !valorValido}
+                ariaDescribedBy={trocaDefinida && valorValido ? undefined : "motivo-salvar-capa"}
                 onClick={() => void salvarEdicao()}
               >
                 {pendente ? "Salvando..." : "Salvar"}
@@ -566,22 +553,6 @@ export default function HubProcesso() {
               />
             </Campo>
           </dl>
-          )}
-
-          {editando && (
-            <dl className="m-0">
-              <Campo rotulo="Número do Processo no Órgão" editando>
-                <Input
-                  value={numeroNoOrgao}
-                  onChange={(e) => setNumeroNoOrgao(e.target.value)}
-                  ariaLabel="Número do processo no órgão"
-                  placeholder="Ex: 006178/2025"
-                />
-                <p className="m-0 mt-1 text-xs text-text-3">
-                  {problemaNoNumero ?? "Opcional. Sai na abertura dos documentos concluídos a partir de agora."}
-                </p>
-              </Campo>
-            </dl>
           )}
 
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -49,7 +49,6 @@ import {
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
 import { rotuloDaModalidade } from "@/lib/dominio";
 import { formatBRL, parseValorBR } from "@/lib/format";
-import { problemaNoNumeroNoOrgao } from "@/lib/dominio";
 import {
   FORMA_DA_DISPENSA,
   FUNDAMENTO_DA_DISPENSA,
@@ -202,8 +201,6 @@ export default function NovoProcesso() {
   const [secretaria, setSecretaria] = useState("");
   const [objeto, setObjeto] = useState("");
   const [objetoDemanda, setObjetoDemanda] = useState("");
-  // O número do processo no sistema do órgão (ADR-096 do back-end), quando já existe.
-  const [numeroNoOrgao, setNumeroNoOrgao] = useState("");
   const [dfdFile, setDFDFile] = useState<string | null>(null);
   // O arquivo, e não só o nome: é ele que sobe e vira o primeiro DFD anexado.
   const [dfdConteudo, setDfdConteudo] = useState<File | null>(null);
@@ -350,11 +347,7 @@ export default function NovoProcesso() {
     (step === 1 &&
       modalidade !== "" &&
       (!ehDispensa || formaDaDispensa !== "")) ||
-    (step === 2 &&
-      secretaria !== "" &&
-      objeto.trim() !== "" &&
-      dfdOuObjeto &&
-      problemaNoNumeroNoOrgao(numeroNoOrgao) === null) ||
+    (step === 2 && secretaria !== "" && objeto.trim() !== "" && dfdOuObjeto) ||
     step === 3;
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
@@ -370,7 +363,6 @@ export default function NovoProcesso() {
     criarProcesso.mutate(
       {
         objeto: objeto.trim(),
-        ...(numeroNoOrgao.trim() ? { numeroNoOrgao: numeroNoOrgao.trim() } : {}),
         objetoDemanda: objetoDemanda.trim() || undefined,
         modalidade: modalidadeSel.valor,
         ...(fundamentoDaDispensa === "" ? {} : { fundamentoDaDispensa }),
@@ -569,24 +561,6 @@ export default function NovoProcesso() {
                   )}
                 </FormField>
 
-                <FormField
-                  label="Número do Processo no Órgão"
-                  htmlFor="numero-no-orgao"
-                  hint="Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
-                >
-                  <Input
-                    id="numero-no-orgao"
-                    value={numeroNoOrgao}
-                    onChange={(e) => setNumeroNoOrgao(e.target.value)}
-                    placeholder="Ex: 006178/2025"
-                  />
-                  {problemaNoNumeroNoOrgao(numeroNoOrgao) && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNoNumeroNoOrgao(numeroNoOrgao) ?? ""} />
-                    </div>
-                  )}
-                </FormField>
-
                 {/* Upload do DFD */}
                 <div className="rounded-card border border-border bg-surface px-5 py-4.5">
                   <div className="mb-3">
@@ -757,7 +731,6 @@ export default function NovoProcesso() {
                 },
                 { rotulo: "Secretaria", valor: secretariaNome },
                 { rotulo: "Descrição", valor: objeto.trim() },
-                { rotulo: "Número no órgão", valor: numeroNoOrgao.trim() },
                 {
                   rotulo: "Objeto da demanda",
                   valor:
