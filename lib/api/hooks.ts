@@ -76,7 +76,7 @@ import {
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
-import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
+import { listarNormasGerais } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
@@ -1457,13 +1457,7 @@ export function useVersoesDaNorma(id: string, aberto: boolean) {
  * publica redação nova, por isso a lista fica valendo por uma hora.
  */
 export function useNormasGerais() {
-  return useQuery({
-    queryKey: ["normas-gerais"],
-    queryFn: listarNormasGerais,
-    staleTime: 60 * 60 * 1000,
-    // A rota que não existe não passa a existir na segunda tentativa.
-    retry: (falhas, erro) => !semBaseGeral(erro) && falhas < 1,
-  })
+  return useQuery({ queryKey: ["normas-gerais"], queryFn: listarNormasGerais, staleTime: 60 * 60 * 1000 })
 }
 
 /* ── Implantação do órgão (ADR-097) ─────────────────────────────────────────── */

@@ -128,34 +128,16 @@ describe("normas gerais", () => {
     servidor.use(
       http.get(`${urlDaApi}/general-regulations`, () => {
         tentativas++
-        // A primeira falha tem uma nova tentativa automática; só a segunda vira erro na tela.
-        return tentativas <= 2
+        return tentativas === 1
           ? HttpResponse.json({ detail: "Serviço indisponível." }, { status: 503 })
           : HttpResponse.json(normasGeraisApi)
       }),
     )
     renderizar(<NormasGerais />)
 
-    expect(await screen.findByText("Serviço indisponível.", {}, { timeout: 4000 })).toBeInTheDocument()
-    expect(tentativas).toBe(2)
+    expect(await screen.findByText("Serviço indisponível.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /tentar novamente/i }))
 
     expect(await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeInTheDocument()
-  })
-
-  it("com o back-end ainda sem a base geral (404), a seção não aparece nem tenta de novo", async () => {
-    let pedidos = 0
-    servidor.use(
-      http.get(`${urlDaApi}/general-regulations`, () => {
-        pedidos++
-        return HttpResponse.json({ detail: "Não encontrado." }, { status: 404 })
-      }),
-    )
-    const { container } = renderizar(<NormasGerais />)
-
-    await waitFor(() => expect(pedidos).toBe(1))
-    await waitFor(() => expect(screen.queryByText("Carregando normas gerais...")).not.toBeInTheDocument())
-    expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByRole("heading", { name: "Normas gerais" })).not.toBeInTheDocument()
   })
 })

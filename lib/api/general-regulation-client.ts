@@ -1,6 +1,6 @@
 import "client-only"
 
-import { ApiError, baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client"
+import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client"
 
 /**
  * As normas gerais que a plataforma mantém (ADR-098 do back-end).
@@ -65,13 +65,4 @@ export async function baixarTextoDaNormaGeral(
   codigo: string,
 ): Promise<{ conteudo: Blob; nomeSugerido: string | null }> {
   return baixarProtegido(`${ROTA}/${encodeURIComponent(codigo)}/text`)
-}
-
-/**
- * O back-end ainda sem a base geral responde 404 na rota. O front pode chegar
- * ao ar antes do back (o deploy da API é à parte), e aí a seção some, em vez
- * de mostrar erro na tela de Normas.
- */
-export function semBaseGeral(erro: unknown): boolean {
-  return erro instanceof ApiError && erro.status === 404
 }

@@ -52,19 +52,3 @@ test("o coordenador que cadastra a Lei 14.133 é avisado de que ela já vem com 
   await page.getByPlaceholder("Ex.: 10.210/2025").fill("10.520")
   await expect(page.getByText(/já vem com a plataforma/)).toHaveCount(0)
 })
-
-test("com o back-end ainda sem a base geral, a tela de Normas segue sem a seção e sem erro", async ({ page }) => {
-  await comSessao(page, coordenador)
-  await page.route("**/api/v1/regulations", (r) => r.fulfill({ json: [] }))
-  let pedidos = 0
-  await page.route("**/api/v1/general-regulations", (r) => {
-    pedidos++
-    return r.fulfill({ status: 404, json: { detail: "Não encontrado." } })
-  })
-
-  await page.goto(rota("/normas"))
-  await expect(page.getByText(/Nenhuma norma cadastrada/)).toBeVisible()
-  await expect.poll(() => pedidos).toBe(1)
-  await expect(page.getByRole("heading", { name: "Normas gerais" })).toHaveCount(0)
-  await expect(page.getByRole("button", { name: /tentar novamente/i })).toHaveCount(0)
-})
