@@ -4,7 +4,6 @@ import {
   DADOS_VAZIOS,
   citacaoDaNorma,
   dadosDe,
-  ehAtoDoOrgao,
   dataDaNorma,
   errosDaNorma,
 } from "@/lib/normas/norma"
@@ -45,20 +44,6 @@ describe("citação da norma", () => {
 
   it("dispensa o que a norma não tem", () => {
     expect(citacaoDaNorma({ ...norma, numero: null, publicadaEm: null })).toBe("Decreto")
-  })
-
-  it("jurisprudência sai pelo número como o tribunal escreve, ou pela ementa", () => {
-    const acordao = { ...norma, especie: "JURISPRUDENCE" as const, rotuloDaEspecie: "Jurisprudência" }
-    expect(citacaoDaNorma({ ...acordao, numero: "Acórdão 1.234/2024-TCU-Plenário", publicadaEm: "2024-06-19" })).toBe(
-      "Acórdão 1.234/2024-TCU-Plenário, de 19/06/2024",
-    )
-    expect(citacaoDaNorma({ ...acordao, numero: null, publicadaEm: null })).toBe(norma.ementa)
-  })
-
-  it("jurisprudência não é ato do órgão para portaria ou decreto", () => {
-    expect(ehAtoDoOrgao({ especie: "JURISPRUDENCE" })).toBe(false)
-    expect(ehAtoDoOrgao({ especie: "ORDINANCE" })).toBe(true)
-    expect(ehAtoDoOrgao({ especie: "OTHER" })).toBe(true)
   })
 
   it("lê a data sem fuso: 05/03 não vira 04/03 em Brasília", () => {

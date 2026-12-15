@@ -2333,57 +2333,6 @@
         "required" : [ "createdAt", "entityType", "executiveAgency", "id", "maxUsers", "name", "status", "updatedAt", "version" ],
         "type" : "object"
       },
-      "OrganizationSizingRequest" : {
-        "properties" : {
-          "monthlyProcesses" : {
-            "description" : "Média de processos de contratação abertos por mês.",
-            "format" : "int32",
-            "maximum" : 10000,
-            "minimum" : 0,
-            "type" : "integer"
-          },
-          "staffCount" : {
-            "description" : "Número de servidores do órgão.",
-            "format" : "int32",
-            "maximum" : 100000,
-            "minimum" : 1,
-            "type" : "integer"
-          },
-          "version" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "monthlyProcesses", "staffCount" ],
-        "type" : "object"
-      },
-      "OrganizationSizingResponse" : {
-        "properties" : {
-          "monthlyProcesses" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "processesOpenedThisMonth" : {
-            "description" : "Processos abertos no mês corrente, no fuso de Brasília.",
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "staffCount" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "updatedAt" : {
-            "format" : "date-time",
-            "type" : "string"
-          },
-          "version" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "processesOpenedThisMonth" ],
-        "type" : "object"
-      },
       "OrganizationSummary" : {
         "properties" : {
           "active" : {
@@ -3059,7 +3008,7 @@
       "RegulationRequest" : {
         "properties" : {
           "kind" : {
-            "enum" : [ "DECREE", "JURISPRUDENCE", "LAW", "NORMATIVE_INSTRUCTION", "ORDINANCE", "OTHER", "RESOLUTION" ],
+            "enum" : [ "DECREE", "LAW", "NORMATIVE_INSTRUCTION", "ORDINANCE", "OTHER", "RESOLUTION" ],
             "type" : "string"
           },
           "notes" : {
@@ -3096,7 +3045,7 @@
             "type" : "string"
           },
           "kind" : {
-            "enum" : [ "DECREE", "JURISPRUDENCE", "LAW", "NORMATIVE_INSTRUCTION", "ORDINANCE", "OTHER", "RESOLUTION" ],
+            "enum" : [ "DECREE", "LAW", "NORMATIVE_INSTRUCTION", "ORDINANCE", "OTHER", "RESOLUTION" ],
             "type" : "string"
           },
           "kindLabel" : {
@@ -4524,50 +4473,6 @@
           }
         },
         "tags" : [ "profile-controller" ]
-      }
-    },
-    "/api/v1/organization-sizing" : {
-      "get" : {
-        "operationId" : "getOrganizationSizing",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/OrganizationSizingResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "organization-sizing-controller" ]
-      },
-      "put" : {
-        "operationId" : "updateOrganizationSizing",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/OrganizationSizingRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/OrganizationSizingResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "organization-sizing-controller" ]
       }
     },
     "/api/v1/organizations" : {

@@ -34,7 +34,6 @@ export function FormularioDeNorma({
   const [tentou, setTentou] = useState(false)
 
   const erros = errosDaNorma(dados, modo === "cadastro" ? arquivo : undefined)
-  const jurisprudencia = dados.especie === "JURISPRUDENCE"
   const temErro = Object.keys(erros).length > 0
   const alterar = (campo: keyof DadosDaNorma, valor: string) => setDados((d) => ({ ...d, [campo]: valor }))
 
@@ -58,11 +57,8 @@ export function FormularioDeNorma({
           <Input
             value={dados.numero}
             onChange={(e) => alterar("numero", e.target.value)}
-            placeholder={jurisprudencia ? "Ex.: Acórdão 1.234/2024-TCU-Plenário" : "Ex.: 10.210/2025"}
+            placeholder="Ex.: 10.210/2025"
           />
-          {jurisprudencia && (
-            <p className="m-0 mt-1 text-xs text-text-3">Como o tribunal escreve; é assim que a norma é citada.</p>
-          )}
           {tentou && erros.numero && <ValidationMsg type="error" msg={erros.numero} />}
         </FormField>
         <FormField label="Data de publicação">

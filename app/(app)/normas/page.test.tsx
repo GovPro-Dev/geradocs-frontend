@@ -120,31 +120,6 @@ describe("normas do órgão", () => {
     expect(screen.getByText(/Anexe o arquivo da norma/)).toBeInTheDocument()
   })
 
-  it("na jurisprudência, o número se escreve como o tribunal escreve", async () => {
-    comPerfil("COORDENADOR")
-    comNormas([])
-    renderizar(<NormasDoOrgao />)
-
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
-    expect(screen.queryByText(/Como o tribunal escreve/)).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText("Ex.: 10.210/2025")).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
-    await userEvent.click(screen.getByRole("option", { name: "Jurisprudência" }))
-
-    expect(screen.getByText("Como o tribunal escreve; é assim que a norma é citada.")).toBeInTheDocument()
-    expect(screen.getByPlaceholderText("Ex.: Acórdão 1.234/2024-TCU-Plenário")).toBeInTheDocument()
-  })
-
-  it("o acórdão aparece no acervo citado pelo número", async () => {
-    comPerfil("SERVIDOR")
-    comNormas([
-      { ...decreto, kind: "JURISPRUDENCE", kindLabel: "Jurisprudência", number: "Acórdão 1.234/2024-TCU-Plenário", publishedOn: "2024-06-19" },
-    ])
-    renderizar(<NormasDoOrgao />)
-
-    expect(await screen.findByRole("heading", { name: "Acórdão 1.234/2024-TCU-Plenário, de 19/06/2024" })).toBeInTheDocument()
-  })
-
   it("excluir exige justificativa e lembra que norma que deixou de valer se revoga", async () => {
     comPerfil("COORDENADOR")
     comNormas([decreto])
