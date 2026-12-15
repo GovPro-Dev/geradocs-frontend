@@ -73,4 +73,9 @@ describe("integridade da tabela", () => {
     expect(EVENTO_LABEL.troca_modalidade).toBeTruthy()
     expect(EVENTO_LABEL.retificacao).toBeTruthy()
   })
+
+  it("o documento de fora anexado tem rótulo próprio na trilha (ADR-105 do back-end)", () => {
+    expect(EVENTO_LABEL.documento_externo).toBe("Documento de Fora Anexado")
+    expect(new Set(TRANSICOES.map((t) => t.evento)).has("documento_externo")).toBe(false)
+  })
 })

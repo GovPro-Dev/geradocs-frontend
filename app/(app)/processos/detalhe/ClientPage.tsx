@@ -27,6 +27,7 @@ import {
   useSecoes,
   useServidoresDoOrgao,
   useSessao,
+  useVersoesExternas,
 } from "@/lib/api/hooks"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
@@ -35,6 +36,7 @@ import { ConsolidacaoDaDemanda } from "@/components/processos/consolidacao-da-de
 import { ContextosDaContratacao } from "@/components/processos/contextos-da-contratacao"
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto"
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
+import { AnexarDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
@@ -104,6 +106,11 @@ export default function HubProcesso() {
     Aviso: useSecoes(processoId, "Aviso", temDocumento("Aviso")),
     Contrato: useSecoes(processoId, "Contrato", temDocumento("Contrato")),
   }
+
+  // O documento feito fora, a versão 0 de cada tipo (ADR-105 do back-end).
+  const versoesExternas = useVersoesExternas(processoId)
+  // O tipo cujo envio de documento feito fora está aberto no cartão.
+  const [anexandoDeFora, setAnexandoDeFora] = useState<TipoDocumento | null>(null)
 
   const [editando, setEditando] = useState(false)
   // Os tópicos que cada natureza traz ao ETP, para a dica da escolha, e os
@@ -339,6 +346,10 @@ export default function HubProcesso() {
     // Enquanto as seções não chegam, o cartão não afirma "0%" nem "Elaborar":
     // no Render frio isso durava até 15 s, em documento já completo.
     const carregandoSecoes = !finalizado && secoesPorTipo[tipo].isPending
+    // A versão 0 vem antes da primeira versão: anexar só cabe sem v1 e com o
+    // processo aberto, as mesmas regras do servidor.
+    const revisoesDeFora = (versoesExternas.data ?? []).filter((v) => v.tipo === tipo)
+    const podeAnexarDeFora = !finalizado && proc.status !== "concluido"
     // Só as seções indispensáveis liberam a geração (no ETP, Art. 18, § 2º).
     const obrigatoriasOk =
       total > 0 && secoesLista.filter((s) => s.obrigatoria).every((s) => s.status === "Completo")
@@ -429,6 +440,15 @@ export default function HubProcesso() {
 
         <ProgressBar percent={progresso} />
 
+        {revisoesDeFora.length > 0 && <VersaoZero processoId={processoId} revisoes={revisoesDeFora} />}
+        {anexandoDeFora === tipo && podeAnexarDeFora && (
+          <AnexarDocumentoExterno
+            processoId={processoId}
+            tipo={tipo}
+            jaTemRevisao={revisoesDeFora.length > 0}
+            onFechar={() => setAnexandoDeFora(null)}
+          />
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {dependePendente && (
@@ -501,7 +521,16 @@ export default function HubProcesso() {
             enquanto ficasse contava como pendência no encerramento para
             sempre. Concluído não sai: virou peça dos autos (§80).
           */}
-          {!finalizado && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
+          {podeAnexarDeFora && anexandoDeFora !== tipo && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora(tipo)}>
+              {revisoesDeFora.length > 0 ? "Anexar Nova Revisão" : "Anexar Documento Feito Fora"}
+            </Button>
+          )}
+          {/*
+            Com a versão 0 anexada, o documento já é peça dos autos: retirá-lo
+            esconderia o arquivo guardado, que seguiria contando no teto.
+          */}
+          {!finalizado && revisoesDeFora.length === 0 && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
             <Button
               size="sm"
               variant="ghost"
