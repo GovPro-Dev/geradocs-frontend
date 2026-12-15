@@ -38,12 +38,6 @@ export const handlers = [
     }),
   ),
 
-  // O espaço dos documentos de fora do órgão (ADR-106): no caminho feliz, o
-  // padrão de 100 MB, vazio. Um teste do aviso o troca por cheio ou desligado.
-  http.get(`${API}/organizations/:id/external-storage`, () =>
-    HttpResponse.json({ limitBytes: 104857600, usedBytes: 0, remainingBytes: 104857600, defined: false }),
-  ),
-
   // O aproveitamento da IA da entidade (ADR-071): no caminho feliz, ainda sem proposta decidida.
   http.get(`${API}/organizations/:id/ai-proposals/summary`, () =>
     HttpResponse.json({

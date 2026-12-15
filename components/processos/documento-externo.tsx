@@ -6,18 +6,16 @@ import { Button, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } 
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { baixarVersaoExterna } from "@/lib/api/documento-externo-client"
-import { useAnexarVersaoExterna, useEspacoExterno } from "@/lib/api/hooks"
+import { useAnexarVersaoExterna } from "@/lib/api/hooks"
 import {
-  problemaDeEspaco,
   problemaNaDataDoDocumento,
   problemaNoArquivoExterno,
   problemaNoAutorExterno,
   problemaNoRascunhoExterno,
-  resumoDoEspaco,
 } from "@/lib/dominio"
 import { formatarBytes, formatData, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
-import type { EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types"
+import type { TipoDocumento, VersaoExterna } from "@/lib/types"
 
 /**
  * O documento feito fora da plataforma, a versão 0 (ADR-105 do back-end): os
@@ -210,52 +208,24 @@ export function VersaoZero({ processoId, revisoes }: { processoId: string; revis
 }
 
 /**
- * O espaço do órgão para os documentos de fora (ADR-106 do back-end): quanto
- * resta e, quando os arquivos escolhidos não cabem, a mesma recusa do servidor,
- * antes do envio. Sem o espaço lido, não mostra nada: quem decide é o servidor.
- */
-export function EspacoDoOrgao({ espaco, problema }: { espaco: EspacoExterno | undefined; problema: string | null }) {
-  if (espaco === undefined) return null
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="m-0 text-xs text-text-3">{resumoDoEspaco(espaco)}</p>
-      {problema && <ValidationMsg type="error" msg={problema} />}
-    </div>
-  )
-}
-
-/**
  * O envio pelo cartão do documento: o arquivo, os dados opcionais e o botão.
  * Anexar de novo antes da v1 cria a revisão seguinte; a anterior continua
  * baixável.
  */
 export function AnexarDocumentoExterno({
   processoId,
-  entidadeId,
   tipo,
   jaTemRevisao,
   onFechar,
 }: {
   processoId: string
-  entidadeId: string
   tipo: TipoDocumento
   jaTemRevisao: boolean
   onFechar: () => void
 }) {
   const showToast = useToast()
   const anexar = useAnexarVersaoExterna(processoId)
-  const espaco = useEspacoExterno(entidadeId)
   const [rascunho, setRascunho] = useState<RascunhoDoDocumentoExterno>(RASCUNHO_EXTERNO_VAZIO)
-  // Só o arquivo que passou nas outras regras é medido contra o espaço.
-  const semEspaco =
-    rascunho.arquivo && problemaNoArquivoExterno(rascunho.arquivo) === null
-      ? problemaDeEspaco([rascunho.arquivo.size], espaco.data)
-      : null
-  // Trocar o arquivo apaga a recusa do envio anterior, que era sobre o outro.
-  const mudar = (valor: RascunhoDoDocumentoExterno) => {
-    setRascunho(valor)
-    if (anexar.isError) anexar.reset()
-  }
   const enviar = () => {
     if (!rascunho.arquivo) return
     anexar.mutate(
@@ -280,17 +250,13 @@ export function AnexarDocumentoExterno({
           ? "O arquivo novo vira a revisão seguinte da versão 0. A anterior continua baixável."
           : "O arquivo fica guardado como chegou, como versão 0, e pode ser baixado a qualquer momento."}
       </p>
-      <CamposDoDocumentoExterno tipo={tipo} valor={rascunho} onChange={mudar} />
-      <div className="mt-3">
-        {/* A recusa do servidor já diz o que falta; o aviso da tela não a repete. */}
-        <EspacoDoOrgao espaco={espaco.data} problema={anexar.isError ? null : semEspaco} />
-      </div>
+      <CamposDoDocumentoExterno tipo={tipo} valor={rascunho} onChange={setRascunho} />
       {anexar.isError && <ValidationMsg type="error" msg={anexar.error.message} />}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
           icon={<IconUpload size={13} />}
-          disabled={!rascunhoProntoParaEnviar(rascunho) || semEspaco !== null || anexar.isPending}
+          disabled={!rascunhoProntoParaEnviar(rascunho) || anexar.isPending}
           onClick={enviar}
         >
           {anexar.isPending ? "Anexando..." : "Anexar"}

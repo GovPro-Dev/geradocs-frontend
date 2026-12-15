@@ -34,13 +34,11 @@ import {
   useAnexarVersoesExternas,
   useConfigTenant,
   useCriarProcesso,
-  useEspacoExterno,
   usePerfil,
 } from "@/lib/api/hooks";
 import { useToast } from "@/components/shared/providers";
 import {
   CamposDoDocumentoExterno,
-  EspacoDoOrgao,
   RASCUNHO_EXTERNO_VAZIO,
   type RascunhoDoDocumentoExterno,
 } from "@/components/processos/documento-externo";
@@ -59,9 +57,7 @@ import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-ob
 import { rotuloDaModalidade } from "@/lib/dominio";
 import { formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
-  problemaDeEspaco,
   problemaNaAberturaNoOrgao,
-  problemaNoArquivoExterno,
   problemaNoRascunhoExterno,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
@@ -199,9 +195,6 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   const { data: tenant, isSuccess: tenantCarregado } = useConfigTenant();
   const criarProcesso = useCriarProcesso();
   const anexarDeFora = useAnexarVersoesExternas();
-  // O espaço do órgão para os documentos de fora (ADR-106 do back-end): só
-  // quem incorpora anexa, e só então vale a leitura.
-  const espacoExterno = useEspacoExterno(incorporar ? (tenant?.id ?? "") : "");
   const showToast = useToast();
   const perfil = usePerfil();
 
@@ -398,20 +391,6 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
     : problemaNoNumeroNoOrgao(numeroNoOrgao);
   const problemaNaAbertura = incorporar ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null;
 
-  /*
-    Os arquivos somados contra o espaço do órgão, antes de criar o processo:
-    barrar depois deixaria o processo criado com os anexos pela metade. Só
-    entra na soma o arquivo que passou nas outras regras, que já têm o aviso
-    dele; sem o espaço lido, nada barra, e o servidor decide.
-  */
-  const problemaDoEspaco = problemaDeEspaco(
-    documentosEscolhidos.flatMap((tipo) => {
-      const arquivo = rascunhoDe(tipo).arquivo;
-      return arquivo && problemaNoArquivoExterno(arquivo) === null ? [arquivo.size] : [];
-    }),
-    espacoExterno.data,
-  );
-
   const canProceed =
     (step === 1 &&
       modalidade !== "" &&
@@ -423,9 +402,7 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
       problemaNoNumero === null &&
       problemaNaAbertura === null) ||
     step === 3 ||
-    (step === 4 &&
-      documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null) &&
-      problemaDoEspaco === null);
+    (step === 4 && documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null));
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
   // Não antecipamos um número no cliente para evitar colisões entre usuários.
@@ -867,9 +844,6 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                 Anexe o que o órgão já produziu. O arquivo fica guardado como chegou, como versão 0, e pode
                 ser baixado a qualquer momento. Sem arquivo, o documento é elaborado na plataforma.
               </p>
-              <div className="mb-3">
-                <EspacoDoOrgao espaco={espacoExterno.data} problema={problemaDoEspaco} />
-              </div>
               <div className="flex flex-col gap-3">
                 {documentosEscolhidos.map((tipo) => (
                   <section
