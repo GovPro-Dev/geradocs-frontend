@@ -1791,3 +1791,15 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
 - **O que era.** A sessão durava 14 dias e se renovava a cada uso, então quem entrasse de vez em quando nunca mais digitava a senha. Quando a sessão caía com a tela aberta, nada levava a pessoa ao login: a sessão em cache ficava (`staleTime: Infinity`), e cada ação falhava com erro solto.
 - **Agora.** O back-end limita a sessão a 10h desde o login e 2h sem uso (ADR-092). No `auth-client`, a renovação recusada numa aba que tinha sessão chama os ouvintes de `aoExpirarSessao`. A primeira carga sem sessão e o "Sair" não contam como expiração, e servidor fora do ar também não. A `GuardaSessao` apaga da memória os dados da pessoa, marca a sessão como vazia e leva ao login, que mostra "Sua sessão expirou. Entre novamente para continuar." (`sessaoTerminouPorPrazo`). Um novo login apaga o aviso.
 - **Ordem de deploy.** Indiferente. Sem o back-end novo, a sessão só cai pelos 14 dias, e o aviso aparece do mesmo jeito.
+
+## 148. Achados de tela do teste da IA em produção (10/12/2026)
+
+- **O que era.** Três falhas de tela no teste da IA em produção:
+  - O aviso de referência federal do rascunho (ADR-079 e ADR-091 do back-end) entrava na lista recolhida "fontes não integradas", com o rótulo errado, e ninguém o via.
+  - Ao salvar uma seção, o `useAtualizarSecao` não esperava a releitura das seções. Por isso, a "Revisão com IA" começada logo depois do salvamento partia da lista antiga e pulava a última seção.
+  - A seção que ficou vazia, porque a geração dela falhou, sumia da conta da revisão, que dizia "2 com sugestão · 16 sem alteração" sem mencioná-la.
+- **Agora.** As três falhas foram corrigidas assim:
+  - O aviso de referência federal aparece aberto, num `InfoBanner` de alerta logo abaixo da seção. A separação fica em `lib/documentos/avisos-do-rascunho.ts`, pelo começo fixo do texto do aviso do servidor.
+  - O salvamento só termina com as seções já relidas.
+  - A contagem da revisão diz quantas seções não foram revisadas e quantas estão sem texto, e um alerta lista as seções sem texto.
+- **Ordem de deploy.** Indiferente: nada depende do back-end novo. Se o servidor mudar o começo do aviso federal, o aviso volta para a lista das fontes, sem quebrar a tela.

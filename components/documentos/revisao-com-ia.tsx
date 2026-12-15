@@ -23,6 +23,11 @@ type Resultado = {
   erro?: string
   /** Seções que passam do texto que a IA recebe: não vão ao servidor, e a tela diz por quê. */
   grandes: { titulo: string; tamanho: number }[]
+  /**
+   * Seções sem texto, que ficam fora da revisão. Teste de tela em produção, 10/12/2026: a geração de uma seção do TR
+   * falhou três vezes, ela ficou vazia, e a revisão disse "2 com sugestão · 16 sem alteração" sem mencioná-la.
+   */
+  vazias: string[]
 }
 
 /**
@@ -91,6 +96,7 @@ export function RevisaoComIa({
       semMudanca: 0,
       falhas: [],
       grandes: grandes.map((secao) => ({ titulo: secao.titulo, tamanho: secao.conteudo.length })),
+      vazias: secoes.filter((secao) => secao.conteudo.trim() === "").map((secao) => secao.titulo),
     }
     for (const [indice, secao] of revisaveis.entries()) {
       if (parar.current) break
@@ -187,6 +193,18 @@ export function RevisaoComIa({
         <p role="status" className="m-0 text-sm text-text-2">
           <strong>{resultado.sugestoes.length}</strong> com sugestão · <strong>{resultado.semMudanca}</strong> sem
           alteração
+          {resultado.falhas.length > 0 && (
+            <>
+              {" "}
+              · <strong>{resultado.falhas.length}</strong> {resultado.falhas.length === 1 ? "não revisada" : "não revisadas"}
+            </>
+          )}
+          {resultado.vazias.length > 0 && (
+            <>
+              {" "}
+              · <strong>{resultado.vazias.length}</strong> sem texto
+            </>
+          )}
         </p>
       )}
       {resultado && resultado.grandes.length > 0 && (
@@ -194,6 +212,12 @@ export function RevisaoComIa({
           Não revisadas, porque a IA revisa seções de até {formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres:{" "}
           {`${resultado.grandes.map((g) => `${g.titulo} tem ${formatContagemBR(g.tamanho)} caracteres`).join("; ")}.`}{" "}
           Revise à mão ou tire as alternativas da minuta que não se aplicam.
+        </InfoBanner>
+      )}
+      {resultado && resultado.vazias.length > 0 && (
+        <InfoBanner tone="warning">
+          Sem texto, e por isso fora da revisão: {resultado.vazias.join(", ")}. Escreva ou gere essas seções antes de
+          gerar o documento.
         </InfoBanner>
       )}
       {resultado && resultado.falhas.length > 0 && (
