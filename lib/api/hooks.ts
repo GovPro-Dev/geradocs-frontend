@@ -42,11 +42,6 @@ import {
 } from "@/lib/api/authoring-client"
 import { confirmarContextos, contextosDoProcesso } from "@/lib/api/contextos-client"
 import {
-  anexarVersaoExterna,
-  anexarVersoesExternas,
-  listarVersoesExternas,
-} from "@/lib/api/documento-externo-client"
-import {
   desativarModelo,
   detalheDoModelo,
   listarModelos,
@@ -94,7 +89,7 @@ import {
   versoesDaNorma,
 } from "@/lib/api/regulation-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
-import type { AnexoExternoInput, MetodoDaEstimativa, TipoDocumento, Tenant } from "@/lib/types"
+import type { MetodoDaEstimativa, TipoDocumento, Tenant } from "@/lib/types"
 
 /**
  * Hooks de dados — única porta de entrada das views para a camada de API.
@@ -133,7 +128,6 @@ export const chaves = {
   servidoresDoOrgao: ["servidores-do-orgao"] as const,
   juntadas: (processoId?: string) => ["juntadas", processoId ?? "todas"] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
-  versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -1168,39 +1162,6 @@ export function useRemoverDfd(processoId: string) {
  * uma lista — com a data de cada anexo, que é o que responde "qual DFD embasou
  * o ETP daquela data".
  */
-/** As revisões dos documentos feitos fora do processo, a versão 0 (ADR-105 do back-end). */
-export function useVersoesExternas(processoId: string) {
-  return useQuery({
-    queryKey: chaves.versoesExternas(processoId),
-    queryFn: () => listarVersoesExternas(processoId),
-    enabled: processoId !== "",
-  })
-}
-
-/**
- * Os documentos de fora escolhidos no assistente, enviados depois que o
- * processo existe. O processo é novo: nada dele está em cache para invalidar.
- */
-export function useAnexarVersoesExternas() {
-  return useMutation({
-    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
-      anexarVersoesExternas(input.processoId, input.anexos),
-  })
-}
-
-/** Anexa o documento feito fora; a lista e a trilha do processo mudam juntas. */
-export function useAnexarVersaoExterna(processoId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { tipo: TipoDocumento } & AnexoExternoInput) =>
-      anexarVersaoExterna(processoId, input.tipo, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
-      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
-    },
-  })
-}
-
 export function useDfdsDoProcesso(processoId: string) {
   return useQuery({
     queryKey: chaves.dfds(processoId),

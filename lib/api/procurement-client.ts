@@ -528,7 +528,6 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   CONTRACTING_CONTEXTS_CONFIRMED: "contextos_confirmados",
   DOCUMENT_REGULATION_NOTICE_KEPT: "aviso_de_norma_mantido",
   PROCUREMENT_PROCESS_IMPORTED: "incorporacao",
-  DOCUMENT_EXTERNAL_VERSION_ATTACHED: "documento_externo",
 }
 
 interface TrilhaDaApi {

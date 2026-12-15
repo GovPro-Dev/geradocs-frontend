@@ -423,8 +423,6 @@ export type EventoProcesso =
   | "aviso_de_norma_mantido"
   // ADR-103 do back-end: o processo aberto antes, no órgão, foi trazido para a plataforma.
   | "incorporacao"
-  // O documento feito fora, anexado como versão 0 (ADR-105 do back-end).
-  | "documento_externo"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
@@ -453,40 +451,6 @@ export interface EventoDoProcesso {
  * dois é gerado aqui. Metadados de cada tipo: `lib/documentos/catalogo.ts`.
  */
 export type TipoDocumento = "Cotação" | "ETP" | "Mapa" | "TR" | "Edital" | "Aviso" | "Contrato"
-
-/**
- * Uma revisão do documento feito fora da plataforma: a versão 0, guardada como
- * chegou (ADR-105 do back-end). Anexar de novo antes da v1 cria a revisão
- * seguinte, e a anterior continua baixável.
- */
-export interface VersaoExterna {
-  tipo: TipoDocumento
-  revisao: number
-  vigente: boolean
-  nomeDoArquivo: string
-  formato: "PDF" | "DOCX"
-  /** Em bytes. */
-  tamanho: number
-  /** Dos bytes guardados: o download devolve o mesmo arquivo. */
-  sha256: string
-  /** Falso no PDF digitalizado: a conversão em seções não terá o que ler. */
-  temTexto: boolean
-  /** Quem elaborou, como o servidor informou. */
-  autor?: string
-  /** A data do documento (`AAAA-MM-DD`), como o servidor informou. */
-  datadoEm?: string
-  /** O nome de quem anexou. */
-  anexadoPor: string
-  anexadoEm: string
-}
-
-/** O documento feito fora, como a tela o envia. */
-export interface AnexoExternoInput {
-  arquivo: File
-  autor?: string
-  /** `AAAA-MM-DD` */
-  datadoEm?: string
-}
 
 /** Um arquivo que o servidor imprimiu, com o que ele mediu. */
 export interface ArquivoDoDocumento {
