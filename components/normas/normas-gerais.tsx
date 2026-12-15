@@ -2,22 +2,20 @@
 
 import { useState } from "react"
 
-import { InfoBanner, Tag } from "@/components/ui"
+import { Tag } from "@/components/ui"
 import { IconDownload } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { baixarTextoDaNormaGeral, semBaseGeral, type NormaGeral } from "@/lib/api/general-regulation-client"
 import { useNormasGerais } from "@/lib/api/hooks"
 import { formatData } from "@/lib/format"
-import { alteracaoDaVersao } from "@/lib/normas/norma-geral"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 
 /**
  * As normas gerais que vêm com a plataforma (ADR-098): só leitura.
  *
  * <p>Ficam ao lado do acervo para o órgão ver que a lei já está ali e não
- * cadastrá-la de novo, e para saber de quando é o texto que a IA lê, o que
- * mudou na última atualização e o que ainda vai mudar (ADR-099).
+ * cadastrá-la de novo, e para saber de quando é o texto que a IA lê.
  */
 export function NormasGerais() {
   const normas = useNormasGerais()
@@ -89,33 +87,6 @@ function CartaoDeNormaGeral({ norma }: { norma: NormaGeral }) {
           {baixando ? "Baixando..." : "Baixar texto"}
         </button>
       </div>
-      <OQueMudou norma={norma} />
-      {norma.proxima && (
-        <InfoBanner className="mt-3">
-          A versão {norma.proxima.versao} entra em vigor em {formatData(norma.proxima.vigenteDesde)},{" "}
-          {alteracaoDaVersao(norma.proxima.alteradaPor, norma.proxima.dispositivosAlterados) ??
-            "só com anotações novas do Planalto"}
-          . Até lá vale a versão {norma.versao}.
-        </InfoBanner>
-      )}
     </article>
   )
-}
-
-/** A última atualização da versão que vale hoje: quem alterou e o quê, ou só as anotações do Planalto. */
-function OQueMudou({ norma }: { norma: NormaGeral }) {
-  const alteracao = alteracaoDaVersao(norma.alteradaPor, norma.dispositivosAlterados)
-  if (alteracao) {
-    return (
-      <p className="m-0 mt-2 text-sm break-words text-text-2">
-        Versão {norma.versao} {alteracao}.
-      </p>
-    )
-  }
-  if (norma.soAnotacoes) {
-    return (
-      <p className="m-0 mt-2 text-sm text-text-3">Na versão {norma.versao}, só as anotações do Planalto mudaram.</p>
-    )
-  }
-  return null
 }
