@@ -6,7 +6,7 @@ import { Tag } from "@/components/ui"
 import { IconDownload } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
-import { baixarTextoDaNormaGeral, semBaseGeral, type NormaGeral } from "@/lib/api/general-regulation-client"
+import { baixarTextoDaNormaGeral, type NormaGeral } from "@/lib/api/general-regulation-client"
 import { useNormasGerais } from "@/lib/api/hooks"
 import { formatData } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
@@ -19,7 +19,6 @@ import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
  */
 export function NormasGerais() {
   const normas = useNormasGerais()
-  if (normas.isError && semBaseGeral(normas.error)) return null
 
   return (
     <section aria-labelledby="titulo-normas-gerais" className="mt-8">
