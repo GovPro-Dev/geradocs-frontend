@@ -68,6 +68,7 @@ import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
 import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
+import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -539,7 +540,7 @@ export default function EditorDocumento() {
       limparPropostaPendente(secaoId)
       const aviso = avisoDasTabelas(textoAntesDaGeracao, conteudo)
       if (aviso) showToast(aviso)
-      showToast("Rascunho gerado. Revise os fatos e as lacunas antes de salvar.")
+      showToast(avisoDaGeracao(textoAntesDaGeracao, conteudo))
     }
 
     if (gerar.isPending) return
