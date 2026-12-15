@@ -1747,18 +1747,6 @@
       },
       "GeneralRegulationResponse" : {
         "properties" : {
-          "amendedBy" : {
-            "type" : "string"
-          },
-          "annotationsOnly" : {
-            "type" : "boolean"
-          },
-          "changedProvisions" : {
-            "items" : {
-              "type" : "string"
-            },
-            "type" : "array"
-          },
           "characters" : {
             "format" : "int32",
             "type" : "integer"
@@ -1792,9 +1780,6 @@
           "title" : {
             "type" : "string"
           },
-          "upcoming" : {
-            "$ref" : "#/components/schemas/GeneralRegulationUpcomingVersion"
-          },
           "validFrom" : {
             "format" : "date",
             "type" : "string"
@@ -1804,30 +1789,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "annotationsOnly", "changedProvisions", "characters", "citation", "code", "compiledOn", "kind", "kindLabel", "number", "publishedOn", "sourceUrl", "title", "version" ],
-        "type" : "object"
-      },
-      "GeneralRegulationUpcomingVersion" : {
-        "properties" : {
-          "amendedBy" : {
-            "type" : "string"
-          },
-          "changedProvisions" : {
-            "items" : {
-              "type" : "string"
-            },
-            "type" : "array"
-          },
-          "validFrom" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "version" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "changedProvisions", "validFrom", "version" ],
+        "required" : [ "characters", "citation", "code", "compiledOn", "kind", "kindLabel", "number", "publishedOn", "sourceUrl", "title", "version" ],
         "type" : "object"
       },
       "GenerateDocumentRequest" : {

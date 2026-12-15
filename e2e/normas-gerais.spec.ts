@@ -38,40 +38,6 @@ test("o coordenador vê as normas gerais e baixa o texto da lei", async ({ page 
   expect(autorizacao).toMatch(/^Bearer /)
 })
 
-test("a Lei 14.133 atualizada mostra quem alterou e a versão que ainda vai entrar em vigor (ADR-099)", async ({
-  page,
-}) => {
-  await comSessao(page, coordenador)
-  await comNormasGerais(page, {
-    version: 2,
-    compiledOn: "2026-12-15",
-    validFrom: "2026-12-15",
-    amendedBy: "Lei nº 15.298, de 2026",
-    changedProvisions: ["art. 75, I"],
-    annotationsOnly: false,
-    upcoming: {
-      version: 3,
-      validFrom: "2027-01-09",
-      amendedBy: "Lei nº 15.299, de 2026",
-      changedProvisions: ["art. 75, II"],
-    },
-  })
-
-  await page.goto(rota("/normas"))
-  const lei = page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
-  await expect(
-    lei.getByText("Texto compilado do Planalto em 15/12/2026, versão 2, vigente desde 15/12/2026"),
-  ).toBeVisible()
-  await expect(lei.getByText("Versão 2 alterada pela Lei nº 15.298, de 2026: art. 75, I.")).toBeVisible()
-  await expect(
-    lei.getByText(
-      "A versão 3 entra em vigor em 09/01/2027, alterada pela Lei nº 15.299, de 2026: art. 75, II. Até lá vale a versão 2.",
-    ),
-  ).toBeVisible()
-  const decreto = page.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })
-  await expect(decreto.getByText(/entra em vigor|alterada pela/)).toHaveCount(0)
-})
-
 test("o coordenador que cadastra a Lei 14.133 é avisado de que ela já vem com a plataforma", async ({ page }) => {
   await comSessao(page, coordenador)
   await comNormasGerais(page)

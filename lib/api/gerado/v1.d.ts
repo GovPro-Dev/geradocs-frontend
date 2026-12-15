@@ -2212,9 +2212,6 @@ export interface components {
             unit?: string;
         };
         GeneralRegulationResponse: {
-            amendedBy?: string;
-            annotationsOnly: boolean;
-            changedProvisions: string[];
             /** Format: int32 */
             characters: number;
             citation: string;
@@ -2228,17 +2225,8 @@ export interface components {
             publishedOn: string;
             sourceUrl: string;
             title: string;
-            upcoming?: components["schemas"]["GeneralRegulationUpcomingVersion"];
             /** Format: date */
             validFrom?: string;
-            /** Format: int32 */
-            version: number;
-        };
-        GeneralRegulationUpcomingVersion: {
-            amendedBy?: string;
-            changedProvisions: string[];
-            /** Format: date */
-            validFrom: string;
             /** Format: int32 */
             version: number;
         };

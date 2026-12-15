@@ -316,14 +316,8 @@ const normasGerais = [
   },
 ]
 
-/**
- * O acervo do órgão vazio e as normas gerais da plataforma (ADR-098). Sem
- * argumento, a resposta é a do back-end anterior à ADR-099, sem os campos da
- * atualização; `daLei` acrescenta campos à Lei 14.133.
- */
-export async function comNormasGerais(page: Page, daLei: Record<string, unknown> = {}) {
+/** O acervo do órgão vazio e as normas gerais da plataforma (ADR-098). */
+export async function comNormasGerais(page: Page) {
   await page.route("**/api/v1/regulations", (r) => r.fulfill({ json: [] }))
-  await page.route("**/api/v1/general-regulations", (r) =>
-    r.fulfill({ json: [{ ...normasGerais[0], ...daLei }, normasGerais[1]] }),
-  )
+  await page.route("**/api/v1/general-regulations", (r) => r.fulfill({ json: normasGerais }))
 }
