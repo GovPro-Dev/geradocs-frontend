@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota, sessaoAdmin, sessaoServidor, semSessao } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, sessaoAdmin, semSessao } from "./api"
 
 /**
  * Acessibilidade tem peso próprio aqui: o produto é usado por servidores
@@ -114,17 +114,6 @@ test("o timbre do órgão não tem violação grave", async ({ page }) => {
 test("o cadastro de secretarias não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await page.goto(rota("/configuracoes/secretarias"))
-
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
-test("os dados do órgão não têm violação grave", async ({ page }) => {
-  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
-  await page.route("**/api/v1/organization-sizing", (r) =>
-    r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
-  )
-  await page.goto(rota("/configuracoes/orgao"))
-  await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })

@@ -91,7 +91,6 @@ export function navSistema(perfil: PerfilAcesso): ItemNav[] {
       { href: "/configuracoes/secretarias", label: "Secretarias", icone: "secretarias" },
       { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
       { href: "/configuracoes/usuarios", label: "Usuários", icone: "usuarios" },
-      { href: "/configuracoes/orgao", label: "Dados do Órgão", icone: "entidades" },
     ]
   }
   return []
