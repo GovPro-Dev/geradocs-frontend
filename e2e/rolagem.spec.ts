@@ -155,7 +155,6 @@ test.describe("a rolagem termina no conteúdo", () => {
     ["a listagem", "/processos"],
     ["os documentos", "/documentos"],
     ["o novo processo", "/processos/novo"],
-    ["a incorporação de processo", "/processos/incorporar"],
     ["o perfil", "/perfil"],
     ["o timbre", "/configuracoes/timbre"],
     ["as secretarias", "/configuracoes/secretarias"],

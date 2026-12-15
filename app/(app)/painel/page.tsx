@@ -9,7 +9,6 @@ import {
   IconClock,
   IconDownload,
   IconFile,
-  IconFolder,
   IconPlus,
 } from "@/components/ui/icons";
 import { ErrorState, SkeletonRows } from "@/components/shared/estados";
@@ -44,23 +43,13 @@ export default function Dashboard() {
           </h2>
           {sessao?.entidade && <p className="m-0 mt-0.5 text-sm text-text-muted">{sessao.entidade.nome}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {/* O processo aberto antes, no órgão, entra pelo mesmo assistente (ADR-103 do back-end). */}
-          <Link
-            href="/processos/incorporar"
-            className="flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-2.75 text-md font-semibold text-text-2 no-underline transition-colors hover:bg-ice"
-          >
-            <IconFolder size={15} />
-            Incorporar Processo
-          </Link>
-          <Link
-            href="/processos/novo"
-            className="flex items-center gap-2 rounded-xl bg-royal px-5 py-2.75 text-md font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
-          >
-            <IconPlus size={15} strokeWidth={2.5} />
-            Novo Processo de Contratação
-          </Link>
-        </div>
+        <Link
+          href="/processos/novo"
+          className="flex items-center gap-2 rounded-xl bg-royal px-5 py-2.75 text-md font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
+        >
+          <IconPlus size={15} strokeWidth={2.5} />
+          Novo Processo de Contratação
+        </Link>
       </div>
 
       {/* Stats */}

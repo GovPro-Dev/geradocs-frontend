@@ -16,7 +16,6 @@ function tituloDaRota(pathname: string): string {
   if (pathname === ROTA_PAINEL) return "Dashboard"
   if (pathname === "/processos") return "Processos de Contratação"
   if (pathname === "/processos/novo") return "Novo Processo"
-  if (pathname === "/processos/incorporar") return "Incorporar Processo"
   if (pathname === "/processos/etp") return "Estudo Técnico Preliminar"
   if (pathname === "/processos/documento") return "Editor de Documento"
   if (pathname === "/processos/detalhe") return "Progresso do Processo"
