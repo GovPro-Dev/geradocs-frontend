@@ -308,22 +308,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organization-readiness": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getOrganizationReadiness"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/organization-sizing": {
         parameters: {
             query?: never;
@@ -2456,19 +2440,6 @@ export interface components {
             processNumber?: string;
             title: string;
         };
-        OrganizationReadinessResponse: {
-            departments: components["schemas"]["ReadinessDepartments"];
-            dispensationLimits: components["schemas"]["ReadinessDispensationLimits"];
-            generalRegulations: components["schemas"]["ReadinessGeneralRegulations"];
-            jurisprudence: components["schemas"]["ReadinessCount"];
-            letterhead: components["schemas"]["ReadinessLetterhead"];
-            organizationModels: components["schemas"]["ReadinessCount"];
-            pca: components["schemas"]["ReadinessPca"];
-            regulatingDecree: components["schemas"]["ReadinessRegulatingDecree"];
-            regulationsWithoutText: components["schemas"]["ReadinessRegulationsWithoutText"];
-            sizing: components["schemas"]["ReadinessItem"];
-            staff: components["schemas"]["ReadinessStaff"];
-        };
         OrganizationResponse: {
             /** Format: int64 */
             activeUsers?: number;
@@ -2749,101 +2720,6 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
-        };
-        ReadinessActRef: {
-            citation: string;
-            /** Format: uuid */
-            id: string;
-        };
-        /** @description ReadinessItem opcional: só informa quantos o órgão tem. */
-        ReadinessCount: {
-            /** Format: int32 */
-            count: number;
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        /** @description Secretarias ativas e as de ficha incompleta (ADR-044). */
-        ReadinessDepartments: {
-            incomplete: components["schemas"]["ReadinessIncompleteDepartment"][];
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-            /** Format: int32 */
-            total: number;
-        };
-        /** @description Os valores do art. 75, I e II, que a conferência de dispensa usa no exercício corrente. */
-        ReadinessDispensationLimits: {
-            /** Format: int32 */
-            currentYear: number;
-            /** Format: int32 */
-            fiscalYear?: number;
-            legalSource?: string;
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        ReadinessGeneralAct: {
-            citation: string;
-            code: string;
-            /** Format: date */
-            compiledOn: string;
-            /** Format: int32 */
-            version: number;
-        };
-        /** @description A Lei 14.133 e o decreto de valores, que vêm com a plataforma. */
-        ReadinessGeneralRegulations: {
-            regulations: components["schemas"]["ReadinessGeneralAct"][];
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        ReadinessIncompleteDepartment: {
-            /** Format: uuid */
-            id: string;
-            missing: ("ADDRESS" | "INSTITUTIONAL_EMAIL" | "MANAGEMENT_UNIT" | "SECRETARY_APPOINTMENT" | "SECRETARY_NAME")[];
-            name: string;
-        };
-        ReadinessItem: {
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        ReadinessLetterhead: {
-            configured: boolean;
-            hasLogo: boolean;
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        ReadinessPca: {
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-            /** Format: int32 */
-            year: number;
-        };
-        /** @description O decreto do órgão que regulamenta a Lei 14.133: Decreto cujo título, observação ou começo do texto diz que regulamenta a lei. Vigente e com texto, pronto. */
-        ReadinessRegulatingDecree: {
-            decree?: components["schemas"]["ReadinessActRef"];
-            /** @enum {string} */
-            reason: "FOUND" | "NOT_FOUND" | "REVOKED" | "WITHOUT_TEXT";
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        /** @description Normas vigentes digitalizadas, que a IA não lê. */
-        ReadinessRegulationsWithoutText: {
-            regulations: components["schemas"]["ReadinessActRef"][];
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
-        };
-        /** @description Quem usa a plataforma: coordenadores, demais servidores e vagas do limite de usuários. */
-        ReadinessStaff: {
-            /** Format: int64 */
-            activeCoordinators: number;
-            /** Format: int32 */
-            maxUsers: number;
-            /** Format: int64 */
-            occupiedSeats: number;
-            /** Format: int64 */
-            otherStaff: number;
-            /** Format: int64 */
-            pendingCoordinators: number;
-            /** @enum {string} */
-            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
         };
         RegulationFileResponse: {
             /** Format: int64 */
@@ -3648,26 +3524,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    getOrganizationReadiness: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OrganizationReadinessResponse"];
-                };
             };
         };
     };
