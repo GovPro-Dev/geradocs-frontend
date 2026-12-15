@@ -29,7 +29,6 @@ function tituloDaRota(pathname: string): string {
   if (pathname.startsWith("/configuracoes/pca")) return "Plano de Contratações (PCA)"
   if (pathname.startsWith("/configuracoes/usuarios")) return "Usuários e Permissões"
   if (pathname.startsWith("/configuracoes/orgao")) return "Dados do Órgão"
-  if (pathname.startsWith("/configuracoes/prontidao")) return "Prontidão do Órgão"
   if (pathname.startsWith("/configuracoes")) return "Configurações da Entidade"
   if (pathname.startsWith("/admin/entidades")) return "Entidades"
   if (pathname.startsWith("/admin/servidores")) return "Servidores"
