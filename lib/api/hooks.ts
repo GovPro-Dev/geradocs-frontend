@@ -513,19 +513,6 @@ export function useJustificarDesvio(processoId: string, tipo: TipoDocumento) {
   })
 }
 
-/** Mantém a seção diante do aviso de norma alterada; a decisão vai à trilha (ADR-100 do back-end). */
-export function useManterDianteDoAviso(processoId: string, tipo: TipoDocumento) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { secaoId: string; avisoId: string }) =>
-      api.manterDianteDoAviso(processoId, tipo, input.secaoId, input.avisoId),
-    onSuccess: (documento) => {
-      queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
-      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
-    },
-  })
-}
-
 /** A revisão da seção pela IA: devolve a sugestão, sem gravar (§87). */
 export function useRevisarSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({

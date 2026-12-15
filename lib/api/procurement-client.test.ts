@@ -765,13 +765,6 @@ describe("trilha: a elaboração aparece junto do cadastro", () => {
             occurredAt: "2026-08-26T07:00:00Z",
             reason: "Contextos da contratação confirmados: Serviço com Condutor de Veículo",
           },
-          {
-            event: "DOCUMENT_REGULATION_NOTICE_KEPT",
-            actorName: "Maria",
-            occurredAt: "2026-08-26T06:00:00Z",
-            reason:
-              "ETP · Estimativa das Quantidades mantida como está diante do aviso: art. 75, I da Lei nº 14.133/2021, alterado pela Lei nº 15.310, de 2026",
-          },
         ]),
       ),
     )
@@ -788,10 +781,8 @@ describe("trilha: a elaboração aparece junto do cadastro", () => {
       "secao_escrita",
       "dfd_anexado",
       "contextos_confirmados",
-      "aviso_de_norma_mantido",
     ])
     expect(trilha[2]?.comentario).toContain("sem alternativa")
-    expect(trilha[6]?.comentario).toContain("mantida como está diante do aviso")
   })
 })
 

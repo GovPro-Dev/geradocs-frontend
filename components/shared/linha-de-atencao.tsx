@@ -33,7 +33,6 @@ export function LinhaDeAtencao({
   children,
   acoes,
   detalhe,
-  fraseLonga = false,
 }: {
   tom?: keyof typeof TONS
   /** O que a linha diz, numa frase. */
@@ -42,8 +41,6 @@ export function LinhaDeAtencao({
   acoes?: ReactNode
   /** O que abre na própria linha: o rótulo do botão e o conteúdo. */
   detalhe?: { rotulo: string; rotuloAberto?: string; conteudo: ReactNode; abertoAoMontar?: boolean }
-  /** A frase não cabe ao lado dos botões em tela estreita: eles descem para a linha de baixo. */
-  fraseLonga?: boolean
 }) {
   const [aberta, setAberta] = useState(detalhe?.abertoAoMontar ?? false)
   const detalheId = useId()
@@ -52,7 +49,7 @@ export function LinhaDeAtencao({
   return (
     <div className={`flex flex-col rounded-lg border px-3.5 py-2 text-sm ${TONS[tom]}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={`flex min-w-0 flex-1 items-center gap-2 ${fraseLonga ? "basis-64" : ""}`}>
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <span className="flex shrink-0">
             <Icone size={15} />
           </span>

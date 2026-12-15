@@ -1,19 +1,11 @@
 import { HttpResponse, http } from "msw"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import NormasDoOrgao from "@/app/(app)/normas/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
-
-const toast = vi.fn()
-vi.mock("@/components/shared/providers", async (original) => ({
-  ...(await original<typeof import("@/components/shared/providers")>()),
-  useToast: () => toast,
-}))
-
-beforeEach(() => toast.mockReset())
 
 /**
  * Normas do Órgão (ADR-043 do back-end).
@@ -126,47 +118,6 @@ describe("normas do órgão", () => {
 
     expect(screen.getByText("Informe a ementa ou o assunto da norma.")).toBeInTheDocument()
     expect(screen.getByText(/Anexe o arquivo da norma/)).toBeInTheDocument()
-  })
-
-  it("a norma nova pode substituir uma vigente: a substituída vai junto, e a revogada não aparece (ADR-100)", async () => {
-    comPerfil("COORDENADOR")
-    const revogada = { ...decreto, id: "0b4f1c2e-2222-4222-8333-444455556666", number: "8.000", status: "REVOKED" }
-    comNormas([decreto, revogada])
-    let dados: Record<string, unknown> | undefined
-    servidor.use(
-      http.post(`${urlDaApi}/regulations`, async ({ request }) => {
-        dados = JSON.parse(await ((await request.formData()).get("dados") as Blob).text())
-        return HttpResponse.json({ ...decreto, number: "11.002" }, { status: 201 })
-      }),
-    )
-    renderizar(<NormasDoOrgao />)
-
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
-    await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "11.002")
-    await userEvent.type(screen.getByPlaceholderText(/Regulamenta a Lei nº 14.133\/2021 no âmbito/), "Novo regulamento")
-    await userEvent.upload(
-      screen.getByLabelText(/Clique para selecionar a norma/),
-      new File(["Art. 1º"], "decreto.txt", { type: "text/plain" }),
-    )
-    expect(screen.queryByText(/a substituída é revogada/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Norma que esta substitui" }))
-    expect(screen.queryByRole("option", { name: /Decreto nº 8.000/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("option", { name: "Decreto nº 10.210, de 05/03/2025" }))
-    expect(
-      screen.getByText("Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso."),
-    ).toBeInTheDocument()
-    await userEvent.click(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)!)
-
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Norma cadastrada. A norma substituída foi revogada."))
-    expect(dados).toMatchObject({ number: "11.002", replaces: decreto.id })
-  })
-
-  it("sem norma vigente, o cadastro não oferece o que substituir; Nenhuma não manda substituição", async () => {
-    comPerfil("COORDENADOR")
-    comNormas([])
-    renderizar(<NormasDoOrgao />)
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
-    expect(screen.queryByRole("button", { name: "Norma que esta substitui" })).not.toBeInTheDocument()
   })
 
   it("na jurisprudência, o número se escreve como o tribunal escreve", async () => {

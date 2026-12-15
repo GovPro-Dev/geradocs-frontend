@@ -5,13 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import * as api from "@/lib/api/client"
 import * as modelos from "@/lib/api/modelos-client"
-import {
-  useDetalheDoModelo,
-  useJustificarDesvio,
-  useJustificarModelo,
-  useManterDianteDoAviso,
-  useModelosDoOrgao,
-} from "@/lib/api/hooks"
+import { useDetalheDoModelo, useJustificarDesvio, useJustificarModelo, useModelosDoOrgao } from "@/lib/api/hooks"
 
 /**
  * Os modelos do órgão e as justificativas da minuta (§88): publicar recarrega a
@@ -76,19 +70,6 @@ describe("hooks dos modelos do órgão", () => {
     expect(api.justificarModelo).toHaveBeenCalledWith("p1", "Edital", "Motivo.")
     expect(api.justificarDesvio).toHaveBeenCalledWith("p1", "Edital", "PC01", "Alteração.")
     expect(gravou).toHaveBeenCalledWith(["secoes", "p1", "Edital"], documento)
-    expect(invalidou).toHaveBeenCalledWith({ queryKey: ["trilha", "p1"] })
-  })
-
-  it("manter diante do aviso grava o documento devolvido e recarrega a trilha (ADR-100)", async () => {
-    const documento = { tipo: "ETP" } as never
-    vi.spyOn(api, "manterDianteDoAviso").mockResolvedValue(documento)
-    const { invalidou, gravou, wrapper } = ambiente()
-    const { result } = renderHook(() => useManterDianteDoAviso("p1", "ETP"), { wrapper })
-
-    await result.current.mutateAsync({ secaoId: "1", avisoId: "a1" })
-
-    expect(api.manterDianteDoAviso).toHaveBeenCalledWith("p1", "ETP", "1", "a1")
-    expect(gravou).toHaveBeenCalledWith(["secoes", "p1", "ETP"], documento)
     expect(invalidou).toHaveBeenCalledWith({ queryKey: ["trilha", "p1"] })
   })
 })
