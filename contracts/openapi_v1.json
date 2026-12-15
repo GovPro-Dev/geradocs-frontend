@@ -1700,44 +1700,6 @@
         "required" : [ "sectionCode", "title" ],
         "type" : "object"
       },
-      "ExternalSegmentationResponse" : {
-        "properties" : {
-          "documentType" : {
-            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
-            "type" : "string"
-          },
-          "modelCode" : {
-            "type" : "string"
-          },
-          "modelVersion" : {
-            "type" : "string"
-          },
-          "revision" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "sections" : {
-            "items" : {
-              "$ref" : "#/components/schemas/TargetSection"
-            },
-            "type" : "array"
-          },
-          "segments" : {
-            "items" : {
-              "$ref" : "#/components/schemas/ProposedSegment"
-            },
-            "type" : "array"
-          },
-          "structureTitle" : {
-            "type" : "string"
-          },
-          "text" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "documentType", "revision", "sections", "segments", "structureTitle", "text" ],
-        "type" : "object"
-      },
       "ExternalStorageResponse" : {
         "properties" : {
           "defined" : {
@@ -3222,42 +3184,6 @@
         "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
-      "ProposedSegment" : {
-        "properties" : {
-          "block" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "end" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "heading" : {
-            "type" : "string"
-          },
-          "kind" : {
-            "enum" : [ "SECTION", "STAMP", "UNPLACED" ],
-            "type" : "string"
-          },
-          "matchedBy" : {
-            "enum" : [ "LEGAL_BASIS", "TITLE" ],
-            "type" : "string"
-          },
-          "reason" : {
-            "enum" : [ "AMBIGUOUS", "DIVERGENT", "NO_SECTION", "PREAMBLE", "SECTION_TAKEN" ],
-            "type" : "string"
-          },
-          "sectionCode" : {
-            "type" : "string"
-          },
-          "start" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "block", "end", "kind", "start" ],
-        "type" : "object"
-      },
       "ProvisionalPasswordResponse" : {
         "properties" : {
           "provisionalPassword" : {
@@ -4183,24 +4109,6 @@
           }
         },
         "required" : [ "code", "description", "documentType", "publishedIn", "sectionCount", "source", "title", "version" ],
-        "type" : "object"
-      },
-      "TargetSection" : {
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "found" : {
-            "type" : "boolean"
-          },
-          "legalBasis" : {
-            "type" : "string"
-          },
-          "title" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "code", "found", "legalBasis", "title" ],
         "type" : "object"
       },
       "TemplateResponse" : {
@@ -7407,49 +7315,6 @@
                 "schema" : {
                   "format" : "byte",
                   "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "external-version-controller" ]
-      }
-    },
-    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/segmentation" : {
-      "post" : {
-        "operationId" : "segmentation",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "documentType",
-          "required" : true,
-          "schema" : {
-            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "processId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "revision",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExternalSegmentationResponse"
                 }
               }
             },
