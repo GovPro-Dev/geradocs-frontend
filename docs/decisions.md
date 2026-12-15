@@ -245,8 +245,6 @@ Tomadas em 21/08/2026, junto com a §24. Fecham as cinco perguntas que o [plano 
 
 ### 25.1 Apontamentos por seção e parecer jurídico saem do produto
 
-> **Revisada em 12/12/2026** pela ADR-094 do back-end: o parecer e o despacho voltam como insumo que o servidor recebe e anexa, e os apontamentos como lista de trabalho do próprio servidor. O fluxo de aprovação continua fora (§24 a §26): nenhum status, fila, papel ou aprovação volta, e o parecer segue emitido e assinado no sistema do órgão.
-
 Nenhum dos dois sobrevive à remoção do fluxo. O `ApontamentoRetificacao` não vira revisão interna e não há campo para anexar o parecer do Art. 53 — ele é emitido e guardado no GPI.
 
 **Por quê:** ambos existiam como peças do fluxo entre setores. Mantê-los "por precaução", sem quem os produza, deixaria dois conceitos na interface que ninguém alimenta — e conceito órfão é lido por quem chega depois como funcionalidade a usar.
