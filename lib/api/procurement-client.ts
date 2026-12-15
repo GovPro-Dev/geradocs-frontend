@@ -38,12 +38,6 @@ interface ProcessoApi {
   processNumber: string;
   /** O número do processo no órgão (ADR-096); ausente quando não informado. */
   externalProtocolNumber?: string | null;
-  /** Nativo ou incorporado (ADR-103); servidor anterior ao campo não o manda, e é nativo. */
-  origin?: "NATIVE" | "IMPORTED";
-  /** A abertura no órgão, só no incorporado (ADR-103). */
-  externalOpenedOn?: string | null;
-  /** Quando foi incorporado, só no incorporado (ADR-103). */
-  importedAt?: string | null;
   organizationId: string;
   departmentId: string;
   departmentName: string;
@@ -98,17 +92,6 @@ interface PaginaApi {
   totalPages: number;
 }
 
-/**
- * A incorporação do processo, quando o servidor diz que ele é incorporado.
- *
- * <p>Só `IMPORTED` com as duas datas conta: a origem ausente (servidor anterior
- * à ADR-103) ou qualquer outro valor é o processo nativo, como sempre foi.
- */
-function incorporacaoDe(item: ProcessoApi): Pick<Processo, "incorporacao"> {
-  if (item.origin !== "IMPORTED" || !item.externalOpenedOn || !item.importedAt) return {};
-  return { incorporacao: { abertoNoOrgaoEm: item.externalOpenedOn, incorporadoEm: item.importedAt } };
-}
-
 function mapear(item: ProcessoApi): Processo {
   const modalidade = modalidadesDaApi[item.modality];
   if (!modalidade) {
@@ -119,7 +102,6 @@ function mapear(item: ProcessoApi): Processo {
     id: item.id,
     numero: item.processNumber,
     ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
-    ...incorporacaoDe(item),
     entidadeId: item.organizationId,
     objeto: item.objectDescription,
     objetoDemanda: item.demandObject,
@@ -235,10 +217,6 @@ export async function criarProcessoReal(input: NovoProcessoInput): Promise<Proce
         JSON.stringify({
           objectDescription: input.objeto,
           externalProtocolNumber: input.numeroNoOrgao?.trim() || null,
-          // Só ao incorporar (ADR-103): sem os dois, o servidor abre o nativo.
-          ...(input.incorporacao
-            ? { origin: "IMPORTED", externalOpenedOn: input.incorporacao.abertoNoOrgaoEm }
-            : {}),
           demandObject: input.objetoDemanda,
           modality: modalidades[input.modalidade],
           departmentId: input.secretaria,
@@ -297,8 +275,6 @@ export async function atualizarProcessoReal(
     naturezaDoObjeto?: NaturezaDoObjeto | null;
     /** O número do processo no órgão (ADR-096); ausente, mantém o atual; em branco, retira. */
     numeroNoOrgao?: string;
-    /** A abertura no órgão (`AAAA-MM-DD`), só no incorporado (ADR-103); ausente, mantém a atual. */
-    abertoNoOrgaoEm?: string;
     /** Por que mudou; vai literal para a trilha do servidor (ADR-024). */
     motivo?: string;
     /** A secretaria requisitante; ausente, o servidor mantém a atual. */
@@ -318,8 +294,6 @@ export async function atualizarProcessoReal(
         objectDescription: mudancas.objeto ?? atual.objeto,
         // Ausente o servidor mantém o atual, e em branco apaga (ADR-096).
         ...(mudancas.numeroNoOrgao === undefined ? {} : { externalProtocolNumber: mudancas.numeroNoOrgao.trim() }),
-        // Ausente o servidor mantém a atual; o nativo recusa a data (ADR-103).
-        ...(mudancas.abertoNoOrgaoEm === undefined ? {} : { externalOpenedOn: mudancas.abertoNoOrgaoEm }),
         demandObject: mudancas.objetoDemanda ?? atual.objetoDemanda,
         modality: modalidades[mudancas.modalidade ?? atual.modalidade],
         // Reenviado como o resto: o PATCH troca o recurso inteiro, e omiti-lo
@@ -527,7 +501,6 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   DFD_ATTACHED: "dfd_anexado",
   CONTRACTING_CONTEXTS_CONFIRMED: "contextos_confirmados",
   DOCUMENT_REGULATION_NOTICE_KEPT: "aviso_de_norma_mantido",
-  PROCUREMENT_PROCESS_IMPORTED: "incorporacao",
 }
 
 interface TrilhaDaApi {

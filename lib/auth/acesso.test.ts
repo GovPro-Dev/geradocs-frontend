@@ -27,7 +27,6 @@ const matriz: Array<{ rota: string; permitidos: PerfilAcesso[] }> = [
   { rota: "/configuracoes/prontidao/", permitidos: ["servidor", "coordenador"] },
   { rota: "/processos", permitidos: ["servidor", "coordenador"] },
   { rota: "/processos/novo", permitidos: ["servidor", "coordenador"] },
-  { rota: "/processos/incorporar", permitidos: ["servidor", "coordenador"] },
   { rota: "/documentos", permitidos: ["servidor", "coordenador"] },
   // Normas e modelos são especificação do órgão: só o coordenador mantém (§89).
   { rota: "/normas", permitidos: ["coordenador"] },

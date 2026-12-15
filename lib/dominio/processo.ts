@@ -8,7 +8,6 @@
  */
 
 import { ordenar, regraDe } from "@/lib/documentos"
-import { dataBrasiliaISO } from "@/lib/format"
 import type { DocumentoGerado, Processo, TipoDocumento } from "@/lib/types"
 
 /** Tipos já gerados para um processo. */
@@ -82,37 +81,4 @@ export function problemaNoNumeroNoOrgao(valor: string): string | null {
   return valor.trim().length > NUMERO_NO_ORGAO_MAX
     ? `O número do processo no órgão tem até ${NUMERO_NO_ORGAO_MAX} caracteres.`
     : null
-}
-
-/**
- * O número no órgão do processo incorporado (ADR-103 do back-end): lá ele é
- * obrigatório, porque é por ele que o processo é achado no protocolo do órgão.
- */
-export function problemaNoNumeroDoIncorporado(valor: string): string | null {
-  return valor.trim() === ""
-    ? "Informe o número do processo no órgão: o processo incorporado precisa dele."
-    : problemaNoNumeroNoOrgao(valor)
-}
-
-/** A publicação da Lei 14.133 (01/04/2021): nenhum processo dela abriu antes. */
-export const LEI_14133_PUBLICADA = "2021-04-01"
-
-/** Data de calendário como o campo `date` a entrega: "AAAA-MM-DD". */
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/
-
-/**
- * O que impede aceitar a data de abertura do processo no órgão, ou `null`
- * quando ela serve. As mesmas regras do servidor (ADR-103 do back-end): não é
- * futura pelo dia de Brasília nem anterior à publicação da Lei 14.133.
- *
- * <p>O texto ISO se compara como texto: ano, mês e dia têm largura fixa, e a
- * ordem das letras é a ordem do calendário.
- */
-export function problemaNaAberturaNoOrgao(valor: string, hoje: string = dataBrasiliaISO()): string | null {
-  if (!DIA_ISO.test(valor)) return "Informe a data de abertura do processo no órgão."
-  if (valor > hoje) return "A data de abertura no órgão não pode ser futura."
-  if (valor < LEI_14133_PUBLICADA) {
-    return "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada."
-  }
-  return null
 }

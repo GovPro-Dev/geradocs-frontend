@@ -32,7 +32,6 @@ GeraDocs/
 │       ├── processos/            # O id do processo é query param (?id=), não segmento — ver §22 de decisions.md
 │       │   ├── page.tsx          # Lista de processos ........................ rota  /processos
 │       │   ├── novo/page.tsx     # Wizard de novo processo ................... rota  /processos/novo
-│       │   ├── incorporar/page.tsx # O mesmo wizard, p/ processo aberto antes no órgão (ADR-103 do back) . rota  /processos/incorporar
 │       │   ├── detalhe/page.tsx  # Hub do processo (pipeline de documentos) .. rota  /processos/detalhe?id=PROC-2024-089
 │       │   ├── dfd/page.tsx      # Verificação do DFD pela IA (insumo, não é doc gerado) . rota  /processos/dfd?id=PROC-2024-089
 │       │   ├── documento/page.tsx# Editor de seções — serve os 6 tipos de documento ..... rota  /processos/documento?id=PROC-2024-089&tipo=etp

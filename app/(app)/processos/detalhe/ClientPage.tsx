@@ -56,13 +56,11 @@ import {
   documentosPorFazerSemCobranca,
   houveTroca,
   impactoTrocaModalidade,
-  problemaNaAberturaNoOrgao,
-  problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { formatBRL, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
 import { opcoesDeSecretaria } from "@/lib/secretarias/opcoes"
 import {
   NATUREZA_DO_OBJETO,
@@ -114,8 +112,6 @@ export default function HubProcesso() {
   const [objeto, setObjeto] = useState("")
   const [objetoDemanda, setObjetoDemanda] = useState("")
   const [numeroNoOrgao, setNumeroNoOrgao] = useState("")
-  // Só o processo incorporado tem a data de abertura no órgão (ADR-103 do back-end).
-  const [abertoNoOrgaoEm, setAbertoNoOrgaoEm] = useState("")
   const [secretaria, setSecretaria] = useState("")
   const [responsavel, setResponsavel] = useState("")
   const [valor, setValor] = useState("")
@@ -143,7 +139,6 @@ export default function HubProcesso() {
     setObjeto(processo.data.objeto)
     setObjetoDemanda(processo.data.objetoDemanda ?? "")
     setNumeroNoOrgao(processo.data.numeroNoOrgao ?? "")
-    setAbertoNoOrgaoEm(processo.data.incorporacao?.abertoNoOrgaoEm ?? "")
     setSecretaria(processo.data.secretariaId ?? "")
     setResponsavel(processo.data.responsavelId ?? "")
     setValor(formatNumeroBR(processo.data.valorEstimado))
@@ -196,16 +191,7 @@ export default function HubProcesso() {
   // Moeda em reais, positiva e com duas casas: a máscara do campo já garante o
   // formato, e aqui só falta o maior que zero.
   const valorValido = !editando || parseValorBR(valor) > 0
-  // No incorporado o número é obrigatório e a data de abertura no órgão se
-  // corrige aqui; no nativo o número é opcional e a data não existe (ADR-103).
-  const incorporacao = proc.incorporacao
-  const problemaNoNumero = !editando
-    ? null
-    : incorporacao
-      ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
-      : problemaNoNumeroNoOrgao(numeroNoOrgao)
-  const problemaNaAbertura = editando && incorporacao ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null
-  const problemaNaIdentificacao = problemaNoNumero ?? problemaNaAbertura
+  const problemaNoNumero = editando ? problemaNoNumeroNoOrgao(numeroNoOrgao) : null
 
   /**
    * Grava a capa inteira de uma vez: os dados do processo (com a troca de
@@ -220,8 +206,6 @@ export default function HubProcesso() {
         objetoDemanda: objetoDemanda.trim(),
         // Só quando muda: a troca vai para a trilha (ADR-096), e em branco apaga.
         ...(numeroNoOrgao.trim() !== (proc.numeroNoOrgao ?? "") ? { numeroNoOrgao: numeroNoOrgao.trim() } : {}),
-        // Como o número: só a troca vai, e para a trilha (ADR-103).
-        ...(incorporacao && abertoNoOrgaoEm !== incorporacao.abertoNoOrgaoEm ? { abertoNoOrgaoEm } : {}),
         // A troca de secretaria vai para a trilha; mantida, nem é enviada.
         secretariaId: secretaria && secretaria !== proc.secretariaId ? secretaria : undefined,
         // Como a secretaria: só a troca vai, e para a trilha.
@@ -541,20 +525,8 @@ export default function HubProcesso() {
                 · Processo no órgão nº <span className="font-mono">{proc.numeroNoOrgao}</span>
               </span>
             )}
-            {incorporacao && (
-              <span className="ml-2">
-                <Tag tone="neutral">Incorporado</Tag>
-              </span>
-            )}
             {!editando && (
               <h1 className="mt-2 mb-0 font-display text-2xl font-extrabold tracking-tight break-words text-text-1">{proc.objeto}</h1>
-            )}
-            {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
-            {incorporacao && (
-              <p className="m-0 mt-1 text-sm text-text-3">
-                Aberto no órgão em {formatData(incorporacao.abertoNoOrgaoEm)}. Incorporado à plataforma em{" "}
-                {formatDataHora(incorporacao.incorporadoEm)}.
-              </p>
             )}
           </div>
           {!editando ? (
@@ -566,16 +538,16 @@ export default function HubProcesso() {
               <p id="motivo-salvar-capa" className="sr-only">
                 {!valorValido
                   ? "Informe um valor estimado maior que zero."
-                  : problemaNaIdentificacao ?? "Escolha a forma da dispensa: direta ou com disputa."}
+                  : problemaNoNumero ?? "Escolha a forma da dispensa: direta ou com disputa."}
               </p>
               <Button variant="secondary" size="sm" disabled={pendente} onClick={cancelarEdicao}>
                 Cancelar
               </Button>
               <Button
                 size="sm"
-                disabled={pendente || !trocaDefinida || !valorValido || problemaNaIdentificacao !== null}
+                disabled={pendente || !trocaDefinida || !valorValido || problemaNoNumero !== null}
                 ariaDescribedBy={
-                  trocaDefinida && valorValido && problemaNaIdentificacao === null ? undefined : "motivo-salvar-capa"
+                  trocaDefinida && valorValido && problemaNoNumero === null ? undefined : "motivo-salvar-capa"
                 }
                 onClick={() => void salvarEdicao()}
               >
@@ -614,26 +586,7 @@ export default function HubProcesso() {
                   placeholder="Ex: 006178/2025"
                 />
                 <p className="m-0 mt-1 text-xs text-text-3">
-                  {problemaNoNumero ??
-                    (incorporacao
-                      ? "Obrigatório no processo incorporado. Sai na abertura dos documentos concluídos a partir de agora."
-                      : "Opcional. Sai na abertura dos documentos concluídos a partir de agora.")}
-                </p>
-              </Campo>
-            </dl>
-          )}
-
-          {editando && incorporacao && (
-            <dl className="m-0">
-              <Campo rotulo="Data de Abertura no Órgão" editando>
-                <Input
-                  type="date"
-                  value={abertoNoOrgaoEm}
-                  onChange={(e) => setAbertoNoOrgaoEm(e.target.value)}
-                  ariaLabel="Data de abertura no órgão"
-                />
-                <p className="m-0 mt-1 text-xs text-text-3">
-                  {problemaNaAbertura ?? "O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."}
+                  {problemaNoNumero ?? "Opcional. Sai na abertura dos documentos concluídos a partir de agora."}
                 </p>
               </Campo>
             </dl>

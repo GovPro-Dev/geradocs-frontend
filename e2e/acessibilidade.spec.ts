@@ -113,13 +113,6 @@ test("o cadastro de processo não tem violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
-test("a incorporação de processo não tem violação grave", async ({ page }) => {
-  await comSessao(page)
-  await page.goto(rota("/processos/incorporar"))
-
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
 test("o timbre do órgão não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await page.goto(rota("/configuracoes/timbre"))
