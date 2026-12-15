@@ -363,9 +363,10 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
       propostaId?: string
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
-    },
+    // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
+    // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
+    // 10/12/2026).
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) }),
   })
 }
 
