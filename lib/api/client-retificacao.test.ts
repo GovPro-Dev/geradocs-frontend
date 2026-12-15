@@ -133,3 +133,34 @@ describe("retificação de documento", () => {
     expect((await getCorpoDocumento(PROCESSO, "ETP"))[0]?.texto).toBe("Necessidade.")
   })
 })
+
+describe("a v1 que incorpora a versão 0 feita fora (ADR-109 do back-end)", () => {
+  it("vai como incorporação, e a situação da versão 0 passa pelo cliente", async () => {
+    servidorQueConclui()
+    const corpos: unknown[] = []
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/finalize`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json({ ...documentoApi, finalized: true, currentVersion: 1 })
+      }),
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({
+          revision: 1,
+          pieceNumber: null,
+          choiceRequired: true,
+          incorporationBlockedReason: null,
+          differences: [],
+          errataAvailable: true,
+          pagesAvailable: false,
+        }),
+      ),
+    )
+    const { gerarDocumento, situacaoDaVersaoZero } = await carregarClienteLimpo()
+
+    expect((await situacaoDaVersaoZero(PROCESSO, "ETP")).escolhaExigida).toBe(true)
+    await gerarDocumento({ processoId: PROCESSO, tipo: "ETP", incorporacao: true })
+    await gerarDocumento({ processoId: PROCESSO, tipo: "ETP" })
+
+    expect(corpos).toEqual([{ incorporation: true }, {}])
+  })
+})

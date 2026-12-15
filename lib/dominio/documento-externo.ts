@@ -24,6 +24,16 @@ export function problemaNoArquivoExterno(arquivo: { name: string; size: number }
   return null
 }
 
+/** O número da peça no processo físico ou no outro sistema, como o servidor aceita (ADR-109 do back-end). */
+export const PECA_MAXIMA_EXTERNA = 40
+
+/** O número da peça é opcional; o problema é só o tamanho, sem os espaços das pontas. */
+export function problemaNoNumeroDaPeca(valor: string): string | null {
+  return valor.trim().length > PECA_MAXIMA_EXTERNA
+    ? `O número da peça precisa ter no máximo ${PECA_MAXIMA_EXTERNA} caracteres.`
+    : null
+}
+
 /** Quem elaborou é opcional; o problema é só o tamanho. */
 export function problemaNoAutorExterno(valor: string): string | null {
   return valor.trim().length > AUTOR_MAXIMO_EXTERNO
@@ -50,6 +60,8 @@ export interface RascunhoExterno {
   arquivo: { name: string; size: number } | null
   autor: string
   datadoEm: string
+  /** O número da peça; ausente nos rascunhos que não o pedem. */
+  peca?: string
 }
 
 /**
@@ -61,7 +73,8 @@ export function problemaNoRascunhoExterno(rascunho: RascunhoExterno, hoje: strin
   return (
     problemaNoArquivoExterno(rascunho.arquivo) ??
     problemaNoAutorExterno(rascunho.autor) ??
-    problemaNaDataDoDocumento(rascunho.datadoEm, hoje)
+    problemaNaDataDoDocumento(rascunho.datadoEm, hoje) ??
+    problemaNoNumeroDaPeca(rascunho.peca ?? "")
   )
 }
 

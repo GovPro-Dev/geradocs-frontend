@@ -29,6 +29,7 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
+import { useVersaoZero } from "@/lib/api/hooks"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -78,9 +79,10 @@ export function EtapaFinal({
   /**
    * `regerar` distingue a primeira geração de uma versão nova;
    * `elaboracao` leva quem elaborou e o ato normativo (ADR-044);
-   * `retificacao` vem quando a versão nova foi declarada retificação.
+   * `retificacao` vem quando a versão nova foi declarada retificação;
+   * `incorporacao`, quando a v1 incorpora a versão 0 feita fora (ADR-109 do back-end).
    */
-  onGerar: (regerar: boolean, elaboracao: Elaboracao, retificacao?: Retificacao) => void
+  onGerar: (regerar: boolean, elaboracao: Elaboracao, retificacao?: Retificacao, incorporacao?: boolean) => void
   /** Leva ao acervo, onde o documento gerado é baixado. */
   onVisualizar: () => void
 }) {
@@ -88,13 +90,25 @@ export function EtapaFinal({
   const [novaVersao, setNovaVersao] = useState<EscolhaDaNovaVersao>(NOVA_VERSAO_INICIAL)
   const [tentou, setTentou] = useState(false)
   const elaboracaoOk = Object.keys(errosDaElaboracao(escolha)).length === 0
+  // A v1 do documento com versão 0 feita fora diz se é incorporação ou
+  // retificação (ADR-109 do back-end). Enquanto a situação não chega, o botão
+  // espera: concluir sem a escolha seria recusado pelo servidor.
+  const situacao = useVersaoZero(processoId, tipo, !jaGerado && !retificacaoExigida)
+  const daVersaoZero =
+    !jaGerado && !retificacaoExigida && situacao.data?.escolhaExigida && situacao.data.revisao !== undefined
+      ? { revisao: situacao.data.revisao, incorporacaoBloqueada: situacao.data.incorporacaoBloqueada }
+      : undefined
+  const lendoAVersaoZero = !jaGerado && !retificacaoExigida && situacao.isPending
   // Depois da primeira geração, toda versão nova diz como entra no histórico.
   const versaoNova = jaGerado || retificacaoExigida
-  const faltaNaVersao = versaoNova ? faltaNaNovaVersao(novaVersao) : null
+  const pergunta = versaoNova || daVersaoZero !== undefined
+  const faltaNaVersao = pergunta ? faltaNaNovaVersao(novaVersao, daVersaoZero) : null
   const gerar = () => {
     setTentou(true)
-    if (!elaboracaoOk || faltaNaVersao) return
+    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero) return
     if (versaoNova) onGerar(true, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao))
+    else if (daVersaoZero)
+      onGerar(false, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao), novaVersao.modo === "incorporacao")
     else onGerar(false, elaboracaoDe(escolha, tipo))
   }
   const retificando = retificacaoDa(novaVersao) != null
@@ -158,7 +172,7 @@ export function EtapaFinal({
         onChange={setEscolha}
         mostrarErros={tentou}
       />
-      {versaoNova && (
+      {pergunta && (
         <NovaVersaoDoDocumento
           tipo={tipo}
           versaoAtual={versaoAtual}
@@ -166,6 +180,7 @@ export function EtapaFinal({
           exigeRetificacao={retificacaoExigida}
           escolha={novaVersao}
           onChange={setNovaVersao}
+          daVersaoZero={daVersaoZero}
         />
       )}
 
@@ -218,17 +233,30 @@ export function EtapaFinal({
             </Button>
           </>
         ) : (
-          <Button
-            variant="success"
-            icon={<IconDownload size={14} strokeWidth={2.5} />}
-            disabled={pendente || !pronto}
-            // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
-            // que só existe para quem enxerga a tela.
-            ariaDescribedBy="motivo-da-geracao"
-            onClick={gerar}
-          >
-            {pendente ? `Gerando ${tipo}...` : `Finalizar e Gerar ${tipo}`}
-          </Button>
+          <>
+            {daVersaoZero && faltaNaVersao && (
+              <p id="motivo-da-nova-versao" className="m-0 mr-auto text-xs text-text-muted">
+                {faltaNaVersao}
+              </p>
+            )}
+            <Button
+              variant="success"
+              icon={<IconDownload size={14} strokeWidth={2.5} />}
+              disabled={pendente || !pronto || lendoAVersaoZero || faltaNaVersao != null}
+              // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
+              // que só existe para quem enxerga a tela.
+              ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}
+              onClick={gerar}
+            >
+              {pendente
+                ? `Gerando ${tipo}...`
+                : novaVersao.modo === "incorporacao" && daVersaoZero
+                  ? `Incorporar e Gerar ${tipo}`
+                  : retificando && daVersaoZero
+                    ? `Retificar e Gerar ${tipo}`
+                    : `Finalizar e Gerar ${tipo}`}
+            </Button>
+          </>
         )}
       </div>
 

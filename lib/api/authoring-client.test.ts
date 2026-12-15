@@ -584,6 +584,109 @@ describe("comparação entre versões", () => {
   })
 })
 
+describe("a v1 diante da versão 0 feita fora (ADR-109)", () => {
+  it("a errata da versão 0 traz a revisão, a peça e a página de cada entrada", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions/comparison`, () =>
+        HttpResponse.json({
+          from: 0,
+          to: 1,
+          sections: [],
+          errata: [
+            { sectionCode: "4", title: "Prazo", ondeSeLe: "30 dias.", leiaSe: "45 dias.", originalPage: 3 },
+            { sectionCode: "5", title: "Foro", ondeSeLe: undefined, leiaSe: "Vitória.", originalPage: null },
+          ],
+          originalRevision: 2,
+          originalPieceNumber: "000016",
+        }),
+      ),
+    )
+    const { compararVersoes } = await carregarClienteLimpo()
+
+    const comparacao = await compararVersoes(PROCESSO, "ETP", 0, 1)
+
+    expect(comparacao.original).toEqual({ revisao: 2, peca: "000016" })
+    expect(comparacao.errata).toEqual([
+      { id: "4", titulo: "Prazo", ondeSeLe: "30 dias.", leiaSe: "45 dias.", paginaDoOriginal: 3 },
+      { id: "5", titulo: "Foro", ondeSeLe: undefined, leiaSe: "Vitória." },
+    ])
+  })
+
+  it("sem peça informada, a errata da versão 0 cita só a revisão", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions/comparison`, () =>
+        HttpResponse.json({ from: 0, to: 1, sections: [], errata: [], originalRevision: 1, originalPieceNumber: null }),
+      ),
+    )
+    const { compararVersoes } = await carregarClienteLimpo()
+    expect((await compararVersoes(PROCESSO, "ETP", 0, 1)).original).toEqual({ revisao: 1 })
+  })
+
+  it("a situação da versão 0 vem no vocabulário da tela, com e sem versão 0", async () => {
+    const respostas = [
+      {
+        revision: 2,
+        pieceNumber: "17",
+        choiceRequired: true,
+        incorporationBlockedReason: "A v1 não tem o mesmo texto da versão 0 em: Prazo. Conclua como retificação.",
+        differences: ["Prazo"],
+        errataAvailable: true,
+        pagesAvailable: true,
+      },
+      {
+        revision: null,
+        pieceNumber: null,
+        choiceRequired: false,
+        incorporationBlockedReason: null,
+        differences: [],
+        errataAvailable: false,
+        pagesAvailable: false,
+      },
+    ]
+    let url = ""
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, ({ request }) => {
+        url = request.url
+        return HttpResponse.json(respostas.shift())
+      }),
+    )
+    const { situacaoDaVersaoZero } = await carregarClienteLimpo()
+
+    expect(await situacaoDaVersaoZero(PROCESSO, "TR")).toEqual({
+      revisao: 2,
+      peca: "17",
+      escolhaExigida: true,
+      incorporacaoBloqueada: "A v1 não tem o mesmo texto da versão 0 em: Prazo. Conclua como retificação.",
+      diferencas: ["Prazo"],
+      errataDisponivel: true,
+      paginasDisponiveis: true,
+    })
+    expect(url).toBe(`${urlDaApi}/procurement-processes/${PROCESSO}/documents/TR/version-zero`)
+    expect(await situacaoDaVersaoZero(PROCESSO, "TR")).toEqual({
+      escolhaExigida: false,
+      diferencas: [],
+      errataDisponivel: false,
+      paginasDisponiveis: false,
+    })
+  })
+
+  it("a incorporação vai como `incorporation: true`; sem ela, não vai nada", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/finalize`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json({ ...documentoApi, finalized: true, currentVersion: 1 })
+      }),
+    )
+    const { concluirDocumento } = await carregarClienteLimpo()
+
+    await concluirDocumento(PROCESSO, "ETP", undefined, undefined, true)
+    await concluirDocumento(PROCESSO, "ETP", undefined, undefined, false)
+
+    expect(corpos).toEqual([{ incorporation: true }, {}])
+  })
+})
+
 describe("seções criadas pelo servidor", () => {
   it("traduz a origem e omite fundamento e orientação", async () => {
     servidor.use(

@@ -504,6 +504,7 @@ export function ChoiceCard({
   title,
   desc,
   size = "normal",
+  disabled = false,
 }: {
   selected: boolean
   onClick: () => void
@@ -511,12 +512,15 @@ export function ChoiceCard({
   title: string
   desc?: string
   size?: "normal" | "small"
+  /** A opção existe, mas não vale agora; o motivo vai num aviso ao lado. */
+  disabled?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full cursor-pointer items-center gap-3.5 rounded-card text-left transition-colors ${
+      disabled={disabled}
+      className={`flex w-full cursor-pointer items-center gap-3.5 rounded-card text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
         size === "small" ? "px-4 py-3" : "px-5 py-4"
       } ${selected ? "border-2 border-royal bg-tint-royal-bg" : "border border-border bg-surface"}`}
     >

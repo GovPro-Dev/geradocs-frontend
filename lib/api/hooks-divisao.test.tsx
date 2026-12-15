@@ -88,6 +88,7 @@ describe("a confirmação da divisão", () => {
       JSON.stringify(chaves.trilha(PROCESSO)),
       JSON.stringify(chaves.processo(PROCESSO)),
       JSON.stringify(["processos"]),
+      JSON.stringify(["versao-zero", PROCESSO]),
     ])
   })
 

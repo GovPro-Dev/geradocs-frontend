@@ -131,3 +131,87 @@ describe("errata do documento", () => {
     expect(screen.getByText(/seção suprimida nesta versão/i)).toBeInTheDocument()
   })
 })
+
+describe("errata a partir da versão 0 feita fora (ADR-109 do back-end)", () => {
+  function comVersaoZero(paginas: boolean) {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({
+          revision: 2,
+          pieceNumber: null,
+          choiceRequired: false,
+          incorporationBlockedReason: null,
+          differences: [],
+          errataAvailable: true,
+          pagesAvailable: paginas,
+        }),
+      ),
+    )
+  }
+
+  it("com a v1 só, a versão 0 conferida já dá o que comparar, e a errata cita peça e página", async () => {
+    comVersoes(1)
+    comVersaoZero(true)
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions/comparison`, ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.searchParams.get("from")).toBe("0")
+        return HttpResponse.json({
+          from: 0,
+          to: 1,
+          sections: [],
+          errata: [
+            { sectionCode: "4", title: "Prazo", ondeSeLe: "30 dias.", leiaSe: "45 dias.", originalPage: 3 },
+            { sectionCode: "AH-1", title: "Foro", leiaSe: "Vitória.", originalPage: null },
+          ],
+          originalRevision: 2,
+          originalPieceNumber: "000016",
+        })
+      }),
+    )
+    renderizar(<ErrataDoDocumento {...padrao} />)
+
+    await escolher("Versão de origem da errata", 0)
+    await escolher("Versão de destino da errata", 1)
+
+    expect(await screen.findByText(/Onde se lê, na versão 0 feita fora: revisão 2/)).toHaveTextContent(
+      "Onde se lê, na versão 0 feita fora: revisão 2, peça nº 000016.",
+    )
+    expect(screen.getByText("página 3 do original")).toBeInTheDocument()
+    expect(screen.getAllByText(/do original/)).toHaveLength(1)
+  })
+
+  it("sem página do original (DOCX, ou PDF sem página lida), a errata diz que cita a seção", async () => {
+    comVersoes(1)
+    comVersaoZero(false)
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions/comparison`, () =>
+        HttpResponse.json({
+          from: 0,
+          to: 1,
+          sections: [],
+          errata: [{ sectionCode: "4", title: "Prazo", ondeSeLe: "30 dias.", leiaSe: "45 dias.", originalPage: null }],
+          originalRevision: 2,
+          originalPieceNumber: null,
+        }),
+      ),
+    )
+    renderizar(<ErrataDoDocumento {...padrao} />)
+
+    await escolher("Versão de origem da errata", 0)
+    await escolher("Versão de destino da errata", 1)
+
+    expect(await screen.findByText(/Onde se lê, na versão 0 feita fora/)).toHaveTextContent(
+      "Onde se lê, na versão 0 feita fora: revisão 2. Sem página do original: a errata cita a seção.",
+    )
+  })
+
+  it("sem a divisão conferida, a versão 0 não é oferecida", async () => {
+    comVersoes(2)
+    renderizar(<ErrataDoDocumento {...padrao} />)
+
+    await userEvent.click(await screen.findByRole("button", { name: "Versão de origem da errata" }))
+    expect(await screen.findByRole("option", { name: /^v1 / })).toBeInTheDocument()
+    expect(screen.queryByRole("option", { name: /^v0 / })).not.toBeInTheDocument()
+  })
+})

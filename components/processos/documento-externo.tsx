@@ -7,12 +7,13 @@ import { Button, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } 
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { baixarVersaoExterna } from "@/lib/api/documento-externo-client"
-import { useAnexarVersaoExterna, useEspacoExterno } from "@/lib/api/hooks"
+import { useAnexarVersaoExterna, useDefinirNumeroDaPeca, useEspacoExterno } from "@/lib/api/hooks"
 import {
   problemaDeEspaco,
   problemaNaDataDoDocumento,
   problemaNoArquivoExterno,
   problemaNoAutorExterno,
+  problemaNoNumeroDaPeca,
   problemaNoRascunhoExterno,
   resumoDoEspaco,
 } from "@/lib/dominio"
@@ -33,9 +34,10 @@ export interface RascunhoDoDocumentoExterno {
   arquivo: File | null
   autor: string
   datadoEm: string
+  peca: string
 }
 
-export const RASCUNHO_EXTERNO_VAZIO: RascunhoDoDocumentoExterno = { arquivo: null, autor: "", datadoEm: "" }
+export const RASCUNHO_EXTERNO_VAZIO: RascunhoDoDocumentoExterno = { arquivo: null, autor: "", datadoEm: "", peca: "" }
 
 /**
  * O arquivo e, depois dele, quem elaborou e a data. Os dois só aparecem com o
@@ -55,6 +57,7 @@ export function CamposDoDocumentoExterno({
   const problemaNoArquivo = valor.arquivo ? problemaNoArquivoExterno(valor.arquivo) : null
   const problemaNoAutor = problemaNoAutorExterno(valor.autor)
   const problemaNaData = problemaNaDataDoDocumento(valor.datadoEm)
+  const problemaNaPeca = problemaNoNumeroDaPeca(valor.peca)
   return (
     <div className="flex flex-col gap-3">
       <FileUpload
@@ -70,7 +73,7 @@ export function CamposDoDocumentoExterno({
           ) : (
             <p className="m-0 text-sm text-text-3">{formatarBytes(valor.arquivo.size)}</p>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <FormField label="Quem Elaborou" htmlFor={`${id}-autor`}>
               <Input
                 id={`${id}-autor`}
@@ -88,6 +91,15 @@ export function CamposDoDocumentoExterno({
                 onChange={(e) => onChange({ ...valor, datadoEm: e.target.value })}
               />
               {problemaNaData && <ValidationMsg type="error" msg={problemaNaData} />}
+            </FormField>
+            <FormField label="Nº da Peça" htmlFor={`${id}-peca`}>
+              <Input
+                id={`${id}-peca`}
+                value={valor.peca}
+                onChange={(e) => onChange({ ...valor, peca: e.target.value })}
+                placeholder="Opcional"
+              />
+              {problemaNaPeca && <ValidationMsg type="error" msg={problemaNaPeca} />}
             </FormField>
           </div>
         </>
@@ -149,18 +161,22 @@ function autoria(versao: VersaoExterna): string | null {
  * logo abaixo, todas baixáveis. Recebe as revisões de um tipo só, da mais
  * nova para a mais antiga, como o servidor as devolve.
  *
- * @param podeDividir o documento ainda não tem versão feita na plataforma e o
- *                    processo está aberto: a revisão com texto pode ser
- *                    dividida em seções (ADR-108 do back-end)
+ * @param podeDividir     o documento ainda não tem versão feita na plataforma e o
+ *                        processo está aberto: a revisão com texto pode ser
+ *                        dividida em seções (ADR-108 do back-end)
+ * @param podeCorrigirPeca o processo está aberto: o número da peça se corrige
+ *                        mesmo depois da v1 (ADR-109 do back-end)
  */
 export function VersaoZero({
   processoId,
   revisoes,
   podeDividir = false,
+  podeCorrigirPeca = false,
 }: {
   processoId: string
   revisoes: VersaoExterna[]
   podeDividir?: boolean
+  podeCorrigirPeca?: boolean
 }) {
   const [verAnteriores, setVerAnteriores] = useState(false)
   const vigente = revisoes.find((r) => r.vigente) ?? revisoes[0]
@@ -186,6 +202,7 @@ export function VersaoZero({
         </div>
         <BaixarVersaoExterna processoId={processoId} versao={vigente} />
       </div>
+      <NumeroDaPeca processoId={processoId} versao={vigente} podeCorrigir={podeCorrigirPeca} />
       {vigente.divisaoConferidaPor && vigente.divisaoConferidaEm && (
         <p className="m-0 mt-2 text-sm text-text-3">
           Divisão em seções conferida por {vigente.divisaoConferidaPor} em {formatDataHora(vigente.divisaoConferidaEm)}.
@@ -232,6 +249,88 @@ export function VersaoZero({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * O número da peça da revisão vigente: mostrado quando informado, e
+ * corrigível no processo aberto. A errata da versão 0 o cita.
+ */
+function NumeroDaPeca({
+  processoId,
+  versao,
+  podeCorrigir,
+}: {
+  processoId: string
+  versao: VersaoExterna
+  podeCorrigir: boolean
+}) {
+  const id = useId()
+  const definir = useDefinirNumeroDaPeca(processoId)
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState("")
+  const problema = problemaNoNumeroDaPeca(valor)
+  if (!editando) {
+    if (!versao.peca && !podeCorrigir) return null
+    return (
+      <p className="m-0 mt-2 flex flex-wrap items-center gap-2 text-sm text-text-3">
+        {versao.peca ? (
+          <span>
+            Peça nº <span className="font-mono">{versao.peca}</span>
+          </span>
+        ) : (
+          <span>Sem número da peça.</span>
+        )}
+        {podeCorrigir && (
+          <button
+            type="button"
+            onClick={() => {
+              setValor(versao.peca ?? "")
+              definir.reset()
+              setEditando(true)
+            }}
+            className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+          >
+            {versao.peca ? "Corrigir" : "Informar Nº da Peça"}
+          </button>
+        )}
+      </p>
+    )
+  }
+  const salvar = () =>
+    definir.mutate({ tipo: versao.tipo, revisao: versao.revisao, peca: valor }, { onSuccess: () => setEditando(false) })
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      <label htmlFor={`${id}-peca`} className="text-sm font-semibold text-text-2">
+        Nº da Peça
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id={`${id}-peca`}
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          placeholder="Em branco, apaga"
+          className="max-w-60"
+        />
+        <Button
+          size="sm"
+          disabled={problema !== null || definir.isPending}
+          ariaDescribedBy={problema ? `${id}-peca-problema` : undefined}
+          onClick={salvar}
+        >
+          {definir.isPending ? "Salvando..." : "Salvar"}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={definir.isPending} onClick={() => setEditando(false)}>
+          Cancelar
+        </Button>
+      </div>
+      {problema && (
+        <div id={`${id}-peca-problema`}>
+          <ValidationMsg type="error" msg={problema} />
+        </div>
+      )}
+      {definir.isError && <ValidationMsg type="error" msg={definir.error.message} />}
     </div>
   )
 }
@@ -291,6 +390,7 @@ export function AnexarDocumentoExterno({
         arquivo: rascunho.arquivo,
         ...(rascunho.autor.trim() ? { autor: rascunho.autor.trim() } : {}),
         ...(rascunho.datadoEm ? { datadoEm: rascunho.datadoEm } : {}),
+        ...(rascunho.peca.trim() ? { peca: rascunho.peca.trim() } : {}),
       },
       {
         onSuccess: (versao) => {

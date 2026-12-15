@@ -795,6 +795,8 @@ export async function concluirDocumento(
   retificacao?: Retificacao,
   /** Quem elaborou e o ato normativo (ADR-044); ausentes, vale o padrão do servidor. */
   elaboracao?: Elaboracao,
+  /** A v1 incorpora a versão 0 feita fora, com o mesmo texto (ADR-109). */
+  incorporacao = false,
 ): Promise<DocumentoEmElaboracao> {
   const ato = elaboracao?.ato;
   const responsavel = elaboracao?.responsavel;
@@ -814,6 +816,7 @@ export async function concluirDocumento(
           : {}),
         ...(ato && "normaId" in ato ? { legalActRegulationId: ato.normaId } : {}),
         ...(ato && "citacao" in ato ? { legalActCitation: ato.citacao } : {}),
+        ...(incorporacao ? { incorporation: true } : {}),
       }),
     }),
     tipo,
@@ -931,7 +934,10 @@ interface ComparacaoApi {
     title: string;
     ondeSeLe?: string;
     leiaSe?: string;
+    originalPage?: number | null;
   }[];
+  originalRevision?: number | null;
+  originalPieceNumber?: string | null;
 }
 
 export interface ComparacaoDeVersoes {
@@ -945,7 +951,52 @@ export interface ComparacaoDeVersoes {
     textoAtual?: string;
   }[];
   /** Só o que mudou, no formato "onde se lê / leia-se". */
-  errata: { id: string; titulo: string; ondeSeLe?: string; leiaSe?: string }[];
+  errata: { id: string; titulo: string; ondeSeLe?: string; leiaSe?: string; paginaDoOriginal?: number }[];
+  /** Presente quando a comparação parte da versão 0 feita fora (ADR-109). */
+  original?: { revisao: number; peca?: string };
+}
+
+/**
+ * O que a v1 pode ser diante da versão 0 feita fora (ADR-109 do back-end).
+ * Sem versão 0, `revisao` é ausente e nada é exigido.
+ */
+export interface SituacaoDaVersaoZero {
+  revisao?: number;
+  peca?: string;
+  /** A v1 precisa dizer se é incorporação ou retificação. */
+  escolhaExigida: boolean;
+  /** Por que a v1 não pode ser incorporação; ausente quando pode. */
+  incorporacaoBloqueada?: string;
+  /** Os títulos das seções em que a v1 não tem o mesmo texto da versão 0. */
+  diferencas: string[];
+  /** A errata pode partir da versão 0. */
+  errataDisponivel: boolean;
+  /** A versão 0 é PDF conferido, com a página de cada seção. */
+  paginasDisponiveis: boolean;
+}
+
+interface SituacaoDaVersaoZeroApi {
+  revision?: number | null;
+  pieceNumber?: string | null;
+  choiceRequired: boolean;
+  incorporationBlockedReason?: string | null;
+  differences: string[];
+  errataAvailable: boolean;
+  pagesAvailable: boolean;
+}
+
+/** A situação da versão 0 do documento; só lê, sem criar o documento. */
+export async function situacaoDaVersaoZero(processoId: string, tipo: TipoDocumento): Promise<SituacaoDaVersaoZero> {
+  const situacao = await requisicaoProtegida<SituacaoDaVersaoZeroApi>(`${rota(processoId, tipo)}/version-zero`);
+  return {
+    ...(situacao.revision != null ? { revisao: situacao.revision } : {}),
+    ...(situacao.pieceNumber ? { peca: situacao.pieceNumber } : {}),
+    escolhaExigida: situacao.choiceRequired,
+    ...(situacao.incorporationBlockedReason ? { incorporacaoBloqueada: situacao.incorporationBlockedReason } : {}),
+    diferencas: situacao.differences,
+    errataDisponivel: situacao.errataAvailable,
+    paginasDisponiveis: situacao.pagesAvailable,
+  };
 }
 
 /**
@@ -979,7 +1030,16 @@ export async function compararVersoes(
       titulo: entrada.title,
       ondeSeLe: entrada.ondeSeLe,
       leiaSe: entrada.leiaSe,
+      ...(entrada.originalPage != null ? { paginaDoOriginal: entrada.originalPage } : {}),
     })),
+    ...(comparacao.originalRevision != null
+      ? {
+          original: {
+            revisao: comparacao.originalRevision,
+            ...(comparacao.originalPieceNumber ? { peca: comparacao.originalPieceNumber } : {}),
+          },
+        }
+      : {}),
   };
 }
 

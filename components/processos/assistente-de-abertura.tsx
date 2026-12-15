@@ -449,6 +449,7 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                 arquivo: rascunho.arquivo,
                 ...(rascunho.autor.trim() ? { autor: rascunho.autor.trim() } : {}),
                 ...(rascunho.datadoEm ? { datadoEm: rascunho.datadoEm } : {}),
+                ...(rascunho.peca.trim() ? { peca: rascunho.peca.trim() } : {}),
               },
             ]
           : [];

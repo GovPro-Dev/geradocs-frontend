@@ -138,7 +138,11 @@ test("no assistente: cada documento escolhe arquivo ou elaboração, e os arquiv
   await expect(page).toHaveURL(new RegExp(`/processos/conferir-divisao/?\\?id=${incorporado.id}&tipo=etp&fila=tr$`))
   expect(ordem).toEqual(["processo", "ETP", "TR"])
   expect(envios).toEqual([
-    { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" } },
+    {
+      tipo: "ETP",
+      arquivo: "ETP assinado.pdf",
+      dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20", pieceNumber: null },
+    },
     { tipo: "TR", arquivo: "tr.docx", dados: null },
   ])
   await expect(
@@ -271,10 +275,15 @@ test("na capa: o primeiro envio pelo cartão, com quem elaborou e a data, e a re
   await painel.locator('input[type="file"]').setInputFiles(PDF("etp.pdf"))
   await painel.getByLabel("Quem Elaborou").fill("  Maria da Silva ")
   await painel.getByLabel("Data do Documento").fill("2025-10-20")
+  await painel.getByLabel("Nº da Peça").fill(" 000016 ")
   await painel.getByRole("button", { name: "Anexar" }).click()
   await expect(page.getByText("Versão 0 · revisão 1")).toBeVisible()
   expect(enviados).toEqual([
-    { tipo: "ETP", arquivo: "etp.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20" } },
+    {
+      tipo: "ETP",
+      arquivo: "etp.pdf",
+      dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20", pieceNumber: "000016" },
+    },
   ])
 
   await page.unroute(`${API}/procurement-processes/*/documents/*/external-versions`)

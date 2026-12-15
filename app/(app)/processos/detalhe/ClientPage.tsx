@@ -440,7 +440,14 @@ export default function HubProcesso() {
 
         <ProgressBar percent={progresso} />
 
-        {revisoesDeFora.length > 0 && <VersaoZero processoId={processoId} revisoes={revisoesDeFora} podeDividir={podeAnexarDeFora} />}
+        {revisoesDeFora.length > 0 && (
+          <VersaoZero
+            processoId={processoId}
+            revisoes={revisoesDeFora}
+            podeDividir={podeAnexarDeFora}
+            podeCorrigirPeca={proc.status !== "concluido"}
+          />
+        )}
         {anexandoDeFora === tipo && podeAnexarDeFora && (
           <AnexarDocumentoExterno
             processoId={processoId}
