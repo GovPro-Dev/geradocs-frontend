@@ -1544,31 +1544,4 @@ describe("processo incorporado", () => {
     // O servidor registra a incorporação sem motivo, como registra a criação.
     expect(trilha[0]).toMatchObject({ autor: "Maria", comentario: null })
   })
-
-  it("a trilha mostra o documento de fora anexado, com o motivo que o servidor escreveu", async () => {
-    servidor.use(
-      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
-        HttpResponse.json([
-          {
-            event: "DOCUMENT_EXTERNAL_VERSION_ATTACHED",
-            actorName: "Maria",
-            occurredAt: "2026-12-13T01:30:00Z",
-            reason: "ETP · versão 0 feita fora · revisão 1 · etp.pdf (178 KB)",
-          },
-        ]),
-      ),
-    )
-    const { trilhaDoProcesso } = await carregarClienteLimpo()
-
-    const trilha = await trilhaDoProcesso(processoApi.id)
-
-    expect(trilha).toEqual([
-      {
-        evento: "documento_externo",
-        autor: "Maria",
-        data: "2026-12-13T01:30:00Z",
-        comentario: "ETP · versão 0 feita fora · revisão 1 · etp.pdf (178 KB)",
-      },
-    ])
-  })
 })

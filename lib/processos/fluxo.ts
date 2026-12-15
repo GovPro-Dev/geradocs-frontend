@@ -60,7 +60,6 @@ export const EVENTO_LABEL: Record<EventoProcesso, string> = {
   contextos_confirmados: "Contextos da Contratação",
   aviso_de_norma_mantido: "Seção Mantida Diante de Norma Alterada",
   incorporacao: "Incorporação do Processo",
-  documento_externo: "Documento de Fora Anexado",
 }
 
 /** A transição que sai de `de` sob `evento`, se existir. */

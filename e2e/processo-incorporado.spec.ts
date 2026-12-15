@@ -84,9 +84,6 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
     "07/10/2025",
   )
   await continuar.click()
-  // O quarto passo, dos documentos de fora (ADR-105 do back-end): sem arquivo, todos se elaboram aqui.
-  await page.getByRole("button", { name: /Continuar/ }).click()
-  await expect(page.getByRole("heading", { name: "Documentos de Fora" })).toBeVisible()
   await page.getByRole("button", { name: "Incorporar Processo →" }).click()
 
   await expect(page).toHaveURL(/\/processos\/?$/)

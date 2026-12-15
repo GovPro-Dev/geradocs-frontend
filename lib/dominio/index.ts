@@ -7,7 +7,6 @@
  * progresso — e nunca como fonte de verdade. Ver ADR §27.
  */
 
-export * from "@/lib/dominio/documento-externo"
 export * from "@/lib/dominio/entidade"
 export * from "@/lib/dominio/identidade"
 export * from "@/lib/dominio/indicadores"
