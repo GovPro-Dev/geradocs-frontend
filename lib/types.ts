@@ -155,12 +155,6 @@ export interface Processo {
    * e e-mail, e é ele que aparece nas telas.
    */
   numero: string
-  /**
-   * O número do processo no sistema do órgão (ADR-096 do back-end), como o
-   * protocolo o escreve. Opcional; quando informado, sai na abertura do
-   * documento no lugar do PROC.
-   */
-  numeroNoOrgao?: string
   /** Entidade dona do processo (escopo multi-tenant). */
   entidadeId: string
   /** Descrição/nomenclatura do processo — identifica-o no painel, listas e documentos. */
@@ -221,8 +215,6 @@ export interface Processo {
 
 export interface NovoProcessoInput {
   objeto: string
-  /** O número do processo no órgão (ADR-096 do back-end), quando já existe. */
-  numeroNoOrgao?: string
   objetoDemanda?: string
   modalidade: Modalidade
   /** O inciso do Art. 75, quando a modalidade é a dispensa. */

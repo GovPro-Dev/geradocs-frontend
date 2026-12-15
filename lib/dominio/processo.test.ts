@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  NUMERO_NO_ORGAO_MAX,
-  problemaNoNumeroNoOrgao,
   documentosPendentes,
   documentosPorFazerSemCobranca,
   statusDoDocumentoNoProcesso,
@@ -120,20 +118,5 @@ describe("statusDoDocumentoNoProcesso", () => {
   it("os demais tipos não mexem em status nenhum", () => {
     expect(statusDoDocumentoNoProcesso("Edital")).toEqual({})
     expect(statusDoDocumentoNoProcesso("Cotação")).toEqual({})
-  })
-})
-
-describe("problemaNoNumeroNoOrgao", () => {
-  it("em branco é não informado, e serve: o campo é opcional (ADR-096)", () => {
-    expect(problemaNoNumeroNoOrgao("")).toBeNull()
-    expect(problemaNoNumeroNoOrgao("   ")).toBeNull()
-    expect(problemaNoNumeroNoOrgao("006178/2025")).toBeNull()
-  })
-
-  it("aceita até 60 caracteres depois de aparar, como o back-end", () => {
-    expect(NUMERO_NO_ORGAO_MAX).toBe(60)
-    expect(problemaNoNumeroNoOrgao("9".repeat(60))).toBeNull()
-    expect(problemaNoNumeroNoOrgao(` ${"9".repeat(60)} `)).toBeNull()
-    expect(problemaNoNumeroNoOrgao("9".repeat(61))).toBe("O número do processo no órgão tem até 60 caracteres.")
   })
 })

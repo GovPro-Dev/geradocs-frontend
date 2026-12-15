@@ -299,12 +299,6 @@ describe("criarProcessoReal", () => {
 
     await criarProcessoReal({ ...entrada, naturezaDoObjeto: "SERVICES" })
     expect(corpo.objectNature).toBe("SERVICES")
-    // Sem o número do órgão vai nulo; com ele, aparado (ADR-096).
-    expect(corpo.externalProtocolNumber).toBeNull()
-    await criarProcessoReal({ ...entrada, numeroNoOrgao: "  006178/2025 " })
-    expect(corpo.externalProtocolNumber).toBe("006178/2025")
-    await criarProcessoReal({ ...entrada, numeroNoOrgao: "   " })
-    expect(corpo.externalProtocolNumber).toBeNull()
   })
 
   it("preserva o objeto da demanda e o fundamento legal quando existem", async () => {
@@ -441,42 +435,6 @@ describe("atualizarProcessoReal", () => {
     await atualizarProcessoReal({ ...atual, naturezaDoObjeto: undefined }, { objeto: "Outra" })
 
     expect(corpos.map((corpo) => corpo.objectNature)).toEqual(["GOODS", "WORKS_AND_ENGINEERING", null, null])
-  })
-
-  it("o número do processo no órgão vai só quando muda, e em branco o apaga (ADR-096)", async () => {
-    const corpos: Record<string, unknown>[] = []
-    const comNumero = { ...processoApi, externalProtocolNumber: "006178/2025" }
-    servidor.use(
-      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(comNumero)),
-      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
-        corpos.push((await request.json()) as Record<string, unknown>)
-        return HttpResponse.json(comNumero)
-      }),
-    )
-    const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
-    const atual = await obterProcesso(processoApi.id)
-    expect(atual.numeroNoOrgao).toBe("006178/2025")
-    expect(atual.numero).toBe(processoApi.processNumber)
-
-    await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
-    await atualizarProcessoReal(atual, { numeroNoOrgao: "  2311/2026 " })
-    await atualizarProcessoReal(atual, { numeroNoOrgao: "   " })
-
-    // Ausente, o servidor mantém o atual: a edição de outro campo não o toca.
-    expect(corpos[0]).not.toHaveProperty("externalProtocolNumber")
-    expect(corpos[1]?.externalProtocolNumber).toBe("2311/2026")
-    expect(corpos[2]?.externalProtocolNumber).toBe("")
-  })
-
-  it("processo sem número no órgão não o inventa", async () => {
-    servidor.use(
-      http.get(`${urlDaApi}/procurement-processes/:id`, () =>
-        HttpResponse.json({ ...processoApi, externalProtocolNumber: null }),
-      ),
-    )
-    const { obterProcesso } = await carregarClienteLimpo()
-    const atual = await obterProcesso(processoApi.id)
-    expect(atual).not.toHaveProperty("numeroNoOrgao")
   })
 
   it("a secretaria só vai quando a capa a troca — ausente, o servidor mantém a atual", async () => {

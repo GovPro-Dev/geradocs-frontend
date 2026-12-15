@@ -1901,7 +1901,6 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue: number;
-            externalProtocolNumber?: string;
             legalBasis?: string;
             /** @enum {string} */
             modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
@@ -2547,7 +2546,6 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue?: number;
-            externalProtocolNumber?: string;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -2862,7 +2860,6 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue: number;
-            externalProtocolNumber?: string;
             legalBasis?: string;
             /** @enum {string} */
             modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
