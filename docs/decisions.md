@@ -1801,3 +1801,7 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
   - O salvamento só termina com as seções já relidas.
   - A contagem da revisão diz quantas seções não foram revisadas e quantas estão sem texto, e um alerta lista as seções sem texto.
 - **Ordem de deploy.** Indiferente: nada depende do back-end novo. Se o servidor mudar o começo do aviso federal, o aviso volta para a lista das fontes, sem quebrar a tela.
+
+## 149. A tela diz quando a IA devolveu o texto sem mudança, e por que recusou (15/12/2026)
+
+No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" sobre texto já escrito voltaram iguais, e a tela dizia "Rascunho gerado" (achado C-67). Agora, quando o texto volta igual, sem contar linhas em branco, o aviso é "A IA não encontrou o que mudar: o texto da seção ficou como estava." (`avisoDaGeracao`, em `lib/documentos/avisos-do-rascunho.ts`). A recusa do rascunho pela plataforma (502 `AI_GENERATED_DRAFT_REJECTED`) já chegava à tela pela mensagem do servidor; com o ADR-108 do back-end, essa mensagem diz o tipo do problema e que o texto da seção não mudou (C-66), sem mudança no front.

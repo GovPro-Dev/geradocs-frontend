@@ -18,3 +18,16 @@ export function separarAvisosDoRascunho(avisos: readonly string[]): AvisosDoRasc
   const federais = avisos.filter((aviso) => aviso.startsWith(INICIO_DO_AVISO_FEDERAL))
   return { federais, demais: avisos.filter((aviso) => !aviso.startsWith(INICIO_DO_AVISO_FEDERAL)) }
 }
+
+/**
+ * O aviso depois de "Gerar com IA". Quando o texto volta igual ao que já estava na seção, dizer "Rascunho gerado"
+ * faz parecer que a IA revisou e aprovou o texto. No reteste de 15/12/2026, sete em cada dez gerações sobre texto
+ * existente voltaram iguais e a tela não avisava (C-67, ADR-108 do back-end). As linhas em branco não contam.
+ */
+export function avisoDaGeracao(antes: string, depois: string): string {
+  const normalizar = (texto: string) => texto.replace(/\r/g, "").replace(/\n\s*\n/g, "\n").trim()
+  if (normalizar(antes) !== "" && normalizar(antes) === normalizar(depois)) {
+    return "A IA não encontrou o que mudar: o texto da seção ficou como estava."
+  }
+  return "Rascunho gerado. Revise os fatos e as lacunas antes de salvar."
+}
