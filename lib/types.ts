@@ -488,20 +488,6 @@ export interface AnexoExternoInput {
   datadoEm?: string
 }
 
-/**
- * O espaço dos documentos feitos fora do órgão (ADR-106 do back-end): o teto,
- * definido pelo administrador da plataforma ou o padrão de 100 MB, e o que as
- * revisões já ocupam. Tudo em bytes.
- */
-export interface EspacoExterno {
-  teto: number
-  ocupado: number
-  /** Zero quando o teto foi baixado abaixo do ocupado. */
-  restante: number
-  /** O administrador definiu o teto; falso no padrão. */
-  definido: boolean
-}
-
 /** Um arquivo que o servidor imprimiu, com o que ele mediu. */
 export interface ArquivoDoDocumento {
   id: string

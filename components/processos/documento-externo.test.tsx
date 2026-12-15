@@ -23,7 +23,6 @@ vi.mock("@/components/shared/providers", async (original) => ({
 }))
 
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
-const ENTIDADE = "615aa89a-215e-4591-add9-0264c0b4639e"
 const criou = vi.fn(() => "blob:externo")
 const revogou = vi.fn()
 
@@ -186,7 +185,7 @@ describe("anexar pelo cartão", () => {
       }),
     )
     const fechar = vi.fn()
-    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="ETP" jaTemRevisao={false} onFechar={fechar} />)
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} tipo="ETP" jaTemRevisao={false} onFechar={fechar} />)
     const regiao = screen.getByRole("region", { name: "Anexar ETP feito fora" })
     expect(within(regiao).getByText(/fica guardado como chegou, como versão 0/)).toBeInTheDocument()
     const anexar = within(regiao).getByRole("button", { name: "Anexar" })
@@ -218,7 +217,7 @@ describe("anexar pelo cartão", () => {
       ),
     )
     const fechar = vi.fn()
-    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao onFechar={fechar} />)
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} tipo="TR" jaTemRevisao onFechar={fechar} />)
     expect(screen.getByText(/vira a revisão seguinte da versão 0/)).toBeInTheDocument()
     escolher(new File(["%PDF-1.7"], "tr.pdf"))
     await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
@@ -252,7 +251,7 @@ describe("anexar pelo cartão", () => {
     )
     const fechar = vi.fn()
     const { unmount } = renderizar(
-      <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="Edital" jaTemRevisao onFechar={fechar} />,
+      <AnexarDocumentoExterno processoId={PROCESSO} tipo="Edital" jaTemRevisao onFechar={fechar} />,
     )
     escolher(new File(["%PDF-1.7"], "edital.pdf"))
     await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
@@ -261,144 +260,8 @@ describe("anexar pelo cartão", () => {
     unmount()
 
     const cancelar = vi.fn()
-    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="Edital" jaTemRevisao onFechar={cancelar} />)
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} tipo="Edital" jaTemRevisao onFechar={cancelar} />)
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(cancelar).toHaveBeenCalled()
-  })
-})
-
-/** O espaço do órgão no painel (ADR-106 do back-end): avisa e barra antes do envio. */
-const MB = 1024 * 1024
-
-function comEspaco(limitBytes: number, usedBytes: number) {
-  servidor.use(
-    http.get(`${urlDaApi}/organizations/${ENTIDADE}/external-storage`, () =>
-      HttpResponse.json({
-        limitBytes,
-        usedBytes,
-        remainingBytes: Math.max(0, limitBytes - usedBytes),
-        defined: true,
-      }),
-    ),
-  )
-}
-
-/** Um PDF que diz ter o tamanho pedido, sem ocupar a memória do teste. */
-function pdfDe(bytes: number, nome = "etp.pdf") {
-  const arquivo = new File(["%PDF-1.7"], nome, { type: "application/pdf" })
-  Object.defineProperty(arquivo, "size", { value: bytes })
-  return arquivo
-}
-
-function painel() {
-  return renderizar(
-    <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="ETP" jaTemRevisao={false} onFechar={vi.fn()} />,
-  )
-}
-
-describe("o espaço do órgão no painel de anexar", () => {
-  it("mostra quanto resta, e o arquivo que cabe exatamente libera o botão", async () => {
-    comEspaco(2 * MB, 0.5 * MB)
-    painel()
-
-    expect(await screen.findByText("Espaço do órgão para documentos de fora: 1,5 MB livres de 2 MB.")).toBeInTheDocument()
-    escolher(pdfDe(1.5 * MB))
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeEnabled()
-    expect(screen.queryByText(/não cabe/)).not.toBeInTheDocument()
-  })
-
-  it("o arquivo que não cabe é barrado antes do envio, com a recusa do servidor", async () => {
-    comEspaco(2 * MB, 0.5 * MB)
-    const post = vi.fn()
-    servidor.use(http.post(`${urlDaApi}/procurement-processes/:id/documents/ETP/external-versions`, () => post()))
-    painel()
-    await screen.findByText(/livres de 2 MB/)
-
-    escolher(pdfDe(1.5 * MB + 1))
-    expect(
-      screen.getByText(
-        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite.",
-      ),
-    ).toBeInTheDocument()
-    const anexar = screen.getByRole("button", { name: "Anexar" })
-    expect(anexar).toBeDisabled()
-    await userEvent.click(anexar)
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it("o arquivo já recusado por outra regra não ganha também o aviso do espaço", async () => {
-    comEspaco(MB, MB)
-    painel()
-    await screen.findByText(/esgotado/)
-
-    escolher(pdfDe(21 * MB))
-    expect(screen.getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
-    expect(screen.queryByText(/chegaram ao limite/)).not.toBeInTheDocument()
-  })
-
-  it("espaço esgotado e envio desligado dizem o que fazer", async () => {
-    comEspaco(100 * MB, 120 * MB)
-    const { unmount } = painel()
-    expect(
-      await screen.findByText("Espaço do órgão para documentos de fora esgotado: o limite é de 100 MB."),
-    ).toBeInTheDocument()
-    escolher(pdfDe(1))
-    expect(screen.getByText(/chegaram ao limite de 100 MB/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
-    unmount()
-
-    comEspaco(0, 0)
-    painel()
-    expect(await screen.findByText("Envio de documentos de fora desligado para o órgão.")).toBeInTheDocument()
-    escolher(pdfDe(1))
-    expect(screen.getByText(/está desligado para o órgão. Fale com o administrador/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
-  })
-
-  it("sem a leitura do espaço, não mostra nem barra nada: o servidor decide", async () => {
-    let lido = false
-    servidor.use(
-      http.get(`${urlDaApi}/organizations/${ENTIDADE}/external-storage`, () => {
-        lido = true
-        return HttpResponse.json({ detail: "Falhou." }, { status: 500 })
-      }),
-    )
-    painel()
-    await waitFor(() => expect(lido).toBe(true))
-
-    escolher(pdfDe(20 * MB))
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeEnabled()
-    expect(screen.queryByText(/Espaço do órgão/)).not.toBeInTheDocument()
-  })
-
-  it("a recusa por espaço do servidor aparece uma vez só, e trocar o arquivo a apaga", async () => {
-    // O espaço lido ainda cabia; outra pessoa enviou antes e o servidor recusou.
-    const recusa =
-      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite."
-    let leituras = 0
-    servidor.use(
-      http.get(`${urlDaApi}/organizations/${ENTIDADE}/external-storage`, () => {
-        leituras += 1
-        const usado = leituras === 1 ? 0 : MB
-        return HttpResponse.json({ limitBytes: 2 * MB, usedBytes: usado, remainingBytes: 2 * MB - usado, defined: true })
-      }),
-      http.post(`${urlDaApi}/procurement-processes/:id/documents/ETP/external-versions`, () =>
-        HttpResponse.json({ detail: recusa }, { status: 400 }),
-      ),
-    )
-    painel()
-    await screen.findByText(/2 MB livres de 2 MB/)
-    escolher(pdfDe(1.5 * MB))
-    await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
-
-    // Relido o espaço, a tela também saberia recusar: a mensagem não se repete.
-    expect(await screen.findByText(/1 MB livres de 2 MB/)).toBeInTheDocument()
-    expect(screen.getAllByText(recusa)).toHaveLength(1)
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
-
-    await userEvent.click(screen.getByRole("button", { name: "Remover arquivo" }))
-    escolher(pdfDe(MB))
-    expect(screen.queryByText(recusa)).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Anexar" })).toBeEnabled()
   })
 })

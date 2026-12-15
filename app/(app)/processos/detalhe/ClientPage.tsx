@@ -444,7 +444,6 @@ export default function HubProcesso() {
         {anexandoDeFora === tipo && podeAnexarDeFora && (
           <AnexarDocumentoExterno
             processoId={processoId}
-            entidadeId={proc.entidadeId}
             tipo={tipo}
             jaTemRevisao={revisoesDeFora.length > 0}
             onFechar={() => setAnexandoDeFora(null)}
