@@ -21,7 +21,6 @@ const matriz: Array<{ rota: string; permitidos: PerfilAcesso[] }> = [
   { rota: "/configuracoes/secretarias", permitidos: ["coordenador"] },
   { rota: "/configuracoes/pca", permitidos: ["coordenador"] },
   { rota: "/configuracoes/usuarios", permitidos: ["coordenador"] },
-  { rota: "/configuracoes/orgao", permitidos: ["coordenador"] },
   { rota: "/processos", permitidos: ["servidor", "coordenador"] },
   { rota: "/processos/novo", permitidos: ["servidor", "coordenador"] },
   { rota: "/documentos", permitidos: ["servidor", "coordenador"] },
@@ -92,7 +91,6 @@ describe("navegação por perfil", () => {
       "/configuracoes/secretarias",
       "/configuracoes/pca",
       "/configuracoes/usuarios",
-      "/configuracoes/orgao",
     ])
   })
 

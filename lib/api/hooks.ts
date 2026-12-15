@@ -76,7 +76,6 @@ import {
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
-import { declararDimensionamento, obterDimensionamento } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
   corrigirNorma,
@@ -1447,23 +1446,6 @@ export function useVersoesDaNorma(id: string, aberto: boolean) {
     queryFn: () => versoesDaNorma(id),
     enabled: aberto,
   })
-}
-
-/* ── Implantação do órgão (ADR-097) ─────────────────────────────────────────── */
-
-const CHAVE_DIMENSIONAMENTO = ["implantacao", "dimensionamento"] as const
-
-/** Número de servidores e média de processos por mês, e o uso real do mês. */
-export function useDimensionamento() {
-  const queryClient = useQueryClient()
-  const dimensionamento = useQuery({ queryKey: CHAVE_DIMENSIONAMENTO, queryFn: obterDimensionamento })
-  return {
-    dimensionamento,
-    declarar: useMutation({
-      mutationFn: declararDimensionamento,
-      onSuccess: (salvo) => queryClient.setQueryData(CHAVE_DIMENSIONAMENTO, salvo),
-    }),
-  }
 }
 
 /* ── Onboarding da GovPri (§130) ────────────────────────────────────────────── */
