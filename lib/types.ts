@@ -478,6 +478,63 @@ export interface VersaoExterna {
   /** O nome de quem anexou. */
   anexadoPor: string
   anexadoEm: string
+  /** Quem conferiu a divisão em seções desta revisão, quando conferida (ADR-108 do back-end). */
+  divisaoConferidaPor?: string
+  divisaoConferidaEm?: string
+}
+
+/** Por que o trecho ficou sem seção na proposta (ADR-107 do back-end). */
+export type MotivoSemLugar = "preambulo" | "sem-secao" | "secao-ocupada" | "divergente" | "empate"
+
+/**
+ * Um trecho da proposta de divisão. Os trechos cobrem o texto inteiro, em
+ * ordem, pelos índices do texto guardado; o carimbo do GPI sai à parte.
+ */
+export interface TrechoProposto {
+  inicio: number
+  fim: number
+  /** 0 é o texto antes do primeiro título. */
+  bloco: number
+  tipo: "secao" | "carimbo" | "sem-lugar"
+  /** O título do bloco; ausente no preâmbulo. */
+  titulo?: string
+  /** A seção da proposta, quando achada. */
+  secao?: string
+  motivo?: MotivoSemLugar
+}
+
+/** Uma seção do documento que pode receber blocos na conferência. */
+export interface SecaoDeDestino {
+  codigo: string
+  titulo: string
+  /** Seção da estrutura: a seção nova pode entrar depois dela. */
+  ancora: boolean
+  /** Já tem texto: recebê-lo de novo substitui o atual. */
+  escrita: boolean
+}
+
+/** A proposta de divisão do documento feito fora, que só lê. */
+export interface PropostaDeDivisao {
+  tipo: TipoDocumento
+  revisao: number
+  estrutura: string
+  codigoDoModelo?: string
+  texto: string
+  trechos: TrechoProposto[]
+  secoes: SecaoDeDestino[]
+}
+
+/** Para onde vai um bloco na conferência (ADR-108 do back-end). */
+export type DestinoDoBloco =
+  | { tipo: "secao"; secao: string }
+  | { tipo: "nova"; ancora: string }
+  | { tipo: "fora" }
+
+export interface ConfirmacaoDaDivisao {
+  /** Só no documento em branco com mais de uma minuta. */
+  codigoDoModelo?: string
+  substituir: boolean
+  destinos: Array<{ bloco: number; destino: DestinoDoBloco }>
 }
 
 /** O documento feito fora, como a tela o envia. */

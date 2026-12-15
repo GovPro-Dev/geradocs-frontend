@@ -108,6 +108,49 @@ describe("a versão 0 no cartão", () => {
     expect(screen.getByRole("button", { name: "Ver 1 revisão anterior" })).toBeInTheDocument()
   })
 
+  it("com o processo aberto e texto no arquivo, leva à conferência da divisão; depois dela, diz quem conferiu", () => {
+    const { unmount } = renderizar(
+      <VersaoZero processoId={PROCESSO} podeDividir revisoes={[revisao(1, { vigente: true })]} />,
+    )
+    expect(screen.getByRole("link", { name: "Dividir em Seções" })).toHaveAttribute(
+      "href",
+      `/processos/conferir-divisao?id=${PROCESSO}&tipo=etp`,
+    )
+    expect(screen.queryByText(/Divisão em seções conferida/)).not.toBeInTheDocument()
+    unmount()
+
+    renderizar(
+      <VersaoZero
+        processoId={PROCESSO}
+        podeDividir
+        revisoes={[
+          revisao(1, { vigente: true, divisaoConferidaPor: "Ana Souza", divisaoConferidaEm: "2026-12-14T15:00:00Z" }),
+        ]}
+      />,
+    )
+    expect(screen.getByText("Divisão em seções conferida por Ana Souza em 14/12/2026 às 12:00.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Conferir a Divisão de Novo" })).toBeInTheDocument()
+  })
+
+  it("sem texto no arquivo ou fora do caso, não há link para dividir; a conferência registrada segue visível", () => {
+    const { unmount } = renderizar(
+      <VersaoZero processoId={PROCESSO} podeDividir revisoes={[revisao(1, { vigente: true, temTexto: false })]} />,
+    )
+    expect(screen.queryByRole("link", { name: /Divis/ })).not.toBeInTheDocument()
+    unmount()
+
+    renderizar(
+      <VersaoZero
+        processoId={PROCESSO}
+        revisoes={[
+          revisao(1, { vigente: true, divisaoConferidaPor: "Ana Souza", divisaoConferidaEm: "2026-12-14T15:00:00Z" }),
+        ]}
+      />,
+    )
+    expect(screen.queryByRole("link", { name: /Divis/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Divisão em seções conferida por Ana Souza/)).toBeInTheDocument()
+  })
+
   it("sem a marca de vigente, a mais nova faz o papel; sem revisão, nada aparece", () => {
     const { container, unmount } = renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2), revisao(1)]} />)
     expect(screen.getByText("Versão 0 · revisão 2")).toBeInTheDocument()

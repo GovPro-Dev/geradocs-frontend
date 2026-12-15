@@ -9,7 +9,11 @@ import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import type {
   AvisoDeNorma,
+  ConfirmacaoDaDivisao,
+  DestinoDoBloco,
   ModeloDeEstrutura,
+  MotivoSemLugar,
+  PropostaDeDivisao,
   SecaoDocumento,
   StatusDocumento,
   TipoDocumento,
@@ -423,6 +427,101 @@ export async function trocarModeloDoDocumento(
     await requisicaoProtegida<DocumentoApi>(`${rota(processoId, tipo)}/structure-model`, {
       method: "PUT",
       body: JSON.stringify({ code: codigo }),
+    }),
+    tipo,
+  );
+}
+
+type PropostaApi = components["schemas"]["ExternalSegmentationResponse"];
+type EscolhaApi = components["schemas"]["BlockChoice"];
+
+const motivos: Record<NonNullable<PropostaApi["segments"][number]["reason"]>, MotivoSemLugar> = {
+  PREAMBLE: "preambulo",
+  NO_SECTION: "sem-secao",
+  SECTION_TAKEN: "secao-ocupada",
+  DIVERGENT: "divergente",
+  AMBIGUOUS: "empate",
+};
+
+const tiposDoTrecho = { SECTION: "secao", STAMP: "carimbo", UNPLACED: "sem-lugar" } as const;
+
+function rotaDaDivisao(processoId: string, tipo: TipoDocumento, revisao: number): string {
+  return `${rota(processoId, tipo)}/external-versions/${revisao}/segmentation`;
+}
+
+function consultaDoModelo(codigoDoModelo?: string): string {
+  return codigoDoModelo ? `?${new URLSearchParams({ modelCode: codigoDoModelo }).toString()}` : "";
+}
+
+/**
+ * A proposta de divisão da revisão do documento feito fora (ADR-107 do
+ * back-end). É POST, mas só lê: nada se grava até a confirmação.
+ *
+ * @param codigoDoModelo a minuta escolhida, quando o documento em branco tem mais de uma
+ */
+export async function proporDivisao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  codigoDoModelo?: string,
+): Promise<PropostaDeDivisao> {
+  const r = await requisicaoProtegida<PropostaApi>(
+    `${rotaDaDivisao(processoId, tipo, revisao)}${consultaDoModelo(codigoDoModelo)}`,
+    { method: "POST" },
+  );
+  return {
+    tipo,
+    revisao: r.revision,
+    estrutura: r.structureTitle,
+    ...(r.modelCode ? { codigoDoModelo: r.modelCode } : {}),
+    texto: r.text,
+    trechos: r.segments.map((s) => ({
+      inicio: s.start,
+      fim: s.end,
+      bloco: s.block,
+      tipo: tiposDoTrecho[s.kind],
+      ...(s.heading ? { titulo: s.heading } : {}),
+      ...(s.sectionCode ? { secao: s.sectionCode } : {}),
+      ...(s.reason ? { motivo: motivos[s.reason] } : {}),
+    })),
+    secoes: r.documentSections.map((s) => ({
+      codigo: s.code,
+      titulo: s.title,
+      ancora: s.anchor,
+      escrita: s.written,
+    })),
+  };
+}
+
+function escolha(bloco: number, destino: DestinoDoBloco): EscolhaApi {
+  switch (destino.tipo) {
+    case "secao":
+      return { block: bloco, destination: "SECTION", sectionCode: destino.secao };
+    case "nova":
+      return { block: bloco, destination: "NEW_SECTION", anchorSectionCode: destino.ancora };
+    case "fora":
+      return { block: bloco, destination: "OUT" };
+  }
+}
+
+/**
+ * Confirma a divisão conferida (ADR-108 do back-end): o texto vai para o
+ * rascunho e a divisão fica registrada. Devolve o documento como o editor o abre.
+ */
+export async function confirmarDivisao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  confirmacao: ConfirmacaoDaDivisao,
+): Promise<DocumentoEmElaboracao> {
+  return mapear(
+    await requisicaoProtegida<DocumentoApi>(rotaDaDivisao(processoId, tipo, revisao), {
+      method: "PUT",
+      body: JSON.stringify({
+        ...(confirmacao.codigoDoModelo ? { modelCode: confirmacao.codigoDoModelo } : {}),
+        replaceExisting: confirmacao.substituir,
+        choices: confirmacao.destinos.map(({ bloco, destino }) => escolha(bloco, destino)),
+      }),
     }),
     tipo,
   );

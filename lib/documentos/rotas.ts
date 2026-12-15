@@ -25,6 +25,40 @@ export function rotaDosDocumentosDoProcesso(processoId: string, juntada = false)
   return `/documentos?${consulta.toString()}`
 }
 
+/** O editor do documento do processo. */
+export function rotaDoEditor(processoId: string, tipo: TipoDocumento): string {
+  return `/processos/documento?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
+}
+
+/** O detalhe do processo. */
+export function rotaDoProcesso(processoId: string): string {
+  return `/processos/detalhe?${new URLSearchParams({ id: processoId }).toString()}`
+}
+
+/**
+ * A conferência da divisão do documento feito fora (ADR-108 do back-end).
+ *
+ * @param fila os documentos a conferir depois deste, quando a conferência vem
+ *             do assistente de incorporação; com ela, o fim leva ao processo
+ */
+export function rotaDaConferenciaDaDivisao(processoId: string, tipo: TipoDocumento, fila?: TipoDocumento[]): string {
+  const consulta = new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug })
+  if (fila) consulta.set("fila", fila.map((t) => CATALOGO[t].slug).join(","))
+  return `/processos/conferir-divisao?${consulta.toString()}`
+}
+
+/** Para onde a conferência segue, confirmada ou deixada para depois. */
+export function depoisDaConferencia(
+  processoId: string,
+  tipo: TipoDocumento,
+  fila: TipoDocumento[] | undefined,
+  confirmada: boolean,
+): string {
+  if (fila === undefined) return confirmada ? rotaDoEditor(processoId, tipo) : rotaDoProcesso(processoId)
+  const [proximo, ...resto] = fila
+  return proximo ? rotaDaConferenciaDaDivisao(processoId, proximo, resto) : rotaDoProcesso(processoId)
+}
+
 /** Os documentos gerados de um processo, agrupados. */
 export interface DocumentosDoProcesso {
   processoId: string

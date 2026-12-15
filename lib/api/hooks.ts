@@ -34,8 +34,10 @@ import { acompanharIa } from "@/lib/api/acompanhar-ia"
 import { revisarAta } from "@/lib/api/ata-client"
 import {
   analisarClausulasCondicionais,
+  confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
   lerPropostaPendenteDaSecao,
+  proporDivisao,
   rejeitarPropostaDeIa,
   sugerirClausulasCondicionais,
   tirarClausulasCondicionais,
@@ -96,7 +98,13 @@ import {
   versoesDaNorma,
 } from "@/lib/api/regulation-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
-import type { AnexoExternoInput, MetodoDaEstimativa, TipoDocumento, Tenant } from "@/lib/types"
+import type {
+  AnexoExternoInput,
+  ConfirmacaoDaDivisao,
+  MetodoDaEstimativa,
+  TipoDocumento,
+  Tenant,
+} from "@/lib/types"
 
 /**
  * Hooks de dados — única porta de entrada das views para a camada de API.
@@ -1233,6 +1241,49 @@ export function useAnexarVersaoExterna(processoId: string) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * A proposta de divisão da revisão do documento feito fora (ADR-107 do
+ * back-end). Sem cache e sem nova tentativa: depende do rascunho do momento,
+ * e a recusa (arquivo sem texto, revisão substituída) não muda tentando de novo.
+ *
+ * @param habilitada falso enquanto a minuta do documento em branco não foi escolhida
+ */
+export function usePropostaDeDivisao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  codigoDoModelo: string | undefined,
+  habilitada: boolean,
+) {
+  return useQuery({
+    queryKey: ["proposta-de-divisao", processoId, tipo, revisao, codigoDoModelo ?? null],
+    queryFn: () => proporDivisao(processoId, tipo, revisao, codigoDoModelo),
+    enabled: processoId !== "" && habilitada,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/**
+ * Confirma a divisão conferida (ADR-108 do back-end). O rascunho, a lista das
+ * revisões (quem conferiu), a trilha e o progresso do processo mudam juntos.
+ */
+export function useConfirmarDivisao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaDivisao) => confirmarDivisao(processoId, tipo, revisao, confirmacao),
+    onSuccess: (documento) => {
+      queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
     },
   })
 }

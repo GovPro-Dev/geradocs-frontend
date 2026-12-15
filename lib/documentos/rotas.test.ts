@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   agruparPorProcesso,
+  depoisDaConferencia,
+  rotaDaConferenciaDaDivisao,
   rotaDoDocumentoGerado,
+  rotaDoEditor,
+  rotaDoProcesso,
   rotaDosDocumentosDoProcesso,
   tiposNoAcervo,
 } from "@/lib/documentos/rotas"
@@ -33,6 +37,30 @@ describe("rotas entre o processo e os documentos", () => {
   it("os documentos do processo em Documentos, com a juntada já aberta se pedida", () => {
     expect(rotaDosDocumentosDoProcesso("p-1")).toBe("/documentos?processo=p-1")
     expect(rotaDosDocumentosDoProcesso("p-1", true)).toBe("/documentos?processo=p-1&juntada=1")
+  })
+
+  it("o editor e o detalhe do processo", () => {
+    expect(rotaDoEditor("p-1", "TR")).toBe("/processos/documento?id=p-1&tipo=tr")
+    expect(rotaDoProcesso("p-1")).toBe("/processos/detalhe?id=p-1")
+  })
+
+  it("a conferência da divisão, com a fila do assistente quando vem dele", () => {
+    expect(rotaDaConferenciaDaDivisao("p-1", "ETP")).toBe("/processos/conferir-divisao?id=p-1&tipo=etp")
+    expect(rotaDaConferenciaDaDivisao("p-1", "ETP", ["TR", "Edital"])).toBe(
+      "/processos/conferir-divisao?id=p-1&tipo=etp&fila=tr%2Cedital",
+    )
+    // A fila vazia diz que veio do assistente: o fim leva ao processo.
+    expect(rotaDaConferenciaDaDivisao("p-1", "Edital", [])).toBe("/processos/conferir-divisao?id=p-1&tipo=edital&fila=")
+  })
+
+  it("depois da conferência: fora do assistente, o editor ou o processo; nele, o próximo da fila", () => {
+    expect(depoisDaConferencia("p-1", "ETP", undefined, true)).toBe("/processos/documento?id=p-1&tipo=etp")
+    expect(depoisDaConferencia("p-1", "ETP", undefined, false)).toBe("/processos/detalhe?id=p-1")
+    expect(depoisDaConferencia("p-1", "ETP", ["TR", "Edital"], true)).toBe(
+      "/processos/conferir-divisao?id=p-1&tipo=tr&fila=edital",
+    )
+    expect(depoisDaConferencia("p-1", "ETP", ["TR"], false)).toBe("/processos/conferir-divisao?id=p-1&tipo=tr&fila=")
+    expect(depoisDaConferencia("p-1", "TR", [], true)).toBe("/processos/detalhe?id=p-1")
   })
 
   it("agrupa por processo, o mais recente primeiro, e os documentos na ordem do fluxo", () => {

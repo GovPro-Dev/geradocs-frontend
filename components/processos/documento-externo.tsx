@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
@@ -15,6 +16,7 @@ import {
   problemaNoRascunhoExterno,
   resumoDoEspaco,
 } from "@/lib/dominio"
+import { rotaDaConferenciaDaDivisao } from "@/lib/documentos/rotas"
 import { formatarBytes, formatData, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type { EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types"
@@ -146,8 +148,20 @@ function autoria(versao: VersaoExterna): string | null {
  * A versão 0 do documento: a revisão vigente em destaque e as anteriores
  * logo abaixo, todas baixáveis. Recebe as revisões de um tipo só, da mais
  * nova para a mais antiga, como o servidor as devolve.
+ *
+ * @param podeDividir o documento ainda não tem versão feita na plataforma e o
+ *                    processo está aberto: a revisão com texto pode ser
+ *                    dividida em seções (ADR-108 do back-end)
  */
-export function VersaoZero({ processoId, revisoes }: { processoId: string; revisoes: VersaoExterna[] }) {
+export function VersaoZero({
+  processoId,
+  revisoes,
+  podeDividir = false,
+}: {
+  processoId: string
+  revisoes: VersaoExterna[]
+  podeDividir?: boolean
+}) {
   const [verAnteriores, setVerAnteriores] = useState(false)
   const vigente = revisoes.find((r) => r.vigente) ?? revisoes[0]
   if (!vigente) return null
@@ -172,6 +186,19 @@ export function VersaoZero({ processoId, revisoes }: { processoId: string; revis
         </div>
         <BaixarVersaoExterna processoId={processoId} versao={vigente} />
       </div>
+      {vigente.divisaoConferidaPor && vigente.divisaoConferidaEm && (
+        <p className="m-0 mt-2 text-sm text-text-3">
+          Divisão em seções conferida por {vigente.divisaoConferidaPor} em {formatDataHora(vigente.divisaoConferidaEm)}.
+        </p>
+      )}
+      {podeDividir && vigente.temTexto && (
+        <Link
+          href={rotaDaConferenciaDaDivisao(processoId, vigente.tipo)}
+          className="mt-2 inline-flex text-sm font-semibold text-royal no-underline"
+        >
+          {vigente.divisaoConferidaPor ? "Conferir a Divisão de Novo" : "Dividir em Seções"}
+        </Link>
+      )}
       {!vigente.temTexto && (
         <InfoBanner tone="warning" className="mt-2">
           O arquivo não tem texto selecionável, como um PDF digitalizado. Ele fica guardado como chegou.
