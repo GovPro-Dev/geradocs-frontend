@@ -276,22 +276,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organization-sizing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getOrganizationSizing"];
-        put: operations["updateOrganizationSizing"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -2382,35 +2366,6 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
-        OrganizationSizingRequest: {
-            /**
-             * Format: int32
-             * @description Média de processos de contratação abertos por mês.
-             */
-            monthlyProcesses: number;
-            /**
-             * Format: int32
-             * @description Número de servidores do órgão.
-             */
-            staffCount: number;
-            /** Format: int64 */
-            version?: number;
-        };
-        OrganizationSizingResponse: {
-            /** Format: int32 */
-            monthlyProcesses?: number;
-            /**
-             * Format: int64
-             * @description Processos abertos no mês corrente, no fuso de Brasília.
-             */
-            processesOpenedThisMonth: number;
-            /** Format: int32 */
-            staffCount?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            version?: number;
-        };
         OrganizationSummary: {
             active: boolean;
             baseCode: string;
@@ -2662,7 +2617,7 @@ export interface components {
         };
         RegulationRequest: {
             /** @enum {string} */
-            kind?: "DECREE" | "JURISPRUDENCE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
+            kind?: "DECREE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
             notes?: string;
             number?: string;
             /** Format: date */
@@ -2678,7 +2633,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "DECREE" | "JURISPRUDENCE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
+            kind: "DECREE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
             kindLabel: string;
             notes?: string;
             number?: string;
@@ -3386,50 +3341,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    getOrganizationSizing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OrganizationSizingResponse"];
-                };
-            };
-        };
-    };
-    updateOrganizationSizing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationSizingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OrganizationSizingResponse"];
-                };
             };
         };
     };

@@ -347,39 +347,14 @@ describe("etapa final: quem elaborou", () => {
             updatedAt: "2026-10-01T00:00:00Z",
             version: 0,
           },
-          {
-            id: "n-acordao",
-            kind: "JURISPRUDENCE",
-            kindLabel: "Jurisprudência",
-            number: "Acórdão 1.234/2024-TCU-Plenário",
-            publishedOn: "2024-06-19",
-            title: "Pesquisa de preços",
-            status: "IN_FORCE",
-            currentFile: {
-              version: 1,
-              fileName: "a.pdf",
-              mediaType: "application/pdf",
-              byteSize: 1,
-              sha256: "b".repeat(64),
-              textAvailable: true,
-              textCharacters: 1,
-              uploadedAt: "2026-10-01T00:00:00Z",
-              current: true,
-            },
-            updatedAt: "2026-10-01T00:00:00Z",
-            version: 0,
-          },
         ]),
       ),
     )
     const gerar = renderizarDo("Edital")
 
     await userEvent.click(await screen.findByRole("button", { name: "Decreto" }))
-    await screen.findByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" })
-    // Acórdão orienta, mas não é o decreto do órgão (ADR-097 do back-end).
-    expect(screen.queryByRole("option", { name: /Acórdão 1.234\/2024/ })).not.toBeInTheDocument()
     await userEvent.click(
-      screen.getByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" }),
+      await screen.findByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" }),
     )
     await userEvent.click(screen.getByRole("button", { name: /Finalizar e Gerar/ }))
 
