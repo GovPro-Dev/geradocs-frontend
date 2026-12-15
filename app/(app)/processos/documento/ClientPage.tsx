@@ -34,7 +34,6 @@ import { EtapaFinal } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
-import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
 import {
   EscolhaDoModelo,
@@ -170,13 +169,6 @@ export default function EditorDocumento() {
   const secaoAtivaRef = useRef(activeSection)
   /** Para o caminho manual levar o cursor ao campo, em vez de só apontá-lo. */
   const campoDoTexto = useRef<HTMLTextAreaElement>(null)
-  const areaDaSecao = useRef<HTMLDivElement>(null)
-  /** Retificar é editar o texto: leva ao campo da seção, o do painel inclusive. */
-  const retificarASecao = () => {
-    const campo = campoDoTexto.current ?? areaDaSecao.current?.querySelector("textarea")
-    campo?.scrollIntoView({ block: "center", behavior: "smooth" })
-    campo?.focus()
-  }
   const irPara = (id: string) => {
     if (id !== secaoAtivaRef.current) {
       // O texto em escrita é da seção que ficou para trás.
@@ -880,63 +872,51 @@ export default function EditorDocumento() {
             />
           )}
 
-          {/*
-            A norma citada mudou depois de escrita (ADR-100 do back-end): o
-            aviso fica acima do texto, em qualquer seção, e nada trava.
-          */}
-          {!naEtapaFinal && active?.avisosDeNorma?.length ? (
-            <div className="mb-3">
-              <AvisosDeNorma processoId={processoId} tipo={tipo} secao={active} onRetificar={retificarASecao} />
-            </div>
-          ) : null}
-
-          <div ref={areaDaSecao}>
-            {!naEtapaFinal && active?.painel && active.painel !== "ata" ? (
-              /*
-                O painel recebe a geração: ele é quem sabe montar o rascunho a
-                partir do processo, e os dois botões ficam lado a lado lá dentro.
-              */
-              <>
-                <PainelDaSecao
-                  secao={active}
-                  processoId={processoId}
-                  rascunho={rascunho}
-                  setRascunho={setRascunho}
+          {!naEtapaFinal && active?.painel && active.painel !== "ata" ? (
+            /*
+              O painel recebe a geração: ele é quem sabe montar o rascunho a
+              partir do processo, e os dois botões ficam lado a lado lá dentro.
+            */
+            <>
+              <PainelDaSecao
+                secao={active}
+                processoId={processoId}
+                rascunho={rascunho}
+                setRascunho={setRascunho}
+                gerando={gerandoRascunho}
+                onGerarComIa={handleGerarIA}
+              />
+            </>
+          ) : !naEtapaFinal && active ? (
+            <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
+              {active.desvioDaMinuta && (
+                <div className="mb-3">
+                  <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+                </div>
+              )}
+              {/*
+                O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
+                dos painéis (§112). A seção concluída também os mostra: era só
+                aqui que o texto da minuta ficava fora de alcance (§114).
+              */}
+              <div className="flex flex-col gap-3">
+                <Textarea
+                  ref={campoDoTexto}
+                  value={rascunho}
+                  onChange={(e) => setRascunho(e.target.value)}
+                  rows={6}
+                  placeholder="Preencha o conteúdo desta seção..."
+                />
+                <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
+                <CaminhosDaSecao
                   gerando={gerandoRascunho}
                   onGerarComIa={handleGerarIA}
+                  texto={rascunho}
+                  setTexto={setRascunho}
                 />
-              </>
-            ) : !naEtapaFinal && active ? (
-              <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
-                {active.desvioDaMinuta && (
-                  <div className="mb-3">
-                    <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
-                  </div>
-                )}
-                {/*
-                  O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
-                  dos painéis (§112). A seção concluída também os mostra: era só
-                  aqui que o texto da minuta ficava fora de alcance (§114).
-                */}
-                <div className="flex flex-col gap-3">
-                  <Textarea
-                    ref={campoDoTexto}
-                    value={rascunho}
-                    onChange={(e) => setRascunho(e.target.value)}
-                    rows={6}
-                    placeholder="Preencha o conteúdo desta seção..."
-                  />
-                  <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-                  <CaminhosDaSecao
-                    gerando={gerandoRascunho}
-                    onGerarComIa={handleGerarIA}
-                    texto={rascunho}
-                    setTexto={setRascunho}
-                  />
-                </div>
-              </SectionBlock>
-            ) : null}
-          </div>
+              </div>
+            </SectionBlock>
+          ) : null}
 
           {/*
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo

@@ -154,15 +154,12 @@ export async function listarNormas(): Promise<Norma[]> {
  * <p>Multipart, como o DFD: os dados num JSON e o arquivo ao lado, como veio —
  * é o servidor que decide o tipo pelo conteúdo.
  */
-export async function cadastrarNorma(entrada: {
-  dados: DadosDaNorma;
-  arquivo: File;
-  /** A norma vigente que esta substitui: o servidor a revoga e avisa quem a cita (ADR-100). */
-  substitui?: string;
-}): Promise<Norma> {
+export async function cadastrarNorma(entrada: { dados: DadosDaNorma; arquivo: File }): Promise<Norma> {
   const corpo = new FormData();
-  const dados = { ...corpoDosDados(entrada.dados), ...(entrada.substitui ? { replaces: entrada.substitui } : {}) };
-  corpo.append("dados", new Blob([JSON.stringify(dados)], { type: "application/json" }));
+  corpo.append(
+    "dados",
+    new Blob([JSON.stringify(corpoDosDados(entrada.dados))], { type: "application/json" }),
+  );
   corpo.append("file", entrada.arquivo);
   return mapear(await requisicaoProtegida<NormaApi>("/regulations", { method: "POST", body: corpo }));
 }

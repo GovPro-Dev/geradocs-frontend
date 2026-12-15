@@ -52,19 +52,17 @@ export default function NormasDoOrgao() {
             modo="cadastro"
             inicial={DADOS_VAZIOS}
             pendente={cadastrar.isPending}
-            substituiveis={(normas.data ?? []).filter((n) => n.vigente)}
-            onEnviar={(dados, arquivo, substitui) => {
+            onEnviar={(dados, arquivo) => {
               if (!arquivo) return
               cadastrar.mutate(
-                { dados, arquivo, ...(substitui ? { substitui } : {}) },
+                { dados, arquivo },
                 {
                   onSuccess: (norma) => {
                     setCadastrando(false)
-                    const substituida = substitui ? " A norma substituída foi revogada." : ""
                     showToast(
                       norma.arquivo.textoDisponivel
-                        ? `Norma cadastrada.${substituida}`
-                        : `Norma cadastrada, mas sem texto legível: a IA não vai conseguir lê-la.${substituida}`,
+                        ? "Norma cadastrada."
+                        : "Norma cadastrada, mas sem texto legível: a IA não vai conseguir lê-la.",
                     )
                   },
                   onError: (erro) =>

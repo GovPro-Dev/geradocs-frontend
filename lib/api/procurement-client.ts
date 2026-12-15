@@ -500,7 +500,6 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   BUNDLE_EXPORTED: "juntada_exportada",
   DFD_ATTACHED: "dfd_anexado",
   CONTRACTING_CONTEXTS_CONFIRMED: "contextos_confirmados",
-  DOCUMENT_REGULATION_NOTICE_KEPT: "aviso_de_norma_mantido",
 }
 
 interface TrilhaDaApi {
