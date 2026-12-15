@@ -1012,6 +1012,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/segmentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["segmentation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/finalize": {
         parameters: {
             query?: never;
@@ -2294,6 +2310,18 @@ export interface components {
             sectionCode: string;
             title: string;
         };
+        ExternalSegmentationResponse: {
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            modelCode?: string;
+            modelVersion?: string;
+            /** Format: int32 */
+            revision: number;
+            sections: components["schemas"]["TargetSection"][];
+            segments: components["schemas"]["ProposedSegment"][];
+            structureTitle: string;
+            text: string;
+        };
         ExternalStorageResponse: {
             defined: boolean;
             /** Format: int64 */
@@ -2844,6 +2872,22 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        ProposedSegment: {
+            /** Format: int32 */
+            block: number;
+            /** Format: int32 */
+            end: number;
+            heading?: string;
+            /** @enum {string} */
+            kind: "SECTION" | "STAMP" | "UNPLACED";
+            /** @enum {string} */
+            matchedBy?: "LEGAL_BASIS" | "TITLE";
+            /** @enum {string} */
+            reason?: "AMBIGUOUS" | "DIVERGENT" | "NO_SECTION" | "PREAMBLE" | "SECTION_TAKEN";
+            sectionCode?: string;
+            /** Format: int32 */
+            start: number;
+        };
         ProvisionalPasswordResponse: {
             provisionalPassword: string;
         };
@@ -3167,6 +3211,12 @@ export interface components {
             source: string;
             title: string;
             version: string;
+        };
+        TargetSection: {
+            code: string;
+            found: boolean;
+            legalBasis: string;
+            title: string;
         };
         TemplateResponse: {
             documentType: string;
@@ -5328,6 +5378,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    segmentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalSegmentationResponse"];
                 };
             };
         };
