@@ -4,7 +4,7 @@ import { useState } from "react"
 
 import { Button, Dropdown, FileUpload, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
 import { ESPECIES_DE_NORMA, type DadosDaNorma, type EspecieNorma } from "@/lib/api/regulation-client"
-import { FORMATOS_DA_NORMA, eALeiGeral, errosDaNorma } from "@/lib/normas/norma"
+import { FORMATOS_DA_NORMA, errosDaNorma } from "@/lib/normas/norma"
 
 /**
  * Cadastro e correção da norma.
@@ -64,11 +64,6 @@ export function FormularioDeNorma({
             <p className="m-0 mt-1 text-xs text-text-3">Como o tribunal escreve; é assim que a norma é citada.</p>
           )}
           {tentou && erros.numero && <ValidationMsg type="error" msg={erros.numero} />}
-          {eALeiGeral(dados.especie, dados.numero) && (
-            <p className="m-0 mt-1 text-xs text-text-3">
-              A Lei nº 14.133/2021 já vem com a plataforma, em Normas gerais: não precisa cadastrá-la.
-            </p>
-          )}
         </FormField>
         <FormField label="Data de publicação">
           <Input

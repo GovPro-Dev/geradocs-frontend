@@ -1,13 +1,6 @@
 import { HttpResponse, http } from "msw"
 
-import {
-  autenticacao,
-  documentoApi,
-  geracaoApi,
-  normasGeraisApi,
-  processoApi,
-  sessaoServidor,
-} from "@/lib/teste/fixtures-api"
+import { autenticacao, documentoApi, geracaoApi, processoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
 
 const API = "http://localhost:8080/api/v1"
 
@@ -17,7 +10,6 @@ export const handlers = [
   http.post(`${API}/auth/refresh`, () => HttpResponse.json(autenticacao)),
   http.post(`${API}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/me`, () => HttpResponse.json(sessaoServidor)),
-  http.get(`${API}/general-regulations`, () => HttpResponse.json(normasGeraisApi)),
   http.post(`${API}/auth/password-recovery`, () => new HttpResponse(null, { status: 202 })),
   http.post(`${API}/auth/password-reset`, () => new HttpResponse(null, { status: 204 })),
 

@@ -76,7 +76,6 @@ import {
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
-import { listarNormasGerais } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
@@ -1448,16 +1447,6 @@ export function useVersoesDaNorma(id: string, aberto: boolean) {
     queryFn: () => versoesDaNorma(id),
     enabled: aberto,
   })
-}
-
-/* ── Normas gerais da plataforma (ADR-098) ─────────────────────────────────── */
-
-/**
- * A Lei 14.133 compilada e o decreto de valores. Mudam só quando a plataforma
- * publica redação nova, por isso a lista fica valendo por uma hora.
- */
-export function useNormasGerais() {
-  return useQuery({ queryKey: ["normas-gerais"], queryFn: listarNormasGerais, staleTime: 60 * 60 * 1000 })
 }
 
 /* ── Implantação do órgão (ADR-097) ─────────────────────────────────────────── */

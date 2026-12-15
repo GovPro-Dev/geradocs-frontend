@@ -1,16 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
-import {
-  comNormasGerais,
-  comProcessoEDocumento,
-  comSessao,
-  processo,
-  rota,
-  sessaoAdmin,
-  sessaoServidor,
-  semSessao,
-} from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, sessaoAdmin, sessaoServidor, semSessao } from "./api"
 
 /**
  * Acessibilidade tem peso próprio aqui: o produto é usado por servidores
@@ -134,15 +125,6 @@ test("os dados do órgão não têm violação grave", async ({ page }) => {
   )
   await page.goto(rota("/configuracoes/orgao"))
   await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
-
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
-test("as normas do órgão, com as normas gerais, não têm violação grave", async ({ page }) => {
-  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
-  await comNormasGerais(page)
-  await page.goto(rota("/normas"))
-  await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })

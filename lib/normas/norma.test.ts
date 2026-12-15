@@ -4,7 +4,6 @@ import {
   DADOS_VAZIOS,
   citacaoDaNorma,
   dadosDe,
-  eALeiGeral,
   ehAtoDoOrgao,
   dataDaNorma,
   errosDaNorma,
@@ -115,21 +114,5 @@ describe("formulário da norma", () => {
     const dados = dadosDe(norma)
     expect(errosDaNorma(dados, arquivo(1024))).toEqual({})
     expect(errosDaNorma(dados)).toEqual({})
-  })
-})
-
-describe("a lei que já vem com a plataforma", () => {
-  it("reconhece a Lei 14.133 escrita de qualquer jeito", () => {
-    for (const numero of ["14.133", "14133", "14.133/2021", " 14.133 / 2021 ", "nº 14.133"]) {
-      expect(eALeiGeral("LAW", numero)).toBe(true)
-    }
-  })
-
-  it("não confunde com outra lei nem com outra espécie", () => {
-    expect(eALeiGeral("LAW", "8.666")).toBe(false)
-    expect(eALeiGeral("LAW", "14.1330")).toBe(false)
-    expect(eALeiGeral("LAW", "")).toBe(false)
-    expect(eALeiGeral("DECREE", "14.133")).toBe(false)
-    expect(eALeiGeral("JURISPRUDENCE", "14.133")).toBe(false)
   })
 })
