@@ -529,6 +529,14 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   DOCUMENT_REGULATION_NOTICE_KEPT: "aviso_de_norma_mantido",
   PROCUREMENT_PROCESS_IMPORTED: "incorporacao",
   DOCUMENT_EXTERNAL_VERSION_ATTACHED: "documento_externo",
+  MANIFESTATION_ATTACHED: "manifestacao_anexada",
+  MANIFESTATION_UPDATED: "manifestacao_corrigida",
+  MANIFESTATION_EXCLUDED: "manifestacao_excluida",
+  FINDING_RECORDED: "apontamento_registrado",
+  FINDING_UPDATED: "apontamento_corrigido",
+  FINDING_RESOLVED: "apontamento_resolvido",
+  FINDING_REOPENED: "apontamento_reaberto",
+  FINDING_EXCLUDED: "apontamento_excluido",
 }
 
 interface TrilhaDaApi {

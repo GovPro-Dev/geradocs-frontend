@@ -100,10 +100,28 @@ import {
   trocarArquivoDaNorma,
   versoesDaNorma,
 } from "@/lib/api/regulation-client"
+import {
+  anexarManifestacao,
+  atenderApontamento,
+  corrigirApontamento,
+  corrigirManifestacao,
+  detalharManifestacao,
+  excluirApontamento,
+  excluirManifestacao,
+  lerTextoDaManifestacao,
+  listarManifestacoes,
+  reabrirApontamento,
+  registrarApontamento,
+  transcreverManifestacao,
+  trocarArquivoDaManifestacao,
+} from "@/lib/api/manifestacoes-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import type {
   AnexoExternoInput,
+  ApontamentoInput,
+  AtendimentoInput,
   ConfirmacaoDaDivisao,
+  DadosDaManifestacao,
   MetodoDaEstimativa,
   TipoDocumento,
   Tenant,
@@ -148,6 +166,10 @@ export const chaves = {
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
+  manifestacoes: (processoId: string) => ["manifestacoes", processoId] as const,
+  manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
+  textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
+    ["texto-da-manifestacao", processoId, manifestacaoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -1704,5 +1726,143 @@ export function useMunicipiosDaUf(uf: string | undefined) {
 export function useEnviarLead() {
   return useMutation({
     mutationFn: (input: { respostas: Respostas; origem: string }) => enviarLead(input.respostas, input.origem),
+  })
+}
+
+/* ── Manifestações e apontamentos (ADR-111 do back-end) ───────────────────── */
+
+/** As manifestações do processo; o cartão do processo e o encerramento contam os apontamentos abertos. */
+export function useManifestacoes(processoId: string) {
+  return useQuery({
+    queryKey: chaves.manifestacoes(processoId),
+    queryFn: () => listarManifestacoes(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+export function useDetalheDaManifestacao(processoId: string, manifestacaoId: string) {
+  return useQuery({
+    queryKey: chaves.manifestacao(processoId, manifestacaoId),
+    queryFn: () => detalharManifestacao(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "",
+  })
+}
+
+/** O texto em que o trecho é conferido. Muda com a troca do arquivo e com a transcrição. */
+export function useTextoDaManifestacao(processoId: string, manifestacaoId: string, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId),
+    queryFn: () => lerTextoDaManifestacao(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+  })
+}
+
+/**
+ * Tudo o que uma mudança numa manifestação pode alterar: a lista (contagens),
+ * o detalhe, o texto, a trilha e o processo (o encerramento lê os abertos).
+ * Também no erro: a recusa por versão velha pede a leitura nova.
+ */
+function invalidarManifestacoes(queryClient: QueryClient, processoId: string, manifestacaoId?: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  if (manifestacaoId !== undefined) {
+    void queryClient.invalidateQueries({ queryKey: chaves.manifestacao(processoId, manifestacaoId) })
+    void queryClient.invalidateQueries({ queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId) })
+  }
+}
+
+/** O arquivo soma no espaço do órgão (ADR-106 do back-end): o espaço é lido de novo depois de cada envio. */
+export function useAnexarManifestacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; dados: DadosDaManifestacao }) =>
+      anexarManifestacao(processoId, input.arquivo, input.dados),
+    onSettled: () => {
+      invalidarManifestacoes(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+export function useCorrigirManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { dados: DadosDaManifestacao; versao: number }) =>
+      corrigirManifestacao(processoId, manifestacaoId, input.dados, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useTrocarArquivoDaManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; versao: number }) =>
+      trocarArquivoDaManifestacao(processoId, manifestacaoId, input.arquivo, input.versao),
+    onSettled: () => {
+      invalidarManifestacoes(queryClient, processoId, manifestacaoId)
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+export function useTranscreverManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { transcricao: string; versao: number }) =>
+      transcreverManifestacao(processoId, manifestacaoId, input.transcricao, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useExcluirManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { motivo: string; versao: number }) =>
+      excluirManifestacao(processoId, manifestacaoId, input.motivo, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useRegistrarApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (apontamento: ApontamentoInput) => registrarApontamento(processoId, manifestacaoId, apontamento),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useCorrigirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; apontamento: ApontamentoInput; versao: number }) =>
+      corrigirApontamento(processoId, input.apontamentoId, input.apontamento, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useExcluirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; versao: number }) =>
+      excluirApontamento(processoId, input.apontamentoId, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useAtenderApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; atendimento: AtendimentoInput; versao: number }) =>
+      atenderApontamento(processoId, input.apontamentoId, input.atendimento, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useReabrirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; versao: number }) =>
+      reabrirApontamento(processoId, input.apontamentoId, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
   })
 }

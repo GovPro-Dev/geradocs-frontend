@@ -1571,4 +1571,35 @@ describe("processo incorporado", () => {
       },
     ])
   })
+
+  it("a trilha mostra cada ato das manifestações e dos apontamentos (ADR-111 do back-end)", async () => {
+    const acoes = [
+      ["MANIFESTATION_ATTACHED", "manifestacao_anexada"],
+      ["MANIFESTATION_UPDATED", "manifestacao_corrigida"],
+      ["MANIFESTATION_EXCLUDED", "manifestacao_excluida"],
+      ["FINDING_RECORDED", "apontamento_registrado"],
+      ["FINDING_UPDATED", "apontamento_corrigido"],
+      ["FINDING_RESOLVED", "apontamento_resolvido"],
+      ["FINDING_REOPENED", "apontamento_reaberto"],
+      ["FINDING_EXCLUDED", "apontamento_excluido"],
+    ] as const
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json(
+          acoes.map(([event]) => ({
+            event,
+            actorName: "Maria",
+            occurredAt: "2026-12-16T10:00:00Z",
+            reason: "Parecer jurídico nº 471/2025 · Procuradoria",
+          })),
+        ),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    const trilha = await trilhaDoProcesso(processoApi.id)
+
+    expect(trilha.map((e) => e.evento)).toEqual(acoes.map(([, evento]) => evento))
+    expect(trilha[0]?.comentario).toBe("Parecer jurídico nº 471/2025 · Procuradoria")
+  })
 })

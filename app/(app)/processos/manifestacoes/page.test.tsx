@@ -1,0 +1,203 @@
+import { HttpResponse, http } from "msw"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import ManifestacoesPage from "@/app/(app)/processos/manifestacoes/page"
+import { processoApi } from "@/lib/teste/fixtures-api"
+import { urlDaApi } from "@/lib/teste/handlers"
+import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { servidor } from "@/lib/teste/servidor-msw"
+
+/**
+ * A página das manifestações (ADR-111 do back-end): a lista à esquerda, a
+ * aberta à direita pela URL, as excluídas recolhidas e o processo encerrado
+ * só para leitura.
+ */
+const replace = vi.fn()
+let consulta = new URLSearchParams()
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace }),
+  useSearchParams: () => consulta,
+}))
+const toast = vi.fn()
+vi.mock("@/components/shared/providers", async (original) => ({
+  ...(await original<typeof import("@/components/shared/providers")>()),
+  useToast: () => toast,
+}))
+
+beforeEach(() => {
+  replace.mockClear()
+  toast.mockClear()
+})
+
+const PROCESSO = processoApi.id
+const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
+const SHA = "0".repeat(64)
+
+function manifestacao(id: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    kind: "LEGAL_OPINION",
+    kindLabel: "Parecer jurídico",
+    issuer: "Procuradoria Municipal",
+    issuedOn: "2025-12-01",
+    label: `Parecer ${id}`,
+    version: 1,
+    currentFile: {
+      revision: 1,
+      current: true,
+      fileName: `${id}.pdf`,
+      mediaType: "application/pdf",
+      byteSize: 1000,
+      sha256: SHA,
+      textAvailable: true,
+      transcribed: false,
+      attachedBy: "Ana Souza",
+      attachedAt: "2026-12-15T13:00:00Z",
+    },
+    openFindings: 0,
+    openConditioningFindings: 0,
+    totalFindings: 0,
+    createdBy: "Ana Souza",
+    createdAt: "2026-12-15T13:00:00Z",
+    excluded: false,
+    ...extra,
+  }
+}
+
+function abrir(parametros: Record<string, string>, lista: unknown[] = []) {
+  consulta = new URLSearchParams(parametros)
+  servidor.use(http.get(`${BASE}/manifestations`, () => HttpResponse.json(lista)))
+  return renderizar(<ManifestacoesPage />)
+}
+
+describe("a página das manifestações", () => {
+  it("sem manifestação, explica e oferece anexar", async () => {
+    abrir({ id: PROCESSO })
+    expect(await screen.findByRole("heading", { name: "Manifestações do Processo" })).toBeInTheDocument()
+    expect(screen.getByText(processoApi.processNumber)).toBeInTheDocument()
+    expect(screen.getByText(/Nenhuma manifestação anexada/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Voltar ao Processo/ })).toHaveAttribute(
+      "href",
+      `/processos/detalhe?id=${PROCESSO}`,
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "Anexar Manifestação" }))
+    expect(screen.getByRole("heading", { name: "Anexar Manifestação" })).toBeInTheDocument()
+    expect(screen.queryByText(/Nenhuma manifestação anexada/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
+  })
+
+  it("anexada, abre a nova pela URL", async () => {
+    servidor.use(
+      http.post(`${BASE}/manifestations`, () => HttpResponse.json(manifestacao("nova"), { status: 201 })),
+    )
+    abrir({ id: PROCESSO })
+    await userEvent.click(await screen.findByRole("button", { name: "Anexar Manifestação" }))
+    await userEvent.upload(
+      screen.getByLabelText(/parecer ou despacho/),
+      new File(["%PDF"], "p.pdf", { type: "application/pdf" }),
+    )
+    await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Procuradoria")
+    await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=nova`, { scroll: false }),
+    )
+  })
+
+  it("lista as ativas com os abertos, recolhe as excluídas e abre a escolhida", async () => {
+    abrir({ id: PROCESSO }, [
+      manifestacao("m-1", { openFindings: 2, openConditioningFindings: 2, totalFindings: 3 }),
+      manifestacao("m-2", { totalFindings: 1, issuedOn: undefined }),
+      manifestacao("m-3"),
+      manifestacao("m-4", { excluded: true, openFindings: 1, openConditioningFindings: 1, totalFindings: 1 }),
+    ])
+    const lista = await screen.findByRole("navigation", { name: "Manifestações" })
+    const primeira = within(lista).getByRole("button", { name: /Parecer m-1/ })
+    expect(within(primeira).getByText("2 apontamentos abertos")).toBeInTheDocument()
+    expect(within(primeira).getByText("2 condicionam o seguimento")).toBeInTheDocument()
+    expect(within(primeira).getByText("01/12/2025 · 3 apontamentos")).toBeInTheDocument()
+    const segunda = within(lista).getByRole("button", { name: /Parecer m-2/ })
+    expect(within(segunda).getByText("Sem apontamento aberto")).toBeInTheDocument()
+    expect(within(segunda).getByText("1 apontamento")).toBeInTheDocument()
+    expect(within(within(lista).getByRole("button", { name: /Parecer m-3/ })).queryByText(/Sem apontamento aberto/)).toBeNull()
+    expect(within(lista).queryByRole("button", { name: /Parecer m-4/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Escolha uma manifestação/)).toBeInTheDocument()
+
+    await userEvent.click(within(lista).getByRole("button", { name: "Excluídas (1)" }))
+    const excluida = within(lista).getByRole("button", { name: /Parecer m-4/ })
+    expect(within(excluida).getByText("Excluída")).toBeInTheDocument()
+    expect(within(excluida).queryByText(/condiciona/)).not.toBeInTheDocument()
+    await userEvent.click(excluida)
+    expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=m-4`, { scroll: false })
+    await userEvent.click(within(lista).getByRole("button", { name: "Ocultar excluídas" }))
+    expect(within(lista).queryByRole("button", { name: /Parecer m-4/ })).not.toBeInTheDocument()
+
+    await userEvent.click(primeira)
+    expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=m-1`, { scroll: false })
+  })
+
+  it("abre a manifestação da URL com o painel e os apontamentos", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations/m-1`, () =>
+        HttpResponse.json({ manifestation: manifestacao("m-1"), files: [manifestacao("m-1").currentFile], findings: [] }),
+      ),
+      http.get(`${BASE}/manifestations/m-1/text`, () =>
+        HttpResponse.json({ revision: 1, source: "EXTRACTED", text: "texto", needsTranscription: false }),
+      ),
+    )
+    abrir({ id: PROCESSO, m: "m-1" }, [manifestacao("m-1")])
+    const lista = await screen.findByRole("navigation", { name: "Manifestações" })
+    expect(within(lista).getByRole("button", { name: /Parecer m-1/ })).toHaveAttribute("aria-current", "true")
+    expect(await screen.findByRole("heading", { name: "Parecer m-1" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Apontamentos" })).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Novo Apontamento" })).toBeInTheDocument()
+  })
+
+  it("a manifestação que não abre mostra o erro e tenta de novo", async () => {
+    let tentativas = 0
+    servidor.use(
+      http.get(`${BASE}/manifestations/m-9`, () => {
+        tentativas += 1
+        return HttpResponse.json({ detail: "Manifestação não encontrada." }, { status: 404 })
+      }),
+    )
+    abrir({ id: PROCESSO, m: "m-9" }, [manifestacao("m-1")])
+    expect(await screen.findByText("Manifestação não encontrada.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Tentar/ }))
+    await waitFor(() => expect(tentativas).toBe(2))
+  })
+
+  it("só excluídas: diz que não há ativa", async () => {
+    abrir({ id: PROCESSO }, [manifestacao("m-4", { excluded: true })])
+    expect(await screen.findByText("Nenhuma manifestação ativa.")).toBeInTheDocument()
+  })
+
+  it("processo encerrado: avisa e não oferece anexar nem mudar", async () => {
+    servidor.use(http.get(`${BASE}`, () => HttpResponse.json({ ...processoApi, status: "CLOSED" })))
+    servidor.use(
+      http.get(`${BASE}/manifestations/m-1`, () =>
+        HttpResponse.json({ manifestation: manifestacao("m-1"), files: [], findings: [] }),
+      ),
+    )
+    abrir({ id: PROCESSO, m: "m-1" }, [manifestacao("m-1")])
+    expect(await screen.findByText(/O processo está encerrado\. Reabra-o/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Parecer m-1" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
+  })
+
+  it("o erro da lista aparece com o motivo e o caminho de volta", async () => {
+    consulta = new URLSearchParams({ id: PROCESSO })
+    servidor.use(
+      http.get(`${BASE}/manifestations`, () =>
+        HttpResponse.json({ detail: "Processo de compra não encontrado." }, { status: 404 }),
+      ),
+    )
+    renderizar(<ManifestacoesPage />)
+    expect(await screen.findByText("Processo de compra não encontrado.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Voltar ao Processo/ })).toBeInTheDocument()
+  })
+})

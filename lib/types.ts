@@ -425,6 +425,15 @@ export type EventoProcesso =
   | "incorporacao"
   // O documento feito fora, anexado como versão 0 (ADR-105 do back-end).
   | "documento_externo"
+  // As manifestações e os apontamentos delas (ADR-111 do back-end).
+  | "manifestacao_anexada"
+  | "manifestacao_corrigida"
+  | "manifestacao_excluida"
+  | "apontamento_registrado"
+  | "apontamento_corrigido"
+  | "apontamento_resolvido"
+  | "apontamento_reaberto"
+  | "apontamento_excluido"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
@@ -811,4 +820,145 @@ export interface ResumoDocumentos {
   esteMes: number
   /** Armazenamento usado, em megabytes. */
   armazenamentoMB: number
+}
+
+/**
+ * O tipo da manifestação que o processo recebeu (ADR-111 do back-end), pelo
+ * código do contrato; o rótulo vem do catálogo em `lib/manifestacoes`.
+ */
+export type TipoDeManifestacao =
+  | "LEGAL_OPINION"
+  | "TECHNICAL_OPINION"
+  | "ORDER"
+  | "AUTHORITY_DECISION"
+  | "INTERNAL_CONTROL_NOTE"
+  | "CHALLENGE"
+  | "CLARIFICATION_REQUEST"
+  | "CHALLENGE_RESPONSE"
+  | "DEPARTMENT_LETTER"
+  | "OTHER"
+
+/** Como o servidor atendeu o apontamento; a situação vem da forma (ADR-111 do back-end). */
+export type FormaDeAtendimento =
+  | "DOCUMENT_RECTIFICATION"
+  | "DOCUMENT_ATTACHMENT"
+  | "NOT_APPLICABLE_JUSTIFICATION"
+  | "ACTION_BEFORE_SIGNATURE"
+  | "PARTIAL_COMPLIANCE"
+
+export type SituacaoDoApontamento = "aberto" | "atendido" | "nao_acolhido"
+
+/** Uma revisão do arquivo da manifestação. Trocar o arquivo cria a seguinte; nada é apagado. */
+export interface ArquivoDaManifestacao {
+  revisao: number
+  vigente: boolean
+  nomeDoArquivo: string
+  formato: "PDF" | "DOCX"
+  /** Em bytes. */
+  tamanho: number
+  sha256: string
+  /** Falso no PDF digitalizado: o trecho é conferido na transcrição. */
+  temTexto: boolean
+  /** O servidor colou o texto desta revisão. */
+  transcrito: boolean
+  transcritoPor?: string
+  transcritoEm?: string
+  anexadoPor: string
+  anexadoEm: string
+}
+
+/** O parecer, despacho ou outra manifestação que o processo recebeu (ADR-111 do back-end). */
+export interface Manifestacao {
+  id: string
+  tipo: TipoDeManifestacao
+  tipoRotulo: string
+  emissor: string
+  numeroDoEmissor?: string
+  protocolo?: string
+  /** `AAAA-MM-DD`. */
+  emitidaEm?: string
+  /** A peça ou as folhas nos autos. */
+  peca?: string
+  /** Como a tela e a trilha a nomeiam, montado pelo servidor. */
+  rotulo: string
+  versao: number
+  arquivoVigente: ArquivoDaManifestacao
+  apontamentosAbertos: number
+  abertosQueCondicionam: number
+  totalDeApontamentos: number
+  criadaPor: string
+  criadaEm: string
+  excluida: boolean
+  excluidaPor?: string
+  excluidaEm?: string
+  motivoDaExclusao?: string
+}
+
+/** Um item do que a manifestação pede, com o trecho literal conferido pelo servidor. */
+export interface Apontamento {
+  id: string
+  manifestacaoId: string
+  ordem: number
+  resumo: string
+  trecho: string
+  /** A revisão do arquivo em que o trecho foi conferido. */
+  revisaoDeOrigem: number
+  pagina?: number
+  /** Sem documento, o item é do processo. */
+  documentoAlvo?: TipoDocumento
+  secaoAlvo?: { codigo: string; titulo: string }
+  condicionaSeguimento: boolean
+  origem: "manual" | "ia"
+  situacao: SituacaoDoApontamento
+  situacaoRotulo: string
+  forma?: FormaDeAtendimento
+  formaRotulo?: string
+  nota?: string
+  versaoQueAtendeu?: number
+  resolvidoPor?: string
+  resolvidoEm?: string
+  versao: number
+  registradoPor: string
+  registradoEm: string
+}
+
+export interface DetalheDaManifestacao {
+  manifestacao: Manifestacao
+  /** Da revisão mais nova para a mais antiga. */
+  arquivos: ArquivoDaManifestacao[]
+  apontamentos: Apontamento[]
+}
+
+/** O texto em que o trecho é conferido: o extraído do arquivo ou a transcrição. */
+export interface TextoDaManifestacao {
+  revisao: number
+  fonte: "extraido" | "transcricao" | "nenhum"
+  texto: string
+  /** O arquivo vigente não tem texto, e ninguém colou a transcrição ainda. */
+  precisaTranscricao: boolean
+}
+
+/** Os dados da manifestação como o formulário os envia; em branco, o opcional fica sem valor. */
+export interface DadosDaManifestacao {
+  tipo: TipoDeManifestacao
+  emissor: string
+  numeroDoEmissor: string
+  protocolo: string
+  emitidaEm: string
+  peca: string
+}
+
+export interface ApontamentoInput {
+  resumo: string
+  trecho: string
+  pagina: number | null
+  documentoAlvo: TipoDocumento | null
+  secaoAlvo: string | null
+  condicionaSeguimento: boolean
+}
+
+export interface AtendimentoInput {
+  forma: FormaDeAtendimento
+  nota: string
+  versaoQueAtendeu: number | null
 }
