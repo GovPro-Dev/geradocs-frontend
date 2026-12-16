@@ -1463,4 +1463,153 @@ describe("a divisão do documento feito fora (ADR-107 e ADR-108)", () => {
     ).rejects.toMatchObject({ status: 409, code: "SECTIONS_ALREADY_WRITTEN" })
     expect(corpo).toEqual({ replaceExisting: false, choices: [{ block: 0, destination: "OUT" }] })
   })
+
+  it("as partes do texto antes do primeiro título vão com o começo de cada uma (ADR-110)", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.put(rotaDaDivisao, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({ ...documentoApi, documentType: "TR" })
+      }),
+    )
+    const { confirmarDivisao } = await carregarClienteLimpo()
+
+    await confirmarDivisao(PROCESSO, "TR", 2, {
+      substituir: false,
+      destinos: [
+        { bloco: 0, destino: { tipo: "fora" } },
+        { bloco: 0, inicio: 20, destino: { tipo: "secao", secao: "TS01" } },
+        { bloco: 0, inicio: 40, destino: { tipo: "nova", ancora: "TS01" } },
+        { bloco: 0, inicio: 60, destino: { tipo: "fora" } },
+      ],
+    })
+
+    expect(corpo).toEqual({
+      replaceExisting: false,
+      choices: [
+        { block: 0, destination: "OUT" },
+        { block: 0, start: 20, destination: "SECTION", sectionCode: "TS01" },
+        { block: 0, start: 40, destination: "NEW_SECTION", anchorSectionCode: "TS01" },
+        { block: 0, start: 60, destination: "OUT" },
+      ],
+    })
+  })
+})
+
+describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
+  const rotaDaIa = `${urlDaApi}/procurement-processes/${PROCESSO}/documents/TR/external-versions/2/segmentation/ai`
+
+  it("a prévia traz o que iria, com os dados que a máscara tira, e a minuta na consulta", async () => {
+    let consulta = ""
+    servidor.use(
+      http.post(`${rotaDaIa}/preview`, ({ request }) => {
+        consulta = new URL(request.url).search
+        return HttpResponse.json({
+          revision: 2,
+          calls: 1,
+          maxCalls: 3,
+          maxCallLength: 60000,
+          blocks: [
+            {
+              block: 0,
+              start: 0,
+              end: 50,
+              length: 48,
+              detections: [
+                { kind: "CPF", value: "111.444.777-35" },
+                { kind: "EMAIL", value: "a@b.com.br" },
+                { kind: "PHONE", value: "(27) 3333-4444" },
+                { kind: "OAB", value: "OAB/ES 12.345" },
+              ],
+            },
+            { block: 3, heading: "5. DO FORO", start: 90, end: 120, length: 30, detections: [] },
+          ],
+          leftOut: [3],
+        })
+      }),
+    )
+    const { previaDaIaNaDivisao } = await carregarClienteLimpo()
+
+    const previa = await previaDaIaNaDivisao(PROCESSO, "TR", 2, "AGU-TR-SERVICOS")
+
+    expect(consulta).toBe("?modelCode=AGU-TR-SERVICOS")
+    expect(previa).toEqual({
+      revisao: 2,
+      chamadas: 1,
+      maxChamadas: 3,
+      tamanhoDaChamada: 60000,
+      blocos: [
+        {
+          bloco: 0,
+          inicio: 0,
+          fim: 50,
+          tamanho: 48,
+          dados: [
+            { tipo: "cpf", valor: "111.444.777-35" },
+            { tipo: "email", valor: "a@b.com.br" },
+            { tipo: "telefone", valor: "(27) 3333-4444" },
+            { tipo: "oab", valor: "OAB/ES 12.345" },
+          ],
+        },
+        { bloco: 3, titulo: "5. DO FORO", inicio: 90, fim: 120, tamanho: 30, dados: [] },
+      ],
+      foraDoEnvio: [3],
+    })
+  })
+
+  it("o envio leva a ciência e os trechos tirados, e traz as sugestões no formato da conferência", async () => {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.post(`${rotaDaIa}/suggestions`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json({
+          revision: 2,
+          suggestions: [
+            { block: 0, destination: "OUT", reason: "Cabeçalho." },
+            { block: 0, start: 30, destination: "SECTION", sectionCode: "TS01", reason: "Necessidade." },
+            { block: 3, destination: "SECTION", sectionCode: "TS02", reason: "Foro." },
+          ],
+          sent: [0, 3],
+          leftOut: [],
+          truncated: [3],
+        })
+      }),
+    )
+    const { sugerirDivisaoComIa } = await carregarClienteLimpo()
+
+    const resultado = await sugerirDivisaoComIa(PROCESSO, "TR", 2, {
+      codigoDoModelo: "AGU-TR-SERVICOS",
+      tirados: [5],
+      ciencia: true,
+    })
+    await sugerirDivisaoComIa(PROCESSO, "TR", 2, { tirados: [], ciencia: false })
+
+    expect(corpos).toEqual([
+      { modelCode: "AGU-TR-SERVICOS", excludedBlocks: [5], acknowledged: true },
+      { excludedBlocks: [], acknowledged: false },
+    ])
+    expect(resultado).toEqual({
+      revisao: 2,
+      sugestoes: [
+        { bloco: 0, destino: { tipo: "fora" }, motivo: "Cabeçalho." },
+        { bloco: 0, inicio: 30, destino: { tipo: "secao", secao: "TS01" }, motivo: "Necessidade." },
+        { bloco: 3, destino: { tipo: "secao", secao: "TS02" }, motivo: "Foro." },
+      ],
+      enviados: [0, 3],
+      foraDoEnvio: [],
+      cortados: [3],
+    })
+  })
+
+  it("a recusa do servidor chega com o código dela", async () => {
+    servidor.use(
+      http.post(`${rotaDaIa}/suggestions`, () =>
+        HttpResponse.json({ status: 503, code: "AI_PROVIDER_UNAVAILABLE", detail: "Sem IA." }, { status: 503 }),
+      ),
+    )
+    const { sugerirDivisaoComIa } = await carregarClienteLimpo()
+    await expect(sugerirDivisaoComIa(PROCESSO, "TR", 2, { tirados: [], ciencia: true })).rejects.toMatchObject({
+      status: 503,
+    })
+  })
 })

@@ -4,15 +4,23 @@ import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import * as cliente from "@/lib/api/authoring-client"
-import { chaves, useConfirmarDivisao, usePropostaDeDivisao } from "@/lib/api/hooks"
+import {
+  chaves,
+  useConfirmarDivisao,
+  usePreviaDaIaNaDivisao,
+  usePropostaDeDivisao,
+  useSugerirDivisaoComIa,
+} from "@/lib/api/hooks"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
-import type { PropostaDeDivisao } from "@/lib/types"
+import type { PreviaDaIaNaDivisao, PropostaDeDivisao, SugestoesDaIaNaDivisao } from "@/lib/types"
 
 /** A divisão do documento feito fora (ADR-107 e ADR-108 do back-end), pelos hooks da tela. */
 vi.mock("@/lib/api/authoring-client", async (original) => ({
   ...(await original<typeof import("@/lib/api/authoring-client")>()),
   proporDivisao: vi.fn(),
   confirmarDivisao: vi.fn(),
+  previaDaIaNaDivisao: vi.fn(),
+  sugerirDivisaoComIa: vi.fn(),
 }))
 
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
@@ -101,6 +109,32 @@ describe("a confirmação da divisão", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(gravou).not.toHaveBeenCalled()
+    expect(invalidou).not.toHaveBeenCalled()
+  })
+})
+
+describe("a sugestão da IA na divisão (ADR-110 do back-end)", () => {
+  it("a prévia pede a revisão com a minuta, sem invalidar nada", async () => {
+    const { wrapper, invalidou } = ambiente()
+    const previa = { revisao: 2, blocos: [] } as unknown as PreviaDaIaNaDivisao
+    vi.mocked(cliente.previaDaIaNaDivisao).mockResolvedValue(previa)
+    const { result } = renderHook(() => usePreviaDaIaNaDivisao(PROCESSO, "TR", 2), { wrapper })
+
+    result.current.mutate("AGU-TR-SERVICOS")
+    await waitFor(() => expect(result.current.data).toBe(previa))
+    expect(cliente.previaDaIaNaDivisao).toHaveBeenCalledWith(PROCESSO, "TR", 2, "AGU-TR-SERVICOS")
+    expect(invalidou).not.toHaveBeenCalled()
+  })
+
+  it("o envio leva a ciência e os tirados, e não invalida nada: a sugestão não grava", async () => {
+    const { wrapper, invalidou } = ambiente()
+    const sugestoes = { revisao: 2, sugestoes: [] } as unknown as SugestoesDaIaNaDivisao
+    vi.mocked(cliente.sugerirDivisaoComIa).mockResolvedValue(sugestoes)
+    const { result } = renderHook(() => useSugerirDivisaoComIa(PROCESSO, "ETP", 1), { wrapper })
+
+    result.current.mutate({ tirados: [3], ciencia: true })
+    await waitFor(() => expect(result.current.data).toBe(sugestoes))
+    expect(cliente.sugerirDivisaoComIa).toHaveBeenCalledWith(PROCESSO, "ETP", 1, { tirados: [3], ciencia: true })
     expect(invalidou).not.toHaveBeenCalled()
   })
 })

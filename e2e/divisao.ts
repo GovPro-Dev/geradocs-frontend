@@ -10,6 +10,7 @@ const API = "**/api/v1"
 
 const TEXTO = [
   "PREFEITURA MUNICIPAL DE TESTE",
+  "Contato: compras@teste.gov.br",
   "1. DESCRIÇÃO DA NECESSIDADE",
   "A merenda escolar precisa de reposição.",
   "5. DO FORO",
@@ -101,3 +102,57 @@ export async function naConferencia(page: Page) {
   return confirmacoes
 }
 
+
+/** O começo da linha do contato no preâmbulo: o corte que a IA sugere (ADR-110 do back-end). */
+export const CORTE_DO_CONTATO = inicio("Contato:")
+
+/**
+ * A IA ligada, com saldo, e o dublê da sugestão: a prévia mostra o e-mail que
+ * a máscara tira; a sugestão corta o preâmbulo e põe o foro na seção 2.
+ */
+export async function comIaNaDivisao(page: Page) {
+  await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+  await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+    r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+  )
+  const rotaDaIa = `${API}/procurement-processes/*/documents/ETP/external-versions/1/segmentation/ai`
+  await page.route(`${rotaDaIa}/preview`, (r) =>
+    r.fulfill({
+      json: {
+        revision: 1,
+        calls: 1,
+        maxCalls: 3,
+        maxCallLength: 60000,
+        blocks: [
+          {
+            block: 0,
+            start: 0,
+            end: inicio("1. DESCRIÇÃO"),
+            length: 50,
+            detections: [{ kind: "EMAIL", value: "compras@teste.gov.br" }],
+          },
+          { block: 2, heading: "5. DO FORO", start: inicio("5. DO FORO"), end: TEXTO.length, length: 41, detections: [] },
+        ],
+        leftOut: [],
+      },
+    }),
+  )
+  const envios: unknown[] = []
+  await page.route(`${rotaDaIa}/suggestions`, (r) => {
+    envios.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        revision: 1,
+        suggestions: [
+          { block: 0, destination: "OUT", reason: "Cabeçalho do órgão." },
+          { block: 0, start: CORTE_DO_CONTATO, destination: "OUT", reason: "Contato de quem assina." },
+          { block: 2, destination: "SECTION", sectionCode: "2", reason: "Cláusula de foro." },
+        ],
+        sent: [0, 2],
+        leftOut: [],
+        truncated: [],
+      },
+    })
+  })
+  return envios
+}

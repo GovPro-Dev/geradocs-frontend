@@ -1,4 +1,4 @@
-import type { DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino } from "@/lib/types"
+import type { DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino, SugestaoDaIa } from "@/lib/types"
 
 /**
  * A conferência da divisão do documento feito fora (ADR-108 do back-end): os
@@ -6,9 +6,17 @@ import type { DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino } from "@/lib/ty
  * antes de confirmar. Quem decide é o servidor, que recusa o que não cabe.
  */
 
-/** Um bloco da proposta: do título até o próximo título, sem o carimbo. */
+/**
+ * Um bloco da proposta: do título até o próximo título, sem o carimbo. O texto
+ * antes do primeiro título pode estar cortado em partes (ADR-110 do back-end):
+ * cada parte é um bloco 0 com o próprio começo e o próprio destino.
+ */
 export interface BlocoDaDivisao {
+  /** Identifica o bloco, ou a parte, nos destinos da conferência. */
+  chave: string
   numero: number
+  /** Onde a parte começa no texto, só nas partes cortadas do bloco 0. */
+  inicio?: number
   /** Ausente no texto antes do primeiro título. */
   titulo?: string
   texto: string
@@ -31,35 +39,96 @@ export function tituloComparavel(titulo: string): string {
     .trim()
 }
 
-/** Os blocos na ordem do original. O carimbo fica de fora, contado no bloco em que caiu. */
-export function blocosDaProposta(proposta: PropostaDeDivisao): BlocoDaDivisao[] {
-  const blocos = new Map<number, BlocoDaDivisao>()
+/** A chave do bloco, ou da parte do bloco 0 que começa em `inicio`. */
+export function chaveDa(numero: number, inicio?: number): string {
+  return inicio === undefined ? String(numero) : `${numero}@${inicio}`
+}
+
+/**
+ * Os blocos na ordem do original. O carimbo fica de fora, contado no bloco em
+ * que caiu. Os cortes partem o texto antes do primeiro título; cada corte cai
+ * no começo de uma linha, e quem confere isso de novo é o servidor.
+ */
+export function blocosDaProposta(proposta: PropostaDeDivisao, cortes: readonly number[] = []): BlocoDaDivisao[] {
+  // Só vale o corte dentro do texto antes do primeiro título; no começo dele, o corte não parte nada.
+  const doPreambulo = proposta.trechos.filter((trecho) => trecho.bloco === 0 && trecho.tipo !== "carimbo")
+  const de = Math.min(...doPreambulo.map((trecho) => trecho.inicio))
+  const ate = Math.max(...doPreambulo.map((trecho) => trecho.fim))
+  const ordenados = [...new Set(cortes)].filter((corte) => corte > de && corte < ate).sort((a, b) => a - b)
+  const parteDe = (posicao: number): number | undefined => ordenados.filter((corte) => corte <= posicao).at(-1)
+  const blocos = new Map<string, BlocoDaDivisao>()
   // O carimbo antes de qualquer bloco conta no primeiro.
   let pendentes = 0
-  for (const trecho of proposta.trechos) {
-    if (trecho.tipo === "carimbo") {
-      const anterior = [...blocos.values()].at(-1)
-      if (anterior) anterior.carimbos += 1
-      else pendentes += 1
-      continue
-    }
-    const parte = proposta.texto.slice(trecho.inicio, trecho.fim)
-    const bloco = blocos.get(trecho.bloco)
+  const juntar = (numero: number, inicio: number | undefined, parte: string, trecho: PropostaDeDivisao["trechos"][number]) => {
+    const chave = chaveDa(numero, inicio)
+    const bloco = blocos.get(chave)
     if (!bloco) {
-      blocos.set(trecho.bloco, {
-        numero: trecho.bloco,
+      blocos.set(chave, {
+        chave,
+        numero,
+        ...(inicio === undefined ? {} : { inicio }),
         ...(trecho.titulo ? { titulo: trecho.titulo } : {}),
         texto: parte,
         ...(trecho.secao ? { secaoProposta: trecho.secao } : {}),
         carimbos: pendentes,
       })
       pendentes = 0
-      continue
+      return
     }
     // A quebra de linha em volta do carimbo não se repete na junção.
     bloco.texto += bloco.texto.endsWith("\n") && parte.startsWith("\n") ? parte.slice(1) : parte
   }
+  for (const trecho of proposta.trechos) {
+    const cortado = trecho.bloco === 0 && ordenados.length > 0
+    if (trecho.tipo === "carimbo") {
+      // Nas partes, o carimbo conta na parte em que começa; a que ainda não apareceu o recebe ao aparecer.
+      const anterior = cortado
+        ? blocos.get(chaveDa(0, parteDe(trecho.inicio)))
+        : [...blocos.values()].at(-1)
+      if (anterior) anterior.carimbos += 1
+      else pendentes += 1
+      continue
+    }
+    if (!cortado) {
+      juntar(trecho.bloco, undefined, proposta.texto.slice(trecho.inicio, trecho.fim), trecho)
+      continue
+    }
+    const limites = [trecho.inicio, ...ordenados.filter((c) => c > trecho.inicio && c < trecho.fim), trecho.fim]
+    for (let i = 0; i + 1 < limites.length; i++) {
+      const inicio = limites[i] as number
+      juntar(0, parteDe(inicio), proposta.texto.slice(inicio, limites[i + 1]), trecho)
+    }
+  }
+  // As partes entram na ordem do texto, e a ordenação é estável: só o número reordena.
   return [...blocos.values()].sort((a, b) => a.numero - b.numero)
+}
+
+/**
+ * Aplica as sugestões da IA aos destinos de agora. A sugestão para o texto
+ * antes do primeiro título troca as partes dele de uma vez; a parte do começo
+ * sem sugestão fica com o destino que tinha. O resto não muda.
+ */
+export function comSugestoes(
+  destinos: ReadonlyMap<string, DestinoDoBloco>,
+  cortes: readonly number[],
+  sugestoes: SugestaoDaIa[],
+): { destinos: Map<string, DestinoDoBloco>; cortes: number[]; motivos: Map<string, string> } {
+  const novos = new Map(destinos)
+  const motivos = new Map<string, string>()
+  const doPreambulo = sugestoes.filter((sugestao) => sugestao.bloco === 0)
+  let novosCortes = [...cortes]
+  if (doPreambulo.length > 0) {
+    const doComeco = destinos.get(chaveDa(0))
+    for (const chave of destinos.keys()) if (chave === "0" || chave.startsWith("0@")) novos.delete(chave)
+    if (doComeco) novos.set(chaveDa(0), doComeco)
+    novosCortes = [...new Set(doPreambulo.flatMap((s) => (s.inicio === undefined ? [] : [s.inicio])))].sort((a, b) => a - b)
+  }
+  for (const sugestao of sugestoes) {
+    const chave = chaveDa(sugestao.bloco, sugestao.inicio)
+    novos.set(chave, sugestao.destino)
+    motivos.set(chave, sugestao.motivo)
+  }
+  return { destinos: novos, cortes: novosCortes, motivos }
 }
 
 /**
@@ -86,14 +155,15 @@ function secaoDeMesmoTitulo(titulo: string, secoes: SecaoDeDestino[]): SecaoDeDe
  */
 export function ancoraPadrao(
   blocos: BlocoDaDivisao[],
-  destinos: ReadonlyMap<number, DestinoDoBloco>,
-  numero: number,
+  destinos: ReadonlyMap<string, DestinoDoBloco>,
+  chave: string,
   secoes: SecaoDeDestino[],
 ): string | undefined {
   const ancoras = new Set(secoes.filter((secao) => secao.ancora).map((secao) => secao.codigo))
-  const anteriores = blocos.filter((bloco) => bloco.numero < numero).reverse()
+  const posicao = blocos.findIndex((bloco) => bloco.chave === chave)
+  const anteriores = blocos.slice(0, Math.max(posicao, 0)).reverse()
   for (const bloco of anteriores) {
-    const destino = destinos.get(bloco.numero)
+    const destino = destinos.get(bloco.chave)
     if (destino?.tipo === "secao" && ancoras.has(destino.secao)) return destino.secao
     if (destino?.tipo === "nova") return destino.ancora
   }
@@ -113,11 +183,11 @@ function semTitulo(texto: string): string {
 /** O que impede confirmar, ou `null`: a mesma ordem e as mesmas frases do servidor. */
 export function problemaNaDivisao(
   blocos: BlocoDaDivisao[],
-  destinos: ReadonlyMap<number, DestinoDoBloco>,
+  destinos: ReadonlyMap<string, DestinoDoBloco>,
   secoes: SecaoDeDestino[],
 ): string | null {
   for (const bloco of blocos) {
-    const destino = destinos.get(bloco.numero)
+    const destino = destinos.get(bloco.chave)
     if (!destino) {
       return bloco.numero === 0
         ? "Falta decidir o destino do texto antes do primeiro título."
@@ -140,12 +210,12 @@ export function problemaNaDivisao(
  */
 export function secoesSubstituidas(
   blocos: BlocoDaDivisao[],
-  destinos: ReadonlyMap<number, DestinoDoBloco>,
+  destinos: ReadonlyMap<string, DestinoDoBloco>,
   secoes: SecaoDeDestino[],
 ): SecaoDeDestino[] {
   const recebem = new Set<string>()
   for (const bloco of blocos) {
-    const destino = destinos.get(bloco.numero)
+    const destino = destinos.get(bloco.chave)
     if (destino?.tipo !== "secao") continue
     const titulo = secoes.find((secao) => secao.codigo === destino.secao)?.titulo
     const daNome =

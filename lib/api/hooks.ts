@@ -37,7 +37,9 @@ import {
   confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
   lerPropostaPendenteDaSecao,
+  previaDaIaNaDivisao,
   proporDivisao,
+  sugerirDivisaoComIa,
   rejeitarPropostaDeIa,
   sugerirClausulasCondicionais,
   tirarClausulasCondicionais,
@@ -1310,6 +1312,24 @@ export function usePropostaDeDivisao(
  * Confirma a divisão conferida (ADR-108 do back-end). O rascunho, a lista das
  * revisões (quem conferiu), a trilha e o progresso do processo mudam juntos.
  */
+/** O que iria à IA na sugestão da divisão (ADR-110 do back-end). É POST, mas não chama a IA nem grava. */
+export function usePreviaDaIaNaDivisao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (codigoDoModelo: string | undefined) => previaDaIaNaDivisao(processoId, tipo, revisao, codigoDoModelo),
+  })
+}
+
+/**
+ * A sugestão da IA para o texto sem lugar (ADR-110 do back-end). Não invalida
+ * nada: a sugestão só preenche a conferência, e nada é gravado até confirmar.
+ */
+export function useSugerirDivisaoComIa(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (envio: { codigoDoModelo?: string; tirados: number[]; ciencia: boolean }) =>
+      acompanharIa(() => sugerirDivisaoComIa(processoId, tipo, revisao, envio)),
+  })
+}
+
 export function useConfirmarDivisao(processoId: string, tipo: TipoDocumento, revisao: number) {
   const queryClient = useQueryClient()
   return useMutation({
