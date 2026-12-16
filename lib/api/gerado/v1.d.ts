@@ -1460,6 +1460,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFinding"];
+        post?: never;
+        delete: operations["excludeFinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["resolveFinding"];
+        post?: never;
+        delete: operations["reopenFinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listManifestations"];
+        put?: never;
+        post: operations["attachManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["manifestationDetail"];
+        put: operations["updateManifestation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["excludeManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["replaceManifestationFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files/{revision}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadManifestationFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["manifestationText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transcribeManifestation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-alternatives": {
         parameters: {
             query?: never;
@@ -1945,7 +2105,7 @@ export interface components {
         };
         AuditEntryResponse: {
             /** @enum {string} */
-            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
             /** Format: uuid */
             actorId: string;
             actorName: string;
@@ -2460,6 +2620,15 @@ export interface components {
             /** @enum {string} */
             rectificationKind?: "MATERIAL_ERROR" | "SUBSTANTIAL_CHANGE";
         };
+        FindingResolutionRequest: {
+            /** Format: int32 */
+            attendedVersion?: number;
+            /** @enum {string} */
+            form?: "ACTION_BEFORE_SIGNATURE" | "DOCUMENT_ATTACHMENT" | "DOCUMENT_RECTIFICATION" | "NOT_APPLICABLE_JUSTIFICATION" | "PARTIAL_COMPLIANCE";
+            note?: string;
+            /** Format: int32 */
+            version?: number;
+        };
         FindingResponse: {
             code?: string;
             declaredNote?: string;
@@ -2620,6 +2789,140 @@ export interface components {
             /** Format: uuid */
             organizationId?: string;
             password: string;
+        };
+        ManifestationDetailResponse: {
+            files: components["schemas"]["ManifestationFileResponse"][];
+            findings: components["schemas"]["ManifestationFindingResponse"][];
+            manifestation: components["schemas"]["ManifestationResponse"];
+        };
+        ManifestationDetailsRequest: {
+            /** Format: date */
+            issuedOn?: string;
+            issuer?: string;
+            issuerNumber?: string;
+            /** @enum {string} */
+            kind?: "AUTHORITY_DECISION" | "CHALLENGE" | "CHALLENGE_RESPONSE" | "CLARIFICATION_REQUEST" | "DEPARTMENT_LETTER" | "INTERNAL_CONTROL_NOTE" | "LEGAL_OPINION" | "ORDER" | "OTHER" | "TECHNICAL_OPINION";
+            pieceReference?: string;
+            protocolNumber?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationExclusionRequest: {
+            reason?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationFileResponse: {
+            /** Format: date-time */
+            attachedAt: string;
+            attachedBy: string;
+            /** Format: int64 */
+            byteSize: number;
+            current: boolean;
+            fileName: string;
+            mediaType: string;
+            /** Format: int32 */
+            revision: number;
+            sha256: string;
+            textAvailable: boolean;
+            transcribed: boolean;
+            /** Format: date-time */
+            transcribedAt?: string;
+            transcribedBy?: string;
+        };
+        ManifestationFindingRequest: {
+            conditionsProgress?: boolean;
+            excerpt?: string;
+            /** Format: int32 */
+            page?: number;
+            summary?: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationFindingResponse: {
+            /** Format: int32 */
+            attendedVersion?: number;
+            conditionsProgress: boolean;
+            excerpt: string;
+            id: string;
+            manifestationId: string;
+            /** @enum {string} */
+            origin: "AI" | "MANUAL";
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            position: number;
+            /** Format: date-time */
+            recordedAt: string;
+            recordedBy: string;
+            /** @enum {string} */
+            resolutionForm?: "ACTION_BEFORE_SIGNATURE" | "DOCUMENT_ATTACHMENT" | "DOCUMENT_RECTIFICATION" | "NOT_APPLICABLE_JUSTIFICATION" | "PARTIAL_COMPLIANCE";
+            resolutionFormLabel?: string;
+            resolutionNote?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            resolvedBy?: string;
+            /** Format: int32 */
+            sourceRevision: number;
+            /** @enum {string} */
+            status: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            statusLabel: string;
+            summary: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            targetSectionTitle?: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ManifestationResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            currentFile: components["schemas"]["ManifestationFileResponse"];
+            excluded: boolean;
+            /** Format: date-time */
+            excludedAt?: string;
+            excludedBy?: string;
+            exclusionReason?: string;
+            id: string;
+            /** Format: date */
+            issuedOn?: string;
+            issuer: string;
+            issuerNumber?: string;
+            /** @enum {string} */
+            kind: "AUTHORITY_DECISION" | "CHALLENGE" | "CHALLENGE_RESPONSE" | "CLARIFICATION_REQUEST" | "DEPARTMENT_LETTER" | "INTERNAL_CONTROL_NOTE" | "LEGAL_OPINION" | "ORDER" | "OTHER" | "TECHNICAL_OPINION";
+            kindLabel: string;
+            label: string;
+            /** Format: int32 */
+            openConditioningFindings: number;
+            /** Format: int32 */
+            openFindings: number;
+            pieceReference?: string;
+            protocolNumber?: string;
+            /** Format: int32 */
+            totalFindings: number;
+            /** Format: int32 */
+            version: number;
+        };
+        ManifestationTextResponse: {
+            needsTranscription: boolean;
+            /** Format: int32 */
+            revision: number;
+            source: string;
+            text: string;
+        };
+        ManifestationTranscriptionRequest: {
+            transcription?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationVersionRequest: {
+            /** Format: int32 */
+            version?: number;
         };
         Margins: {
             bottomMm: number;
@@ -3558,7 +3861,7 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
                 actorId?: string;
                 from?: string;
                 page?: number;
@@ -6355,6 +6658,369 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ExternalVersionResponse"][];
+                };
+            };
+        };
+    };
+    updateFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    excludeFinding: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    reopenFinding: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    listManifestations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationResponse"][];
+                };
+            };
+        };
+    };
+    attachManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["ManifestationDetailsRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationResponse"];
+                };
+            };
+        };
+    };
+    manifestationDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    updateManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    excludeManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationExclusionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    replaceManifestationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["ManifestationVersionRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    downloadManifestationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    recordFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    manifestationText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationTextResponse"];
+                };
+            };
+        };
+    };
+    transcribeManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationTranscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
                 };
             };
         };

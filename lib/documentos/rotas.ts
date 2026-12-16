@@ -35,6 +35,13 @@ export function rotaDoProcesso(processoId: string): string {
   return `/processos/detalhe?${new URLSearchParams({ id: processoId }).toString()}`
 }
 
+/** As manifestações do processo; com `manifestacaoId`, já aberta nela. */
+export function rotaDasManifestacoes(processoId: string, manifestacaoId?: string): string {
+  const consulta = new URLSearchParams({ id: processoId })
+  if (manifestacaoId) consulta.set("m", manifestacaoId)
+  return `/processos/manifestacoes?${consulta.toString()}`
+}
+
 /**
  * A conferência da divisão do documento feito fora (ADR-108 do back-end).
  *

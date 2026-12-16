@@ -20,6 +20,7 @@ function tituloDaRota(pathname: string): string {
   if (pathname === "/processos/etp") return "Estudo Técnico Preliminar"
   if (pathname === "/processos/documento") return "Editor de Documento"
   if (pathname === "/processos/detalhe") return "Progresso do Processo"
+  if (pathname === "/processos/manifestacoes") return "Manifestações"
   if (pathname.startsWith("/aprovacoes")) return "Aprovações"
   if (pathname.startsWith("/documentos/documento")) return "Documento Gerado"
   if (pathname.startsWith("/documentos")) return "Documentos Gerados"

@@ -364,7 +364,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           },
           "actorId" : {
@@ -1950,6 +1950,26 @@
         },
         "type" : "object"
       },
+      "FindingResolutionRequest" : {
+        "properties" : {
+          "attendedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "form" : {
+            "enum" : [ "ACTION_BEFORE_SIGNATURE", "DOCUMENT_ATTACHMENT", "DOCUMENT_RECTIFICATION", "NOT_APPLICABLE_JUSTIFICATION", "PARTIAL_COMPLIANCE" ],
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "FindingResponse" : {
         "properties" : {
           "code" : {
@@ -2415,6 +2435,343 @@
           }
         },
         "required" : [ "password" ],
+        "type" : "object"
+      },
+      "ManifestationDetailResponse" : {
+        "properties" : {
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ManifestationFileResponse"
+            },
+            "type" : "array"
+          },
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ManifestationFindingResponse"
+            },
+            "type" : "array"
+          },
+          "manifestation" : {
+            "$ref" : "#/components/schemas/ManifestationResponse"
+          }
+        },
+        "required" : [ "files", "findings", "manifestation" ],
+        "type" : "object"
+      },
+      "ManifestationDetailsRequest" : {
+        "properties" : {
+          "issuedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "issuerNumber" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "AUTHORITY_DECISION", "CHALLENGE", "CHALLENGE_RESPONSE", "CLARIFICATION_REQUEST", "DEPARTMENT_LETTER", "INTERNAL_CONTROL_NOTE", "LEGAL_OPINION", "ORDER", "OTHER", "TECHNICAL_OPINION" ],
+            "type" : "string"
+          },
+          "pieceReference" : {
+            "type" : "string"
+          },
+          "protocolNumber" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationExclusionRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationFileResponse" : {
+        "properties" : {
+          "attachedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "attachedBy" : {
+            "type" : "string"
+          },
+          "byteSize" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "mediaType" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          },
+          "transcribed" : {
+            "type" : "boolean"
+          },
+          "transcribedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "transcribedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "attachedAt", "attachedBy", "byteSize", "current", "fileName", "mediaType", "revision", "sha256", "textAvailable", "transcribed" ],
+        "type" : "object"
+      },
+      "ManifestationFindingRequest" : {
+        "properties" : {
+          "conditionsProgress" : {
+            "type" : "boolean"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "targetDocument" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "targetSectionCode" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationFindingResponse" : {
+        "properties" : {
+          "attendedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "conditionsProgress" : {
+            "type" : "boolean"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "manifestationId" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "enum" : [ "AI", "MANUAL" ],
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "position" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "type" : "string"
+          },
+          "resolutionForm" : {
+            "enum" : [ "ACTION_BEFORE_SIGNATURE", "DOCUMENT_ATTACHMENT", "DOCUMENT_RECTIFICATION", "NOT_APPLICABLE_JUSTIFICATION", "PARTIAL_COMPLIANCE" ],
+            "type" : "string"
+          },
+          "resolutionFormLabel" : {
+            "type" : "string"
+          },
+          "resolutionNote" : {
+            "type" : "string"
+          },
+          "resolvedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "resolvedBy" : {
+            "type" : "string"
+          },
+          "sourceRevision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ATTENDED", "NOT_ACCEPTED", "OPEN" ],
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "targetDocument" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "targetSectionCode" : {
+            "type" : "string"
+          },
+          "targetSectionTitle" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "conditionsProgress", "excerpt", "id", "manifestationId", "origin", "position", "recordedAt", "recordedBy", "sourceRevision", "status", "statusLabel", "summary", "version" ],
+        "type" : "object"
+      },
+      "ManifestationResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "currentFile" : {
+            "$ref" : "#/components/schemas/ManifestationFileResponse"
+          },
+          "excluded" : {
+            "type" : "boolean"
+          },
+          "excludedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "excludedBy" : {
+            "type" : "string"
+          },
+          "exclusionReason" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "issuedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "issuerNumber" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "AUTHORITY_DECISION", "CHALLENGE", "CHALLENGE_RESPONSE", "CLARIFICATION_REQUEST", "DEPARTMENT_LETTER", "INTERNAL_CONTROL_NOTE", "LEGAL_OPINION", "ORDER", "OTHER", "TECHNICAL_OPINION" ],
+            "type" : "string"
+          },
+          "kindLabel" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "openConditioningFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pieceReference" : {
+            "type" : "string"
+          },
+          "protocolNumber" : {
+            "type" : "string"
+          },
+          "totalFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "currentFile", "excluded", "id", "issuer", "kind", "kindLabel", "label", "openConditioningFindings", "openFindings", "totalFindings", "version" ],
+        "type" : "object"
+      },
+      "ManifestationTextResponse" : {
+        "properties" : {
+          "needsTranscription" : {
+            "type" : "boolean"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "needsTranscription", "revision", "source", "text" ],
+        "type" : "object"
+      },
+      "ManifestationTranscriptionRequest" : {
+        "properties" : {
+          "transcription" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationVersionRequest" : {
+        "properties" : {
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "Margins" : {
@@ -4992,7 +5349,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           }
         }, {
@@ -9163,6 +9520,591 @@
           }
         },
         "tags" : [ "external-version-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}" : {
+      "delete" : {
+        "operationId" : "excludeFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "findingId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "version",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "findingId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationFindingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationFindingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}/resolution" : {
+      "delete" : {
+        "operationId" : "reopenFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "findingId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "version",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationFindingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      },
+      "put" : {
+        "operationId" : "resolveFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "findingId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FindingResolutionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationFindingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations" : {
+      "get" : {
+        "operationId" : "listManifestations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ManifestationResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      },
+      "post" : {
+        "operationId" : "attachManifestation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "dados" : {
+                    "$ref" : "#/components/schemas/ManifestationDetailsRequest"
+                  },
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}" : {
+      "get" : {
+        "operationId" : "manifestationDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateManifestation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationDetailsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/exclusion" : {
+      "post" : {
+        "operationId" : "excludeManifestation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationExclusionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files" : {
+      "post" : {
+        "operationId" : "replaceManifestationFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "dados" : {
+                    "$ref" : "#/components/schemas/ManifestationVersionRequest"
+                  },
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files/{revision}/file" : {
+      "get" : {
+        "operationId" : "downloadManifestationFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/findings" : {
+      "post" : {
+        "operationId" : "recordFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationFindingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationFindingResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/text" : {
+      "get" : {
+        "operationId" : "manifestationText",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationTextResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/transcription" : {
+      "put" : {
+        "operationId" : "transcribeManifestation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationTranscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/market-alternatives" : {

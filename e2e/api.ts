@@ -229,6 +229,8 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // Os documentos feitos fora (ADR-105): o processo nativo não tem nenhum.
   await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
+  // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
+  await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),
   )

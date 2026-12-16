@@ -1,0 +1,531 @@
+import { HttpResponse, http } from "msw"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
+import { urlDaApi } from "@/lib/teste/handlers"
+import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { servidor } from "@/lib/teste/servidor-msw"
+import type { Apontamento, Manifestacao } from "@/lib/types"
+
+/**
+ * Os apontamentos da manifestação (ADR-111 do back-end): o trecho é conferido
+ * no texto antes de enviar, a forma decide a situação e nada disso precisa de IA.
+ */
+const avisos = vi.hoisted(() => vi.fn())
+vi.mock("@/components/shared/providers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/shared/providers")>()),
+  useToast: () => avisos,
+}))
+
+beforeEach(() => avisos.mockClear())
+
+const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
+const MANIFESTACAO = "7a1c2b00-2222-4333-8444-555566667777"
+const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
+const TEXTO = `PARECER JURÍDICO Nº 471/2025
+Recomenda-se a inclusão da justificativa
+do quantitativo estimado, com memória de cálculo.`
+
+const manifestacao: Manifestacao = {
+  id: MANIFESTACAO,
+  tipo: "LEGAL_OPINION",
+  tipoRotulo: "Parecer jurídico",
+  emissor: "Procuradoria Municipal",
+  rotulo: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+  versao: 1,
+  arquivoVigente: {
+    revisao: 1,
+    vigente: true,
+    nomeDoArquivo: "parecer.pdf",
+    formato: "PDF",
+    tamanho: 1000,
+    sha256: "a".repeat(64),
+    temTexto: true,
+    transcrito: false,
+    anexadoPor: "Ana Souza",
+    anexadoEm: "2026-12-15T13:00:00Z",
+  },
+  apontamentosAbertos: 1,
+  abertosQueCondicionam: 1,
+  totalDeApontamentos: 2,
+  criadaPor: "Ana Souza",
+  criadaEm: "2026-12-15T13:00:00Z",
+  excluida: false,
+}
+
+function apontamento(mudanca: Partial<Apontamento> = {}): Apontamento {
+  return {
+    id: "ap-1",
+    manifestacaoId: MANIFESTACAO,
+    ordem: 1,
+    resumo: "Incluir a memória de cálculo",
+    trecho: "justificativa do quantitativo estimado",
+    revisaoDeOrigem: 1,
+    condicionaSeguimento: true,
+    origem: "manual",
+    situacao: "aberto",
+    situacaoRotulo: "Aberto",
+    versao: 0,
+    registradoPor: "Ana Souza",
+    registradoEm: "2026-12-15T13:30:00Z",
+    ...mudanca,
+  }
+}
+
+const atendido = apontamento({
+  id: "ap-2",
+  ordem: 2,
+  resumo: "Juntar a certidão",
+  trecho: "com memória de cálculo",
+  pagina: 2,
+  documentoAlvo: "ETP",
+  secaoAlvo: { codigo: "1", titulo: "Seção 1" },
+  condicionaSeguimento: false,
+  situacao: "atendido",
+  situacaoRotulo: "Atendido",
+  forma: "DOCUMENT_RECTIFICATION",
+  formaRotulo: "Retificação do documento",
+  nota: "Memória incluída.",
+  versaoQueAtendeu: 3,
+  resolvidoPor: "Ana Souza",
+  resolvidoEm: "2026-12-16T10:00:00Z",
+  versao: 4,
+})
+
+/** O apontamento como o servidor devolve, para as respostas das mudanças. */
+function apontamentoApi(mudanca: Record<string, unknown> = {}) {
+  return {
+    id: "ap-1",
+    manifestationId: MANIFESTACAO,
+    position: 3,
+    summary: "s",
+    excerpt: "e",
+    sourceRevision: 1,
+    conditionsProgress: false,
+    origin: "MANUAL",
+    status: "OPEN",
+    statusLabel: "Aberto",
+    version: 0,
+    recordedBy: "Ana Souza",
+    recordedAt: "2026-12-15T13:30:00Z",
+    ...mudanca,
+  }
+}
+
+function comTexto(texto = TEXTO, precisaTranscricao = false) {
+  servidor.use(
+    http.get(`${BASE}/manifestations/${MANIFESTACAO}/text`, () =>
+      HttpResponse.json({
+        revision: 1,
+        source: precisaTranscricao ? "NONE" : "EXTRACTED",
+        text: texto,
+        needsTranscription: precisaTranscricao,
+      }),
+    ),
+  )
+}
+
+function renderizarLista(
+  apontamentos: Apontamento[] = [apontamento(), atendido],
+  extra: { somenteLeitura?: boolean; manifestacao?: Manifestacao } = {},
+) {
+  return renderizar(
+    <ApontamentosDaManifestacao
+      processoId={PROCESSO}
+      manifestacao={extra.manifestacao ?? manifestacao}
+      apontamentos={apontamentos}
+      documentos={["ETP", "TR"]}
+      somenteLeitura={extra.somenteLeitura ?? false}
+    />,
+  )
+}
+
+const itens = () => screen.getAllByRole("listitem")
+
+describe("a lista", () => {
+  it("mostra cada item com situação, condição, alvo, trecho, página, revisão e o atendimento", async () => {
+    comTexto()
+    renderizarLista()
+
+    const [aberto, feito] = itens()
+    expect(within(aberto!).getByText("Item 1")).toBeInTheDocument()
+    expect(within(aberto!).getByText("Aberto")).toBeInTheDocument()
+    expect(within(aberto!).getByText("Condiciona o seguimento")).toBeInTheDocument()
+    expect(within(aberto!).getByText("Processo")).toBeInTheDocument()
+    expect(within(aberto!).getByText(/revisão 1/)).toBeInTheDocument()
+    expect(within(aberto!).getByRole("button", { name: "Registrar Atendimento" })).toBeInTheDocument()
+
+    expect(within(feito!).getByText("Atendido")).toBeInTheDocument()
+    expect(within(feito!).getByText("Estudo Técnico Preliminar · Seção 1")).toBeInTheDocument()
+    expect(within(feito!).getByText(/p\. 2 · revisão 1/)).toBeInTheDocument()
+    expect(within(feito!).getByText("Retificação do documento")).toBeInTheDocument()
+    expect(within(feito!).getByText(/versão 3/)).toBeInTheDocument()
+    expect(within(feito!).getByText("Memória incluída.")).toBeInTheDocument()
+    expect(within(feito!).getByRole("button", { name: "Reabrir" })).toBeInTheDocument()
+    expect(within(feito!).queryByText("Condiciona o seguimento")).not.toBeInTheDocument()
+    await screen.findByRole("button", { name: "Novo Apontamento" })
+  })
+
+  it("sem apontamentos, diz o que fazer", async () => {
+    comTexto()
+    renderizarLista([])
+    expect(screen.getByText(/Nenhum apontamento registrado\. Registre cada pedido/)).toBeInTheDocument()
+    await screen.findByRole("button", { name: "Novo Apontamento" })
+  })
+
+  it("somente leitura não lê o texto nem oferece mudança", () => {
+    // Sem handler do texto: se a tela o pedisse, o servidor de teste falharia a requisição.
+    renderizarLista([apontamento(), atendido], { somenteLeitura: true })
+    expect(screen.getByText(/^Nenhum|Item 1/)).toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("a manifestação excluída também é só leitura", () => {
+    renderizarLista([], { manifestacao: { ...manifestacao, excluida: true } })
+    expect(screen.getByText("Nenhum apontamento registrado.")).toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("arquivo sem texto e sem transcrição avisa e não deixa registrar", async () => {
+    comTexto("", true)
+    renderizarLista([])
+    expect(await screen.findByText(/não tem texto\. Cole a transcrição/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
+  })
+
+  it("o texto que não carrega vira aviso, com o motivo do servidor", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations/${MANIFESTACAO}/text`, () =>
+        HttpResponse.json({ detail: "Manifestação não encontrada." }, { status: 404 }),
+      ),
+    )
+    renderizarLista()
+    expect(await screen.findByText(/Manifestação não encontrada\. Recarregue a página/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument()
+  })
+})
+
+describe("registrar", () => {
+  it("o trecho fora do texto é apontado antes de enviar; dentro, sobe aparado com o processo como alvo", async () => {
+    comTexto()
+    let corpo: unknown
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(apontamentoApi(), { status: 201 })
+      }),
+    )
+    renderizarLista([])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    const registrar = screen.getByRole("button", { name: "Registrar Apontamento" })
+    expect(registrar).toBeDisabled()
+    expect(document.getElementById(registrar.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Informe o resumo do apontamento.",
+    )
+
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória de cálculo")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "inclusao da justificativa do quantitativo")
+    expect(screen.getByText(/O trecho não está no texto da manifestação/)).toBeInTheDocument()
+    expect(registrar).toBeDisabled()
+
+    await userEvent.clear(screen.getByLabelText(/Trecho da Manifestação/))
+    // A quebra de linha do PDF no meio do trecho não conta.
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "inclusão da justificativa do quantitativo")
+    await userEvent.type(screen.getByLabelText(/Página/), "1a")
+    await userEvent.click(screen.getByRole("checkbox", { name: /Condiciona o seguimento/ }))
+    expect(screen.queryByText(/O trecho não está no texto/)).not.toBeInTheDocument()
+    expect(screen.getByText("Escolha o documento primeiro.")).toBeInTheDocument()
+    await userEvent.click(registrar)
+
+    await waitFor(() =>
+      expect(corpo).toEqual({
+        summary: "Incluir a memória de cálculo",
+        excerpt: "inclusão da justificativa do quantitativo",
+        page: 1,
+        targetDocument: null,
+        targetSectionCode: null,
+        conditionsProgress: true,
+      }),
+    )
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 3 registrado."))
+    expect(screen.queryByRole("button", { name: "Registrar Apontamento" })).not.toBeInTheDocument()
+  })
+
+  it("com documento e seção do processo, manda os dois; trocar o documento limpa a seção", async () => {
+    comTexto()
+    let corpo: { targetDocument: string | null; targetSectionCode: string | null; page: number | null } | undefined
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, async ({ request }) => {
+        corpo = (await request.json()) as typeof corpo
+        return HttpResponse.json(apontamentoApi(), { status: 201 })
+      }),
+    )
+    renderizarLista([])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Rever a seção")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "com memória de cálculo")
+    await userEvent.type(screen.getByLabelText(/Página/), "2")
+    await userEvent.clear(screen.getByLabelText(/Página/))
+
+    await userEvent.click(screen.getByRole("button", { name: /^Documento/ }))
+    expect(screen.getByRole("option", { name: "Processo (sem documento)" })).toBeInTheDocument()
+    expect(screen.queryByRole("option", { name: "Edital de Licitação" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("option", { name: "Estudo Técnico Preliminar" }))
+    await userEvent.click(await screen.findByRole("button", { name: /^Seção/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Seção 3" }))
+
+    await userEvent.click(screen.getByRole("button", { name: /^Documento/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Termo de Referência" }))
+    await userEvent.click(await screen.findByRole("button", { name: /^Seção/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Seção 2" }))
+    await userEvent.click(screen.getByRole("button", { name: "Registrar Apontamento" }))
+
+    await waitFor(() => expect(corpo).toMatchObject({ targetDocument: "TR", targetSectionCode: "2", page: null }))
+  })
+
+  it("as seções que não carregam viram aviso no lugar da escolha", async () => {
+    comTexto()
+    servidor.use(
+      http.get(`${BASE}/documents/:tipo`, () => HttpResponse.json({ detail: "falhou" }, { status: 500 })),
+    )
+    renderizarLista([])
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.click(screen.getByRole("button", { name: /^Documento/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Estudo Técnico Preliminar" }))
+    expect(await screen.findByText("Não foi possível carregar as seções.")).toBeInTheDocument()
+  })
+
+  it("a recusa do servidor chega como aviso, e o formulário fica aberto", async () => {
+    comTexto()
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, () =>
+        HttpResponse.json({ detail: "O processo está encerrado." }, { status: 409 }),
+      ),
+    )
+    renderizarLista([])
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Rever")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "com memória de cálculo")
+    await userEvent.click(screen.getByRole("button", { name: "Registrar Apontamento" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("O processo está encerrado."))
+    expect(screen.getByRole("button", { name: "Registrar Apontamento" })).toBeInTheDocument()
+  })
+
+  it("cancelar fecha o formulário sem enviar", async () => {
+    comTexto()
+    renderizarLista([])
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.queryByLabelText(/Resumo/)).not.toBeInTheDocument()
+  })
+})
+
+describe("corrigir", () => {
+  it("abre com os dados do item, inclusive a seção, e manda a versão lida", async () => {
+    comTexto()
+    let corpo: unknown
+    servidor.use(
+      http.put(`${BASE}/findings/ap-2`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(apontamentoApi({ position: 2 }))
+      }),
+    )
+    renderizarLista([atendido])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    expect(screen.getByLabelText(/Resumo/)).toHaveValue("Juntar a certidão")
+    expect(screen.getByLabelText(/Página/)).toHaveValue("2")
+    expect(await screen.findByRole("button", { name: /^Seção/ })).toHaveTextContent("Seção 1")
+    await userEvent.type(screen.getByLabelText(/Resumo/), " negativa")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }))
+
+    await waitFor(() =>
+      expect(corpo).toEqual({
+        summary: "Juntar a certidão negativa",
+        excerpt: "com memória de cálculo",
+        page: 2,
+        targetDocument: "ETP",
+        targetSectionCode: "1",
+        conditionsProgress: false,
+        version: 4,
+      }),
+    )
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 2 corrigido."))
+  })
+
+  it("o documento que saiu do processo e a seção que saiu do documento continuam escolhíveis", async () => {
+    comTexto()
+    renderizarLista([
+      apontamento({
+        documentoAlvo: "Edital",
+        secaoAlvo: { codigo: "ED-09", titulo: "Seção Antiga" },
+        trecho: "com memória de cálculo",
+      }),
+    ])
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    expect(screen.getByRole("button", { name: /^Documento/ })).toHaveTextContent("Edital")
+    await userEvent.click(await screen.findByRole("button", { name: /^Seção/ }))
+    expect(screen.getByRole("option", { name: "Seção Antiga" })).toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "Seção 1" })).toBeInTheDocument()
+  })
+})
+
+describe("atender", () => {
+  it("a justificativa pede a nota, avisa que vira não acolhido e sobe a forma", async () => {
+    comTexto()
+    let corpo: unknown
+    servidor.use(
+      http.put(`${BASE}/findings/ap-1/resolution`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(
+          apontamentoApi({ position: 1, status: "NOT_ACCEPTED", statusLabel: "Não acolhido" }),
+        )
+      }),
+    )
+    renderizarLista([apontamento()])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Atendimento" }))
+    expect(screen.getByText("Atendido", { selector: "strong" })).toBeInTheDocument()
+    // Sem documento alvo, a versão que atendeu não aparece.
+    expect(screen.queryByLabelText(/Versão que Atendeu/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /^Forma de Atendimento/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Justificativa de não aplicação" }))
+    expect(screen.getByText("Não acolhido", { selector: "strong" })).toBeInTheDocument()
+    const salvar = screen.getByRole("button", { name: "Salvar Atendimento" })
+    expect(salvar).toBeDisabled()
+    expect(document.getElementById(salvar.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Informe por que o apontamento não se aplica.",
+    )
+
+    await userEvent.type(screen.getByLabelText(/Por que não se aplica/), "O quantitativo já consta do DFD.")
+    await userEvent.click(salvar)
+
+    await waitFor(() =>
+      expect(corpo).toEqual({
+        form: "NOT_APPLICABLE_JUSTIFICATION",
+        note: "O quantitativo já consta do DFD.",
+        attendedVersion: null,
+        version: 0,
+      }),
+    )
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 1: não acolhido."))
+  })
+
+  it("a retificação de item com documento aceita a versão; trocar a forma a limpa", async () => {
+    comTexto()
+    let corpo: unknown
+    servidor.use(
+      http.put(`${BASE}/findings/ap-1/resolution`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(apontamentoApi({ position: 1, status: "ATTENDED", statusLabel: "Atendido" }))
+      }),
+    )
+    renderizarLista([apontamento({ documentoAlvo: "ETP" })])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Atendimento" }))
+    await userEvent.type(screen.getByLabelText(/Versão que Atendeu/), "x2")
+    expect(screen.getByLabelText(/Versão que Atendeu/)).toHaveValue("2")
+
+    await userEvent.click(screen.getByRole("button", { name: /^Forma de Atendimento/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Cumprimento parcial" }))
+    expect(screen.queryByLabelText(/Versão que Atendeu/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/O que ficou de fora e por quê/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /^Forma de Atendimento/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Retificação do documento" }))
+    expect(screen.getByLabelText(/Versão que Atendeu/)).toHaveValue("")
+    await userEvent.type(screen.getByLabelText(/Versão que Atendeu/), "3")
+    await userEvent.clear(screen.getByLabelText(/Versão que Atendeu/))
+    await userEvent.type(screen.getByLabelText(/Versão que Atendeu/), "3")
+    await userEvent.type(screen.getByLabelText(/^Nota/), "Feito na versão 3.")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Atendimento" }))
+
+    await waitFor(() =>
+      expect(corpo).toEqual({ form: "DOCUMENT_RECTIFICATION", note: "Feito na versão 3.", attendedVersion: 3, version: 0 }),
+    )
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 1: atendido."))
+  })
+
+  it("a recusa chega como aviso, e cancelar fecha", async () => {
+    comTexto()
+    servidor.use(
+      http.put(`${BASE}/findings/ap-1/resolution`, () =>
+        HttpResponse.json({ detail: "Outra pessoa mudou este apontamento." }, { status: 412 }),
+      ),
+    )
+    renderizarLista([apontamento()])
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Atendimento" }))
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Atendimento" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou este apontamento."))
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.queryByRole("button", { name: "Salvar Atendimento" })).not.toBeInTheDocument()
+  })
+})
+
+describe("reabrir e excluir", () => {
+  it("reabrir manda a versão lida e avisa", async () => {
+    comTexto()
+    let url = ""
+    servidor.use(
+      http.delete(`${BASE}/findings/ap-2/resolution`, ({ request }) => {
+        url = request.url
+        return HttpResponse.json(apontamentoApi({ id: "ap-2", position: 2 }))
+      }),
+    )
+    renderizarLista([atendido])
+    await userEvent.click(screen.getByRole("button", { name: "Reabrir" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 2 reaberto."))
+    expect(new URL(url).searchParams.get("version")).toBe("4")
+  })
+
+  it("reabrir recusado chega como aviso", async () => {
+    comTexto()
+    servidor.use(
+      http.delete(`${BASE}/findings/ap-2/resolution`, () =>
+        HttpResponse.json({ detail: "O processo está encerrado." }, { status: 409 }),
+      ),
+    )
+    renderizarLista([atendido])
+    await userEvent.click(screen.getByRole("button", { name: "Reabrir" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("O processo está encerrado."))
+  })
+
+  it("excluir pede confirmação, manda a versão e avisa", async () => {
+    comTexto()
+    let url = ""
+    servidor.use(
+      http.delete(`${BASE}/findings/ap-1`, ({ request }) => {
+        url = request.url
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderizarLista([apontamento()])
+    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    expect(screen.getByText(/Excluir o item 1\? Ele sai da lista/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.queryByRole("button", { name: "Excluir Item" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await userEvent.click(screen.getByRole("button", { name: "Excluir Item" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 1 excluído."))
+    expect(new URL(url).searchParams.get("version")).toBe("0")
+  })
+
+  it("excluir recusado avisa e fecha a confirmação", async () => {
+    comTexto()
+    servidor.use(
+      http.delete(`${BASE}/findings/ap-1`, () =>
+        HttpResponse.json({ detail: "Outra pessoa mudou este apontamento." }, { status: 412 }),
+      ),
+    )
+    renderizarLista([apontamento()])
+    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await userEvent.click(screen.getByRole("button", { name: "Excluir Item" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou este apontamento."))
+    expect(screen.queryByRole("button", { name: "Excluir Item" })).not.toBeInTheDocument()
+  })
+})

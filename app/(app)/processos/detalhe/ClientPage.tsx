@@ -23,6 +23,7 @@ import {
   useContextosDaContratacao,
   useDocumentos,
   useEncerrarProcesso,
+  useManifestacoes,
   useProcesso,
   useSecoes,
   useServidoresDoOrgao,
@@ -39,6 +40,7 @@ import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
 import { AnexarDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
+import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
@@ -55,6 +57,7 @@ import {
 import { rotaDoDocumentoGerado, rotaDosDocumentosDoProcesso } from "@/lib/documentos/rotas"
 import {
   documentosPendentes,
+  apontamentosAbertosPorExtenso,
   documentosPorFazerSemCobranca,
   houveTroca,
   impactoTrocaModalidade,
@@ -92,6 +95,11 @@ export default function HubProcesso() {
   const { data: tenant } = useConfigTenant()
   const atualizar = useAtualizarProcesso()
   const encerrar = useEncerrarProcesso()
+  // Apontamento aberto não impede o encerramento: pede justificativa, como o documento que falta (ADR-111 do back-end).
+  const manifestacoes = useManifestacoes(processoId)
+  const apontamentosAbertos = (manifestacoes.data ?? [])
+    .filter((m) => !m.excluida)
+    .reduce((soma, m) => soma + m.apontamentosAbertos, 0)
 
   // Seções de cada tipo, para o progresso dos cards. As chamadas são explícitas
   // e em ordem fixa porque hooks não podem ser chamados em laço. Só consultamos
@@ -297,6 +305,7 @@ export default function HubProcesso() {
   // A regra é do domínio, e não uma filtragem repetida aqui: o servidor cobra a
   // mesma coisa ao encerrar, e duas cópias da regra é como elas divergem.
   const pendentes = documentosPendentes(proc, tiposGeradosAgora)
+  const temPendencia = pendentes.length > 0 || apontamentosAbertos > 0
   const semCobranca = documentosPorFazerSemCobranca(proc, tiposGeradosAgora)
   const podeEncerrar = proc.status !== "concluido" && proc.documentos.length > 0
 
@@ -993,6 +1002,8 @@ export default function HubProcesso() {
         </InfoBanner>
       )}
 
+      <ManifestacoesDoProcesso processoId={processoId} />
+
       {/* Encerramento — a plataforma entrega os documentos; o protocolo é no GPI */}
       {podeEncerrar && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
@@ -1000,8 +1011,12 @@ export default function HubProcesso() {
             <div className="font-display text-md font-bold text-text-1">Encerrar Processo</div>
             <p id="ajuda-encerrar" className="m-0 mt-1 text-sm text-text-3">
               {pendentes.length === 0
-                ? "Obrigatórios gerados. Protocole os arquivos no sistema da entidade."
-                : `Faltam: ${pendentes.map((t) => CATALOGO[t].titulo).join(", ")}. Encerrar exige justificativa.`}
+                ? apontamentosAbertos === 0
+                  ? "Obrigatórios gerados. Protocole os arquivos no sistema da entidade."
+                  : `Obrigatórios gerados, com ${apontamentosAbertosPorExtenso(apontamentosAbertos)}. Encerrar exige justificativa.`
+                : `Faltam: ${pendentes.map((t) => CATALOGO[t].titulo).join(", ")}${
+                    apontamentosAbertos > 0 ? `, e há ${apontamentosAbertosPorExtenso(apontamentosAbertos)}` : ""
+                  }. Encerrar exige justificativa.`}
               {/* O opcional por fazer não é cobrado, mas fica dito: encerrar sem ele é escolha.
                   "Sem elaborar" chamava assim documento 100% preenchido que só faltava gerar (§140). */}
               {semCobranca.length > 0 &&
@@ -1014,7 +1029,7 @@ export default function HubProcesso() {
             icon={<IconArrowRight size={14} strokeWidth={2.5} />}
             disabled={encerrar.isPending}
             onClick={() =>
-              pendentes.length === 0 ? encerrarProcesso("") : setConfirmandoEncerramento(true)
+              temPendencia ? setConfirmandoEncerramento(true) : encerrarProcesso("")
             }
           >
             {encerrar.isPending ? "Encerrando..." : "Encerrar Processo"}
@@ -1022,9 +1037,10 @@ export default function HubProcesso() {
         </div>
       )}
 
-      {confirmandoEncerramento && pendentes.length > 0 && (
+      {confirmandoEncerramento && temPendencia && (
         <EncerramentoComPendencias
           pendentes={pendentes.map((t) => CATALOGO[t].titulo)}
+          apontamentosAbertos={apontamentosAbertos}
           pendente={encerrar.isPending}
           onConfirmar={encerrarProcesso}
           onCancelar={() => setConfirmandoEncerramento(false)}

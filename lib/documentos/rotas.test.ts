@@ -4,6 +4,7 @@ import {
   agruparPorProcesso,
   depoisDaConferencia,
   rotaDaConferenciaDaDivisao,
+  rotaDasManifestacoes,
   rotaDoDocumentoGerado,
   rotaDoEditor,
   rotaDoProcesso,
@@ -42,6 +43,11 @@ describe("rotas entre o processo e os documentos", () => {
   it("o editor e o detalhe do processo", () => {
     expect(rotaDoEditor("p-1", "TR")).toBe("/processos/documento?id=p-1&tipo=tr")
     expect(rotaDoProcesso("p-1")).toBe("/processos/detalhe?id=p-1")
+  })
+
+  it("as manifestações do processo, já abertas numa quando pedida", () => {
+    expect(rotaDasManifestacoes("p-1")).toBe("/processos/manifestacoes?id=p-1")
+    expect(rotaDasManifestacoes("p-1", "m-2")).toBe("/processos/manifestacoes?id=p-1&m=m-2")
   })
 
   it("a conferência da divisão, com a fila do assistente quando vem dele", () => {
