@@ -645,6 +645,27 @@
         "required" : [ "code" ],
         "type" : "object"
       },
+      "CitedProcessCheck" : {
+        "properties" : {
+          "cited" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "expected" : {
+            "type" : "string"
+          },
+          "matches" : {
+            "type" : "boolean"
+          },
+          "mismatch" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "cited", "matches", "mismatch" ],
+        "type" : "object"
+      },
       "ClauseSuggestionView" : {
         "properties" : {
           "clauseId" : {
@@ -771,6 +792,29 @@
           }
         },
         "required" : [ "choices" ],
+        "type" : "object"
+      },
+      "ConfirmedHomologation" : {
+        "properties" : {
+          "details" : {
+            "$ref" : "#/components/schemas/ManifestationDetailsRequest"
+          },
+          "start" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ConfirmedReadingItem" : {
+        "properties" : {
+          "finding" : {
+            "$ref" : "#/components/schemas/ManifestationFindingRequest"
+          },
+          "inHomologation" : {
+            "type" : "boolean"
+          }
+        },
         "type" : "object"
       },
       "ConsolidatedItemView" : {
@@ -2660,6 +2704,153 @@
         "required" : [ "conditionsProgress", "excerpt", "id", "manifestationId", "origin", "position", "recordedAt", "recordedBy", "sourceRevision", "status", "statusLabel", "summary", "version" ],
         "type" : "object"
       },
+      "ManifestationReadingConfirmationRequest" : {
+        "properties" : {
+          "homologation" : {
+            "$ref" : "#/components/schemas/ConfirmedHomologation"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ConfirmedReadingItem"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationReadingConfirmationResponse" : {
+        "properties" : {
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ManifestationFindingResponse"
+            },
+            "type" : "array"
+          },
+          "homologation" : {
+            "$ref" : "#/components/schemas/ManifestationResponse"
+          }
+        },
+        "required" : [ "findings" ],
+        "type" : "object"
+      },
+      "ManifestationReadingPreviewRequest" : {
+        "properties" : {
+          "pageFrom" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageTo" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationReadingPreviewResponse" : {
+        "properties" : {
+          "linkedAlready" : {
+            "type" : "boolean"
+          },
+          "maxCallLength" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maxCalls" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maxFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paragraphs" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingParagraph"
+            },
+            "type" : "array"
+          },
+          "processCheck" : {
+            "$ref" : "#/components/schemas/CitedProcessCheck"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "linkedAlready", "maxCallLength", "maxCalls", "maxFindings", "paragraphs", "processCheck", "revision" ],
+        "type" : "object"
+      },
+      "ManifestationReadingRequest" : {
+        "properties" : {
+          "acknowledged" : {
+            "type" : "boolean"
+          },
+          "excludedParagraphs" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "pageFrom" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageTo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ManifestationReadingResponse" : {
+        "properties" : {
+          "calls" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "homologation" : {
+            "$ref" : "#/components/schemas/ProposedHomologation"
+          },
+          "leftOver" : {
+            "$ref" : "#/components/schemas/ReadingLeftOver"
+          },
+          "linkedAlready" : {
+            "type" : "boolean"
+          },
+          "moreFindings" : {
+            "type" : "boolean"
+          },
+          "proposals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingProposal"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sentParagraphs" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "calls", "linkedAlready", "moreFindings", "proposals", "revision", "sentParagraphs" ],
+        "type" : "object"
+      },
       "ManifestationResponse" : {
         "properties" : {
           "createdAt" : {
@@ -2721,6 +2912,13 @@
           },
           "protocolNumber" : {
             "type" : "string"
+          },
+          "sourceManifestationId" : {
+            "type" : "string"
+          },
+          "sourceRevision" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "totalFindings" : {
             "format" : "int32",
@@ -3683,6 +3881,23 @@
         "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
+      "ProposedHomologation" : {
+        "properties" : {
+          "opening" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "start" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "opening", "start" ],
+        "type" : "object"
+      },
       "ProposedSegment" : {
         "properties" : {
           "block" : {
@@ -4011,6 +4226,86 @@
           }
         },
         "required" : [ "activeCoordinators", "maxUsers", "occupiedSeats", "otherStaff", "pendingCoordinators", "status" ],
+        "type" : "object"
+      },
+      "ReadingLeftOver" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paragraph" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "paragraph" ],
+        "type" : "object"
+      },
+      "ReadingParagraph" : {
+        "properties" : {
+          "detections" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "index" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "detections", "index", "text" ],
+        "type" : "object"
+      },
+      "ReadingProposal" : {
+        "properties" : {
+          "alreadyRecordedItem" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "conditionedByHomologation" : {
+            "type" : "boolean"
+          },
+          "conditionsProgress" : {
+            "type" : "boolean"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "inHomologation" : {
+            "type" : "boolean"
+          },
+          "index" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "targetDocument" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "targetSectionCode" : {
+            "type" : "string"
+          },
+          "targetSectionTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "conditionedByHomologation", "conditionsProgress", "excerpt", "inHomologation", "index", "summary" ],
         "type" : "object"
       },
       "RegulationFileResponse" : {
@@ -10025,6 +10320,140 @@
           }
         },
         "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading" : {
+      "post" : {
+        "operationId" : "readManifestation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationReadingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationReadingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-reading-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/confirmation" : {
+      "post" : {
+        "operationId" : "confirmManifestationReading",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationReadingConfirmationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationReadingConfirmationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-reading-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/preview" : {
+      "post" : {
+        "operationId" : "previewManifestationReading",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManifestationReadingPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManifestationReadingPreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "manifestation-reading-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/text" : {

@@ -2,16 +2,17 @@
 
 import { useId, useState } from "react"
 
-import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea, ValidationMsg } from "@/components/ui"
+import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@/components/ui"
 import { IconPlus } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
+import { LeituraComIa } from "@/components/manifestacoes/leitura-com-ia"
 import {
   useAtenderApontamento,
   useCorrigirApontamento,
   useExcluirApontamento,
   useReabrirApontamento,
   useRegistrarApontamento,
-  useSecoes,
   useTextoDaManifestacao,
 } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
@@ -39,9 +40,6 @@ const TOM_DA_SITUACAO: Record<SituacaoDoApontamento, "warning" | "success" | "ne
 }
 
 const OPCOES_DE_FORMA = FORMAS_DE_ATENDIMENTO.map((f) => ({ value: f.codigo, label: f.rotulo }))
-
-/** O valor do seletor para "sem documento": o item é do processo. */
-const DO_PROCESSO = ""
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -112,6 +110,16 @@ export function ApontamentosDaManifestacao({
           {mensagem(texto.error, "Não foi possível ler o texto da manifestação.")} Recarregue a página para registrar ou
           corrigir apontamentos.
         </InfoBanner>
+      )}
+
+      {/* A ligada é lida pela de origem, que tem o arquivo (ADR-112 do back-end). */}
+      {podeMudar && !registrando && !manifestacao.origem && texto.data && !precisaTranscricao && (
+        <LeituraComIa
+          processoId={processoId}
+          manifestacao={manifestacao}
+          documentos={documentos}
+          texto={texto.data.texto}
+        />
       )}
 
       {registrando && texto.data && (
@@ -307,28 +315,9 @@ function FormularioDoApontamento({
   const registrar = useRegistrarApontamento(processoId, manifestacaoId)
   const corrigir = useCorrigirApontamento(processoId, manifestacaoId)
   const [rascunho, setRascunho] = useState<ApontamentoInput>(() => rascunhoDe(apontamento))
-  const [paginaDigitada, setPaginaDigitada] = useState(apontamento?.pagina ? String(apontamento.pagina) : "")
-  const secoes = useSecoes(processoId, rascunho.documentoAlvo ?? "ETP", rascunho.documentoAlvo !== null)
   const pendente = registrar.isPending || corrigir.isPending
   const problema = problemaNoApontamento(rascunho, texto)
   const trechoFora = rascunho.trecho.trim().length > 0 && !trechoEstaNoTexto(rascunho.trecho, texto)
-
-  // O documento que saiu do processo continua escolhido no item antigo, para a correção não o perder.
-  const opcoesDeDocumento = [
-    { value: DO_PROCESSO, label: "Processo (sem documento)" },
-    ...Array.from(new Set([...documentos, ...(apontamento?.documentoAlvo ? [apontamento.documentoAlvo] : [])])).map(
-      (t) => ({ value: t, label: CATALOGO[t].titulo }),
-    ),
-  ]
-  const opcoesDeSecao = [
-    { value: "", label: "Sem seção" },
-    ...(secoes.data ?? []).map((s) => ({ value: s.id, label: s.titulo })),
-    ...(apontamento?.secaoAlvo &&
-    rascunho.documentoAlvo === apontamento.documentoAlvo &&
-    !(secoes.data ?? []).some((s) => s.id === apontamento.secaoAlvo?.codigo)
-      ? [{ value: apontamento.secaoAlvo.codigo, label: apontamento.secaoAlvo.titulo }]
-      : []),
-  ]
 
   const enviar = () => {
     const aoFalhar = (erro: unknown) => showToast(mensagem(erro, "Não foi possível salvar o apontamento."))
@@ -356,87 +345,14 @@ function FormularioDoApontamento({
 
   return (
     <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
-      <FormField label="Resumo" required htmlFor={`${id}-resumo`}>
-        <Textarea
-          id={`${id}-resumo`}
-          rows={2}
-          value={rascunho.resumo}
-          onChange={(e) => setRascunho({ ...rascunho, resumo: e.target.value })}
-          placeholder="O que a manifestação pede, em uma frase."
-        />
-      </FormField>
-      <FormField
-        label="Trecho da Manifestação"
-        required
-        htmlFor={`${id}-trecho`}
-        hint="Copie do arquivo, exatamente como está. Quebras de linha e espaços a mais não contam."
-      >
-        <Textarea
-          id={`${id}-trecho`}
-          rows={4}
-          value={rascunho.trecho}
-          onChange={(e) => setRascunho({ ...rascunho, trecho: e.target.value })}
-        />
-        {trechoFora && (
-          <ValidationMsg
-            type="error"
-            msg="O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela."
-          />
-        )}
-      </FormField>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <FormField label="Página" htmlFor={`${id}-pagina`} tip="Em branco no PDF com texto, a plataforma acha a página.">
-          <Input
-            id={`${id}-pagina`}
-            inputMode="numeric"
-            value={paginaDigitada}
-            onChange={(e) => {
-              const digitos = e.target.value.replace(/\D/g, "")
-              setPaginaDigitada(digitos)
-              setRascunho({ ...rascunho, pagina: digitos === "" ? null : Number(digitos) })
-            }}
-            placeholder="Opcional"
-          />
-        </FormField>
-        <FormField label="Documento">
-          <Dropdown
-            value={rascunho.documentoAlvo ?? DO_PROCESSO}
-            onChange={(valor) =>
-              setRascunho({
-                ...rascunho,
-                documentoAlvo: valor === DO_PROCESSO ? null : (valor as TipoDocumento),
-                secaoAlvo: null,
-              })
-            }
-            options={opcoesDeDocumento}
-          />
-        </FormField>
-        <FormField label="Seção">
-          {rascunho.documentoAlvo === null ? (
-            <p className="m-0 py-2 text-sm text-text-muted">Escolha o documento primeiro.</p>
-          ) : secoes.isPending ? (
-            <p className="m-0 py-2 text-sm text-text-muted">Carregando as seções...</p>
-          ) : secoes.isError ? (
-            <p className="m-0 py-2 text-sm text-danger">Não foi possível carregar as seções.</p>
-          ) : (
-            <Dropdown
-              value={rascunho.secaoAlvo ?? ""}
-              onChange={(valor) => setRascunho({ ...rascunho, secaoAlvo: valor === "" ? null : valor })}
-              options={opcoesDeSecao}
-            />
-          )}
-        </FormField>
-      </div>
-      <label htmlFor={`${id}-condiciona`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-condiciona`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
-          checked={rascunho.condicionaSeguimento}
-          onChange={(e) => setRascunho({ ...rascunho, condicionaSeguimento: e.target.checked })}
-        />
-        <span>Condiciona o seguimento do processo (por exemplo, &quot;desde que observadas as diligências&quot;).</span>
-      </label>
+      <CamposDoApontamento
+        processoId={processoId}
+        documentos={documentos}
+        texto={texto}
+        valor={rascunho}
+        onChange={setRascunho}
+        {...(apontamento ? { anterior: apontamento } : {})}
+      />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {problema && !trechoFora && (
           <span id={`${id}-motivo`} className="mr-auto text-sm text-text-3">

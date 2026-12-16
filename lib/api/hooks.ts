@@ -103,13 +103,16 @@ import {
 import {
   anexarManifestacao,
   atenderApontamento,
+  confirmarLeitura,
   corrigirApontamento,
   corrigirManifestacao,
   detalharManifestacao,
   excluirApontamento,
   excluirManifestacao,
+  lerComIa,
   lerTextoDaManifestacao,
   listarManifestacoes,
+  previaDaLeitura,
   reabrirApontamento,
   registrarApontamento,
   transcreverManifestacao,
@@ -121,7 +124,9 @@ import type {
   ApontamentoInput,
   AtendimentoInput,
   ConfirmacaoDaDivisao,
+  ConfirmacaoDaLeitura,
   DadosDaManifestacao,
+  EnvioDaLeitura,
   MetodoDaEstimativa,
   TipoDocumento,
   Tenant,
@@ -1819,6 +1824,35 @@ export function useExcluirManifestacao(processoId: string, manifestacaoId: strin
   return useMutation({
     mutationFn: (input: { motivo: string; versao: number }) =>
       excluirManifestacao(processoId, manifestacaoId, input.motivo, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/** Os parágrafos como iriam à IA (ADR-112 do back-end). Não invalida nada: a prévia não chama a IA nem grava. */
+export function usePreviaDaLeitura(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (intervalo: { paginaInicial: number | null; paginaFinal: number | null }) =>
+      previaDaLeitura(processoId, manifestacaoId, intervalo),
+  })
+}
+
+/**
+ * A leitura pela IA. Só a trilha muda (a ciência do envio vai para ela); as propostas voltam à tela e nada é
+ * gravado até a confirmação.
+ */
+export function useLerComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaLeitura) => acompanharIa(() => lerComIa(processoId, manifestacaoId, envio)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/** Grava os itens marcados e a homologação ligada: a lista ganha a manifestação nova. */
+export function useConfirmarLeitura(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaLeitura) => confirmarLeitura(processoId, manifestacaoId, confirmacao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
   })
 }

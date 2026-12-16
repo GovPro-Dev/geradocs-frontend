@@ -16,19 +16,28 @@ const OPCOES_DE_TIPO = TIPOS_DE_MANIFESTACAO.map((t) => ({ value: t.codigo, labe
 export function CamposDaManifestacao({
   valor,
   onChange,
+  tipoFixo = false,
 }: {
   valor: DadosDaManifestacao
   onChange: (valor: DadosDaManifestacao) => void
+  /** O servidor fixa o tipo, como na homologação lida pela IA: mostra sem deixar trocar. */
+  tipoFixo?: boolean
 }) {
   const id = useId()
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <FormField label="Tipo" required>
-        <Dropdown
-          value={valor.tipo}
-          onChange={(tipo) => onChange({ ...valor, tipo: tipo as TipoDeManifestacao })}
-          options={OPCOES_DE_TIPO}
-        />
+        {tipoFixo ? (
+          <p className="m-0 py-2 text-base text-text-1">
+            {OPCOES_DE_TIPO.find((opcao) => opcao.value === valor.tipo)?.label}
+          </p>
+        ) : (
+          <Dropdown
+            value={valor.tipo}
+            onChange={(tipo) => onChange({ ...valor, tipo: tipo as TipoDeManifestacao })}
+            options={OPCOES_DE_TIPO}
+          />
+        )}
       </FormField>
       <FormField label="Órgão ou Unidade Emissora" required htmlFor={`${id}-emissor`}>
         <Input

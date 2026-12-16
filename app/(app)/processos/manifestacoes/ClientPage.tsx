@@ -156,6 +156,8 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
                 manifestacaoId={aberta}
                 documentos={proc.documentos}
                 encerrado={encerrado}
+                todas={todas}
+                onAbrir={abrir}
               />
             )}
           </div>
@@ -213,11 +215,16 @@ function ManifestacaoAberta({
   manifestacaoId,
   documentos,
   encerrado,
+  todas,
+  onAbrir,
 }: {
   processoId: string
   manifestacaoId: string
   documentos: Parameters<typeof ApontamentosDaManifestacao>[0]["documentos"]
   encerrado: boolean
+  /** A lista do processo: a homologação ligada nomeia a manifestação de origem por ela. */
+  todas: Manifestacao[]
+  onAbrir: (id: string) => void
 }) {
   const detalhe = useDetalheDaManifestacao(processoId, manifestacaoId)
   if (detalhe.isPending) return <LoadingState />
@@ -225,6 +232,7 @@ function ManifestacaoAberta({
     return <ErrorState message={detalhe.error.message} onRetry={() => void detalhe.refetch()} />
   }
   const { manifestacao, arquivos, apontamentos } = detalhe.data
+  const origem = manifestacao.origem ? todas.find((m) => m.id === manifestacao.origem?.manifestacaoId) : undefined
   return (
     <div className="flex flex-col gap-5">
       <PainelDaManifestacao
@@ -232,6 +240,7 @@ function ManifestacaoAberta({
         manifestacao={manifestacao}
         arquivos={arquivos}
         somenteLeitura={encerrado}
+        {...(origem ? { origem: { rotulo: origem.rotulo, onAbrir: () => onAbrir(origem.id) } } : {})}
       />
       <ApontamentosDaManifestacao
         processoId={processoId}

@@ -52,17 +52,22 @@ export function PainelDaManifestacao({
   manifestacao,
   arquivos,
   somenteLeitura,
+  origem,
 }: {
   processoId: string
   manifestacao: Manifestacao
   arquivos: ArquivoDaManifestacao[]
   somenteLeitura: boolean
+  /** A manifestação em cujo arquivo esta veio, quando é a homologação ligada (ADR-112 do back-end). */
+  origem?: { rotulo: string; onAbrir: () => void }
 }) {
   const [edicao, setEdicao] = useState<Edicao>("nenhuma")
   const [verAnteriores, setVerAnteriores] = useState(false)
   const vigente = manifestacao.arquivoVigente
   const anteriores = arquivos.filter((a) => a.revisao !== vigente.revisao)
   const podeMudar = !somenteLeitura && !manifestacao.excluida
+  // A ligada usa o arquivo da de origem: trocar ou transcrever se faz lá.
+  const podeMudarOArquivo = podeMudar && manifestacao.origem === undefined
   const fechar = () => setEdicao("nenhuma")
   const detalhes = [
     manifestacao.protocolo ? `Protocolo ${manifestacao.protocolo}` : null,
@@ -103,6 +108,25 @@ export function PainelDaManifestacao({
       {edicao === "dados" && <CorrigirDados processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
       {edicao === "exclusao" && <Excluir processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
 
+      {manifestacao.origem && (
+        <InfoBanner tone="info">
+          Veio no arquivo de {origem ? origem.rotulo : "outra manifestação"}, revisão {manifestacao.origem.revisao}, e o
+          texto dela começa onde a homologação começa. Trocar o arquivo, transcrever e ler com IA se faz na de origem.
+          {origem && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={origem.onAbrir}
+                className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+              >
+                Abrir a de origem
+              </button>
+            </>
+          )}
+        </InfoBanner>
+      )}
+
       <div className="rounded-md border border-border bg-ice px-3.5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -115,7 +139,7 @@ export function PainelDaManifestacao({
           </div>
           <div className="flex flex-wrap gap-2">
             <BaixarArquivo processoId={processoId} manifestacaoId={manifestacao.id} arquivo={vigente} />
-            {podeMudar && edicao === "nenhuma" && (
+            {podeMudarOArquivo && edicao === "nenhuma" && (
               <Button size="sm" variant="secondary" icon={<IconUpload size={13} />} onClick={() => setEdicao("arquivo")}>
                 Trocar Arquivo
               </Button>
@@ -134,7 +158,7 @@ export function PainelDaManifestacao({
                 O arquivo não tem texto. Cole a transcrição para registrar os apontamentos.
               </span>
             )}
-            {podeMudar && edicao === "nenhuma" && (
+            {podeMudarOArquivo && edicao === "nenhuma" && (
               <Button size="sm" variant="ghost" onClick={() => setEdicao("transcricao")}>
                 {vigente.transcrito ? "Corrigir Transcrição" : "Colar Transcrição"}
               </Button>

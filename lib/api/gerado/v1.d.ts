@@ -1588,6 +1588,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmManifestationReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewManifestationReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/text": {
         parameters: {
             query?: never;
@@ -2201,6 +2249,12 @@ export interface components {
         ChangeStructureModelRequest: {
             code: string;
         };
+        CitedProcessCheck: {
+            cited: string[];
+            expected?: string;
+            matches: boolean;
+            mismatch: boolean;
+        };
         ClauseSuggestionView: {
             clauseId: string;
             reason: string;
@@ -2237,6 +2291,15 @@ export interface components {
             choices: components["schemas"]["BlockChoice"][];
             modelCode?: string;
             replaceExisting?: boolean;
+        };
+        ConfirmedHomologation: {
+            details?: components["schemas"]["ManifestationDetailsRequest"];
+            /** Format: int32 */
+            start?: number;
+        };
+        ConfirmedReadingItem: {
+            finding?: components["schemas"]["ManifestationFindingRequest"];
+            inHomologation?: boolean;
         };
         ConsolidatedItemView: {
             byDepartment: components["schemas"]["DepartmentDemandView"][];
@@ -2878,6 +2941,60 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        ManifestationReadingConfirmationRequest: {
+            homologation?: components["schemas"]["ConfirmedHomologation"];
+            items?: components["schemas"]["ConfirmedReadingItem"][];
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationReadingConfirmationResponse: {
+            findings: components["schemas"]["ManifestationFindingResponse"][];
+            homologation?: components["schemas"]["ManifestationResponse"];
+        };
+        ManifestationReadingPreviewRequest: {
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+        };
+        ManifestationReadingPreviewResponse: {
+            linkedAlready: boolean;
+            /** Format: int32 */
+            maxCallLength: number;
+            /** Format: int32 */
+            maxCalls: number;
+            /** Format: int32 */
+            maxFindings: number;
+            /** Format: int32 */
+            pageCount?: number;
+            paragraphs: components["schemas"]["ReadingParagraph"][];
+            processCheck: components["schemas"]["CitedProcessCheck"];
+            /** Format: int32 */
+            revision: number;
+        };
+        ManifestationReadingRequest: {
+            acknowledged?: boolean;
+            excludedParagraphs?: number[];
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationReadingResponse: {
+            /** Format: int32 */
+            calls: number;
+            homologation?: components["schemas"]["ProposedHomologation"];
+            leftOver?: components["schemas"]["ReadingLeftOver"];
+            linkedAlready: boolean;
+            moreFindings: boolean;
+            proposals: components["schemas"]["ReadingProposal"][];
+            /** Format: int32 */
+            revision: number;
+            /** Format: int32 */
+            sentParagraphs: number;
+        };
         ManifestationResponse: {
             /** Format: date-time */
             createdAt: string;
@@ -2903,6 +3020,9 @@ export interface components {
             openFindings: number;
             pieceReference?: string;
             protocolNumber?: string;
+            sourceManifestationId?: string;
+            /** Format: int32 */
+            sourceRevision?: number;
             /** Format: int32 */
             totalFindings: number;
             /** Format: int32 */
@@ -3272,6 +3392,13 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        ProposedHomologation: {
+            opening: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            start: number;
+        };
         ProposedSegment: {
             /** Format: int32 */
             block: number;
@@ -3398,6 +3525,37 @@ export interface components {
             pendingCoordinators: number;
             /** @enum {string} */
             status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadingLeftOver: {
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            paragraph: number;
+        };
+        ReadingParagraph: {
+            detections: string[];
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            page?: number;
+            text: string;
+        };
+        ReadingProposal: {
+            /** Format: int32 */
+            alreadyRecordedItem?: number;
+            conditionedByHomologation: boolean;
+            conditionsProgress: boolean;
+            excerpt: string;
+            inHomologation: boolean;
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            page?: number;
+            summary: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            targetSectionTitle?: string;
         };
         RegulationFileResponse: {
             /** Format: int64 */
@@ -6971,6 +7129,87 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    readManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingResponse"];
+                };
+            };
+        };
+    };
+    confirmManifestationReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingConfirmationResponse"];
+                };
+            };
+        };
+    };
+    previewManifestationReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingPreviewResponse"];
                 };
             };
         };

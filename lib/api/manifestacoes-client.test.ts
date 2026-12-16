@@ -557,3 +557,236 @@ describe("o apontamento", () => {
     expect(reaberto.situacao).toBe("aberto")
   })
 })
+
+describe("a leitura pela IA (ADR-112)", () => {
+  const LEITURA = `${BASE}/manifestations/${MANIFESTACAO}/reading`
+
+  it("a homologação ligada traz a manifestação e a revisão de origem", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations`, () =>
+        HttpResponse.json([{ ...manifestacaoMinimaApi, sourceManifestationId: "origem-1", sourceRevision: 2 }]),
+      ),
+    )
+    const { listarManifestacoes } = await cliente()
+    const [ligada] = await listarManifestacoes(PROCESSO)
+    expect(ligada?.origem).toEqual({ manifestacaoId: "origem-1", revisao: 2 })
+  })
+
+  it("a prévia manda o intervalo e traduz os parágrafos, o processo citado e os limites", async () => {
+    const capturado = capturarJson("post", `${LEITURA}/preview`, {
+      revision: 2,
+      pageCount: 3,
+      paragraphs: [
+        { index: 0, page: 1, text: "CPF [CPF], e-mail [EMAIL]", detections: ["CPF", "EMAIL"] },
+        { index: 1, text: "Fone [TELEFONE], [OAB]", detections: ["PHONE", "OAB"] },
+      ],
+      processCheck: { cited: ["4321/2026"], expected: "4321/2026", matches: true, mismatch: false },
+      linkedAlready: true,
+      maxCalls: 3,
+      maxCallLength: 60000,
+      maxFindings: 15,
+    })
+    const { previaDaLeitura } = await cliente()
+
+    const previa = await previaDaLeitura(PROCESSO, MANIFESTACAO, { paginaInicial: 2, paginaFinal: null })
+
+    expect(capturado.corpo).toEqual({ pageFrom: 2, pageTo: null })
+    expect(previa).toEqual({
+      revisao: 2,
+      paginas: 3,
+      paragrafos: [
+        { indice: 0, pagina: 1, texto: "CPF [CPF], e-mail [EMAIL]", dadosMascarados: ["cpf", "email"] },
+        { indice: 1, texto: "Fone [TELEFONE], [OAB]", dadosMascarados: ["telefone", "oab"] },
+      ],
+      processo: { citados: ["4321/2026"], esperado: "4321/2026", confere: true, diverge: false },
+      homologacaoJaLigada: true,
+      maxChamadas: 3,
+      tamanhoDaChamada: 60000,
+      maxApontamentos: 15,
+    })
+  })
+
+  it("sem páginas e sem número no processo, a prévia deixa os dois de fora", async () => {
+    capturarJson("post", `${LEITURA}/preview`, {
+      revision: 1,
+      paragraphs: [],
+      processCheck: { cited: [], matches: false, mismatch: false },
+      linkedAlready: false,
+      maxCalls: 3,
+      maxCallLength: 60000,
+      maxFindings: 15,
+    })
+    const { previaDaLeitura } = await cliente()
+    const previa = await previaDaLeitura(PROCESSO, MANIFESTACAO, { paginaInicial: null, paginaFinal: null })
+    expect(previa).not.toHaveProperty("paginas")
+    expect(previa.processo).toEqual({ citados: [], confere: false, diverge: false })
+  })
+
+  it("ler manda a revisão, os tirados, o intervalo e a ciência, e traduz as propostas", async () => {
+    const capturado = capturarJson("post", LEITURA, {
+      revision: 2,
+      proposals: [
+        {
+          index: 0,
+          summary: "Juntar a CNDT",
+          excerpt: "juntar a certidão",
+          page: 2,
+          targetDocument: "COTACAO",
+          targetSectionCode: "COT-02",
+          targetSectionTitle: "Metodologia",
+          conditionsProgress: true,
+          conditionedByHomologation: true,
+          inHomologation: false,
+          alreadyRecordedItem: 1,
+        },
+        {
+          index: 1,
+          summary: "Republicar",
+          excerpt: "Determino a republicação",
+          // Código sem título não vira seção.
+          targetSectionCode: "X",
+          conditionsProgress: false,
+          conditionedByHomologation: false,
+          inHomologation: true,
+        },
+      ],
+      homologation: { start: 120, page: 3, opening: "DESPACHO DE HOMOLOGAÇÃO" },
+      linkedAlready: false,
+      sentParagraphs: 6,
+      calls: 1,
+      moreFindings: true,
+      leftOver: { paragraph: 7, page: 4 },
+    })
+    const { lerComIa } = await cliente()
+
+    const leitura = await lerComIa(PROCESSO, MANIFESTACAO, {
+      revisao: 2,
+      tirados: [0],
+      paginaInicial: null,
+      paginaFinal: 3,
+      ciencia: true,
+    })
+
+    expect(capturado.corpo).toEqual({
+      revision: 2,
+      excludedParagraphs: [0],
+      pageFrom: null,
+      pageTo: 3,
+      acknowledged: true,
+    })
+    expect(leitura).toEqual({
+      revisao: 2,
+      propostas: [
+        {
+          indice: 0,
+          resumo: "Juntar a CNDT",
+          trecho: "juntar a certidão",
+          pagina: 2,
+          documentoAlvo: "Cotação",
+          secaoAlvo: { codigo: "COT-02", titulo: "Metodologia" },
+          condicionaSeguimento: true,
+          citadoPelaHomologacao: true,
+          naHomologacao: false,
+          itemJaRegistrado: 1,
+        },
+        {
+          indice: 1,
+          resumo: "Republicar",
+          trecho: "Determino a republicação",
+          condicionaSeguimento: false,
+          citadoPelaHomologacao: false,
+          naHomologacao: true,
+        },
+      ],
+      homologacao: { inicio: 120, pagina: 3, abertura: "DESPACHO DE HOMOLOGAÇÃO" },
+      homologacaoJaLigada: false,
+      paragrafosEnviados: 6,
+      chamadas: 1,
+      maisApontamentos: true,
+      sobra: { paragrafo: 7, pagina: 4 },
+    })
+  })
+
+  it("sem homologação e com sobra sem página, deixa de fora o que não veio", async () => {
+    capturarJson("post", LEITURA, {
+      revision: 1,
+      proposals: [],
+      homologation: { start: 10, opening: "HOMOLOGO" },
+      linkedAlready: false,
+      sentParagraphs: 2,
+      calls: 1,
+      moreFindings: false,
+      leftOver: { paragraph: 3 },
+    })
+    const { lerComIa } = await cliente()
+    const envio = { revisao: 1, tirados: [], paginaInicial: null, paginaFinal: null, ciencia: true }
+    const leitura = await lerComIa(PROCESSO, MANIFESTACAO, envio)
+    expect(leitura.homologacao).toEqual({ inicio: 10, abertura: "HOMOLOGO" })
+    expect(leitura.sobra).toEqual({ paragrafo: 3 })
+
+    capturarJson("post", LEITURA, {
+      revision: 1,
+      proposals: [],
+      linkedAlready: true,
+      sentParagraphs: 2,
+      calls: 1,
+      moreFindings: false,
+    })
+    const semNada = await lerComIa(PROCESSO, MANIFESTACAO, envio)
+    expect(semNada).not.toHaveProperty("homologacao")
+    expect(semNada).not.toHaveProperty("sobra")
+  })
+
+  it("confirmar manda os itens e a homologação com os dados aparados, e devolve o que foi gravado", async () => {
+    const capturado = capturarJson("post", `${LEITURA}/confirmation`, {
+      findings: [apontamentoMinimoApi],
+      homologation: { ...manifestacaoMinimaApi, kind: "AUTHORITY_DECISION", sourceManifestationId: MANIFESTACAO, sourceRevision: 2 },
+    })
+    const { confirmarLeitura } = await cliente()
+
+    const confirmada = await confirmarLeitura(PROCESSO, MANIFESTACAO, {
+      revisao: 2,
+      itens: [{ apontamento: NOVO, naHomologacao: true }],
+      homologacao: { inicio: 120, dados: { ...DADOS, tipo: "AUTHORITY_DECISION" } },
+    })
+
+    expect(capturado.corpo).toEqual({
+      revision: 2,
+      items: [
+        {
+          finding: {
+            summary: "Incluir a memória",
+            excerpt: "justificativa do quantitativo estimado",
+            page: 3,
+            targetDocument: "COTACAO",
+            targetSectionCode: "COT-02",
+            conditionsProgress: true,
+          },
+          inHomologation: true,
+        },
+      ],
+      homologation: {
+        start: 120,
+        details: {
+          kind: "AUTHORITY_DECISION",
+          issuer: "Controladoria",
+          issuerNumber: "12/2025",
+          protocolNumber: null,
+          issuedOn: "2025-12-01",
+          pieceReference: null,
+        },
+      },
+    })
+    expect(confirmada.apontamentos).toHaveLength(1)
+    expect(confirmada.apontamentos[0]?.origem).toBe("ia")
+    expect(confirmada.homologacao?.origem).toEqual({ manifestacaoId: MANIFESTACAO, revisao: 2 })
+  })
+
+  it("confirmar só itens manda a homologação nula e não devolve homologação", async () => {
+    const capturado = capturarJson("post", `${LEITURA}/confirmation`, { findings: [] })
+    const { confirmarLeitura } = await cliente()
+    const confirmada = await confirmarLeitura(PROCESSO, MANIFESTACAO, { revisao: 1, itens: [], homologacao: null })
+    expect(capturado.corpo).toEqual({ revision: 1, items: [], homologation: null })
+    expect(confirmada).toEqual({ apontamentos: [] })
+  })
+})
