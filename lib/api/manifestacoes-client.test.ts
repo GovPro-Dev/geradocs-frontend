@@ -790,3 +790,208 @@ describe("a leitura pela IA (ADR-112)", () => {
     expect(confirmada).toEqual({ apontamentos: [] })
   })
 })
+
+describe("a conferência dos apontamentos (ADR-113)", () => {
+  const CONFERENCIA = `${BASE}/manifestations/${MANIFESTACAO}/check`
+  const fatosVazios = { requestedInRecord: [], appropriationInRecord: false, similarAttended: [] }
+  const completa = {
+    situation: "POSSIBLE_DIVERGENCE",
+    explanation: "O pedido e a norma não batem neste ponto.",
+    document: "EDITAL",
+    findingExcerpt: "inclusão da matriz de riscos",
+    regulationCitation: "Decreto nº 10.210/2025, art. 4º",
+    regulationProvision: "inciso II",
+    regulationExcerpt: "II - grande vulto",
+    regulationScope: "ORGANIZATION",
+    regulationVersions: null,
+    withoutRegulation: false,
+    outdated: true,
+    checkedBy: "Ana Souza",
+    checkedAt: "2026-12-16T14:00:00Z",
+  }
+
+  it("a consulta traduz os fatos e a conferência completa; a vazia deixa de fora o que não veio", async () => {
+    servidor.use(
+      http.get(CONFERENCIA, () =>
+        HttpResponse.json({
+          findings: [
+            {
+              findingId: APONTAMENTO,
+              position: 1,
+              status: "OPEN",
+              facts: {
+                requestedInRecord: [{ document: "COTACAO", where: "v2" }],
+                appropriationInRecord: true,
+                similarAttended: [{ findingId: "a", manifestationId: "m", manifestation: "Parecer", position: 4 }],
+              },
+              lastCheck: completa,
+            },
+            {
+              findingId: "outro",
+              position: 2,
+              status: "ATTENDED",
+              facts: fatosVazios,
+              lastCheck: {
+                ...completa,
+                situation: "NO_DIVERGENCE",
+                document: null,
+                findingExcerpt: null,
+                regulationCitation: "Lei nº 14.133/2021, art. 18",
+                regulationProvision: null,
+                regulationExcerpt: null,
+                regulationScope: "GENERAL",
+                outdated: false,
+              },
+            },
+            {
+              findingId: "terceiro",
+              position: 3,
+              status: "NOT_ACCEPTED",
+              facts: fatosVazios,
+              lastCheck: {
+                ...completa,
+                situation: "UNDETERMINED",
+                document: null,
+                findingExcerpt: null,
+                regulationCitation: null,
+                regulationProvision: null,
+                regulationExcerpt: null,
+                regulationScope: null,
+                withoutRegulation: true,
+              },
+            },
+            { findingId: "quarto", position: 4, status: "OPEN", facts: fatosVazios, lastCheck: null },
+          ],
+          checked: [],
+          notChecked: [],
+          calls: 0,
+        }),
+      ),
+    )
+    const { conferenciaDosApontamentos } = await cliente()
+    const lida = await conferenciaDosApontamentos(PROCESSO, MANIFESTACAO)
+    expect(lida.itens[0]).toEqual({
+      apontamentoId: APONTAMENTO,
+      ordem: 1,
+      situacao: "aberto",
+      fatos: {
+        documentosNosAutos: [{ documento: "Cotação", onde: "v2" }],
+        dotacaoNosAutos: true,
+        parecidosAtendidos: [{ apontamentoId: "a", manifestacaoId: "m", manifestacao: "Parecer", ordem: 4 }],
+      },
+      ultima: {
+        situacao: "possivel_divergencia",
+        explicacao: "O pedido e a norma não batem neste ponto.",
+        documento: "Edital",
+        trechoDoPedido: "inclusão da matriz de riscos",
+        norma: {
+          citacao: "Decreto nº 10.210/2025, art. 4º",
+          dispositivo: "inciso II",
+          trecho: "II - grande vulto",
+          doOrgao: true,
+        },
+        semNorma: false,
+        desatualizada: true,
+        conferidaPor: "Ana Souza",
+        conferidaEm: "2026-12-16T14:00:00Z",
+      },
+    })
+    expect(lida.itens[1]?.situacao).toBe("atendido")
+    expect(lida.itens[1]?.ultima).toEqual({
+      situacao: "sem_divergencia",
+      explicacao: "O pedido e a norma não batem neste ponto.",
+      norma: { citacao: "Lei nº 14.133/2021, art. 18", doOrgao: false },
+      semNorma: false,
+      desatualizada: false,
+      conferidaPor: "Ana Souza",
+      conferidaEm: "2026-12-16T14:00:00Z",
+    })
+    expect(lida.itens[2]?.situacao).toBe("nao_acolhido")
+    expect(lida.itens[2]?.ultima?.situacao).toBe("indeterminada")
+    expect(lida.itens[2]?.ultima?.semNorma).toBe(true)
+    expect(lida.itens[2]?.ultima).not.toHaveProperty("norma")
+    expect(lida.itens[3]).not.toHaveProperty("ultima")
+    expect(lida).toMatchObject({ conferidos: [], naoConferidos: [], chamadas: 0 })
+  })
+
+  it("a prévia manda os tirados e traduz o processo e os itens; sem natureza nem fundamento, deixa de fora", async () => {
+    const processo = {
+      object: "Papel A4",
+      modality: "Pregão eletrônico",
+      estimatedValue: "R$ 10,00",
+      documents: [],
+      appropriation: false,
+    }
+    const capturado = capturarJson("post", `${CONFERENCIA}/preview`, {
+      process: { ...processo, nature: "Bens", legalBasis: "Lei 14.133/2021, art. 75, II" },
+      items: [
+        {
+          findingId: APONTAMENTO,
+          position: 1,
+          summary: "Juntar o TR",
+          excerpt: "Joana, CPF [CPF], [E-MAIL], [TELEFONE], [OAB]",
+          detections: ["CPF", "EMAIL", "PHONE", "OAB"],
+          regulations: ["Lei nº 14.133/2021, art. 18"],
+          withoutRegulation: false,
+          fits: false,
+        },
+      ],
+      calls: 3,
+      maxCalls: 3,
+      maxTextLength: 60000,
+    })
+    const { previaDaConferencia } = await cliente()
+    const previa = await previaDaConferencia(PROCESSO, MANIFESTACAO, ["x"])
+    expect(capturado.corpo).toEqual({ excludedFindings: ["x"] })
+    expect(previa).toEqual({
+      processo: {
+        objeto: "Papel A4",
+        modalidade: "Pregão eletrônico",
+        natureza: "Bens",
+        fundamento: "Lei 14.133/2021, art. 75, II",
+        valor: "R$ 10,00",
+        documentos: [],
+        dotacao: false,
+      },
+      itens: [
+        {
+          apontamentoId: APONTAMENTO,
+          ordem: 1,
+          resumo: "Juntar o TR",
+          trecho: "Joana, CPF [CPF], [E-MAIL], [TELEFONE], [OAB]",
+          dadosMascarados: ["cpf", "email", "telefone", "oab"],
+          normas: ["Lei nº 14.133/2021, art. 18"],
+          semNorma: false,
+          cabe: false,
+        },
+      ],
+      chamadas: 3,
+      maxChamadas: 3,
+      tamanhoDaChamada: 60000,
+    })
+
+    capturarJson("post", `${CONFERENCIA}/preview`, {
+      process: { ...processo, nature: null, legalBasis: null },
+      items: [],
+      calls: 0,
+      maxCalls: 3,
+      maxTextLength: 60000,
+    })
+    const semDados = await previaDaConferencia(PROCESSO, MANIFESTACAO, [])
+    expect(semDados.processo).not.toHaveProperty("natureza")
+    expect(semDados.processo).not.toHaveProperty("fundamento")
+  })
+
+  it("conferir manda os tirados e a ciência, e devolve o que foi conferido", async () => {
+    const capturado = capturarJson("post", CONFERENCIA, {
+      findings: [],
+      checked: [APONTAMENTO],
+      notChecked: ["outro"],
+      calls: 2,
+    })
+    const { conferirComIa } = await cliente()
+    const feita = await conferirComIa(PROCESSO, MANIFESTACAO, { tirados: ["x"], ciencia: true })
+    expect(capturado.corpo).toEqual({ excludedFindings: ["x"], acknowledged: true })
+    expect(feita).toEqual({ itens: [], conferidos: [APONTAMENTO], naoConferidos: ["outro"], chamadas: 2 })
+  })
+})

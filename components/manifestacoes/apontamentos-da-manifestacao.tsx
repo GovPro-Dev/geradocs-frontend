@@ -6,9 +6,11 @@ import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@
 import { IconPlus } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
+import { ConferenciaComIa, ConferenciaDoItem } from "@/components/manifestacoes/conferencia-com-ia"
 import { LeituraComIa } from "@/components/manifestacoes/leitura-com-ia"
 import {
   useAtenderApontamento,
+  useConferenciaDosApontamentos,
   useCorrigirApontamento,
   useExcluirApontamento,
   useReabrirApontamento,
@@ -27,6 +29,7 @@ import type {
   Apontamento,
   ApontamentoInput,
   AtendimentoInput,
+  ConferenciaDoItem as Conferencia,
   FormaDeAtendimento,
   Manifestacao,
   SituacaoDoApontamento,
@@ -86,6 +89,10 @@ export function ApontamentosDaManifestacao({
   const podeMudar = !somenteLeitura && !manifestacao.excluida
   const texto = useTextoDaManifestacao(processoId, manifestacao.id, podeMudar)
   const precisaTranscricao = texto.data?.precisaTranscricao === true
+  // Os fatos dos autos aparecem sempre, também no processo encerrado; a conferência com IA só onde dá para mudar.
+  const conferencia = useConferenciaDosApontamentos(processoId, manifestacao.id, !manifestacao.excluida)
+  const porItem = new Map(conferencia.data?.itens.map((item) => [item.apontamentoId, item]))
+  const abertos = apontamentos.filter((a) => a.situacao === "aberto").length
 
   return (
     <div className="flex flex-col gap-3">
@@ -122,6 +129,16 @@ export function ApontamentosDaManifestacao({
         />
       )}
 
+      {podeMudar && !registrando && apontamentos.length > 0 && (
+        <ConferenciaComIa processoId={processoId} manifestacaoId={manifestacao.id} abertos={abertos} />
+      )}
+
+      {conferencia.isError && apontamentos.length > 0 && (
+        <InfoBanner tone="warning">
+          {mensagem(conferencia.error, "Não foi possível ler a conferência dos apontamentos.")} Os itens seguem abaixo.
+        </InfoBanner>
+      )}
+
       {registrando && texto.data && (
         <FormularioDoApontamento
           processoId={processoId}
@@ -148,6 +165,7 @@ export function ApontamentosDaManifestacao({
               documentos={documentos}
               texto={texto.data?.texto}
               podeMudar={podeMudar}
+              conferencia={porItem.get(apontamento.id)}
             />
           ))}
         </ol>
@@ -165,6 +183,7 @@ function ItemDoApontamento({
   documentos,
   texto,
   podeMudar,
+  conferencia,
 }: {
   processoId: string
   manifestacaoId: string
@@ -172,6 +191,7 @@ function ItemDoApontamento({
   documentos: TipoDocumento[]
   texto: string | undefined
   podeMudar: boolean
+  conferencia: Conferencia | undefined
 }) {
   const showToast = useToast()
   const [acao, setAcao] = useState<Acao>("nenhuma")
@@ -195,6 +215,7 @@ function ItemDoApontamento({
           {apontamento.pagina ? `p. ${apontamento.pagina} · ` : ""}revisão {apontamento.revisaoDeOrigem}
         </span>
       </blockquote>
+      {conferencia && <ConferenciaDoItem conferencia={conferencia} />}
       {!aberto && (
         <div className="rounded-md bg-ice px-3 py-2 text-sm text-text-2">
           <span className="font-semibold">{apontamento.formaRotulo}</span>

@@ -103,6 +103,11 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/generations`, () =>
     HttpResponse.json([geracaoApi]),
   ),
+  // Nenhum fato nos autos e nenhuma conferência (ADR-113 do back-end): a lista
+  // de apontamentos lê isto sempre. Quem testa a conferência declara a sua.
+  http.get(`${API}/procurement-processes/:id/manifestations/:m/check`, () =>
+    HttpResponse.json({ findings: [], checked: [], notChecked: [], calls: 0 }),
+  ),
 ]
 
 export const urlDaApi = API

@@ -1042,3 +1042,82 @@ export interface LeituraConfirmada {
   apontamentos: Apontamento[]
   homologacao?: Manifestacao
 }
+
+/* ── Conferência dos apontamentos (ADR-113 do back-end) ─────────────────── */
+
+export type SituacaoDaConferencia = "sem_divergencia" | "nos_autos" | "possivel_divergencia" | "indeterminada"
+
+/** O que o código acha nos autos, sem IA. */
+export interface FatosDosAutos {
+  /** Os documentos pedidos pelo nome que já estão no processo, com onde estão ("v2", "versão 0, peça 4"). */
+  documentosNosAutos: { documento: TipoDocumento; onde: string }[]
+  /** O item pede a dotação orçamentária, e ela está informada. */
+  dotacaoNosAutos: boolean
+  /** Itens já atendidos com o mesmo alvo e um artigo citado em comum. */
+  parecidosAtendidos: { apontamentoId: string; manifestacaoId: string; manifestacao: string; ordem: number }[]
+}
+
+/** A última conferência pela IA, já conferida pelo validador do servidor. */
+export interface ConferenciaDoApontamento {
+  situacao: SituacaoDaConferencia
+  explicacao: string
+  documento?: TipoDocumento
+  /** Na possível divergência: o trecho do pedido e o da norma, ambos literais. */
+  trechoDoPedido?: string
+  norma?: { citacao: string; dispositivo?: string; trecho?: string; doOrgao: boolean }
+  /** Não há norma cadastrada que trate do ponto. */
+  semNorma: boolean
+  /** O resumo, o trecho ou o documento alvo mudou depois da conferência. */
+  desatualizada: boolean
+  conferidaPor: string
+  conferidaEm: string
+}
+
+export interface ConferenciaDoItem {
+  apontamentoId: string
+  ordem: number
+  situacao: SituacaoDoApontamento
+  fatos: FatosDosAutos
+  ultima?: ConferenciaDoApontamento
+}
+
+export interface ConferenciaDosApontamentos {
+  itens: ConferenciaDoItem[]
+  /** Na conferência: os conferidos agora, os que ficaram de fora do envio (passaram de 15 itens ou do tamanho) e as chamadas feitas. */
+  conferidos: string[]
+  naoConferidos: string[]
+  chamadas: number
+}
+
+/** O que vai à IA, sem chamá-la. */
+export interface PreviaDaConferencia {
+  processo: {
+    objeto: string
+    modalidade: string
+    natureza?: string
+    fundamento?: string
+    valor: string
+    documentos: string[]
+    dotacao: boolean
+  }
+  itens: {
+    apontamentoId: string
+    ordem: number
+    resumo: string
+    trecho: string
+    dadosMascarados: DadoMascarado["tipo"][]
+    normas: string[]
+    /** Sem norma no acervo: não vai, e fica indeterminado. */
+    semNorma: boolean
+    /** Cabe nas chamadas. */
+    cabe: boolean
+  }[]
+  chamadas: number
+  maxChamadas: number
+  tamanhoDaChamada: number
+}
+
+export interface EnvioDaConferencia {
+  tirados: string[]
+  ciencia: boolean
+}

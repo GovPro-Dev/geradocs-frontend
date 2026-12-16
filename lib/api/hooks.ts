@@ -103,6 +103,8 @@ import {
 import {
   anexarManifestacao,
   atenderApontamento,
+  conferenciaDosApontamentos,
+  conferirComIa,
   confirmarLeitura,
   corrigirApontamento,
   corrigirManifestacao,
@@ -112,6 +114,7 @@ import {
   lerComIa,
   lerTextoDaManifestacao,
   listarManifestacoes,
+  previaDaConferencia,
   previaDaLeitura,
   reabrirApontamento,
   registrarApontamento,
@@ -126,6 +129,7 @@ import type {
   ConfirmacaoDaDivisao,
   ConfirmacaoDaLeitura,
   DadosDaManifestacao,
+  EnvioDaConferencia,
   EnvioDaLeitura,
   MetodoDaEstimativa,
   TipoDocumento,
@@ -175,6 +179,9 @@ export const chaves = {
   manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
   textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
     ["texto-da-manifestacao", processoId, manifestacaoId] as const,
+  conferencias: (processoId: string) => ["conferencia-dos-apontamentos", processoId] as const,
+  conferencia: (processoId: string, manifestacaoId: string) =>
+    ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -1770,6 +1777,8 @@ export function useTextoDaManifestacao(processoId: string, manifestacaoId: strin
 function invalidarManifestacoes(queryClient: QueryClient, processoId: string, manifestacaoId?: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  // Os fatos dos autos olham os itens atendidos das outras manifestações do processo.
+  void queryClient.invalidateQueries({ queryKey: chaves.conferencias(processoId) })
   if (manifestacaoId !== undefined) {
     void queryClient.invalidateQueries({ queryKey: chaves.manifestacao(processoId, manifestacaoId) })
     void queryClient.invalidateQueries({ queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId) })
@@ -1854,6 +1863,36 @@ export function useConfirmarLeitura(processoId: string, manifestacaoId: string) 
   return useMutation({
     mutationFn: (confirmacao: ConfirmacaoDaLeitura) => confirmarLeitura(processoId, manifestacaoId, confirmacao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/** Os fatos dos autos de cada apontamento, sem IA, e a última conferência (ADR-113 do back-end). */
+export function useConferenciaDosApontamentos(processoId: string, manifestacaoId: string, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.conferencia(processoId, manifestacaoId),
+    queryFn: () => conferenciaDosApontamentos(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+  })
+}
+
+/** O que iria à IA, menos os tirados. Não invalida nada: a prévia não chama a IA nem grava. */
+export function usePreviaDaConferencia(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (tirados: string[]) => previaDaConferencia(processoId, manifestacaoId, tirados),
+  })
+}
+
+/** Confere com a IA e grava a última conferência: a conferência e a trilha são lidas de novo, também no erro. */
+export function useConferirComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaConferencia) =>
+      acompanharIa(() => conferirComIa(processoId, manifestacaoId, envio)),
+    onSuccess: (resultado) => queryClient.setQueryData(chaves.conferencia(processoId, manifestacaoId), resultado),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.conferencia(processoId, manifestacaoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 
