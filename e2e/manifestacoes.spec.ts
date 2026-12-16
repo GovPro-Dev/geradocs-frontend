@@ -157,7 +157,8 @@ test.describe("na página das manifestações", () => {
     const apontamentos: Record<string, unknown>[] = []
     const enviados: { registro?: unknown; atendimento?: unknown } = {}
     let chamouIa = false
-    await page.route(`${API}/**/ai/**`, async (r) => {
+    // Sem IA na instalação, o botão da leitura fica desligado e nada é lido (ADR-112).
+    await page.route(`${API}/procurement-processes/*/manifestations/*/reading**`, async (r) => {
       chamouIa = true
       await r.abort()
     })
@@ -192,6 +193,7 @@ test.describe("na página das manifestações", () => {
 
     await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
     await expect(page.getByRole("heading", { name: "Parecer jurídico nº 471/2025 · Procuradoria Municipal" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Ler com IA" })).toBeDisabled()
     await page.getByRole("button", { name: "Novo Apontamento" }).click()
     await page.getByLabel(/Resumo/).fill("Incluir a memória de cálculo do quantitativo")
     await page.getByLabel(/Trecho da Manifestação/).fill("justificativa do quantitativo inventado")
@@ -220,5 +222,157 @@ test.describe("na página das manifestações", () => {
     await expect(page.getByRole("button", { name: "Reabrir" })).toBeVisible()
     expect(enviados.atendimento).toEqual({ form: "DOCUMENT_ATTACHMENT", note: null, attendedVersion: null, version: 0 })
     expect(chamouIa).toBe(false)
+  })
+})
+
+test.describe("a leitura pela IA", () => {
+  const PARECER_E_HOMOLOGACAO = `${TEXTO}\nDESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer, condicionado à juntada da matriz de riscos.`
+
+  test("mostra a prévia mascarada, propõe e grava os marcados com a homologação ligada", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+    await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+      r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+    )
+    const lista: Record<string, unknown>[] = [manifestacao({ openFindings: 0, openConditioningFindings: 0, totalFindings: 0 })]
+    const apontamentos: Record<string, unknown>[] = []
+    const enviados: { leitura?: unknown; confirmacao?: unknown } = {}
+    await page.route(`${API}/procurement-processes/*/manifestations`, (r) => r.fulfill({ json: lista }))
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1`, (r) =>
+      r.fulfill({
+        json: { manifestation: lista[0], files: [manifestacao().currentFile], findings: apontamentos },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/text`, (r) =>
+      r.fulfill({ json: { revision: 1, source: "EXTRACTED", text: PARECER_E_HOMOLOGACAO, needsTranscription: false } }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/reading/preview`, (r) =>
+      r.fulfill({
+        json: {
+          revision: 1,
+          pageCount: 2,
+          paragraphs: [
+            { index: 0, page: 1, text: "PARECER JURÍDICO Nº 471/2025\nInteressado: CPF [CPF]", detections: ["CPF"] },
+            { index: 1, page: 2, text: "DESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer", detections: [] },
+          ],
+          processCheck: { cited: [], matches: false, mismatch: false },
+          linkedAlready: false,
+          maxCalls: 3,
+          maxCallLength: 60000,
+          maxFindings: 15,
+        },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/reading`, async (r) => {
+      enviados.leitura = r.request().postDataJSON()
+      await r.fulfill({
+        json: {
+          revision: 1,
+          proposals: [
+            {
+              index: 0,
+              summary: "Incluir a justificativa do quantitativo",
+              excerpt: "inclusão da justificativa do quantitativo estimado",
+              page: 1,
+              conditionsProgress: true,
+              conditionedByHomologation: false,
+              inHomologation: false,
+            },
+            {
+              index: 1,
+              summary: "Juntar a matriz de riscos",
+              excerpt: "condicionado à juntada da matriz de riscos",
+              page: 2,
+              conditionsProgress: true,
+              conditionedByHomologation: false,
+              inHomologation: true,
+            },
+          ],
+          homologation: { start: 100, page: 2, opening: "DESPACHO DE HOMOLOGAÇÃO" },
+          linkedAlready: false,
+          sentParagraphs: 2,
+          calls: 1,
+          moreFindings: false,
+        },
+      })
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/reading/confirmation`, async (r) => {
+      enviados.confirmacao = r.request().postDataJSON()
+      apontamentos.push(apontamento({ origin: "AI", summary: "Incluir a justificativa do quantitativo" }))
+      const homologacao = manifestacao({
+        id: "m-2",
+        kind: "AUTHORITY_DECISION",
+        kindLabel: "Homologação ou decisão da autoridade",
+        issuer: "Gabinete do Prefeito",
+        issuerNumber: undefined,
+        label: "Homologação ou decisão da autoridade · Gabinete do Prefeito",
+        sourceManifestationId: "m-1",
+        sourceRevision: 1,
+        openFindings: 1,
+        openConditioningFindings: 1,
+        totalFindings: 1,
+      })
+      lista.push(homologacao)
+      await r.fulfill({
+        status: 201,
+        json: { findings: [apontamentos[0], apontamento({ id: "ap-2", manifestationId: "m-2" })], homologation: homologacao },
+      })
+    })
+
+    await page.route(`${API}/procurement-processes/*/manifestations/m-2`, (r) =>
+      r.fulfill({
+        json: {
+          manifestation: lista[1],
+          files: [manifestacao().currentFile],
+          findings: [apontamento({ id: "ap-2", manifestationId: "m-2", origin: "AI" })],
+        },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-2/text`, (r) =>
+      r.fulfill({ json: { revision: 1, source: "EXTRACTED", text: "HOMOLOGO o parecer", needsTranscription: false } }),
+    )
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
+    await page.getByRole("button", { name: "Ler com IA" }).click()
+    await expect(page.getByText("CPF mascarado")).toBeVisible()
+    await expect(page.getByText(/2 parágrafos vão em 1 chamada/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Enviar à IA" })).toBeDisabled()
+    await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
+    await page.getByRole("button", { name: "Enviar à IA" }).click()
+
+    const propostas = page.getByRole("list", { name: "Propostas" })
+    await expect(propostas.getByRole("listitem")).toHaveCount(2)
+    await expect(page.getByText("Homologação no mesmo arquivo, página 2")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Registrar 2 Apontamentos" })).toBeDisabled()
+    await page.getByLabel(/Órgão ou Unidade Emissora/).fill("Gabinete do Prefeito")
+    await page.getByRole("button", { name: "Registrar 2 Apontamentos" }).click()
+
+    await expect(page.getByText("2 apontamentos registrados e homologação registrada.")).toBeVisible()
+    expect(enviados.leitura).toEqual({ revision: 1, excludedParagraphs: [], pageFrom: null, pageTo: null, acknowledged: true })
+    expect(enviados.confirmacao).toEqual({
+      revision: 1,
+      items: [
+        expect.objectContaining({ inHomologation: false }),
+        expect.objectContaining({ inHomologation: true }),
+      ],
+      homologation: {
+        start: 100,
+        details: {
+          kind: "AUTHORITY_DECISION",
+          issuer: "Gabinete do Prefeito",
+          issuerNumber: null,
+          protocolNumber: null,
+          issuedOn: null,
+          pieceReference: null,
+        },
+      },
+    })
+
+    // A homologação ligada aparece na lista e, aberta, diz de onde veio e leva de volta.
+    await page.getByRole("button", { name: /Homologação ou decisão da autoridade · Gabinete do Prefeito/ }).click()
+    await expect(page.getByText(/Veio no arquivo de Parecer jurídico nº 471\/2025 · Procuradoria Municipal, revisão 1/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Trocar Arquivo" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Ler com IA" })).toHaveCount(0)
   })
 })

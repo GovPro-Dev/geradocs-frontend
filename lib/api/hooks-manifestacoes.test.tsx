@@ -9,11 +9,14 @@ import {
   useAnexarManifestacao,
   useAtenderApontamento,
   useCorrigirApontamento,
+  useConfirmarLeitura,
   useCorrigirManifestacao,
   useDetalheDaManifestacao,
   useExcluirApontamento,
   useExcluirManifestacao,
+  useLerComIa,
   useManifestacoes,
+  usePreviaDaLeitura,
   useReabrirApontamento,
   useRegistrarApontamento,
   useTextoDaManifestacao,
@@ -38,6 +41,9 @@ vi.mock("@/lib/api/manifestacoes-client", () => ({
   excluirApontamento: vi.fn(),
   atenderApontamento: vi.fn(),
   reabrirApontamento: vi.fn(),
+  previaDaLeitura: vi.fn(),
+  lerComIa: vi.fn(),
+  confirmarLeitura: vi.fn(),
 }))
 
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
@@ -246,6 +252,37 @@ describe("as mudanças no apontamento", () => {
       versao: 0,
     })
     await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(invalidadas()).toEqual(expect.arrayContaining(DA_MANIFESTACAO))
+  })
+})
+
+describe("a leitura pela IA (ADR-112)", () => {
+  it("a prévia não recarrega nada; ler recarrega só a trilha, onde fica a ciência", async () => {
+    const { wrapper, invalidadas } = ambiente()
+    vi.mocked(cliente.previaDaLeitura).mockResolvedValue({} as never)
+    vi.mocked(cliente.lerComIa).mockResolvedValue({} as never)
+    const previa = renderHook(() => usePreviaDaLeitura(PROCESSO, MANIFESTACAO), { wrapper })
+    previa.result.current.mutate({ paginaInicial: 2, paginaFinal: null })
+    await waitFor(() => expect(previa.result.current.isSuccess).toBe(true))
+    expect(cliente.previaDaLeitura).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, { paginaInicial: 2, paginaFinal: null })
+    expect(invalidadas()).toEqual([])
+
+    const envio = { revisao: 1, tirados: [3], paginaInicial: null, paginaFinal: null, ciencia: true }
+    const ler = renderHook(() => useLerComIa(PROCESSO, MANIFESTACAO), { wrapper })
+    ler.result.current.mutate(envio)
+    await waitFor(() => expect(ler.result.current.isSuccess).toBe(true))
+    expect(cliente.lerComIa).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, envio)
+    expect(invalidadas()).toEqual([JSON.stringify(chaves.trilha(PROCESSO))])
+  })
+
+  it("confirmar recarrega a lista, o detalhe, o texto e a trilha, também na recusa", async () => {
+    const { wrapper, invalidadas } = ambiente()
+    vi.mocked(cliente.confirmarLeitura).mockRejectedValue(new Error("Leia de novo."))
+    const confirmacao = { revisao: 1, itens: [{ apontamento: INPUT, naHomologacao: false }], homologacao: null }
+    const { result } = renderHook(() => useConfirmarLeitura(PROCESSO, MANIFESTACAO), { wrapper })
+    result.current.mutate(confirmacao)
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(cliente.confirmarLeitura).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, confirmacao)
     expect(invalidadas()).toEqual(expect.arrayContaining(DA_MANIFESTACAO))
   })
 })

@@ -123,6 +123,37 @@ describe("o painel", () => {
     expect(screen.queryByText(/Revisão 1 · parecer\.pdf/)).not.toBeInTheDocument()
   })
 
+  it("a homologação ligada diz de onde veio, leva à de origem e não troca nem transcreve o arquivo", async () => {
+    const onAbrir = vi.fn()
+    const ligada: Manifestacao = {
+      ...manifestacao,
+      tipo: "AUTHORITY_DECISION",
+      arquivoVigente: { ...revisao2, temTexto: false, transcrito: false },
+      origem: { manifestacaoId: "parecer-1", revisao: 2 },
+    }
+    const { unmount } = renderizar(
+      <PainelDaManifestacao
+        processoId={PROCESSO}
+        manifestacao={ligada}
+        arquivos={[revisao2]}
+        somenteLeitura={false}
+        origem={{ rotulo: "Parecer jurídico nº 471/2025", onAbrir }}
+      />,
+    )
+    expect(screen.getByText(/Veio no arquivo de Parecer jurídico nº 471\/2025, revisão 2/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Corrigir Dados" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Abrir a de origem" }))
+    expect(onAbrir).toHaveBeenCalledOnce()
+    unmount()
+
+    // Sem a de origem na lista (excluída e filtrada, por exemplo), o aviso fica genérico e sem o atalho.
+    renderizarPainel(ligada)
+    expect(screen.getByText(/Veio no arquivo de outra manifestação, revisão 2/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Abrir a de origem" })).not.toBeInTheDocument()
+  })
+
   it("sem os dados opcionais, não mostra a linha deles", () => {
     renderizarPainel({ ...manifestacao, protocolo: undefined, emitidaEm: undefined, peca: undefined } as Manifestacao)
     expect(screen.queryByText(/Protocolo/)).not.toBeInTheDocument()

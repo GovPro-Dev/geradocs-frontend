@@ -6,9 +6,15 @@ import type {
   ApontamentoInput,
   ArquivoDaManifestacao,
   AtendimentoInput,
+  ConfirmacaoDaLeitura,
+  DadoMascarado,
   DadosDaManifestacao,
   DetalheDaManifestacao,
+  EnvioDaLeitura,
+  LeituraConfirmada,
+  LeituraDaIa,
   Manifestacao,
+  PreviaDaLeitura,
   TextoDaManifestacao,
   TipoDocumento,
 } from "@/lib/types";
@@ -25,6 +31,9 @@ type ApontamentoApi = components["schemas"]["ManifestationFindingResponse"];
 type DetalheApi = components["schemas"]["ManifestationDetailResponse"];
 type TextoApi = components["schemas"]["ManifestationTextResponse"];
 type DocumentoDaApi = NonNullable<ApontamentoApi["targetDocument"]>;
+type PreviaApi = components["schemas"]["ManifestationReadingPreviewResponse"];
+type LeituraApi = components["schemas"]["ManifestationReadingResponse"];
+type ConfirmacaoApi = components["schemas"]["ManifestationReadingConfirmationResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -81,6 +90,9 @@ function paraManifestacao(item: ManifestacaoApi): Manifestacao {
     ...(item.excludedBy ? { excluidaPor: item.excludedBy } : {}),
     ...(item.excludedAt ? { excluidaEm: item.excludedAt } : {}),
     ...(item.exclusionReason ? { motivoDaExclusao: item.exclusionReason } : {}),
+    ...(item.sourceManifestationId && item.sourceRevision
+      ? { origem: { manifestacaoId: item.sourceManifestationId, revisao: item.sourceRevision } }
+      : {}),
   };
 }
 
@@ -339,4 +351,122 @@ export async function reabrirApontamento(processoId: string, apontamentoId: stri
       method: "DELETE",
     }),
   );
+}
+
+/* ── Leitura pela IA (ADR-112 do back-end) ───────────────────────────────── */
+
+/** O servidor só manda estes quatro (PersonalDataMask do back-end). */
+const dadosMascarados: Record<"CPF" | "EMAIL" | "PHONE" | "OAB", DadoMascarado["tipo"]> = {
+  CPF: "cpf",
+  EMAIL: "email",
+  PHONE: "telefone",
+  OAB: "oab",
+};
+
+function daLeitura(processoId: string, manifestacaoId: string): string {
+  return `${daManifestacao(processoId, manifestacaoId)}/reading`;
+}
+
+/** Os parágrafos como iriam à IA, já mascarados, sem chamá-la. */
+export async function previaDaLeitura(
+  processoId: string,
+  manifestacaoId: string,
+  intervalo: { paginaInicial: number | null; paginaFinal: number | null },
+): Promise<PreviaDaLeitura> {
+  const r = await requisicaoProtegida<PreviaApi>(`${daLeitura(processoId, manifestacaoId)}/preview`, {
+    method: "POST",
+    body: JSON.stringify({ pageFrom: intervalo.paginaInicial, pageTo: intervalo.paginaFinal }),
+  });
+  return {
+    revisao: r.revision,
+    ...(r.pageCount ? { paginas: r.pageCount } : {}),
+    paragrafos: r.paragraphs.map((p) => ({
+      indice: p.index,
+      ...(p.page ? { pagina: p.page } : {}),
+      texto: p.text,
+      dadosMascarados: p.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+    })),
+    processo: {
+      citados: r.processCheck.cited,
+      ...(r.processCheck.expected ? { esperado: r.processCheck.expected } : {}),
+      confere: r.processCheck.matches,
+      diverge: r.processCheck.mismatch,
+    },
+    homologacaoJaLigada: r.linkedAlready,
+    maxChamadas: r.maxCalls,
+    tamanhoDaChamada: r.maxCallLength,
+    maxApontamentos: r.maxFindings,
+  };
+}
+
+/** Envia os parágrafos marcados, com a ciência, e devolve as propostas; nada é gravado. */
+export async function lerComIa(processoId: string, manifestacaoId: string, envio: EnvioDaLeitura): Promise<LeituraDaIa> {
+  const r = await requisicaoProtegida<LeituraApi>(daLeitura(processoId, manifestacaoId), {
+    method: "POST",
+    body: JSON.stringify({
+      revision: envio.revisao,
+      excludedParagraphs: envio.tirados,
+      pageFrom: envio.paginaInicial,
+      pageTo: envio.paginaFinal,
+      acknowledged: envio.ciencia,
+    }),
+  });
+  return {
+    revisao: r.revision,
+    propostas: r.proposals.map((p) => ({
+      indice: p.index,
+      resumo: p.summary,
+      trecho: p.excerpt,
+      ...(p.page ? { pagina: p.page } : {}),
+      ...(p.targetDocument ? { documentoAlvo: tiposDaApi[p.targetDocument] } : {}),
+      ...(p.targetSectionCode && p.targetSectionTitle
+        ? { secaoAlvo: { codigo: p.targetSectionCode, titulo: p.targetSectionTitle } }
+        : {}),
+      condicionaSeguimento: p.conditionsProgress,
+      citadoPelaHomologacao: p.conditionedByHomologation,
+      naHomologacao: p.inHomologation,
+      ...(p.alreadyRecordedItem ? { itemJaRegistrado: p.alreadyRecordedItem } : {}),
+    })),
+    ...(r.homologation
+      ? {
+          homologacao: {
+            inicio: r.homologation.start,
+            ...(r.homologation.page ? { pagina: r.homologation.page } : {}),
+            abertura: r.homologation.opening,
+          },
+        }
+      : {}),
+    homologacaoJaLigada: r.linkedAlready,
+    paragrafosEnviados: r.sentParagraphs,
+    chamadas: r.calls,
+    maisApontamentos: r.moreFindings,
+    ...(r.leftOver
+      ? { sobra: { paragrafo: r.leftOver.paragraph, ...(r.leftOver.page ? { pagina: r.leftOver.page } : {}) } }
+      : {}),
+  };
+}
+
+/** Grava os itens marcados e, se houver, a homologação ligada; um trecho que não confere recusa tudo. */
+export async function confirmarLeitura(
+  processoId: string,
+  manifestacaoId: string,
+  confirmacao: ConfirmacaoDaLeitura,
+): Promise<LeituraConfirmada> {
+  const r = await requisicaoProtegida<ConfirmacaoApi>(`${daLeitura(processoId, manifestacaoId)}/confirmation`, {
+    method: "POST",
+    body: JSON.stringify({
+      revision: confirmacao.revisao,
+      items: confirmacao.itens.map((item) => ({
+        finding: corpoDoApontamento(item.apontamento),
+        inHomologation: item.naHomologacao,
+      })),
+      homologation: confirmacao.homologacao
+        ? { start: confirmacao.homologacao.inicio, details: corpoDosDados(confirmacao.homologacao.dados) }
+        : null,
+    }),
+  });
+  return {
+    apontamentos: r.findings.map(paraApontamento),
+    ...(r.homologation ? { homologacao: paraManifestacao(r.homologation) } : {}),
+  };
 }

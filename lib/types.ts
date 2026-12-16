@@ -892,6 +892,11 @@ export interface Manifestacao {
   excluidaPor?: string
   excluidaEm?: string
   motivoDaExclusao?: string
+  /**
+   * A homologação que veio no arquivo de outra manifestação (ADR-112 do back-end): não tem arquivo próprio, não
+   * troca arquivo nem recebe transcrição, e o texto dela começa onde a de origem a apontou.
+   */
+  origem?: { manifestacaoId: string; revisao: number }
 }
 
 /** Um item do que a manifestação pede, com o trecho literal conferido pelo servidor. */
@@ -961,4 +966,79 @@ export interface AtendimentoInput {
   forma: FormaDeAtendimento
   nota: string
   versaoQueAtendeu: number | null
+}
+
+/* ── Leitura da manifestação pela IA (ADR-112 do back-end) ─────────────────── */
+
+/** Um parágrafo como vai à IA: já mascarado, com o tipo de cada dado tirado e nunca o valor. */
+export interface ParagrafoDaLeitura {
+  indice: number
+  pagina?: number
+  texto: string
+  dadosMascarados: DadoMascarado["tipo"][]
+}
+
+/** O que a IA receberia, sem chamá-la. */
+export interface PreviaDaLeitura {
+  revisao: number
+  /** As páginas do original; ausente quando não se sabe (DOCX, transcrição). */
+  paginas?: number
+  paragrafos: ParagrafoDaLeitura[]
+  /** O número do processo que a manifestação cita no começo, comparado com o do processo. */
+  processo: { citados: string[]; esperado?: string; confere: boolean; diverge: boolean }
+  /** Já há homologação ligada a esta revisão: a leitura não propõe outra. */
+  homologacaoJaLigada: boolean
+  maxChamadas: number
+  tamanhoDaChamada: number
+  maxApontamentos: number
+}
+
+/** Um apontamento que a IA propôs. Nada está gravado: o servidor confere, edita e marca. */
+export interface PropostaDaLeitura {
+  indice: number
+  resumo: string
+  trecho: string
+  pagina?: number
+  documentoAlvo?: TipoDocumento
+  secaoAlvo?: { codigo: string; titulo: string }
+  condicionaSeguimento: boolean
+  /** A homologação cita o item: ele condiciona o seguimento. */
+  citadoPelaHomologacao: boolean
+  /** O trecho é da homologação, e o apontamento vai nela. */
+  naHomologacao: boolean
+  /** O item já registrado com o mesmo trecho: a proposta vem desmarcada. */
+  itemJaRegistrado?: number
+}
+
+export interface LeituraDaIa {
+  revisao: number
+  propostas: PropostaDaLeitura[]
+  /** Onde começa a homologação que veio no mesmo arquivo. */
+  homologacao?: { inicio: number; pagina?: number; abertura: string }
+  homologacaoJaLigada: boolean
+  paragrafosEnviados: number
+  chamadas: number
+  /** A IA achou mais do que o limite: o resto se lê pelo intervalo de páginas. */
+  maisApontamentos: boolean
+  /** O primeiro parágrafo que não foi lido. */
+  sobra?: { paragrafo: number; pagina?: number }
+}
+
+export interface EnvioDaLeitura {
+  revisao: number
+  tirados: number[]
+  paginaInicial: number | null
+  paginaFinal: number | null
+  ciencia: boolean
+}
+
+export interface ConfirmacaoDaLeitura {
+  revisao: number
+  itens: { apontamento: ApontamentoInput; naHomologacao: boolean }[]
+  homologacao: { inicio: number; dados: DadosDaManifestacao } | null
+}
+
+export interface LeituraConfirmada {
+  apontamentos: Apontamento[]
+  homologacao?: Manifestacao
 }
