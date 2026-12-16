@@ -6,15 +6,19 @@ import type {
   ApontamentoInput,
   ArquivoDaManifestacao,
   AtendimentoInput,
+  ConferenciaDosApontamentos,
   ConfirmacaoDaLeitura,
   DadoMascarado,
   DadosDaManifestacao,
   DetalheDaManifestacao,
+  EnvioDaConferencia,
   EnvioDaLeitura,
   LeituraConfirmada,
   LeituraDaIa,
   Manifestacao,
+  PreviaDaConferencia,
   PreviaDaLeitura,
+  SituacaoDaConferencia,
   TextoDaManifestacao,
   TipoDocumento,
 } from "@/lib/types";
@@ -34,6 +38,9 @@ type DocumentoDaApi = NonNullable<ApontamentoApi["targetDocument"]>;
 type PreviaApi = components["schemas"]["ManifestationReadingPreviewResponse"];
 type LeituraApi = components["schemas"]["ManifestationReadingResponse"];
 type ConfirmacaoApi = components["schemas"]["ManifestationReadingConfirmationResponse"];
+type ConferenciaApi = components["schemas"]["FindingCheckResponse"];
+type ItemDaConferenciaApi = components["schemas"]["FindingCheckItem"];
+type PreviaDaConferenciaApi = components["schemas"]["FindingCheckPreviewResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -469,4 +476,131 @@ export async function confirmarLeitura(
     apontamentos: r.findings.map(paraApontamento),
     ...(r.homologation ? { homologacao: paraManifestacao(r.homologation) } : {}),
   };
+}
+
+/* ── Conferência dos apontamentos (ADR-113 do back-end) ──────────────────── */
+
+const SITUACOES_DA_CONFERENCIA: Record<
+  NonNullable<ItemDaConferenciaApi["lastCheck"]>["situation"],
+  SituacaoDaConferencia
+> = {
+  NO_DIVERGENCE: "sem_divergencia",
+  ALREADY_IN_RECORD: "nos_autos",
+  POSSIBLE_DIVERGENCE: "possivel_divergencia",
+  UNDETERMINED: "indeterminada",
+};
+
+function daConferencia(processoId: string, manifestacaoId: string): string {
+  return `${daManifestacao(processoId, manifestacaoId)}/check`;
+}
+
+function paraConferencia(r: ConferenciaApi): ConferenciaDosApontamentos {
+  return {
+    itens: r.findings.map((item) => {
+      const ultima = item.lastCheck;
+      return {
+        apontamentoId: item.findingId,
+        ordem: item.position,
+        situacao: SITUACOES[item.status],
+        fatos: {
+          documentosNosAutos: item.facts.requestedInRecord.map((d) => ({
+            documento: tiposDaApi[d.document],
+            onde: d.where,
+          })),
+          dotacaoNosAutos: item.facts.appropriationInRecord,
+          parecidosAtendidos: item.facts.similarAttended.map((o) => ({
+            apontamentoId: o.findingId,
+            manifestacaoId: o.manifestationId,
+            manifestacao: o.manifestation,
+            ordem: o.position,
+          })),
+        },
+        ...(ultima
+          ? {
+              ultima: {
+                situacao: SITUACOES_DA_CONFERENCIA[ultima.situation],
+                explicacao: ultima.explanation,
+                ...(ultima.document ? { documento: tiposDaApi[ultima.document] } : {}),
+                ...(ultima.findingExcerpt ? { trechoDoPedido: ultima.findingExcerpt } : {}),
+                ...(ultima.regulationCitation
+                  ? {
+                      norma: {
+                        citacao: ultima.regulationCitation,
+                        ...(ultima.regulationProvision ? { dispositivo: ultima.regulationProvision } : {}),
+                        ...(ultima.regulationExcerpt ? { trecho: ultima.regulationExcerpt } : {}),
+                        doOrgao: ultima.regulationScope === "ORGANIZATION",
+                      },
+                    }
+                  : {}),
+                semNorma: ultima.withoutRegulation,
+                desatualizada: ultima.outdated,
+                conferidaPor: ultima.checkedBy,
+                conferidaEm: ultima.checkedAt,
+              },
+            }
+          : {}),
+      };
+    }),
+    conferidos: r.checked,
+    naoConferidos: r.notChecked,
+    chamadas: r.calls,
+  };
+}
+
+/** Os fatos dos autos de cada apontamento, sem IA, e a última conferência. */
+export async function conferenciaDosApontamentos(
+  processoId: string,
+  manifestacaoId: string,
+): Promise<ConferenciaDosApontamentos> {
+  return paraConferencia(await requisicaoProtegida<ConferenciaApi>(daConferencia(processoId, manifestacaoId)));
+}
+
+/** Os apontamentos abertos como vão à IA, menos os tirados, sem chamá-la. */
+export async function previaDaConferencia(
+  processoId: string,
+  manifestacaoId: string,
+  tirados: string[],
+): Promise<PreviaDaConferencia> {
+  const r = await requisicaoProtegida<PreviaDaConferenciaApi>(
+    `${daConferencia(processoId, manifestacaoId)}/preview`,
+    { method: "POST", body: JSON.stringify({ excludedFindings: tirados }) },
+  );
+  return {
+    processo: {
+      objeto: r.process.object,
+      modalidade: r.process.modality,
+      ...(r.process.nature ? { natureza: r.process.nature } : {}),
+      ...(r.process.legalBasis ? { fundamento: r.process.legalBasis } : {}),
+      valor: r.process.estimatedValue,
+      documentos: r.process.documents,
+      dotacao: r.process.appropriation,
+    },
+    itens: r.items.map((item) => ({
+      apontamentoId: item.findingId,
+      ordem: item.position,
+      resumo: item.summary,
+      trecho: item.excerpt,
+      dadosMascarados: item.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+      normas: item.regulations,
+      semNorma: item.withoutRegulation,
+      cabe: item.fits,
+    })),
+    chamadas: r.calls,
+    maxChamadas: r.maxCalls,
+    tamanhoDaChamada: r.maxTextLength,
+  };
+}
+
+/** Confere com a IA, com a ciência, e grava a última conferência de cada apontamento enviado. */
+export async function conferirComIa(
+  processoId: string,
+  manifestacaoId: string,
+  envio: EnvioDaConferencia,
+): Promise<ConferenciaDosApontamentos> {
+  return paraConferencia(
+    await requisicaoProtegida<ConferenciaApi>(daConferencia(processoId, manifestacaoId), {
+      method: "POST",
+      body: JSON.stringify({ excludedFindings: envio.tirados, acknowledged: envio.ciencia }),
+    }),
+  );
 }
