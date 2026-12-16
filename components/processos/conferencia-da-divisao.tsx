@@ -5,9 +5,11 @@ import { useId, useMemo, useState } from "react"
 import { Button, Dropdown, InfoBanner, Tag, ValidationMsg, type DropdownOption } from "@/components/ui"
 import { ApiError } from "@/lib/api/auth-client"
 import { useConfirmarDivisao } from "@/lib/api/hooks"
+import { SugestaoDaIaNaDivisao } from "@/components/processos/sugestao-da-ia-na-divisao"
 import {
   ancoraPadrao,
   blocosDaProposta,
+  comSugestoes,
   destinoInicial,
   problemaNaDivisao,
   secoesSubstituidas,
@@ -15,13 +17,35 @@ import {
   type BlocoDaDivisao,
 } from "@/lib/dominio"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
-import type { DestinoDoBloco, MotivoSemLugar, PropostaDeDivisao, SecaoDeDestino } from "@/lib/types"
+import type {
+  DestinoDoBloco,
+  MotivoSemLugar,
+  PropostaDeDivisao,
+  SecaoDeDestino,
+  SugestoesDaIaNaDivisao,
+} from "@/lib/types"
 
 /**
  * A conferência da divisão do documento feito fora (ADR-108 do back-end):
  * cada bloco do original ao lado do destino. Confirmar escreve o texto no
- * rascunho e registra para onde foi cada trecho.
+ * rascunho e registra para onde foi cada trecho. A IA pode sugerir o destino
+ * do que ficou sem lugar (ADR-110 do back-end); a sugestão só preenche a tela.
  */
+
+/** O estado da conferência que a sugestão da IA troca, e que desfazer devolve. */
+interface Escolhas {
+  destinos: ReadonlyMap<string, DestinoDoBloco>
+  cortes: readonly number[]
+}
+
+/** O que a IA deixou: o motivo de cada sugestão e o que não foi. */
+interface DaIa {
+  antes: Escolhas
+  motivos: ReadonlyMap<string, string>
+  sugeridos: number
+  foraDoEnvio: number
+  cortados: number
+}
 
 const MOTIVOS: Record<MotivoSemLugar, string> = {
   preambulo: "Texto antes do primeiro título",
@@ -81,40 +105,86 @@ export function ConferenciaDaDivisao({
 }) {
   const id = useId()
   const confirmar = useConfirmarDivisao(processoId, proposta.tipo, proposta.revisao)
-  const blocos = useMemo(() => blocosDaProposta(proposta), [proposta])
-  const [destinos, setDestinos] = useState<ReadonlyMap<number, DestinoDoBloco>>(() => {
-    const iniciais = new Map<number, DestinoDoBloco>()
-    for (const bloco of blocos) {
+  const [escolhas, setEscolhas] = useState<Escolhas>(() => {
+    const iniciais = new Map<string, DestinoDoBloco>()
+    for (const bloco of blocosDaProposta(proposta)) {
       const destino = destinoInicial(bloco, proposta.secoes)
-      if (destino) iniciais.set(bloco.numero, destino)
+      if (destino) iniciais.set(bloco.chave, destino)
     }
-    return iniciais
+    return { destinos: iniciais, cortes: [] }
   })
+  const { destinos, cortes } = escolhas
+  const blocos = useMemo(() => blocosDaProposta(proposta, cortes), [proposta, cortes])
+  const [daIa, setDaIa] = useState<DaIa | null>(null)
   const [substituir, setSubstituir] = useState(false)
+  const partes = blocos.filter((bloco) => bloco.numero === 0).length
 
   const ancoras = proposta.secoes.filter((secao) => secao.ancora)
   const problema = problemaNaDivisao(blocos, destinos, proposta.secoes)
   const substituidas = secoesSubstituidas(blocos, destinos, proposta.secoes)
-  const semDestino = blocos.filter((bloco) => !destinos.has(bloco.numero)).length
+  const semDestino = blocos.filter((bloco) => !destinos.has(bloco.chave)).length
   const carimbos = blocos.reduce((total, bloco) => total + bloco.carimbos, 0)
+
+  /** A escolha do servidor tira o selo da IA daquele bloco: o destino passa a ser dele. */
+  const semMotivo = (chave: string) =>
+    setDaIa((atual) => {
+      if (!atual?.motivos.has(chave)) return atual
+      const motivos = new Map(atual.motivos)
+      motivos.delete(chave)
+      return { ...atual, motivos }
+    })
 
   const escolher = (bloco: BlocoDaDivisao, valor: string) => {
     if (confirmar.isError) confirmar.reset()
-    setDestinos((atuais) => {
-      const novos = new Map(atuais)
-      if (valor === FORA) novos.set(bloco.numero, { tipo: "fora" })
-      else if (valor.startsWith(SECAO)) novos.set(bloco.numero, { tipo: "secao", secao: valor.slice(SECAO.length) })
+    semMotivo(bloco.chave)
+    setEscolhas((atuais) => {
+      const novos = new Map(atuais.destinos)
+      if (valor === FORA) novos.set(bloco.chave, { tipo: "fora" })
+      else if (valor.startsWith(SECAO)) novos.set(bloco.chave, { tipo: "secao", secao: valor.slice(SECAO.length) })
       else {
-        const ancora = ancoraPadrao(blocos, atuais, bloco.numero, proposta.secoes)
-        if (ancora) novos.set(bloco.numero, { tipo: "nova", ancora })
+        const ancora = ancoraPadrao(blocos, atuais.destinos, bloco.chave, proposta.secoes)
+        if (ancora) novos.set(bloco.chave, { tipo: "nova", ancora })
       }
-      return novos
+      return { ...atuais, destinos: novos }
     })
   }
 
   const mudarAncora = (bloco: BlocoDaDivisao, valor: string) => {
     if (confirmar.isError) confirmar.reset()
-    setDestinos((atuais) => new Map(atuais).set(bloco.numero, { tipo: "nova", ancora: valor }))
+    setEscolhas((atuais) => ({
+      ...atuais,
+      destinos: new Map(atuais.destinos).set(bloco.chave, { tipo: "nova", ancora: valor }),
+    }))
+  }
+
+  /** Desfaz o corte: a parte volta para a de cima, com o destino dela. */
+  const juntarComACima = (bloco: BlocoDaDivisao) => {
+    if (confirmar.isError) confirmar.reset()
+    semMotivo(bloco.chave)
+    setEscolhas((atuais) => {
+      const novos = new Map(atuais.destinos)
+      novos.delete(bloco.chave)
+      return { destinos: novos, cortes: atuais.cortes.filter((corte) => corte !== bloco.inicio) }
+    })
+  }
+
+  const aplicarSugestoes = (resultado: SugestoesDaIaNaDivisao) => {
+    if (confirmar.isError) confirmar.reset()
+    const aplicado = comSugestoes(destinos, cortes, resultado.sugestoes)
+    setDaIa({
+      antes: daIa?.antes ?? escolhas,
+      motivos: aplicado.motivos,
+      sugeridos: resultado.sugestoes.length,
+      foraDoEnvio: resultado.foraDoEnvio.length,
+      cortados: resultado.cortados.length,
+    })
+    setEscolhas({ destinos: aplicado.destinos, cortes: aplicado.cortes })
+  }
+
+  const desfazerSugestoes = (antes: Escolhas) => {
+    if (confirmar.isError) confirmar.reset()
+    setEscolhas(antes)
+    setDaIa(null)
   }
 
   const enviar = () => {
@@ -123,8 +193,8 @@ export function ConferenciaDaDivisao({
         ...(codigoDoModelo ? { codigoDoModelo } : {}),
         substituir: substituidas.length > 0 && substituir,
         destinos: blocos.flatMap((bloco) => {
-          const destino = destinos.get(bloco.numero)
-          return destino ? [{ bloco: bloco.numero, destino }] : []
+          const destino = destinos.get(bloco.chave)
+          return destino ? [{ bloco: bloco.numero, ...(bloco.inicio === undefined ? {} : { inicio: bloco.inicio }), destino }] : []
         }),
       },
       {
@@ -158,15 +228,43 @@ export function ConferenciaDaDivisao({
         )}
       </div>
 
+      <SugestaoDaIaNaDivisao
+        processoId={processoId}
+        proposta={proposta}
+        {...(codigoDoModelo ? { codigoDoModelo } : {})}
+        onSugestoes={aplicarSugestoes}
+      />
+
+      {daIa && (
+        <InfoBanner tone={daIa.sugeridos === 0 ? "warning" : "info"}>
+          <span className="block">
+            {daIa.sugeridos === 0
+              ? "A IA não achou destino seguro para o texto sem lugar. Escolha à mão."
+              : `A IA sugeriu ${daIa.sugeridos === 1 ? "1 destino" : `${daIa.sugeridos} destinos`}. Confira cada um antes de confirmar.`}
+            {daIa.foraDoEnvio > 0 &&
+              ` ${daIa.foraDoEnvio === 1 ? "1 trecho não coube no envio" : `${daIa.foraDoEnvio} trechos não couberam no envio`} e segue sem sugestão.`}
+            {daIa.cortados > 0 &&
+              ` ${daIa.cortados === 1 ? "1 trecho foi" : `${daIa.cortados} trechos foram`} só em parte, por ser maior que uma chamada.`}
+          </span>
+          <span className="mt-2 block">
+            <Button size="sm" variant="secondary" onClick={() => desfazerSugestoes(daIa.antes)}>
+              Desfazer Sugestões da IA
+            </Button>
+          </span>
+        </InfoBanner>
+      )}
+
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {blocos.map((bloco) => {
-          const destino = destinos.get(bloco.numero)
-          const rotulo = bloco.titulo ?? "Texto antes do primeiro título"
+        {blocos.map((bloco, indice) => {
+          const destino = destinos.get(bloco.chave)
+          const parte = bloco.numero === 0 && partes > 1 ? indice + 1 : null
+          const rotulo = `${bloco.titulo ?? "Texto antes do primeiro título"}${parte ? ` (parte ${parte})` : ""}`
           const motivo = proposta.trechos.find((t) => t.bloco === bloco.numero && t.motivo)?.motivo
           const efeito = efeitoNoTitulo(bloco, destino, proposta.secoes)
+          const motivoDaIa = daIa?.motivos.get(bloco.chave)
           return (
             <li
-              key={bloco.numero}
+              key={bloco.chave}
               aria-label={rotulo}
               className={`grid grid-cols-1 gap-3 rounded-card border p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${
                 destino ? "border-border bg-surface" : "border-tint-warning-border bg-surface"
@@ -180,6 +278,7 @@ export function ConferenciaDaDivisao({
                   ) : (
                     motivo && <Tag tone="neutral">{MOTIVOS[motivo]}</Tag>
                   )}
+                  {motivoDaIa !== undefined && <Tag tone="info">Sugerido pela IA</Tag>}
                 </div>
                 <div
                   tabIndex={0}
@@ -214,6 +313,14 @@ export function ConferenciaDaDivisao({
                   <p className="m-0 text-sm text-text-3">Fica no registro da versão 0, fora do rascunho.</p>
                 )}
                 {efeito && <p className="m-0 text-sm text-text-3">{efeito}</p>}
+                {motivoDaIa !== undefined && <p className="m-0 text-sm text-text-2">IA: {motivoDaIa}</p>}
+                {bloco.inicio !== undefined && (
+                  <div>
+                    <Button size="sm" variant="ghost" onClick={() => juntarComACima(bloco)}>
+                      Juntar com a Parte de Cima
+                    </Button>
+                  </div>
+                )}
               </div>
             </li>
           )

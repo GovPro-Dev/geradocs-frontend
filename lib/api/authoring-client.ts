@@ -13,7 +13,9 @@ import type {
   DestinoDoBloco,
   ModeloDeEstrutura,
   MotivoSemLugar,
+  PreviaDaIaNaDivisao,
   PropostaDeDivisao,
+  SugestoesDaIaNaDivisao,
   SecaoDocumento,
   StatusDocumento,
   TipoDocumento,
@@ -493,14 +495,15 @@ export async function proporDivisao(
   };
 }
 
-function escolha(bloco: number, destino: DestinoDoBloco): EscolhaApi {
+function escolha(bloco: number, destino: DestinoDoBloco, inicio?: number): EscolhaApi {
+  const parte = inicio === undefined ? {} : { start: inicio };
   switch (destino.tipo) {
     case "secao":
-      return { block: bloco, destination: "SECTION", sectionCode: destino.secao };
+      return { block: bloco, ...parte, destination: "SECTION", sectionCode: destino.secao };
     case "nova":
-      return { block: bloco, destination: "NEW_SECTION", anchorSectionCode: destino.ancora };
+      return { block: bloco, ...parte, destination: "NEW_SECTION", anchorSectionCode: destino.ancora };
     case "fora":
-      return { block: bloco, destination: "OUT" };
+      return { block: bloco, ...parte, destination: "OUT" };
   }
 }
 
@@ -520,11 +523,82 @@ export async function confirmarDivisao(
       body: JSON.stringify({
         ...(confirmacao.codigoDoModelo ? { modelCode: confirmacao.codigoDoModelo } : {}),
         replaceExisting: confirmacao.substituir,
-        choices: confirmacao.destinos.map(({ bloco, destino }) => escolha(bloco, destino)),
+        choices: confirmacao.destinos.map(({ bloco, inicio, destino }) => escolha(bloco, destino, inicio)),
       }),
     }),
     tipo,
   );
+}
+
+type PreviaDaIaApi = components["schemas"]["SegmentationAiPreviewResponse"];
+type SugestoesDaIaApi = components["schemas"]["SegmentationAiSuggestionsResponse"];
+
+const dadosMascarados = { CPF: "cpf", EMAIL: "email", PHONE: "telefone", OAB: "oab" } as const;
+
+/**
+ * O que iria à IA na sugestão da divisão (ADR-110 do back-end): o texto que a
+ * divisão sem IA deixou sem lugar, o tamanho e o que a máscara tira. Não chama a IA.
+ */
+export async function previaDaIaNaDivisao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  codigoDoModelo?: string,
+): Promise<PreviaDaIaNaDivisao> {
+  const r = await requisicaoProtegida<PreviaDaIaApi>(
+    `${rotaDaDivisao(processoId, tipo, revisao)}/ai/preview${consultaDoModelo(codigoDoModelo)}`,
+    { method: "POST" },
+  );
+  return {
+    revisao: r.revision,
+    chamadas: r.calls,
+    maxChamadas: r.maxCalls,
+    tamanhoDaChamada: r.maxCallLength,
+    blocos: r.blocks.map((b) => ({
+      bloco: b.block,
+      ...(b.heading ? { titulo: b.heading } : {}),
+      inicio: b.start,
+      fim: b.end,
+      tamanho: b.length,
+      dados: b.detections.map((d) => ({ tipo: dadosMascarados[d.kind], valor: d.value })),
+    })),
+    foraDoEnvio: r.leftOut,
+  };
+}
+
+/**
+ * Envia à IA o texto sem lugar, com a ciência do servidor, e devolve as
+ * sugestões já conferidas (ADR-110 do back-end). Não grava a divisão.
+ *
+ * @param tirados os blocos que o servidor tirou do envio
+ */
+export async function sugerirDivisaoComIa(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  envio: { codigoDoModelo?: string; tirados: number[]; ciencia: boolean },
+): Promise<SugestoesDaIaNaDivisao> {
+  const r = await requisicaoProtegida<SugestoesDaIaApi>(`${rotaDaDivisao(processoId, tipo, revisao)}/ai/suggestions`, {
+    method: "POST",
+    body: JSON.stringify({
+      ...(envio.codigoDoModelo ? { modelCode: envio.codigoDoModelo } : {}),
+      excludedBlocks: envio.tirados,
+      acknowledged: envio.ciencia,
+    }),
+  });
+  return {
+    revisao: r.revision,
+    sugestoes: r.suggestions.map((s) => ({
+      bloco: s.block,
+      ...(s.start === undefined ? {} : { inicio: s.start }),
+      // A seção vem só em SECTION; sem ela, a sugestão é deixar fora.
+      destino: s.sectionCode ? { tipo: "secao", secao: s.sectionCode } : { tipo: "fora" },
+      motivo: s.reason,
+    })),
+    enviados: r.sent,
+    foraDoEnvio: r.leftOut,
+    cortados: r.truncated,
+  };
 }
 
 /**

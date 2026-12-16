@@ -536,7 +536,53 @@ export interface ConfirmacaoDaDivisao {
   /** Só no documento em branco com mais de uma minuta. */
   codigoDoModelo?: string
   substituir: boolean
-  destinos: Array<{ bloco: number; destino: DestinoDoBloco }>
+  /** `inicio` só nas partes do texto antes do primeiro título cortado em partes (ADR-110 do back-end). */
+  destinos: Array<{ bloco: number; inicio?: number; destino: DestinoDoBloco }>
+}
+
+/** Um dado pessoal que a máscara tira antes do envio à IA (ADR-095 e ADR-110 do back-end). */
+export interface DadoMascarado {
+  tipo: "cpf" | "email" | "telefone" | "oab"
+  valor: string
+}
+
+/** O que iria à IA na sugestão da divisão: só o texto sem lugar, já mascarado. */
+export interface PreviaDaIaNaDivisao {
+  revisao: number
+  chamadas: number
+  maxChamadas: number
+  tamanhoDaChamada: number
+  blocos: Array<{
+    bloco: number
+    /** Ausente no texto antes do primeiro título. */
+    titulo?: string
+    inicio: number
+    fim: number
+    /** Quantos caracteres iriam, já mascarados. */
+    tamanho: number
+    dados: DadoMascarado[]
+  }>
+  /** Os blocos que não caberiam nas chamadas. */
+  foraDoEnvio: number[]
+}
+
+/** A sugestão da IA para um bloco, ou para uma parte do texto antes do primeiro título. */
+export interface SugestaoDaIa {
+  bloco: number
+  /** Onde a parte começa, só no bloco 0; ausente é o começo do bloco. */
+  inicio?: number
+  destino: { tipo: "secao"; secao: string } | { tipo: "fora" }
+  motivo: string
+}
+
+/** O que a IA sugeriu, já conferido no servidor. Nada é gravado até a confirmação. */
+export interface SugestoesDaIaNaDivisao {
+  revisao: number
+  sugestoes: SugestaoDaIa[]
+  enviados: number[]
+  foraDoEnvio: number[]
+  /** Os blocos maiores que uma chamada, que foram só em parte. */
+  cortados: number[]
 }
 
 /** O documento feito fora, como a tela o envia. */
