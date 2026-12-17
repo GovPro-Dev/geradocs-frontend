@@ -73,6 +73,8 @@ import {
 } from "@/lib/api/modelos-client"
 import { despachosParaJuntada, geracoesDoDocumento, listarJuntadas } from "@/lib/api/generation-client"
 import {
+  abrirProcessoNovo,
+  propostaDoProcessoNovo,
   anexarArquivoAoDfd,
   listarVersoesDoArquivoDfd,
   anexarDocumentoDaColeta,
@@ -154,6 +156,7 @@ import {
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
+  AberturaDoProcessoNovo,
   AnexoExternoInput,
   Apontamento,
   ApontamentoInput,
@@ -233,6 +236,7 @@ export const chaves = {
   propostaDaSugestaoDeArquivamento: (processoId: string) =>
     ["proposta-da-sugestao-de-arquivamento", processoId] as const,
   decisoesDaAutoridade: (processoId: string) => ["decisoes-da-autoridade", processoId] as const,
+  propostaDoProcessoNovo: (processoId: string) => ["proposta-do-processo-novo", processoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -2293,6 +2297,42 @@ export function useDesfazerDecisaoDaAutoridade(processoId: string) {
     mutationFn: (input: { decisaoId: string; motivo: string }) =>
       desfazerDecisaoDaAutoridade(processoId, input.decisaoId, input.motivo),
     onSettled: () => invalidarDecisoes(queryClient, processoId),
+  })
+}
+
+/* ── O processo novo a partir do antigo (ADR-126 do back-end) ─────────────── */
+
+/**
+ * Os dados de partida e os pontos candidatos. Lida de novo a cada visita: os
+ * apontamentos do antigo e o despacho podem ter mudado.
+ */
+export function usePropostaDoProcessoNovo(processoId: string) {
+  return useQuery({
+    queryKey: chaves.propostaDoProcessoNovo(processoId),
+    queryFn: () => propostaDoProcessoNovo(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/**
+ * Abre o processo novo. O antigo ganha o vínculo e a trilha, e o registro da
+ * decisão dele deixa de poder ser desfeito; a lista ganha o novo. Também no
+ * erro: a recusa pede a proposta nova.
+ */
+export function useAbrirProcessoNovo(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AberturaDoProcessoNovo) => abrirProcessoNovo(processoId, input),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.propostaDoProcessoNovo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.decisoesDaAutoridade(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
+    },
   })
 }
 

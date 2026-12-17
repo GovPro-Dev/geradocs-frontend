@@ -231,6 +231,10 @@ export interface Processo {
    * arquivado, revogado e anulado encerram o processo; o saneamento não.
    */
   decisaoDaAutoridade?: { desfecho: DesfechoDaDecisao; registradaEm: string }
+  /** O processo antigo de que este nasceu (ADR-126 do back-end): a capa mostra "Originado de". */
+  originadoDe?: VinculoDoProcessoNovo
+  /** O processo novo aberto a partir deste (ADR-126 do back-end): um por processo antigo. */
+  processoNovo?: VinculoDoProcessoNovo
   etpStatus: StatusDocumento
   trStatus: StatusDocumento
   /** Documentos solicitados para o processo (definidos no wizard, editáveis no hub). */
@@ -982,8 +986,14 @@ export interface Manifestacao {
   /**
    * As Pendências internas (ADR-115 do back-end): a plataforma escreve o texto com as frases levadas dos avisos.
    * Não troca arquivo, não é corrigida nem excluída, não é lida nem conferida pela IA e não recebe item à mão.
+   * As Orientações herdadas também são internas.
    */
   interna: boolean
+  /**
+   * As Orientações herdadas (ADR-126 do back-end): os pontos de atenção que o processo novo trouxe do antigo,
+   * escritos pela plataforma na abertura, com as regras do grupo interno.
+   */
+  herdada: boolean
 }
 
 /** Um item do que a manifestação pede, com o trecho literal conferido pelo servidor. */
@@ -1138,6 +1148,71 @@ export interface DecisaoDaAutoridade {
   desfeita?: { por: string; em: string; motivo: string }
 }
 
+/** Um lado do vínculo entre o processo antigo e o processo novo aberto a partir dele (ADR-126 do back-end). */
+export interface VinculoDoProcessoNovo {
+  processoId: string
+  numero: string
+  numeroNoOrgao?: string
+}
+
+/** Um candidato a ponto de atenção herdado: um apontamento aberto do antigo ou uma orientação do item 6 do despacho. */
+export interface PontoCandidato {
+  /** A chave que a abertura devolve ao servidor. */
+  chave: string
+  origem: string
+  resumo: string
+  texto: string
+}
+
+/** Os dados do processo antigo para o processo novo: o valor estimado vem zerado e o número no órgão em branco. */
+export interface DadosDePartida {
+  objeto: string
+  objetoDemanda?: string
+  modalidade: Modalidade
+  fundamentoDaDispensa?: FundamentoDaDispensa
+  formaDaDispensa?: FormaDaDispensa
+  naturezaDoObjeto?: NaturezaDoObjeto
+  secretariaId?: string
+  secretariaNome: string
+  fundamentoLegal?: string
+  urgente: boolean
+  documentos: TipoDocumento[]
+}
+
+/** A proposta do processo novo a partir do antigo (ADR-126 do back-end). */
+export interface PropostaDoProcessoNovo {
+  /** O processo antigo. */
+  processoId: string
+  numero: string
+  numeroNoOrgao?: string
+  dados: DadosDePartida
+  candidatos: PontoCandidato[]
+}
+
+/** O que a abertura do processo novo leva ao servidor: os dados revisados e as chaves dos pontos escolhidos. */
+export interface AberturaDoProcessoNovo {
+  objeto: string
+  objetoDemanda?: string
+  modalidade: Modalidade
+  fundamentoDaDispensa?: FundamentoDaDispensa
+  formaDaDispensa?: FormaDaDispensa
+  naturezaDoObjeto?: NaturezaDoObjeto
+  secretaria: string
+  valorEstimado: number
+  fundamentoLegal?: string
+  numeroNoOrgao?: string
+  urgente: boolean
+  documentos: TipoDocumento[]
+  pontos: string[]
+}
+
+/** O processo novo aberto, com quantos pontos de atenção herdou. */
+export interface ProcessoNovoAberto {
+  processoId: string
+  numero: string
+  pontosHerdados: number
+}
+
 /** Uma versão confirmada do despacho de sugestão de arquivamento, com os arquivos impressos na confirmação. */
 export interface SugestaoDeArquivamento {
   id: string
@@ -1218,6 +1293,11 @@ export interface ApontamentosDoDocumento {
   itens: ApontamentoDoDocumento[]
   /** Os itens atendidos por retificação que esperam a versão, prontos para o detalhe. */
   detalheDaRetificacao?: string
+  /**
+   * Os pontos de atenção herdados ainda abertos no processo (ADR-126 do back-end): valem para todo documento e não
+   * entram nos itens, porque não têm documento.
+   */
+  herdadosAbertos: number
 }
 
 /* ── Leitura da manifestação pela IA (ADR-112 do back-end) ─────────────────── */

@@ -86,11 +86,22 @@ export function problemaNoMotivoDeDesfazer(motivo: string): string | null {
 
 /**
  * O aviso do processo encerrado: pela decisão da autoridade que encerra, não
- * reabre, e o caminho é desfazer o registro; fora dela, reabrir.
+ * reabre, e o caminho é desfazer o registro; fora dela, reabrir. Com o
+ * processo novo aberto a partir dele (ADR-126 do back-end), o registro não se
+ * desfaz mais, e o aviso aponta o processo novo.
+ *
+ * @param processoNovo o número do processo novo aberto a partir deste
  */
-export function avisoDoEncerrado(decisao: { desfecho: DesfechoDaDecisao } | undefined, oQue: string): string {
+export function avisoDoEncerrado(
+  decisao: { desfecho: DesfechoDaDecisao } | undefined,
+  oQue: string,
+  processoNovo?: string,
+): string {
   if (decisao && encerraOProcesso(decisao.desfecho)) {
-    return `O processo foi ${ROTULO_DO_DESFECHO[decisao.desfecho].toLowerCase()} por decisão da autoridade e não é reaberto. Se o registro foi engano, desfaça-o em Decisão da Autoridade.`
+    const encerrado = `O processo foi ${ROTULO_DO_DESFECHO[decisao.desfecho].toLowerCase()} por decisão da autoridade e não é reaberto.`
+    return processoNovo
+      ? `${encerrado} O processo novo ${processoNovo} segue a partir dele.`
+      : `${encerrado} Se o registro foi engano, desfaça-o em Decisão da Autoridade.`
   }
   return `O processo está encerrado. Reabra-o para ${oQue}.`
 }

@@ -169,3 +169,10 @@ export function problemaNoMotivoDaExclusao(motivo: string): string | null {
 export function apontamentosAbertosPorExtenso(quantos: number): string {
   return quantos === 1 ? "1 apontamento aberto" : `${quantos} apontamentos abertos`
 }
+
+/** Os pontos de atenção herdados do processo antigo que seguem abertos, por extenso (ADR-126 do back-end). */
+export function pontosHerdadosAbertosPorExtenso(quantos: number): string {
+  return quantos === 1
+    ? "1 ponto de atenção herdado segue aberto"
+    : `${quantos} pontos de atenção herdados seguem abertos`
+}

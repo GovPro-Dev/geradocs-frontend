@@ -55,7 +55,13 @@ import {
   ordenar,
   pendencias,
 } from "@/lib/documentos"
-import { rotaDoDocumentoGerado, rotaDoRetificadoFora, rotaDosDocumentosDoProcesso } from "@/lib/documentos/rotas"
+import {
+  rotaDoDocumentoGerado,
+  rotaDoProcesso,
+  rotaDoProcessoNovo,
+  rotaDoRetificadoFora,
+  rotaDosDocumentosDoProcesso,
+} from "@/lib/documentos/rotas"
 import {
   documentosPendentes,
   apontamentosAbertosPorExtenso,
@@ -63,9 +69,10 @@ import {
   encerraOProcesso,
   houveTroca,
   impactoTrocaModalidade,
+  podeAbrirProcessoNovo,
   problemaNaAberturaNoOrgao,
   problemaNoNumeroDoIncorporado,
-  problemaNoNumeroNoOrgao,
+  problemaNoNumeroDoProcessoNovo,
   ROTULO_DO_DESFECHO,
   rotuloDaModalidade,
   rotuloDaVersao,
@@ -216,12 +223,13 @@ export default function HubProcesso() {
   const valorValido = !editando || parseValorBR(valor) > 0
   // No incorporado o número é obrigatório e a data de abertura no órgão se
   // corrige aqui; no nativo o número é opcional e a data não existe (ADR-103).
+  // O processo novo nunca leva o número do antigo (ADR-126 do back-end).
   const incorporacao = proc.incorporacao
   const problemaNoNumero = !editando
     ? null
     : incorporacao
       ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
-      : problemaNoNumeroNoOrgao(numeroNoOrgao)
+      : problemaNoNumeroDoProcessoNovo(numeroNoOrgao, proc.originadoDe?.numeroNoOrgao)
   const problemaNaAbertura = editando && incorporacao ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null
   const problemaNaIdentificacao = problemaNoNumero ?? problemaNaAbertura
 
@@ -609,6 +617,34 @@ export default function HubProcesso() {
               <p className="m-0 mt-1 text-sm text-text-3">
                 Aberto no órgão em {formatData(incorporacao.abertoNoOrgaoEm)}. Incorporado à plataforma em{" "}
                 {formatDataHora(incorporacao.incorporadoEm)}.
+              </p>
+            )}
+            {/*
+              O vínculo nos dois sentidos (ADR-126 do back-end): o antigo fica
+              como referência, só para leitura, com os documentos e os downloads.
+            */}
+            {proc.originadoDe && (
+              <p className="m-0 mt-1 text-sm text-text-3">
+                Originado de{" "}
+                <Link href={rotaDoProcesso(proc.originadoDe.processoId)} className="font-mono font-semibold text-royal">
+                  {proc.originadoDe.numero}
+                </Link>
+                {proc.originadoDe.numeroNoOrgao && (
+                  <>
+                    {" "}
+                    (nº <span className="font-mono">{proc.originadoDe.numeroNoOrgao}</span> no órgão)
+                  </>
+                )}
+                , que fica como referência.
+              </p>
+            )}
+            {proc.processoNovo && (
+              <p className="m-0 mt-1 text-sm text-text-3">
+                Processo novo aberto a partir deste:{" "}
+                <Link href={rotaDoProcesso(proc.processoNovo.processoId)} className="font-mono font-semibold text-royal">
+                  {proc.processoNovo.numero}
+                </Link>
+                .
               </p>
             )}
           </div>
@@ -1065,6 +1101,27 @@ export default function HubProcesso() {
             ? `Processo ${ROTULO_DO_DESFECHO[proc.decisaoDaAutoridade.desfecho].toLowerCase()} por decisão da autoridade.`
             : "Processo encerrado."}
         </InfoBanner>
+      )}
+
+      {/* O recomeço (ADR-126 do back-end): um processo novo por antigo, só depois da decisão que encerra. */}
+      {podeAbrirProcessoNovo(proc) && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-md font-bold text-text-1">Abrir Processo Novo</div>
+            <p className="m-0 mt-1 text-sm text-text-3">
+              Com o objeto, a secretaria e a modalidade deste para revisar, sem DFD e sem o valor estimado, e com os
+              pontos de atenção que você escolher. Este processo fica como referência, e o registro da decisão não
+              pode mais ser desfeito.
+            </p>
+          </div>
+          <Link
+            href={rotaDoProcessoNovo(proc.id)}
+            className="flex h-9 shrink-0 items-center gap-1.75 rounded-md bg-royal px-3 text-base font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
+          >
+            Abrir Processo Novo
+            <IconArrowRight size={14} strokeWidth={2.5} />
+          </Link>
+        </div>
       )}
 
       {/* Trilha — o que o servidor registrou, e não o que esta aba viu (ADR-024) */}

@@ -118,6 +118,7 @@ function paraManifestacao(item: ManifestacaoApi): Manifestacao {
       ? { origem: { manifestacaoId: item.sourceManifestationId, revisao: item.sourceRevision } }
       : {}),
     interna: item.internal,
+    herdada: item.inherited,
   };
 }
 
@@ -766,5 +767,7 @@ export async function listarApontamentosDoDocumento(
       trocas: item.readingCorrections.map((par) => ({ ondeSeLe: par.where, leiaSe: par.read })),
     })),
     ...(resposta.rectificationDetail ? { detalheDaRetificacao: resposta.rectificationDetail } : {}),
+    // Servidor anterior à ADR-126 não manda a contagem: sem ela, nenhum ponto herdado.
+    herdadosAbertos: resposta.inheritedOpen ?? 0,
   };
 }

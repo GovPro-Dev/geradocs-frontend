@@ -93,7 +93,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
 
       {encerrado && (
         <InfoBanner tone="info" className="mb-4">
-          {avisoDoEncerrado(proc.decisaoDaAutoridade, "mudar as manifestações e os apontamentos")}
+          {avisoDoEncerrado(
+            proc.decisaoDaAutoridade,
+            "mudar as manifestações e os apontamentos",
+            proc.processoNovo?.numero,
+          )}
         </InfoBanner>
       )}
 
