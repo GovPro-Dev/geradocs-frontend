@@ -339,6 +339,115 @@ test.describe("avaliar o caminho", () => {
   })
 })
 
+test.describe("o despacho de sugestão de arquivamento", () => {
+  const MOTIVOS = "[Diga por que a retificação não basta.]"
+  const ORIENTACOES = "[Liste as orientações para o processo novo.]"
+  const PROPOSTA = `DESPACHO\n2. Dos vícios apontados\n2.1. Parecer jurídico nº 9/2026, item 1.\n3. Por que a retificação não basta\n${MOTIVOS}\n6. Orientações\n${ORIENTACOES}`
+
+  function sugestao(versao: number, texto: string) {
+    return {
+      id: `s-${versao}`,
+      version: versao,
+      body: texto,
+      openFindings: 2,
+      createdBy: "Maria Costa Andrade",
+      createdAt: "2026-12-17T13:45:00Z",
+      files: [
+        { format: "DOCX", fileName: `PROC-2026-000007-SUGESTAO-ARQUIVAMENTO-v${versao}.docx`, byteSize: 4096, sha256: SHA, verificationCode: "ABCD-1234" },
+        { format: "PDF", fileName: `PROC-2026-000007-SUGESTAO-ARQUIVAMENTO-v${versao}.pdf`, byteSize: 2048, sha256: SHA, verificationCode: "ABCD-1234" },
+      ],
+    }
+  }
+
+  test("com Recomeçar, trava nos colchetes, confirma, baixa e o processo passa a mostrar a situação", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [])
+    let sugeridoEm: string | null = null
+    const comSituacao = () => ({ ...processo, archiveSuggestedAt: sugeridoEm })
+    await page.route(/\/api\/v1\/procurement-processes(\?.*)?$/, (r) =>
+      r.fulfill({ json: { content: [comSituacao()], totalElements: 1, number: 0, totalPages: 1 } }),
+    )
+    await page.route(/\/api\/v1\/procurement-processes\/[^/?]+$/, (r) => r.fulfill({ json: comSituacao() }))
+    await page.route(`${API}/procurement-processes/*/path-assessment`, (r) =>
+      r.fulfill({
+        json: {
+          options: [
+            { path: "RECTIFY", label: "Retificar", requires: [] },
+            { path: "RESPOND", label: "Responder", requires: [] },
+            { path: "RESTART", label: "Recomeçar", requires: ["Despacho de sugestão de arquivamento à autoridade."] },
+          ],
+          openFindings: 2,
+          choice: {
+            path: "RESTART",
+            label: "Recomeçar",
+            assessmentId: null,
+            note: null,
+            followedSuggestion: null,
+            chosenBy: "Maria Costa Andrade",
+            chosenAt: "2026-12-17T11:00:00Z",
+          },
+        },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/archive-suggestion/proposal`, (r) =>
+      r.fulfill({ json: { text: PROPOSTA, openFindings: 2, version: 0 } }),
+    )
+    const enviados: unknown[] = []
+    const gravadas: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/archive-suggestions`, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: [...gravadas].reverse() })
+      const corpo = r.request().postDataJSON() as { text: string }
+      enviados.push(corpo)
+      gravadas.push(sugestao(1, corpo.text))
+      sugeridoEm = "2026-12-17T13:45:00Z"
+      return r.fulfill({ status: 201, json: sugestao(1, corpo.text) })
+    })
+    await page.route(`${API}/procurement-processes/*/archive-suggestions/1/file**`, (r) =>
+      r.fulfill({
+        body: "%PDF-1.7",
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": "attachment; filename*=UTF-8''PROC-2026-000007-SUGESTAO-ARQUIVAMENTO-v1.pdf",
+        },
+      }),
+    )
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await expect(page.getByRole("heading", { name: "Despacho de Sugestão de Arquivamento" })).toBeVisible()
+    await expect(page.getByText("Nenhuma versão confirmada.")).toBeVisible()
+    await page.getByRole("button", { name: "Redigir Despacho" }).click()
+    const texto = page.getByLabel("Texto do despacho")
+    await expect(texto).toHaveValue(PROPOSTA)
+    const confirmar = page.getByRole("button", { name: "Confirmar e Gerar" })
+    await expect(confirmar).toBeDisabled()
+    await expect(page.getByText(`Preencha o trecho ${MOTIVOS} antes de confirmar: o despacho vai à autoridade.`)).toBeVisible()
+
+    const pronto = PROPOSTA.replace(MOTIVOS, "A estimativa mexe na base das propostas.").replace(
+      ORIENTACOES,
+      "- Refazer a pesquisa de preços.",
+    )
+    await texto.fill(pronto)
+    await expect(confirmar).toBeEnabled()
+    await confirmar.click()
+    await expect(page.getByText("Despacho de sugestão versão 1 gerado.")).toBeVisible()
+    expect(enviados).toEqual([{ text: pronto, expectedVersion: 0 }])
+    const versoes = page.getByRole("list", { name: "Versões do despacho de sugestão" })
+    await expect(versoes.getByRole("listitem")).toHaveCount(1)
+    await expect(versoes.getByRole("listitem").first()).toContainText("2 vícios")
+    await expect(page.getByRole("button", { name: "Redigir Nova Versão" })).toBeVisible()
+
+    const baixado = page.waitForEvent("download")
+    await page.getByRole("button", { name: "Baixar o PDF da sugestão versão 1" }).click()
+    expect((await baixado).suggestedFilename()).toBe("PROC-2026-000007-SUGESTAO-ARQUIVAMENTO-v1.pdf")
+
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await expect(page.getByText("Arquivamento sugerido em 17/12/2026")).toBeVisible()
+    await page.goto(rota("/processos"))
+    await expect(page.getByText("Arquivamento sugerido", { exact: true })).toBeVisible()
+  })
+})
+
 test.describe("a leitura pela IA", () => {
   const PARECER_E_HOMOLOGACAO = `${TEXTO}\nDESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer, condicionado à juntada da matriz de riscos.`
 

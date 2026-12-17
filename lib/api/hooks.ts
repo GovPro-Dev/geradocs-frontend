@@ -140,6 +140,11 @@ import {
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
 import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
+import {
+  confirmarSugestaoDeArquivamento,
+  listarSugestoesDeArquivamento,
+  propostaDaSugestaoDeArquivamento,
+} from "@/lib/api/sugestao-de-arquivamento-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
@@ -217,6 +222,9 @@ export const chaves = {
   despachos: (processoId: string, manifestacaoId: string) => ["despachos", processoId, manifestacaoId] as const,
   propostaDoDespacho: (processoId: string, manifestacaoId: string) =>
     ["proposta-do-despacho", processoId, manifestacaoId] as const,
+  sugestoesDeArquivamento: (processoId: string) => ["sugestoes-de-arquivamento", processoId] as const,
+  propostaDaSugestaoDeArquivamento: (processoId: string) =>
+    ["proposta-da-sugestao-de-arquivamento", processoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -2181,6 +2189,49 @@ export function useRedigirDespachoComIa(processoId: string, manifestacaoId: stri
   return useMutation({
     mutationFn: () => acompanharIa(() => redigirDespachoComIa(processoId, manifestacaoId)),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/* ── Despacho de sugestão de arquivamento (ADR-123 do back-end) ────────────── */
+
+/**
+ * O texto proposto com os vícios de agora. Só é lido quando a pessoa abre a
+ * redação, e sempre de novo: os apontamentos e a escolha podem ter mudado.
+ */
+export function usePropostaDaSugestaoDeArquivamento(processoId: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: chaves.propostaDaSugestaoDeArquivamento(processoId),
+    queryFn: () => propostaDaSugestaoDeArquivamento(processoId),
+    enabled: processoId !== "" && habilitado,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/** As versões confirmadas, da mais nova para a mais antiga. */
+export function useSugestoesDeArquivamento(processoId: string) {
+  return useQuery({
+    queryKey: chaves.sugestoesDeArquivamento(processoId),
+    queryFn: () => listarSugestoesDeArquivamento(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * Grava a versão seguinte. Também no erro relê: a recusa por versão velha
+ * pede a leitura nova. O processo e a lista passam a mostrar "Arquivamento sugerido".
+ */
+export function useConfirmarSugestaoDeArquivamento(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
+      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.sugestoesDeArquivamento(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

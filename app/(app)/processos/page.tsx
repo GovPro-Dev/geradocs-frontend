@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estado
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
 import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos"
+import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { useProcessos } from "@/lib/api/hooks"
 import { formatBRL } from "@/lib/format"
 import { STATUS_PROCESSO_LABEL, type StatusProcesso } from "@/lib/types"
@@ -159,6 +160,7 @@ export default function Processos() {
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge status={p.status} size="sm" />
                         <ApontamentosAbertos processo={p} />
+                        <ArquivamentoSugerido processo={p} />
                       </div>
                     </td>
                   </tr>

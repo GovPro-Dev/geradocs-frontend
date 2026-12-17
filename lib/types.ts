@@ -221,6 +221,11 @@ export interface Processo {
    * seguimento (ADR-120 do back-end). Ausente quando o servidor não informa.
    */
   apontamentosAbertos?: { total: number; condicionantes: number }
+  /**
+   * Desde quando o arquivamento está sugerido à autoridade: a data da primeira
+   * versão do despacho de sugestão (ADR-123 do back-end). Não trava nada.
+   */
+  arquivamentoSugeridoEm?: string
   etpStatus: StatusDocumento
   trStatus: StatusDocumento
   /** Documentos solicitados para o processo (definidos no wizard, editáveis no hub). */
@@ -1075,6 +1080,26 @@ export interface DespachoDeResposta {
   quadro: string
   total: number
   abertos: number
+  criadoPor: string
+  criadoEm: string
+  arquivos: ArquivoDoDespacho[]
+}
+
+/** O despacho de sugestão de arquivamento proposto, sem IA (ADR-123 do back-end). */
+export interface PropostaDaSugestaoDeArquivamento {
+  texto: string
+  /** Os vícios: os apontamentos abertos das manifestações de terceiros. */
+  vicios: number
+  /** A última versão confirmada, que a confirmação leva de volta. */
+  versao: number
+}
+
+/** Uma versão confirmada do despacho de sugestão de arquivamento, com os arquivos impressos na confirmação. */
+export interface SugestaoDeArquivamento {
+  id: string
+  versao: number
+  texto: string
+  vicios: number
   criadoPor: string
   criadoEm: string
   arquivos: ArquivoDoDespacho[]

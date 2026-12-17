@@ -109,6 +109,21 @@ describe("listarProcessos", () => {
     expect(itens[2]).not.toHaveProperty("apontamentosAbertos")
   })
 
+  it("traz desde quando o arquivamento está sugerido; nulo ou ausente, nada (ADR-123)", async () => {
+    const sugerido = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000003", archiveSuggestedAt: "2026-12-17T13:45:00Z" }
+    const nulo = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000004", archiveSuggestedAt: null }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(pagina([sugerido, nulo, processoApi]))),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.arquivamentoSugeridoEm).toBe("2026-12-17T13:45:00Z")
+    expect(itens[1]).not.toHaveProperty("arquivamentoSugeridoEm")
+    expect(itens[2]).not.toHaveProperty("arquivamentoSugeridoEm")
+  })
+
   it("converte a paginação de base zero da API para base um da interface", async () => {
     let recebida: URL | undefined
     servidor.use(

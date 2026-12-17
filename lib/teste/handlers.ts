@@ -148,6 +148,8 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/path-board`, () => HttpResponse.json(quadroVazioApi)),
   // "Avaliar caminho" (ADR-122 do back-end): o do processo novo. Quem testa a avaliação declara a sua.
   http.get(`${API}/procurement-processes/:id/path-assessment`, () => HttpResponse.json(caminhosVaziosApi)),
+  // Nenhum despacho de sugestão de arquivamento (ADR-123 do back-end). Quem testa o despacho declara o seu.
+  http.get(`${API}/procurement-processes/:id/archive-suggestions`, () => HttpResponse.json([])),
   // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
     HttpResponse.json({ warnings: [], coherence: [] }),

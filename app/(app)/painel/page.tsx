@@ -16,6 +16,7 @@ import { ErrorState, SkeletonRows } from "@/components/shared/estados";
 import { Th } from "@/components/shared/tabela";
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios";
 import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos";
+import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido";
 import { useEstatisticas, useProcessos, useSessao } from "@/lib/api/hooks";
 import { dataPorExtenso, formatBRL, formatData, saudacao } from "@/lib/format";
 import PainelAdmin from "@/app/(app)/admin/PainelAdmin";
@@ -163,6 +164,7 @@ export default function Dashboard() {
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge status={p.status} size="sm" />
                         <ApontamentosAbertos processo={p} />
+                        <ArquivamentoSugerido processo={p} />
                       </div>
                     </td>
                     <td className="px-4 py-3.25 text-sm text-text-muted">{formatData(p.ultimaMovimentacaoEm)}</td>

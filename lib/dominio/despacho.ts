@@ -31,3 +31,21 @@ export function situacaoDosItens(abertos: number, total: number): string {
   if (abertos === 0) return total === 1 ? "O item está resolvido" : `Os ${total} itens estão resolvidos`
   return `${abertos} de ${total} ${total === 1 ? "item" : "itens"} em aberto`
 }
+
+/**
+ * Os trechos que o despacho de sugestão de arquivamento deixa para o servidor
+ * escrever (ADR-123 do back-end). Enquanto um deles estiver no texto, o
+ * despacho não vai à autoridade; outro colchete qualquer passa.
+ */
+export const MARCADORES_DA_SUGESTAO = [
+  "[Diga por que a retificação não basta.]",
+  "[Liste as orientações para o processo novo.]",
+] as const
+
+/** O que impede a confirmação do despacho de sugestão, ou null. As mesmas regras do servidor. */
+export function problemaNaSugestaoDeArquivamento(texto: string): string | null {
+  const problema = problemaNoTextoDoDespacho(texto)
+  if (problema) return problema
+  const marcador = MARCADORES_DA_SUGESTAO.find((m) => texto.includes(m))
+  return marcador ? `Preencha o trecho ${marcador} antes de confirmar: o despacho vai à autoridade.` : null
+}
