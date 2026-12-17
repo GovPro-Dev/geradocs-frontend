@@ -4,8 +4,14 @@ import { describe, expect, it, vi } from "vitest"
 import NovoProcesso from "@/app/(app)/processos/novo/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+
+const avisos = vi.hoisted(() => vi.fn())
+vi.mock("@/components/shared/providers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/shared/providers")>()),
+  useToast: () => avisos,
+}))
 
 /**
  * Abertura de processo de contratação.
@@ -341,5 +347,42 @@ describe("novo processo: o número no órgão", () => {
     expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
     await userEvent.type(screen.getByLabelText("Número do Processo no Órgão"), "{Backspace}")
     expect(screen.getByRole("button", { name: /Continuar/ })).toBeEnabled()
+  })
+})
+
+/**
+ * O duplo clique em Criar Processo (auditoria do plano de processos externos):
+ * os dois cliques chegam na mesma tarefa, antes de o botão ficar desligado, e o
+ * servidor gravava dois processos.
+ */
+describe("novo processo: o duplo clique", () => {
+  it("manda um pedido só; a recusa vira aviso, e o clique seguinte manda de novo", async () => {
+    let pedidos = 0
+    const RECUSA = "Outro pedido gravou o mesmo registro ao mesmo tempo. Recarregue a página e confira antes de tentar de novo."
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, () => {
+        pedidos++
+        return HttpResponse.json({ status: 409, code: "CONCURRENT_WRITE", detail: RECUSA }, { status: 409 })
+      }),
+    )
+    comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+    await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
+    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
+    await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Reforma da escola")
+    await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Reforma")
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
+    const criar = await screen.findByRole("button", { name: /Criar Processo/ })
+
+    fireEvent.click(criar)
+    fireEvent.click(criar)
+    // A recusa chega como aviso, com o texto do servidor, e o botão volta.
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith(RECUSA))
+    await waitFor(() => expect(criar).toBeEnabled())
+    expect(pedidos).toBe(1)
+
+    fireEvent.click(criar)
+    await waitFor(() => expect(pedidos).toBe(2))
   })
 })

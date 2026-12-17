@@ -304,5 +304,6 @@ describe("processo novo a partir do antigo: a abertura", () => {
     liberar()
     await waitFor(() => expect(screen.getByRole("button", { name: "Abrir Processo Novo →" })).toBeEnabled())
     expect(push).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith("Já foi aberto um processo novo a partir deste.")
   })
 })

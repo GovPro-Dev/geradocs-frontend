@@ -551,6 +551,8 @@ export function AssistenteDeAbertura(
           showToast(`Processo novo ${aberto.numero} aberto, ${pontosHerdadosPorExtenso(aberto.pontosHerdados)}.`);
           router.push(rotaDoProcesso(aberto.processoId));
         },
+        // A recusa do servidor vira aviso com o texto dele: o botão voltar calado não diz o que fazer.
+        onError: (erro) => showToast(erro.message),
       },
     );
   };
@@ -593,6 +595,7 @@ export function AssistenteDeAbertura(
           // A lista já é integrada e exibe o rascunho persistido.
           router.push("/processos");
         },
+        onError: (erro) => showToast(erro.message),
       },
     );
   };
