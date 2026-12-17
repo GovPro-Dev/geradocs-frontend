@@ -1705,9 +1705,15 @@
           },
           "manifestation" : {
             "type" : "string"
+          },
+          "readingCorrections" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReadingCorrectionItem"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "finding", "manifestation" ],
+        "required" : [ "finding", "manifestation", "readingCorrections" ],
         "type" : "object"
       },
       "DocumentFindingsResponse" : {
@@ -4593,6 +4599,60 @@
         "required" : [ "activeCoordinators", "maxUsers", "occupiedSeats", "otherStaff", "pendingCoordinators", "status" ],
         "type" : "object"
       },
+      "ReadingCorrectionItem" : {
+        "properties" : {
+          "read" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "read", "where" ],
+        "type" : "object"
+      },
+      "ReadingCorrectionsRequest" : {
+        "properties" : {
+          "draft" : {
+            "maxLength" : 100000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "findingIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 15,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "draft", "findingIds" ],
+        "type" : "object"
+      },
+      "ReadingCorrectionsResponse" : {
+        "properties" : {
+          "appliedFindingIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "refused" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RefusedItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "appliedFindingIds", "content", "refused" ],
+        "type" : "object"
+      },
       "ReadingLeftOver" : {
         "properties" : {
           "page" : {
@@ -4692,6 +4752,22 @@
           }
         },
         "required" : [ "appropriationInRecord", "requestedInRecord", "similarAttended" ],
+        "type" : "object"
+      },
+      "RefusedItem" : {
+        "properties" : {
+          "findingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "item" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "findingId", "item", "reason" ],
         "type" : "object"
       },
       "RegulationFileResponse" : {
@@ -9985,6 +10061,58 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-authoring-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reading-corrections" : {
+      "post" : {
+        "operationId" : "readingCorrections",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sectionCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReadingCorrectionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReadingCorrectionsResponse"
                 }
               }
             },

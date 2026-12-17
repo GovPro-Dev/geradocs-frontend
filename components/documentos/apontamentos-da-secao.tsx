@@ -11,6 +11,7 @@ import {
   useAtenderComIa,
   useEstadoDaIa,
   useMarcarComoAtendido,
+  useTrocarOndeSeLe,
   useVincularASecao,
 } from "@/lib/api/hooks"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
@@ -24,7 +25,7 @@ import {
   rotuloDoItem,
 } from "@/lib/dominio/atender-apontamentos"
 import { compararRevisao, revisaoMudouOTexto } from "@/lib/documentos/revisao"
-import type { ApontamentoDoDocumento, TipoDocumento } from "@/lib/types"
+import type { ApontamentoDoDocumento, TipoDocumento, TrocaNaSecao } from "@/lib/types"
 
 /** A revisão que a IA devolveu e espera o servidor: o texto de antes e o sugerido, ligados aos itens. */
 export interface AtendimentoPendente {
@@ -32,6 +33,14 @@ export interface AtendimentoPendente {
   /** O texto da seção quando o pedido saiu: é dele que a diferença parte. */
   base: string
   resultado: RascunhoEtpComFontes
+}
+
+/** A troca literal do "onde se lê, leia-se" que espera o servidor (ADR-116 do back-end). Não é proposta de IA. */
+export interface TrocaPendente {
+  secao: string
+  /** O texto da seção quando o pedido saiu. */
+  base: string
+  troca: TrocaNaSecao
 }
 
 /**
@@ -50,6 +59,7 @@ export function ApontamentosDaSecao({
   onAtendimento,
   onAplicar,
   onDescartar,
+  onAplicarTroca,
   onMarcados,
 }: {
   processoId: string
@@ -65,8 +75,13 @@ export function ApontamentosDaSecao({
   onAtendimento: (atendimento: AtendimentoPendente) => void
   onAplicar: (atendimento: AtendimentoPendente) => void
   onDescartar: (atendimento: AtendimentoPendente) => void
+  onAplicarTroca: (troca: TrocaPendente) => void
   onMarcados: (ids: string[]) => void
 }) {
+  const showToast = useToast()
+  const trocar = useTrocarOndeSeLe(processoId, tipo)
+  // A troca vale para o texto de onde saiu: mudou a seção ou o texto, ela some, e o pedido se faz de novo.
+  const [troca, setTroca] = useState<TrocaPendente | null>(null)
   const consulta = useApontamentosDoDocumento(processoId, tipo)
   const itens = apontamentosDaSecao(consulta.data?.itens ?? [], secaoId)
   const chave = itens.map((item) => `${item.apontamento.id}:${item.apontamento.versao}`).join(",")
@@ -91,6 +106,18 @@ export function ApontamentosDaSecao({
   }
 
   const naSecao = pendente !== null && pendente.secao === secaoId ? pendente : null
+  const trocaNaSecao = troca !== null && troca.secao === secaoId && troca.base === texto ? troca : null
+  const pedirTroca = (item: ApontamentoDoDocumento) =>
+    trocar.mutate(
+      { secaoId, texto, apontamentoIds: [item.apontamento.id] },
+      {
+        onSuccess: (resultado: TrocaNaSecao) => {
+          if (resultado.apontamentoIds.length > 0) setTroca({ secao: secaoId, base: texto, troca: resultado })
+          else showToast(resultado.recusados.map((recusado) => recusado.motivo).join(" "))
+        },
+        onError: (erro) => showToast(erro.message || "Não foi possível conferir a troca."),
+      },
+    )
   return (
     <section
       aria-labelledby={`apontamentos-${secaoId}`}
@@ -124,12 +151,24 @@ export function ApontamentosDaSecao({
             item={item}
             marcado={marcados.has(item.apontamento.id)}
             destacado={item.apontamento.id === destacado}
-            bloqueado={naSecao !== null}
+            bloqueado={naSecao !== null || trocaNaSecao !== null}
+            pendente={trocar.isPending}
             onAlternar={(marcar) => alternar(item.apontamento.id, marcar)}
+            onTrocar={() => pedirTroca(item)}
           />
         ))}
       </ul>
-      {naSecao ? (
+      {trocaNaSecao ? (
+        <DiferencaDaTroca
+          pedido={trocaNaSecao}
+          itens={itens}
+          onAplicar={() => {
+            setTroca(null)
+            onAplicarTroca(trocaNaSecao)
+          }}
+          onDescartar={() => setTroca(null)}
+        />
+      ) : naSecao ? (
         <Diferenca atendimento={naSecao} itens={itens} onAplicar={onAplicar} onDescartar={onDescartar} />
       ) : (
         abertos(itens).length > 0 && (
@@ -156,7 +195,9 @@ function ItemDaSecao({
   marcado,
   destacado,
   bloqueado,
+  pendente,
   onAlternar,
+  onTrocar,
 }: {
   processoId: string
   secaoId: string
@@ -164,7 +205,10 @@ function ItemDaSecao({
   marcado: boolean
   destacado: boolean
   bloqueado: boolean
+  /** A troca literal de algum item está em voo. */
+  pendente: boolean
   onAlternar: (marcar: boolean) => void
+  onTrocar: () => void
 }) {
   const showToast = useToast()
   const vincular = useVincularASecao(processoId)
@@ -205,6 +249,12 @@ function ItemDaSecao({
       </label>
       {aberto && (
         <span className="flex flex-wrap gap-2">
+          {/* Com a diferença na tela, a troca de outro item espera: ela partiria do texto de antes. */}
+          {item.trocas.length > 0 && !bloqueado && (
+            <Button size="sm" variant="secondary" disabled={pendente} onClick={onTrocar}>
+              Aplicar Onde se Lê
+            </Button>
+          )}
           {!apontamento.secaoAlvo && (
             <Button
               size="sm"
@@ -323,23 +373,7 @@ function Diferenca({
         </ul>
       )}
       {mudou ? (
-        <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-text-2">
-          {compararRevisao(base, resultado.content).map((trecho, i) =>
-            trecho.tipo === "igual" ? (
-              <span key={i}>{trecho.texto}</span>
-            ) : trecho.tipo === "removido" ? (
-              <del key={i} className="bg-tint-danger-bg text-tint-danger-fg">
-                <span className="sr-only">Removido: </span>
-                {trecho.texto}
-              </del>
-            ) : (
-              <ins key={i} className="bg-tint-success-bg text-tint-success-fg no-underline">
-                <span className="sr-only">Incluído: </span>
-                {trecho.texto}
-              </ins>
-            ),
-          )}
-        </p>
+        <DiferencaDoTexto antes={base} depois={resultado.content} />
       ) : (
         <p role="status" className="m-0 text-sm text-text-2">
           A IA não mudou o texto. Retifique à mão ou descarte a revisão.
@@ -364,7 +398,66 @@ function Diferenca({
   )
 }
 
-function MarcarOsAtendidos({
+/** O texto de antes e o de depois, palavra a palavra: o removido riscado, o incluído realçado. */
+export function DiferencaDoTexto({ antes, depois }: { antes: string; depois: string }) {
+  return (
+    <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-text-2">
+      {compararRevisao(antes, depois).map((trecho, i) =>
+        trecho.tipo === "igual" ? (
+          <span key={i}>{trecho.texto}</span>
+        ) : trecho.tipo === "removido" ? (
+          <del key={i} className="bg-tint-danger-bg text-tint-danger-fg">
+            <span className="sr-only">Removido: </span>
+            {trecho.texto}
+          </del>
+        ) : (
+          <ins key={i} className="bg-tint-success-bg text-tint-success-fg no-underline">
+            <span className="sr-only">Incluído: </span>
+            {trecho.texto}
+          </ins>
+        ),
+      )}
+    </p>
+  )
+}
+
+/** A troca literal antes de entrar no texto: a diferença, o item trocado, e aplicar ou descartar. */
+function DiferencaDaTroca({
+  pedido,
+  itens,
+  onAplicar,
+  onDescartar,
+}: {
+  pedido: TrocaPendente
+  itens: ApontamentoDoDocumento[]
+  onAplicar: () => void
+  onDescartar: () => void
+}) {
+  const trocados = itens.filter((item) => pedido.troca.apontamentoIds.includes(item.apontamento.id))
+  return (
+    <article className="flex flex-col gap-2.5 border-t border-border-soft pt-3">
+      <h4 className="m-0 text-sm font-semibold text-text-1">Troca do Onde se Lê</h4>
+      <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-xs text-text-3">
+        {trocados.map((item) => (
+          <li key={item.apontamento.id}>
+            {rotuloDoItem(item)} · {item.apontamento.resumo}
+          </li>
+        ))}
+      </ul>
+      <DiferencaDoTexto antes={pedido.base} depois={pedido.troca.conteudo} />
+      <span className="flex gap-2">
+        <Button size="sm" onClick={onAplicar}>
+          Aplicar ao texto
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDescartar}>
+          Descartar
+        </Button>
+      </span>
+    </article>
+  )
+}
+
+export function MarcarOsAtendidos({
   processoId,
   itens,
   onMarcados,

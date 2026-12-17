@@ -1029,8 +1029,9 @@ describe("os apontamentos do documento (ADR-114)", () => {
               manifestation: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
               checkSituation: "ALREADY_IN_RECORD",
               holdBack: "A conferência diz que o documento pedido já está nos autos.",
+              readingCorrections: [{ where: "\"30 dias\"", read: "\"60 dias\"" }],
             },
-            { finding: apontamentoApi, manifestation: "Despacho" },
+            { finding: apontamentoApi, manifestation: "Despacho", readingCorrections: [] },
           ],
           rectificationDetail: "Atendimento ao Parecer jurídico nº 9/2026, item 1",
         }),
@@ -1046,10 +1047,12 @@ describe("os apontamentos do documento (ADR-114)", () => {
       manifestacao: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
       conferencia: "nos_autos",
       motivoDesmarcado: "A conferência diz que o documento pedido já está nos autos.",
+      trocas: [{ ondeSeLe: "\"30 dias\"", leiaSe: "\"60 dias\"" }],
     })
     expect(lista.itens[1]).toEqual({
       apontamento: expect.objectContaining({ versaoQueAtendeu: 4 }),
       manifestacao: "Despacho",
+      trocas: [],
     })
   })
 

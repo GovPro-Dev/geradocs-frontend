@@ -1364,6 +1364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reading-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readingCorrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/regulation-notices/{noticeId}/kept": {
         parameters: {
             query?: never;
@@ -2698,6 +2714,7 @@ export interface components {
             finding: components["schemas"]["ManifestationFindingResponse"];
             holdBack?: string;
             manifestation: string;
+            readingCorrections: components["schemas"]["ReadingCorrectionItem"][];
         };
         DocumentFindingsResponse: {
             findings: components["schemas"]["DocumentFindingItem"][];
@@ -3756,6 +3773,19 @@ export interface components {
             /** @enum {string} */
             status: "ATTENTION" | "INFO" | "MISSING" | "READY";
         };
+        ReadingCorrectionItem: {
+            read: string;
+            where: string;
+        };
+        ReadingCorrectionsRequest: {
+            draft: string;
+            findingIds: string[];
+        };
+        ReadingCorrectionsResponse: {
+            appliedFindingIds: string[];
+            content: string;
+            refused: components["schemas"]["RefusedItem"][];
+        };
         ReadingLeftOver: {
             /** Format: int32 */
             page?: number;
@@ -3791,6 +3821,12 @@ export interface components {
             appropriationInRecord: boolean;
             requestedInRecord: components["schemas"]["DocumentInRecordView"][];
             similarAttended: components["schemas"]["SimilarFindingView"][];
+        };
+        RefusedItem: {
+            /** Format: uuid */
+            findingId: string;
+            item: string;
+            reason: string;
         };
         RegulationFileResponse: {
             /** Format: int64 */
@@ -6922,6 +6958,34 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    readingCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingCorrectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReadingCorrectionsResponse"];
                 };
             };
         };
