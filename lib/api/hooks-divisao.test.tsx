@@ -14,7 +14,7 @@ import {
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type { PreviaDaIaNaDivisao, PropostaDeDivisao, SugestoesDaIaNaDivisao } from "@/lib/types"
 
-/** A divisão do documento feito fora (ADR-107 e ADR-108 do back-end), pelos hooks da tela. */
+/** A divisão do documento feito fora (ADR-107 e ADR-129 do back-end), pelos hooks da tela. */
 vi.mock("@/lib/api/authoring-client", async (original) => ({
   ...(await original<typeof import("@/lib/api/authoring-client")>()),
   proporDivisao: vi.fn(),

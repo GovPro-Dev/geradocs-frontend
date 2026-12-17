@@ -9,7 +9,7 @@ import { servidor } from "@/lib/teste/servidor-msw"
 import type { PropostaDeDivisao, SecaoDeDestino, TrechoProposto } from "@/lib/types"
 
 /**
- * A conferência da divisão (ADR-108 do back-end): cada bloco do original ao
+ * A conferência da divisão (ADR-129 do back-end): cada bloco do original ao
  * lado do destino, e a confirmação só segue com todo bloco decidido.
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"

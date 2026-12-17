@@ -163,7 +163,7 @@ function autoria(versao: VersaoExterna): string | null {
  *
  * @param podeDividir     o documento ainda não tem versão feita na plataforma e o
  *                        processo está aberto: a revisão com texto pode ser
- *                        dividida em seções (ADR-108 do back-end)
+ *                        dividida em seções (ADR-129 do back-end)
  * @param podeCorrigirPeca o processo está aberto: o número da peça se corrige
  *                        mesmo depois da v1 (ADR-109 do back-end)
  */

@@ -503,7 +503,7 @@ export function AssistenteDeAbertura(
                 ? "Processo incorporado com 1 documento de fora. Confira a divisão dele em seções."
                 : `Processo incorporado com ${anexados.length} documentos de fora. Confira a divisão de cada um em seções.`,
             );
-            // A conferência, um documento por vez, é o último passo da incorporação (ADR-108 do back-end).
+            // A conferência, um documento por vez, é o último passo da incorporação (ADR-129 do back-end).
             const [primeiro, ...resto] = ordenar(anexados);
             router.push(primeiro ? rotaDaConferenciaDaDivisao(processoId, primeiro, resto) : detalhe);
             return;

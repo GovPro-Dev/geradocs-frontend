@@ -8,7 +8,7 @@ import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
- * A tela da conferência (ADR-108 do back-end): acha a revisão vigente, pede a
+ * A tela da conferência (ADR-129 do back-end): acha a revisão vigente, pede a
  * minuta quando há mais de uma, divide e, confirmada, segue para o editor ou
  * para o próximo documento da incorporação.
  */

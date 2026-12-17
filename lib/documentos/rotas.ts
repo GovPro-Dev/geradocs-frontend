@@ -62,7 +62,7 @@ export function rotaDasManifestacoes(processoId: string, manifestacaoId?: string
 }
 
 /**
- * A conferência da divisão do documento feito fora (ADR-108 do back-end).
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end).
  *
  * @param fila os documentos a conferir depois deste, quando a conferência vem
  *             do assistente de incorporação; com ela, o fim leva ao processo

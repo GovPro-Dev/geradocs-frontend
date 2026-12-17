@@ -1,7 +1,7 @@
 import type { DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino, SugestaoDaIa } from "@/lib/types"
 
 /**
- * A conferência da divisão do documento feito fora (ADR-108 do back-end): os
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end): os
  * blocos da proposta, o destino com que cada um começa e o que a tela avisa
  * antes de confirmar. Quem decide é o servidor, que recusa o que não cabe.
  */

@@ -4,7 +4,7 @@ import { processo, rota } from "./api"
 import { CORTE_DO_CONTATO, comIaNaDivisao, naConferencia } from "./divisao"
 
 /**
- * A conferência da divisão do documento feito fora (ADR-108 do back-end): cada
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end): cada
  * bloco do original ao lado do destino; confirmada, o texto vai ao rascunho.
  */
 test("confere a divisão, cria a seção que faltava e abre o editor com o texto", async ({ page }) => {
