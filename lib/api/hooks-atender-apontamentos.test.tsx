@@ -66,7 +66,7 @@ const RECARREGA = [
 describe("a lista do documento", () => {
   it("pede os apontamentos sob a chave do documento, e espera o processo", async () => {
     const { wrapper } = ambiente()
-    vi.mocked(cliente.listarApontamentosDoDocumento).mockResolvedValue({ itens: [] })
+    vi.mocked(cliente.listarApontamentosDoDocumento).mockResolvedValue({ itens: [], herdadosAbertos: 0 })
     const { result } = renderHook(() => useApontamentosDoDocumento(PROCESSO, "ETP"), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(cliente.listarApontamentosDoDocumento).toHaveBeenCalledWith(PROCESSO, "ETP")

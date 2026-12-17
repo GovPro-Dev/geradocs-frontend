@@ -64,6 +64,7 @@ const manifestacao: Manifestacao = {
   criadaEm: "2026-12-15T13:00:00Z",
   excluida: false,
   interna: false,
+  herdada: false,
 }
 
 /** A resposta das mudanças: o detalhe, no formato do servidor. */
@@ -162,6 +163,17 @@ describe("o painel", () => {
     expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
+  })
+
+  it("as Orientações herdadas explicam de onde vieram e seguem as regras do grupo interno (ADR-126)", () => {
+    renderizarPainel({ ...manifestacao, interna: true, herdada: true })
+    expect(
+      screen.getByText(/Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/frases levadas dos avisos do texto/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
   })
 
   it("sem os dados opcionais, não mostra a linha deles", () => {

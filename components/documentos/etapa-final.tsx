@@ -21,6 +21,7 @@ import {
   corpoDoDocumento,
   pendenciasDaGeracao,
   podeGerar,
+  pontosHerdadosAbertosPorExtenso,
   type Retificacao,
 } from "@/lib/dominio"
 import {
@@ -96,6 +97,8 @@ export function EtapaFinal({
   // atendidos por retificação trazem o detalhe pronto quando o servidor escolhe a natureza.
   const apontamentos = useApontamentosDoDocumento(processoId, tipo)
   const abertosDoDocumento = abertos(apontamentos.data?.itens ?? []).length
+  // Os pontos de atenção herdados do processo antigo (ADR-126 do back-end): valem para todo documento.
+  const herdadosAbertos = apontamentos.data?.herdadosAbertos ?? 0
   // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end). Nunca travam.
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
@@ -167,6 +170,13 @@ export function EtapaFinal({
             : `${abertosDoDocumento} apontamentos das manifestações seguem abertos`}
         </strong>{" "}
         para este documento. A geração não espera por eles: atenda nas seções ou registre como forem resolvidos.
+      </>
+    ),
+    herdadosAbertos > 0 && (
+      <>
+        <strong>{pontosHerdadosAbertosPorExtenso(herdadosAbertos)}</strong> nas Orientações herdadas do processo
+        antigo. A geração não espera por eles: marque cada um como atendido no painel quando o processo novo cuidar
+        dele.
       </>
     ),
   ].filter(Boolean)

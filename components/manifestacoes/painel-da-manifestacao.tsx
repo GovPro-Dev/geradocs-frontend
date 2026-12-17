@@ -109,11 +109,19 @@ export function PainelDaManifestacao({
       {edicao === "dados" && <CorrigirDados processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
       {edicao === "exclusao" && <Excluir processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
 
-      {manifestacao.interna && (
+      {manifestacao.herdada ? (
         <InfoBanner tone="info">
-          Escrita pela plataforma com as frases levadas dos avisos do texto. Cada item funciona como os demais; o grupo
-          não troca arquivo, não é corrigido nem excluído e fica fora do detalhe da retificação.
+          Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados do processo antigo.
+          Cada ponto funciona como os demais itens e avisa na geração de cada documento até ser marcado como atendido;
+          o grupo não troca arquivo, não é corrigido nem excluído.
         </InfoBanner>
+      ) : (
+        manifestacao.interna && (
+          <InfoBanner tone="info">
+            Escrita pela plataforma com as frases levadas dos avisos do texto. Cada item funciona como os demais; o
+            grupo não troca arquivo, não é corrigido nem excluído e fica fora do detalhe da retificação.
+          </InfoBanner>
+        )
       )}
 
       {manifestacao.origem && (

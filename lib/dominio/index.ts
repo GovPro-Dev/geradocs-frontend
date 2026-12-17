@@ -18,6 +18,7 @@ export * from "@/lib/dominio/leitura-da-manifestacao"
 export * from "@/lib/dominio/manifestacao"
 export * from "@/lib/dominio/numeracao"
 export * from "@/lib/dominio/processo"
+export * from "@/lib/dominio/processo-novo"
 export * from "@/lib/dominio/secoes"
 export * from "@/lib/dominio/versionamento"
 export {

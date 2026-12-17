@@ -4,6 +4,7 @@ import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import { ordenar } from "@/lib/documentos";
 import { formatNumeroBR, parseValorBR } from "@/lib/format";
 import type {
+  AberturaDoProcessoNovo,
   FichaDaSecretaria,
   FormaDaDispensa,
   FundamentoDaDispensa,
@@ -12,6 +13,9 @@ import type {
   NaturezaDoObjeto,
   NovoProcessoInput,
   Processo,
+  ProcessoNovoAberto,
+  PropostaDoProcessoNovo,
+  VinculoDoProcessoNovo,
   StatusProcesso,
   TipoDocumento,
   EventoDoProcesso,
@@ -81,7 +85,26 @@ interface ProcessoApi {
   archiveSuggestedAt?: string | null;
   /** O último registro vigente da decisão da autoridade (ADR-125); nulo sem ele. */
   authorityDecision?: { outcome: "ARCHIVED" | "REVOKED" | "ANNULLED" | "SANITATION"; recordedAt: string } | null;
+  /** O processo antigo de que este nasceu (ADR-126); nulo no processo comum. */
+  restartedFrom?: VinculoApi | null;
+  /** O processo novo aberto a partir deste (ADR-126); nulo sem ele. */
+  restartedInto?: VinculoApi | null;
   version: number;
+}
+
+/** Um lado do vínculo entre o processo antigo e o novo (ADR-126). */
+interface VinculoApi {
+  processId: string;
+  processNumber: string;
+  externalProtocolNumber?: string | null;
+}
+
+function paraVinculo(item: VinculoApi): VinculoDoProcessoNovo {
+  return {
+    processoId: item.processId,
+    numero: item.processNumber,
+    ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
+  };
 }
 
 /** Os tipos do contrato são maiúsculos sem acento; a interface usa o rótulo. */
@@ -178,6 +201,8 @@ function mapear(item: ProcessoApi): Processo {
           },
         }
       : {}),
+    ...(item.restartedFrom ? { originadoDe: paraVinculo(item.restartedFrom) } : {}),
+    ...(item.restartedInto ? { processoNovo: paraVinculo(item.restartedInto) } : {}),
     etpStatus: "Não iniciado",
     trStatus: "Não iniciado",
     documentos: ordenar(item.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),
@@ -288,6 +313,96 @@ export async function criarProcessoReal(input: NovoProcessoInput): Promise<Proce
     body: corpo,
   });
   return mapear(processo);
+}
+
+interface PropostaApi {
+  processId: string;
+  processNumber: string;
+  externalProtocolNumber?: string | null;
+  data: {
+    objectDescription: string;
+    demandObject?: string | null;
+    modality: string;
+    dispensationGround?: FundamentoDaDispensa | null;
+    dispensationForm?: FormaDaDispensa | null;
+    departmentId?: string | null;
+    departmentName: string;
+    legalBasis?: string | null;
+    urgency: boolean;
+    documents: string[];
+    objectNature?: NaturezaDoObjeto | null;
+  };
+  candidates: { key: string; source: string; summary: string; text: string }[];
+}
+
+function dasRecomecadas(processoId: string, final = ""): string {
+  return `/procurement-processes/${encodeURIComponent(processoId)}/restart${final}`;
+}
+
+/**
+ * A proposta do processo novo a partir do antigo (ADR-126): os dados do antigo
+ * para revisar, com o valor estimado zerado e o número no órgão em branco, e os
+ * candidatos a ponto de atenção.
+ */
+export async function propostaDoProcessoNovo(processoId: string): Promise<PropostaDoProcessoNovo> {
+  const item = await requisicaoProtegida<PropostaApi>(dasRecomecadas(processoId, "/proposal"));
+  const dados = item.data;
+  const modalidade = modalidadesDaApi[dados.modality];
+  if (!modalidade) {
+    throw new Error("A API retornou uma modalidade de processo desconhecida.");
+  }
+  return {
+    processoId: item.processId,
+    numero: item.processNumber,
+    ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
+    dados: {
+      objeto: dados.objectDescription,
+      ...(dados.demandObject ? { objetoDemanda: dados.demandObject } : {}),
+      modalidade,
+      ...(dados.dispensationGround ? { fundamentoDaDispensa: dados.dispensationGround } : {}),
+      ...(dados.dispensationForm ? { formaDaDispensa: dados.dispensationForm } : {}),
+      ...(dados.objectNature ? { naturezaDoObjeto: dados.objectNature } : {}),
+      ...(dados.departmentId ? { secretariaId: dados.departmentId } : {}),
+      secretariaNome: dados.departmentName,
+      ...(dados.legalBasis ? { fundamentoLegal: dados.legalBasis } : {}),
+      urgente: dados.urgency,
+      documentos: ordenar(dados.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),
+    },
+    candidatos: item.candidates.map((c) => ({ chave: c.key, origem: c.source, resumo: c.summary, texto: c.text })),
+  };
+}
+
+/** Abre o processo novo a partir do antigo, com os pontos escolhidos; o que veio em branco vai nulo. */
+export async function abrirProcessoNovo(
+  processoId: string,
+  input: AberturaDoProcessoNovo,
+): Promise<ProcessoNovoAberto> {
+  const resposta = await requisicaoProtegida<{ processId: string; processNumber: string; inheritedPoints: number }>(
+    dasRecomecadas(processoId),
+    {
+      method: "POST",
+      body: JSON.stringify({
+        objectDescription: input.objeto.trim(),
+        demandObject: input.objetoDemanda?.trim() || null,
+        modality: modalidades[input.modalidade],
+        dispensationGround: input.fundamentoDaDispensa ?? null,
+        dispensationForm: input.formaDaDispensa ?? null,
+        objectNature: input.naturezaDoObjeto ?? null,
+        departmentId: input.secretaria,
+        estimatedValue: input.valorEstimado,
+        legalBasis: input.fundamentoLegal?.trim() || null,
+        externalProtocolNumber: input.numeroNoOrgao?.trim() || null,
+        urgency: input.urgente,
+        documents: input.documentos.map((tipo) => tipos[tipo]),
+        points: input.pontos,
+      }),
+    },
+  );
+  return {
+    processoId: resposta.processId,
+    numero: resposta.processNumber,
+    pontosHerdados: resposta.inheritedPoints,
+  };
 }
 
 export async function obterProcesso(id: string): Promise<Processo> {

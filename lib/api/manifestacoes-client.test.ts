@@ -583,6 +583,22 @@ describe("a leitura pela IA (ADR-112)", () => {
     expect(detalhe.apontamentos[0]?.origem).toBe("aviso")
   })
 
+  it("as Orientações herdadas vêm internas e herdadas; as outras, não herdadas (ADR-126)", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations`, () =>
+        HttpResponse.json([
+          { ...manifestacaoMinimaApi, kind: "OTHER", internal: true, inherited: true },
+          { ...manifestacaoMinimaApi, id: "outra", inherited: false },
+        ]),
+      ),
+    )
+    const { listarManifestacoes } = await cliente()
+    const [herdada, comum] = await listarManifestacoes(PROCESSO)
+    expect(herdada?.interna).toBe(true)
+    expect(herdada?.herdada).toBe(true)
+    expect(comum?.herdada).toBe(false)
+  })
+
   it("a homologação ligada traz a manifestação e a revisão de origem", async () => {
     servidor.use(
       http.get(`${BASE}/manifestations`, () =>
@@ -1056,10 +1072,18 @@ describe("os apontamentos do documento (ADR-114)", () => {
     })
   })
 
-  it("sem item nem detalhe, a lista vem vazia e sem detalhe", async () => {
+  it("sem item nem detalhe, a lista vem vazia e sem detalhe; servidor anterior à ADR-126, nenhum herdado", async () => {
     servidor.use(http.get(`${BASE}/documents/TR/findings`, () => HttpResponse.json({ findings: [] })))
     const { listarApontamentosDoDocumento } = await cliente()
-    expect(await listarApontamentosDoDocumento(PROCESSO, "TR")).toEqual({ itens: [] })
+    expect(await listarApontamentosDoDocumento(PROCESSO, "TR")).toEqual({ itens: [], herdadosAbertos: 0 })
+  })
+
+  it("traz os pontos de atenção herdados abertos, que valem para todo documento (ADR-126)", async () => {
+    servidor.use(
+      http.get(`${BASE}/documents/TR/findings`, () => HttpResponse.json({ findings: [], inheritedOpen: 3 })),
+    )
+    const { listarApontamentosDoDocumento } = await cliente()
+    expect(await listarApontamentosDoDocumento(PROCESSO, "TR")).toEqual({ itens: [], herdadosAbertos: 3 })
   })
 })
 

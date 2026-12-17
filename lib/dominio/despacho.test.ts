@@ -100,4 +100,14 @@ describe("a decisão da autoridade (ADR-125)", () => {
     expect(avisoDoEncerrado({ desfecho: "SANITATION" }, "mudar")).toBe("O processo está encerrado. Reabra-o para mudar.")
     expect(avisoDoEncerrado(undefined, "mudar")).toBe("O processo está encerrado. Reabra-o para mudar.")
   })
+
+  it("com o processo novo aberto a partir dele, o aviso aponta o novo, e não o desfazer (ADR-126)", () => {
+    expect(avisoDoEncerrado({ desfecho: "ARCHIVED" }, "mudar", "PROC-2026-000099")).toBe(
+      "O processo foi arquivado por decisão da autoridade e não é reaberto. O processo novo PROC-2026-000099 segue a partir dele.",
+    )
+    // Fora da decisão que encerra, o número não muda o aviso.
+    expect(avisoDoEncerrado(undefined, "mudar", "PROC-2026-000099")).toBe(
+      "O processo está encerrado. Reabra-o para mudar.",
+    )
+  })
 })

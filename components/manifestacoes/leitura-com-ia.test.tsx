@@ -56,6 +56,7 @@ const manifestacao: Manifestacao = {
   criadaEm: "2026-12-15T13:00:00Z",
   excluida: false,
   interna: false,
+  herdada: false,
 }
 
 const PREVIA = {
