@@ -232,6 +232,15 @@ test("o detalhe do processo não tem violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("as manifestações com o quadro do caminho não têm violação grave", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  await page.goto(rota(`/processos/manifestacoes?id=${encodeURIComponent(processo.id)}`))
+  await expect(page.getByText("Edital não publicado.")).toBeVisible()
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("a confirmação de encerramento com pendências não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await comProcessoEDocumento(page)

@@ -1352,3 +1352,57 @@ export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
 }
+
+/** Uma manifestação na ordem das rodadas do quadro do caminho. */
+export interface RodadaDoQuadro {
+  manifestacaoId: string
+  rotulo: string
+  emitidaEm: string | null
+  total: number
+  abertos: number
+}
+
+/** O item aberto que voltou a um ponto já dado como atendido numa manifestação anterior. */
+export interface PontoQueVoltou {
+  apontamentoId: string
+  rotulo: string
+  rotuloAnterior: string
+  documento: string
+  secao: string
+}
+
+/** O item que fala da modalidade, aberto ou não. */
+export interface ModalidadeQuestionada {
+  apontamentoId: string
+  rotulo: string
+  resumo: string
+  aberto: boolean
+}
+
+/** Um ponto atingido pelos apontamentos abertos: documento e seção, ou o processo todo. */
+export interface PontoAtingido {
+  documento: string | null
+  secao: string | null
+  abertos: number
+  condicionam: number
+  assuntos: string[]
+}
+
+/** O maior valor em R$ citado numa seção de estimativa. */
+export interface ValorCitado {
+  documento: string
+  secao: string
+  valor: number
+}
+
+/**
+ * O quadro do caminho (ADR-121 do back-end): o que pesa, nos autos, entre
+ * retificar, responder ou recomeçar. Sem IA e sem sugestão de caminho.
+ */
+export interface QuadroDoCaminho {
+  fase: { editalPublicadoEm: string | null; sinais: string[]; haLicitantes: boolean }
+  tempo: { abertoEm: string; idadeEmDias: number; atravessouOExercicio: boolean }
+  rodadas: { manifestacoes: RodadaDoQuadro[]; voltaram: PontoQueVoltou[]; modalidade: ModalidadeQuestionada[] }
+  alcance: { abertos: number; condicionam: number; pontos: PontoAtingido[]; assuntos: string[] }
+  valores: { cadastro: number; citados: ValorCitado[]; divergem: boolean }
+}

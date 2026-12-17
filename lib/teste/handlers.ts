@@ -12,6 +12,15 @@ import {
 const API = "http://localhost:8080/api/v1"
 
 /** Caminho feliz. Cada teste sobrescreve o que precisa com `servidor.use`. */
+/** O quadro do caminho do processo novo: sem publicação, sem rodada, sem valor citado. */
+export const quadroVazioApi = {
+  phase: { signs: [], bidders: false },
+  timing: { openedOn: "2026-12-01", ageInDays: 16, crossedFiscalYear: false },
+  rounds: { manifestations: [], returned: [], modalityQuestioned: [] },
+  reach: { open: 0, conditioning: 0, targets: [], economicTopics: [] },
+  values: { registered: 12500, cited: [], diverge: false },
+}
+
 export const handlers = [
   http.post(`${API}/auth/login`, () => HttpResponse.json(autenticacao)),
   http.post(`${API}/auth/refresh`, () => HttpResponse.json(autenticacao)),
@@ -116,6 +125,9 @@ export const handlers = [
   // Nenhum apontamento para o documento (ADR-114 do back-end): o editor e a
   // etapa final leem isto sempre. Quem testa o atendimento declara o seu.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/findings`, () => HttpResponse.json({ findings: [] })),
+  // O quadro do caminho (ADR-121 do back-end): o processo novo, sem manifestação.
+  // Quem testa o quadro declara o seu.
+  http.get(`${API}/procurement-processes/:id/path-board`, () => HttpResponse.json(quadroVazioApi)),
   // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
     HttpResponse.json({ warnings: [], coherence: [] }),
@@ -123,3 +135,4 @@ export const handlers = [
 ]
 
 export const urlDaApi = API
+
