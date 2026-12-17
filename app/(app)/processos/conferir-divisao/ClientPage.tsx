@@ -9,6 +9,7 @@ import { IconArrowRight } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { ConferenciaDaDivisao } from "@/components/processos/conferencia-da-divisao"
+import { AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { useDocumentoEmElaboracao, usePropostaDeDivisao, useVersoesExternas } from "@/lib/api/hooks"
 import { artigoDo, porSlug } from "@/lib/documentos/catalogo"
@@ -128,7 +129,15 @@ function Conferencia({
     if (proposta.isPending) return <LoadingState label="Dividindo o documento em seções..." />
     if (proposta.isError) return <ErrorState message={proposta.error.message} onRetry={() => void proposta.refetch()} />
     return (
-      <ConferenciaDaDivisao
+      <div className="flex flex-col gap-5">
+        {/* Os avisos sem IA do texto da versão 0 (ADR-115 do back-end): não travam a confirmação. */}
+        <AvisosDoTexto
+          key={`avisos-${proposta.dataUpdatedAt}`}
+          processoId={processoId}
+          tipo={tipo}
+          avisos={proposta.data.avisos}
+        />
+        <ConferenciaDaDivisao
         // A proposta relida (depois de um 409) recomeça a conferência com as seções de agora.
         key={proposta.dataUpdatedAt}
         processoId={processoId}
@@ -139,7 +148,8 @@ function Conferencia({
           showToast(`Divisão conferida. O texto d${artigo} ${tipo} está no rascunho.`)
           seguir(true)
         }}
-      />
+        />
+      </div>
     )
   }
 

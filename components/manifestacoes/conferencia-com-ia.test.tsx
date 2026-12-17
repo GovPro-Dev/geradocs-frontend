@@ -54,6 +54,7 @@ const manifestacao: Manifestacao = {
   criadaPor: "Ana Souza",
   criadaEm: "2026-12-15T13:00:00Z",
   excluida: false,
+  interna: false,
 }
 
 function apontamento(id: string, ordem: number, mudanca: Partial<Apontamento> = {}): Apontamento {

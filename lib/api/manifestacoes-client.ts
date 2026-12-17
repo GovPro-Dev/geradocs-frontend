@@ -59,13 +59,20 @@ const tiposDaApi = Object.fromEntries(
 ) as Record<DocumentoDaApi, TipoDocumento>;
 
 const PDF = "application/pdf";
+const TEXTO = "text/plain";
+
+const ORIGENS: Record<ApontamentoApi["origin"], Apontamento["origem"]> = {
+  MANUAL: "manual",
+  AI: "ia",
+  WARNING: "aviso",
+};
 
 function paraArquivo(item: ArquivoApi): ArquivoDaManifestacao {
   return {
     revisao: item.revision,
     vigente: item.current,
     nomeDoArquivo: item.fileName,
-    formato: item.mediaType === PDF ? "PDF" : "DOCX",
+    formato: item.mediaType === PDF ? "PDF" : item.mediaType === TEXTO ? "Texto" : "DOCX",
     tamanho: item.byteSize,
     sha256: item.sha256,
     temTexto: item.textAvailable,
@@ -102,6 +109,7 @@ function paraManifestacao(item: ManifestacaoApi): Manifestacao {
     ...(item.sourceManifestationId && item.sourceRevision
       ? { origem: { manifestacaoId: item.sourceManifestationId, revisao: item.sourceRevision } }
       : {}),
+    interna: item.internal,
   };
 }
 
@@ -111,7 +119,7 @@ const SITUACOES: Record<ApontamentoApi["status"], Apontamento["situacao"]> = {
   NOT_ACCEPTED: "nao_acolhido",
 };
 
-function paraApontamento(item: ApontamentoApi): Apontamento {
+export function paraApontamento(item: ApontamentoApi): Apontamento {
   return {
     id: item.id,
     manifestacaoId: item.manifestationId,
@@ -125,7 +133,7 @@ function paraApontamento(item: ApontamentoApi): Apontamento {
       ? { secaoAlvo: { codigo: item.targetSectionCode, titulo: item.targetSectionTitle } }
       : {}),
     condicionaSeguimento: item.conditionsProgress,
-    origem: item.origin === "AI" ? "ia" : "manual",
+    origem: ORIGENS[item.origin],
     situacao: SITUACOES[item.status],
     situacaoRotulo: item.statusLabel,
     ...(item.resolutionForm ? { forma: item.resolutionForm } : {}),

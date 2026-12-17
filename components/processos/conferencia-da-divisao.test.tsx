@@ -31,7 +31,7 @@ function proposta(
     posicao += texto.length
     return { ...trecho, inicio, fim: posicao }
   })
-  return { tipo: "ETP", revisao: 1, estrutura: "Estudo Técnico Preliminar", texto: partes.map((p) => p.texto).join(""), trechos, secoes }
+  return { tipo: "ETP", revisao: 1, estrutura: "Estudo Técnico Preliminar", texto: partes.map((p) => p.texto).join(""), trechos, secoes, avisos: [] }
 }
 
 /** Preâmbulo, um bloco achado com carimbo no meio, um sem seção e um de título igual ao da seção avulsa. */

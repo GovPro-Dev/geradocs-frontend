@@ -89,6 +89,8 @@ export function ApontamentosDaManifestacao({
 }) {
   const [registrando, setRegistrando] = useState(false)
   const podeMudar = !somenteLeitura && !manifestacao.excluida
+  // As Pendências internas recebem item só pelo "Levar ao painel" e não passam pela IA (ADR-115 do back-end).
+  const podeAcrescentar = podeMudar && !manifestacao.interna
   const texto = useTextoDaManifestacao(processoId, manifestacao.id, podeMudar)
   const precisaTranscricao = texto.data?.precisaTranscricao === true
   // Os fatos dos autos aparecem sempre, também no processo encerrado; a conferência com IA só onde dá para mudar.
@@ -101,7 +103,7 @@ export function ApontamentosDaManifestacao({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 font-display text-lg font-bold text-text-1">Apontamentos</h2>
         {/* Sem o texto não há onde conferir o trecho: o aviso abaixo diz o que fazer. */}
-        {podeMudar && !registrando && texto.isSuccess && !precisaTranscricao && (
+        {podeAcrescentar && !registrando && texto.isSuccess && !precisaTranscricao && (
           <Button size="sm" icon={<IconPlus size={13} strokeWidth={2.5} />} onClick={() => setRegistrando(true)}>
             Novo Apontamento
           </Button>
@@ -122,7 +124,7 @@ export function ApontamentosDaManifestacao({
       )}
 
       {/* A ligada é lida pela de origem, que tem o arquivo (ADR-112 do back-end). */}
-      {podeMudar && !registrando && !manifestacao.origem && texto.data && !precisaTranscricao && (
+      {podeAcrescentar && !registrando && !manifestacao.origem && texto.data && !precisaTranscricao && (
         <LeituraComIa
           processoId={processoId}
           manifestacao={manifestacao}
@@ -131,7 +133,7 @@ export function ApontamentosDaManifestacao({
         />
       )}
 
-      {podeMudar && !registrando && apontamentos.length > 0 && (
+      {podeAcrescentar && !registrando && apontamentos.length > 0 && (
         <ConferenciaComIa processoId={processoId} manifestacaoId={manifestacao.id} abertos={abertos} />
       )}
 
@@ -154,7 +156,7 @@ export function ApontamentosDaManifestacao({
       {apontamentos.length === 0 ? (
         <p className="m-0 rounded-card border border-dashed border-border bg-surface px-5 py-4 text-sm text-text-3">
           Nenhum apontamento registrado.
-          {podeMudar && " Registre cada pedido da manifestação, com o trecho copiado dela."}
+          {podeAcrescentar && " Registre cada pedido da manifestação, com o trecho copiado dela."}
         </p>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
@@ -208,6 +210,7 @@ function ItemDoApontamento({
         <span className="font-mono text-sm font-bold text-text-2">Item {apontamento.ordem}</span>
         <Tag tone={TOM_DA_SITUACAO[apontamento.situacao]}>{apontamento.situacaoRotulo}</Tag>
         {apontamento.condicionaSeguimento && <Tag tone="violet">Condiciona o seguimento</Tag>}
+        {apontamento.origem === "aviso" && <Tag tone="neutral">Aviso</Tag>}
         <span className="text-sm text-text-3">{alvo(apontamento)}</span>
       </div>
       <p className="m-0 text-base font-medium break-words text-text-1">{apontamento.resumo}</p>

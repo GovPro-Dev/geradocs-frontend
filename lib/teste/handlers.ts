@@ -111,6 +111,10 @@ export const handlers = [
   // Nenhum apontamento para o documento (ADR-114 do back-end): o editor e a
   // etapa final leem isto sempre. Quem testa o atendimento declara o seu.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/findings`, () => HttpResponse.json({ findings: [] })),
+  // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
+    HttpResponse.json({ warnings: [], coherence: [] }),
+  ),
 ]
 
 export const urlDaApi = API

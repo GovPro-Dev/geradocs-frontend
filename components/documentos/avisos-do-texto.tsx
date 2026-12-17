@@ -1,0 +1,192 @@
+"use client"
+
+import { useState } from "react"
+
+import { Button, Tag } from "@/components/ui"
+import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
+import { useToast } from "@/components/shared/providers"
+import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
+import type { AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
+
+function mensagem(erro: unknown, reserva: string): string {
+  return erro instanceof Error ? erro.message : reserva
+}
+
+function ondeEsta(secao: AvisoDoTexto["secao"]): string {
+  return secao ? ` · ${secao.titulo ?? `Seção ${secao.codigo}`}` : ""
+}
+
+/**
+ * Os avisos sem IA do texto (ADR-115 do back-end): pendência, marcador não
+ * preenchido, lei ou norma revogada, outro processo, acórdão fora do acervo e
+ * texto de chatbot. Nenhum trava. "Ciente" tira o aviso daquele trecho; a
+ * pendência e o marcador também vão ao painel, no grupo "Pendências internas".
+ *
+ * <p>A resposta aparece na hora, sem esperar a releitura: na conferência da
+ * divisão a proposta não é relida, para não perder as escolhas feitas.
+ */
+export function AvisosDoTexto({
+  processoId,
+  tipo,
+  avisos,
+  podeMudar = true,
+}: {
+  processoId: string
+  tipo: TipoDocumento
+  avisos: AvisoDoTexto[]
+  podeMudar?: boolean
+}) {
+  const showToast = useToast()
+  const ciente = useCienteDoAviso(processoId, tipo)
+  const levar = useLevarAvisoAoPainel(processoId, tipo)
+  const [cientes, setCientes] = useState<ReadonlySet<string>>(new Set())
+  const [levados, setLevados] = useState<ReadonlyMap<string, string>>(new Map())
+  const visiveis = avisos.filter((aviso) => !cientes.has(aviso.chave))
+  if (visiveis.length === 0) return null
+
+  return (
+    <section aria-label="Avisos do texto" className="flex flex-col gap-2">
+      <div>
+        <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
+        <p className="m-0 text-sm text-text-3">
+          Conferência sem IA. Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel.
+        </p>
+      </div>
+      {visiveis.map((aviso) => {
+        const noPainel = aviso.apontamentoId ?? levados.get(aviso.chave)
+        return (
+          <LinhaDeAtencao
+            key={aviso.chave}
+            fraseLonga
+            acoes={
+              <>
+                {noPainel ? (
+                  <Tag tone="success">No Painel</Tag>
+                ) : (
+                  podeMudar &&
+                  aviso.vaiAoPainel && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={ciente.isPending || levar.isPending}
+                      onClick={() =>
+                        levar.mutate(aviso.chave, {
+                          onSuccess: (apontamento) => {
+                            setLevados((antes) => new Map(antes).set(aviso.chave, apontamento.id))
+                            showToast("Levado ao painel, em Pendências internas.")
+                          },
+                          onError: (erro) => showToast(mensagem(erro, "Não foi possível levar o aviso ao painel.")),
+                        })
+                      }
+                    >
+                      {levar.isPending && levar.variables === aviso.chave ? "Levando..." : "Levar ao Painel"}
+                    </Button>
+                  )
+                )}
+                {podeMudar && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={ciente.isPending || levar.isPending}
+                    onClick={() =>
+                      ciente.mutate(aviso.chave, {
+                        onSuccess: () => {
+                          setCientes((antes) => new Set(antes).add(aviso.chave))
+                          showToast("Ciência registrada na trilha do processo.")
+                        },
+                        onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
+                      })
+                    }
+                  >
+                    {ciente.isPending && ciente.variables === aviso.chave ? "Registrando..." : "Ciente"}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <strong>{aviso.tipoRotulo}</strong>
+            {ondeEsta(aviso.secao)}: “{aviso.frase}”
+          </LinhaDeAtencao>
+        )
+      })}
+    </section>
+  )
+}
+
+/**
+ * "Modalidade mudou nos dados do processo: era “Pregão Eletrônico”, agora “Concorrência”."
+ * ou "Lote saiu do ETP na versão 2: era “lote 3”."
+ */
+export function fraseDaCoerencia(aviso: AvisoDeCoerencia): string {
+  const dado = aviso.dadoRotulo.charAt(0).toUpperCase() + aviso.dadoRotulo.slice(1)
+  const onde =
+    aviso.origem.tipo === "cadastro"
+      ? aviso.depois
+        ? "mudou nos dados do processo"
+        : "saiu dos dados do processo"
+      : `saiu do ${aviso.origem.documento} na versão ${aviso.origem.versao}`
+  return `${dado} ${onde}: era “${aviso.antes}”${aviso.depois ? `, agora “${aviso.depois}”` : ""}.`
+}
+
+/**
+ * Os avisos de coerência (ADR-115 do back-end): o dado que mudou no cadastro ou
+ * saiu de outro documento e ainda aparece neste texto. Somem quando o texto
+ * deixa de ter o dado ou com "Ciente".
+ */
+export function AvisosDeCoerencia({
+  processoId,
+  tipo,
+  avisos,
+  comSecao = false,
+  podeMudar = true,
+}: {
+  processoId: string
+  tipo: TipoDocumento
+  avisos: AvisoDeCoerencia[]
+  /** Na etapa final a lista é do documento inteiro: cada aviso diz a seção. */
+  comSecao?: boolean
+  podeMudar?: boolean
+}) {
+  const showToast = useToast()
+  const ciente = useCienteDaCoerencia(processoId, tipo)
+  if (avisos.length === 0) return null
+
+  return (
+    <section aria-label="Avisos de coerência" className="flex flex-col gap-2">
+      {comSecao && (
+        <div>
+          <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos de Coerência ({avisos.length})</h3>
+          <p className="m-0 text-sm text-text-3">
+            Dados que mudaram no processo ou saíram de outro documento e ainda aparecem neste texto.
+          </p>
+        </div>
+      )}
+      {avisos.map((aviso) => (
+        <LinhaDeAtencao
+          key={aviso.id}
+          fraseLonga
+          acoes={
+            podeMudar && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={ciente.isPending}
+                onClick={() =>
+                  ciente.mutate(aviso.id, {
+                    onSuccess: () => showToast("Ciência registrada na trilha do processo."),
+                    onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
+                  })
+                }
+              >
+                {ciente.isPending && ciente.variables === aviso.id ? "Registrando..." : "Ciente"}
+              </Button>
+            )
+          }
+        >
+          <strong>Coerência</strong>
+          {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
+        </LinhaDeAtencao>
+      ))}
+    </section>
+  )
+}

@@ -15,6 +15,7 @@ import {
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
+import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import {
   corpoDoDocumento,
   pendenciasDaGeracao,
@@ -29,7 +30,7 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
-import { useApontamentosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
@@ -93,6 +94,8 @@ export function EtapaFinal({
   // atendidos por retificação trazem o detalhe pronto quando o servidor escolhe a natureza.
   const apontamentos = useApontamentosDoDocumento(processoId, tipo)
   const abertosDoDocumento = abertos(apontamentos.data?.itens ?? []).length
+  // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end). Nunca travam.
+  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
     // Só na troca da natureza: depois disso o campo é de quem escreve, e apagá-lo não o enche de novo.
     const passouARetificar =
@@ -192,6 +195,22 @@ export function EtapaFinal({
         </InfoBanner>
       )}
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      {avisosDoDocumento.data && (
+        <>
+          <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
+          <AvisosDeCoerencia
+            processoId={processoId}
+            tipo={tipo}
+            avisos={avisosDoDocumento.data.coerencia}
+            comSecao
+          />
+        </>
+      )}
+      {avisosDoDocumento.isError && (
+        <InfoBanner tone="warning">
+          Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.
+        </InfoBanner>
+      )}
       <ElaboracaoDoDocumento
         processoId={processoId}
         tipo={tipo}

@@ -51,6 +51,7 @@ const manifestacao: Manifestacao = {
   criadaPor: "Ana Souza",
   criadaEm: "2026-12-15T13:00:00Z",
   excluida: false,
+  interna: false,
 }
 
 function apontamento(mudanca: Partial<Apontamento> = {}): Apontamento {
@@ -200,6 +201,19 @@ describe("a lista", () => {
     renderizarLista([apontamento(), atendido], { somenteLeitura: true })
     expect(screen.getByText(/^Nenhum|Item 1/)).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("nas Pendências internas o item de aviso tem a marca e se atende, mas não se acrescenta item nem se usa a IA", async () => {
+    comTexto("Verificar com o setor de compras.")
+    renderizarLista([apontamento({ origem: "aviso", trecho: "Verificar com o setor de compras." })], {
+      manifestacao: { ...manifestacao, interna: true },
+    })
+
+    expect(within(itens()[0]!).getByText("Aviso")).toBeInTheDocument()
+    expect(within(itens()[0]!).getByRole("button", { name: "Registrar Atendimento" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Registre cada pedido/)).not.toBeInTheDocument())
+    expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /com IA/ })).not.toBeInTheDocument()
   })
 
   it("a manifestação excluída também é só leitura", () => {

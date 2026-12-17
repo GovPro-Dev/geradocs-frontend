@@ -43,6 +43,8 @@ const propostaApi = {
     { code: "1", title: "Seção 1 do ETP", anchor: true, written: false },
     { code: "2", title: "Seção 2 do ETP", anchor: true, written: false },
   ],
+  // Os avisos sem IA da versão 0 (ADR-115): o original limpo não tem nenhum.
+  warnings: [],
 }
 
 /** O ETP depois da confirmação, como o servidor o devolve. */

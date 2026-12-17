@@ -35,6 +35,7 @@ function proposta(partes: Array<Omit<TrechoProposto, "inicio" | "fim"> & { texto
     texto: partes.map((p) => p.texto).join(""),
     trechos,
     secoes: SECOES,
+    avisos: [],
   }
 }
 

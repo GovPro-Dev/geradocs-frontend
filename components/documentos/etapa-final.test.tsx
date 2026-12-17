@@ -228,6 +228,47 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalledWith(true, {}, { motivo: "erro_material", detalhe: "Escrito à mão." })
   })
 
+  it("os avisos do texto e os de coerência aparecem sem travar a geração (ADR-115)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({
+          warnings: [
+            {
+              key: "1:INTERNAL_PENDING:a", kind: "INTERNAL_PENDING", kindLabel: "Pendência interna", pending: true,
+              sectionCode: "1", sectionTitle: "Seção 1", start: 0, end: 8, subject: "verificar",
+              sentence: "Verificar com o setor.",
+            },
+          ],
+          coherence: [
+            {
+              id: "c-1", datum: "MODALITY", datumLabel: "modalidade", oldText: "Pregão Eletrônico",
+              newText: "Concorrência", sectionCode: "1", sectionTitle: "Seção 1",
+              sentence: "Adota-se o pregão eletrônico.", source: "PROCESS_DATA", createdAt: "2026-12-16T10:00:00Z",
+            },
+          ],
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+
+    expect(await screen.findByRole("heading", { name: "Avisos do Texto (1)" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeInTheDocument()
+    expect(screen.getByText(/Modalidade mudou nos dados do processo/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("se os avisos não carregam, diz e a geração segue", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({ title: "Erro", status: 500, detail: "Falhou." }, { status: 500 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText(/Não foi possível ler os avisos do texto/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Gerar/ })).toBeEnabled()
+  })
+
   it("um apontamento aberto só fala no singular; sem detalhe pronto, o campo fica vazio", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>

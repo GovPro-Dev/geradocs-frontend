@@ -63,6 +63,7 @@ const manifestacao: Manifestacao = {
   criadaPor: "Ana Souza",
   criadaEm: "2026-12-15T13:00:00Z",
   excluida: false,
+  interna: false,
 }
 
 /** A resposta das mudanças: o detalhe, no formato do servidor. */
@@ -152,6 +153,15 @@ describe("o painel", () => {
     renderizarPainel(ligada)
     expect(screen.getByText(/Veio no arquivo de outra manifestação, revisão 2/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Abrir a de origem" })).not.toBeInTheDocument()
+  })
+
+  it("as Pendências internas explicam o grupo e não se corrigem, não trocam arquivo nem se excluem", () => {
+    renderizarPainel({ ...manifestacao, interna: true })
+    expect(screen.getByText(/Escrita pela plataforma com as frases levadas dos avisos do texto/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
   })
 
   it("sem os dados opcionais, não mostra a linha deles", () => {
