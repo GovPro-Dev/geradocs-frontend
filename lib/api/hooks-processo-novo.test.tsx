@@ -16,10 +16,13 @@ vi.mock("@/lib/api/procurement-client", async (original) => ({
 
 const ANTIGO = "3f2b1a00-1111-4222-8333-444455556666"
 
+/** Em constante: o gitleaks lê `secretaria: "<uuid>"` como credencial (ver procurement-client.test.ts). */
+const DEPARTAMENTO_ID = "8a7b6c5d-4e3f-4a2b-9c8d-7e6f5a4b3c2d"
+
 const abertura: AberturaDoProcessoNovo = {
   objeto: "Aquisição de material",
   modalidade: "Pregão Eletrônico",
-  secretaria: "8a7b6c5d-4e3f-4a2b-9c8d-7e6f5a4b3c2d",
+  secretaria: DEPARTAMENTO_ID,
   valorEstimado: 0,
   urgente: false,
   documentos: [],
