@@ -993,6 +993,24 @@ export interface ApontamentoDoDocumento {
   conferencia?: SituacaoDaConferencia
   /** Por que o "Atender com IA" o traz desmarcado. Sem ele, vem marcado. */
   motivoDesmarcado?: string
+  /** Os pares "onde se lê, leia-se" do trecho (ADR-116 do back-end): com eles, o item oferece a troca literal. */
+  trocas: TrocaOndeSeLe[]
+}
+
+/** Um par "onde se lê, leia-se", como o trecho da manifestação o traz. */
+export interface TrocaOndeSeLe {
+  ondeSeLe: string
+  leiaSe: string
+}
+
+/** A troca literal na seção (ADR-116 do back-end). Nada foi gravado: o texto entra quando o servidor salva. */
+export interface TrocaNaSecao {
+  /** O texto com as trocas; o enviado quando nenhum item trocou. */
+  conteudo: string
+  /** Os itens trocados. */
+  apontamentoIds: string[]
+  /** Os que não trocaram, com o rótulo e o motivo. */
+  recusados: { apontamentoId: string; item: string; motivo: string }[]
 }
 
 export interface ApontamentosDoDocumento {

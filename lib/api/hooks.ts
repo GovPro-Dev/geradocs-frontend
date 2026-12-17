@@ -122,6 +122,7 @@ import {
   lerTextoDaManifestacao,
   listarManifestacoes,
   listarApontamentosDoDocumento,
+  trocarOndeSeLe,
   previaDaConferencia,
   previaDaLeitura,
   reabrirApontamento,
@@ -1978,6 +1979,17 @@ export function useAtenderComIa(processoId: string, tipo: TipoDocumento) {
       acompanharIa(() =>
         atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
       ),
+  })
+}
+
+/**
+ * A troca literal do "onde se lê, leia-se" dos itens no texto da seção (ADR-116 do back-end). Sem IA e sem gravar: o
+ * texto entra quando o servidor salva.
+ */
+export function useTrocarOndeSeLe(processoId: string, tipo: TipoDocumento) {
+  return useMutation({
+    mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
+      trocarOndeSeLe(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
   })
 }
 

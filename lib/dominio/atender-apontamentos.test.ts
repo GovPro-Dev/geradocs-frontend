@@ -34,7 +34,12 @@ function apontamento(parcial: Partial<Apontamento> = {}): Apontamento {
 }
 
 function item(parcial: Partial<Apontamento> = {}, extra: Partial<ApontamentoDoDocumento> = {}): ApontamentoDoDocumento {
-  return { apontamento: apontamento(parcial), manifestacao: "Parecer jurídico nº 1/2025 · Procuradoria", ...extra }
+  return {
+    apontamento: apontamento(parcial),
+    manifestacao: "Parecer jurídico nº 1/2025 · Procuradoria",
+    trocas: [],
+    ...extra,
+  }
 }
 
 describe("os apontamentos da seção", () => {

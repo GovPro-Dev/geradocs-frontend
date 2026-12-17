@@ -198,6 +198,7 @@ describe("etapa final do documento", () => {
         recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
       },
       manifestation: "Parecer",
+      readingCorrections: [],
     })
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
@@ -281,6 +282,7 @@ describe("etapa final do documento", () => {
                 statusLabel: "Aberto", version: 0, recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
               },
               manifestation: "Parecer",
+              readingCorrections: [],
             },
           ],
         }),

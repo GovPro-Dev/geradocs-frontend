@@ -39,7 +39,11 @@ import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/document
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
-import { ApontamentosDaSecao, type AtendimentoPendente } from "@/components/documentos/apontamentos-da-secao"
+import {
+  ApontamentosDaSecao,
+  type AtendimentoPendente,
+  type TrocaPendente,
+} from "@/components/documentos/apontamentos-da-secao"
 import {
   EscolhaDoModelo,
   TextosDeOutroModelo,
@@ -159,6 +163,8 @@ export default function EditorDocumento() {
   /** Os itens que a proposta aplicada atende: salvá-la oferece marcá-los como atendidos. */
   const [itensDaProposta, setItensDaProposta] = useState<string[] | null>(null)
   const [atendidosNoTexto, setAtendidosNoTexto] = useState<{ secao: string; ids: string[] } | null>(null)
+  /** Os itens trocados pelo "onde se lê" no texto da seção (ADR-116 do back-end): salvar oferece marcá-los. */
+  const [itensDaTroca, setItensDaTroca] = useState<{ secao: string; ids: string[] } | null>(null)
   const [rascunho, setRascunho] = useState("")
   /*
     A orientação à IA é da seção em que foi escrita (§91): trocar de seção a
@@ -212,6 +218,7 @@ export default function EditorDocumento() {
       setPropostaId(null)
       setAtendimento(null)
       setItensDaProposta(null)
+      setItensDaTroca(null)
       // `atendidosNoTexto` fica: é da seção onde o texto foi salvo, e volta a aparecer nela.
     }
     secaoAtivaRef.current = id
@@ -357,11 +364,19 @@ export default function EditorDocumento() {
     também para o rascunho da IA: salvar é aceitá-lo (ADR-066), como no botão.
     Antes, o rascunho da IA pedia confirmação do navegador para sair.
   */
+  /** Os itens que o texto atende: os da proposta da IA, que salvar aceita, e os trocados pelo "onde se lê". */
+  const itensParaMarcar = (secaoId: string): string[] => [
+    ...new Set([
+      ...(rascunhoDaIaPendente && propostaId ? (itensDaProposta ?? []) : []),
+      ...(itensDaTroca?.secao === secaoId ? itensDaTroca.ids : []),
+    ]),
+  ]
+
   const trocarSecao = (id: string) => {
     if (active && naoGravado) {
       const secaoId = active.id
       const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
-      const itens = aceitando ? (itensDaProposta ?? []) : []
+      const itens = itensParaMarcar(secaoId)
       salvar.mutate(
         { ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) },
         {
@@ -388,10 +403,10 @@ export default function EditorDocumento() {
       {
         onSuccess: () => {
           // Salvar aceitou a revisão para atender apontamentos: a tela oferece marcá-los (ADR-114 do back-end).
-          if (rascunhoDaIaPendente && propostaId && itensDaProposta?.length) {
-            setAtendidosNoTexto({ secao: active.id, ids: itensDaProposta })
-          }
+          const itens = itensParaMarcar(active.id)
+          if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
           setItensDaProposta(null)
+          setItensDaTroca(null)
           setSaved(true)
           setFontesDoRascunho(null)
           setRascunhoDaIaPendente(false)
@@ -441,6 +456,7 @@ export default function EditorDocumento() {
     }
     setRascunho(escrita.anterior)
     setEscrita(null)
+    setItensDaTroca(null)
     showToast("Texto anterior restaurado.")
   }
 
@@ -461,6 +477,23 @@ export default function EditorDocumento() {
     setAtendimento(null)
     limparPropostaPendente(active.id)
     showToast("Revisão aplicada. Revise o texto e salve para aceitá-la.")
+  }
+
+  /** A troca literal entra como as escritas sem IA (§114): "Desfazer" volta o texto, e salvar a grava. */
+  const aplicarTroca = (pedido: TrocaPendente) => {
+    if (!active || pedido.secao !== active.id) return
+    if (rascunhoAtualRef.current !== pedido.base) {
+      showToast("O texto foi alterado depois do pedido. Peça a troca de novo.")
+      return
+    }
+    const escrito = pedido.troca.conteudo
+    setEscrita({ secao: active.id, anterior: pedido.base, escrito, rotulo: "Onde se lê", ia: false })
+    setRascunho(escrito)
+    setItensDaTroca({
+      secao: active.id,
+      ids: [...(itensDaTroca?.secao === active.id ? itensDaTroca.ids : []), ...pedido.troca.apontamentoIds],
+    })
+    showToast("Troca aplicada. Revise o texto e salve.")
   }
 
   const descartarAtendimento = (pedido: AtendimentoPendente) => {
@@ -1066,6 +1099,7 @@ export default function EditorDocumento() {
                 onAtendimento={setAtendimento}
                 onAplicar={aplicarAtendimento}
                 onDescartar={descartarAtendimento}
+                onAplicarTroca={aplicarTroca}
                 onMarcados={() => setAtendidosNoTexto(null)}
               />
             </div>

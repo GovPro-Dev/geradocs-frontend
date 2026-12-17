@@ -33,6 +33,30 @@ export function abertos(itens: ApontamentoDoDocumento[]): ApontamentoDoDocumento
   return itens.filter((item) => item.apontamento.situacao === "aberto")
 }
 
+/**
+ * As seções que o modo "Atender Apontamentos" da etapa final percorre (ADR-116 do back-end), na ordem do documento:
+ * as que têm item aberto que vem marcado, com esses itens até o limite do pedido.
+ */
+export function secoesApontadas(
+  itens: ApontamentoDoDocumento[],
+  secoes: { id: string }[],
+): { secaoId: string; itens: ApontamentoDoDocumento[] }[] {
+  const marcaveis = abertos(itens).filter((item) => item.motivoDesmarcado === undefined)
+  return secoes
+    .map((secao) => ({
+      secaoId: secao.id,
+      itens: marcaveis
+        .filter((item) => item.apontamento.secaoAlvo?.codigo === secao.id)
+        .slice(0, LIMITE_DE_APONTAMENTOS),
+    }))
+    .filter((secao) => secao.itens.length > 0)
+}
+
+/** Os itens abertos do documento sem seção: ficam fora do modo, porque não há seção para conferir. */
+export function abertosSemSecao(itens: ApontamentoDoDocumento[]): ApontamentoDoDocumento[] {
+  return abertos(itens).filter((item) => item.apontamento.secaoAlvo === undefined)
+}
+
 /** Os abertos sem motivo para ficar de fora, até o limite do pedido. */
 export function marcadosDeInicio(itens: ApontamentoDoDocumento[]): string[] {
   return abertos(itens)

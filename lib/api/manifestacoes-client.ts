@@ -22,6 +22,7 @@ import type {
   SituacaoDaConferencia,
   TextoDaManifestacao,
   TipoDocumento,
+  TrocaNaSecao,
 } from "@/lib/types";
 
 /**
@@ -43,6 +44,7 @@ type ConferenciaApi = components["schemas"]["FindingCheckResponse"];
 type ItemDaConferenciaApi = components["schemas"]["FindingCheckItem"];
 type PreviaDaConferenciaApi = components["schemas"]["FindingCheckPreviewResponse"];
 type ApontamentosDoDocumentoApi = components["schemas"]["DocumentFindingsResponse"];
+type TrocaApi = components["schemas"]["ReadingCorrectionsResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -619,6 +621,28 @@ export async function conferirComIa(
  * Os apontamentos das manifestações ativas que miram o documento (ADR-114 do back-end), com o motivo de vir
  * desmarcado no "Atender com IA" e o detalhe da retificação que a geração traz preenchido.
  */
+/**
+ * A troca literal do "onde se lê, leia-se" dos apontamentos no texto da seção (ADR-116 do back-end). Sem IA: o servidor
+ * confere que o trecho está na seção, uma vez só. Nada é gravado.
+ */
+export async function trocarOndeSeLe(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  texto: string,
+  apontamentoIds: string[],
+): Promise<TrocaNaSecao> {
+  const r = await requisicaoProtegida<TrocaApi>(
+    `${base(processoId)}/documents/${tipos[tipo]}/sections/${encodeURIComponent(secaoId)}/reading-corrections`,
+    { method: "POST", body: JSON.stringify({ draft: texto, findingIds: apontamentoIds }) },
+  );
+  return {
+    conteudo: r.content,
+    apontamentoIds: r.appliedFindingIds,
+    recusados: r.refused.map((item) => ({ apontamentoId: item.findingId, item: item.item, motivo: item.reason })),
+  };
+}
+
 export async function listarApontamentosDoDocumento(
   processoId: string,
   tipo: TipoDocumento,
@@ -632,6 +656,7 @@ export async function listarApontamentosDoDocumento(
       manifestacao: item.manifestation,
       ...(item.checkSituation ? { conferencia: SITUACOES_DA_CONFERENCIA[item.checkSituation] } : {}),
       ...(item.holdBack ? { motivoDesmarcado: item.holdBack } : {}),
+      trocas: item.readingCorrections.map((par) => ({ ondeSeLe: par.where, leiaSe: par.read })),
     })),
     ...(resposta.rectificationDetail ? { detalheDaRetificacao: resposta.rectificationDetail } : {}),
   };

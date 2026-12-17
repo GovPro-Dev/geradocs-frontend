@@ -48,7 +48,9 @@ function apontamentoApi(id: string, posicao: number, mudanca: Record<string, unk
 const PARECER = "Parecer jurídico nº 9/2026 · Procuradoria"
 
 function comLista(findings: Record<string, unknown>[]) {
-  servidor.use(http.get(LISTA, () => HttpResponse.json({ findings })))
+  servidor.use(
+    http.get(LISTA, () => HttpResponse.json({ findings: findings.map((item) => ({ readingCorrections: [], ...item })) })),
+  )
 }
 
 const listaPadrao = () => [
@@ -90,6 +92,7 @@ function montar(extra: Partial<Parameters<typeof ApontamentosDaSecao>[0]> = {}) 
     onAtendimento: vi.fn(),
     onAplicar: vi.fn(),
     onDescartar: vi.fn(),
+    onAplicarTroca: vi.fn(),
     onMarcados: vi.fn(),
     ...extra,
   }
@@ -376,5 +379,105 @@ describe("depois de salvar a revisão", () => {
     montar({ atendidosNoTexto: ["a-6"] })
     await screen.findByRole("heading", { name: "Apontamentos desta seção" })
     expect(screen.queryByText(/O texto salvo veio/)).not.toBeInTheDocument()
+  })
+})
+
+describe("Aplicar Onde se Lê (ADR-116 do back-end)", () => {
+  const TROCA = `${BASE}/documents/ETP/sections/4/reading-corrections`
+  const comPar = () => {
+    const lista = listaPadrao()
+    return [
+      { ...lista[0]!, readingCorrections: [{ where: "garantia", read: "garantia de 12 meses" }] },
+      { ...lista[2]!, readingCorrections: [{ where: "equipamento", read: "aparelho" }] },
+      lista[4]!,
+    ]
+  }
+
+  it("só o item aberto com par oferece a troca; a diferença aparece antes de aplicar", async () => {
+    comLista(comPar())
+    let corpo: Record<string, unknown> | null = null
+    servidor.use(
+      http.post(TROCA, async ({ request }) => {
+        corpo = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          content: "O equipamento deve ter garantia de 12 meses.",
+          appliedFindingIds: ["a-1"],
+          refused: [],
+        })
+      }),
+    )
+    const { props } = montar()
+    await screen.findByRole("heading", { name: "Apontamentos desta seção" })
+    const [item1, item3, resolvido] = screen.getAllByRole("listitem")
+    expect(within(resolvido!).queryByRole("button", { name: "Aplicar Onde se Lê" })).not.toBeInTheDocument()
+
+    await userEvent.click(within(item1!).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    expect(await screen.findByRole("heading", { name: "Troca do Onde se Lê" })).toBeInTheDocument()
+    expect(corpo).toEqual({ draft: "O equipamento deve ter garantia.", findingIds: ["a-1"] })
+    expect(screen.getByText("Incluído:", { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(`${PARECER}, item 1 · Resumo do item 1`)).toBeInTheDocument()
+    // Com a diferença na tela, a outra troca e a marcação esperam, e o Atender com IA dá lugar a ela.
+    expect(within(item3!).queryByRole("button", { name: "Aplicar Onde se Lê" })).not.toBeInTheDocument()
+    expect(caixa(/item 1$/)).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Atender com IA" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Aplicar ao texto" }))
+    expect(props.onAplicarTroca).toHaveBeenCalledWith({
+      secao: "4",
+      base: "O equipamento deve ter garantia.",
+      troca: {
+        conteudo: "O equipamento deve ter garantia de 12 meses.",
+        apontamentoIds: ["a-1"],
+        recusados: [],
+      },
+    })
+    expect(screen.queryByRole("heading", { name: "Troca do Onde se Lê" })).not.toBeInTheDocument()
+  })
+
+  it("Descartar some com a diferença; o texto mudado também", async () => {
+    comLista(comPar())
+    servidor.use(
+      http.post(TROCA, () =>
+        HttpResponse.json({ content: "O aparelho deve ter garantia.", appliedFindingIds: ["a-3"], refused: [] }),
+      ),
+    )
+    const { props, rerender } = montar()
+    await screen.findByRole("heading", { name: "Apontamentos desta seção" })
+    const item3 = screen.getAllByRole("listitem")[1]!
+    await userEvent.click(within(item3).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Descartar" }))
+    expect(screen.queryByRole("heading", { name: "Troca do Onde se Lê" })).not.toBeInTheDocument()
+    expect(props.onAplicarTroca).not.toHaveBeenCalled()
+
+    await userEvent.click(within(screen.getAllByRole("listitem")[1]!).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    expect(await screen.findByRole("heading", { name: "Troca do Onde se Lê" })).toBeInTheDocument()
+    rerender(<ApontamentosDaSecao {...props} texto="Outro texto." />)
+    expect(screen.queryByRole("heading", { name: "Troca do Onde se Lê" })).not.toBeInTheDocument()
+  })
+
+  it("a recusa do servidor vira aviso com o motivo, sem diferença; o erro também", async () => {
+    comLista(comPar())
+    servidor.use(
+      http.post(TROCA, () =>
+        HttpResponse.json({
+          content: "O equipamento deve ter garantia.",
+          appliedFindingIds: [],
+          refused: [{ findingId: "a-1", item: `${PARECER}, item 1`, reason: "O trecho \"garantia\" aparece 2 vezes na seção." }],
+        }),
+      ),
+    )
+    montar()
+    await screen.findByRole("heading", { name: "Apontamentos desta seção" })
+    await userEvent.click(within(screen.getAllByRole("listitem")[0]!).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("O trecho \"garantia\" aparece 2 vezes na seção."))
+    expect(screen.queryByRole("heading", { name: "Troca do Onde se Lê" })).not.toBeInTheDocument()
+
+    servidor.use(http.post(TROCA, () => HttpResponse.json({ detail: "Este apontamento já foi resolvido." }, { status: 400 })))
+    await userEvent.click(within(screen.getAllByRole("listitem")[0]!).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Este apontamento já foi resolvido."))
+
+    servidor.use(http.post(TROCA, () => HttpResponse.json({}, { status: 500 })))
+    await userEvent.click(within(screen.getAllByRole("listitem")[0]!).getByRole("button", { name: "Aplicar Onde se Lê" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledTimes(3))
   })
 })
