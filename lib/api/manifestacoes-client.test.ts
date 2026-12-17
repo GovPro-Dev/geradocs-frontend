@@ -22,7 +22,7 @@ const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
 const arquivoApi = {
   revision: 2,
   current: true,
-  fileName: "Parecer 471.pdf",
+  fileName: "Parecer 9.pdf",
   mediaType: "application/pdf",
   byteSize: 91_204,
   sha256: SHA,
@@ -39,11 +39,11 @@ const manifestacaoApi = {
   kind: "LEGAL_OPINION",
   kindLabel: "Parecer jurídico",
   issuer: "Procuradoria Municipal",
-  issuerNumber: "471/2025",
-  protocolNumber: "6178/2025",
+  issuerNumber: "9/2026",
+  protocolNumber: "4321/2025",
   issuedOn: "2025-12-01",
   pieceReference: "fls. 40-44",
-  label: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+  label: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
   version: 3,
   currentFile: arquivoApi,
   openFindings: 2,
@@ -160,16 +160,16 @@ describe("a lista das manifestações", () => {
         tipo: "LEGAL_OPINION",
         tipoRotulo: "Parecer jurídico",
         emissor: "Procuradoria Municipal",
-        numeroDoEmissor: "471/2025",
-        protocolo: "6178/2025",
+        numeroDoEmissor: "9/2026",
+        protocolo: "4321/2025",
         emitidaEm: "2025-12-01",
         peca: "fls. 40-44",
-        rotulo: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+        rotulo: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
         versao: 3,
         arquivoVigente: {
           revisao: 2,
           vigente: true,
-          nomeDoArquivo: "Parecer 471.pdf",
+          nomeDoArquivo: "Parecer 9.pdf",
           formato: "PDF",
           tamanho: 91_204,
           sha256: SHA,
@@ -349,11 +349,11 @@ describe("a manifestação", () => {
   it("anexar manda o arquivo e os dados aparados, com o branco como nulo", async () => {
     const capturado = capturarMultipart(`${BASE}/manifestations`)
     const { anexarManifestacao } = await cliente()
-    const arquivo = new File(["%PDF-1.7"], "Parecer 471.pdf", { type: "application/pdf" })
+    const arquivo = new File(["%PDF-1.7"], "Parecer 9.pdf", { type: "application/pdf" })
 
     const anexada = await anexarManifestacao(PROCESSO, arquivo, DADOS)
 
-    expect(capturado.arquivo?.name).toBe("Parecer 471.pdf")
+    expect(capturado.arquivo?.name).toBe("Parecer 9.pdf")
     expect(capturado.tipoDosDados).toBe("application/json")
     expect(capturado.dados).toEqual({
       kind: "TECHNICAL_OPINION",
@@ -436,7 +436,7 @@ describe("a manifestação", () => {
           new HttpResponse(bytes, {
             headers: {
               "Content-Type": "application/pdf",
-              "Content-Disposition": "attachment; filename*=UTF-8''parecer%20471.pdf",
+              "Content-Disposition": "attachment; filename*=UTF-8''parecer%209.pdf",
             },
           }),
       ),
@@ -444,7 +444,7 @@ describe("a manifestação", () => {
     const { baixarArquivoDaManifestacao } = await cliente()
     const { conteudo, nomeSugerido } = await baixarArquivoDaManifestacao(PROCESSO, MANIFESTACAO, 1)
     expect(new Uint8Array(await conteudo.arrayBuffer())).toEqual(bytes)
-    expect(nomeSugerido).toBe("parecer 471.pdf")
+    expect(nomeSugerido).toBe("parecer 9.pdf")
   })
 })
 
@@ -1004,24 +1004,24 @@ describe("os apontamentos do documento (ADR-114)", () => {
           findings: [
             {
               finding: apontamentoMinimoApi,
-              manifestation: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+              manifestation: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
               checkSituation: "ALREADY_IN_RECORD",
               holdBack: "A conferência diz que o documento pedido já está nos autos.",
             },
             { finding: apontamentoApi, manifestation: "Despacho" },
           ],
-          rectificationDetail: "Atendimento ao Parecer jurídico nº 471/2025, item 1",
+          rectificationDetail: "Atendimento ao Parecer jurídico nº 9/2026, item 1",
         }),
       ),
     )
     const { listarApontamentosDoDocumento } = await cliente()
 
     const lista = await listarApontamentosDoDocumento(PROCESSO, "ETP")
-    expect(lista.detalheDaRetificacao).toBe("Atendimento ao Parecer jurídico nº 471/2025, item 1")
+    expect(lista.detalheDaRetificacao).toBe("Atendimento ao Parecer jurídico nº 9/2026, item 1")
     expect(lista.itens).toHaveLength(2)
     expect(lista.itens[0]).toMatchObject({
       apontamento: { id: APONTAMENTO, ordem: 2, situacao: "aberto" },
-      manifestacao: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+      manifestacao: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
       conferencia: "nos_autos",
       motivoDesmarcado: "A conferência diz que o documento pedido já está nos autos.",
     })

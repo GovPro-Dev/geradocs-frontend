@@ -657,7 +657,7 @@ export default function HubProcesso() {
                   value={numeroNoOrgao}
                   onChange={(e) => setNumeroNoOrgao(e.target.value)}
                   ariaLabel="Número do processo no órgão"
-                  placeholder="Ex: 006178/2025"
+                  placeholder="Ex: 004321/2025"
                 />
                 <p className="m-0 mt-1 text-xs text-text-3">
                   {problemaNoNumero ??

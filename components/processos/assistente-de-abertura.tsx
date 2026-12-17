@@ -720,7 +720,7 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                     id="numero-no-orgao"
                     value={numeroNoOrgao}
                     onChange={(e) => setNumeroNoOrgao(e.target.value)}
-                    placeholder="Ex: 006178/2025"
+                    placeholder="Ex: 004321/2025"
                   />
                   {problemaNoNumero && (
                     <div className="mt-2">

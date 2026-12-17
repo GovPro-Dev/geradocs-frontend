@@ -325,12 +325,12 @@ describe("novo processo: o número no órgão", () => {
   it("informado, vai aparado ao servidor e aparece no resumo", async () => {
     const capturado = capturarCriacao()
     await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText("Número do Processo no Órgão"), "  006178/2025 ")
-    expect(screen.getByText("Número no órgão").nextElementSibling).toHaveTextContent("006178/2025")
+    await userEvent.type(screen.getByLabelText("Número do Processo no Órgão"), "  004321/2025 ")
+    expect(screen.getByText("Número no órgão").nextElementSibling).toHaveTextContent("004321/2025")
     await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
     await userEvent.click(await screen.findByRole("button", { name: /Criar Processo/ }))
 
-    await waitFor(() => expect(capturado.dados?.externalProtocolNumber).toBe("006178/2025"))
+    await waitFor(() => expect(capturado.dados?.externalProtocolNumber).toBe("004321/2025"))
   })
 
   it("acima de 60 caracteres, diz o limite e não segue", async () => {

@@ -24,7 +24,7 @@ const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 const MANIFESTACAO = "7a1c2b00-2222-4333-8444-555566667777"
 const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
 const LEITURA = `${BASE}/manifestations/${MANIFESTACAO}/reading`
-const TEXTO = `PARECER JURÍDICO Nº 471/2026
+const TEXTO = `PARECER JURÍDICO Nº 123/2026
 Recomenda-se juntar a certidão negativa de débitos trabalhistas.
 Condiciona-se a publicação à inclusão da matriz de riscos.
 DESPACHO DE HOMOLOGAÇÃO
@@ -35,7 +35,7 @@ const manifestacao: Manifestacao = {
   tipo: "LEGAL_OPINION",
   tipoRotulo: "Parecer jurídico",
   emissor: "Procuradoria Municipal",
-  rotulo: "Parecer jurídico nº 471/2026 · Procuradoria Municipal",
+  rotulo: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
   versao: 1,
   arquivoVigente: {
     revisao: 1,
@@ -61,7 +61,7 @@ const PREVIA = {
   revision: 1,
   pageCount: 3,
   paragraphs: [
-    { index: 0, page: 1, text: "PARECER JURÍDICO Nº 471/2026\nInteressada: CPF [CPF]", detections: ["CPF"] },
+    { index: 0, page: 1, text: "PARECER JURÍDICO Nº 123/2026\nInteressada: CPF [CPF]", detections: ["CPF"] },
     { index: 1, page: 2, text: "Recomenda-se juntar a certidão negativa de débitos trabalhistas.", detections: [] },
     { index: 2, page: 3, text: "DESPACHO DE HOMOLOGAÇÃO", detections: [] },
   ],
