@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@/components/ui"
 import { IconPlus } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
 import { ConferenciaComIa, ConferenciaDoItem } from "@/components/manifestacoes/conferencia-com-ia"
 import { LeituraComIa } from "@/components/manifestacoes/leitura-com-ia"
@@ -28,6 +29,7 @@ import {
   trechoEstaNoTexto,
 } from "@/lib/dominio"
 import { formatDataHora } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
   Apontamento,
   ApontamentoInput,
@@ -46,6 +48,12 @@ const TOM_DA_SITUACAO: Record<SituacaoDoApontamento, "warning" | "success" | "ne
 }
 
 const OPCOES_DE_FORMA = FORMAS_DE_ATENDIMENTO.map((f) => ({ value: f.codigo, label: f.rotulo }))
+
+const ATENDIMENTO_EM_BRANCO: AtendimentoInput = {
+  forma: "DOCUMENT_RECTIFICATION",
+  nota: "",
+  versaoQueAtendeu: null,
+}
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -98,6 +106,8 @@ export function ApontamentosDaManifestacao({
   const conferencia = useConferenciaDosApontamentos(processoId, manifestacao.id, !manifestacao.excluida)
   const porItem = new Map(conferencia.data?.itens.map((item) => [item.apontamentoId, item]))
   const abertos = apontamentos.filter((a) => a.situacao === "aberto").length
+  // O item novo digitado e não registrado volta aberto depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(podeAcrescentar ? `apontamento:novo:${manifestacao.id}` : null, () => setRegistrando(true))
 
   return (
     <div className="flex flex-col gap-3">
@@ -209,6 +219,10 @@ function ItemDoApontamento({
   const excluir = useExcluirApontamento(processoId, manifestacaoId)
   const aberto = apontamento.situacao === "aberto"
   const fechar = () => setAcao("nenhuma")
+  useAbrirComRascunho(podeMudar && aberto ? `apontamento:atender:${apontamento.id}` : null, () => setAcao("atender"))
+  useAbrirComRascunho(podeMudar && texto !== undefined ? `apontamento:corrigir:${apontamento.id}` : null, () =>
+    setAcao("corrigir"),
+  )
 
   return (
     <li className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4">
@@ -355,6 +369,12 @@ function FormularioDoApontamento({
   const registrar = useRegistrarApontamento(processoId, manifestacaoId)
   const corrigir = useCorrigirApontamento(processoId, manifestacaoId)
   const [rascunho, setRascunho] = useState<ApontamentoInput>(() => rascunhoDe(apontamento))
+  const local = useRascunhoLocal(
+    apontamento ? `apontamento:corrigir:${apontamento.id}` : `apontamento:novo:${manifestacaoId}`,
+    rascunho,
+    rascunhoDe(apontamento),
+    setRascunho,
+  )
   const pendente = registrar.isPending || corrigir.isPending
   const problema = problemaNoApontamento(rascunho, texto)
   const trechoFora = rascunho.trecho.trim().length > 0 && !trechoEstaNoTexto(rascunho.trecho, texto)
@@ -366,6 +386,7 @@ function FormularioDoApontamento({
         { apontamentoId: apontamento.id, apontamento: rascunho, versao: apontamento.versao },
         {
           onSuccess: () => {
+            local.concluir()
             showToast(`Item ${apontamento.ordem} corrigido.`)
             onFechar()
           },
@@ -376,6 +397,7 @@ function FormularioDoApontamento({
     }
     registrar.mutate(rascunho, {
       onSuccess: (novo) => {
+        local.concluir()
         showToast(`Item ${novo.ordem} registrado.`)
         onFechar()
       },
@@ -385,6 +407,7 @@ function FormularioDoApontamento({
 
   return (
     <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <CamposDoApontamento
         processoId={processoId}
         documentos={documentos}
@@ -399,7 +422,15 @@ function FormularioDoApontamento({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={pendente} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pendente}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -430,12 +461,17 @@ function FormularioDoAtendimento({
   const showToast = useToast()
   const id = useId()
   const atender = useAtenderApontamento(processoId, manifestacaoId)
-  const [atendimento, setAtendimento] = useState<AtendimentoInput>({
-    forma: "DOCUMENT_RECTIFICATION",
-    nota: "",
-    versaoQueAtendeu: null,
-  })
+  const [atendimento, setAtendimento] = useState<AtendimentoInput>(ATENDIMENTO_EM_BRANCO)
   const [versaoDigitada, setVersaoDigitada] = useState("")
+  const local = useRascunhoLocal(
+    `apontamento:atender:${apontamento.id}`,
+    { atendimento, versaoDigitada },
+    { atendimento: ATENDIMENTO_EM_BRANCO, versaoDigitada: "" },
+    (valores) => {
+      setAtendimento(valores.atendimento)
+      setVersaoDigitada(valores.versaoDigitada)
+    },
+  )
   const forma = FORMAS_DE_ATENDIMENTO.find((f) => f.codigo === atendimento.forma)
   const temDocumento = apontamento.documentoAlvo !== undefined
   const mostraVersao = atendimento.forma === "DOCUMENT_RECTIFICATION" && temDocumento
@@ -443,6 +479,7 @@ function FormularioDoAtendimento({
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Forma de Atendimento" required>
           <Dropdown
@@ -507,7 +544,15 @@ function FormularioDoAtendimento({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={atender.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={atender.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -519,6 +564,7 @@ function FormularioDoAtendimento({
               { apontamentoId: apontamento.id, atendimento, versao: apontamento.versao },
               {
                 onSuccess: (resolvido) => {
+                  local.concluir()
                   showToast(`Item ${resolvido.ordem}: ${resolvido.situacaoRotulo.toLowerCase()}.`)
                   onFechar()
                 },

@@ -38,6 +38,13 @@ export function CamposDoApontamento({
   const [paginaDigitada, setPaginaDigitada] = useState(valor.pagina ? String(valor.pagina) : "")
   const secoes = useSecoes(processoId, valor.documentoAlvo ?? "ETP", valor.documentoAlvo !== null)
   const trechoFora = valor.trecho.trim().length > 0 && !trechoEstaNoTexto(valor.trecho, texto)
+  // O que foi digitado vale enquanto diz a mesma página; a que voltou do rascunho (decisão 150) aparece como é.
+  const paginaMostrada =
+    (paginaDigitada === "" ? null : Number(paginaDigitada)) === valor.pagina
+      ? paginaDigitada
+      : valor.pagina === null
+        ? ""
+        : String(valor.pagina)
 
   // O documento que saiu do processo continua escolhido no item antigo, para a correção não o perder.
   const opcoesDeDocumento = [
@@ -92,7 +99,7 @@ export function CamposDoApontamento({
           <Input
             id={`${id}-pagina`}
             inputMode="numeric"
-            value={paginaDigitada}
+            value={paginaMostrada}
             onChange={(e) => {
               const digitos = e.target.value.replace(/\D/g, "")
               setPaginaDigitada(digitos)

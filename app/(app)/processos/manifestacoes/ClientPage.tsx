@@ -7,7 +7,7 @@ import { useState } from "react"
 import { Button, InfoBanner, Tag } from "@/components/ui"
 import { IconArrowRight, IconPlus } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
-import { AnexarManifestacao } from "@/components/manifestacoes/anexar-manifestacao"
+import { AnexarManifestacao, chaveDaManifestacaoNova } from "@/components/manifestacoes/anexar-manifestacao"
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { DespachoDeResposta } from "@/components/manifestacoes/despacho-de-resposta"
 import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manifestacao"
@@ -19,6 +19,7 @@ import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/a
 import { apontamentosAbertosPorExtenso, avisoDoEncerrado } from "@/lib/dominio"
 import { rotaDasManifestacoes, rotaDoProcesso } from "@/lib/documentos/rotas"
 import { formatData } from "@/lib/format"
+import { useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import type { Manifestacao } from "@/lib/types"
 
 /**
@@ -39,6 +40,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
   const manifestacoes = useManifestacoes(processoId)
   const [anexando, setAnexando] = useState(false)
   const [verExcluidas, setVerExcluidas] = useState(false)
+  // Os dados da manifestação digitados e não anexados reabrem o formulário (§150).
+  useAbrirComRascunho(
+    processo.data && processo.data.status !== "concluido" ? chaveDaManifestacaoNova(processoId) : null,
+    () => setAnexando(true),
+  )
 
   const voltar = (
     <Link

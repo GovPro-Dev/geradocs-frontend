@@ -156,6 +156,7 @@ import {
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
+import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
 import type {
   AberturaDoProcessoNovo,
   AnexoExternoInput,
@@ -267,6 +268,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.logout(),
     onSuccess: () => {
+      apagarRascunhos()
       queryClient.setQueryData(chaves.sessao, null)
       queryClient.clear()
     },

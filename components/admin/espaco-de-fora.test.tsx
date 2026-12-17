@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EspacoDeFora } from "@/components/admin/espaco-de-fora"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { fireEvent, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -101,6 +101,7 @@ describe("teto dos documentos de fora da entidade", () => {
       expect(avisos).toHaveBeenCalledWith("Teto dos documentos de fora de Prefeitura de Teste atualizado."),
     )
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:espaco-de-fora:${ENTIDADE}`)).toBeNull()
   })
 
   it("zero é aceito e vai com Enter", async () => {
@@ -154,6 +155,22 @@ describe("teto dos documentos de fora da entidade", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(put).not.toHaveBeenCalled()
+  })
+
+  it("o teto digitado volta com o campo aberto depois de atualizar; Esc o tira da aba (decisão 150)", async () => {
+    comEspaco(100 * MB, 0, false)
+    renderizar(<EspacoDeFora entidadeId={ENTIDADE} nome="Prefeitura de Teste" />)
+    await abrir()
+    await userEvent.clear(campo())
+    await userEvent.type(campo(), "250")
+    cleanup()
+
+    renderizar(<EspacoDeFora entidadeId={ENTIDADE} nome="Prefeitura de Teste" />)
+    await waitFor(() => expect(campo()).toHaveValue("250"))
+    expect(screen.getByText("Recuperado, ainda não salvo.")).toBeInTheDocument()
+    fireEvent.keyDown(campo(), { key: "Escape" })
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:espaco-de-fora:${ENTIDADE}`)).toBeNull()
   })
 
   it("mostra o motivo do servidor quando a definição é recusada", async () => {

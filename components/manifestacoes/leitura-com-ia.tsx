@@ -14,9 +14,11 @@ import {
   plural,
   type PropostaEmRevisao,
 } from "@/components/manifestacoes/propostas-da-ia"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useConfirmarLeitura, useEstadoDaIa, useLerComIa, usePreviaDaLeitura } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { chamadasDaLeitura, problemaNaConfirmacaoDaLeitura } from "@/lib/dominio"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
   DadoMascarado,
   DadosDaManifestacao,
@@ -84,6 +86,10 @@ export function LeituraComIa({
   const [tirados, setTirados] = useState<ReadonlySet<number>>(new Set())
   const [ciencia, setCiencia] = useState(false)
   const [leitura, setLeitura] = useState<LeituraDaIa | null>(null)
+  // A leitura paga não se perde ao atualizar a página: fica na aba até confirmar ou descartar (decisão 150).
+  useRascunhoLocal(`leitura-ia:${manifestacao.id}`, { leitura }, { leitura: null as LeituraDaIa | null }, (valores) =>
+    setLeitura(valores.leitura),
+  )
   const [restante, setRestante] = useState<{ sobra?: Sobra; mais: boolean } | null>(null)
 
   const motivoDaIa =
@@ -434,6 +440,20 @@ function PropostasDaLeitura({
   const [propostas, setPropostas] = useState<PropostaEmRevisao[]>(() => leitura.propostas.map(emRevisao))
   const [registrarHomologacao, setRegistrarHomologacao] = useState(leitura.homologacao !== undefined)
   const [homologacao, setHomologacao] = useState<DadosDaManifestacao>(HOMOLOGACAO_EM_BRANCO)
+  const local = useRascunhoLocal(
+    `leitura-ia:revisao:${manifestacaoId}`,
+    { propostas, registrarHomologacao, homologacao },
+    {
+      propostas: leitura.propostas.map(emRevisao),
+      registrarHomologacao: leitura.homologacao !== undefined,
+      homologacao: HOMOLOGACAO_EM_BRANCO,
+    },
+    (valores) => {
+      setPropostas(valores.propostas)
+      setRegistrarHomologacao(valores.registrarHomologacao)
+      setHomologacao(valores.homologacao)
+    },
+  )
 
   // Sem homologação nesta confirmação nem registrada antes, o item dela não tem onde ficar.
   const semLugar = (p: PropostaEmRevisao) =>
@@ -466,6 +486,7 @@ function PropostasDaLeitura({
           ].filter((parte): parte is string => parte !== null)
           const frase = partes.join(" e ")
           showToast(`${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`)
+          local.concluir()
           onFechar(true)
         },
       },
@@ -473,6 +494,7 @@ function PropostasDaLeitura({
 
   return (
     <section aria-label="Propostas da IA" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div>
         <h3 className="m-0 font-display text-md font-bold text-text-1">Propostas da IA</h3>
         <p className="m-0 mt-0.5 text-sm text-text-3">
@@ -520,7 +542,15 @@ function PropostasDaLeitura({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={confirmar.isPending} onClick={() => onFechar(false)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={confirmar.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar(false)
+          }}
+        >
           Descartar
         </Button>
         <Button

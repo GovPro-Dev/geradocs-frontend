@@ -17,6 +17,7 @@ import {
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   corpoDoDocumento,
   pendenciasDaGeracao,
@@ -35,6 +36,7 @@ import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
 import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
 import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -114,6 +116,20 @@ export function EtapaFinal({
     setNovaVersao(detalhe === null ? escolha : { ...escolha, detalhe })
   }
   const [tentou, setTentou] = useState(false)
+  /*
+    O digitado sobrevive à atualização da página (§150). A chave leva a versão
+    vigente: gerada a seguinte, o que ficou para trás não volta. O CPF digitado
+    não é guardado na aba.
+  */
+  const local = useRascunhoLocal(
+    `etapa-final:${processoId}:${tipo}:${versaoAtual}`,
+    { escolha: { ...escolha, cpf: "" }, novaVersao },
+    { escolha: ESCOLHA_INICIAL, novaVersao: NOVA_VERSAO_INICIAL },
+    (valores) => {
+      setEscolha({ ...valores.escolha, cpf: "" })
+      setNovaVersao(valores.novaVersao)
+    },
+  )
   const elaboracaoOk = Object.keys(errosDaElaboracao(escolha)).length === 0
   // A v1 do documento com versão 0 feita fora diz se é incorporação ou
   // retificação (ADR-109 do back-end). Enquanto a situação não chega, o botão
@@ -223,6 +239,7 @@ export function EtapaFinal({
           Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.
         </InfoBanner>
       )}
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <ElaboracaoDoDocumento
         processoId={processoId}
         tipo={tipo}

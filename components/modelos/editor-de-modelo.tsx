@@ -4,9 +4,18 @@ import { useState } from "react"
 
 import { Button, Dropdown, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
 import { ErrorState, InlineSpinner } from "@/components/shared/estados"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useDetalheDoModelo } from "@/lib/api/hooks"
 import type { DadosDoModelo, DetalheDoModelo, MinutaDaAgu, ModeloDoOrgao } from "@/lib/api/modelos-client"
 import { errosDoModelo, textosAlterados } from "@/lib/modelos/modelo"
+import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+
+/** Onde fica na aba a minuta escolhida para o modelo novo (§150). */
+export const CHAVE_DO_MODELO_NOVO = "modelo-novo"
+
+/** Onde ficam na aba os textos do modelo novo, por minuta, ou da versão seguinte de um modelo (§150). */
+export const chaveDoModelo = (modelo: ModeloDoOrgao | undefined, codigoDaBase: string) =>
+  modelo ? `modelo:${modelo.codigo}` : `${CHAVE_DO_MODELO_NOVO}:${codigoDaBase}`
 
 /**
  * O formulário do modelo do órgão (§88): a minuta de base, o título, a
@@ -31,6 +40,15 @@ export function EditorDeModelo({
 }) {
   const [base, setBase] = useState<string | null>(modelo ? modelo.codigoDaBase : null)
   const detalhe = useDetalheDoModelo(modelo ? modelo.codigo : base)
+  // A minuta escolhida para o modelo novo volta depois de atualizar, e com ela os textos (§150).
+  const localDaBase = useRascunhoLocal(modelo ? null : CHAVE_DO_MODELO_NOVO, { base }, { base: null }, (valores) =>
+    setBase(valores.base),
+  )
+  const cancelar = () => {
+    localDaBase.concluir()
+    if (base) esquecerRascunho(chaveDoModelo(modelo, base))
+    onCancelar()
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -38,7 +56,11 @@ export function EditorDeModelo({
         <FormField label="Minuta da AGU de Base" required>
           <Dropdown
             value={base ?? ""}
-            onChange={(valor) => setBase(valor || null)}
+            onChange={(valor) => {
+              // Outra minuta é outro formulário: o texto digitado sobre a anterior sai da aba.
+              if (base) esquecerRascunho(chaveDoModelo(undefined, base))
+              setBase(valor || null)
+            }}
             options={[
               { value: "", label: "Escolha a minuta" },
               ...minutas.map((minuta) => ({
@@ -59,12 +81,12 @@ export function EditorDeModelo({
           modelo={modelo}
           pendente={pendente}
           onPublicar={(dados) => onPublicar(modelo ? modelo.codigo : detalhe.data.codigo, dados)}
-          onCancelar={onCancelar}
+          onCancelar={cancelar}
         />
       )}
       {!detalhe.data && (
         <div>
-          <Button variant="ghost" onClick={onCancelar}>
+          <Button variant="ghost" onClick={cancelar}>
             Cancelar
           </Button>
         </div>
@@ -86,12 +108,15 @@ function Formulario({
   onPublicar: (dados: DadosDoModelo) => void
   onCancelar: () => void
 }) {
-  const [dados, setDados] = useState<DadosDoModelo>({
+  const [inicial] = useState<DadosDoModelo>(() => ({
     titulo: modelo?.titulo ?? "",
     descricao: modelo?.descricao ?? "",
     justificativa: modelo?.justificativa ?? "",
     textos: Object.fromEntries(detalhe.secoes.map((secao) => [secao.codigo, secao.texto])),
-  })
+  }))
+  const [dados, setDados] = useState<DadosDoModelo>(inicial)
+  // O título, a justificativa e os textos digitados voltam depois de atualizar (§150).
+  const local = useRascunhoLocal(chaveDoModelo(modelo, detalhe.codigo), dados, inicial, setDados)
   const [tentou, setTentou] = useState(false)
   const erros = errosDoModelo(dados)
 
@@ -105,6 +130,7 @@ function Formulario({
 
   return (
     <div className="flex flex-col gap-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label="Título" required>
         <Input
           value={dados.titulo}

@@ -2,9 +2,9 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
 import NovoProcesso from "@/app/(app)/processos/novo/page"
-import { sessaoServidor } from "@/lib/teste/fixtures-api"
+import { processoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 const avisos = vi.hoisted(() => vi.fn())
@@ -355,6 +355,57 @@ describe("novo processo: o número no órgão", () => {
  * os dois cliques chegam na mesma tarefa, antes de o botão ficar desligado, e o
  * servidor gravava dois processos.
  */
+describe("novo processo: o digitado e não criado (decisão 150)", () => {
+  const CHAVE = "geradocs:rascunho:abertura:novo"
+
+  it("volta no primeiro passo depois de atualizar; criar o processo o apaga", async () => {
+    let criado: Record<string, unknown> | null = null
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
+        const corpo = await request.formData()
+        criado = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+        return HttpResponse.json(processoApi, { status: 201 })
+      }),
+    )
+    comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+    await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
+    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
+    await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Reforma da escola")
+    await userEvent.type(screen.getByLabelText("Número do Processo no Órgão"), "004321/2025")
+    cleanup()
+
+    renderizar(<NovoProcesso />)
+    expect(await screen.findByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    // No primeiro passo, com a modalidade já escolhida: segue sem escolher de novo.
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
+    expect(await screen.findByLabelText("Número do Processo no Órgão")).toHaveValue("004321/2025")
+    expect(screen.getByPlaceholderText(/Modernização dos laboratórios/)).toHaveValue("Reforma da escola")
+    await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Reforma")
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Criar Processo/ }))
+
+    await waitFor(() => expect(criado).not.toBeNull())
+    expect(criado).toMatchObject({ externalProtocolNumber: "004321/2025" })
+    await waitFor(() => expect(window.sessionStorage.getItem(CHAVE)).toBeNull())
+  })
+
+  it("descartar volta ao formulário em branco", async () => {
+    comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+    await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Reforma da escola")
+    cleanup()
+
+    renderizar(<NovoProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.queryByText("Recuperamos o que você digitou aqui e não salvou.")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
+    expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
+  })
+})
+
 describe("novo processo: o duplo clique", () => {
   it("manda um pedido só; a recusa vira aviso, e o clique seguinte manda de novo", async () => {
     let pedidos = 0

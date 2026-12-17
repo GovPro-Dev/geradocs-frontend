@@ -6,10 +6,12 @@ import { Button, FormField, InfoBanner, Tag, Textarea, ValidationMsg } from "@/c
 import { IconSparkles } from "@/components/ui/icons"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { ApiError } from "@/lib/api/auth-client"
 import { useAvaliacaoDoCaminho, useAvaliarCaminho, useEscolherCaminho, useEstadoDaIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { formatContagemBR, formatDataHora } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { ApontamentoLigado, AvaliacaoDoCaminho, CaminhoDoProcesso } from "@/lib/types"
 
 /** A nota da escolha, como o servidor limita. */
@@ -82,6 +84,10 @@ function Painel({
 }) {
   const [escolhendo, setEscolhendo] = useState<CaminhoDoProcesso | null>(null)
   const { avaliacao, escolha } = dados
+  // A escolha digitada e não confirmada volta aberta depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:retificar`, () => setEscolhendo("retificar"))
+  useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:responder`, () => setEscolhendo("responder"))
+  useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:recomecar`, () => setEscolhendo("recomecar"))
 
   return (
     <>
@@ -325,6 +331,9 @@ function Escolher({
   const showToast = useToast()
   const escolher = useEscolherCaminho(processoId)
   const [nota, setNota] = useState("")
+  const local = useRascunhoLocal(`caminho:${processoId}:${caminho}`, { nota }, { nota: "" }, (valores) =>
+    setNota(valores.nota),
+  )
   const avaliacao = dados.avaliacao
   const troca = avaliacao !== null && avaliacao.sugerido !== caminho
   const limpa = nota.trim()
@@ -348,6 +357,7 @@ function Escolher({
       { caminho, avaliacaoId: avaliacao?.id ?? null, nota: limpa === "" ? null : limpa },
       {
         onSuccess: () => {
+          local.concluir()
           showToast(`Caminho escolhido: ${rotulo}.`)
           onFechar()
         },
@@ -356,6 +366,7 @@ function Escolher({
 
   return (
     <div role="group" aria-label={`Escolher ${rotulo}`} className="flex flex-col gap-2 border-t border-border-soft pt-2.5">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label={troca ? "Por que troca a sugestão da IA" : "Nota (opcional)"} htmlFor={`${id}-nota`}>
         <Textarea id={`${id}-nota`} rows={3} value={nota} onChange={(e) => setNota(e.target.value)} />
       </FormField>
@@ -366,7 +377,15 @@ function Escolher({
       )}
       {escolher.isError && <ValidationMsg type="error" msg={escolher.error.message} />}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={escolher.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={escolher.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button

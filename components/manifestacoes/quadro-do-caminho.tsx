@@ -5,8 +5,10 @@ import { type ReactNode, useId, useState } from "react"
 import { Button, FormField, Input, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useDeclararPublicacaoDoEdital, useQuadroDoCaminho } from "@/lib/api/hooks"
 import { formatBRL, formatContagemBR, formatData } from "@/lib/format"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { QuadroDoCaminho as Quadro } from "@/lib/types"
 
 /** A mensagem do servidor, ou a de reserva. */
@@ -203,6 +205,9 @@ function PublicacaoDoEdital({ processoId, publicadoEm }: { processoId: string; p
   const declarar = useDeclararPublicacaoDoEdital(processoId)
   const [data, setData] = useState(publicadoEm ?? "")
   const [erro, setErro] = useState<string | null>(null)
+  // A data escolhida e não salva volta depois de atualizar (§150). Salva, ela
+  // vira a base do quadro e sai da aba sozinha.
+  const local = useRascunhoLocal(`edital:${processoId}`, { data }, { data: publicadoEm ?? "" }, (v) => setData(v.data))
   const problema =
     data === "" ? "Escolha a data da publicação." : data === publicadoEm ? "Esta já é a data salva." : null
 
@@ -219,6 +224,7 @@ function PublicacaoDoEdital({ processoId, publicadoEm }: { processoId: string; p
 
   return (
     <div className="mt-3 flex flex-wrap items-end gap-2">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="basis-full" />
       <div className="w-48">
         <FormField label="Edital Publicado em" htmlFor={campoId}>
           <Input id={campoId} type="date" value={data} onChange={(e) => setData(e.target.value)} />

@@ -15,7 +15,11 @@ import { ApiError } from "@/lib/api/auth-client"
 import { useCriarUsuario, useEntidades, useRemoverUsuario, useUsuarios } from "@/lib/api/hooks"
 import { formatCPF } from "@/lib/auth/cpf"
 import { formatDataHora } from "@/lib/format"
+import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import { PERFIL_ACESSO_LABEL, type PerfilAcesso, type Usuario } from "@/lib/types"
+
+/** Onde fica na aba o cadastro de servidor digitado e não enviado (§150). */
+const CADASTRO_NOVO = "servidor-novo:admin"
 
 /** Só os dois perfis de entidade: o admin geral não é listado aqui. */
 const perfilTone = (p: PerfilAcesso) => (p === "coordenador" ? "success" : "neutral")
@@ -36,6 +40,8 @@ export default function AdminServidores() {
   const [novo, setNovo] = useState(false)
   const [credenciais, setCredenciais] = useState<{ nome: string; chave: string; senha: string } | null>(null)
   const [fichaAberta, setFichaAberta] = useState<string | null>(null)
+  // O cadastro digitado e não enviado volta aberto depois de atualizar, sem o CPF (§150).
+  useAbrirComRascunho(CADASTRO_NOVO, () => setNovo(true))
 
   /**
    * Esta tela é a dos servidores das entidades.
@@ -74,6 +80,7 @@ export default function AdminServidores() {
           senha: criado.senhaProvisoria,
         })
         showToast("Servidor cadastrado.")
+        esquecerRascunho(CADASTRO_NOVO)
         setNovo(false)
       },
       onError: (e) => showToast(e instanceof Error ? e.message : "Não foi possível cadastrar."),
@@ -108,6 +115,8 @@ export default function AdminServidores() {
           onClick={() => {
             // A recusa da tentativa anterior não vale para um painel que reabre vazio.
             criar.reset()
+            // Fechar pelo mesmo botão é desistir, como o Cancelar.
+            if (novo) esquecerRascunho(CADASTRO_NOVO)
             setNovo((v) => !v)
           }}
         >
@@ -154,6 +163,7 @@ export default function AdminServidores() {
       {novo && (
         <div className="mb-5">
           <CadastroDeServidor
+            chave={CADASTRO_NOVO}
             titulo="Cadastrar Servidor"
             entidade={{ opcoes: entidades.data ?? [] }}
             salvando={criar.isPending}

@@ -8,6 +8,8 @@ import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/compo
 import { IconArrowRight, IconCheckCircle, IconCheck, IconHelp, IconSave } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
@@ -361,6 +363,37 @@ export default function EditorDocumento() {
   ])
 
   /*
+    O que foi digitado e não salvo sobrevive à atualização da página (§150).
+    Espera a proposta pendente da IA: se há uma, o efeito acima a recoloca
+    antes, e o digitado por cima dela volta depois, com a proposta ainda à
+    espera de salvar. O texto da IA intocado não é guardado aqui: o servidor já
+    o guarda (ADR-066).
+  */
+  const chaveDoRascunho = (secaoId: string) => `secao:${processoId}:${tipo}:${secaoId}`
+  const textoSalvo = semLinhasEmBranco(active?.conteudo ?? "")
+  const textoDaIaIntocado =
+    rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection && rascunho === escrita.escrito
+  const local = useRascunhoLocal(
+    active && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
+      ? chaveDoRascunho(active.id)
+      : null,
+    {
+      rascunho: igualAoGravado || textoDaIaIntocado ? textoSalvo : rascunho,
+      orientacao: orientacaoDaSecao.texto,
+    },
+    { rascunho: textoSalvo, orientacao: "" },
+    (valores) => {
+      setRascunho(valores.rascunho)
+      setOrientacao({ secao: activeSection, texto: valores.orientacao, avisos: [] })
+    },
+  )
+  const descartarRecuperado = () => {
+    local.descartar()
+    // Com a proposta da IA à espera, descartar o digitado volta ao texto dela, não ao salvo.
+    if (rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection) setRascunho(escrita.escrito)
+  }
+
+  /*
     Trocar de seção salva o que ficou por salvar (§114), sem perguntar. Vale
     também para o rascunho da IA: salvar é aceitá-lo (ADR-066), como no botão.
     Antes, o rascunho da IA pedia confirmação do navegador para sair.
@@ -383,6 +416,7 @@ export default function EditorDocumento() {
         {
           onSuccess: () => {
             limparPropostaPendente(secaoId)
+            esquecerRascunho(chaveDoRascunho(secaoId))
             // Aceitou a revisão para atender apontamentos: a seção oferece marcá-los quando a pessoa voltar.
             if (itens.length > 0) setAtendidosNoTexto({ secao: secaoId, ids: itens })
           },
@@ -414,6 +448,7 @@ export default function EditorDocumento() {
           setPropostaId(null)
           setEscrita(null)
           limparPropostaPendente(active.id)
+          local.concluir()
           setTimeout(() => setSaved(false), 2500)
           // `irPara`, e não `trocarSecao`: o que havia na tela acabou de ser
           // gravado, e regravá-lo aqui devolveria a seção ao estado de rascunho.
@@ -654,6 +689,7 @@ export default function EditorDocumento() {
       : {}),
     ...(active?.notasDaMinuta?.length ? { notasDaMinuta: active.notasDaMinuta } : {}),
     ...(orientacaoDaSecao.erro ? { erro: orientacaoDaSecao.erro } : {}),
+    ...(active ? { chaveDasTabelas: `tabela:${processoId}:${tipo}:${active.id}` } : {}),
   }
 
   return (
@@ -1035,6 +1071,9 @@ export default function EditorDocumento() {
             </div>
           ) : null}
 
+          {local.recuperado && !naEtapaFinal ? (
+            <RascunhoRecuperado recuperado={local.recuperado} onDescartar={descartarRecuperado} className="mb-3" />
+          ) : null}
           <div ref={areaDaSecao}>
             {!naEtapaFinal && active?.painel && active.painel !== "ata" ? (
               /*
@@ -1207,6 +1246,8 @@ export default function EditorDocumento() {
           {active && !active.obrigatoria && active.origem === "catalogo" && rascunho.trim() === "" && (
             <div className="mt-4">
               <DispensaDeSecao
+                key={active.id}
+                processoId={processoId}
                 secao={active}
                 tipo={tipo}
                 pendente={salvar.isPending}

@@ -38,7 +38,7 @@ import { ConsolidacaoDaDemanda } from "@/components/processos/consolidacao-da-de
 import { ContextosDaContratacao } from "@/components/processos/contextos-da-contratacao"
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto"
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
-import { AnexarDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
+import { AnexarDocumentoExterno, chaveDoDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
 import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
@@ -47,6 +47,7 @@ import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
 import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   CATALOGO,
   agruparAnexos,
@@ -79,6 +80,12 @@ import {
 } from "@/lib/dominio"
 import { formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
 import { opcoesDeSecretaria } from "@/lib/secretarias/opcoes"
+import {
+  esquecerRascunho,
+  useAbrirComRascunho,
+  useAbrirOQueTemRascunho,
+  useRascunhoLocal,
+} from "@/lib/navegador/rascunho-local"
 import {
   NATUREZA_DO_OBJETO,
   type NaturezaDoObjeto,
@@ -163,24 +170,86 @@ export default function HubProcesso() {
    * Abre a edição da capa inteira: um lugar só para mudar o bloco principal,
    * e um "Salvar" que grava tudo junto.
    */
+  const capaSalva = processo.data
+    ? {
+        objeto: processo.data.objeto,
+        objetoDemanda: processo.data.objetoDemanda ?? "",
+        numeroNoOrgao: processo.data.numeroNoOrgao ?? "",
+        abertoNoOrgaoEm: processo.data.incorporacao?.abertoNoOrgaoEm ?? "",
+        secretaria: processo.data.secretariaId ?? "",
+        responsavel: processo.data.responsavelId ?? "",
+        valor: formatNumeroBR(processo.data.valorEstimado),
+        fundamento: (processo.data.fundamentoDaDispensa ?? "") as FundamentoDaDispensa | "",
+        naturezaDoObjeto: (processo.data.naturezaDoObjeto ?? "") as NaturezaDoObjeto | "",
+        novaModalidade: processo.data.modalidade as Modalidade | null,
+        novaForma: (processo.data.formaDaDispensa ?? "") as FormaDaDispensa | "",
+        contextosEscolhidos: declarados,
+      }
+    : null
+  type Capa = NonNullable<typeof capaSalva>
+  const preencherCapa = (capa: Capa) => {
+    setObjeto(capa.objeto)
+    setObjetoDemanda(capa.objetoDemanda)
+    setNumeroNoOrgao(capa.numeroNoOrgao)
+    setAbertoNoOrgaoEm(capa.abertoNoOrgaoEm)
+    setSecretaria(capa.secretaria)
+    setResponsavel(capa.responsavel)
+    setValor(capa.valor)
+    setFundamento(capa.fundamento)
+    setNaturezaDoObjeto(capa.naturezaDoObjeto)
+    setNovaModalidade(capa.novaModalidade)
+    setNovaForma(capa.novaForma)
+    setContextosEscolhidos(capa.contextosEscolhidos)
+  }
+
   const abrirEdicao = () => {
-    if (!processo.data) return
-    setObjeto(processo.data.objeto)
-    setObjetoDemanda(processo.data.objetoDemanda ?? "")
-    setNumeroNoOrgao(processo.data.numeroNoOrgao ?? "")
-    setAbertoNoOrgaoEm(processo.data.incorporacao?.abertoNoOrgaoEm ?? "")
-    setSecretaria(processo.data.secretariaId ?? "")
-    setResponsavel(processo.data.responsavelId ?? "")
-    setValor(formatNumeroBR(processo.data.valorEstimado))
-    setFundamento(processo.data.fundamentoDaDispensa ?? "")
-    setNaturezaDoObjeto(processo.data.naturezaDoObjeto ?? "")
-    setNovaModalidade(processo.data.modalidade)
-    setNovaForma(processo.data.formaDaDispensa ?? "")
-    setContextosEscolhidos(declarados)
+    if (!capaSalva) return
+    preencherCapa(capaSalva)
     setEditando(true)
   }
 
+  /*
+    O digitado na capa sobrevive à atualização da página (§150): a edição volta
+    aberta, com o que estava nos campos. Espera os contextos, que a capa grava
+    junto: sem eles, o salvo pareceria outro.
+  */
+  const chaveDaCapa = `capa:${processoId}`
+  const capaNaTela: Capa = {
+    objeto,
+    objetoDemanda,
+    numeroNoOrgao,
+    abertoNoOrgaoEm,
+    secretaria,
+    responsavel,
+    valor,
+    fundamento,
+    naturezaDoObjeto,
+    novaModalidade,
+    novaForma,
+    contextosEscolhidos,
+  }
+  const localDaCapa = useRascunhoLocal(
+    editando && capaSalva ? chaveDaCapa : null,
+    capaNaTela,
+    capaSalva ?? capaNaTela,
+    preencherCapa,
+  )
+  useAbrirComRascunho(capaSalva && !contextos.isPending ? chaveDaCapa : null, abrirEdicao)
+  // A justificativa do encerramento digitada e não enviada reabre a janela (§150).
+  const chaveDoEncerramento = `encerramento:${processoId}`
+  useAbrirComRascunho(
+    processo.data && processo.data.status !== "concluido" ? chaveDoEncerramento : null,
+    () => setConfirmandoEncerramento(true),
+  )
+  // O anexo de fora com autor, data ou peça digitados volta aberto no documento certo (§150).
+  useAbrirOQueTemRascunho(
+    processo.data && processo.data.status !== "concluido" ? processo.data.documentos : null,
+    (tipo) => chaveDoDocumentoExterno(processoId, tipo),
+    setAnexandoDeFora,
+  )
+
   const cancelarEdicao = () => {
+    localDaCapa.concluir()
     setEditando(false)
     setNovaModalidade(null)
   }
@@ -269,6 +338,7 @@ export default function HubProcesso() {
       if (!encerrado && mudaramOsContextos) {
         await confirmarContextos.mutateAsync(contextosEscolhidos)
       }
+      localDaCapa.concluir()
       setEditando(false)
       showToast(
         trocaDeModalidade && novaModalidade
@@ -326,6 +396,7 @@ export default function HubProcesso() {
       { processoId, justificativa },
       {
         onSuccess: () => {
+          esquecerRascunho(chaveDoEncerramento)
           setConfirmandoEncerramento(false)
           showToast("Processo encerrado. Protocole os documentos no sistema da entidade.")
         },
@@ -682,6 +753,9 @@ export default function HubProcesso() {
           (modalidade, secretaria, responsável), e por fim o que se descreve.
         */}
         <div className="mt-4 flex flex-col gap-4">
+          {editando && localDaCapa.recuperado && (
+            <RascunhoRecuperado recuperado={localDaCapa.recuperado} onDescartar={localDaCapa.descartar} />
+          )}
           {editando && (
             <dl className="m-0">
 <Campo rotulo="Descrição do Processo" editando>
@@ -1087,6 +1161,7 @@ export default function HubProcesso() {
 
       {confirmandoEncerramento && temPendencia && (
         <EncerramentoComPendencias
+          chave={chaveDoEncerramento}
           pendentes={pendentes.map((t) => CATALOGO[t].titulo)}
           apontamentosAbertos={apontamentosAbertos}
           pendente={encerrar.isPending}

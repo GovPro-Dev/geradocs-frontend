@@ -3,9 +3,11 @@
 import { useId, useState } from "react"
 
 import { Button, Dropdown, FormField, IconLock, Input } from "@/components/ui"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { formatCPF, validaCPF } from "@/lib/auth/cpf"
 import { avisoDeLimiteAtingido, limiteDeUsuariosAtingido } from "@/lib/dominio/entidade"
 import { validaEmail } from "@/lib/auth/email"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { PERFIL_ACESSO_LABEL, type PerfilAcesso } from "@/lib/types"
 import { erroCargo, erroDecreto, erroMatricula, erroNomeDePessoa } from "@/lib/validacao/campos"
 
@@ -68,9 +70,11 @@ export const SEM_RECUSAS: RecusasDoCadastro = {}
  * os dois de qualquer um. Um componente só impede que voltem a divergir.
  *
  * <p>O estado dos campos vive aqui e morre com o painel: cancelar ou cadastrar
- * fecha o painel, e reabrir começa do zero.
+ * fecha o painel, e reabrir começa do zero. Só a atualização da página o traz
+ * de volta, e sem o CPF, que não vai para a aba (§150).
  */
 export function CadastroDeServidor({
+  chave,
   titulo,
   entidade,
   perfis = "servidorOuCoordenador",
@@ -79,6 +83,8 @@ export function CadastroDeServidor({
   onCadastrar,
   onCancelar,
 }: {
+  /** Onde guardar o digitado na aba; ausente, não guarda. */
+  chave?: string
   titulo: string
   entidade: EntidadeDoCadastro
   perfis?: PerfisDoCadastro
@@ -97,6 +103,20 @@ export function CadastroDeServidor({
   const [decreto, setDecreto] = useState("")
   const [perfil, setPerfil] = useState<PerfilAcesso>("servidor")
   const [entidadeEscolhida, setEntidadeEscolhida] = useState("")
+  const local = useRascunhoLocal(
+    chave ?? null,
+    { nome, email, cargo, matricula, decreto, perfil, entidadeEscolhida },
+    { nome: "", email: "", cargo: "", matricula: "", decreto: "", perfil: "servidor" as PerfilAcesso, entidadeEscolhida: "" },
+    (valores) => {
+      setNome(valores.nome)
+      setEmail(valores.email)
+      setCargo(valores.cargo)
+      setMatricula(valores.matricula)
+      setDecreto(valores.decreto)
+      setPerfil(valores.perfil)
+      setEntidadeEscolhida(valores.entidadeEscolhida)
+    },
+  )
 
   // Cada recusa some quando a pessoa mexe naquele campo: continuar mostrando-a
   // depois da correção seria mentir. Recusa nova zera o que já foi mexido.
@@ -150,6 +170,7 @@ export function CadastroDeServidor({
   return (
     <div className="rounded-card border border-border bg-surface p-5">
       <h2 className="m-0 mb-4 font-display text-md font-bold text-text-1">{titulo}</h2>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-4" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="Nome Completo" required hint={errosDoFormato.name ?? recusa("name")}>
           <Input value={nome} onChange={(e) => alterar("name", setNome)(e.target.value)} placeholder="Nome do servidor" />
@@ -241,7 +262,15 @@ export function CadastroDeServidor({
         )}
       </div>
       <div className="mt-4 flex gap-2.5">
-        <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            local.concluir()
+            onCancelar()
+          }}
+        >
+          Cancelar
+        </Button>
         <p id={motivoId} className="sr-only">
           Nome, CPF válido, e-mail válido e a entidade são obrigatórios, e cada
           campo preenchido precisa estar no formato indicado. A entidade precisa

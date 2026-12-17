@@ -556,3 +556,20 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     expect(screen.queryByRole("checkbox", { name: /Estou ciente/ })).not.toBeInTheDocument()
   })
 })
+
+describe("o digitado e não confirmado sobrevive à atualização da página (decisão 150)", () => {
+  it("a redação volta aberta com o texto, e cancelar a apaga", async () => {
+    comCaminho("RESTART")
+    comProposta()
+    const antes = montar()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    await userEvent.type(await screen.findByLabelText("Texto do despacho"), " Fim.")
+    antes.unmount()
+
+    montar()
+    await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${PROPOSTO} Fim.`))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:arquivamento:${PROCESSO}`)).toBeNull()
+  })
+})

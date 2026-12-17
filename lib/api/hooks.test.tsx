@@ -227,9 +227,10 @@ describe("sessão", () => {
     expect(invalidou).toHaveBeenCalledWith()
   })
 
-  it("sair zera a sessão e limpa o cache inteiro", async () => {
+  it("sair zera a sessão e limpa o cache inteiro, e os rascunhos da aba", async () => {
     const { wrapper, gravou, limpou } = ambiente()
     vi.mocked(api.logout).mockResolvedValue(undefined)
+    window.sessionStorage.setItem("geradocs:rascunho:nota:1", "{}")
 
     const { result } = renderHook(() => hooks.useLogout(), { wrapper })
     result.current.mutate()
@@ -238,6 +239,8 @@ describe("sessão", () => {
     // até a próxima consulta responder.
     await waitFor(() => expect(limpou).toHaveBeenCalled())
     expect(gravou).toHaveBeenCalledWith(chaves.sessao, null)
+    // O texto de um documento público não fica para quem usar a aba depois (decisão 150).
+    expect(window.sessionStorage.getItem("geradocs:rascunho:nota:1")).toBeNull()
   })
 
   it("o perfil sai da sessão, e é indefinido enquanto ela não chega", async () => {

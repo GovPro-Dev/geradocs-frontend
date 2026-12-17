@@ -4,6 +4,8 @@ import { useId, useState } from "react"
 
 import { Button, Textarea } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -21,12 +23,15 @@ import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
  * próprio documento.
  */
 export function DispensaDeSecao({
+  processoId,
   secao,
   tipo = "ETP",
   pendente,
   onDispensar,
   onDesfazer,
 }: {
+  /** Sem ele, a justificativa digitada não é guardada na aba (§150). */
+  processoId?: string
   secao: SecaoDocumento
   /** O documento: só o ETP cita o Art. 18, § 2º. */
   tipo?: TipoDocumento
@@ -40,6 +45,19 @@ export function DispensaDeSecao({
   const campoId = useId()
   const motivoId = useId()
   const vazia = justificativa.trim() === ""
+  /*
+    A justificativa digitada sobrevive à atualização da página (§150): o campo
+    volta aberto. Registrada, ela vira a salva e sai da aba; cancelar também a
+    tira.
+  */
+  const chave = processoId ? `dispensa:${processoId}:${tipo}:${secao.id}` : null
+  const local = useRascunhoLocal(
+    chave,
+    { justificativa },
+    { justificativa: secao.justificativaDispensa ?? "" },
+    (valores) => setJustificativa(valores.justificativa),
+  )
+  useAbrirComRascunho(chave, () => setAberto(true))
 
   // Dispensada, é uma linha de atenção neutra (§115): o registro e as ações,
   // com a justificativa inteira na dica e na leitura de tela.
@@ -82,6 +100,7 @@ export function DispensaDeSecao({
 
   return (
     <div className="flex flex-col gap-2">
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <label htmlFor={campoId} className="text-sm font-semibold text-text-2">
         Por que esta seção é dispensada
       </label>
@@ -107,7 +126,15 @@ export function DispensaDeSecao({
         >
           {pendente ? "Salvando..." : "Registrar dispensa"}
         </Button>
-        <Button size="sm" variant="ghost" disabled={pendente} onClick={() => setAberto(false)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pendente}
+          onClick={() => {
+            local.concluir()
+            setAberto(false)
+          }}
+        >
           Cancelar
         </Button>
       </div>

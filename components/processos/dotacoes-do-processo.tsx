@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, Dropdown, FormField, Input, MoneyInput, Tag } from "@/components/ui"
 import { IconPlus, IconTrash } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useAtualizarDotacao,
   useDeclararDotacao,
@@ -14,6 +15,15 @@ import {
 import type { DadosDaDotacao, DotacaoOrcamentaria } from "@/lib/api/procurement-client"
 import { anoBrasilia, formatBRL, parseValorBR } from "@/lib/format"
 import { exerciciosDaDotacao } from "@/lib/processos/exercicio-da-dotacao"
+import {
+  useAbrirComRascunho,
+  useAbrirOQueTemRascunho,
+  useRascunhoLocal,
+} from "@/lib/navegador/rascunho-local"
+
+/** Onde fica na aba a dotação digitada e não gravada (§150): a nova, por processo, ou a corrigida. */
+const chaveDaDotacao = (processoId: string, dotacaoId?: string) =>
+  dotacaoId ? `dotacao:${dotacaoId}` : `dotacao-nova:${processoId}`
 
 /**
  * O cadastro de dotação orçamentária do processo.
@@ -38,6 +48,13 @@ export function DotacoesDoProcesso({
   const dotacoes = useDotacoesDoProcesso(processoId)
   const [declarando, setDeclarando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
+  // A dotação que estava sendo digitada volta aberta depois de atualizar (§150).
+  useAbrirComRascunho(dotacoes.data ? chaveDaDotacao(processoId) : null, () => setDeclarando(true))
+  useAbrirOQueTemRascunho(
+    dotacoes.data,
+    (dotacao) => chaveDaDotacao(processoId, dotacao.id),
+    (dotacao) => setEditando(dotacao.id),
+  )
 
   if (dotacoes.isPending) {
     return <div className="text-sm text-text-muted">Carregando a dotação orçamentária...</div>
@@ -173,7 +190,7 @@ function FormularioDaDotacao({
   const atualizar = useAtualizarDotacao(processoId)
   const showToast = useToast()
 
-  const [dados, setDados] = useState<DadosDaDotacao>(() =>
+  const [inicial] = useState<DadosDaDotacao>(() =>
     dotacao
       ? {
           unidadeOrcamentaria: dotacao.unidadeOrcamentaria,
@@ -186,6 +203,8 @@ function FormularioDaDotacao({
         }
       : VAZIA,
   )
+  const [dados, setDados] = useState<DadosDaDotacao>(inicial)
+  const local = useRascunhoLocal(chaveDaDotacao(processoId, dotacao?.id), dados, inicial, setDados)
   const trocar = (campo: keyof DadosDaDotacao, valor: string | number) =>
     setDados((atual) => ({ ...atual, [campo]: valor }))
 
@@ -213,6 +232,7 @@ function FormularioDaDotacao({
         { dotacaoId: dotacao.id, dados },
         {
           onSuccess: () => {
+            local.concluir()
             showToast("Dotação corrigida.")
             onPronto()
           },
@@ -223,6 +243,7 @@ function FormularioDaDotacao({
     }
     declarar.mutate(dados, {
       onSuccess: () => {
+        local.concluir()
         showToast("Dotação declarada no processo.")
         onPronto()
       },
@@ -232,6 +253,7 @@ function FormularioDaDotacao({
 
   return (
     <div className="mb-3 rounded-lg border border-royal bg-surface p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
       {/*
         Grade de colunas fixas, como o cadastro de DFDs: a dica de um campo não
         empurra os outros, e o formulário não muda de forma enquanto é
@@ -321,7 +343,14 @@ function FormularioDaDotacao({
         >
           {pendente ? "Gravando..." : dotacao ? "Salvar Correção" : "Declarar Dotação"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onCancelar}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            local.concluir()
+            onCancelar()
+          }}
+        >
           Cancelar
         </Button>
         <p id={motivo} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>

@@ -6,6 +6,8 @@ import { Button, FormField, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
 import { useJustificarDesvio, useJustificarModelo } from "@/lib/api/hooks"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { temRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 const FUNDAMENTO = "Art. 19, § 2º, Lei 14.133/21"
@@ -15,18 +17,25 @@ const FUNDAMENTO = "Art. 19, § 2º, Lei 14.133/21"
  * até a pessoa pedir para editar.
  */
 function CampoDeJustificativa({
+  chave,
   rotulo,
   salvo,
   pendente,
   onSalvar,
 }: {
+  /** Onde o digitado fica guardado na aba (§150). */
+  chave: string
   rotulo: string
   salvo?: string
   pendente: boolean
   onSalvar: (texto: string, aoSalvar: () => void) => void
 }) {
-  const [editando, setEditando] = useState(!salvo)
+  // Com rascunho na aba, a justificativa já salva abre em edição, com o digitado.
+  const [editando, setEditando] = useState(() => !salvo || temRascunho(chave))
   const [texto, setTexto] = useState(salvo ?? "")
+  const local = useRascunhoLocal(editando ? chave : null, { texto }, { texto: salvo ?? "" }, (valores) =>
+    setTexto(valores.texto),
+  )
 
   if (salvo && !editando) {
     return (
@@ -43,11 +52,21 @@ function CampoDeJustificativa({
   }
   return (
     <div className="flex flex-col gap-2">
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <FormField label={rotulo}>
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} />
       </FormField>
       <span className="flex gap-2">
-        <Button size="sm" onClick={() => !pendente && onSalvar(texto, () => setEditando(texto.trim() === ""))}>
+        <Button
+          size="sm"
+          onClick={() =>
+            !pendente &&
+            onSalvar(texto, () => {
+              local.concluir()
+              setEditando(texto.trim() === "")
+            })
+          }
+        >
           {pendente ? "Salvando..." : "Salvar Justificativa"}
         </Button>
         {salvo && (
@@ -55,6 +74,7 @@ function CampoDeJustificativa({
             size="sm"
             variant="ghost"
             onClick={() => {
+              local.concluir()
               setTexto(salvo)
               setEditando(false)
             }}
@@ -92,12 +112,15 @@ export function JustificativaDoDesvio({
   if (!desvio) return null
   const justificada = Boolean(secao.justificativaDoDesvio)
   const faltam = desvio.faltam.length
+  const chave = `desvio:${processoId}:${tipo}:${secao.id}`
 
   return (
     <LinhaDeAtencao
       tom={justificada ? "resolvido" : "atencao"}
       detalhe={{
         rotulo: justificada ? "Ver" : "Justificar",
+        // O digitado e não salvo volta com a linha aberta (§150).
+        abertoAoMontar: temRascunho(chave),
         conteudo: (
           <>
             <div>
@@ -113,6 +136,7 @@ export function JustificativaDoDesvio({
             </div>
             <CampoDeJustificativa
               key={secao.id}
+              chave={chave}
               rotulo="Justificativa da Alteração"
               salvo={secao.justificativaDoDesvio}
               pendente={justificar.isPending}
@@ -181,6 +205,7 @@ export function AlteracoesDaMinuta({
             </InfoBanner>
           )}
           <CampoDeJustificativa
+            chave={`minuta:${processoId}:${tipo}`}
             rotulo="Justificativa de Não Utilização da Minuta"
             salvo={justificativa.texto}
             pendente={justificar.isPending}

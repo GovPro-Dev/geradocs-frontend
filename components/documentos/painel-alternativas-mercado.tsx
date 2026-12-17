@@ -6,11 +6,13 @@ import { Button, ChoiceCard, FormField, Input, Textarea } from "@/components/ui"
 import { IconPlus, IconTrash } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useAlternativasDeMercado,
   useRegistrarAlternativaDeMercado,
   useRemoverAlternativaDeMercado,
 } from "@/lib/api/hooks"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const VAZIA = {
   nome: "",
@@ -29,6 +31,10 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const remover = useRemoverAlternativaDeMercado(processoId)
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState(VAZIA)
+  // A alternativa digitada e não registrada volta aberta depois de atualizar (§150).
+  const chave = `alternativas:${processoId}`
+  const local = useRascunhoLocal(chave, form, VAZIA, setForm)
+  useAbrirComRascunho(chave, () => setAberto(true))
 
   if (query.isLoading) return <LoadingState label="Carregando alternativas de mercado..." />
   if (query.isError) return <ErrorState message="Não foi possível carregar o levantamento de mercado." />
@@ -79,6 +85,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
 
       {aberto && (
         <div className="mt-4 grid gap-3 border-t border-border pt-4">
+          {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
           <FormField label="Nome da alternativa" required>
             <Input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: compra, locação ou contratação compartilhada" />
           </FormField>

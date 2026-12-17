@@ -8,9 +8,11 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { FORMA_DA_PREVISAO, type AchadoDoPca } from "@/lib/api/pca-client"
 import { usePrevisaoNoPca } from "@/lib/api/hooks"
 import { formatBRL, formatNumeroBR } from "@/lib/format"
+import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
@@ -52,6 +54,31 @@ export function PainelPca({
   const [informando, setInformando] = useState<string | null>(null)
   const [codigo, setCodigo] = useState("")
   const [nota, setNota] = useState("")
+
+  /*
+    O item digitado e não registrado volta depois de atualizar (§150), com o
+    formulário da demanda aberto. A base é o que o formulário abre preenchido:
+    o item já informado, ou vazio.
+  */
+  const chaveDaDemanda = (demanda: string) => `pca:${processoId}:${demanda}`
+  const emEdicao = verificacao.data?.achados.find((achado) => achado.demanda === informando)
+  const local = useRascunhoLocal(
+    emEdicao ? chaveDaDemanda(emEdicao.demanda) : null,
+    { codigo, nota },
+    {
+      codigo: emEdicao?.forma === "DECLARADA" ? (emEdicao.codigo ?? "") : "",
+      nota: emEdicao?.notaDeclarada ?? "",
+    },
+    (valores) => {
+      setCodigo(valores.codigo)
+      setNota(valores.nota)
+    },
+  )
+  useAbrirOQueTemRascunho(
+    verificacao.data?.achados,
+    (achado) => chaveDaDemanda(achado.demanda),
+    (achado) => setInformando(achado.demanda),
+  )
 
   if (verificacao.isPending) {
     return (
@@ -107,17 +134,26 @@ export function PainelPca({
                 <ItemDoPca achado={achado} />
                 {informando === achado.demanda ? (
                   <FormularioDaPrevisao
+                    recuperado={
+                      local.recuperado && (
+                        <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
+                      )
+                    }
                     codigo={codigo}
                     nota={nota}
                     pendente={marcar.isPending}
                     onCodigo={setCodigo}
                     onNota={setNota}
-                    onCancelar={() => setInformando(null)}
+                    onCancelar={() => {
+                      local.concluir()
+                      setInformando(null)
+                    }}
                     onRegistrar={() =>
                       marcar.mutate(
                         { demanda: achado.demanda, codigo: codigo.trim(), nota },
                         {
                           onSuccess: () => {
+                            local.concluir()
                             setInformando(null)
                             showToast(`Previsão de ${achado.demanda} informada e registrada como sua.`)
                           },
@@ -237,6 +273,7 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
 
 /** Informar o item do plano correspondente a uma demanda. */
 function FormularioDaPrevisao({
+  recuperado,
   codigo,
   nota,
   pendente,
@@ -245,6 +282,8 @@ function FormularioDaPrevisao({
   onRegistrar,
   onCancelar,
 }: {
+  /** O aviso do digitado que voltou (§150). */
+  recuperado?: React.ReactNode
   codigo: string
   nota: string
   pendente: boolean
@@ -260,6 +299,7 @@ function FormularioDaPrevisao({
 
   return (
     <div className="mt-3 flex flex-col gap-3 border-t border-border-soft pt-3">
+      {recuperado}
       <FormField label="Item do PCA" htmlFor={codigoId} required>
         <Input
           id={codigoId}

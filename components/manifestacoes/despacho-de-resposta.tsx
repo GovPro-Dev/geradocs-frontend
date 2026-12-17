@@ -6,6 +6,7 @@ import { Button, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/u
 import { IconDownload, IconSparkles } from "@/components/ui/icons"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { Th } from "@/components/shared/tabela"
 import { baixarDespacho } from "@/lib/api/manifestacoes-client"
 import {
@@ -26,6 +27,7 @@ import type {
   Manifestacao,
   RedacaoPelaIa,
 } from "@/lib/types"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 /** A mensagem do servidor, ou a de reserva. */
 function mensagem(erro: unknown, reserva: string): string {
@@ -53,6 +55,10 @@ export function DespachoDeResposta({
   const semApontamentos = manifestacao.totalDeApontamentos === 0
   const podeRedigir = !somenteLeitura && !manifestacao.excluida && !semApontamentos
   const versoes = despachos.data ?? []
+  // A redação digitada e não confirmada volta aberta depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(podeRedigir && despachos.isSuccess ? `despacho:${manifestacao.id}` : null, () =>
+    setRedigindo(true),
+  )
 
   return (
     <section
@@ -130,17 +136,30 @@ function Redacao({
   const confirmar = useConfirmarDespacho(processoId, manifestacaoId)
   const [digitado, setDigitado] = useState<string | null>(null)
   const [redacao, setRedacao] = useState<RedacaoPelaIa | null>(null)
+  const proposto = proposta.data?.texto ?? ""
+  // O que foi digitado, e o que a IA redigiu, ficam na aba até confirmar (decisão 150). O proposto
+  // entra na base: se os itens mudaram depois, o aviso pede para conferir.
+  const local = useRascunhoLocal(
+    proposta.isSuccess ? `despacho:${manifestacaoId}` : null,
+    { digitado, redacao, proposto },
+    { digitado: null, redacao: null, proposto },
+    (valores) => {
+      setDigitado(valores.digitado)
+      setRedacao(valores.redacao)
+    },
+  )
 
   if (proposta.isPending) return <LoadingState label="Montando a proposta..." />
   if (proposta.isError) {
     return <ErrorState message={proposta.error.message} onRetry={() => void proposta.refetch()} />
   }
-  const { texto: proposto, quadro, total, abertos, versao } = proposta.data
+  const { quadro, total, abertos, versao } = proposta.data
   const texto = digitado ?? proposto
   const problema = problemaNoTextoDoDespacho(texto)
 
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor={textoId} className="text-sm font-semibold text-text-2">
           Texto do despacho
@@ -193,7 +212,15 @@ function Redacao({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={confirmar.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={confirmar.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -205,6 +232,7 @@ function Redacao({
               { texto, versaoEsperada: versao },
               {
                 onSuccess: (gerado) => {
+                  local.concluir()
                   showToast(`Despacho versão ${gerado.versao} gerado.`)
                   onFechar()
                 },

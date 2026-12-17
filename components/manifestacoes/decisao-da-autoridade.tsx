@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 import { Button, ChoiceCard, FormField, InfoBanner, Select, Tag, Textarea } from "@/components/ui"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useDecisoesDaAutoridade,
   useDesfazerDecisaoDaAutoridade,
@@ -21,6 +22,7 @@ import {
   ROTULO_DO_DESFECHO,
 } from "@/lib/dominio"
 import { formatDataHora } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { DecisaoDaAutoridade as Decisao, DesfechoDaDecisao, Processo } from "@/lib/types"
 
 const DESFECHOS: Array<{ desfecho: DesfechoDaDecisao; desc: string }> = [
@@ -49,10 +51,12 @@ export function DecisaoDaAutoridade({
   const decisoes = useDecisoesDaAutoridade(processo.id)
   const registros = decisoes.data ?? []
   const sugerido = processo.arquivamentoSugeridoEm !== undefined
-
-  if (!sugerido && registros.length === 0) return null
   const encerrado = processo.status === "concluido"
   const podeRegistrar = sugerido && !encerrado && decisoes.isSuccess
+  // O registro digitado e não confirmado volta aberto depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(podeRegistrar ? `decisao:${processo.id}` : null, () => setRegistrando(true))
+
+  if (!sugerido && registros.length === 0) return null
   // O último vigente é o de maior versão do despacho: só ele se desfaz.
   const ultimo = registros
     .filter((registro) => registro.vigente)
@@ -152,6 +156,16 @@ function Registro({
   const [escolhida, setEscolhida] = useState("")
   const [desfecho, setDesfecho] = useState<DesfechoDaDecisao | null>(null)
   const [observacao, setObservacao] = useState("")
+  const local = useRascunhoLocal(
+    `decisao:${processoId}`,
+    { escolhida, desfecho, observacao },
+    { escolhida: "", desfecho: null, observacao: "" },
+    (valores) => {
+      setEscolhida(valores.escolhida)
+      setDesfecho(valores.desfecho)
+      setObservacao(valores.observacao)
+    },
+  )
 
   if (manifestacoes.isPending) return <LoadingState label="Carregando as manifestações..." />
   if (manifestacoes.isError) {
@@ -178,6 +192,7 @@ function Registro({
 
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label="Manifestação com a decisão" required htmlFor={manifestacaoId}>
         <Select id={manifestacaoId} value={escolhida} onChange={(e) => setEscolhida(e.target.value)}>
           <option value="">Escolha a manifestação</option>
@@ -222,7 +237,15 @@ function Registro({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={registrar.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={registrar.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -235,6 +258,7 @@ function Registro({
               { manifestacaoId: escolhida, desfecho: desfecho as DesfechoDaDecisao, observacao },
               {
                 onSuccess: (registrada) => {
+                  local.concluir()
                   showToast(`Decisão registrada: ${registrada.desfechoRotulo}.`)
                   onFechar()
                 },
@@ -268,6 +292,7 @@ function Registrado({
 }) {
   const [desfazendo, setDesfazendo] = useState(false)
   const desfazivel = ultimoVigente && processoNovo === undefined
+  useAbrirComRascunho(desfazivel ? `decisao:desfazer:${registro.id}` : null, () => setDesfazendo(true))
   return (
     <li className="flex flex-col gap-2 rounded-md border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -310,10 +335,14 @@ function Desfazer({ processoId, registro, onFechar }: { processoId: string; regi
   const problemaId = useId()
   const desfazer = useDesfazerDecisaoDaAutoridade(processoId)
   const [motivo, setMotivo] = useState("")
+  const local = useRascunhoLocal(`decisao:desfazer:${registro.id}`, { motivo }, { motivo: "" }, (valores) =>
+    setMotivo(valores.motivo),
+  )
   const problema = problemaNoMotivoDeDesfazer(motivo)
 
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label="Por que o registro é desfeito" required htmlFor={motivoId}>
         <Textarea id={motivoId} rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
       </FormField>
@@ -328,7 +357,15 @@ function Desfazer({ processoId, registro, onFechar }: { processoId: string; regi
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={desfazer.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={desfazer.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -341,6 +378,7 @@ function Desfazer({ processoId, registro, onFechar }: { processoId: string; regi
               { decisaoId: registro.id, motivo },
               {
                 onSuccess: () => {
+                  local.concluir()
                   showToast("Registro da decisão desfeito.")
                   onFechar()
                 },

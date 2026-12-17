@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import RetificadoFora from "@/app/(app)/processos/retificado-fora/page"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -314,6 +314,33 @@ describe("o documento retificado fora", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirmar a v2" }))
     await mensagemDupla("O detalhe precisa ter no máximo 1.500 caracteres.")
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it("o digitado volta ao comparar de novo depois de atualizar; descartar o apaga (decisão 150)", async () => {
+    comDocumento(1)
+    comRevisoes([revisao(2)])
+    comProposta()
+    comComparacao([COMPARACAO])
+    abrir()
+    await userEvent.click(await screen.findByRole("button", { name: "Comparar com a v1" }))
+    await screen.findByRole("region", { name: "Comparação e confirmação" })
+    await userEvent.click(screen.getByRole("button", { name: /Retificação: Alteração substancial/ }))
+    await userEvent.type(screen.getByLabelText("O que está sendo retificado"), "Prazo corrigido")
+    cleanup()
+
+    abrir()
+    await userEvent.click(await screen.findByRole("button", { name: "Comparar com a v1" }))
+    await screen.findByRole("region", { name: "Comparação e confirmação" })
+    await waitFor(() => expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("Prazo corrigido"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    // A natureza também voltou: confirmar não pede mais nada.
+    expect(screen.queryByText("Diga se a retificação é erro material ou alteração substancial.")).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("")
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar a v2" }))
+    await mensagemDupla("Diga se a retificação é erro material ou alteração substancial.")
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:retificacao-fora:${PROCESSO}:ETP:2`)).toBeNull()
   })
 
   it("o arquivo que não muda nada avisa e não oferece a confirmação", async () => {

@@ -8,6 +8,7 @@ import { useToast } from "@/components/shared/providers"
 import { useDefinirEspacoExterno, useEspacoExterno } from "@/lib/api/hooks"
 import { formatarMegabytes, problemaNoTetoExterno } from "@/lib/dominio"
 import { formatarBytes } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 /**
  * O teto dos documentos feitos fora de uma entidade (ADR-106 do back-end).
@@ -22,6 +23,17 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
   const definir = useDefinirEspacoExterno()
   // Texto, e não número: é o que a pessoa digita, conferido antes de enviar.
   const [valor, setValor] = useState<string | null>(null)
+  // O teto digitado e não salvo volta com o campo aberto depois de atualizar (§150).
+  const chave = `espaco-de-fora:${entidadeId}`
+  const inicial = espaco.data ? String(Math.floor(espaco.data.teto / (1024 * 1024))) : ""
+  const local = useRascunhoLocal(valor !== null && espaco.data ? chave : null, { valor: valor ?? "" }, { valor: inicial }, (v) =>
+    setValor(v.valor),
+  )
+  useAbrirComRascunho(espaco.data ? chave : null, () => setValor(inicial))
+  const fechar = () => {
+    local.concluir()
+    setValor(null)
+  }
 
   if (espaco.isPending) return <span className="text-sm text-text-3">Carregando...</span>
   if (espaco.isError) return <span className="text-sm text-text-3">Indisponível</span>
@@ -37,7 +49,7 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
       {
         onSuccess: () => {
           showToast(`Teto dos documentos de fora de ${nome} atualizado.`)
-          setValor(null)
+          fechar()
         },
         onError: (e) => showToast(e instanceof Error ? e.message : "Não foi possível definir o teto."),
       },
@@ -54,7 +66,7 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") salvar()
-            if (e.key === "Escape") setValor(null)
+            if (e.key === "Escape") fechar()
           }}
         >
           <Input
@@ -67,7 +79,7 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
             <ValidationMsg type="error" msg={problema} />
           ) : (
             <p id={`motivo-espaco-${entidadeId}`} className="m-0 mt-1 text-xs text-text-3">
-              Em MB, de 0 a 4.096. Zero desliga o envio.
+              {local.recuperado ? "Recuperado, ainda não salvo." : "Em MB, de 0 a 4.096. Zero desliga o envio."}
             </p>
           )}
         </div>
@@ -79,7 +91,7 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
         >
           {definir.isPending ? "Salvando..." : "Salvar"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setValor(null)}>
+        <Button size="sm" variant="secondary" onClick={fechar}>
           Cancelar
         </Button>
       </div>
@@ -100,7 +112,7 @@ export function EspacoDeFora({ entidadeId, nome }: { entidadeId: string; nome: s
         type="button"
         aria-label={`Definir o teto dos documentos de fora de ${nome}`}
         title="Definir o teto dos documentos de fora"
-        onClick={() => setValor(String(Math.floor(atual.teto / (1024 * 1024))))}
+        onClick={() => setValor(inicial)}
         className="flex size-7 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-text-3 transition-colors hover:bg-ice hover:text-text-1"
       >
         <IconPencil size={13} />

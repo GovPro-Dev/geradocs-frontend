@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { quadroVazioApi, urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -215,6 +215,22 @@ describe("QuadroDoCaminho", () => {
     await waitFor(() => expect(campo).toHaveValue(""))
     expect(screen.queryByText("A data de publicação do edital não pode ser futura.")).not.toBeInTheDocument()
     expect(corpos).toEqual([{ publishedOn: "2026-12-10" }, { publishedOn: "2030-01-01" }, { publishedOn: null }])
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:edital:${PROCESSO}`)).toBeNull()
+  })
+
+  it("a data do edital escolhida e não salva volta depois de atualizar (decisão 150)", async () => {
+    servidor.use(http.get(`${ROTA}/path-board`, () => HttpResponse.json(quadroVazioApi)))
+    const user = userEvent.setup()
+    renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
+    await user.type(await screen.findByLabelText("Edital Publicado em"), "2026-12-10")
+    cleanup()
+
+    renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
+    const campo = await screen.findByLabelText("Edital Publicado em")
+    await waitFor(() => expect(campo).toHaveValue("2026-12-10"))
+    await user.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(campo).toHaveValue("")
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:edital:${PROCESSO}`)).toBeNull()
   })
 
   it("o erro da leitura deixa tentar de novo", async () => {

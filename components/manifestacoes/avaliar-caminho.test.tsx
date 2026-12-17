@@ -462,3 +462,20 @@ describe("a escolha", () => {
     )
   })
 })
+
+describe("o digitado e não confirmado sobrevive à atualização da página (decisão 150)", () => {
+  it("a escolha volta aberta, no mesmo caminho, com a nota", async () => {
+    comPainel(painel())
+    const antes = montar()
+    await userEvent.click(await within(await screen.findByRole("listitem", { name: "Responder" })).findByRole("button", { name: "Escolher Responder" }))
+    await userEvent.type(within(screen.getByRole("group", { name: "Escolher Responder" })).getByRole("textbox"), "Nota longa.")
+    antes.unmount()
+
+    montar()
+    const escolher = await screen.findByRole("group", { name: "Escolher Responder" })
+    await waitFor(() => expect(within(escolher).getByRole("textbox")).toHaveValue("Nota longa."))
+    expect(within(escolher).getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(within(escolher).getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:caminho:${PROCESSO}:responder`)).toBeNull()
+  })
+})
