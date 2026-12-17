@@ -14,8 +14,9 @@ import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manif
 import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { AvaliarCaminho } from "@/components/manifestacoes/avaliar-caminho"
 import { SugestaoDeArquivamento } from "@/components/manifestacoes/sugestao-de-arquivamento"
+import { DecisaoDaAutoridade } from "@/components/manifestacoes/decisao-da-autoridade"
 import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
-import { apontamentosAbertosPorExtenso } from "@/lib/dominio"
+import { apontamentosAbertosPorExtenso, avisoDoEncerrado } from "@/lib/dominio"
 import { rotaDasManifestacoes, rotaDoProcesso } from "@/lib/documentos/rotas"
 import { formatData } from "@/lib/format"
 import type { Manifestacao } from "@/lib/types"
@@ -92,7 +93,7 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
 
       {encerrado && (
         <InfoBanner tone="info" className="mb-4">
-          O processo está encerrado. Reabra-o para mudar as manifestações e os apontamentos.
+          {avisoDoEncerrado(proc.decisaoDaAutoridade, "mudar as manifestações e os apontamentos")}
         </InfoBanner>
       )}
 
@@ -109,6 +110,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
       {/* Com Recomeçar escolhido, ou com versão já confirmada (ADR-123 do back-end); sem isso, nada aparece. */}
       <div className="mb-5 empty:hidden">
         <SugestaoDeArquivamento processoId={processoId} somenteLeitura={encerrado} />
+      </div>
+
+      {/* Com o arquivamento sugerido, ou com registro feito (ADR-125 do back-end); sem isso, nada aparece. */}
+      <div className="mb-5 empty:hidden">
+        <DecisaoDaAutoridade processo={proc} />
       </div>
 
       {anexando && (

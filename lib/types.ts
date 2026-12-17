@@ -226,6 +226,11 @@ export interface Processo {
    * versão do despacho de sugestão (ADR-123 do back-end). Não trava nada.
    */
   arquivamentoSugeridoEm?: string
+  /**
+   * O último registro vigente da decisão da autoridade (ADR-125 do back-end):
+   * arquivado, revogado e anulado encerram o processo; o saneamento não.
+   */
+  decisaoDaAutoridade?: { desfecho: DesfechoDaDecisao; registradaEm: string }
   etpStatus: StatusDocumento
   trStatus: StatusDocumento
   /** Documentos solicitados para o processo (definidos no wizard, editáveis no hub). */
@@ -1110,6 +1115,27 @@ export interface SugestaoRedigidaPelaIa extends PropostaDaSugestaoDeArquivamento
   /** Os vícios que foram à IA; os de fora passaram do limite de uma chamada. */
   enviados: number
   chamadas: number
+}
+
+/** O que a autoridade decidiu diante do despacho de sugestão (ADR-125 do back-end). */
+export type DesfechoDaDecisao = "ARCHIVED" | "REVOKED" | "ANNULLED" | "SANITATION"
+
+/** Um registro da decisão da autoridade: a manifestação que o sustenta, o desfecho e, se desfeito, quem, quando e por quê. */
+export interface DecisaoDaAutoridade {
+  id: string
+  manifestacaoId: string
+  manifestacaoRotulo: string
+  desfecho: DesfechoDaDecisao
+  desfechoRotulo: string
+  /** Arquivado, revogado e anulado encerram o processo. */
+  encerra: boolean
+  /** A versão do despacho de sugestão a que a decisão responde. */
+  versaoDoDespacho: number
+  observacao?: string
+  registradaPor: string
+  registradaEm: string
+  vigente: boolean
+  desfeita?: { por: string; em: string; motivo: string }
 }
 
 /** Uma versão confirmada do despacho de sugestão de arquivamento, com os arquivos impressos na confirmação. */

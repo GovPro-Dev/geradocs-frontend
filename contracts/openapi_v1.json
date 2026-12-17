@@ -542,7 +542,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVE_SUGGESTED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           },
           "actorId" : {
@@ -631,6 +631,98 @@
           }
         },
         "required" : [ "accessToken", "expiresAt", "expiresIn", "session", "tokenType" ],
+        "type" : "object"
+      },
+      "AuthorityDecisionRequest" : {
+        "properties" : {
+          "manifestationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "enum" : [ "ANNULLED", "ARCHIVED", "REVOKED", "SANITATION" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AuthorityDecisionResponse" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "closesProcess" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "manifestationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "manifestationLabel" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "enum" : [ "ANNULLED", "ARCHIVED", "REVOKED", "SANITATION" ],
+            "type" : "string"
+          },
+          "outcomeLabel" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "type" : "string"
+          },
+          "suggestionVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "undoReason" : {
+            "type" : "string"
+          },
+          "undoneAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "undoneBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "active", "closesProcess", "id", "manifestationId", "manifestationLabel", "outcome", "outcomeLabel", "recordedAt", "recordedBy", "suggestionVersion" ],
+        "type" : "object"
+      },
+      "AuthorityDecisionSummary" : {
+        "properties" : {
+          "outcome" : {
+            "enum" : [ "ANNULLED", "ARCHIVED", "REVOKED", "SANITATION" ],
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "outcome", "recordedAt" ],
+        "type" : "object"
+      },
+      "AuthorityDecisionUndoRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "AvatarResponse" : {
@@ -4732,6 +4824,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "authorityDecision" : {
+            "$ref" : "#/components/schemas/AuthorityDecisionSummary"
+          },
           "closedAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -7193,7 +7288,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVE_SUGGESTED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           }
         }, {
@@ -9771,6 +9866,116 @@
           }
         },
         "tags" : [ "ata-review-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/authority-decisions" : {
+      "get" : {
+        "operationId" : "listAuthorityDecisions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AuthorityDecisionResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "authority-decision-controller" ]
+      },
+      "post" : {
+        "operationId" : "recordAuthorityDecision",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthorityDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthorityDecisionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "authority-decision-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/authority-decisions/{decisionId}/undoing" : {
+      "post" : {
+        "operationId" : "undoAuthorityDecision",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "decisionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthorityDecisionUndoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthorityDecisionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "authority-decision-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/bundle" : {

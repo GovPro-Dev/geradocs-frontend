@@ -79,6 +79,8 @@ interface ProcessoApi {
   openConditioningFindings?: number;
   /** Desde quando há despacho de sugestão de arquivamento (ADR-123); nulo sem ele. */
   archiveSuggestedAt?: string | null;
+  /** O último registro vigente da decisão da autoridade (ADR-125); nulo sem ele. */
+  authorityDecision?: { outcome: "ARCHIVED" | "REVOKED" | "ANNULLED" | "SANITATION"; recordedAt: string } | null;
   version: number;
 }
 
@@ -168,6 +170,14 @@ function mapear(item: ProcessoApi): Processo {
           },
         }),
     ...(item.archiveSuggestedAt ? { arquivamentoSugeridoEm: item.archiveSuggestedAt } : {}),
+    ...(item.authorityDecision
+      ? {
+          decisaoDaAutoridade: {
+            desfecho: item.authorityDecision.outcome,
+            registradaEm: item.authorityDecision.recordedAt,
+          },
+        }
+      : {}),
     etpStatus: "Não iniciado",
     trStatus: "Não iniciado",
     documentos: ordenar(item.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),

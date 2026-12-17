@@ -1,3 +1,5 @@
+import type { DesfechoDaDecisao } from "@/lib/types"
+
 /**
  * O despacho de resposta (ADR-118 do back-end): o texto que a pessoa confirma
  * e o quadro de atendimento congelado em cada versão.
@@ -48,4 +50,47 @@ export function problemaNaSugestaoDeArquivamento(texto: string): string | null {
   if (problema) return problema
   const marcador = MARCADORES_DA_SUGESTAO.find((m) => texto.includes(m))
   return marcador ? `Preencha o trecho ${marcador} antes de confirmar: o despacho vai à autoridade.` : null
+}
+
+/** O nome de cada desfecho da decisão da autoridade, como o servidor (ADR-125 do back-end). */
+export const ROTULO_DO_DESFECHO: Record<DesfechoDaDecisao, string> = {
+  ARCHIVED: "Arquivado",
+  REVOKED: "Revogado",
+  ANNULLED: "Anulado",
+  SANITATION: "Retorno para saneamento",
+}
+
+/** Arquivado, revogado e anulado encerram o processo; o saneamento o devolve. */
+export function encerraOProcesso(desfecho: DesfechoDaDecisao): boolean {
+  return desfecho !== "SANITATION"
+}
+
+/** O limite da observação e do motivo de desfazer, como o servidor. */
+export const TEXTO_DA_DECISAO_MAXIMO = 1000
+
+/** O que impede o registro da decisão, ou null. As mesmas regras do servidor. */
+export function problemaNaDecisao(manifestacaoId: string, desfecho: DesfechoDaDecisao | null, observacao: string) {
+  if (manifestacaoId === "") return "Escolha a manifestação com a decisão da autoridade."
+  if (desfecho === null) return "Escolha o desfecho da decisão da autoridade."
+  if (observacao.trim().length > TEXTO_DA_DECISAO_MAXIMO) return "A observação passa de 1.000 caracteres."
+  return null
+}
+
+/** O que impede desfazer o registro, ou null. */
+export function problemaNoMotivoDeDesfazer(motivo: string): string | null {
+  const limpo = motivo.trim()
+  return limpo === "" || limpo.length > TEXTO_DA_DECISAO_MAXIMO
+    ? "Informe por que o registro da decisão é desfeito, com até 1.000 caracteres."
+    : null
+}
+
+/**
+ * O aviso do processo encerrado: pela decisão da autoridade que encerra, não
+ * reabre, e o caminho é desfazer o registro; fora dela, reabrir.
+ */
+export function avisoDoEncerrado(decisao: { desfecho: DesfechoDaDecisao } | undefined, oQue: string): string {
+  if (decisao && encerraOProcesso(decisao.desfecho)) {
+    return `O processo foi ${ROTULO_DO_DESFECHO[decisao.desfecho].toLowerCase()} por decisão da autoridade e não é reaberto. Se o registro foi engano, desfaça-o em Decisão da Autoridade.`
+  }
+  return `O processo está encerrado. Reabra-o para ${oQue}.`
 }

@@ -60,11 +60,13 @@ import {
   documentosPendentes,
   apontamentosAbertosPorExtenso,
   documentosPorFazerSemCobranca,
+  encerraOProcesso,
   houveTroca,
   impactoTrocaModalidade,
   problemaNaAberturaNoOrgao,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
+  ROTULO_DO_DESFECHO,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
@@ -1059,7 +1061,9 @@ export default function HubProcesso() {
 
       {proc.status === "concluido" && (
         <InfoBanner tone="success" className="mt-6">
-          Processo encerrado.
+          {proc.decisaoDaAutoridade && encerraOProcesso(proc.decisaoDaAutoridade.desfecho)
+            ? `Processo ${ROTULO_DO_DESFECHO[proc.decisaoDaAutoridade.desfecho].toLowerCase()} por decisão da autoridade.`
+            : "Processo encerrado."}
         </InfoBanner>
       )}
 

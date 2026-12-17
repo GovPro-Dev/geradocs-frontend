@@ -146,6 +146,11 @@ import {
   redigirSugestaoDeArquivamentoComIa,
   propostaDaSugestaoDeArquivamento,
 } from "@/lib/api/sugestao-de-arquivamento-client"
+import {
+  desfazerDecisaoDaAutoridade,
+  listarDecisoesDaAutoridade,
+  registrarDecisaoDaAutoridade,
+} from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
@@ -156,6 +161,7 @@ import type {
   ConfirmacaoDaDivisao,
   ConfirmacaoDaLeitura,
   DadosDaManifestacao,
+  DesfechoDaDecisao,
   EnvioDaConferencia,
   EscolhaDoCaminho,
   EnvioDaLeitura,
@@ -226,6 +232,7 @@ export const chaves = {
   sugestoesDeArquivamento: (processoId: string) => ["sugestoes-de-arquivamento", processoId] as const,
   propostaDaSugestaoDeArquivamento: (processoId: string) =>
     ["proposta-da-sugestao-de-arquivamento", processoId] as const,
+  decisoesDaAutoridade: (processoId: string) => ["decisoes-da-autoridade", processoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -2242,6 +2249,50 @@ export function useConfirmarSugestaoDeArquivamento(processoId: string) {
       void queryClient.invalidateQueries({ queryKey: ["processos"] })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
+  })
+}
+
+/* ── A decisão da autoridade (ADR-125 do back-end) ────────────────────────── */
+
+/** Os registros da decisão, do mais novo para o mais antigo, os desfeitos junto. */
+export function useDecisoesDaAutoridade(processoId: string) {
+  return useQuery({
+    queryKey: chaves.decisoesDaAutoridade(processoId),
+    queryFn: () => listarDecisoesDaAutoridade(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * Tudo o que o registro e o desfazimento mudam: os registros, o processo (a
+ * situação e o encerramento), a lista, a trilha e as manifestações (a que
+ * sustenta o registro fica). Também no erro: a recusa pede a leitura nova.
+ */
+function invalidarDecisoes(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.decisoesDaAutoridade(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+}
+
+/** Registra a decisão; arquivado, revogado e anulado encerram o processo. */
+export function useRegistrarDecisaoDaAutoridade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { manifestacaoId: string; desfecho: DesfechoDaDecisao; observacao: string }) =>
+      registrarDecisaoDaAutoridade(processoId, input),
+    onSettled: () => invalidarDecisoes(queryClient, processoId),
+  })
+}
+
+/** Desfaz o último registro vigente, com o motivo. */
+export function useDesfazerDecisaoDaAutoridade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { decisaoId: string; motivo: string }) =>
+      desfazerDecisaoDaAutoridade(processoId, input.decisaoId, input.motivo),
+    onSettled: () => invalidarDecisoes(queryClient, processoId),
   })
 }
 
