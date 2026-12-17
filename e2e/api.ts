@@ -130,6 +130,8 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) =>
     rota.fulfill({ json: caminhosVazios }),
   )
+  // Nenhum despacho de sugestão de arquivamento (ADR-123).
+  await page.route(`${API}/procurement-processes/*/archive-suggestions`, (rota) => rota.fulfill({ json: [] }))
   await page.route(`${API}/generated-documents`, (rota) => rota.fulfill({ json: [] }))
   // As juntadas exportadas (ADR-049): o órgão sem nenhuma é o caminho feliz.
   await page.route(`${API}/document-bundles**`, (rota) => rota.fulfill({ json: [] }))
@@ -271,6 +273,8 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/path-board`, (rota) => rota.fulfill({ json: quadroVazio }))
   // "Avaliar caminho" (ADR-122): os três caminhos, sem avaliação.
   await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) => rota.fulfill({ json: caminhosVazios }))
+  // Nenhum despacho de sugestão de arquivamento (ADR-123).
+  await page.route(`${API}/procurement-processes/*/archive-suggestions`, (rota) => rota.fulfill({ json: [] }))
   // Nenhum despacho de resposta confirmado (ADR-118).
   await page.route(`${API}/procurement-processes/*/manifestations/*/responses`, (rota) => rota.fulfill({ json: [] }))
   // Os despachos que podem abrir a juntada (ADR-120): nenhum confirmado.

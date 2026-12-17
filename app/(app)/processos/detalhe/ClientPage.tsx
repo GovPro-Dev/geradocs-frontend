@@ -31,6 +31,7 @@ import {
   useVersoesExternas,
 } from "@/lib/api/hooks"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
 import { ConferenciaDaDispensa } from "@/components/processos/conferencia-da-dispensa"
 import { ConsolidacaoDaDemanda } from "@/components/processos/consolidacao-da-demanda"
@@ -693,7 +694,10 @@ export default function HubProcesso() {
 
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Campo rotulo="Status">
-              <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>
+                <ArquivamentoSugerido processo={proc} comData />
+              </div>
             </Campo>
             <Campo rotulo="Valor Estimado" editando={editando}>
               {editando ? (

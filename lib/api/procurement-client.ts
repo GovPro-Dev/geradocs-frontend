@@ -77,6 +77,8 @@ interface ProcessoApi {
   openFindings?: number;
   /** Desses, os que condicionam o seguimento. */
   openConditioningFindings?: number;
+  /** Desde quando há despacho de sugestão de arquivamento (ADR-123); nulo sem ele. */
+  archiveSuggestedAt?: string | null;
   version: number;
 }
 
@@ -165,6 +167,7 @@ function mapear(item: ProcessoApi): Processo {
             condicionantes: item.openConditioningFindings ?? 0,
           },
         }),
+    ...(item.archiveSuggestedAt ? { arquivamentoSugeridoEm: item.archiveSuggestedAt } : {}),
     etpStatus: "Não iniciado",
     trStatus: "Não iniciado",
     documentos: ordenar(item.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),
