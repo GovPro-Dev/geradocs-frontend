@@ -376,3 +376,118 @@ test.describe("a leitura pela IA", () => {
     await expect(page.getByRole("button", { name: "Ler com IA" })).toHaveCount(0)
   })
 })
+
+test.describe("o despacho de resposta", () => {
+  const PROPOSTO = "DO: Secretaria de Saúde\nAO: Procuradoria Municipal\n\n1. Incluir a memória de cálculo do quantitativo: pendente de atendimento."
+
+  function versao(numero: number) {
+    return {
+      id: `d-${numero}`,
+      version: numero,
+      text: `${PROPOSTO} Revisado.`,
+      board:
+        "ITEM | APONTAMENTO | TRECHO DA MANIFESTAÇÃO | ATENDIMENTO | PROVIDÊNCIA\n" +
+        '1 | Incluir a memória de cálculo do quantitativo | "justificativa do quantitativo estimado" | Aberto | Sem providência registrada',
+      findingsTotal: 1,
+      findingsOpen: 1,
+      createdBy: "Maria Costa Andrade",
+      createdAt: "2026-12-17T13:00:00Z",
+      files: [
+        { format: "PDF", fileName: `PROC-DESPACHO-v${numero}.pdf`, byteSize: 800, sha256: SHA, verificationCode: "ABCD-1234-EF00" },
+        { format: "DOCX", fileName: `PROC-DESPACHO-v${numero}.docx`, byteSize: 900, sha256: SHA, verificationCode: "ABCD-1234-EF00" },
+      ],
+    }
+  }
+
+  test("propõe o texto e o quadro, confirma com a versão lida, relê na corrida e baixa o PDF", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [manifestacao({ openFindings: 1, totalFindings: 1 })])
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1`, (r) =>
+      r.fulfill({
+        json: {
+          manifestation: manifestacao({ openFindings: 1, totalFindings: 1 }),
+          files: [manifestacao().currentFile],
+          findings: [apontamento()],
+        },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/text`, (r) =>
+      r.fulfill({ json: { revision: 1, source: "EXTRACTED", text: TEXTO, needsTranscription: false } }),
+    )
+    let ultima = 0
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/response/proposal`, (r) =>
+      r.fulfill({
+        json: {
+          text: PROPOSTO,
+          board: [
+            {
+              position: 1,
+              summary: "Incluir a memória de cálculo do quantitativo",
+              excerpt: '"justificativa do quantitativo estimado"',
+              attendance: "Aberto",
+              measure: "Sem providência registrada",
+              open: true,
+            },
+          ],
+          findingsTotal: 1,
+          findingsOpen: 1,
+          version: ultima,
+        },
+      }),
+    )
+    const enviados: unknown[] = []
+    const gravadas: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/responses`, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: [...gravadas].reverse() })
+      enviados.push(r.request().postDataJSON())
+      // A primeira tentativa perde a corrida: outra pessoa gravou a versão 1 antes.
+      if (enviados.length === 1) {
+        ultima = 1
+        gravadas.push(versao(1))
+        return r.fulfill({ status: 412, json: { detail: "Outra pessoa gerou uma versão do despacho. Leia de novo." } })
+      }
+      gravadas.push(versao(2))
+      ultima = 2
+      return r.fulfill({ status: 201, json: versao(2) })
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/responses/2/file**`, (r) =>
+      r.fulfill({
+        body: "%PDF-1.7",
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": "attachment; filename*=UTF-8''PROC-DESPACHO-v2.pdf",
+        },
+      }),
+    )
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
+    await expect(page.getByRole("heading", { name: "Despacho de Resposta" })).toBeVisible()
+    await expect(page.getByText("Nenhuma versão confirmada.")).toBeVisible()
+    await page.getByRole("button", { name: "Redigir Despacho" }).click()
+
+    const texto = page.getByLabel("Texto do despacho")
+    await expect(texto).toHaveValue(PROPOSTO)
+    await expect(page.getByRole("cell", { name: '"justificativa do quantitativo estimado"' })).toBeVisible()
+    await expect(page.getByText(/1 de 1 item em aberto\. O despacho pode ser confirmado assim/)).toBeVisible()
+    await texto.fill(`${PROPOSTO} Revisado.`)
+    await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
+    await expect(page.getByText("Outra pessoa gerou uma versão do despacho. Leia de novo.")).toBeVisible()
+    await expect(texto).toHaveValue(`${PROPOSTO} Revisado.`)
+
+    await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
+    await expect(page.getByText("Despacho versão 2 gerado.")).toBeVisible()
+    expect(enviados).toEqual([
+      { text: `${PROPOSTO} Revisado.`, expectedVersion: 0 },
+      { text: `${PROPOSTO} Revisado.`, expectedVersion: 1 },
+    ])
+    const versoes = page.getByRole("list", { name: "Versões do despacho" })
+    await expect(versoes.getByRole("listitem")).toHaveCount(2)
+    await expect(versoes.getByRole("listitem").first()).toContainText("Versão 2")
+    await expect(versoes.getByRole("listitem").first()).toContainText("Mais recente")
+
+    const baixado = page.waitForEvent("download")
+    await page.getByRole("button", { name: "Baixar o PDF da versão 2" }).click()
+    expect((await baixado).suggestedFilename()).toBe("PROC-DESPACHO-v2.pdf")
+  })
+})

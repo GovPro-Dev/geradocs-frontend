@@ -113,6 +113,7 @@ import {
 } from "@/lib/api/regulation-client"
 import {
   anexarManifestacao,
+  confirmarDespacho,
   atenderApontamento,
   conferenciaDosApontamentos,
   conferirComIa,
@@ -124,6 +125,7 @@ import {
   excluirManifestacao,
   lerComIa,
   lerTextoDaManifestacao,
+  listarDespachos,
   listarManifestacoes,
   listarApontamentosDoDocumento,
   trocarOndeSeLe,
@@ -131,6 +133,7 @@ import {
   previaDaLeitura,
   reabrirApontamento,
   registrarApontamento,
+  propostaDoDespacho,
   transcreverManifestacao,
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
@@ -204,6 +207,9 @@ export const chaves = {
   avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
   conferencia: (processoId: string, manifestacaoId: string) =>
     ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
+  despachos: (processoId: string, manifestacaoId: string) => ["despachos", processoId, manifestacaoId] as const,
+  propostaDoDespacho: (processoId: string, manifestacaoId: string) =>
+    ["proposta-do-despacho", processoId, manifestacaoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -2035,6 +2041,44 @@ export function useAtenderApontamento(processoId: string, manifestacaoId: string
     mutationFn: (input: { apontamentoId: string; atendimento: AtendimentoInput; versao: number }) =>
       atenderApontamento(processoId, input.apontamentoId, input.atendimento, input.versao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/* ── Despacho de resposta (ADR-118 do back-end) ────────────────────────────── */
+
+/**
+ * O texto no molde e a prévia do quadro. Só é lido quando a pessoa abre a
+ * redação, e sempre de novo: a prévia segue os apontamentos de agora.
+ */
+export function usePropostaDoDespacho(processoId: string, manifestacaoId: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: chaves.propostaDoDespacho(processoId, manifestacaoId),
+    queryFn: () => propostaDoDespacho(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/** As versões confirmadas, da mais nova para a mais antiga. */
+export function useDespachos(processoId: string, manifestacaoId: string) {
+  return useQuery({
+    queryKey: chaves.despachos(processoId, manifestacaoId),
+    queryFn: () => listarDespachos(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "",
+  })
+}
+
+/** Grava a versão seguinte. Também no erro relê a lista: a recusa por versão velha pede a leitura nova. */
+export function useConfirmarDespacho(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
+      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

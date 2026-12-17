@@ -8,6 +8,7 @@
  */
 
 export * from "@/lib/dominio/conferencia"
+export * from "@/lib/dominio/despacho"
 export * from "@/lib/dominio/divisao"
 export * from "@/lib/dominio/documento-externo"
 export * from "@/lib/dominio/entidade"

@@ -231,6 +231,8 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
   // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
   await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhum despacho de resposta confirmado (ADR-118).
+  await page.route(`${API}/procurement-processes/*/manifestations/*/responses`, (rota) => rota.fulfill({ json: [] }))
   // E, sem manifestação, nenhum apontamento para o documento (ADR-114).
   await page.route(`${API}/procurement-processes/*/documents/*/findings`, (rota) =>
     rota.fulfill({ json: { findings: [] } }),
