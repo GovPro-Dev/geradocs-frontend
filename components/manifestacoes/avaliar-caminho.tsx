@@ -111,8 +111,8 @@ function Painel({
                 <p className="m-0 text-sm text-text-3">Nada a fazer neste caminho: não há item aberto.</p>
               ) : (
                 <ul aria-label={`O que ${opcao.rotulo} exige`} className="m-0 list-disc pl-5 text-sm text-text-2">
-                  {opcao.exige.map((item) => (
-                    <li key={item}>{item}</li>
+                  {opcao.exige.map((item, indice) => (
+                    <li key={`${indice}-${item}`}>{item}</li>
                   ))}
                 </ul>
               )}
@@ -120,8 +120,8 @@ function Painel({
                 <div className="rounded-md bg-ice px-2.5 py-2 text-sm text-text-2">
                   <span className="text-xs font-semibold text-text-1">Neste processo, pela IA</span>
                   <ul aria-label={`Observações da IA sobre ${opcao.rotulo}`} className="m-0 mt-1 list-disc pl-5">
-                    {observacoes.map((nota) => (
-                      <li key={nota.texto}>
+                    {observacoes.map((nota, indice) => (
+                      <li key={`${indice}-${nota.texto}`}>
                         {nota.texto}
                         <Ligados apontamentos={nota.apontamentos} />
                       </li>
@@ -258,8 +258,8 @@ function Sugestao({ avaliacao }: { avaliacao: NonNullable<AvaliacaoDoCaminho["av
         </InfoBanner>
       )}
       <ol aria-label="Motivos da sugestão" className="m-0 list-decimal pl-5">
-        {avaliacao.motivos.map((motivo) => (
-          <li key={motivo.texto} className="break-words">
+        {avaliacao.motivos.map((motivo, indice) => (
+          <li key={`${indice}-${motivo.texto}`} className="break-words">
             {motivo.texto}
             <Ligados apontamentos={motivo.apontamentos} />
           </li>

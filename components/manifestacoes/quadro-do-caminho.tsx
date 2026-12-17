@@ -60,8 +60,8 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
         </p>
         {fase.sinais.length > 0 && (
           <ul aria-label="Sinais de publicação" className="m-0 mt-1 list-disc pl-5 text-sm text-text-3">
-            {fase.sinais.map((sinal) => (
-              <li key={sinal}>{sinal}</li>
+            {fase.sinais.map((sinal, indice) => (
+              <li key={`${indice}-${sinal}`}>{sinal}</li>
             ))}
           </ul>
         )}
