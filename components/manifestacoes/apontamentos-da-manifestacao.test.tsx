@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { Apontamento, Manifestacao } from "@/lib/types"
 
@@ -289,6 +289,30 @@ describe("registrar", () => {
     )
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 3 registrado."))
     expect(screen.queryByRole("button", { name: "Registrar Apontamento" })).not.toBeInTheDocument()
+  })
+
+  it("o duplo clique em Registrar Apontamento manda um pedido só (auditoria: dois Item 1)", async () => {
+    comTexto()
+    let pedidos = 0
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, () => {
+        pedidos++
+        return HttpResponse.json(apontamentoApi(), { status: 201 })
+      }),
+    )
+    renderizarLista([])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória de cálculo")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "com memória de cálculo")
+    const registrar = screen.getByRole("button", { name: "Registrar Apontamento" })
+    // Os dois cliques na mesma tarefa, antes de o botão ficar desligado.
+    fireEvent.click(registrar)
+    fireEvent.click(registrar)
+
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 3 registrado."))
+    expect(pedidos).toBe(1)
+    expect(avisos).toHaveBeenCalledTimes(1)
   })
 
   it("com documento e seção do processo, manda os dois; trocar o documento limpa a seção", async () => {
