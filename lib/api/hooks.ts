@@ -44,6 +44,10 @@ import {
   rejeitarPropostaDeIa,
   sugerirClausulasCondicionais,
   tirarClausulasCondicionais,
+  compararRetificacao,
+  enviarRetificacaoExterna,
+  listarRetificacoesExternas,
+  proporDivisaoDaRetificacao,
 } from "@/lib/api/authoring-client"
 import { confirmarContextos, contextosDoProcesso } from "@/lib/api/contextos-client"
 import {
@@ -185,6 +189,8 @@ export const chaves = {
   juntadas: (processoId?: string) => ["juntadas", processoId ?? "todas"] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
+  retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
+    ["retificacoes-externas", processoId, tipo] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
   manifestacoes: (processoId: string) => ["manifestacoes", processoId] as const,
   manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
@@ -854,26 +860,97 @@ export function useGerarDocumento() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: api.GerarDocumentoInput) => api.gerarDocumento(input),
+    onSuccess: (_doc, input) => depoisDaNovaVersao(queryClient, input.processoId),
+  })
+}
+
+/**
+ * Confirma o documento retificado fora (ADR-117 do back-end): a versão nova
+ * mexe no mesmo que a conclusão, e a lista dos arquivos retificados mostra a
+ * revisão confirmada.
+ */
+export function useConfirmarRetificacaoExterna() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: api.ConfirmarRetificacaoExternaInput) => api.confirmarRetificacaoExterna(input),
     onSuccess: (_doc, input) => {
-      void queryClient.invalidateQueries({ queryKey: chaves.documentos })
-      void queryClient.invalidateQueries({ queryKey: chaves.resumoDocumentos })
-      void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
-      void queryClient.invalidateQueries({ queryKey: ["processos"] })
-      void queryClient.invalidateQueries({ queryKey: ["secoes"] })
-      void queryClient.invalidateQueries({ queryKey: ["versoes"] })
-      void queryClient.invalidateQueries({ queryKey: ["corpo-documento"] })
-      void queryClient.invalidateQueries({ queryKey: ["versoes-com-texto"] })
-      void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
-      void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
-      void queryClient.invalidateQueries({ queryKey: chaves.processo(input.processoId) })
-      // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
-      void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(input.processoId) })
-      void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(input.processoId) })
-      void queryClient.invalidateQueries({ queryKey: ["manifestacao", input.processoId] })
-      // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
-      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(input.processoId) })
+      depoisDaNovaVersao(queryClient, input.processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(input.processoId, input.tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(input.processoId) })
+    },
+    // A recusa pode vir de outra confirmação da mesma revisão: a lista é lida de novo.
+    onError: (_erro, input) => {
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(input.processoId, input.tipo) })
     },
   })
+}
+
+/** Os arquivos retificados fora do documento, da revisão mais nova para a mais antiga. */
+export function useRetificacoesExternas(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.retificacoesExternas(processoId, tipo),
+    queryFn: () => listarRetificacoesExternas(processoId, tipo),
+    enabled: processoId !== "",
+  })
+}
+
+/** Envia o arquivo retificado fora. Nada muda no documento; o espaço do órgão, sim. */
+export function useEnviarRetificacaoExterna(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (arquivo: File) => enviarRetificacaoExterna(processoId, tipo, arquivo),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * A divisão do arquivo retificado nas seções do documento vigente. Sem cache e
+ * sem nova tentativa, como a proposta da versão 0: depende do rascunho do momento.
+ */
+export function usePropostaDaRetificacao(processoId: string, tipo: TipoDocumento, revisao: number, habilitada: boolean) {
+  return useQuery({
+    queryKey: ["proposta-da-retificacao", processoId, tipo, revisao],
+    queryFn: () => proporDivisaoDaRetificacao(processoId, tipo, revisao),
+    enabled: processoId !== "" && habilitada,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** A versão nova comparada com a vigente. É POST, mas o servidor desfaz tudo: nada se grava. */
+export function useCompararRetificacao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (destinos: ConfirmacaoDaDivisao["destinos"]) => compararRetificacao(processoId, tipo, revisao, destinos),
+  })
+}
+
+/** O que muda depois de uma versão nova: o acervo, o histórico, o rascunho, os apontamentos e os avisos. */
+function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.documentos })
+  void queryClient.invalidateQueries({ queryKey: chaves.resumoDocumentos })
+  void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
+  void queryClient.invalidateQueries({ queryKey: ["secoes"] })
+  void queryClient.invalidateQueries({ queryKey: ["versoes"] })
+  void queryClient.invalidateQueries({ queryKey: ["corpo-documento"] })
+  void queryClient.invalidateQueries({ queryKey: ["versoes-com-texto"] })
+  void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
+  void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
+  void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
+  void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
+  // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
 
 /** As gerações do documento, cada uma com os seus arquivos — a mais recente primeiro. */

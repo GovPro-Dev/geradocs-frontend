@@ -4,6 +4,7 @@ import {
   agruparPorProcesso,
   depoisDaConferencia,
   rotaDaConferenciaDaDivisao,
+  rotaDoRetificadoFora,
   rotaDasManifestacoes,
   rotaDoDocumentoGerado,
   rotaDaRetificacao,
@@ -78,6 +79,7 @@ describe("rotas entre o processo e os documentos", () => {
 
   it("a conferência da divisão, com a fila do assistente quando vem dele", () => {
     expect(rotaDaConferenciaDaDivisao("p-1", "ETP")).toBe("/processos/conferir-divisao?id=p-1&tipo=etp")
+    expect(rotaDoRetificadoFora("p-1", "ETP")).toBe("/processos/retificado-fora?id=p-1&tipo=etp")
     expect(rotaDaConferenciaDaDivisao("p-1", "ETP", ["TR", "Edital"])).toBe(
       "/processos/conferir-divisao?id=p-1&tipo=etp&fila=tr%2Cedital",
     )

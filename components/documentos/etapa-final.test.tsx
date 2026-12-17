@@ -670,3 +670,20 @@ describe("etapa final: quem elaborou", () => {
     expect(await screen.findByText(/Na versão 2 gerada/)).toHaveTextContent("Na versão 2 gerada: Ana Souza · CPF ***.533.447-**")
   })
 })
+
+describe("o retificado fora (ADR-117 do back-end)", () => {
+  it("depois da primeira versão, leva à tela que recebe o arquivo retificado fora", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    expect(await screen.findByRole("link", { name: "Envie o arquivo" })).toHaveAttribute(
+      "href",
+      `/processos/retificado-fora?id=${PROCESSO}&tipo=etp`,
+    )
+    expect(screen.getByText(/e ele vira a v3 depois da conferência/)).toBeInTheDocument()
+  })
+
+  it("antes da primeira versão, não aparece", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    await screen.findByRole("button", { name: /Finalizar e Gerar/ })
+    expect(screen.queryByRole("link", { name: "Envie o arquivo" })).not.toBeInTheDocument()
+  })
+})

@@ -54,7 +54,7 @@ import {
   ordenar,
   pendencias,
 } from "@/lib/documentos"
-import { rotaDoDocumentoGerado, rotaDosDocumentosDoProcesso } from "@/lib/documentos/rotas"
+import { rotaDoDocumentoGerado, rotaDoRetificadoFora, rotaDosDocumentosDoProcesso } from "@/lib/documentos/rotas"
 import {
   documentosPendentes,
   apontamentosAbertosPorExtenso,
@@ -498,9 +498,15 @@ export default function HubProcesso() {
                 estavam, iguais às da anterior (§93).
               */}
               {proc.status !== "concluido" && (
-                <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
-                  Retificar
-                </Button>
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
+                    Retificar
+                  </Button>
+                  {/* O documento retificado fora da plataforma vira a versão seguinte (ADR-117 do back-end). */}
+                  <Button size="sm" variant="ghost" onClick={() => router.push(rotaDoRetificadoFora(processoId, tipo))}>
+                    Retificado Fora
+                  </Button>
+                </>
               )}
             </>
           ) : obrigatoriasOk ? (
