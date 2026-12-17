@@ -21,6 +21,24 @@ export const quadroVazioApi = {
   values: { registered: 12500, cited: [], diverge: false },
 }
 
+/** "Avaliar caminho" do processo novo: os três caminhos, sem item aberto, sem avaliação nem escolha. */
+export const caminhosVaziosApi = {
+  options: [
+    { path: "RECTIFY", label: "Retificar", requires: [] },
+    { path: "RESPOND", label: "Responder", requires: [] },
+    {
+      path: "RESTART",
+      label: "Recomeçar",
+      requires: [
+        "Despacho de sugestão de arquivamento à autoridade, com os vícios item a item.",
+        "Decisão da autoridade: revogação ou anulação.",
+        "Processo novo com DFDs novos e os documentos refeitos.",
+      ],
+    },
+  ],
+  openFindings: 0,
+}
+
 export const handlers = [
   http.post(`${API}/auth/login`, () => HttpResponse.json(autenticacao)),
   http.post(`${API}/auth/refresh`, () => HttpResponse.json(autenticacao)),
@@ -128,6 +146,8 @@ export const handlers = [
   // O quadro do caminho (ADR-121 do back-end): o processo novo, sem manifestação.
   // Quem testa o quadro declara o seu.
   http.get(`${API}/procurement-processes/:id/path-board`, () => HttpResponse.json(quadroVazioApi)),
+  // "Avaliar caminho" (ADR-122 do back-end): o do processo novo. Quem testa a avaliação declara a sua.
+  http.get(`${API}/procurement-processes/:id/path-assessment`, () => HttpResponse.json(caminhosVaziosApi)),
   // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
     HttpResponse.json({ warnings: [], coherence: [] }),

@@ -139,6 +139,7 @@ import {
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
+import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
@@ -150,6 +151,7 @@ import type {
   ConfirmacaoDaLeitura,
   DadosDaManifestacao,
   EnvioDaConferencia,
+  EscolhaDoCaminho,
   EnvioDaLeitura,
   MetodoDaEstimativa,
   TipoDocumento,
@@ -200,6 +202,7 @@ export const chaves = {
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
   manifestacoes: (processoId: string) => ["manifestacoes", processoId] as const,
   quadroDoCaminho: (processoId: string) => ["quadro-do-caminho", processoId] as const,
+  avaliacaoDoCaminho: (processoId: string) => ["avaliacao-do-caminho", processoId] as const,
   manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
   textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
     ["texto-da-manifestacao", processoId, manifestacaoId] as const,
@@ -960,6 +963,7 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
   // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
@@ -1907,6 +1911,8 @@ function invalidarManifestacoes(queryClient: QueryClient, processoId: string, ma
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
   // O quadro do caminho conta as rodadas e os itens abertos (ADR-121 do back-end).
   void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  // Os caminhos e a avaliação da IA olham os mesmos abertos (ADR-122 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
   // Os fatos dos autos olham os itens atendidos das outras manifestações do processo.
   void queryClient.invalidateQueries({ queryKey: chaves.conferencias(processoId) })
   // O editor mostra os apontamentos de cada documento (ADR-114).
@@ -2109,6 +2115,43 @@ export function useDeclararPublicacaoDoEdital(processoId: string) {
     onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Os três caminhos, a última sugestão da IA e a escolha vigente (ADR-122 do back-end). */
+export function useAvaliacaoDoCaminho(processoId: string) {
+  return useQuery({
+    queryKey: chaves.avaliacaoDoCaminho(processoId),
+    queryFn: () => avaliacaoDoCaminho(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** Pede a sugestão do caminho à IA, com a ciência. A ciência e a avaliação vão para a trilha. */
+export function useAvaliarCaminho(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => avaliarCaminhoComIa(processoId)),
+    onSuccess: (avaliacao) => queryClient.setQueryData(chaves.avaliacaoDoCaminho(processoId), avaliacao),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Registra a escolha do caminho. Também no erro relê: a recusa por avaliação antiga pede a leitura nova. */
+export function useEscolherCaminho(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolha: EscolhaDoCaminho) => escolherCaminho(processoId, escolha),
+    onSuccess: (avaliacao) => queryClient.setQueryData(chaves.avaliacaoDoCaminho(processoId), avaliacao),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })

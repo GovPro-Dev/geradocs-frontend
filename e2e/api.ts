@@ -126,6 +126,10 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/procurement-processes/*/path-board`, (rota) =>
     rota.fulfill({ json: quadroVazio }),
   )
+  // "Avaliar caminho" (ADR-122): os três caminhos do processo novo, sem avaliação.
+  await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) =>
+    rota.fulfill({ json: caminhosVazios }),
+  )
   await page.route(`${API}/generated-documents`, (rota) => rota.fulfill({ json: [] }))
   // As juntadas exportadas (ADR-049): o órgão sem nenhuma é o caminho feliz.
   await page.route(`${API}/document-bundles**`, (rota) => rota.fulfill({ json: [] }))
@@ -155,6 +159,24 @@ export const quadroVazio = {
   rounds: { manifestations: [], returned: [], modalityQuestioned: [] },
   reach: { open: 0, conditioning: 0, targets: [], economicTopics: [] },
   values: { registered: 485000, cited: [], diverge: false },
+}
+
+/** "Avaliar caminho" do processo novo, como o servidor o devolve. */
+export const caminhosVazios = {
+  options: [
+    { path: "RECTIFY", label: "Retificar", requires: [] },
+    { path: "RESPOND", label: "Responder", requires: [] },
+    {
+      path: "RESTART",
+      label: "Recomeçar",
+      requires: [
+        "Despacho de sugestão de arquivamento à autoridade, com os vícios item a item.",
+        "Decisão da autoridade: revogação ou anulação.",
+        "Processo novo com DFDs novos e os documentos refeitos.",
+      ],
+    },
+  ],
+  openFindings: 0,
 }
 
 /** Um processo com ETP previsto, como o servidor o devolve. */
@@ -247,6 +269,8 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
   // O quadro do caminho (ADR-121): o do processo novo.
   await page.route(`${API}/procurement-processes/*/path-board`, (rota) => rota.fulfill({ json: quadroVazio }))
+  // "Avaliar caminho" (ADR-122): os três caminhos, sem avaliação.
+  await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) => rota.fulfill({ json: caminhosVazios }))
   // Nenhum despacho de resposta confirmado (ADR-118).
   await page.route(`${API}/procurement-processes/*/manifestations/*/responses`, (rota) => rota.fulfill({ json: [] }))
   // Os despachos que podem abrir a juntada (ADR-120): nenhum confirmado.

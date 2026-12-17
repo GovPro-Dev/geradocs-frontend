@@ -261,6 +261,84 @@ test.describe("o quadro do caminho", () => {
   })
 })
 
+test.describe("avaliar o caminho", () => {
+  test("pede a sugestão com a ciência, segue os motivos e troca a sugestão com a nota", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [])
+    await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+    await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+      r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+    )
+    const opcoes = [
+      { path: "RECTIFY", label: "Retificar", requires: ["Retificação: Estudo Técnico Preliminar, seção Estimativa (1 apontamento)."] },
+      { path: "RESPOND", label: "Responder", requires: ["Despacho de resposta: Parecer jurídico nº 9/2026, fundamentando o item aberto."] },
+      { path: "RESTART", label: "Recomeçar", requires: ["Decisão da autoridade: revogação ou anulação."] },
+    ]
+    const avaliacao = {
+      id: "a-1",
+      suggested: "RESTART",
+      suggestedLabel: "Recomeçar",
+      reasons: [{ text: "A estimativa voltou ao mesmo ponto.", findings: [{ findingId: "f-1", label: "Parecer jurídico nº 9/2026, item 1" }] }],
+      notes: [{ path: "RESTART", text: "Refazer a pesquisa de preços.", findings: [] }],
+      openFindings: 2,
+      sentFindings: 2,
+      stale: false,
+      assessedBy: "Maria Costa Andrade",
+      assessedAt: "2026-12-17T10:00:00Z",
+    }
+    let painel: Record<string, unknown> = { options: opcoes, openFindings: 2 }
+    const enviados: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/path-assessment`, async (r) => {
+      if (r.request().method() === "POST") {
+        enviados.push(r.request().postDataJSON())
+        painel = { ...painel, assessment: avaliacao }
+      }
+      await r.fulfill({ json: painel })
+    })
+    await page.route(`${API}/procurement-processes/*/path-choice`, async (r) => {
+      const corpo = r.request().postDataJSON() as { path: string; note: string | null }
+      enviados.push(corpo)
+      painel = {
+        ...painel,
+        choice: {
+          path: corpo.path,
+          label: "Responder",
+          assessmentId: "a-1",
+          note: corpo.note,
+          followedSuggestion: false,
+          chosenBy: "Maria Costa Andrade",
+          chosenAt: "2026-12-17T11:00:00Z",
+        },
+      }
+      await r.fulfill({ json: painel })
+    })
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await expect(page.getByRole("heading", { name: "Avaliar Caminho" })).toBeVisible()
+    await page.getByRole("button", { name: "Avaliar com IA" }).click()
+    await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
+    await page.getByRole("button", { name: "Enviar à IA" }).click()
+    const sugestao = page.getByRole("region", { name: "Sugestão da IA" })
+    await expect(sugestao).toContainText("Sugestão da IA: Recomeçar")
+    await expect(sugestao).toContainText("Parecer jurídico nº 9/2026, item 1")
+    await expect(page.getByRole("listitem", { name: "Recomeçar" })).toContainText("Refazer a pesquisa de preços.")
+
+    await page.getByRole("button", { name: "Escolher Responder" }).click()
+    const confirmar = page.getByRole("button", { name: "Confirmar Escolha" })
+    await expect(confirmar).toBeDisabled()
+    await page.getByLabel("Por que troca a sugestão da IA").fill("Os itens se resolvem por despacho.")
+    await confirmar.click()
+    await expect(page.getByRole("region", { name: "Caminho escolhido" })).toContainText(
+      "Caminho escolhido: Responder, trocou a sugestão da IA.",
+    )
+    expect(enviados).toEqual([
+      { acknowledged: true },
+      { path: "RESPOND", assessmentId: "a-1", note: "Os itens se resolvem por despacho." },
+    ])
+  })
+})
+
 test.describe("a leitura pela IA", () => {
   const PARECER_E_HOMOLOGACAO = `${TEXTO}\nDESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer, condicionado à juntada da matriz de riscos.`
 
