@@ -73,6 +73,10 @@ interface ProcessoApi {
   updatedAt: string;
   /** O evento mais recente da trilha do processo; ordena a lista. */
   lastActivityAt?: string;
+  /** Os apontamentos abertos das manifestações ativas (ADR-120). */
+  openFindings?: number;
+  /** Desses, os que condicionam o seguimento. */
+  openConditioningFindings?: number;
   version: number;
 }
 
@@ -152,6 +156,15 @@ function mapear(item: ProcessoApi): Processo {
     atualizadoEm: item.updatedAt,
     // Servidor anterior ao campo não o manda: a alteração dos dados é o melhor que se sabe.
     ultimaMovimentacaoEm: item.lastActivityAt ?? item.updatedAt,
+    // Servidor anterior à ADR-120 não manda a contagem: sem ela, a tela não afirma zero.
+    ...(item.openFindings === undefined
+      ? {}
+      : {
+          apontamentosAbertos: {
+            total: item.openFindings,
+            condicionantes: item.openConditioningFindings ?? 0,
+          },
+        }),
     etpStatus: "Não iniciado",
     trStatus: "Não iniciado",
     documentos: ordenar(item.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),

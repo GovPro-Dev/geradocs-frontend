@@ -216,6 +216,11 @@ export interface Processo {
    * ela que a lista de processos se ordena.
    */
   ultimaMovimentacaoEm: string
+  /**
+   * Os apontamentos abertos das manifestações ativas, e quantos condicionam o
+   * seguimento (ADR-120 do back-end). Ausente quando o servidor não informa.
+   */
+  apontamentosAbertos?: { total: number; condicionantes: number }
   etpStatus: StatusDocumento
   trStatus: StatusDocumento
   /** Documentos solicitados para o processo (definidos no wizard, editáveis no hub). */

@@ -78,7 +78,12 @@ describe("o despacho de resposta", () => {
     })
 
     expect(cliente.confirmarDespacho).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, "DO: Secretaria", 1)
-    const esperadas = [JSON.stringify(["despachos", PROCESSO, MANIFESTACAO]), JSON.stringify(chaves.trilha(PROCESSO))]
+    // A oferta da juntada também muda: a versão nova é a que entra (ADR-120).
+    const esperadas = [
+      JSON.stringify(["despachos", PROCESSO, MANIFESTACAO]),
+      JSON.stringify(["despachos-da-juntada", PROCESSO]),
+      JSON.stringify(chaves.trilha(PROCESSO)),
+    ]
     expect(invalidadas()).toEqual([...esperadas, ...esperadas])
   })
 

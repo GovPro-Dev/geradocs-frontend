@@ -916,6 +916,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/bundle/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["responses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/contracting-contexts": {
         parameters: {
             query?: never;
@@ -2495,6 +2511,26 @@ export interface components {
             resourceSource: string;
             workProgram: string;
         };
+        BundleResponseOptionResponse: {
+            /** Format: date-time */
+            confirmedAt: string;
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            /** Format: uuid */
+            manifestationId: string;
+            manifestationLabel: string;
+            /** Format: int32 */
+            version: number;
+        };
+        BundledResponse: {
+            /** Format: uuid */
+            manifestationId: string;
+            manifestationLabel: string;
+            /** Format: int32 */
+            responseVersion: number;
+        };
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
@@ -2857,6 +2893,7 @@ export interface components {
             /** Format: uuid */
             processId: string;
             processNumber: string;
+            responses: components["schemas"]["BundledResponse"][];
         };
         DocumentFindingItem: {
             /** @enum {string} */
@@ -3798,6 +3835,10 @@ export interface components {
             objectDescription: string;
             /** @enum {string} */
             objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+            /** Format: int32 */
+            openConditioningFindings: number;
+            /** Format: int32 */
+            openFindings: number;
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */
@@ -6369,8 +6410,9 @@ export interface operations {
     bundle: {
         parameters: {
             query: {
-                documents: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
+                documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[] | null;
                 format: "DOCX" | "PDF";
+                responses?: string[] | null;
             };
             header?: never;
             path: {
@@ -6387,6 +6429,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    responses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BundleResponseOptionResponse"][];
                 };
             };
         };

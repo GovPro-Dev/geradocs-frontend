@@ -35,6 +35,17 @@ function gerado(tipo: TipoDocumento, versao: number, formatos: Array<"PDF" | "DO
 
 const GERADOS = [gerado("Edital", 1, ["PDF"]), gerado("ETP", 2, ["PDF", "DOCX"]), gerado("TR", 1, ["PDF"])]
 
+function despachoApi(id: string, rotulo: string, versao: number) {
+  return {
+    manifestationId: id,
+    manifestationLabel: rotulo,
+    version: versao,
+    confirmedAt: "2026-12-16T10:00:00Z",
+    findingsTotal: 2,
+    findingsOpen: 0,
+  }
+}
+
 function renderizarJuntada(onFechar = vi.fn()) {
   renderizar(
     <JuntadaDoProcesso
@@ -131,5 +142,78 @@ describe("juntada dos documentos do processo", () => {
     )
 
     expect(screen.getByText(/Nenhum documento gerado ainda/)).toBeInTheDocument()
+  })
+
+  it("os despachos confirmados abrem a juntada, marcados, e vão antes dos documentos (ADR-120)", async () => {
+    let consulta = new URLSearchParams()
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/bundle/responses`, () =>
+        HttpResponse.json([
+          despachoApi("m-1", "Parecer jurídico nº 471/2025 · Procuradoria", 1),
+          despachoApi("m-2", "Parecer técnico nº 88/2025 · Controladoria", 2),
+        ]),
+      ),
+      http.get(`${urlDaApi}/procurement-processes/:id/bundle`, ({ request }) => {
+        consulta = new URL(request.url).searchParams
+        return HttpResponse.arrayBuffer(new TextEncoder().encode("%PDF").buffer as ArrayBuffer)
+      }),
+    )
+    const criar = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:juntada")
+    const revogar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+    renderizarJuntada()
+
+    const despachos = await screen.findByRole("list", { name: /Despachos de resposta da juntada/ })
+    const linhas = () => within(despachos).getAllByRole("listitem").map((item) => item.textContent ?? "")
+    expect(linhas()[0]).toContain("1.Despacho de Respostav1Parecer jurídico nº 471/2025 · Procuradoria")
+    expect(linhas()[1]).toContain("2.Despacho de Respostav2Parecer técnico")
+    // Os documentos continuam a contagem depois dos despachos.
+    expect(ordemNaTela()[0]).toContain("3.Estudo Técnico Preliminar")
+    expect(
+      screen.getByRole("button", { name: /Baixar Juntada em PDF \(3 documentos e 2 despachos\)/ }),
+    ).toBeEnabled()
+
+    // A ordem dos despachos muda; um sai.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Subir o despacho de resposta (Parecer técnico nº 88/2025 · Controladoria)" }),
+    )
+    expect(linhas()[0]).toContain("Parecer técnico")
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Incluir o despacho de resposta (Parecer jurídico nº 471/2025 · Procuradoria) na juntada",
+      }),
+    )
+    expect(linhas()[1]).not.toMatch(/^\d/)
+    expect(ordemNaTela()[0]).toContain("2.Estudo Técnico Preliminar")
+    await userEvent.click(screen.getByRole("button", { name: /\(3 documentos e 1 despacho\)/ }))
+
+    await waitFor(() => expect(revogar).toHaveBeenCalledWith("blob:juntada"))
+    expect(consulta.getAll("responses")).toEqual(["m-2"])
+    expect(consulta.getAll("documents")).toEqual(["ETP", "TR", "EDITAL"])
+    criar.mockRestore()
+    revogar.mockRestore()
+  })
+
+  it("o despacho sozinho não baixa: acompanha os documentos", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/bundle/responses`, () =>
+        HttpResponse.json([despachoApi("m-1", "Parecer jurídico nº 471/2025 · Procuradoria", 1)]),
+      ),
+    )
+    renderizarJuntada()
+
+    await screen.findByRole("list", { name: /Despachos de resposta da juntada/ })
+    await userEvent.click(screen.getByRole("button", { name: "DOCX" }))
+    await userEvent.click(screen.getByRole("button", { name: "Incluir Estudo Técnico Preliminar na juntada" }))
+
+    expect(screen.getByText(/O despacho acompanha os documentos/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /\(0 documentos e 1 despacho\)/ })).toBeDisabled()
+    // Tirado o despacho também, o aviso sai.
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Incluir o despacho de resposta (Parecer jurídico nº 471/2025 · Procuradoria) na juntada",
+      }),
+    )
+    expect(screen.queryByText(/O despacho acompanha os documentos/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /\(0 documentos\)/ })).toBeDisabled()
   })
 })
