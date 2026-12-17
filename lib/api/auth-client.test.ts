@@ -347,6 +347,76 @@ describe("sessão que expira com a tela aberta (ADR-092 do backend)", () => {
     expect(sessaoTerminouPorPrazo()).toBe(false)
   })
 
+  it("avisa depois de atualizar a página quando a aba tinha sessão e ela caiu (achado 23)", async () => {
+    const antes = await carregarClienteLimpo()
+    await antes.autenticar("33333333333", "senha-correta")
+    // Atualizar a página: o módulo carrega de novo, sem nada em memória.
+    const { aoExpirarSessao, obterSessao, sessaoTerminouPorPrazo } = await carregarClienteLimpo()
+    const ouvinte = vi.fn()
+    aoExpirarSessao(ouvinte)
+    servidorRecusaASessao()
+
+    await expect(obterSessao()).resolves.toBeNull()
+
+    expect(ouvinte).toHaveBeenCalledTimes(1)
+    expect(sessaoTerminouPorPrazo()).toBe(true)
+    // O aviso é dado uma vez: a marca sai da aba junto com a sessão.
+    expect(window.sessionStorage.getItem("geradocs:sessao-na-aba")).toBeNull()
+  })
+
+  it("a sessão restaurada pelo refresh também marca a aba", async () => {
+    const antes = await carregarClienteLimpo()
+    await antes.obterSessao()
+    expect(window.sessionStorage.getItem("geradocs:sessao-na-aba")).toBe("1")
+
+    const { obterSessao, sessaoTerminouPorPrazo } = await carregarClienteLimpo()
+    servidorRecusaASessao()
+    await obterSessao()
+
+    expect(sessaoTerminouPorPrazo()).toBe(true)
+  })
+
+  it("depois do \"Sair\", atualizar a página não avisa de expiração", async () => {
+    const antes = await carregarClienteLimpo()
+    await antes.autenticar("33333333333", "senha-correta")
+    await antes.encerrarSessao()
+    expect(window.sessionStorage.getItem("geradocs:sessao-na-aba")).toBeNull()
+
+    const { obterSessao, sessaoTerminouPorPrazo } = await carregarClienteLimpo()
+    servidorRecusaASessao()
+    await obterSessao()
+
+    expect(sessaoTerminouPorPrazo()).toBe(false)
+  })
+
+  it("com o armazenamento da aba bloqueado, vale só a marca em memória", async () => {
+    const gravar = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError")
+    })
+    const ler = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError")
+    })
+    const apagar = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError")
+    })
+    try {
+      const antes = await carregarClienteLimpo()
+      await antes.autenticar("33333333333", "senha-correta")
+      servidorRecusaASessao()
+      await expect(antes.obterSessao()).resolves.toBeNull()
+      expect(antes.sessaoTerminouPorPrazo()).toBe(true)
+
+      // Atualizada a página sem a marca na aba, não há como saber: sem aviso, como antes.
+      const { obterSessao, sessaoTerminouPorPrazo } = await carregarClienteLimpo()
+      await expect(obterSessao()).resolves.toBeNull()
+      expect(sessaoTerminouPorPrazo()).toBe(false)
+    } finally {
+      gravar.mockRestore()
+      ler.mockRestore()
+      apagar.mockRestore()
+    }
+  })
+
   it("não confunde servidor fora do ar com sessão expirada", async () => {
     const { aoExpirarSessao, autenticar, obterSessao, sessaoTerminouPorPrazo } = await carregarClienteLimpo()
     const ouvinte = vi.fn()
