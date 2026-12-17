@@ -189,6 +189,67 @@
         "required" : [ "documentType", "version" ],
         "type" : "object"
       },
+      "ArchiveSuggestionDraftRequest" : {
+        "properties" : {
+          "acknowledged" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "ArchiveSuggestionDraftResponse" : {
+        "properties" : {
+          "calls" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sections" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ArchiveSuggestionDraftSectionResponse"
+            },
+            "type" : "array"
+          },
+          "sentFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "calls", "openFindings", "sections", "sentFindings", "text", "version" ],
+        "type" : "object"
+      },
+      "ArchiveSuggestionDraftSectionResponse" : {
+        "properties" : {
+          "citations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResponseDispatchCitationResponse"
+            },
+            "type" : "array"
+          },
+          "drafted" : {
+            "type" : "boolean"
+          },
+          "item" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "citations", "drafted", "item" ],
+        "type" : "object"
+      },
       "ArchiveSuggestionProposalResponse" : {
         "properties" : {
           "openFindings" : {
@@ -9495,6 +9556,43 @@
           }
         },
         "tags" : [ "procurement-process-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/archive-suggestion/draft" : {
+      "post" : {
+        "operationId" : "draftArchiveSuggestion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ArchiveSuggestionDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ArchiveSuggestionDraftResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "archive-suggestion-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/archive-suggestion/proposal" : {

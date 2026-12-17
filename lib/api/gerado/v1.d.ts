@@ -884,6 +884,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/archive-suggestion/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftArchiveSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/archive-suggestion/proposal": {
         parameters: {
             query?: never;
@@ -2468,6 +2484,28 @@ export interface components {
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             /** Format: int32 */
             version: number;
+        };
+        ArchiveSuggestionDraftRequest: {
+            acknowledged?: boolean;
+        };
+        ArchiveSuggestionDraftResponse: {
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            openFindings: number;
+            sections: components["schemas"]["ArchiveSuggestionDraftSectionResponse"][];
+            /** Format: int32 */
+            sentFindings: number;
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ArchiveSuggestionDraftSectionResponse: {
+            citations: components["schemas"]["ResponseDispatchCitationResponse"][];
+            drafted: boolean;
+            /** Format: int32 */
+            item: number;
+            reason?: string;
         };
         ArchiveSuggestionProposalResponse: {
             /** Format: int32 */
@@ -6667,6 +6705,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProcessTrailEntryResponse"][];
+                };
+            };
+        };
+    };
+    draftArchiveSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSuggestionDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveSuggestionDraftResponse"];
                 };
             };
         };

@@ -143,6 +143,7 @@ import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/
 import {
   confirmarSugestaoDeArquivamento,
   listarSugestoesDeArquivamento,
+  redigirSugestaoDeArquivamentoComIa,
   propostaDaSugestaoDeArquivamento,
 } from "@/lib/api/sugestao-de-arquivamento-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
@@ -2205,6 +2206,15 @@ export function usePropostaDaSugestaoDeArquivamento(processoId: string, habilita
     enabled: processoId !== "" && habilitado,
     staleTime: 0,
     gcTime: 0,
+  })
+}
+
+/** A IA redige os itens 3 e 6, com a ciência; nada é gravado, e a trilha ganha a ciência. */
+export function useRedigirSugestaoDeArquivamentoComIa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => redigirSugestaoDeArquivamentoComIa(processoId)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
   })
 }
 
