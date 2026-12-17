@@ -124,6 +124,25 @@ describe("listarProcessos", () => {
     expect(itens[2]).not.toHaveProperty("arquivamentoSugeridoEm")
   })
 
+  it("traz o último registro vigente da decisão da autoridade; nulo ou ausente, nada (ADR-125)", async () => {
+    const decidido = {
+      ...processoApi,
+      id: "3f2b1a00-1111-4222-8333-000000000005",
+      authorityDecision: { outcome: "REVOKED", recordedAt: "2026-12-17T14:00:00Z" },
+    }
+    const nulo = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000006", authorityDecision: null }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(pagina([decidido, nulo, processoApi]))),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.decisaoDaAutoridade).toEqual({ desfecho: "REVOKED", registradaEm: "2026-12-17T14:00:00Z" })
+    expect(itens[1]).not.toHaveProperty("decisaoDaAutoridade")
+    expect(itens[2]).not.toHaveProperty("decisaoDaAutoridade")
+  })
+
   it("converte a paginação de base zero da API para base um da interface", async () => {
     let recebida: URL | undefined
     servidor.use(

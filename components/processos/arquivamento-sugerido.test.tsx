@@ -19,4 +19,29 @@ describe("arquivamento sugerido", () => {
     expect(curta.parentElement).toHaveAttribute("title", "Despacho de sugestão de arquivamento desde 17/12/2026")
     expect(screen.getByText("Arquivamento sugerido em 17/12/2026")).toBeInTheDocument()
   })
+
+  it("sem a sugestão, o desfecho da decisão da autoridade: o que encerra em cinza, o saneamento em âmbar", () => {
+    const registradaEm = "2026-12-17T13:45:00Z"
+    renderizar(<ArquivamentoSugerido processo={{ decisaoDaAutoridade: { desfecho: "ARCHIVED", registradaEm } }} />)
+    renderizar(
+      <ArquivamentoSugerido processo={{ decisaoDaAutoridade: { desfecho: "SANITATION", registradaEm } }} comData />,
+    )
+    const arquivado = screen.getByText("Arquivado")
+    expect(arquivado).toHaveClass("text-slate-strong")
+    expect(arquivado.parentElement).toHaveAttribute("title", "Decisão da autoridade registrada em 17/12/2026")
+    expect(screen.getByText("Retorno para saneamento em 17/12/2026")).toHaveClass("text-tint-warning-fg")
+  })
+
+  it("a sugestão nova, depois de um saneamento, vale sobre o registro antigo", () => {
+    renderizar(
+      <ArquivamentoSugerido
+        processo={{
+          arquivamentoSugeridoEm: "2026-12-18T10:00:00Z",
+          decisaoDaAutoridade: { desfecho: "SANITATION", registradaEm: "2026-12-17T13:45:00Z" },
+        }}
+      />,
+    )
+    expect(screen.getByText("Arquivamento sugerido")).toBeInTheDocument()
+    expect(screen.queryByText("Retorno para saneamento")).not.toBeInTheDocument()
+  })
 })

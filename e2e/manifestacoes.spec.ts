@@ -448,6 +448,106 @@ test.describe("o despacho de sugestão de arquivamento", () => {
   })
 })
 
+test.describe("a decisão da autoridade", () => {
+  test("arquiva com a manifestação da decisão, encerra sem reabrir e desfaz com o motivo", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [
+      manifestacao({
+        id: "m-dec",
+        kind: "AUTHORITY_DECISION",
+        kindLabel: "Decisão da autoridade",
+        issuer: "Gabinete do Prefeito",
+        label: "Decisão da autoridade nº 1/2026 · Gabinete do Prefeito",
+        openFindings: 0,
+        openConditioningFindings: 0,
+        totalFindings: 0,
+      }),
+    ])
+    type Estado = { status: string; archiveSuggestedAt: string | null; authorityDecision: unknown }
+    let estado: Estado = { status: "DRAFT", archiveSuggestedAt: "2026-12-17T13:45:00Z", authorityDecision: null }
+    const atual = () => ({ ...processo, ...estado })
+    await page.route(/\/api\/v1\/procurement-processes(\?.*)?$/, (r) =>
+      r.fulfill({ json: { content: [atual()], totalElements: 1, number: 0, totalPages: 1 } }),
+    )
+    await page.route(/\/api\/v1\/procurement-processes\/[^/?]+$/, (r) => r.fulfill({ json: atual() }))
+    const registro = {
+      id: "d-1",
+      manifestationId: "m-dec",
+      manifestationLabel: "Decisão da autoridade nº 1/2026 · Gabinete do Prefeito",
+      outcome: "ARCHIVED",
+      outcomeLabel: "Arquivado",
+      closesProcess: true,
+      suggestionVersion: 1,
+      note: "Arquive-se e recomece.",
+      recordedBy: "Maria Costa Andrade",
+      recordedAt: "2026-12-17T15:00:00Z",
+      active: true,
+    }
+    const gravados: Array<Record<string, unknown>> = []
+    const enviados: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/authority-decisions`, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: gravados })
+      enviados.push(r.request().postDataJSON())
+      gravados.unshift(registro)
+      estado = {
+        status: "CLOSED",
+        archiveSuggestedAt: null,
+        authorityDecision: { outcome: "ARCHIVED", recordedAt: registro.recordedAt },
+      }
+      return r.fulfill({ status: 201, json: registro })
+    })
+    await page.route(`${API}/procurement-processes/*/authority-decisions/d-1/undoing`, async (r) => {
+      enviados.push(r.request().postDataJSON())
+      const desfeito = {
+        ...registro,
+        active: false,
+        undoneBy: "Maria Costa Andrade",
+        undoneAt: "2026-12-17T16:00:00Z",
+        undoReason: "Registrado antes da assinatura.",
+      }
+      gravados.splice(0, 1, desfeito)
+      estado = { status: "DRAFT", archiveSuggestedAt: "2026-12-17T13:45:00Z", authorityDecision: null }
+      return r.fulfill({ json: desfeito })
+    })
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await expect(page.getByRole("heading", { name: "Decisão da Autoridade" })).toBeVisible()
+    await expect(page.getByText("Nenhuma decisão registrada.")).toBeVisible()
+    await page.getByRole("button", { name: "Registrar Decisão" }).click()
+    await page.getByLabel(/Manifestação com a decisão/).selectOption("m-dec")
+    await page.getByRole("button", { name: /^Arquivado/ }).click()
+    await expect(page.getByText(/será encerrado como arquivado e não poderá ser reaberto/)).toBeVisible()
+    await page.getByLabel(/Observação/).fill("Arquive-se e recomece.")
+    await page.getByRole("button", { name: "Registrar", exact: true }).click()
+    await expect(page.getByText("Decisão registrada: Arquivado.")).toBeVisible()
+    expect(enviados).toEqual([{ manifestationId: "m-dec", outcome: "ARCHIVED", note: "Arquive-se e recomece." }])
+    await expect(page.getByText(/O processo foi arquivado por decisão da autoridade e não é reaberto/)).toBeVisible()
+    const registros = page.getByRole("list", { name: "Registros da decisão da autoridade" })
+    await expect(registros.getByRole("listitem")).toHaveCount(1)
+    await expect(registros).toContainText("Arquive-se e recomece.")
+    await expect(page.getByRole("button", { name: "Registrar Decisão" })).toHaveCount(0)
+
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await expect(page.getByText("Arquivado em 17/12/2026")).toBeVisible()
+    await expect(page.getByText("Processo arquivado por decisão da autoridade.")).toBeVisible()
+    await page.goto(rota("/processos"))
+    await expect(page.getByText("Arquivado", { exact: true })).toBeVisible()
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await page.getByRole("button", { name: "Desfazer Registro" }).click()
+    const confirmar = page.getByRole("button", { name: "Confirmar e Desfazer" })
+    await expect(confirmar).toBeDisabled()
+    await page.getByLabel(/Por que o registro é desfeito/).fill("Registrado antes da assinatura.")
+    await confirmar.click()
+    await expect(page.getByText("Registro da decisão desfeito.")).toBeVisible()
+    expect(enviados[1]).toEqual({ reason: "Registrado antes da assinatura." })
+    await expect(registros).toContainText("Desfeito por Maria Costa Andrade")
+    await expect(page.getByRole("button", { name: "Registrar Decisão" })).toBeVisible()
+    await expect(page.getByText(/não é reaberto/)).toHaveCount(0)
+  })
+})
+
 test.describe("a leitura pela IA", () => {
   const PARECER_E_HOMOLOGACAO = `${TEXTO}\nDESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer, condicionado à juntada da matriz de riscos.`
 
