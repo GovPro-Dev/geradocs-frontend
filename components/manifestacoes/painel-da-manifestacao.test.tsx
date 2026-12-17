@@ -1,4 +1,5 @@
 import { HttpResponse, http } from "msw"
+import { PDFDocument } from "pdf-lib"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AnexarManifestacao } from "@/components/manifestacoes/anexar-manifestacao"
@@ -30,6 +31,33 @@ const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 const MANIFESTACAO = "7a1c2b00-2222-4333-8444-555566667777"
 const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
 const PDF = "application/pdf"
+const MB = 1024 * 1024
+
+/**
+ * Um PDF de verdade, com a largura 100 + i na página i; `tamanho` finge a
+ * íntegra grande, sem gastar a memória dela (o recorte lê o conteúdo real).
+ */
+async function pdfDe(paginas: number, nome: string, tamanho?: number): Promise<File> {
+  const documento = await PDFDocument.create()
+  for (let i = 1; i <= paginas; i++) documento.addPage([100 + i, 300])
+  const arquivo = new File([new Uint8Array(await documento.save())], nome, { type: PDF })
+  if (tamanho !== undefined) Object.defineProperty(arquivo, "size", { value: tamanho })
+  return arquivo
+}
+
+/** O que chegou ao servidor: o nome, o tamanho e a largura de cada página. */
+async function chegou(arquivo: File) {
+  const documento = await PDFDocument.load(new Uint8Array(await arquivo.arrayBuffer()))
+  return { nome: arquivo.name, bytes: arquivo.size, larguras: documento.getPages().map((p) => p.getWidth()) }
+}
+
+async function recortarPaginas(de: string, ate: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Recortar Páginas" }))
+  await userEvent.type(await screen.findByLabelText("Da Página"), de)
+  await userEvent.type(screen.getByLabelText("Até a Página"), ate)
+  await userEvent.click(screen.getByRole("button", { name: "Recortar" }))
+  await screen.findByText(/Vai só o recorte/)
+}
 
 const revisao2: ArquivoDaManifestacao = {
   revisao: 2,
@@ -317,6 +345,35 @@ describe("o painel", () => {
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("O espaço do órgão acabou."))
   })
 
+  it("a troca pelo PDF acima de 20 MB só vai recortada (ADR-128)", async () => {
+    let recebido: File | undefined
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/files`, async ({ request }) => {
+        recebido = (await request.formData()).get("file") as File
+        return HttpResponse.json(detalheApi, { status: 201 })
+      }),
+    )
+    renderizarPainel()
+    await userEvent.click(screen.getByRole("button", { name: "Trocar Arquivo" }))
+    const enviar = () => screen.getAllByRole("button", { name: "Trocar Arquivo" }).at(-1) as HTMLElement
+    await userEvent.upload(screen.getByLabelText(/arquivo novo/), await pdfDe(8, "integra nova.pdf", 290 * MB))
+    expect(screen.getByText(/O arquivo tem 290,0 MB, acima de 20 MB/)).toBeInTheDocument()
+    expect(enviar()).toBeDisabled()
+    expect(screen.getAllByText("Recorte as páginas da manifestação: o arquivo passa de 20 MB.")).toHaveLength(1)
+    expect(document.getElementById(enviar().getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Recorte as páginas da manifestação: o arquivo passa de 20 MB.",
+    )
+
+    await recortarPaginas("6", "8")
+    expect(enviar()).toBeEnabled()
+    await userEvent.click(enviar())
+    await waitFor(() => expect(recebido).toBeDefined())
+    const peca = await chegou(recebido as File)
+    expect(peca).toMatchObject({ nome: "integra nova (páginas 6 a 8).pdf", larguras: [106, 107, 108] })
+    expect(peca.bytes).toBeLessThan(20 * 1024)
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Arquivo trocado."))
+  })
+
   it("sem texto, pede a transcrição; colada, manda o texto e a versão", async () => {
     let corpo: unknown
     servidor.use(
@@ -538,6 +595,100 @@ describe("anexar", () => {
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("O espaço do órgão acabou."))
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(onCancelar).toHaveBeenCalled()
+  })
+
+  it("o PDF acima de 20 MB só anexa recortado: vai o recorte, e a íntegra fica no computador (ADR-128)", async () => {
+    let recebido: File | undefined
+    servidor.use(
+      http.post(`${BASE}/manifestations`, async ({ request }) => {
+        recebido = (await request.formData()).get("file") as File
+        return HttpResponse.json(anexada(false), { status: 201 })
+      }),
+    )
+    renderizar(<AnexarManifestacao processoId={PROCESSO} onAnexada={vi.fn()} onCancelar={vi.fn()} />)
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), await pdfDe(12, "integra.pdf", 290 * MB))
+    await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Gabinete")
+    const anexar = screen.getByRole("button", { name: "Anexar" })
+    expect(anexar).toBeDisabled()
+    // O motivo aparece uma vez, no botão; o aviso do recorte explica o resto.
+    expect(screen.getAllByText("Recorte as páginas da manifestação: o arquivo passa de 20 MB.")).toHaveLength(1)
+    expect(document.getElementById(anexar.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Recorte as páginas da manifestação: o arquivo passa de 20 MB.",
+    )
+    expect(screen.queryByText("O documento precisa ter no máximo 20 MB.")).not.toBeInTheDocument()
+    expect(screen.queryByText("290,0 MB")).not.toBeInTheDocument()
+
+    await recortarPaginas("3", "5")
+    expect(screen.getByText(/Vai só o recorte: integra \(páginas 3 a 5\)\.pdf, /)).toBeInTheDocument()
+    expect(anexar).toBeEnabled()
+    await userEvent.click(anexar)
+
+    await waitFor(() => expect(recebido).toBeDefined())
+    const peca = await chegou(recebido as File)
+    expect(peca).toMatchObject({ nome: "integra (páginas 3 a 5).pdf", larguras: [103, 104, 105] })
+    expect(peca.bytes).toBeLessThan(20 * 1024)
+    await waitFor(() =>
+      expect(avisos).toHaveBeenCalledWith(
+        "Manifestação anexada. O arquivo não tem texto: cole a transcrição antes dos apontamentos.",
+      ),
+    )
+  })
+
+  it("o PDF pequeno pode ir recortado; outro arquivo desfaz o recorte", async () => {
+    let recebido: File | undefined
+    servidor.use(
+      http.post(`${BASE}/manifestations`, async ({ request }) => {
+        recebido = (await request.formData()).get("file") as File
+        return HttpResponse.json(anexada(true), { status: 201 })
+      }),
+    )
+    renderizar(<AnexarManifestacao processoId={PROCESSO} onAnexada={vi.fn()} onCancelar={vi.fn()} />)
+    const pequeno = await pdfDe(4, "integra.pdf")
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), pequeno)
+    expect(screen.getByText(/Se o arquivo for a íntegra/)).toBeInTheDocument()
+    expect(screen.getByText(`${pequeno.size} B`)).toBeInTheDocument()
+    await recortarPaginas("2", "2")
+    expect(screen.queryByText(`${pequeno.size} B`)).not.toBeInTheDocument()
+
+    // Outro arquivo começa do zero: sem recorte, vai inteiro.
+    await userEvent.click(screen.getByRole("button", { name: "Remover arquivo" }))
+    expect(screen.queryByRole("region", { name: "Recorte do PDF" })).not.toBeInTheDocument()
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), await pdfDe(3, "parecer.pdf"))
+    expect(screen.queryByText(/Vai só o recorte/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Recortar Páginas" })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Gabinete")
+    await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
+    await waitFor(() => expect(recebido).toBeDefined())
+    expect(await chegou(recebido as File)).toMatchObject({ nome: "parecer.pdf", larguras: [101, 102, 103] })
+  })
+
+  it("o PDF acima de 500 MB não abre: só a orientação do GPI, sem mandar recortar", async () => {
+    renderizar(<AnexarManifestacao processoId={PROCESSO} onAnexada={vi.fn()} onCancelar={vi.fn()} />)
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), await pdfDe(1, "integra.pdf", 500 * MB + 1))
+    expect(
+      screen.getByText("O arquivo passa de 500 MB e não abre no navegador. Baixe a peça no GPI e anexe-a."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Recorte as páginas/)).not.toBeInTheDocument()
+    const anexar = screen.getByRole("button", { name: "Anexar" })
+    expect(anexar).toBeDisabled()
+    expect(document.getElementById(anexar.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Anexe a peça baixada do GPI: o arquivo passa de 500 MB.",
+    )
+  })
+
+  it("o recorte não vale para o DOCX nem para o PDF vazio", async () => {
+    renderizar(<AnexarManifestacao processoId={PROCESSO} onAnexada={vi.fn()} onCancelar={vi.fn()} />)
+    const docx = new File(["x"], "parecer.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })
+    Object.defineProperty(docx, "size", { value: 21 * MB })
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), docx)
+    expect(screen.queryByRole("region", { name: "Recorte do PDF" })).not.toBeInTheDocument()
+    expect(screen.getAllByText("O documento precisa ter no máximo 20 MB.").length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover arquivo" }))
+    await userEvent.upload(screen.getByLabelText(/parecer ou despacho/), new File([], "vazio.pdf", { type: PDF }))
+    expect(screen.queryByRole("region", { name: "Recorte do PDF" })).not.toBeInTheDocument()
+    expect(screen.getAllByText("O documento está vazio.").length).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
   })
 })
 

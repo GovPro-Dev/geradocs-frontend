@@ -6,6 +6,7 @@ import { Button, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
+import { chaveDoArquivo, RecorteDoPdf } from "@/components/manifestacoes/recorte-do-pdf"
 import { baixarArquivoDaManifestacao } from "@/lib/api/manifestacoes-client"
 import {
   useCorrigirManifestacao,
@@ -15,8 +16,10 @@ import {
   useTrocarArquivoDaManifestacao,
 } from "@/lib/api/hooks"
 import {
+  precisaDeRecorte,
+  recortavel,
   problemaNaTranscricao,
-  problemaNoArquivoExterno,
+  problemaNoEnvioDoArquivo,
   problemaNoMotivoDaExclusao,
   problemaNosDadosDaManifestacao,
 } from "@/lib/dominio"
@@ -343,7 +346,13 @@ function TrocarArquivo({
   const showToast = useToast()
   const trocar = useTrocarArquivoDaManifestacao(processoId, manifestacao.id)
   const [arquivo, setArquivo] = useState<File | null>(null)
-  const problemaNoArquivo = arquivo ? problemaNoArquivoExterno(arquivo) : null
+  const [recorte, setRecorte] = useState<File | null>(null)
+  const enviado = recorte ?? arquivo
+  const problemaNoArquivo = arquivo ? problemaNoEnvioDoArquivo(arquivo, recorte) : null
+  const escolher = (escolhido: File | null) => {
+    setArquivo(escolhido)
+    setRecorte(null)
+  }
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
       <p className="m-0 text-sm text-text-3">
@@ -353,10 +362,15 @@ function TrocarArquivo({
       <FileUpload
         file={arquivo?.name ?? null}
         onChange={() => undefined}
-        onArquivo={setArquivo}
+        onArquivo={escolher}
         placeholder="Clique para selecionar o arquivo novo (PDF ou DOCX)"
       />
-      {problemaNoArquivo && <ValidationMsg type="error" msg={problemaNoArquivo} />}
+      {arquivo && recortavel(arquivo) && (
+        <RecorteDoPdf key={chaveDoArquivo(arquivo)} arquivo={arquivo} onRecorte={setRecorte} />
+      )}
+      {arquivo && !recorte && problemaNoArquivo && !precisaDeRecorte(arquivo) && (
+        <ValidationMsg type="error" msg={problemaNoArquivo} />
+      )}
       <Rodape
         problema={arquivo ? problemaNoArquivo : "Escolha o arquivo novo."}
         pendente={trocar.isPending}
@@ -364,9 +378,9 @@ function TrocarArquivo({
         rotuloPendente="Enviando..."
         onFechar={onFechar}
         onConfirmar={() =>
-          arquivo &&
+          enviado &&
           trocar.mutate(
-            { arquivo, versao: manifestacao.versao },
+            { arquivo: enviado, versao: manifestacao.versao },
             {
               onSuccess: () => {
                 showToast("Arquivo trocado.")
