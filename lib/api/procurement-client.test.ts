@@ -92,6 +92,23 @@ describe("listarProcessos", () => {
     expect(itens[0]?.ultimaMovimentacaoEm).toBe(processoApi.updatedAt)
   })
 
+  it("traz os apontamentos abertos quando o servidor os conta, e não afirma zero quando não (ADR-120)", async () => {
+    const comAbertos = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000001", openFindings: 3, openConditioningFindings: 1 }
+    const soTotal = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000002", openFindings: 0 }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(pagina([comAbertos, soTotal, processoApi])),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.apontamentosAbertos).toEqual({ total: 3, condicionantes: 1 })
+    expect(itens[1]?.apontamentosAbertos).toEqual({ total: 0, condicionantes: 0 })
+    expect(itens[2]).not.toHaveProperty("apontamentosAbertos")
+  })
+
   it("converte a paginação de base zero da API para base um da interface", async () => {
     let recebida: URL | undefined
     servidor.use(

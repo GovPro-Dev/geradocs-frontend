@@ -607,6 +607,52 @@
         "required" : [ "amount", "budgetUnit", "expenseNature", "fiscalYear", "id", "registeredAt", "resourceSource", "workProgram" ],
         "type" : "object"
       },
+      "BundleResponseOptionResponse" : {
+        "properties" : {
+          "confirmedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "findingsOpen" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "findingsTotal" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "manifestationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "manifestationLabel" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "confirmedAt", "findingsOpen", "findingsTotal", "manifestationId", "manifestationLabel", "version" ],
+        "type" : "object"
+      },
+      "BundledResponse" : {
+        "properties" : {
+          "manifestationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "manifestationLabel" : {
+            "type" : "string"
+          },
+          "responseVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "manifestationId", "manifestationLabel", "responseVersion" ],
+        "type" : "object"
+      },
       "Catalog" : {
         "properties" : {
           "agu" : {
@@ -1757,9 +1803,15 @@
           },
           "processNumber" : {
             "type" : "string"
+          },
+          "responses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BundledResponse"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "createdAt", "createdByName", "fileName", "format", "id", "items", "processId", "processNumber" ],
+        "required" : [ "createdAt", "createdByName", "fileName", "format", "id", "items", "processId", "processNumber", "responses" ],
         "type" : "object"
       },
       "DocumentFindingItem" : {
@@ -4362,6 +4414,14 @@
             "enum" : [ "GOODS", "SERVICES", "SERVICES_WITH_DEDICATED_LABOR", "WORKS_AND_ENGINEERING" ],
             "type" : "string"
           },
+          "openConditioningFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openFindings" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "organizationId" : {
             "format" : "uuid",
             "type" : "string"
@@ -4415,7 +4475,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
+        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
       "ProposedHomologation" : {
@@ -8982,13 +9042,13 @@
         }, {
           "in" : "query",
           "name" : "documents",
-          "required" : true,
+          "required" : false,
           "schema" : {
             "items" : {
               "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
               "type" : "string"
             },
-            "type" : "array"
+            "type" : [ "array", "null" ]
           }
         }, {
           "in" : "query",
@@ -8998,6 +9058,17 @@
             "enum" : [ "DOCX", "PDF" ],
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "responses",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          }
         } ],
         "responses" : {
           "200" : {
@@ -9006,6 +9077,36 @@
                 "schema" : {
                   "format" : "binary",
                   "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-bundle-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/bundle/responses" : {
+      "get" : {
+        "operationId" : "responses",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/BundleResponseOptionResponse"
+                  },
+                  "type" : "array"
                 }
               }
             },

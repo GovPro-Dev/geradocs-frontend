@@ -71,7 +71,7 @@ import {
   publicarModelo,
   publicarVersaoDoModelo,
 } from "@/lib/api/modelos-client"
-import { geracoesDoDocumento, listarJuntadas } from "@/lib/api/generation-client"
+import { despachosParaJuntada, geracoesDoDocumento, listarJuntadas } from "@/lib/api/generation-client"
 import {
   anexarArquivoAoDfd,
   listarVersoesDoArquivoDfd,
@@ -191,6 +191,7 @@ export const chaves = {
   auditoria: (params: api.ConsultaAuditoria) => ["auditoria", params] as const,
   servidoresDoOrgao: ["servidores-do-orgao"] as const,
   juntadas: (processoId?: string) => ["juntadas", processoId ?? "todas"] as const,
+  despachosDaJuntada: (processoId: string) => ["despachos-da-juntada", processoId] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
   retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
@@ -975,14 +976,26 @@ export function useJuntadas(processoId?: string) {
 }
 
 /**
+ * Os despachos de resposta que podem abrir a juntada (ADR-120). Relidos a cada
+ * abertura: a confirmação de uma versão ou a exclusão da manifestação mudam a oferta.
+ */
+export function useDespachosParaJuntada(processoId: string) {
+  return useQuery({
+    queryKey: chaves.despachosDaJuntada(processoId),
+    queryFn: () => despachosParaJuntada(processoId),
+    staleTime: 0,
+  })
+}
+
+/**
  * Exporta a juntada e devolve o arquivo. Recarrega as juntadas e a trilha: a
  * exportação fica registrada e entra no histórico do processo (ADR-049).
  */
 export function useExportarJuntada() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; formato: "PDF" | "DOCX"; ordem: TipoDocumento[] }) =>
-      api.baixarJuntadaDoProcesso(input.processoId, input.formato, input.ordem),
+    mutationFn: (input: { processoId: string; formato: "PDF" | "DOCX"; ordem: TipoDocumento[]; despachos: string[] }) =>
+      api.baixarJuntadaDoProcesso(input.processoId, input.formato, input.ordem, input.despachos),
     onSuccess: (_arquivo, input) => {
       void queryClient.invalidateQueries({ queryKey: ["juntadas"] })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(input.processoId) })
@@ -2078,6 +2091,7 @@ export function useConfirmarDespacho(processoId: string, manifestacaoId: string)
       confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.despachosDaJuntada(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })

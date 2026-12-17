@@ -42,14 +42,21 @@ export function aindaNaoGerados(solicitados: TipoDocumento[], itens: ItemDaJunta
   return ordenar(solicitados.filter((tipo) => !itens.some((item) => item.tipo === tipo)))
 }
 
-/** Sobe (-1) ou desce (+1) um documento na ordem; na ponta, fica onde está. */
-export function mover(ordem: TipoDocumento[], tipo: TipoDocumento, direcao: -1 | 1): TipoDocumento[] {
-  const de = ordem.indexOf(tipo)
+/** Sobe (-1) ou desce (+1) uma peça na ordem (documento ou despacho); na ponta, fica onde está. */
+export function mover<T>(ordem: T[], peca: T, direcao: -1 | 1): T[] {
+  const de = ordem.indexOf(peca)
   const para = de + direcao
   if (de < 0 || para < 0 || para >= ordem.length) return ordem
   const nova = [...ordem]
-  ;[nova[de], nova[para]] = [nova[para] as TipoDocumento, nova[de] as TipoDocumento]
+  ;[nova[de], nova[para]] = [nova[para] as T, nova[de] as T]
   return nova
+}
+
+/** "2 documentos e 1 despacho": o que o botão vai baixar. */
+export function contagemDaJuntada(documentos: number, despachos: number): string {
+  const doc = `${documentos} ${documentos === 1 ? "documento" : "documentos"}`
+  if (despachos === 0) return doc
+  return `${doc} e ${despachos} ${despachos === 1 ? "despacho" : "despachos"}`
 }
 
 /**

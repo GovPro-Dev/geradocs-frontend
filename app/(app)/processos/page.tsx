@@ -10,6 +10,7 @@ import { IconDownload, IconFilter, IconFolder } from "@/components/ui/icons"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
+import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos"
 import { useProcessos } from "@/lib/api/hooks"
 import { formatBRL } from "@/lib/format"
 import { STATUS_PROCESSO_LABEL, type StatusProcesso } from "@/lib/types"
@@ -155,7 +156,10 @@ export default function Processos() {
                     </td>
                     <td className="px-4 py-3.5 text-sm text-text-3">{p.responsavel}</td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={p.status} size="sm" />
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={p.status} size="sm" />
+                        <ApontamentosAbertos processo={p} />
+                      </div>
                     </td>
                   </tr>
                 ))}

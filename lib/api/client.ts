@@ -705,8 +705,9 @@ export async function baixarJuntadaDoProcesso(
   processoId: string,
   formato: "PDF" | "DOCX",
   ordem: TipoDocumento[],
+  despachos: string[],
 ) {
-  return baixarJuntada(processoId, formato, ordem)
+  return baixarJuntada(processoId, formato, ordem, despachos)
 }
 
 /** Baixa de novo uma juntada exportada: as mesmas peças, na mesma ordem (ADR-049). */
