@@ -119,3 +119,8 @@ export function tiposNoAcervo(documentos: DocumentoGerado[]): { tipo: TipoDocume
   const tipos = ordenar([...new Set(documentos.map((documento) => documento.tipo))])
   return tipos.map((tipo) => ({ tipo, quantidade: documentos.filter((documento) => documento.tipo === tipo).length }))
 }
+
+/** O documento retificado fora da plataforma, depois da v1 (ADR-117 do back-end). */
+export function rotaDoRetificadoFora(processoId: string, tipo: TipoDocumento): string {
+  return `/processos/retificado-fora?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
+}

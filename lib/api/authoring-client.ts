@@ -1,6 +1,6 @@
 import "client-only";
 
-import { requisicaoProtegida } from "@/lib/api/auth-client";
+import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import { paraAvisoDoTexto } from "@/lib/api/avisos-client";
 import type { components } from "@/lib/api/gerado/v1";
 import type { ClausulaCondicional, SugestaoDaClausula, Veredito } from "@/lib/documentos/clausulas-condicionais";
@@ -10,12 +10,15 @@ import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import type {
   AvisoDeNorma,
+  ComparacaoDaRetificacao,
   ConfirmacaoDaDivisao,
   DestinoDoBloco,
   ModeloDeEstrutura,
   MotivoSemLugar,
   PreviaDaIaNaDivisao,
   PropostaDeDivisao,
+  RetificacaoExterna,
+  SituacaoNaRetificacao,
   SugestoesDaIaNaDivisao,
   SecaoDocumento,
   StatusDocumento,
@@ -472,6 +475,11 @@ export async function proporDivisao(
     `${rotaDaDivisao(processoId, tipo, revisao)}${consultaDoModelo(codigoDoModelo)}`,
     { method: "POST" },
   );
+  return paraProposta(r, tipo);
+}
+
+/** A proposta como a conferência a lê: a da versão 0 e a do retificado fora têm o mesmo formato. */
+function paraProposta(r: PropostaApi, tipo: TipoDocumento): PropostaDeDivisao {
   return {
     tipo,
     revisao: r.revision,
@@ -894,6 +902,20 @@ const naturezas: Record<MotivoRetificacao, string> = {
   alteracao_substancial: "SUBSTANTIAL_CHANGE",
 };
 
+/** Quem elaborou e o ato normativo, nos campos do contrato; o padrão do servidor não vai. */
+function corpoDaElaboracao(elaboracao?: Elaboracao) {
+  const ato = elaboracao?.ato;
+  const responsavel = elaboracao?.responsavel;
+  return {
+    ...(responsavel && "servidorId" in responsavel ? { preparedByUserId: responsavel.servidorId } : {}),
+    ...(responsavel && "nome" in responsavel
+      ? { preparedByName: responsavel.nome, preparedByCpf: responsavel.cpf }
+      : {}),
+    ...(ato && "normaId" in ato ? { legalActRegulationId: ato.normaId } : {}),
+    ...(ato && "citacao" in ato ? { legalActCitation: ato.citacao } : {}),
+  };
+}
+
 /**
  * Conclui o documento, se as indispensáveis estiverem resolvidas.
  *
@@ -909,8 +931,6 @@ export async function concluirDocumento(
   /** A v1 incorpora a versão 0 feita fora, com o mesmo texto (ADR-109). */
   incorporacao = false,
 ): Promise<DocumentoEmElaboracao> {
-  const ato = elaboracao?.ato;
-  const responsavel = elaboracao?.responsavel;
   return mapear(
     await requisicaoProtegida<DocumentoApi>(`${rota(processoId, tipo)}/finalize`, {
       method: "POST",
@@ -921,12 +941,7 @@ export async function concluirDocumento(
               rectificationDetail: retificacao.detalhe,
             }
           : {}),
-        ...(responsavel && "servidorId" in responsavel ? { preparedByUserId: responsavel.servidorId } : {}),
-        ...(responsavel && "nome" in responsavel
-          ? { preparedByName: responsavel.nome, preparedByCpf: responsavel.cpf }
-          : {}),
-        ...(ato && "normaId" in ato ? { legalActRegulationId: ato.normaId } : {}),
-        ...(ato && "citacao" in ato ? { legalActCitation: ato.citacao } : {}),
+        ...corpoDaElaboracao(elaboracao),
         ...(incorporacao ? { incorporation: true } : {}),
       }),
     }),
@@ -1270,5 +1285,158 @@ export async function rejeitarPropostaDeIa(
   await requisicaoProtegida<void>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-proposals/${encodeURIComponent(propostaId)}/reject`,
     { method: "POST", body: JSON.stringify(motivo?.trim() ? { reason: motivo.trim() } : {}) },
+  );
+}
+
+type RetificacaoExternaApi = components["schemas"]["ExternalRectificationResponse"];
+type ComparacaoDoRetificadoApi = components["schemas"]["ExternalRectificationComparisonResponse"];
+
+const situacoes: Record<ComparacaoDoRetificadoApi["sections"][number]["status"], SituacaoNaRetificacao> = {
+  UNCHANGED: "igual",
+  CHANGED_BY_FILE: "mudada-pelo-arquivo",
+  NEW_SECTION: "nova",
+  DRAFT_CHANGE: "do-rascunho",
+};
+
+function paraRetificacao(r: RetificacaoExternaApi, tipo: TipoDocumento): RetificacaoExterna {
+  return {
+    tipo,
+    revisao: r.revision,
+    nomeDoArquivo: r.fileName,
+    // O servidor só aceita os dois; o tipo é o que o conteúdo provou ser.
+    formato: r.mediaType === "application/pdf" ? "PDF" : "DOCX",
+    tamanho: r.byteSize,
+    sha256: r.sha256,
+    temTexto: r.textAvailable,
+    sobreAVersao: r.basedOnVersion,
+    enviadoPor: r.attachedBy,
+    enviadoEm: r.attachedAt,
+    // O servidor manda `null` na revisão ainda não aplicada.
+    ...(typeof r.appliedVersion === "number" ? { virouAVersao: r.appliedVersion } : {}),
+    ...(r.appliedBy ? { confirmadoPor: r.appliedBy } : {}),
+    ...(r.appliedAt ? { confirmadoEm: r.appliedAt } : {}),
+  };
+}
+
+function rotaDoRetificado(processoId: string, tipo: TipoDocumento): string {
+  return `${rota(processoId, tipo)}/external-rectifications`;
+}
+
+/** Os arquivos retificados fora do documento (ADR-117 do back-end), da revisão mais nova para a mais antiga. */
+export async function listarRetificacoesExternas(
+  processoId: string,
+  tipo: TipoDocumento,
+): Promise<RetificacaoExterna[]> {
+  const itens = await requisicaoProtegida<RetificacaoExternaApi[]>(rotaDoRetificado(processoId, tipo));
+  return itens.map((item) => paraRetificacao(item, tipo)).sort((a, b) => b.revisao - a.revisao);
+}
+
+/** Guarda o arquivo retificado fora como chegou, sobre a versão vigente. Nada muda no documento. */
+export async function enviarRetificacaoExterna(
+  processoId: string,
+  tipo: TipoDocumento,
+  arquivo: File,
+): Promise<RetificacaoExterna> {
+  const corpo = new FormData();
+  corpo.append("file", arquivo);
+  return paraRetificacao(
+    await requisicaoProtegida<RetificacaoExternaApi>(rotaDoRetificado(processoId, tipo), {
+      method: "POST",
+      body: corpo,
+    }),
+    tipo,
+  );
+}
+
+/** Os bytes do arquivo retificado, como foi recebido. */
+export function baixarRetificacaoExterna(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return baixarProtegido(`${rotaDoRetificado(processoId, tipo)}/${revisao}/file`);
+}
+
+/** A divisão do arquivo nas seções do documento vigente. É POST, mas só lê. */
+export async function proporDivisaoDaRetificacao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+): Promise<PropostaDeDivisao> {
+  return paraProposta(
+    await requisicaoProtegida<PropostaApi>(`${rotaDoRetificado(processoId, tipo)}/${revisao}/segmentation`, {
+      method: "POST",
+    }),
+    tipo,
+  );
+}
+
+type DestinosDaDivisao = ConfirmacaoDaDivisao["destinos"];
+
+function escolhas(destinos: DestinosDaDivisao): EscolhaApi[] {
+  return destinos.map(({ bloco, inicio, destino }) => escolha(bloco, destino, inicio));
+}
+
+/**
+ * A versão nova comparada com a vigente, seção a seção, com os destinos
+ * conferidos. O servidor aplica e desfaz: nada se grava.
+ */
+export async function compararRetificacao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  destinos: DestinosDaDivisao,
+): Promise<ComparacaoDaRetificacao> {
+  const r = await requisicaoProtegida<ComparacaoDoRetificadoApi>(`${rotaDoRetificado(processoId, tipo)}/${revisao}/comparison`, {
+    method: "POST",
+    body: JSON.stringify({ choices: escolhas(destinos) }),
+  });
+  return {
+    versaoVigente: r.basedOnVersion,
+    versaoNova: r.nextVersion,
+    arquivoMudaAlgo: r.fileChangesSomething,
+    secoes: r.sections.map((secao) => ({
+      codigo: secao.sectionCode,
+      titulo: secao.title,
+      situacao: situacoes[secao.status],
+      // O servidor manda `null` no lado em que a seção não existe.
+      ...(typeof secao.versionText === "string" ? { textoDaVersao: secao.versionText } : {}),
+      ...(typeof secao.newText === "string" ? { textoNovo: secao.newText } : {}),
+    })),
+    alteracoesDoRascunho: r.draftChanges.map((secao) => ({
+      codigo: secao.sectionCode,
+      titulo: secao.title,
+      substituidaPeloArquivo: secao.replacedByFile,
+    })),
+  };
+}
+
+/** O que a confirmação do retificado fora leva. */
+export interface ConfirmacaoDaRetificacao {
+  destinos: DestinosDaDivisao;
+  retificacao: Retificacao;
+  elaboracao?: Elaboracao;
+  /** Aceita como ficam as seções com alteração do rascunho que nunca virou versão. */
+  aceitarRascunho: boolean;
+}
+
+/**
+ * Grava a versão seguinte como retificação, com a nota que cita o arquivo
+ * (ADR-117 do back-end). Devolve o documento como o editor o abre.
+ */
+export async function confirmarRetificacao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  confirmacao: ConfirmacaoDaRetificacao,
+): Promise<DocumentoEmElaboracao> {
+  return mapear(
+    await requisicaoProtegida<DocumentoApi>(`${rotaDoRetificado(processoId, tipo)}/${revisao}/segmentation`, {
+      method: "PUT",
+      body: JSON.stringify({
+        choices: escolhas(confirmacao.destinos),
+        rectificationKind: naturezas[confirmacao.retificacao.motivo],
+        rectificationDetail: confirmacao.retificacao.detalhe,
+        ...corpoDaElaboracao(confirmacao.elaboracao),
+        ...(confirmacao.aceitarRascunho ? { acceptDraftChanges: true } : {}),
+      }),
+    }),
+    tipo,
   );
 }

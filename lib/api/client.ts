@@ -49,6 +49,8 @@ import {
   incluirTopicoDoContexto,
   compararVersoes as compararVersoesNaApi,
   concluirDocumento,
+  confirmarRetificacao,
+  type ConfirmacaoDaRetificacao,
   corpoDaVersaoVigente,
   gerarTextoDaSecao,
   excluirSecao,
@@ -637,12 +639,33 @@ export async function gerarDocumento(input: GerarDocumentoInput): Promise<Docume
     input.elaboracao,
     input.incorporacao === true,
   )
-  const processo = await obterProcesso(input.processoId)
+  return arquivosDaVersao(input.processoId, input.tipo, concluido.versao)
+}
+
+export interface ConfirmarRetificacaoExternaInput {
+  processoId: string
+  tipo: TipoDocumento
+  revisao: number
+  confirmacao: ConfirmacaoDaRetificacao
+}
+
+/**
+ * Confirma o documento retificado fora (ADR-117 do back-end): o servidor grava
+ * a versão seguinte, e os arquivos dela saem como os de qualquer versão.
+ */
+export async function confirmarRetificacaoExterna(input: ConfirmarRetificacaoExternaInput): Promise<DocumentoGerado> {
+  const confirmado = await confirmarRetificacao(input.processoId, input.tipo, input.revisao, input.confirmacao)
+  return arquivosDaVersao(input.processoId, input.tipo, confirmado.versao)
+}
+
+/** Imprime os arquivos da versão que acabou de ser congelada e a devolve como o acervo a lê. */
+async function arquivosDaVersao(processoId: string, tipo: TipoDocumento, versao: number): Promise<DocumentoGerado> {
+  const processo = await obterProcesso(processoId)
 
   // O arquivo é impresso pelo servidor, a partir da versão que acabou de ser
   // congelada. Até 23/08/2026 o formato e o tamanho eram constantes por tipo de
   // documento — iguais para todo processo, e sem arquivo nenhum por trás.
-  const geracao = await gerarArquivos(input.processoId, input.tipo)
+  const geracao = await gerarArquivos(processoId, tipo)
   const geradoEm = geracao.arquivos[0]?.geradoEm ?? dataHoraBrasiliaISO()
   const arquivos = geracao.arquivos.map((arquivo) => ({
     id: arquivo.id,
@@ -657,15 +680,15 @@ export async function gerarDocumento(input: GerarDocumentoInput): Promise<Docume
     // ele que se pede o arquivo de volta.
     id: geracao.id,
     entidadeId: processo.entidadeId,
-    processoId: input.processoId,
+    processoId: processoId,
     titulo: tituloComRotuloDeVersao(
-      tituloDoDocumento(input.tipo, processo.objeto),
-      concluido.versao,
+      tituloDoDocumento(tipo, processo.objeto),
+      versao,
     ),
-    tipo: input.tipo,
+    tipo: tipo,
     geradoEm,
     status: "final",
-    versao: concluido.versao,
+    versao: versao,
     arquivos,
   }
 

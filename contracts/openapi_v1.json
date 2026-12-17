@@ -371,7 +371,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           },
           "actorId" : {
@@ -761,6 +761,28 @@
         "required" : [ "createdAt", "datum", "datumLabel", "id", "oldText", "sentence", "source" ],
         "type" : "object"
       },
+      "ComparedSection" : {
+        "properties" : {
+          "newText" : {
+            "type" : "string"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "CHANGED_BY_FILE", "DRAFT_CHANGE", "NEW_SECTION", "UNCHANGED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "versionText" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "sectionCode", "status", "title" ],
+        "type" : "object"
+      },
       "ConditionalClauseView" : {
         "properties" : {
           "alternative" : {
@@ -827,6 +849,55 @@
           }
         },
         "required" : [ "codes" ],
+        "type" : "object"
+      },
+      "ConfirmExternalRectificationRequest" : {
+        "properties" : {
+          "acceptDraftChanges" : {
+            "type" : "boolean"
+          },
+          "choices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BlockChoice"
+            },
+            "maxItems" : 500,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "legalActCitation" : {
+            "maxLength" : 400,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "legalActRegulationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "preparedByCpf" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "preparedByName" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "preparedByUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "rectificationDetail" : {
+            "maxLength" : 1500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "rectificationKind" : {
+            "enum" : [ "MATERIAL_ERROR", "SUBSTANTIAL_CHANGE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "choices", "rectificationDetail", "rectificationKind" ],
         "type" : "object"
       },
       "ConfirmSegmentationRequest" : {
@@ -1955,6 +2026,101 @@
           }
         },
         "required" : [ "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "ExternalRectificationChoicesRequest" : {
+        "properties" : {
+          "choices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BlockChoice"
+            },
+            "maxItems" : 500,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "choices" ],
+        "type" : "object"
+      },
+      "ExternalRectificationComparisonResponse" : {
+        "properties" : {
+          "basedOnVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "draftChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RectificationDraftChange"
+            },
+            "type" : "array"
+          },
+          "fileChangesSomething" : {
+            "type" : "boolean"
+          },
+          "nextVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sections" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComparedSection"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "basedOnVersion", "draftChanges", "fileChangesSomething", "nextVersion", "sections" ],
+        "type" : "object"
+      },
+      "ExternalRectificationResponse" : {
+        "properties" : {
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "appliedBy" : {
+            "type" : "string"
+          },
+          "appliedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "attachedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "attachedBy" : {
+            "type" : "string"
+          },
+          "basedOnVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "byteSize" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "documentType" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "mediaType" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "attachedAt", "attachedBy", "basedOnVersion", "byteSize", "documentType", "fileName", "mediaType", "revision", "sha256", "textAvailable" ],
         "type" : "object"
       },
       "ExternalSegmentationResponse" : {
@@ -4754,6 +4920,21 @@
         "required" : [ "appropriationInRecord", "requestedInRecord", "similarAttended" ],
         "type" : "object"
       },
+      "RectificationDraftChange" : {
+        "properties" : {
+          "replacedByFile" : {
+            "type" : "boolean"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "replacedByFile", "sectionCode", "title" ],
+        "type" : "object"
+      },
       "RefusedItem" : {
         "properties" : {
           "findingId" : {
@@ -6169,7 +6350,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           }
         }, {
@@ -6454,7 +6635,7 @@
     },
     "/api/v1/document-templates/{documentType}" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -6730,7 +6911,7 @@
     },
     "/api/v1/organizations" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -8651,7 +8832,7 @@
         "tags" : [ "contracting-context-controller" ]
       },
       "put" : {
-        "operationId" : "confirm",
+        "operationId" : "confirm_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "processId",
@@ -8834,6 +9015,284 @@
           }
         },
         "tags" : [ "document-authoring-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ExternalRectificationResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
+      },
+      "post" : {
+        "operationId" : "attach_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalRectificationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/comparison" : {
+      "post" : {
+        "operationId" : "comparison",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExternalRectificationChoicesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalRectificationComparisonResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/file" : {
+      "get" : {
+        "operationId" : "download_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/segmentation" : {
+      "post" : {
+        "operationId" : "segmentation_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalSegmentationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
+      },
+      "put" : {
+        "operationId" : "confirm",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmExternalRectificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-rectification-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions" : {
@@ -10386,7 +10845,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/versions/comparison" : {
       "get" : {
-        "operationId" : "comparison",
+        "operationId" : "comparison_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -10549,7 +11008,7 @@
     },
     "/api/v1/procurement-processes/{processId}/external-documents" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "processId",

@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
@@ -31,6 +32,7 @@ import {
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
 import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
@@ -218,6 +220,16 @@ export function EtapaFinal({
         onChange={setEscolha}
         mostrarErros={tentou}
       />
+      {jaGerado && versaoAtual >= 1 && (
+        // A retificação feita fora da plataforma entra pela própria tela, que divide e compara o arquivo (ADR-117).
+        <InfoBanner tone="info">
+          Retificado fora da plataforma?{" "}
+          <Link href={rotaDoRetificadoFora(processoId, tipo)} className="font-semibold text-royal">
+            Envie o arquivo
+          </Link>{" "}
+          e ele vira a v{versaoAtual + 1} depois da conferência.
+        </InfoBanner>
+      )}
       {pergunta && (
         <NovaVersaoDoDocumento
           tipo={tipo}

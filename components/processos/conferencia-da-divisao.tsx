@@ -18,6 +18,7 @@ import {
 } from "@/lib/dominio"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type {
+  ConfirmacaoDaDivisao,
   DestinoDoBloco,
   MotivoSemLugar,
   PropostaDeDivisao,
@@ -31,6 +32,19 @@ import type {
  * rascunho e registra para onde foi cada trecho. A IA pode sugerir o destino
  * do que ficou sem lugar (ADR-110 do back-end); a sugestão só preenche a tela.
  */
+
+/**
+ * O retificado fora (ADR-117 do back-end): a conferência leva à comparação com
+ * a versão vigente, e não à confirmação. Sem a sugestão da IA, que é da versão
+ * 0, e sem o aviso de substituir: retificar é trocar o texto das seções.
+ */
+export interface ParaComparar {
+  rotulo: string
+  pendente: boolean
+  onComparar: (destinos: ConfirmacaoDaDivisao["destinos"]) => void
+  /** Um destino mudou: a comparação feita antes não vale mais. */
+  onMudou: () => void
+}
 
 /** O estado da conferência que a sugestão da IA troca, e que desfazer devolve. */
 interface Escolhas {
@@ -94,6 +108,7 @@ export function ConferenciaDaDivisao({
   codigoDoModelo,
   onConfirmada,
   onRecarregar,
+  paraComparar,
 }: {
   processoId: string
   proposta: PropostaDeDivisao
@@ -102,6 +117,8 @@ export function ConferenciaDaDivisao({
   onConfirmada: (documento: DocumentoEmElaboracao) => void
   /** A divisão mudou por baixo (outra pessoa escreveu): lê a proposta de novo. */
   onRecarregar: () => void
+  /** Presente no retificado fora: o botão compara em vez de confirmar. */
+  paraComparar?: ParaComparar
 }) {
   const id = useId()
   const confirmar = useConfirmarDivisao(processoId, proposta.tipo, proposta.revisao)
@@ -121,9 +138,15 @@ export function ConferenciaDaDivisao({
 
   const ancoras = proposta.secoes.filter((secao) => secao.ancora)
   const problema = problemaNaDivisao(blocos, destinos, proposta.secoes)
-  const substituidas = secoesSubstituidas(blocos, destinos, proposta.secoes)
+  const substituidas = paraComparar ? [] : secoesSubstituidas(blocos, destinos, proposta.secoes)
   const semDestino = blocos.filter((bloco) => !destinos.has(bloco.chave)).length
   const carimbos = blocos.reduce((total, bloco) => total + bloco.carimbos, 0)
+
+  /** Toda mudança apaga o erro da tentativa anterior e, no retificado fora, a comparação feita. */
+  const mudou = () => {
+    if (confirmar.isError) confirmar.reset()
+    paraComparar?.onMudou()
+  }
 
   /** A escolha do servidor tira o selo da IA daquele bloco: o destino passa a ser dele. */
   const semMotivo = (chave: string) =>
@@ -135,7 +158,7 @@ export function ConferenciaDaDivisao({
     })
 
   const escolher = (bloco: BlocoDaDivisao, valor: string) => {
-    if (confirmar.isError) confirmar.reset()
+    mudou()
     semMotivo(bloco.chave)
     setEscolhas((atuais) => {
       const novos = new Map(atuais.destinos)
@@ -150,7 +173,7 @@ export function ConferenciaDaDivisao({
   }
 
   const mudarAncora = (bloco: BlocoDaDivisao, valor: string) => {
-    if (confirmar.isError) confirmar.reset()
+    mudou()
     setEscolhas((atuais) => ({
       ...atuais,
       destinos: new Map(atuais.destinos).set(bloco.chave, { tipo: "nova", ancora: valor }),
@@ -159,7 +182,7 @@ export function ConferenciaDaDivisao({
 
   /** Desfaz o corte: a parte volta para a de cima, com o destino dela. */
   const juntarComACima = (bloco: BlocoDaDivisao) => {
-    if (confirmar.isError) confirmar.reset()
+    mudou()
     semMotivo(bloco.chave)
     setEscolhas((atuais) => {
       const novos = new Map(atuais.destinos)
@@ -169,7 +192,7 @@ export function ConferenciaDaDivisao({
   }
 
   const aplicarSugestoes = (resultado: SugestoesDaIaNaDivisao) => {
-    if (confirmar.isError) confirmar.reset()
+    mudou()
     const aplicado = comSugestoes(destinos, cortes, resultado.sugestoes)
     setDaIa({
       antes: daIa?.antes ?? escolhas,
@@ -182,20 +205,27 @@ export function ConferenciaDaDivisao({
   }
 
   const desfazerSugestoes = (antes: Escolhas) => {
-    if (confirmar.isError) confirmar.reset()
+    mudou()
     setEscolhas(antes)
     setDaIa(null)
   }
 
+  const destinosEnviados = (): ConfirmacaoDaDivisao["destinos"] =>
+    blocos.flatMap((bloco) => {
+      const destino = destinos.get(bloco.chave)
+      return destino ? [{ bloco: bloco.numero, ...(bloco.inicio === undefined ? {} : { inicio: bloco.inicio }), destino }] : []
+    })
+
   const enviar = () => {
+    if (paraComparar) {
+      paraComparar.onComparar(destinosEnviados())
+      return
+    }
     confirmar.mutate(
       {
         ...(codigoDoModelo ? { codigoDoModelo } : {}),
         substituir: substituidas.length > 0 && substituir,
-        destinos: blocos.flatMap((bloco) => {
-          const destino = destinos.get(bloco.chave)
-          return destino ? [{ bloco: bloco.numero, ...(bloco.inicio === undefined ? {} : { inicio: bloco.inicio }), destino }] : []
-        }),
+        destinos: destinosEnviados(),
       },
       {
         onSuccess: onConfirmada,
@@ -207,7 +237,8 @@ export function ConferenciaDaDivisao({
     )
   }
 
-  const bloqueada = problema !== null || (substituidas.length > 0 && !substituir) || confirmar.isPending
+  const pendente = paraComparar ? paraComparar.pendente : confirmar.isPending
+  const bloqueada = problema !== null || (substituidas.length > 0 && !substituir) || pendente
 
   return (
     <div className="flex flex-col gap-4">
@@ -228,12 +259,14 @@ export function ConferenciaDaDivisao({
         )}
       </div>
 
-      <SugestaoDaIaNaDivisao
-        processoId={processoId}
-        proposta={proposta}
-        {...(codigoDoModelo ? { codigoDoModelo } : {})}
-        onSugestoes={aplicarSugestoes}
-      />
+      {!paraComparar && (
+        <SugestaoDaIaNaDivisao
+          processoId={processoId}
+          proposta={proposta}
+          {...(codigoDoModelo ? { codigoDoModelo } : {})}
+          onSugestoes={aplicarSugestoes}
+        />
+      )}
 
       {daIa && (
         <InfoBanner tone={daIa.sugeridos === 0 ? "warning" : "info"}>
@@ -310,7 +343,11 @@ export function ConferenciaDaDivisao({
                   </>
                 )}
                 {destino?.tipo === "fora" && (
-                  <p className="m-0 text-sm text-text-3">Fica no registro da versão 0, fora do rascunho.</p>
+                  <p className="m-0 text-sm text-text-3">
+                    {paraComparar
+                      ? "Fica só no arquivo guardado, fora da versão nova."
+                      : "Fica no registro da versão 0, fora do rascunho."}
+                  </p>
                 )}
                 {efeito && <p className="m-0 text-sm text-text-3">{efeito}</p>}
                 {motivoDaIa !== undefined && <p className="m-0 text-sm text-text-2">IA: {motivoDaIa}</p>}
@@ -354,7 +391,7 @@ export function ConferenciaDaDivisao({
       </p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={bloqueada} ariaDescribedBy={`${id}-motivo`} onClick={enviar}>
-          {confirmar.isPending ? "Confirmando..." : "Confirmar Divisão"}
+          {paraComparar ? paraComparar.rotulo : confirmar.isPending ? "Confirmando..." : "Confirmar Divisão"}
         </Button>
       </div>
     </div>

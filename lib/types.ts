@@ -556,6 +556,65 @@ export interface ConfirmacaoDaDivisao {
   destinos: Array<{ bloco: number; inicio?: number; destino: DestinoDoBloco }>
 }
 
+/**
+ * O documento retificado fora da plataforma depois da v1 (ADR-117 do
+ * back-end): o arquivo guardado como chegou, sobre a versão vigente no envio.
+ * Confirmado, vira a versão seguinte como retificação.
+ */
+export interface RetificacaoExterna {
+  tipo: TipoDocumento
+  revisao: number
+  nomeDoArquivo: string
+  formato: "PDF" | "DOCX"
+  /** Em bytes. */
+  tamanho: number
+  sha256: string
+  /** Falso no PDF digitalizado: não há o que dividir em seções. */
+  temTexto: boolean
+  /** A versão vigente quando o arquivo chegou; a comparação é contra ela. */
+  sobreAVersao: number
+  enviadoPor: string
+  enviadoEm: string
+  /** A versão que a revisão virou, quando confirmada. */
+  virouAVersao?: number
+  confirmadoPor?: string
+  confirmadoEm?: string
+}
+
+/**
+ * Como cada seção fica na versão nova: igual à vigente, mudada pelo arquivo,
+ * criada pelo arquivo, ou com alteração do rascunho que ainda não virou versão.
+ */
+export type SituacaoNaRetificacao = "igual" | "mudada-pelo-arquivo" | "nova" | "do-rascunho"
+
+export interface SecaoComparada {
+  codigo: string
+  titulo: string
+  situacao: SituacaoNaRetificacao
+  /** O texto na versão vigente; ausente na seção nova. */
+  textoDaVersao?: string
+  /** O texto na versão nova; ausente na seção retirada. */
+  textoNovo?: string
+}
+
+/** A seção com alteração do rascunho que nunca virou versão. */
+export interface AlteracaoDoRascunho {
+  codigo: string
+  titulo: string
+  /** O arquivo traz texto para a seção, e a alteração do rascunho sai. */
+  substituidaPeloArquivo: boolean
+}
+
+/** A versão nova comparada com a vigente, seção a seção. Nada se grava. */
+export interface ComparacaoDaRetificacao {
+  versaoVigente: number
+  versaoNova: number
+  /** Sem isso, a confirmação é recusada: não há o que retificar. */
+  arquivoMudaAlgo: boolean
+  secoes: SecaoComparada[]
+  alteracoesDoRascunho: AlteracaoDoRascunho[]
+}
+
 /** Um dado pessoal que a máscara tira antes do envio à IA (ADR-095 e ADR-110 do back-end). */
 export interface DadoMascarado {
   tipo: "cpf" | "email" | "telefone" | "oab"
