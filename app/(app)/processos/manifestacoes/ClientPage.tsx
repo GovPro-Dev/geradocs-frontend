@@ -12,6 +12,7 @@ import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamen
 import { DespachoDeResposta } from "@/components/manifestacoes/despacho-de-resposta"
 import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manifestacao"
 import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
+import { AvaliarCaminho } from "@/components/manifestacoes/avaliar-caminho"
 import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
 import { apontamentosAbertosPorExtenso } from "@/lib/dominio"
 import { rotaDasManifestacoes, rotaDoProcesso } from "@/lib/documentos/rotas"
@@ -97,6 +98,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
       {/* Sempre visível, com ou sem manifestação (ADR-121 do back-end). */}
       <div className="mb-5">
         <QuadroDoCaminho processoId={processoId} somenteLeitura={encerrado} />
+      </div>
+
+      {/* Os três caminhos, a sugestão da IA e a escolha (ADR-122 do back-end). */}
+      <div className="mb-5">
+        <AvaliarCaminho processoId={processoId} somenteLeitura={encerrado} />
       </div>
 
       {anexando && (

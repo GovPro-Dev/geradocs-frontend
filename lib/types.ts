@@ -1406,3 +1406,51 @@ export interface QuadroDoCaminho {
   alcance: { abertos: number; condicionam: number; pontos: PontoAtingido[]; assuntos: string[] }
   valores: { cadastro: number; citados: ValorCitado[]; divergem: boolean }
 }
+
+/** Os três caminhos diante das manifestações (ADR-122 do back-end). */
+export type CaminhoDoProcesso = "retificar" | "responder" | "recomecar"
+
+/** Um apontamento ligado a um motivo ou a uma observação da IA. */
+export interface ApontamentoLigado {
+  apontamentoId: string
+  rotulo: string
+}
+
+/**
+ * "Avaliar caminho" (ADR-122 do back-end): os três caminhos com o que cada um
+ * exige, montados pelo servidor; a última sugestão da IA, se houve; e a
+ * escolha vigente do servidor.
+ */
+export interface AvaliacaoDoCaminho {
+  opcoes: { caminho: CaminhoDoProcesso; rotulo: string; exige: string[] }[]
+  abertos: number
+  avaliacao: {
+    id: string
+    sugerido: CaminhoDoProcesso
+    rotuloSugerido: string
+    motivos: { texto: string; apontamentos: ApontamentoLigado[] }[]
+    observacoes: { caminho: CaminhoDoProcesso; texto: string; apontamentos: ApontamentoLigado[] }[]
+    abertos: number
+    enviados: number
+    /** Os apontamentos abertos mudaram depois da avaliação. */
+    anteriorAosAutos: boolean
+    avaliadaPor: string
+    avaliadaEm: string
+  } | null
+  escolha: {
+    caminho: CaminhoDoProcesso
+    rotulo: string
+    avaliacaoId: string | null
+    nota: string | null
+    /** Nulo quando a escolha foi feita sem avaliação da IA. */
+    seguiuASugestao: boolean | null
+    escolhidaPor: string
+    escolhidaEm: string
+  } | null
+}
+
+export interface EscolhaDoCaminho {
+  caminho: CaminhoDoProcesso
+  avaliacaoId: string | null
+  nota: string | null
+}
