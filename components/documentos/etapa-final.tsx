@@ -29,7 +29,8 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
-import { useVersaoZero } from "@/lib/api/hooks"
+import { useApontamentosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -88,6 +89,22 @@ export function EtapaFinal({
 }) {
   const [escolha, setEscolha] = useState<EscolhaDaElaboracao>(ESCOLHA_INICIAL)
   const [novaVersao, setNovaVersao] = useState<EscolhaDaNovaVersao>(NOVA_VERSAO_INICIAL)
+  // Os apontamentos das manifestações (ADR-114 do back-end): os abertos avisam sem travar, e os marcados como
+  // atendidos por retificação trazem o detalhe pronto quando o servidor escolhe a natureza.
+  const apontamentos = useApontamentosDoDocumento(processoId, tipo)
+  const abertosDoDocumento = abertos(apontamentos.data?.itens ?? []).length
+  const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
+    // Só na troca da natureza: depois disso o campo é de quem escreve, e apagá-lo não o enche de novo.
+    const passouARetificar =
+      escolha.modo !== novaVersao.modo &&
+      escolha.modo !== null &&
+      escolha.modo !== "regeracao" &&
+      escolha.modo !== "incorporacao"
+    const detalhe = passouARetificar
+      ? detalhePreenchido(escolha.detalhe, apontamentos.data?.detalheDaRetificacao)
+      : null
+    setNovaVersao(detalhe === null ? escolha : { ...escolha, detalhe })
+  }
   const [tentou, setTentou] = useState(false)
   const elaboracaoOk = Object.keys(errosDaElaboracao(escolha)).length === 0
   // A v1 do documento com versão 0 feita fora diz se é incorporação ou
@@ -137,6 +154,16 @@ export function EtapaFinal({
         exclua.
       </>
     ),
+    abertosDoDocumento > 0 && (
+      <>
+        <strong>
+          {abertosDoDocumento === 1
+            ? "1 apontamento das manifestações segue aberto"
+            : `${abertosDoDocumento} apontamentos das manifestações seguem abertos`}
+        </strong>{" "}
+        para este documento. A geração não espera por eles: atenda nas seções ou registre como forem resolvidos.
+      </>
+    ),
   ].filter(Boolean)
 
   return (
@@ -179,7 +206,7 @@ export function EtapaFinal({
           alterado={alteradoDesdeAVersao}
           exigeRetificacao={retificacaoExigida}
           escolha={novaVersao}
-          onChange={setNovaVersao}
+          onChange={escolherNovaVersao}
           daVersaoZero={daVersaoZero}
         />
       )}

@@ -4,6 +4,7 @@ import type { components } from "@/lib/api/gerado/v1";
 import type {
   Apontamento,
   ApontamentoInput,
+  ApontamentosDoDocumento,
   ArquivoDaManifestacao,
   AtendimentoInput,
   ConferenciaDosApontamentos,
@@ -41,6 +42,7 @@ type ConfirmacaoApi = components["schemas"]["ManifestationReadingConfirmationRes
 type ConferenciaApi = components["schemas"]["FindingCheckResponse"];
 type ItemDaConferenciaApi = components["schemas"]["FindingCheckItem"];
 type PreviaDaConferenciaApi = components["schemas"]["FindingCheckPreviewResponse"];
+type ApontamentosDoDocumentoApi = components["schemas"]["DocumentFindingsResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -603,4 +605,26 @@ export async function conferirComIa(
       body: JSON.stringify({ excludedFindings: envio.tirados, acknowledged: envio.ciencia }),
     }),
   );
+}
+
+/**
+ * Os apontamentos das manifestações ativas que miram o documento (ADR-114 do back-end), com o motivo de vir
+ * desmarcado no "Atender com IA" e o detalhe da retificação que a geração traz preenchido.
+ */
+export async function listarApontamentosDoDocumento(
+  processoId: string,
+  tipo: TipoDocumento,
+): Promise<ApontamentosDoDocumento> {
+  const resposta = await requisicaoProtegida<ApontamentosDoDocumentoApi>(
+    `${base(processoId)}/documents/${tipos[tipo]}/findings`,
+  );
+  return {
+    itens: resposta.findings.map((item) => ({
+      apontamento: paraApontamento(item.finding),
+      manifestacao: item.manifestation,
+      ...(item.checkSituation ? { conferencia: SITUACOES_DA_CONFERENCIA[item.checkSituation] } : {}),
+      ...(item.holdBack ? { motivoDesmarcado: item.holdBack } : {}),
+    })),
+    ...(resposta.rectificationDetail ? { detalheDaRetificacao: resposta.rectificationDetail } : {}),
+  };
 }

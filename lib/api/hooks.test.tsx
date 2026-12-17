@@ -448,6 +448,10 @@ describe("documento: seções, estrutura e geração", () => {
       ["versoes-com-texto"],
       ["versao-zero"],
       chaves.processo(PROCESSO),
+      // A geração preenche a versão que atendeu os apontamentos (ADR-114).
+      chaves.apontamentosDosDocumentos(PROCESSO),
+      chaves.manifestacoes(PROCESSO),
+      ["manifestacao", PROCESSO],
     ]) {
       expect(invalidadas(invalidou)).toContain(chave(esperada))
     }

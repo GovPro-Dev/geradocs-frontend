@@ -995,3 +995,45 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
     expect(feita).toEqual({ itens: [], conferidos: [APONTAMENTO], naoConferidos: ["outro"], chamadas: 2 })
   })
 })
+
+describe("os apontamentos do documento (ADR-114)", () => {
+  it("traduz os itens com a conferência, o motivo de vir desmarcado e o detalhe da retificação", async () => {
+    servidor.use(
+      http.get(`${BASE}/documents/ETP/findings`, () =>
+        HttpResponse.json({
+          findings: [
+            {
+              finding: apontamentoMinimoApi,
+              manifestation: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+              checkSituation: "ALREADY_IN_RECORD",
+              holdBack: "A conferência diz que o documento pedido já está nos autos.",
+            },
+            { finding: apontamentoApi, manifestation: "Despacho" },
+          ],
+          rectificationDetail: "Atendimento ao Parecer jurídico nº 471/2025, item 1",
+        }),
+      ),
+    )
+    const { listarApontamentosDoDocumento } = await cliente()
+
+    const lista = await listarApontamentosDoDocumento(PROCESSO, "ETP")
+    expect(lista.detalheDaRetificacao).toBe("Atendimento ao Parecer jurídico nº 471/2025, item 1")
+    expect(lista.itens).toHaveLength(2)
+    expect(lista.itens[0]).toMatchObject({
+      apontamento: { id: APONTAMENTO, ordem: 2, situacao: "aberto" },
+      manifestacao: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+      conferencia: "nos_autos",
+      motivoDesmarcado: "A conferência diz que o documento pedido já está nos autos.",
+    })
+    expect(lista.itens[1]).toEqual({
+      apontamento: expect.objectContaining({ versaoQueAtendeu: 4 }),
+      manifestacao: "Despacho",
+    })
+  })
+
+  it("sem item nem detalhe, a lista vem vazia e sem detalhe", async () => {
+    servidor.use(http.get(`${BASE}/documents/TR/findings`, () => HttpResponse.json({ findings: [] })))
+    const { listarApontamentosDoDocumento } = await cliente()
+    expect(await listarApontamentosDoDocumento(PROCESSO, "TR")).toEqual({ itens: [] })
+  })
+})

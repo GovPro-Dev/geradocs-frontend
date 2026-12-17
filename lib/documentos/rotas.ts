@@ -5,7 +5,7 @@
  */
 
 import { CATALOGO, ordenar } from "@/lib/documentos/catalogo"
-import type { DocumentoGerado, TipoDocumento } from "@/lib/types"
+import type { Apontamento, DocumentoGerado, TipoDocumento } from "@/lib/types"
 
 /**
  * A página do documento gerado.
@@ -28,6 +28,20 @@ export function rotaDosDocumentosDoProcesso(processoId: string, juntada = false)
 /** O editor do documento do processo. */
 export function rotaDoEditor(processoId: string, tipo: TipoDocumento): string {
   return `/processos/documento?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
+}
+
+/**
+ * O editor aberto para retificar o apontamento (ADR-114 do back-end): na seção dele, ou na primeira quando ele só
+ * aponta o documento. Apontamento do Processo não tem onde retificar.
+ */
+export function rotaDaRetificacao(processoId: string, apontamento: Apontamento): string | null {
+  if (!apontamento.documentoAlvo) return null
+  return `/processos/documento?${new URLSearchParams({
+    id: processoId,
+    tipo: CATALOGO[apontamento.documentoAlvo].slug,
+    secao: apontamento.secaoAlvo?.codigo ?? "1",
+    apontamento: apontamento.id,
+  }).toString()}`
 }
 
 /** O detalhe do processo. */

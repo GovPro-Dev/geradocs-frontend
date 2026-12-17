@@ -349,6 +349,47 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
   })
 })
 
+describe("atender apontamentos com IA (ADR-114)", () => {
+  it("manda o texto em revisão com os itens, e a proposta volta ligada a eles", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/ETP/sections/4/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpos.push((await request.json()) as Record<string, unknown>)
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "4", content: "Texto revisado.", proposalId: "p-7",
+            findingIds: ["a-1", "a-2"],
+          })
+        },
+      ),
+    )
+    const { atenderApontamentosComIa } = await carregarClienteLimpo()
+
+    expect(await atenderApontamentosComIa(PROCESSO, "ETP", "4", "Texto atual.", ["a-1", "a-2"])).toEqual({
+      proposalId: "p-7", content: "Texto revisado.", missingFacts: [], warnings: [], evidence: [],
+      guidanceWarnings: [], apontamentoIds: ["a-1", "a-2"],
+    })
+    expect(corpos).toEqual([{ draft: "Texto atual.", mode: "REVIEW", findingIds: ["a-1", "a-2"] }])
+  })
+
+  it("lista vazia de itens não vira campo, e resposta de outra seção é recusada", async () => {
+    const rota = `${urlDaApi}/procurement-processes/:id/documents/ETP/sections/4/ai-draft-with-sources`
+    servidor.use(
+      http.post(rota, () =>
+        HttpResponse.json({ documentType: "ETP", sectionCode: "4", content: "Texto.", findingIds: [] }),
+      ),
+    )
+    const { atenderApontamentosComIa } = await carregarClienteLimpo()
+    expect(await atenderApontamentosComIa(PROCESSO, "ETP", "4", "Texto.", ["a-1"])).not.toHaveProperty(
+      "apontamentoIds",
+    )
+
+    servidor.use(http.post(rota, () => HttpResponse.json({ documentType: "ETP", sectionCode: "5", content: "Texto." })))
+    await expect(atenderApontamentosComIa(PROCESSO, "ETP", "4", "Texto.", ["a-1"])).rejects.toThrow("rascunho válido")
+  })
+})
+
 describe("concluir documento", () => {
   it("devolve a versão e o corpo que o servidor congelou", async () => {
     servidor.use(
