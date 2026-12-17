@@ -11,6 +11,7 @@ import type {
   ConfirmacaoDaLeitura,
   DadoMascarado,
   DadosDaManifestacao,
+  DespachoDeResposta,
   DetalheDaManifestacao,
   EnvioDaConferencia,
   EnvioDaLeitura,
@@ -18,6 +19,7 @@ import type {
   LeituraDaIa,
   Manifestacao,
   PreviaDaConferencia,
+  PropostaDoDespacho,
   PreviaDaLeitura,
   SituacaoDaConferencia,
   TextoDaManifestacao,
@@ -45,6 +47,8 @@ type ItemDaConferenciaApi = components["schemas"]["FindingCheckItem"];
 type PreviaDaConferenciaApi = components["schemas"]["FindingCheckPreviewResponse"];
 type ApontamentosDoDocumentoApi = components["schemas"]["DocumentFindingsResponse"];
 type TrocaApi = components["schemas"]["ReadingCorrectionsResponse"];
+type PropostaApi = components["schemas"]["ResponseDispatchProposalResponse"];
+type DespachoApi = components["schemas"]["ResponseDispatchResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -297,6 +301,80 @@ export async function excluirManifestacao(
 /** Os bytes de uma revisão, autenticados: o arquivo como foi recebido. */
 export function baixarArquivoDaManifestacao(processoId: string, manifestacaoId: string, revisao: number) {
   return baixarProtegido(`${daManifestacao(processoId, manifestacaoId)}/files/${revisao}/file`);
+}
+
+function paraDespacho(item: DespachoApi): DespachoDeResposta {
+  return {
+    id: item.id,
+    versao: item.version,
+    texto: item.text,
+    quadro: item.board,
+    total: item.findingsTotal,
+    abertos: item.findingsOpen,
+    criadoPor: item.createdBy,
+    criadoEm: item.createdAt,
+    // O PDF primeiro: é o que circula nos autos; o DOCX é para quem ainda vai mexer.
+    arquivos: item.files
+      .map((arquivo): DespachoDeResposta["arquivos"][number] => ({
+        formato: arquivo.format === "DOCX" ? "DOCX" : "PDF",
+        nomeDoArquivo: arquivo.fileName,
+        tamanho: arquivo.byteSize,
+        sha256: arquivo.sha256,
+        codigo: arquivo.verificationCode,
+      }))
+      .sort((a, b) => (a.formato === b.formato ? 0 : a.formato === "PDF" ? -1 : 1)),
+  };
+}
+
+/** O despacho de resposta proposto (ADR-118 do back-end): o texto no molde e a prévia do quadro; não grava. */
+export async function propostaDoDespacho(processoId: string, manifestacaoId: string): Promise<PropostaDoDespacho> {
+  const proposta = await requisicaoProtegida<PropostaApi>(
+    `${daManifestacao(processoId, manifestacaoId)}/response/proposal`,
+  );
+  return {
+    texto: proposta.text,
+    quadro: proposta.board.map((linha) => ({
+      item: linha.position,
+      apontamento: linha.summary,
+      trecho: linha.excerpt,
+      atendimento: linha.attendance,
+      providencia: linha.measure,
+      aberto: linha.open,
+    })),
+    total: proposta.findingsTotal,
+    abertos: proposta.findingsOpen,
+    versao: proposta.version,
+  };
+}
+
+/** As versões confirmadas do despacho, da mais nova para a mais antiga. */
+export async function listarDespachos(processoId: string, manifestacaoId: string): Promise<DespachoDeResposta[]> {
+  const itens = await requisicaoProtegida<DespachoApi[]>(`${daManifestacao(processoId, manifestacaoId)}/responses`);
+  return itens.map(paraDespacho);
+}
+
+/**
+ * Confirma o texto: o servidor grava a versão seguinte com o quadro de agora
+ * e imprime o PDF e o DOCX. A versão esperada é a última que a tela leu; se
+ * outra confirmação passou antes, o servidor recusa (412).
+ */
+export async function confirmarDespacho(
+  processoId: string,
+  manifestacaoId: string,
+  texto: string,
+  versaoEsperada: number,
+): Promise<DespachoDeResposta> {
+  return paraDespacho(
+    await requisicaoProtegida<DespachoApi>(`${daManifestacao(processoId, manifestacaoId)}/responses`, {
+      method: "POST",
+      body: JSON.stringify({ text: texto, expectedVersion: versaoEsperada }),
+    }),
+  );
+}
+
+/** Os bytes de um arquivo de uma versão do despacho, autenticados. */
+export function baixarDespacho(processoId: string, manifestacaoId: string, versao: number, formato: "PDF" | "DOCX") {
+  return baixarProtegido(`${daManifestacao(processoId, manifestacaoId)}/responses/${versao}/file?format=${formato}`);
 }
 
 function corpoDoApontamento(apontamento: ApontamentoInput) {

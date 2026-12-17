@@ -155,6 +155,27 @@ describe("a página das manifestações", () => {
     expect(await screen.findByRole("button", { name: "Novo Apontamento" })).toBeInTheDocument()
   })
 
+  it("a manifestação aberta traz o despacho de resposta; a pendência interna, não", async () => {
+    const detalhe = (id: string, extra: Record<string, unknown> = {}) =>
+      HttpResponse.json({ manifestation: manifestacao(id, extra), files: [manifestacao(id).currentFile], findings: [] })
+    const texto = () =>
+      HttpResponse.json({ revision: 1, source: "EXTRACTED", text: "texto", needsTranscription: false })
+    servidor.use(
+      http.get(`${BASE}/manifestations/m-1`, () => detalhe("m-1")),
+      http.get(`${BASE}/manifestations/m-1/text`, texto),
+      http.get(`${BASE}/manifestations/m-9`, () => detalhe("m-9", { internal: true })),
+      http.get(`${BASE}/manifestations/m-9/text`, texto),
+    )
+    const comum = abrir({ id: PROCESSO, m: "m-1" }, [manifestacao("m-1")])
+    expect(await screen.findByRole("heading", { name: "Despacho de Resposta" })).toBeInTheDocument()
+    comum.unmount()
+
+    abrir({ id: PROCESSO, m: "m-9" }, [manifestacao("m-9", { internal: true })])
+    expect(await screen.findByRole("heading", { name: "Parecer m-9" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Apontamentos" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Despacho de Resposta" })).not.toBeInTheDocument()
+  })
+
   it("a manifestação que não abre mostra o erro e tenta de novo", async () => {
     let tentativas = 0
     servidor.use(

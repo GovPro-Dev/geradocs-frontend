@@ -9,6 +9,7 @@ import { IconArrowRight, IconPlus } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { AnexarManifestacao } from "@/components/manifestacoes/anexar-manifestacao"
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
+import { DespachoDeResposta } from "@/components/manifestacoes/despacho-de-resposta"
 import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manifestacao"
 import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
 import { apontamentosAbertosPorExtenso } from "@/lib/dominio"
@@ -249,6 +250,10 @@ function ManifestacaoAberta({
         documentos={documentos}
         somenteLeitura={encerrado}
       />
+      {/* As Pendências internas não têm a quem responder (ADR-118 do back-end). */}
+      {!manifestacao.interna && (
+        <DespachoDeResposta processoId={processoId} manifestacao={manifestacao} somenteLeitura={encerrado} />
+      )}
     </div>
   )
 }

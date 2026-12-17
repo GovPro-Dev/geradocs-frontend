@@ -1007,6 +1007,51 @@ export interface DetalheDaManifestacao {
   apontamentos: Apontamento[]
 }
 
+/** Uma linha do quadro de atendimento do despacho de resposta (ADR-118 do back-end). */
+export interface LinhaDoQuadro {
+  item: number
+  apontamento: string
+  /** O trecho literal entre aspas, com a página quando houver. */
+  trecho: string
+  /** A forma e a situação, ou "Aberto". */
+  atendimento: string
+  providencia: string
+  aberto: boolean
+}
+
+/** O texto no molde dos despachos e a prévia do quadro como os apontamentos estão agora; nada gravado. */
+export interface PropostaDoDespacho {
+  texto: string
+  quadro: LinhaDoQuadro[]
+  total: number
+  abertos: number
+  /** A última versão confirmada, que a confirmação manda de volta; 0 quando não há. */
+  versao: number
+}
+
+export interface ArquivoDoDespacho {
+  formato: "PDF" | "DOCX"
+  nomeDoArquivo: string
+  tamanho: number
+  sha256: string
+  /** O código impresso no carimbo. */
+  codigo: string
+}
+
+/** Uma versão confirmada do despacho: o texto, o quadro congelado e os arquivos impressos na confirmação. */
+export interface DespachoDeResposta {
+  id: string
+  versao: number
+  texto: string
+  /** O quadro como estava na confirmação, em tabela de texto (células separadas por "|"). */
+  quadro: string
+  total: number
+  abertos: number
+  criadoPor: string
+  criadoEm: string
+  arquivos: ArquivoDoDespacho[]
+}
+
 /** O texto em que o trecho é conferido: o extraído do arquivo ou a transcrição. */
 export interface TextoDaManifestacao {
   revisao: number

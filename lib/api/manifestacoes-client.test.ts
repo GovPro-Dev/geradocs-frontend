@@ -1062,3 +1062,121 @@ describe("os apontamentos do documento (ADR-114)", () => {
     expect(await listarApontamentosDoDocumento(PROCESSO, "TR")).toEqual({ itens: [] })
   })
 })
+
+describe("o despacho de resposta", () => {
+  const ROTA = `${BASE}/manifestations/${MANIFESTACAO}`
+  const despachoApi = {
+    id: "1d2e3f00-4444-4555-8666-777788889999",
+    version: 2,
+    text: "DO: Secretaria\nTexto.",
+    board: "ITEM | APONTAMENTO\n1 | Juntar a CND",
+    findingsTotal: 2,
+    findingsOpen: 1,
+    createdBy: "Ana Souza",
+    createdAt: "2026-12-17T13:00:00Z",
+    files: [
+      { format: "DOCX", fileName: "P-DESPACHO-v2.docx", byteSize: 900, sha256: SHA, verificationCode: "ABCD-1234-EF00" },
+      { format: "PDF", fileName: "P-DESPACHO-v2.pdf", byteSize: 800, sha256: SHA, verificationCode: "ABCD-1234-EF00" },
+    ],
+  }
+
+  it("a proposta vem no vocabulário da tela", async () => {
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () =>
+        HttpResponse.json({
+          text: "DO: Secretaria",
+          board: [
+            {
+              position: 1,
+              summary: "Juntar a CND",
+              excerpt: '"juntar" (p. 2)',
+              attendance: "Aberto",
+              measure: "Sem providência registrada",
+              open: true,
+            },
+          ],
+          findingsTotal: 1,
+          findingsOpen: 1,
+          version: 0,
+        }),
+      ),
+    )
+    const { propostaDoDespacho } = await cliente()
+    expect(await propostaDoDespacho(PROCESSO, MANIFESTACAO)).toEqual({
+      texto: "DO: Secretaria",
+      quadro: [
+        {
+          item: 1,
+          apontamento: "Juntar a CND",
+          trecho: '"juntar" (p. 2)',
+          atendimento: "Aberto",
+          providencia: "Sem providência registrada",
+          aberto: true,
+        },
+      ],
+      total: 1,
+      abertos: 1,
+      versao: 0,
+    })
+  })
+
+  it("confirmar manda o texto e a versão esperada, e a lista vem com os arquivos", async () => {
+    const capturado = capturarJson("post", `${ROTA}/responses`, despachoApi)
+    servidor.use(http.get(`${ROTA}/responses`, () => HttpResponse.json([despachoApi])))
+    const { confirmarDespacho, listarDespachos } = await cliente()
+
+    const confirmado = await confirmarDespacho(PROCESSO, MANIFESTACAO, "DO: Secretaria\nTexto.", 1)
+
+    expect(capturado.corpo).toEqual({ text: "DO: Secretaria\nTexto.", expectedVersion: 1 })
+    expect(confirmado).toEqual({
+      id: despachoApi.id,
+      versao: 2,
+      texto: "DO: Secretaria\nTexto.",
+      quadro: "ITEM | APONTAMENTO\n1 | Juntar a CND",
+      total: 2,
+      abertos: 1,
+      criadoPor: "Ana Souza",
+      criadoEm: "2026-12-17T13:00:00Z",
+      // O servidor manda em ordem alfabética; a tela mostra o PDF primeiro.
+      arquivos: [
+        { formato: "PDF", nomeDoArquivo: "P-DESPACHO-v2.pdf", tamanho: 800, sha256: SHA, codigo: "ABCD-1234-EF00" },
+        { formato: "DOCX", nomeDoArquivo: "P-DESPACHO-v2.docx", tamanho: 900, sha256: SHA, codigo: "ABCD-1234-EF00" },
+      ],
+    })
+    expect(await listarDespachos(PROCESSO, MANIFESTACAO)).toEqual([confirmado])
+  })
+
+  it("o PDF vem primeiro em qualquer ordem do servidor, e dois iguais mantêm a ordem", async () => {
+    type ArquivoApi = (typeof despachoApi.files)[number]
+    const [docx, pdf] = despachoApi.files as [ArquivoApi, ArquivoApi]
+    servidor.use(
+      http.get(`${ROTA}/responses`, () =>
+        HttpResponse.json([
+          { ...despachoApi, files: [pdf, docx] },
+          { ...despachoApi, files: [docx, { ...docx, fileName: "outro.docx" }] },
+        ]),
+      ),
+    )
+    const { listarDespachos } = await cliente()
+    const [primeiro, segundo] = await listarDespachos(PROCESSO, MANIFESTACAO)
+    expect(primeiro?.arquivos.map((a) => a.formato)).toEqual(["PDF", "DOCX"])
+    expect(segundo?.arquivos.map((a) => a.nomeDoArquivo)).toEqual(["P-DESPACHO-v2.docx", "outro.docx"])
+  })
+
+  it("baixar pede a versão e o formato", async () => {
+    const bytes = new Uint8Array([80, 75])
+    servidor.use(
+      http.get(`${ROTA}/responses/2/file`, ({ request }) =>
+        new URL(request.url).searchParams.get("format") === "DOCX"
+          ? new HttpResponse(bytes, {
+              headers: { "Content-Disposition": "attachment; filename*=UTF-8''P-DESPACHO-v2.docx" },
+            })
+          : new HttpResponse(null, { status: 400 }),
+      ),
+    )
+    const { baixarDespacho } = await cliente()
+    const { conteudo, nomeSugerido } = await baixarDespacho(PROCESSO, MANIFESTACAO, 2, "DOCX")
+    expect(new Uint8Array(await conteudo.arrayBuffer())).toEqual(bytes)
+    expect(nomeSugerido).toBe("P-DESPACHO-v2.docx")
+  })
+})

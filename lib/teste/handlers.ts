@@ -108,6 +108,9 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/manifestations/:m/check`, () =>
     HttpResponse.json({ findings: [], checked: [], notChecked: [], calls: 0 }),
   ),
+  // Nenhum despacho de resposta confirmado (ADR-118 do back-end): a manifestação
+  // aberta lê isto sempre. Quem testa o despacho declara o seu.
+  http.get(`${API}/procurement-processes/:id/manifestations/:m/responses`, () => HttpResponse.json([])),
   // Nenhum apontamento para o documento (ADR-114 do back-end): o editor e a
   // etapa final leem isto sempre. Quem testa o atendimento declara o seu.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/findings`, () => HttpResponse.json({ findings: [] })),
