@@ -51,6 +51,7 @@ function manifestacao(id: string, extra: Record<string, unknown> = {}) {
       sha256: SHA,
       textAvailable: true,
       transcribed: false,
+      transcribedByAi: false,
       attachedBy: "Ana Souza",
       attachedAt: "2026-12-15T13:00:00Z",
     },

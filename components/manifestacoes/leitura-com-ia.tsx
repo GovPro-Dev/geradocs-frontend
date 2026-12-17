@@ -6,21 +6,23 @@ import { Button, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/comp
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
-import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
-import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
+import {
+  emRevisao,
+  HOMOLOGACAO_EM_BRANCO,
+  HomologacaoNoArquivo,
+  ListaDePropostas,
+  plural,
+  type PropostaEmRevisao,
+} from "@/components/manifestacoes/propostas-da-ia"
 import { useConfirmarLeitura, useEstadoDaIa, useLerComIa, usePreviaDaLeitura } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
-import { CATALOGO } from "@/lib/documentos/catalogo"
 import { chamadasDaLeitura, problemaNaConfirmacaoDaLeitura } from "@/lib/dominio"
-import { formatContagemBR } from "@/lib/format"
 import type {
-  ApontamentoInput,
   DadoMascarado,
   DadosDaManifestacao,
   LeituraDaIa,
   Manifestacao,
   PreviaDaLeitura,
-  PropostaDaLeitura,
   TipoDocumento,
 } from "@/lib/types"
 
@@ -41,49 +43,12 @@ interface Pedido {
   tirarAntesDe?: number
 }
 
-interface PropostaEmRevisao {
-  proposta: PropostaDaLeitura
-  marcada: boolean
-  editando: boolean
-  valor: ApontamentoInput
-}
-
-function plural(total: number, um: string, varios: string): string {
-  return total === 1 ? `1 ${um}` : `${formatContagemBR(total)} ${varios}`
-}
-
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
 }
 
 function paraPagina(digitado: string): number | null {
   return digitado === "" ? null : Number(digitado)
-}
-
-function emRevisao(proposta: PropostaDaLeitura): PropostaEmRevisao {
-  return {
-    proposta,
-    // O que já está registrado vem desmarcado: registrar de novo duplicaria o item.
-    marcada: proposta.itemJaRegistrado === undefined,
-    editando: false,
-    valor: {
-      resumo: proposta.resumo,
-      trecho: proposta.trecho,
-      pagina: proposta.pagina ?? null,
-      documentoAlvo: proposta.documentoAlvo ?? null,
-      secaoAlvo: proposta.secaoAlvo?.codigo ?? null,
-      condicionaSeguimento: proposta.condicionaSeguimento,
-    },
-  }
-}
-
-const HOMOLOGACAO_EM_BRANCO: DadosDaManifestacao = {
-  tipo: "AUTHORITY_DECISION",
-  emissor: "",
-  numeroDoEmissor: "",
-  protocolo: "",
-  emitidaEm: "",
-  peca: "",
 }
 
 /** "a partir da página 7" ou "a partir do parágrafo 41", quando não há páginas. */
@@ -527,102 +492,25 @@ function PropostasDaLeitura({
       )}
 
       {leitura.homologacao && (
-        <div className="flex flex-col gap-3 rounded-md border border-border bg-tint-violet-bg px-3.5 py-3">
-          <div>
-            <p className="m-0 text-sm font-semibold text-text-2">
-              Homologação no mesmo arquivo{leitura.homologacao.pagina ? `, página ${leitura.homologacao.pagina}` : ""}
-            </p>
-            <p className="m-0 text-base break-words text-text-1">{leitura.homologacao.abertura}</p>
-          </div>
-          <label htmlFor={`${id}-homologacao`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-            <input
-              id={`${id}-homologacao`}
-              type="checkbox"
-              className="mt-0.5 size-4 accent-royal"
-              checked={registrarHomologacao}
-              onChange={(e) => setRegistrarHomologacao(e.target.checked)}
-            />
-            <span>
-              Registrar a homologação como manifestação própria, ligada a este arquivo, sem anexar de novo. Os
-              apontamentos dela ficam nela.
-            </span>
-          </label>
-          {registrarHomologacao && <CamposDaManifestacao valor={homologacao} onChange={setHomologacao} tipoFixo />}
-        </div>
+        <HomologacaoNoArquivo
+          pagina={leitura.homologacao.pagina}
+          abertura={leitura.homologacao.abertura}
+          registrar={registrarHomologacao}
+          onRegistrar={setRegistrarHomologacao}
+          dados={homologacao}
+          onDados={setHomologacao}
+        />
       )}
 
-      {propostas.length === 0 ? (
-        <InfoBanner tone="info">A IA não achou apontamento nos parágrafos enviados.</InfoBanner>
-      ) : (
-        <ol aria-label="Propostas" className="m-0 flex list-none flex-col gap-2 p-0">
-          {propostas.map((p) => {
-            const numero = p.proposta.indice + 1
-            const bloqueada = semLugar(p)
-            return (
-              <li
-                key={p.proposta.indice}
-                className="flex flex-col gap-2 rounded-md border border-border-soft px-3 py-2.5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <label className="flex min-w-0 cursor-pointer items-start gap-2">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-royal"
-                      checked={p.marcada && !bloqueada}
-                      disabled={bloqueada}
-                      aria-describedby={bloqueada ? `${id}-sem-lugar-${numero}` : undefined}
-                      aria-label={`Registrar a proposta ${numero}`}
-                      onChange={(e) => mudar(p.proposta.indice, { marcada: e.target.checked })}
-                    />
-                    <span className="flex min-w-0 flex-col gap-1">
-                      <span className="text-sm font-semibold break-words text-text-1">
-                        {numero}. {p.valor.resumo}
-                      </span>
-                      <span className="flex flex-wrap gap-1.5">
-                        <Tag tone="neutral">
-                          {p.valor.documentoAlvo ? CATALOGO[p.valor.documentoAlvo].titulo : "Processo"}
-                          {p.valor.pagina ? ` · pág. ${p.valor.pagina}` : ""}
-                        </Tag>
-                        {p.proposta.itemJaRegistrado !== undefined && (
-                          <Tag tone="success">Já registrado: item {p.proposta.itemJaRegistrado}</Tag>
-                        )}
-                        {p.proposta.naHomologacao && <Tag tone="violet">Na homologação</Tag>}
-                        {p.valor.condicionaSeguimento && <Tag tone="warning">Condiciona o seguimento</Tag>}
-                        {p.proposta.citadoPelaHomologacao && <Tag tone="violet">Citado pela homologação</Tag>}
-                      </span>
-                    </span>
-                  </label>
-                  {!bloqueada && (
-                    <Button size="sm" variant="ghost" onClick={() => mudar(p.proposta.indice, { editando: !p.editando })}>
-                      {p.editando ? "Fechar Edição" : "Editar"}
-                    </Button>
-                  )}
-                </div>
-                {bloqueada && (
-                  <p id={`${id}-sem-lugar-${numero}`} className="m-0 text-sm text-text-3">
-                    O trecho é da homologação. Marque o registro da homologação para gravá-lo.
-                  </p>
-                )}
-                {p.editando && !bloqueada ? (
-                  <div className="flex flex-col gap-3">
-                    <CamposDoApontamento
-                      processoId={processoId}
-                      documentos={documentos}
-                      texto={texto}
-                      valor={p.valor}
-                      onChange={(valor) => mudar(p.proposta.indice, { valor })}
-                    />
-                  </div>
-                ) : (
-                  <blockquote className="m-0 border-l-2 border-border pl-3 text-sm break-words whitespace-pre-line text-text-2">
-                    {p.valor.trecho}
-                  </blockquote>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      )}
+      <ListaDePropostas
+        processoId={processoId}
+        documentos={documentos}
+        texto={texto}
+        propostas={propostas}
+        semLugar={semLugar}
+        onMudar={mudar}
+        vazio="A IA não achou apontamento nos parágrafos enviados."
+      />
 
       {confirmar.isError && <ValidationMsg type="error" msg={mensagem(confirmar.error, "Não foi possível registrar.")} />}
 

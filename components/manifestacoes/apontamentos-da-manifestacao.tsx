@@ -9,6 +9,7 @@ import { useToast } from "@/components/shared/providers"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
 import { ConferenciaComIa, ConferenciaDoItem } from "@/components/manifestacoes/conferencia-com-ia"
 import { LeituraComIa } from "@/components/manifestacoes/leitura-com-ia"
+import { LeituraDaImagemComIa } from "@/components/manifestacoes/leitura-da-imagem-com-ia"
 import {
   useAtenderApontamento,
   useConferenciaDosApontamentos,
@@ -114,6 +115,11 @@ export function ApontamentosDaManifestacao({
         <InfoBanner tone="warning">
           O arquivo da manifestação não tem texto. Cole a transcrição antes de registrar o apontamento.
         </InfoBanner>
+      )}
+
+      {/* O PDF sem texto vai à IA como imagem (ADR-127 do back-end); a ligada é lida pela de origem, que tem o arquivo. */}
+      {podeAcrescentar && precisaTranscricao && !manifestacao.origem && manifestacao.arquivoVigente.formato === "PDF" && (
+        <LeituraDaImagemComIa processoId={processoId} manifestacao={manifestacao} documentos={documentos} />
       )}
 
       {podeMudar && texto.isError && (

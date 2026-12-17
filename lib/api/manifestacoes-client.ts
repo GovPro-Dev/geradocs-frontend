@@ -9,18 +9,23 @@ import type {
   AtendimentoInput,
   ConferenciaDosApontamentos,
   ConfirmacaoDaLeitura,
+  ConfirmacaoDaLeituraDaImagem,
   DadoMascarado,
   DadosDaManifestacao,
   DespachoDeResposta,
   DetalheDaManifestacao,
   EnvioDaConferencia,
   EnvioDaLeitura,
+  EnvioDaLeituraDaImagem,
   LeituraConfirmada,
   LeituraDaIa,
+  LeituraDaImagem,
   Manifestacao,
   PreviaDaConferencia,
   PropostaDoDespacho,
   PreviaDaLeitura,
+  PreviaDaLeituraDaImagem,
+  PropostaDaLeitura,
   RedacaoPelaIa,
   SituacaoDaConferencia,
   TextoDaManifestacao,
@@ -43,6 +48,10 @@ type DocumentoDaApi = NonNullable<ApontamentoApi["targetDocument"]>;
 type PreviaApi = components["schemas"]["ManifestationReadingPreviewResponse"];
 type LeituraApi = components["schemas"]["ManifestationReadingResponse"];
 type ConfirmacaoApi = components["schemas"]["ManifestationReadingConfirmationResponse"];
+type PropostaDaLeituraApi = components["schemas"]["ReadingProposal"];
+type ProcessoCitadoApi = components["schemas"]["CitedProcessCheck"];
+type PreviaDaImagemApi = components["schemas"]["ManifestationImageReadingPreviewResponse"];
+type LeituraDaImagemApi = components["schemas"]["ManifestationImageReadingResponse"];
 type ConferenciaApi = components["schemas"]["FindingCheckResponse"];
 type ItemDaConferenciaApi = components["schemas"]["FindingCheckItem"];
 type PreviaDaConferenciaApi = components["schemas"]["FindingCheckPreviewResponse"];
@@ -85,6 +94,7 @@ function paraArquivo(item: ArquivoApi): ArquivoDaManifestacao {
     sha256: item.sha256,
     temTexto: item.textAvailable,
     transcrito: item.transcribed,
+    transcritoPelaIa: item.transcribedByAi,
     ...(item.transcribedBy ? { transcritoPor: item.transcribedBy } : {}),
     ...(item.transcribedAt ? { transcritoEm: item.transcribedAt } : {}),
     anexadoPor: item.attachedBy,
@@ -494,6 +504,40 @@ function daLeitura(processoId: string, manifestacaoId: string): string {
   return `${daManifestacao(processoId, manifestacaoId)}/reading`;
 }
 
+/** O número do processo que a manifestação cita, comparado com o do processo. */
+function paraProcessoCitado(r: ProcessoCitadoApi): PreviaDaLeitura["processo"] {
+  return {
+    citados: r.cited,
+    ...(r.expected ? { esperado: r.expected } : {}),
+    confere: r.matches,
+    diverge: r.mismatch,
+  };
+}
+
+function paraPropostaDaLeitura(p: PropostaDaLeituraApi): PropostaDaLeitura {
+  return {
+    indice: p.index,
+    resumo: p.summary,
+    trecho: p.excerpt,
+    ...(p.page ? { pagina: p.page } : {}),
+    ...(p.targetDocument ? { documentoAlvo: tiposDaApi[p.targetDocument] } : {}),
+    ...(p.targetSectionCode && p.targetSectionTitle
+      ? { secaoAlvo: { codigo: p.targetSectionCode, titulo: p.targetSectionTitle } }
+      : {}),
+    condicionaSeguimento: p.conditionsProgress,
+    citadoPelaHomologacao: p.conditionedByHomologation,
+    naHomologacao: p.inHomologation,
+    ...(p.alreadyRecordedItem ? { itemJaRegistrado: p.alreadyRecordedItem } : {}),
+  };
+}
+
+function paraLeituraConfirmada(r: ConfirmacaoApi): LeituraConfirmada {
+  return {
+    apontamentos: r.findings.map(paraApontamento),
+    ...(r.homologation ? { homologacao: paraManifestacao(r.homologation) } : {}),
+  };
+}
+
 /** Os parágrafos como iriam à IA, já mascarados, sem chamá-la. */
 export async function previaDaLeitura(
   processoId: string,
@@ -513,12 +557,7 @@ export async function previaDaLeitura(
       texto: p.text,
       dadosMascarados: p.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
     })),
-    processo: {
-      citados: r.processCheck.cited,
-      ...(r.processCheck.expected ? { esperado: r.processCheck.expected } : {}),
-      confere: r.processCheck.matches,
-      diverge: r.processCheck.mismatch,
-    },
+    processo: paraProcessoCitado(r.processCheck),
     homologacaoJaLigada: r.linkedAlready,
     maxChamadas: r.maxCalls,
     tamanhoDaChamada: r.maxCallLength,
@@ -540,20 +579,7 @@ export async function lerComIa(processoId: string, manifestacaoId: string, envio
   });
   return {
     revisao: r.revision,
-    propostas: r.proposals.map((p) => ({
-      indice: p.index,
-      resumo: p.summary,
-      trecho: p.excerpt,
-      ...(p.page ? { pagina: p.page } : {}),
-      ...(p.targetDocument ? { documentoAlvo: tiposDaApi[p.targetDocument] } : {}),
-      ...(p.targetSectionCode && p.targetSectionTitle
-        ? { secaoAlvo: { codigo: p.targetSectionCode, titulo: p.targetSectionTitle } }
-        : {}),
-      condicionaSeguimento: p.conditionsProgress,
-      citadoPelaHomologacao: p.conditionedByHomologation,
-      naHomologacao: p.inHomologation,
-      ...(p.alreadyRecordedItem ? { itemJaRegistrado: p.alreadyRecordedItem } : {}),
-    })),
+    propostas: r.proposals.map(paraPropostaDaLeitura),
     ...(r.homologation
       ? {
           homologacao: {
@@ -592,10 +618,104 @@ export async function confirmarLeitura(
         : null,
     }),
   });
+  return paraLeituraConfirmada(r);
+}
+
+/* ── Leitura da imagem pela IA (ADR-127 do back-end) ─────────────────────── */
+
+function daLeituraDaImagem(processoId: string, manifestacaoId: string): string {
+  return `${daManifestacao(processoId, manifestacaoId)}/image-reading`;
+}
+
+/** As páginas, as chamadas e o tamanho do que iria à IA, sem chamá-la; sem intervalo, desde a página 1. */
+export async function previaDaLeituraDaImagem(
+  processoId: string,
+  manifestacaoId: string,
+  intervalo: { paginaInicial: number | null; paginaFinal: number | null },
+): Promise<PreviaDaLeituraDaImagem> {
+  const r = await requisicaoProtegida<PreviaDaImagemApi>(`${daLeituraDaImagem(processoId, manifestacaoId)}/preview`, {
+    method: "POST",
+    body: JSON.stringify({ pageFrom: intervalo.paginaInicial, pageTo: intervalo.paginaFinal }),
+  });
   return {
-    apontamentos: r.findings.map(paraApontamento),
-    ...(r.homologation ? { homologacao: paraManifestacao(r.homologation) } : {}),
+    revisao: r.revision,
+    nomeDoArquivo: r.fileName,
+    tamanho: r.byteSize,
+    paginas: r.pageCount,
+    paginaInicial: r.pageFrom,
+    paginaFinal: r.pageTo,
+    chamadas: r.calls,
+    bytesEnviados: r.sentBytes,
+    intervaloObrigatorio: r.rangeRequired,
+    homologacaoJaLigada: r.linkedAlready,
+    maxPaginas: r.maxPages,
+    maxPaginasPorChamada: r.maxPagesPerCall,
+    maxApontamentos: r.maxFindings,
   };
+}
+
+/** Envia as páginas escolhidas, com a ciência, e devolve a transcrição e as propostas; nada é gravado. */
+export async function lerImagemComIa(
+  processoId: string,
+  manifestacaoId: string,
+  envio: EnvioDaLeituraDaImagem,
+): Promise<LeituraDaImagem> {
+  const r = await requisicaoProtegida<LeituraDaImagemApi>(daLeituraDaImagem(processoId, manifestacaoId), {
+    method: "POST",
+    body: JSON.stringify({
+      revision: envio.revisao,
+      pageFrom: envio.paginaInicial,
+      pageTo: envio.paginaFinal,
+      acknowledged: envio.ciencia,
+    }),
+  });
+  return {
+    revisao: r.revision,
+    paginaInicial: r.pageFrom,
+    paginaFinal: r.pageTo,
+    paginas: r.pages.map((p) => ({ pagina: p.page, texto: p.text })),
+    propostas: r.proposals.map(paraPropostaDaLeitura),
+    ...(r.homologation
+      ? {
+          homologacao: {
+            ...(r.homologation.page ? { pagina: r.homologation.page } : {}),
+            abertura: r.homologation.opening,
+          },
+        }
+      : {}),
+    homologacaoJaLigada: r.linkedAlready,
+    chamadas: r.calls,
+    bytesEnviados: r.sentBytes,
+    maisApontamentos: r.moreFindings,
+    processo: paraProcessoCitado(r.processCheck),
+  };
+}
+
+/** Grava a transcrição conferida, marcada como lida pela IA, os itens marcados e a homologação ligada, de uma vez. */
+export async function confirmarLeituraDaImagem(
+  processoId: string,
+  manifestacaoId: string,
+  confirmacao: ConfirmacaoDaLeituraDaImagem,
+): Promise<LeituraConfirmada> {
+  const r = await requisicaoProtegida<ConfirmacaoApi>(
+    `${daLeituraDaImagem(processoId, manifestacaoId)}/confirmation`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        revision: confirmacao.revisao,
+        version: confirmacao.versao,
+        pages: confirmacao.paginas.map((p) => ({ page: p.pagina, text: p.texto })),
+        items: confirmacao.itens.map((item) => ({
+          finding: corpoDoApontamento(item.apontamento),
+          inHomologation: item.naHomologacao,
+        })),
+        homologation: confirmacao.homologacao
+          ? { opening: confirmacao.homologacao.abertura, details: corpoDosDados(confirmacao.homologacao.dados) }
+          : null,
+      }),
+    },
+  );
+  return paraLeituraConfirmada(r);
 }
 
 /* ── Conferência dos apontamentos (ADR-113 do back-end) ──────────────────── */

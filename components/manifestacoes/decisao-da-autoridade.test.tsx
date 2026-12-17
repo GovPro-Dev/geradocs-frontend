@@ -47,6 +47,7 @@ function manifestacao(id: string, kind: string, label: string, excluded = false)
       sha256: "a".repeat(64),
       textAvailable: true,
       transcribed: false,
+      transcribedByAi: false,
       attachedBy: "Ana Souza",
       attachedAt: "2026-12-17T09:00:00Z",
     },

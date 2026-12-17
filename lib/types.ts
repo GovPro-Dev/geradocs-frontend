@@ -947,6 +947,8 @@ export interface ArquivoDaManifestacao {
   temTexto: boolean
   /** O servidor colou o texto desta revisão. */
   transcrito: boolean
+  /** A transcrição veio da leitura da imagem pela IA e foi conferida por quem a gravou (ADR-127 do back-end). */
+  transcritoPelaIa: boolean
   transcritoPor?: string
   transcritoEm?: string
   anexadoPor: string
@@ -1373,6 +1375,68 @@ export interface ConfirmacaoDaLeitura {
 export interface LeituraConfirmada {
   apontamentos: Apontamento[]
   homologacao?: Manifestacao
+}
+
+/* ── Leitura da imagem pela IA (ADR-127 do back-end) ───────────────────────── */
+
+/** O que iria à IA do PDF sem texto, sem chamá-la: as páginas, as chamadas e o tamanho. */
+export interface PreviaDaLeituraDaImagem {
+  revisao: number
+  nomeDoArquivo: string
+  /** Em bytes, o arquivo guardado. */
+  tamanho: number
+  paginas: number
+  paginaInicial: number
+  paginaFinal: number
+  chamadas: number
+  /** Em bytes, só as páginas escolhidas, recortadas do arquivo. */
+  bytesEnviados: number
+  /** O arquivo passa do limite de uma leitura: o servidor só lê com o intervalo escolhido. */
+  intervaloObrigatorio: boolean
+  homologacaoJaLigada: boolean
+  maxPaginas: number
+  maxPaginasPorChamada: number
+  maxApontamentos: number
+}
+
+export interface EnvioDaLeituraDaImagem {
+  revisao: number
+  paginaInicial: number | null
+  paginaFinal: number | null
+  ciencia: boolean
+}
+
+/** A transcrição de uma página, no número dela no arquivo. */
+export interface PaginaTranscrita {
+  pagina: number
+  texto: string
+}
+
+/** A transcrição e as propostas da IA. Nada está gravado: o servidor confere cada página com o arquivo. */
+export interface LeituraDaImagem {
+  revisao: number
+  paginaInicial: number
+  paginaFinal: number
+  paginas: PaginaTranscrita[]
+  propostas: PropostaDaLeitura[]
+  /** A linha em que começa a homologação que veio no mesmo arquivo. */
+  homologacao?: { pagina?: number; abertura: string }
+  homologacaoJaLigada: boolean
+  chamadas: number
+  bytesEnviados: number
+  /** A IA achou mais do que o limite: o resto se lê pelo texto, depois de gravar a transcrição. */
+  maisApontamentos: boolean
+  /** O número do processo citado na transcrição, comparado com o do processo. */
+  processo: { citados: string[]; esperado?: string; confere: boolean; diverge: boolean }
+}
+
+export interface ConfirmacaoDaLeituraDaImagem {
+  revisao: number
+  /** A versão da manifestação quando a leitura voltou: a mudança no meio é recusada. */
+  versao: number
+  paginas: PaginaTranscrita[]
+  itens: { apontamento: ApontamentoInput; naHomologacao: boolean }[]
+  homologacao: { abertura: string; dados: DadosDaManifestacao } | null
 }
 
 /* ── Conferência dos apontamentos (ADR-113 do back-end) ─────────────────── */
