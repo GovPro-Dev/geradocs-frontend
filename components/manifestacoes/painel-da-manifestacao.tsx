@@ -166,8 +166,10 @@ export function PainelDaManifestacao({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {vigente.transcrito ? (
               <span className="text-sm text-text-3">
-                Sem texto no arquivo. Transcrição colada por {vigente.transcritoPor} em{" "}
-                {formatDataHora(vigente.transcritoEm ?? "")}.
+                {vigente.transcritoPelaIa
+                  ? "Sem texto no arquivo. Transcrição lida da imagem pela IA, conferida por"
+                  : "Sem texto no arquivo. Transcrição colada por"}{" "}
+                {vigente.transcritoPor} em {formatDataHora(vigente.transcritoEm ?? "")}.
               </span>
             ) : (
               <span className="text-sm text-tint-warning-fg">

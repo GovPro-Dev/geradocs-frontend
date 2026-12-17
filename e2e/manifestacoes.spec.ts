@@ -30,6 +30,7 @@ function manifestacao(extra: Record<string, unknown> = {}) {
       sha256: SHA,
       textAvailable: true,
       transcribed: false,
+      transcribedByAi: false,
       attachedBy: "Maria Costa Andrade",
       attachedAt: "2026-12-15T13:00:00Z",
     },
@@ -697,6 +698,214 @@ test.describe("a leitura pela IA", () => {
     await expect(page.getByText(/Veio no arquivo de Parecer jurídico nº 9\/2026 · Procuradoria Municipal, revisão 1/)).toBeVisible()
     await expect(page.getByRole("button", { name: "Trocar Arquivo" })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Ler com IA" })).toHaveCount(0)
+  })
+})
+
+test.describe("a leitura da imagem pela IA", () => {
+  const DESPACHO = "DESPACHO Nº 88/2026\nRecomenda-se juntar a certidão negativa de débitos trabalhistas."
+  const HOMOLOGACAO = "DESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO e determino a republicação do aviso."
+
+  test("pede o intervalo da íntegra, lê as páginas com a ciência e grava a transcrição conferida", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+    await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+      r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+    )
+    const digitalizado = {
+      ...manifestacao().currentFile,
+      fileName: "integra.pdf",
+      byteSize: 3 * 1024 * 1024,
+      textAvailable: false,
+    }
+    const lista: Record<string, unknown>[] = [
+      manifestacao({
+        kind: "ORDER",
+        kindLabel: "Despacho",
+        issuer: "Secretaria de Obras",
+        issuerNumber: undefined,
+        label: "Despacho · Secretaria de Obras",
+        version: 4,
+        currentFile: digitalizado,
+        openFindings: 0,
+        openConditioningFindings: 0,
+        totalFindings: 0,
+      }),
+    ]
+    let arquivo: Record<string, unknown> = digitalizado
+    const apontamentos: Record<string, unknown>[] = []
+    const enviados: { previas: unknown[]; leitura?: unknown; confirmacao?: unknown } = { previas: [] }
+    await page.route(`${API}/procurement-processes/*/manifestations`, (r) => r.fulfill({ json: lista }))
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1`, (r) =>
+      r.fulfill({ json: { manifestation: { ...lista[0], currentFile: arquivo }, files: [arquivo], findings: apontamentos } }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/text`, (r) =>
+      r.fulfill({
+        json: arquivo.transcribed
+          ? { revision: 1, source: "TRANSCRIPTION", text: `${DESPACHO}\n\n${HOMOLOGACAO}`, needsTranscription: false }
+          : { revision: 1, source: "NONE", text: "", needsTranscription: true },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/files/1/file`, (r) =>
+      r.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n%%EOF\n" }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/image-reading/preview`, async (r) => {
+      const corpo = r.request().postDataJSON() as { pageFrom: number | null; pageTo: number | null }
+      enviados.previas.push(corpo)
+      const escolhido = corpo.pageFrom !== null
+      await r.fulfill({
+        json: {
+          revision: 1,
+          fileName: "integra.pdf",
+          byteSize: 3 * 1024 * 1024,
+          pageCount: 30,
+          pageFrom: escolhido ? corpo.pageFrom : 1,
+          pageTo: escolhido ? corpo.pageTo : 15,
+          calls: escolhido ? 1 : 3,
+          sentBytes: escolhido ? 300 * 1024 : 1024 * 1024,
+          rangeRequired: true,
+          linkedAlready: false,
+          maxPages: 15,
+          maxPagesPerCall: 5,
+          maxFindings: 15,
+        },
+      })
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/image-reading`, async (r) => {
+      enviados.leitura = r.request().postDataJSON()
+      await r.fulfill({
+        json: {
+          revision: 1,
+          pageFrom: 3,
+          pageTo: 5,
+          pages: [
+            { page: 3, text: DESPACHO },
+            { page: 4, text: "" },
+            { page: 5, text: HOMOLOGACAO },
+          ],
+          proposals: [
+            {
+              index: 0,
+              summary: "Juntar a CNDT",
+              excerpt: "juntar a certidão negativa de débitos trabalhistas",
+              page: 3,
+              conditionsProgress: true,
+              conditionedByHomologation: false,
+              inHomologation: false,
+            },
+            {
+              index: 1,
+              summary: "Republicar o aviso",
+              excerpt: "determino a republicação do aviso",
+              page: 5,
+              conditionsProgress: false,
+              conditionedByHomologation: false,
+              inHomologation: true,
+            },
+          ],
+          homologation: { page: 5, opening: "DESPACHO DE HOMOLOGAÇÃO" },
+          linkedAlready: false,
+          calls: 1,
+          sentBytes: 300 * 1024,
+          moreFindings: false,
+          processCheck: { cited: [], matches: false, mismatch: false },
+        },
+      })
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/image-reading/confirmation`, async (r) => {
+      enviados.confirmacao = r.request().postDataJSON()
+      arquivo = {
+        ...digitalizado,
+        transcribed: true,
+        transcribedByAi: true,
+        transcribedBy: "Maria Costa Andrade",
+        transcribedAt: "2026-12-17T14:00:00Z",
+      }
+      apontamentos.push(apontamento({ origin: "AI", summary: "Juntar a CNDT", excerpt: "juntar a certidão negativa" }))
+      const homologacao = manifestacao({
+        id: "m-2",
+        kind: "AUTHORITY_DECISION",
+        kindLabel: "Homologação ou decisão da autoridade",
+        issuer: "Gabinete do Prefeito",
+        issuerNumber: undefined,
+        label: "Homologação ou decisão da autoridade · Gabinete do Prefeito",
+        sourceManifestationId: "m-1",
+        sourceRevision: 1,
+        openFindings: 1,
+        openConditioningFindings: 0,
+        totalFindings: 1,
+      })
+      lista.push(homologacao)
+      await r.fulfill({
+        status: 201,
+        json: { findings: [apontamentos[0], apontamento({ id: "ap-2", manifestationId: "m-2" })], homologation: homologacao },
+      })
+    })
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
+    await expect(page.getByText(/Cole a transcrição antes de registrar/)).toBeVisible()
+    await page.getByRole("button", { name: "Ler a Imagem com IA" }).click()
+    await expect(page.getByText(/O arquivo tem 30 páginas, 3,0 MB/)).toBeVisible()
+    await expect(page.getByText(/O arquivo passa de 15 páginas/)).toBeVisible()
+    await expect(page.getByText(/As páginas vão como estão, sem mascaramento/)).toBeVisible()
+    await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
+    await expect(page.getByRole("button", { name: "Enviar à IA" })).toBeDisabled()
+
+    await page.getByLabel("Da Página").fill("3")
+    await page.getByLabel("Até a Página").fill("5")
+    await page.getByRole("button", { name: "Atualizar Prévia" }).click()
+    await expect(page.getByText(/Vão as páginas 3 a 5 do arquivo, 300 KB, em 1 chamada/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Enviar à IA" })).toBeDisabled()
+    await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
+    await page.getByRole("button", { name: "Enviar à IA" }).click()
+
+    const transcricao = page.getByRole("region", { name: "Transcrição da IA" })
+    await expect(transcricao.getByText(/Páginas 3 a 5 lidas em 1 chamada/)).toBeVisible()
+    await expect(page.getByTitle("Página 3 do arquivo")).toHaveAttribute("src", /^blob:.+#page=3$/)
+    await page.getByRole("button", { name: "Ver a Página 5" }).click()
+    await expect(page.getByTitle("Página 5 do arquivo")).toHaveAttribute("src", /^blob:.+#page=5$/)
+    await expect(page.getByLabel("Página 4")).toHaveValue("")
+    await page.getByLabel("Página 4").fill("Ciente.")
+    await expect(page.getByText("Homologação no mesmo arquivo, página 5")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Gravar a Transcrição e 2 Apontamentos" })).toBeDisabled()
+    await page.getByLabel(/Órgão ou Unidade Emissora/).fill("Gabinete do Prefeito")
+    await page.getByRole("button", { name: "Gravar a Transcrição e 2 Apontamentos" }).click()
+
+    await expect(page.getByText("Transcrição gravada, 2 apontamentos registrados e homologação registrada.")).toBeVisible()
+    expect(enviados.previas).toEqual([
+      { pageFrom: null, pageTo: null },
+      { pageFrom: 3, pageTo: 5 },
+    ])
+    expect(enviados.leitura).toEqual({ revision: 1, pageFrom: 3, pageTo: 5, acknowledged: true })
+    expect(enviados.confirmacao).toEqual({
+      revision: 1,
+      version: 4,
+      pages: [
+        { page: 3, text: DESPACHO },
+        { page: 4, text: "Ciente." },
+        { page: 5, text: HOMOLOGACAO },
+      ],
+      items: [
+        expect.objectContaining({ inHomologation: false }),
+        expect.objectContaining({ inHomologation: true }),
+      ],
+      homologation: {
+        opening: "DESPACHO DE HOMOLOGAÇÃO",
+        details: {
+          kind: "AUTHORITY_DECISION",
+          issuer: "Gabinete do Prefeito",
+          issuerNumber: null,
+          protocolNumber: null,
+          issuedOn: null,
+          pieceReference: null,
+        },
+      },
+    })
+
+    // Gravada, a transcrição diz que veio da imagem e quem conferiu; a leitura da imagem sai de cena.
+    await expect(page.getByText(/Transcrição lida da imagem pela IA, conferida por Maria Costa Andrade em/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Ler a Imagem com IA" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Ler com IA" })).toBeVisible()
   })
 })
 

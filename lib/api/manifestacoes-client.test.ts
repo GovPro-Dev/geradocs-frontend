@@ -28,6 +28,7 @@ const arquivoApi = {
   sha256: SHA,
   textAvailable: false,
   transcribed: true,
+  transcribedByAi: true,
   transcribedBy: "Ana Souza",
   transcribedAt: "2026-12-15T14:00:00Z",
   attachedBy: "Ana Souza",
@@ -100,6 +101,7 @@ const manifestacaoMinimaApi = {
     sha256: SHA,
     textAvailable: true,
     transcribed: false,
+    transcribedByAi: false,
     attachedBy: "Ana Souza",
     attachedAt: "2026-12-15T13:00:00Z",
   },
@@ -175,6 +177,7 @@ describe("a lista das manifestações", () => {
           sha256: SHA,
           temTexto: false,
           transcrito: true,
+          transcritoPelaIa: true,
           transcritoPor: "Ana Souza",
           transcritoEm: "2026-12-15T14:00:00Z",
           anexadoPor: "Ana Souza",
@@ -206,6 +209,7 @@ describe("a lista das manifestações", () => {
           sha256: SHA,
           temTexto: true,
           transcrito: false,
+          transcritoPelaIa: false,
           anexadoPor: "Ana Souza",
           anexadoEm: "2026-12-15T13:00:00Z",
         },
@@ -825,6 +829,248 @@ describe("a leitura pela IA (ADR-112)", () => {
     const { confirmarLeitura } = await cliente()
     const confirmada = await confirmarLeitura(PROCESSO, MANIFESTACAO, { revisao: 1, itens: [], homologacao: null })
     expect(capturado.corpo).toEqual({ revision: 1, items: [], homologation: null })
+    expect(confirmada).toEqual({ apontamentos: [] })
+  })
+})
+
+describe("a leitura da imagem pela IA (ADR-127)", () => {
+  const IMAGEM = `${BASE}/manifestations/${MANIFESTACAO}/image-reading`
+
+  it("a prévia manda o intervalo e traduz as páginas, as chamadas e os limites", async () => {
+    const capturado = capturarJson("post", `${IMAGEM}/preview`, {
+      revision: 2,
+      fileName: "Integra.pdf",
+      byteSize: 36_200_000,
+      pageCount: 222,
+      pageFrom: 178,
+      pageTo: 182,
+      calls: 1,
+      sentBytes: 900_000,
+      rangeRequired: true,
+      linkedAlready: false,
+      maxPages: 15,
+      maxPagesPerCall: 5,
+      maxFindings: 15,
+    })
+    const { previaDaLeituraDaImagem } = await cliente()
+
+    const previa = await previaDaLeituraDaImagem(PROCESSO, MANIFESTACAO, { paginaInicial: 178, paginaFinal: 182 })
+
+    expect(capturado.corpo).toEqual({ pageFrom: 178, pageTo: 182 })
+    expect(previa).toEqual({
+      revisao: 2,
+      nomeDoArquivo: "Integra.pdf",
+      tamanho: 36_200_000,
+      paginas: 222,
+      paginaInicial: 178,
+      paginaFinal: 182,
+      chamadas: 1,
+      bytesEnviados: 900_000,
+      intervaloObrigatorio: true,
+      homologacaoJaLigada: false,
+      maxPaginas: 15,
+      maxPaginasPorChamada: 5,
+      maxApontamentos: 15,
+    })
+  })
+
+  it("ler manda a revisão, o intervalo e a ciência, e devolve as páginas, as propostas e a homologação", async () => {
+    const capturado = capturarJson("post", IMAGEM, {
+      revision: 2,
+      pageFrom: 3,
+      pageTo: 4,
+      pages: [
+        { page: 3, text: "DESPACHO" },
+        { page: 4, text: "" },
+      ],
+      proposals: [
+        {
+          index: 0,
+          summary: "Juntar a CNDT",
+          excerpt: "juntar a certidão negativa",
+          page: 3,
+          targetDocument: "TR",
+          targetSectionCode: "TR-05",
+          targetSectionTitle: "Habilitação",
+          conditionsProgress: true,
+          conditionedByHomologation: false,
+          inHomologation: false,
+          alreadyRecordedItem: 2,
+        },
+        { index: 1, summary: "Ajustar", excerpt: "ajustar o objeto", conditionsProgress: false, conditionedByHomologation: true, inHomologation: true },
+      ],
+      homologation: { page: 4, opening: "DESPACHO DE HOMOLOGAÇÃO" },
+      linkedAlready: false,
+      calls: 1,
+      sentBytes: 400_000,
+      moreFindings: true,
+      processCheck: { cited: ["7788/2025"], expected: "3150/2026", matches: false, mismatch: true },
+    })
+    const { lerImagemComIa } = await cliente()
+
+    const leitura = await lerImagemComIa(PROCESSO, MANIFESTACAO, {
+      revisao: 2,
+      paginaInicial: 3,
+      paginaFinal: 4,
+      ciencia: true,
+    })
+
+    expect(capturado.corpo).toEqual({ revision: 2, pageFrom: 3, pageTo: 4, acknowledged: true })
+    expect(leitura).toEqual({
+      revisao: 2,
+      paginaInicial: 3,
+      paginaFinal: 4,
+      paginas: [
+        { pagina: 3, texto: "DESPACHO" },
+        { pagina: 4, texto: "" },
+      ],
+      propostas: [
+        {
+          indice: 0,
+          resumo: "Juntar a CNDT",
+          trecho: "juntar a certidão negativa",
+          pagina: 3,
+          documentoAlvo: "TR",
+          secaoAlvo: { codigo: "TR-05", titulo: "Habilitação" },
+          condicionaSeguimento: true,
+          citadoPelaHomologacao: false,
+          naHomologacao: false,
+          itemJaRegistrado: 2,
+        },
+        {
+          indice: 1,
+          resumo: "Ajustar",
+          trecho: "ajustar o objeto",
+          condicionaSeguimento: false,
+          citadoPelaHomologacao: true,
+          naHomologacao: true,
+        },
+      ],
+      homologacao: { pagina: 4, abertura: "DESPACHO DE HOMOLOGAÇÃO" },
+      homologacaoJaLigada: false,
+      chamadas: 1,
+      bytesEnviados: 400_000,
+      maisApontamentos: true,
+      processo: { citados: ["7788/2025"], esperado: "3150/2026", confere: false, diverge: true },
+    })
+  })
+
+  it("ler sem homologação nem página dela e sem processo esperado não inventa os campos", async () => {
+    servidor.use(
+      http.post(IMAGEM, () =>
+        HttpResponse.json({
+          revision: 1,
+          pageFrom: 1,
+          pageTo: 1,
+          pages: [{ page: 1, text: "Despacho." }],
+          proposals: [],
+          linkedAlready: true,
+          calls: 1,
+          sentBytes: 10,
+          moreFindings: false,
+          processCheck: { cited: [], matches: false, mismatch: false },
+        }),
+      ),
+    )
+    const { lerImagemComIa } = await cliente()
+    const envio = { revisao: 1, paginaInicial: null, paginaFinal: null, ciencia: true }
+    const semNada = await lerImagemComIa(PROCESSO, MANIFESTACAO, envio)
+    expect(semNada).not.toHaveProperty("homologacao")
+    expect(semNada.processo).toEqual({ citados: [], confere: false, diverge: false })
+    expect(semNada.homologacaoJaLigada).toBe(true)
+
+    servidor.use(
+      http.post(IMAGEM, () =>
+        HttpResponse.json({
+          revision: 1,
+          pageFrom: 1,
+          pageTo: 1,
+          pages: [{ page: 1, text: "HOMOLOGO." }],
+          proposals: [],
+          homologation: { opening: "HOMOLOGO." },
+          linkedAlready: false,
+          calls: 1,
+          sentBytes: 10,
+          moreFindings: false,
+          processCheck: { cited: [], matches: false, mismatch: false },
+        }),
+      ),
+    )
+    const semPagina = await lerImagemComIa(PROCESSO, MANIFESTACAO, envio)
+    expect(semPagina.homologacao).toEqual({ abertura: "HOMOLOGO." })
+  })
+
+  it("confirmar manda a versão, as páginas, os itens e a homologação pela abertura, e devolve o que foi gravado", async () => {
+    const capturado = capturarJson("post", `${IMAGEM}/confirmation`, {
+      findings: [apontamentoMinimoApi],
+      homologation: { ...manifestacaoMinimaApi, kind: "AUTHORITY_DECISION", sourceManifestationId: MANIFESTACAO, sourceRevision: 2 },
+    })
+    const { confirmarLeituraDaImagem } = await cliente()
+
+    const confirmada = await confirmarLeituraDaImagem(PROCESSO, MANIFESTACAO, {
+      revisao: 2,
+      versao: 4,
+      paginas: [
+        { pagina: 3, texto: "DESPACHO" },
+        { pagina: 4, texto: "DESPACHO DE HOMOLOGAÇÃO" },
+      ],
+      itens: [{ apontamento: NOVO, naHomologacao: true }],
+      homologacao: { abertura: "DESPACHO DE HOMOLOGAÇÃO", dados: { ...DADOS, tipo: "AUTHORITY_DECISION" } },
+    })
+
+    expect(capturado.corpo).toEqual({
+      revision: 2,
+      version: 4,
+      pages: [
+        { page: 3, text: "DESPACHO" },
+        { page: 4, text: "DESPACHO DE HOMOLOGAÇÃO" },
+      ],
+      items: [
+        {
+          finding: {
+            summary: "Incluir a memória",
+            excerpt: "justificativa do quantitativo estimado",
+            page: 3,
+            targetDocument: "COTACAO",
+            targetSectionCode: "COT-02",
+            conditionsProgress: true,
+          },
+          inHomologation: true,
+        },
+      ],
+      homologation: {
+        opening: "DESPACHO DE HOMOLOGAÇÃO",
+        details: {
+          kind: "AUTHORITY_DECISION",
+          issuer: "Controladoria",
+          issuerNumber: "12/2025",
+          protocolNumber: null,
+          issuedOn: "2025-12-01",
+          pieceReference: null,
+        },
+      },
+    })
+    expect(confirmada.apontamentos).toHaveLength(1)
+    expect(confirmada.homologacao?.origem).toEqual({ manifestacaoId: MANIFESTACAO, revisao: 2 })
+  })
+
+  it("confirmar só a transcrição manda os itens vazios e a homologação nula", async () => {
+    const capturado = capturarJson("post", `${IMAGEM}/confirmation`, { findings: [] })
+    const { confirmarLeituraDaImagem } = await cliente()
+    const confirmada = await confirmarLeituraDaImagem(PROCESSO, MANIFESTACAO, {
+      revisao: 1,
+      versao: 0,
+      paginas: [{ pagina: 1, texto: "Despacho conferido." }],
+      itens: [],
+      homologacao: null,
+    })
+    expect(capturado.corpo).toEqual({
+      revision: 1,
+      version: 0,
+      pages: [{ page: 1, text: "Despacho conferido." }],
+      items: [],
+      homologation: null,
+    })
     expect(confirmada).toEqual({ apontamentos: [] })
   })
 })

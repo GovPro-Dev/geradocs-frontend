@@ -45,6 +45,7 @@ const manifestacao: Manifestacao = {
     sha256: SHA,
     temTexto: true,
     transcrito: false,
+    transcritoPelaIa: false,
     anexadoPor: "Ana Souza",
     anexadoEm: "2026-12-16T10:00:00Z",
   },

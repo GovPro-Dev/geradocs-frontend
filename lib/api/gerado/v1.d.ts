@@ -1892,6 +1892,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readManifestationImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmManifestationImageReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewManifestationImageReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading": {
         parameters: {
             query?: never;
@@ -2945,6 +2993,15 @@ export interface components {
             /** Format: int32 */
             start?: number;
         };
+        ConfirmedImageHomologation: {
+            details?: components["schemas"]["ManifestationDetailsRequest"];
+            opening?: string;
+        };
+        ConfirmedPage: {
+            /** Format: int32 */
+            page?: number;
+            text?: string;
+        };
         ConfirmedReadingItem: {
             finding?: components["schemas"]["ManifestationFindingRequest"];
             inHomologation?: boolean;
@@ -3542,6 +3599,11 @@ export interface components {
             requestedAt: string;
             succeeded: boolean;
         };
+        ImageHomologation: {
+            opening: string;
+            /** Format: int32 */
+            page?: number;
+        };
         ImproveTextRequest: {
             text: string;
         };
@@ -3670,6 +3732,7 @@ export interface components {
             /** Format: date-time */
             transcribedAt?: string;
             transcribedBy?: string;
+            transcribedByAi: boolean;
         };
         ManifestationFindingRequest: {
             conditionsProgress?: boolean;
@@ -3718,6 +3781,67 @@ export interface components {
             targetSectionTitle?: string;
             /** Format: int32 */
             version: number;
+        };
+        ManifestationImageReadRequest: {
+            acknowledged?: boolean;
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationImageReadingConfirmationRequest: {
+            homologation?: components["schemas"]["ConfirmedImageHomologation"];
+            items?: components["schemas"]["ConfirmedReadingItem"][];
+            pages?: components["schemas"]["ConfirmedPage"][];
+            /** Format: int32 */
+            revision?: number;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationImageReadingPreviewResponse: {
+            /** Format: int64 */
+            byteSize: number;
+            /** Format: int32 */
+            calls: number;
+            fileName: string;
+            linkedAlready: boolean;
+            /** Format: int32 */
+            maxFindings: number;
+            /** Format: int32 */
+            maxPages: number;
+            /** Format: int32 */
+            maxPagesPerCall: number;
+            /** Format: int32 */
+            pageCount: number;
+            /** Format: int32 */
+            pageFrom: number;
+            /** Format: int32 */
+            pageTo: number;
+            rangeRequired: boolean;
+            /** Format: int32 */
+            revision: number;
+            /** Format: int64 */
+            sentBytes: number;
+        };
+        ManifestationImageReadingResponse: {
+            /** Format: int32 */
+            calls: number;
+            homologation?: components["schemas"]["ImageHomologation"];
+            linkedAlready: boolean;
+            moreFindings: boolean;
+            /** Format: int32 */
+            pageFrom: number;
+            /** Format: int32 */
+            pageTo: number;
+            pages: components["schemas"]["TranscribedPage"][];
+            processCheck: components["schemas"]["CitedProcessCheck"];
+            proposals: components["schemas"]["ReadingProposal"][];
+            /** Format: int32 */
+            revision: number;
+            /** Format: int64 */
+            sentBytes: number;
         };
         ManifestationReadingConfirmationRequest: {
             homologation?: components["schemas"]["ConfirmedHomologation"];
@@ -4933,6 +5057,11 @@ export interface components {
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             legalBasis: string;
             title: string;
+        };
+        TranscribedPage: {
+            /** Format: int32 */
+            page: number;
+            text: string;
         };
         TransferUserOrganizationRequest: {
             confirmed: boolean;
@@ -8833,6 +8962,87 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    readManifestationImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationImageReadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationImageReadingResponse"];
+                };
+            };
+        };
+    };
+    confirmManifestationImageReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationImageReadingConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingConfirmationResponse"];
+                };
+            };
+        };
+    };
+    previewManifestationImageReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationImageReadingPreviewResponse"];
                 };
             };
         };

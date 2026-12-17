@@ -115,17 +115,20 @@ import {
 } from "@/lib/api/regulation-client"
 import {
   anexarManifestacao,
+  baixarArquivoDaManifestacao,
   confirmarDespacho,
   atenderApontamento,
   conferenciaDosApontamentos,
   conferirComIa,
   confirmarLeitura,
+  confirmarLeituraDaImagem,
   corrigirApontamento,
   corrigirManifestacao,
   detalharManifestacao,
   excluirApontamento,
   excluirManifestacao,
   lerComIa,
+  lerImagemComIa,
   lerTextoDaManifestacao,
   listarDespachos,
   listarManifestacoes,
@@ -133,6 +136,7 @@ import {
   trocarOndeSeLe,
   previaDaConferencia,
   previaDaLeitura,
+  previaDaLeituraDaImagem,
   reabrirApontamento,
   registrarApontamento,
   propostaDoDespacho,
@@ -163,11 +167,13 @@ import type {
   AtendimentoInput,
   ConfirmacaoDaDivisao,
   ConfirmacaoDaLeitura,
+  ConfirmacaoDaLeituraDaImagem,
   DadosDaManifestacao,
   DesfechoDaDecisao,
   EnvioDaConferencia,
   EscolhaDoCaminho,
   EnvioDaLeitura,
+  EnvioDaLeituraDaImagem,
   MetodoDaEstimativa,
   TipoDocumento,
   Tenant,
@@ -219,6 +225,8 @@ export const chaves = {
   quadroDoCaminho: (processoId: string) => ["quadro-do-caminho", processoId] as const,
   avaliacaoDoCaminho: (processoId: string) => ["avaliacao-do-caminho", processoId] as const,
   manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
+  arquivoDaManifestacao: (processoId: string, manifestacaoId: string, revisao: number) =>
+    ["arquivo-da-manifestacao", processoId, manifestacaoId, revisao] as const,
   textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
     ["texto-da-manifestacao", processoId, manifestacaoId] as const,
   conferencias: (processoId: string) => ["conferencia-dos-apontamentos", processoId] as const,
@@ -2020,6 +2028,59 @@ export function useConfirmarLeitura(processoId: string, manifestacaoId: string) 
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (confirmacao: ConfirmacaoDaLeitura) => confirmarLeitura(processoId, manifestacaoId, confirmacao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/**
+ * O PDF da revisão, para conferir a transcrição ao lado dele (ADR-127 do back-end). A rota é autenticada: os bytes
+ * vêm por `fetch` e viram um object URL, revogado ao fechar, e o cache não guarda o arquivo depois disso.
+ */
+export function useArquivoDaManifestacaoNaTela(processoId: string, manifestacaoId: string, revisao: number) {
+  const query = useQuery({
+    queryKey: chaves.arquivoDaManifestacao(processoId, manifestacaoId, revisao),
+    queryFn: async () => {
+      const { conteudo } = await baixarArquivoDaManifestacao(processoId, manifestacaoId, revisao)
+      // O tipo explícito faz o navegador abrir o visualizador de PDF, qualquer que seja o cabeçalho da resposta.
+      return new Blob([conteudo], { type: "application/pdf" })
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const blob = query.data ?? null
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
+  useEffect(() => {
+    if (!url) return
+    return () => URL.revokeObjectURL(url)
+  }, [url])
+  return { url, carregando: query.isPending, falhou: query.isError }
+}
+
+/** As páginas, as chamadas e o tamanho do que iria à IA (ADR-127 do back-end). Não invalida nada: não chama a IA. */
+export function usePreviaDaLeituraDaImagem(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (intervalo: { paginaInicial: number | null; paginaFinal: number | null }) =>
+      previaDaLeituraDaImagem(processoId, manifestacaoId, intervalo),
+  })
+}
+
+/** A leitura da imagem pela IA. Só a trilha muda (a ciência do envio vai para ela); nada é gravado até a confirmação. */
+export function useLerImagemComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaLeituraDaImagem) =>
+      acompanharIa(() => lerImagemComIa(processoId, manifestacaoId, envio)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/** Grava a transcrição, os itens e a homologação ligada: o texto passa a existir, e a lista ganha a manifestação nova. */
+export function useConfirmarLeituraDaImagem(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaLeituraDaImagem) =>
+      confirmarLeituraDaImagem(processoId, manifestacaoId, confirmacao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
   })
 }

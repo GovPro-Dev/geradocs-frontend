@@ -40,6 +40,7 @@ const revisao2: ArquivoDaManifestacao = {
   sha256: "a".repeat(64),
   temTexto: true,
   transcrito: false,
+  transcritoPelaIa: false,
   anexadoPor: "Ana Souza",
   anexadoEm: "2026-12-16T10:00:00Z",
 }
@@ -85,6 +86,7 @@ const detalheApi = {
       sha256: "a".repeat(64),
       textAvailable: true,
       transcribed: false,
+      transcribedByAi: false,
       attachedBy: "Ana Souza",
       attachedAt: "2026-12-16T10:00:00Z",
     },
@@ -366,6 +368,29 @@ describe("o painel", () => {
     await waitFor(() => expect(screen.getByLabelText("Transcrição da manifestação")).toHaveValue("O texto colado."))
     await userEvent.click(screen.getByRole("button", { name: "Salvar Transcrição" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou esta manifestação."))
+  })
+
+  it("lida da imagem pela IA, diz quem conferiu", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations/${MANIFESTACAO}/text`, () =>
+        HttpResponse.json({ revision: 2, source: "TRANSCRIPTION", text: "O texto lido.", needsTranscription: false }),
+      ),
+    )
+    renderizarPainel({
+      ...manifestacao,
+      arquivoVigente: {
+        ...revisao2,
+        temTexto: false,
+        transcrito: true,
+        transcritoPelaIa: true,
+        transcritoPor: "Bruno Lima",
+        transcritoEm: "2026-12-16T11:00:00Z",
+      },
+    })
+    expect(
+      screen.getByText(/Sem texto no arquivo\. Transcrição lida da imagem pela IA, conferida por Bruno Lima em/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Transcrição colada por/)).not.toBeInTheDocument()
   })
 
   it("excluir pede o motivo e manda a versão lida", async () => {
