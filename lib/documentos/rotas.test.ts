@@ -6,12 +6,13 @@ import {
   rotaDaConferenciaDaDivisao,
   rotaDasManifestacoes,
   rotaDoDocumentoGerado,
+  rotaDaRetificacao,
   rotaDoEditor,
   rotaDoProcesso,
   rotaDosDocumentosDoProcesso,
   tiposNoAcervo,
 } from "@/lib/documentos/rotas"
-import type { DocumentoGerado, TipoDocumento } from "@/lib/types"
+import type { Apontamento, DocumentoGerado, TipoDocumento } from "@/lib/types"
 
 function gerado(processoId: string, tipo: TipoDocumento, geradoEm: string, numero?: string): DocumentoGerado {
   return {
@@ -38,6 +39,31 @@ describe("rotas entre o processo e os documentos", () => {
   it("os documentos do processo em Documentos, com a juntada já aberta se pedida", () => {
     expect(rotaDosDocumentosDoProcesso("p-1")).toBe("/documentos?processo=p-1")
     expect(rotaDosDocumentosDoProcesso("p-1", true)).toBe("/documentos?processo=p-1&juntada=1")
+  })
+
+  it("a retificação abre o editor na seção do apontamento, ou na primeira", () => {
+    const base = {
+      id: "a-9",
+      manifestacaoId: "m-1",
+      ordem: 1,
+      resumo: "r",
+      trecho: "t",
+      revisaoDeOrigem: 1,
+      condicionaSeguimento: false,
+      origem: "manual",
+      situacao: "aberto",
+      situacaoRotulo: "Aberto",
+      versao: 0,
+      registradoPor: "Ana",
+      registradoEm: "2026-12-15T13:30:00Z",
+    } satisfies Apontamento
+    expect(rotaDaRetificacao("p-1", base)).toBeNull()
+    expect(rotaDaRetificacao("p-1", { ...base, documentoAlvo: "ETP" })).toBe(
+      "/processos/documento?id=p-1&tipo=etp&secao=1&apontamento=a-9",
+    )
+    expect(
+      rotaDaRetificacao("p-1", { ...base, documentoAlvo: "TR", secaoAlvo: { codigo: "4", titulo: "Requisitos" } }),
+    ).toBe("/processos/documento?id=p-1&tipo=tr&secao=4&apontamento=a-9")
   })
 
   it("o editor e o detalhe do processo", () => {

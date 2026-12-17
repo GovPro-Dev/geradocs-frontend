@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@/components/ui"
@@ -18,6 +19,7 @@ import {
   useTextoDaManifestacao,
 } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
+import { rotaDaRetificacao } from "@/lib/documentos/rotas"
 import {
   FORMAS_DE_ATENDIMENTO,
   problemaNoApontamento,
@@ -229,6 +231,14 @@ function ItemDoApontamento({
 
       {podeMudar && acao === "nenhuma" && (
         <div className="flex flex-wrap gap-2">
+          {aberto && rotaDaRetificacao(processoId, apontamento) && (
+            <Link
+              href={rotaDaRetificacao(processoId, apontamento) as string}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.75 text-sm font-semibold text-royal no-underline hover:bg-ice"
+            >
+              Retificar
+            </Link>
+          )}
           {aberto ? (
             <Button size="sm" onClick={() => setAcao("atender")}>
               Registrar Atendimento

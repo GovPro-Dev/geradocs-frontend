@@ -1092,6 +1092,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations": {
         parameters: {
             query?: never;
@@ -2083,6 +2099,7 @@ export interface components {
             content: string;
             documentType: string;
             evidence: components["schemas"]["AiDraftEvidence"][];
+            findingIds: string[];
             guidanceWarnings: string[];
             missingFacts: string[];
             /** Format: uuid */
@@ -2591,6 +2608,17 @@ export interface components {
             processId: string;
             processNumber: string;
         };
+        DocumentFindingItem: {
+            /** @enum {string} */
+            checkSituation?: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            finding: components["schemas"]["ManifestationFindingResponse"];
+            holdBack?: string;
+            manifestation: string;
+        };
+        DocumentFindingsResponse: {
+            findings: components["schemas"]["DocumentFindingItem"][];
+            rectificationDetail?: string;
+        };
         DocumentInRecordView: {
             /** @enum {string} */
             document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
@@ -2823,6 +2851,7 @@ export interface components {
         };
         GenerateSectionRequest: {
             draft?: string;
+            findingIds?: string[];
             guidance?: string;
             /** @enum {string} */
             mode?: "DRAFT" | "REVIEW";
@@ -6289,6 +6318,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    getDocumentFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentFindingsResponse"];
                 };
             };
         };

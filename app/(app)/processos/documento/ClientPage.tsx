@@ -37,6 +37,7 @@ import { ClausulasCondicionais } from "@/components/documentos/clausulas-condici
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
+import { ApontamentosDaSecao, type AtendimentoPendente } from "@/components/documentos/apontamentos-da-secao"
 import {
   EscolhaDoModelo,
   TextosDeOutroModelo,
@@ -100,6 +101,12 @@ const PARAMETRO_DO_PAINEL = "painel"
  * etapa final, junto da versão nova.
  */
 const PARAMETRO_DA_RETIFICACAO = "retificar"
+/**
+ * `?secao=4&apontamento=…` abre na seção do apontamento e o destaca: é por onde o "Retificar" do painel de
+ * apontamentos leva (ADR-114 do back-end). Sem seção, o apontamento do documento abre na primeira.
+ */
+const PARAMETRO_DA_SECAO = "secao"
+const PARAMETRO_DO_APONTAMENTO = "apontamento"
 
 export default function EditorDocumento() {
   const searchParams = useSearchParams()
@@ -138,8 +145,16 @@ export default function EditorDocumento() {
   const retificando = jaGerado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
 
   const [activeSection, setActiveSection] = useState(
-    searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL ? ETAPA_FINAL : "1",
+    searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL
+      ? ETAPA_FINAL
+      : (searchParams.get(PARAMETRO_DA_SECAO) ?? "1"),
   )
+  const apontamentoDestacado = searchParams.get(PARAMETRO_DO_APONTAMENTO) ?? undefined
+  /** A revisão da IA para atender apontamentos, à espera de Aplicar ou Descartar (ADR-114 do back-end). */
+  const [atendimento, setAtendimento] = useState<AtendimentoPendente | null>(null)
+  /** Os itens que a proposta aplicada atende: salvá-la oferece marcá-los como atendidos. */
+  const [itensDaProposta, setItensDaProposta] = useState<string[] | null>(null)
+  const [atendidosNoTexto, setAtendidosNoTexto] = useState<{ secao: string; ids: string[] } | null>(null)
   const [rascunho, setRascunho] = useState("")
   /*
     A orientação à IA é da seção em que foi escrita (§91): trocar de seção a
@@ -191,6 +206,9 @@ export default function EditorDocumento() {
       setRascunhoDaIaPendente(false)
       // O servidor guarda a proposta como pendente: ao voltar, ela é restaurada.
       setPropostaId(null)
+      setAtendimento(null)
+      setItensDaProposta(null)
+      // `atendidosNoTexto` fica: é da seção onde o texto foi salvo, e volta a aparecer nela.
     }
     secaoAtivaRef.current = id
     setActiveSection(id)
@@ -299,6 +317,13 @@ export default function EditorDocumento() {
     if (!propostaRestauravel?.proposalId || secaoSincronizada !== activeSection) return
     if (rascunhoDaIaPendente || propostaRestauravel.proposalId === propostaId) return
     if (semLinhasEmBranco(rascunhoAtualRef.current) !== semLinhasEmBranco(active?.conteudo ?? "")) return
+    // A revisão para atender apontamentos volta como diferença, para Aplicar ou Descartar, e não escrita no campo.
+    if (propostaRestauravel.apontamentoIds?.length) {
+      if (atendimento?.resultado.proposalId === propostaRestauravel.proposalId) return
+      setAtendimento({ secao: activeSection, base: rascunhoAtualRef.current, resultado: propostaRestauravel })
+      showToast("Recuperamos a revisão da IA para atender apontamentos. Aplique ou descarte.")
+      return
+    }
     // Desfazer o rascunho restaurado é o mesmo que descartá-lo: volta o texto salvo (§114).
     setEscrita({
       secao: activeSection,
@@ -312,7 +337,16 @@ export default function EditorDocumento() {
     setRascunhoDaIaPendente(true)
     setPropostaId(propostaRestauravel.proposalId)
     showToast("Recuperamos o rascunho da IA que ficou sem salvar. O texto salvo só muda quando você salvar.")
-  }, [propostaRestauravel, secaoSincronizada, activeSection, rascunhoDaIaPendente, propostaId, active?.conteudo, showToast])
+  }, [
+    propostaRestauravel,
+    secaoSincronizada,
+    activeSection,
+    rascunhoDaIaPendente,
+    propostaId,
+    active?.conteudo,
+    showToast,
+    atendimento?.resultado.proposalId,
+  ])
 
   /*
     Trocar de seção salva o que ficou por salvar (§114), sem perguntar. Vale
@@ -322,9 +356,17 @@ export default function EditorDocumento() {
   const trocarSecao = (id: string) => {
     if (active && naoGravado) {
       const secaoId = active.id
+      const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
+      const itens = aceitando ? (itensDaProposta ?? []) : []
       salvar.mutate(
-        { ...gravacaoDa(active), ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}) },
-        { onSuccess: () => limparPropostaPendente(secaoId) },
+        { ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) },
+        {
+          onSuccess: () => {
+            limparPropostaPendente(secaoId)
+            // Aceitou a revisão para atender apontamentos: a seção oferece marcá-los quando a pessoa voltar.
+            if (itens.length > 0) setAtendidosNoTexto({ secao: secaoId, ids: itens })
+          },
+        },
       )
     }
     irPara(id)
@@ -341,6 +383,11 @@ export default function EditorDocumento() {
       },
       {
         onSuccess: () => {
+          // Salvar aceitou a revisão para atender apontamentos: a tela oferece marcá-los (ADR-114 do back-end).
+          if (rascunhoDaIaPendente && propostaId && itensDaProposta?.length) {
+            setAtendidosNoTexto({ secao: active.id, ids: itensDaProposta })
+          }
+          setItensDaProposta(null)
           setSaved(true)
           setFontesDoRascunho(null)
           setRascunhoDaIaPendente(false)
@@ -367,6 +414,7 @@ export default function EditorDocumento() {
     if (propostaId) rejeitarProposta.mutate({ secaoId: active.id, propostaId })
     limparPropostaPendente(active.id)
     setPropostaId(null)
+    setItensDaProposta(null)
     setFontesDoRascunho(null)
     setRascunhoDaIaPendente(false)
     setRascunho(semLinhasEmBranco(active.conteudo ?? ""))
@@ -383,12 +431,41 @@ export default function EditorDocumento() {
       if (propostaId) rejeitarProposta.mutate({ secaoId: active.id, propostaId })
       limparPropostaPendente(active.id)
       setPropostaId(null)
+      setItensDaProposta(null)
       setFontesDoRascunho(null)
       setRascunhoDaIaPendente(false)
     }
     setRascunho(escrita.anterior)
     setEscrita(null)
     showToast("Texto anterior restaurado.")
+  }
+
+  /** A revisão para atender entra como a do "Gerar com IA": "Desfazer" volta o texto, salvar aceita (ADR-066). */
+  const aplicarAtendimento = (pedido: AtendimentoPendente) => {
+    if (!active || pedido.secao !== active.id) return
+    if (rascunhoAtualRef.current !== pedido.base) {
+      showToast("O texto foi alterado depois do pedido. Descarte a revisão e peça de novo.")
+      return
+    }
+    const escrito = semLinhasEmBranco(pedido.resultado.content)
+    setEscrita({ secao: active.id, anterior: pedido.base, escrito, rotulo: "IA", ia: true })
+    setRascunho(escrito)
+    setFontesDoRascunho(pedido.resultado)
+    setRascunhoDaIaPendente(true)
+    setPropostaId(pedido.resultado.proposalId ?? null)
+    setItensDaProposta(pedido.resultado.apontamentoIds ?? [])
+    setAtendimento(null)
+    limparPropostaPendente(active.id)
+    showToast("Revisão aplicada. Revise o texto e salve para aceitá-la.")
+  }
+
+  const descartarAtendimento = (pedido: AtendimentoPendente) => {
+    if (pedido.resultado.proposalId) {
+      rejeitarProposta.mutate({ secaoId: pedido.secao, propostaId: pedido.resultado.proposalId })
+    }
+    limparPropostaPendente(pedido.secao)
+    setAtendimento(null)
+    showToast("Revisão da IA descartada.")
   }
 
   const handleGerarIA = () => {
@@ -963,6 +1040,23 @@ export default function EditorDocumento() {
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo
             `rascunho`, e quem decide quais tirar é quem assina (ADR 117).
           */}
+          {!naEtapaFinal && active && (
+            <div className="mb-4">
+              <ApontamentosDaSecao
+                processoId={processoId}
+                tipo={tipo}
+                secaoId={active.id}
+                texto={rascunho}
+                destacado={apontamentoDestacado}
+                pendente={atendimento}
+                atendidosNoTexto={atendidosNoTexto?.secao === active.id ? atendidosNoTexto.ids : []}
+                onAtendimento={setAtendimento}
+                onAplicar={aplicarAtendimento}
+                onDescartar={descartarAtendimento}
+                onMarcados={() => setAtendidosNoTexto(null)}
+              />
+            </div>
+          )}
           {!naEtapaFinal && active && (
             <ClausulasCondicionais
               processoId={processoId}

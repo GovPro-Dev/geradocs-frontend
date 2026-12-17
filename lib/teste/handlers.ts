@@ -108,6 +108,9 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/manifestations/:m/check`, () =>
     HttpResponse.json({ findings: [], checked: [], notChecked: [], calls: 0 }),
   ),
+  // Nenhum apontamento para o documento (ADR-114 do back-end): o editor e a
+  // etapa final leem isto sempre. Quem testa o atendimento declara o seu.
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/findings`, () => HttpResponse.json({ findings: [] })),
 ]
 
 export const urlDaApi = API

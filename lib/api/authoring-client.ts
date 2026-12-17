@@ -719,6 +719,32 @@ export interface RascunhoEtpComFontes {
   evidence: { source: string; fact: string }[];
   /** O que a curadoria da orientação do servidor avisou (ADR-057), à parte dos avisos da seção. */
   guidanceWarnings: string[];
+  /** Os apontamentos que a revisão atendeu (ADR-114 do back-end); ausente no rascunho comum. */
+  apontamentoIds?: string[];
+}
+
+type RespostaDoRascunho = {
+  documentType?: string;
+  sectionCode?: string;
+  content: string;
+  missingFacts?: string[];
+  warnings?: string[];
+  evidence?: { source: string; fact: string }[];
+  proposalId?: string;
+  guidanceWarnings?: string[];
+  findingIds?: string[];
+};
+
+function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
+  return {
+    proposalId: resposta.proposalId,
+    content: resposta.content,
+    missingFacts: resposta.missingFacts ?? [],
+    warnings: resposta.warnings ?? [],
+    evidence: resposta.evidence ?? [],
+    guidanceWarnings: resposta.guidanceWarnings ?? [],
+    ...(resposta.findingIds?.length ? { apontamentoIds: resposta.findingIds } : {}),
+  };
 }
 
 /**
@@ -736,33 +762,42 @@ export async function gerarRascunhoDaSecaoComFontes(
   rascunho: string,
   orientacao?: string,
 ): Promise<RascunhoEtpComFontes> {
-  const resposta = await requisicaoProtegida<{
-    documentType: string;
-    sectionCode: string;
-    content: string;
-    missingFacts?: string[];
-    warnings?: string[];
-    evidence?: { source: string; fact: string }[];
-    proposalId?: string;
-    guidanceWarnings?: string[];
-  }>(`${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`, {
-    method: "POST",
-    body: JSON.stringify({
-      draft: rascunho.trim() ? rascunho : null,
-      ...(orientacao?.trim() ? { guidance: orientacao } : {}),
-    }),
-  });
+  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
+    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        draft: rascunho.trim() ? rascunho : null,
+        ...(orientacao?.trim() ? { guidance: orientacao } : {}),
+      }),
+    },
+  );
+  return rascunhoValido(resposta, tipo, secaoId);
+}
+
+function rascunhoValido(resposta: RespostaDoRascunho, tipo: TipoDocumento, secaoId: string): RascunhoEtpComFontes {
   if (resposta.documentType !== tipos[tipo] || resposta.sectionCode !== secaoId || !resposta.content?.trim()) {
     throw new Error("A IA não retornou um rascunho válido para esta seção.");
   }
-  return {
-    proposalId: resposta.proposalId,
-    content: resposta.content,
-    missingFacts: resposta.missingFacts ?? [],
-    warnings: resposta.warnings ?? [],
-    evidence: resposta.evidence ?? [],
-    guidanceWarnings: resposta.guidanceWarnings ?? [],
-  };
+  return paraRascunho(resposta);
+}
+
+/**
+ * Atender apontamentos com IA (ADR-114 do back-end): a IA revisa o texto da seção para atender os itens marcados,
+ * que vão no lugar da orientação. A proposta volta ligada aos itens; nada é gravado na seção.
+ */
+export async function atenderApontamentosComIa(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  texto: string,
+  apontamentoIds: string[],
+): Promise<RascunhoEtpComFontes> {
+  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
+    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
+    { method: "POST", body: JSON.stringify({ draft: texto, mode: "REVIEW", findingIds: apontamentoIds }) },
+  );
+  return rascunhoValido(resposta, tipo, secaoId);
 }
 
 type ClausulaCondicionalApi = components["schemas"]["ConditionalClauseView"];
@@ -1215,26 +1250,11 @@ export async function lerPropostaPendenteDaSecao(
   tipo: TipoDocumento,
   secaoId: string,
 ): Promise<RascunhoEtpComFontes | null> {
-  const resposta = await requisicaoProtegida<
-    | {
-        content: string;
-        missingFacts?: string[];
-        warnings?: string[];
-        evidence?: { source: string; fact: string }[];
-        proposalId?: string;
-        guidanceWarnings?: string[];
-      }
-    | undefined
-  >(`${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-proposal`);
+  const resposta = await requisicaoProtegida<RespostaDoRascunho | undefined>(
+    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-proposal`,
+  );
   if (!resposta?.content?.trim()) return null;
-  return {
-    proposalId: resposta.proposalId,
-    content: resposta.content,
-    missingFacts: resposta.missingFacts ?? [],
-    warnings: resposta.warnings ?? [],
-    evidence: resposta.evidence ?? [],
-    guidanceWarnings: resposta.guidanceWarnings ?? [],
-  };
+  return paraRascunho(resposta);
 }
 
 /** O servidor descartou a proposta; o motivo é opcional. Proposta já decidida não é erro. */

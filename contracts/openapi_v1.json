@@ -91,6 +91,13 @@
             },
             "type" : "array"
           },
+          "findingIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "guidanceWarnings" : {
             "items" : {
               "type" : "string"
@@ -120,7 +127,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "documentType", "evidence", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "warnings" ],
+        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "warnings" ],
         "type" : "object"
       },
       "AiProposalSummaryResponse" : {
@@ -1634,6 +1641,40 @@
         "required" : [ "createdAt", "createdByName", "fileName", "format", "id", "items", "processId", "processNumber" ],
         "type" : "object"
       },
+      "DocumentFindingItem" : {
+        "properties" : {
+          "checkSituation" : {
+            "enum" : [ "ALREADY_IN_RECORD", "NO_DIVERGENCE", "POSSIBLE_DIVERGENCE", "UNDETERMINED" ],
+            "type" : "string"
+          },
+          "finding" : {
+            "$ref" : "#/components/schemas/ManifestationFindingResponse"
+          },
+          "holdBack" : {
+            "type" : "string"
+          },
+          "manifestation" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "finding", "manifestation" ],
+        "type" : "object"
+      },
+      "DocumentFindingsResponse" : {
+        "properties" : {
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DocumentFindingItem"
+            },
+            "type" : "array"
+          },
+          "rectificationDetail" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "findings" ],
+        "type" : "object"
+      },
       "DocumentInRecordView" : {
         "properties" : {
           "document" : {
@@ -2312,6 +2353,15 @@
             "maxLength" : 40000,
             "minLength" : 0,
             "type" : "string"
+          },
+          "findingIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 15,
+            "minItems" : 0,
+            "type" : "array"
           },
           "guidance" : {
             "maxLength" : 4000,
@@ -8952,6 +9002,41 @@
           }
         },
         "tags" : [ "document-authoring-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/findings" : {
+      "get" : {
+        "operationId" : "getDocumentFindings",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentFindingsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-findings-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations" : {

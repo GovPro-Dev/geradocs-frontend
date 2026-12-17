@@ -36,6 +36,7 @@ import {
   analisarClausulasCondicionais,
   confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
+  atenderApontamentosComIa,
   lerPropostaPendenteDaSecao,
   previaDaIaNaDivisao,
   proporDivisao,
@@ -114,6 +115,7 @@ import {
   lerComIa,
   lerTextoDaManifestacao,
   listarManifestacoes,
+  listarApontamentosDoDocumento,
   previaDaConferencia,
   previaDaLeitura,
   reabrirApontamento,
@@ -122,8 +124,10 @@ import {
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
+import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
   AnexoExternoInput,
+  Apontamento,
   ApontamentoInput,
   AtendimentoInput,
   ConfirmacaoDaDivisao,
@@ -180,6 +184,9 @@ export const chaves = {
   textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
     ["texto-da-manifestacao", processoId, manifestacaoId] as const,
   conferencias: (processoId: string) => ["conferencia-dos-apontamentos", processoId] as const,
+  apontamentosDosDocumentos: (processoId: string) => ["apontamentos-do-documento", processoId] as const,
+  apontamentosDoDocumento: (processoId: string, tipo: TipoDocumento) =>
+    ["apontamentos-do-documento", processoId, tipo] as const,
   conferencia: (processoId: string, manifestacaoId: string) =>
     ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
 }
@@ -844,6 +851,10 @@ export function useGerarDocumento() {
       void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
       void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(input.processoId) })
+      // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
+      void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(input.processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(input.processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["manifestacao", input.processoId] })
     },
   })
 }
@@ -1779,6 +1790,8 @@ function invalidarManifestacoes(queryClient: QueryClient, processoId: string, ma
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
   // Os fatos dos autos olham os itens atendidos das outras manifestações do processo.
   void queryClient.invalidateQueries({ queryKey: chaves.conferencias(processoId) })
+  // O editor mostra os apontamentos de cada documento (ADR-114).
+  void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
   if (manifestacaoId !== undefined) {
     void queryClient.invalidateQueries({ queryKey: chaves.manifestacao(processoId, manifestacaoId) })
     void queryClient.invalidateQueries({ queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId) })
@@ -1928,6 +1941,62 @@ export function useAtenderApontamento(processoId: string, manifestacaoId: string
     mutationFn: (input: { apontamentoId: string; atendimento: AtendimentoInput; versao: number }) =>
       atenderApontamento(processoId, input.apontamentoId, input.atendimento, input.versao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/* ── Atender apontamentos no editor (ADR-114 do back-end) ──────────────────── */
+
+/** Os apontamentos que miram o documento, com o motivo de vir desmarcado e o detalhe da retificação. */
+export function useApontamentosDoDocumento(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.apontamentosDoDocumento(processoId, tipo),
+    queryFn: () => listarApontamentosDoDocumento(processoId, tipo),
+    enabled: processoId !== "",
+  })
+}
+
+/** A IA revisa o texto da seção para atender os itens marcados. Não grava: a proposta espera o servidor. */
+export function useAtenderComIa(processoId: string, tipo: TipoDocumento) {
+  return useMutation({
+    mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
+      acompanharIa(() =>
+        atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+      ),
+  })
+}
+
+/**
+ * Marca o item como atendido por retificação do documento, com a versão vazia: a geração da próxima versão a
+ * preenche (ADR-114 do back-end).
+ */
+export function useMarcarComoAtendido(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (apontamento: Apontamento) =>
+      atenderApontamento(
+        processoId,
+        apontamento.id,
+        { forma: "DOCUMENT_RECTIFICATION", nota: "", versaoQueAtendeu: null },
+        apontamento.versao,
+      ),
+    onSettled: (_resultado, _erro, apontamento) =>
+      invalidarManifestacoes(queryClient, processoId, apontamento.manifestacaoId),
+  })
+}
+
+/** O apontamento só do documento passa a ser desta seção. O servidor confere o trecho de novo. */
+export function useVincularASecao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamento: Apontamento; secaoCodigo: string }) =>
+      corrigirApontamento(
+        processoId,
+        input.apontamento.id,
+        entradaDoApontamento(input.apontamento, input.secaoCodigo),
+        input.apontamento.versao,
+      ),
+    onSettled: (_resultado, _erro, input) =>
+      invalidarManifestacoes(queryClient, processoId, input.apontamento.manifestacaoId),
   })
 }
 

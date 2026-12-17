@@ -190,6 +190,67 @@ describe("etapa final do documento", () => {
     })
   })
 
+  it("os apontamentos abertos avisam sem travar, e o detalhe da retificação vem pronto (ADR-114)", async () => {
+    const apontamento = (id: string, status: string) => ({
+      finding: {
+        id, manifestationId: "m-1", position: 1, summary: "s", excerpt: "e", sourceRevision: 1, targetDocument: "ETP",
+        conditionsProgress: false, origin: "MANUAL", status, statusLabel: status, version: 0,
+        recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
+      },
+      manifestation: "Parecer",
+    })
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({
+          findings: [apontamento("a-1", "OPEN"), apontamento("a-2", "OPEN"), apontamento("a-3", "ATTENDED")],
+          rectificationDetail: "Atendimento ao Parecer jurídico nº 9/2026, item 3",
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+
+    expect(await screen.findByText(/2 apontamentos das manifestações seguem abertos/)).toBeInTheDocument()
+    expect(screen.getByText(/A geração não espera por eles/)).toBeInTheDocument()
+
+    // Regeração não leva detalhe; a retificação traz o pronto, que o servidor pode mudar.
+    await userEvent.click(screen.getByText("Regeração"))
+    await userEvent.click(screen.getByText("Retificação: Alteração substancial"))
+    const detalhe = screen.getByLabelText("O que está sendo retificado")
+    expect(detalhe).toHaveValue("Atendimento ao Parecer jurídico nº 9/2026, item 3")
+    // Apagado, fica apagado: o pronto não volta a cada tecla.
+    await userEvent.clear(detalhe)
+    expect(detalhe).toHaveValue("")
+    await userEvent.type(detalhe, "Escrito à mão.")
+    await userEvent.click(screen.getByText("Retificação: Erro material"))
+    expect(detalhe).toHaveValue("Escrito à mão.")
+
+    await userEvent.click(screen.getByRole("button", { name: /Retificar e Gerar v3/ }))
+    expect(gerar).toHaveBeenCalledWith(true, {}, { motivo: "erro_material", detalhe: "Escrito à mão." })
+  })
+
+  it("um apontamento aberto só fala no singular; sem detalhe pronto, o campo fica vazio", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({
+          findings: [
+            {
+              finding: {
+                id: "a-1", manifestationId: "m-1", position: 1, summary: "s", excerpt: "e", sourceRevision: 1,
+                targetDocument: "ETP", conditionsProgress: false, origin: "MANUAL", status: "OPEN",
+                statusLabel: "Aberto", version: 0, recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
+              },
+              manifestation: "Parecer",
+            },
+          ],
+        }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    expect(await screen.findByText(/1 apontamento das manifestações segue aberto/)).toBeInTheDocument()
+    await userEvent.click(screen.getByText("Retificação: Alteração substancial"))
+    expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("")
+  })
+
   it("com as seções iguais às da versão gerada, avisa que a nova sairia com o mesmo texto", async () => {
     renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true, { alterado: false })
 

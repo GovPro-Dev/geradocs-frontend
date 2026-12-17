@@ -166,6 +166,28 @@ describe("a lista", () => {
     await screen.findByRole("button", { name: "Novo Apontamento" })
   })
 
+  it("o aberto com documento leva ao editor para retificar; o do processo e o resolvido, não (ADR-114)", async () => {
+    comTexto()
+    renderizarLista([
+      apontamento(),
+      apontamento({ id: "ap-doc", ordem: 4, documentoAlvo: "TR" }),
+      apontamento({ id: "ap-sec", ordem: 5, documentoAlvo: "ETP", secaoAlvo: { codigo: "4", titulo: "Requisitos" } }),
+      atendido,
+    ])
+    const [doProcesso, doDocumento, daSecao, feito] = itens()
+    expect(within(doProcesso!).queryByRole("link", { name: "Retificar" })).not.toBeInTheDocument()
+    expect(within(doDocumento!).getByRole("link", { name: "Retificar" })).toHaveAttribute(
+      "href",
+      `/processos/documento?id=${PROCESSO}&tipo=tr&secao=1&apontamento=ap-doc`,
+    )
+    expect(within(daSecao!).getByRole("link", { name: "Retificar" })).toHaveAttribute(
+      "href",
+      `/processos/documento?id=${PROCESSO}&tipo=etp&secao=4&apontamento=ap-sec`,
+    )
+    expect(within(feito!).queryByRole("link", { name: "Retificar" })).not.toBeInTheDocument()
+    await screen.findByRole("button", { name: "Novo Apontamento" })
+  })
+
   it("sem apontamentos, diz o que fazer", async () => {
     comTexto()
     renderizarLista([])

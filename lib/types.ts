@@ -968,6 +968,25 @@ export interface AtendimentoInput {
   versaoQueAtendeu: number | null
 }
 
+/* ── Atender apontamentos no editor (ADR-114 do back-end) ──────────────────── */
+
+/** Um apontamento do documento, como o editor e a geração o mostram. */
+export interface ApontamentoDoDocumento {
+  apontamento: Apontamento
+  /** O rótulo da manifestação, como "Parecer jurídico nº 471/2025 · Procuradoria". */
+  manifestacao: string
+  /** A situação da última conferência, quando há e não está desatualizada. */
+  conferencia?: SituacaoDaConferencia
+  /** Por que o "Atender com IA" o traz desmarcado. Sem ele, vem marcado. */
+  motivoDesmarcado?: string
+}
+
+export interface ApontamentosDoDocumento {
+  itens: ApontamentoDoDocumento[]
+  /** Os itens atendidos por retificação que esperam a versão, prontos para o detalhe. */
+  detalheDaRetificacao?: string
+}
+
 /* ── Leitura da manifestação pela IA (ADR-112 do back-end) ─────────────────── */
 
 /** Um parágrafo como vai à IA: já mascarado, com o tipo de cada dado tirado e nunca o valor. */
