@@ -488,3 +488,47 @@ describe("a redação do despacho pela IA", () => {
     expect(screen.queryByRole("checkbox", { name: /Estou ciente/ })).not.toBeInTheDocument()
   })
 })
+
+describe("o digitado e não confirmado sobrevive à atualização da página (decisão 150)", () => {
+  const CHAVE = `geradocs:rascunho:despacho:${MANIFESTACAO}`
+
+  it("a redação volta aberta com o texto; confirmar a apaga", async () => {
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ version: 0 }))),
+      http.post(`${ROTA}/responses`, () => HttpResponse.json(despacho(1), { status: 201 })),
+    )
+    const antes = renderizarDespacho()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    await userEvent.type(await screen.findByLabelText("Texto do despacho"), " Ajustado.")
+    expect(window.sessionStorage.getItem(CHAVE)).toContain("Ajustado.")
+    antes.unmount()
+
+    renderizarDespacho()
+    await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${TEXTO_PROPOSTO} Ajustado.`))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
+    expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
+  })
+
+  it("avisa quando a proposta mudou depois; voltar ao proposto e cancelar apagam o rascunho", async () => {
+    let texto = TEXTO_PROPOSTO
+    servidor.use(http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ text: texto }))))
+    const antes = renderizarDespacho()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    await userEvent.type(await screen.findByLabelText("Texto do despacho"), " Ajustado.")
+    antes.unmount()
+
+    texto = `${TEXTO_PROPOSTO}\n2. Corrigir o prazo: atendido.`
+    renderizarDespacho()
+    await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${TEXTO_PROPOSTO} Ajustado.`))
+    expect(screen.getByText(/O texto salvo mudou depois disso/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Voltar ao texto proposto" }))
+    expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
+    await userEvent.type(screen.getByLabelText("Texto do despacho"), " De novo.")
+    expect(window.sessionStorage.getItem(CHAVE)).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
+  })
+})

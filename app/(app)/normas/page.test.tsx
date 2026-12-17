@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import NormasDoOrgao from "@/app/(app)/normas/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 const toast = vi.fn()
@@ -221,6 +221,64 @@ describe("normas do órgão", () => {
     renderizar(<NormasDoOrgao />)
 
     expect(await screen.findByRole("heading", { name: "Acórdão 1.234/2024-TCU-Plenário, de 19/06/2024" })).toBeInTheDocument()
+  })
+
+  it("a norma digitada e não cadastrada volta com o formulário aberto; cancelar a tira da aba (decisão 150)", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([])
+    renderizar(<NormasDoOrgao />)
+    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.type(screen.getByRole("textbox", { name: /Ementa ou assunto/ }), "Regulamenta a dispensa")
+    cleanup()
+
+    renderizar(<NormasDoOrgao />)
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: /Ementa ou assunto/ })).toHaveValue("Regulamenta a dispensa"),
+    )
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem("geradocs:rascunho:norma-nova")).toBeNull()
+  })
+
+  it("o servidor sem cadastro não vê o formulário reaberto pelo rascunho", async () => {
+    window.sessionStorage.setItem(
+      "geradocs:rascunho:norma-nova",
+      JSON.stringify({ base: "{}", valores: { dados: {}, substitui: "" } }),
+    )
+    comPerfil("SERVIDOR")
+    comNormas([decreto])
+    renderizar(<NormasDoOrgao />)
+    expect(await screen.findByText(decreto.title)).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: /Ementa ou assunto/ })).not.toBeInTheDocument()
+  })
+
+  it("a correção e a observação da revogação voltam no painel certo (decisão 150)", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([decreto])
+    renderizar(<NormasDoOrgao />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar dados" }))
+    const ementa = screen.getByRole("textbox", { name: /Ementa ou assunto/ })
+    await userEvent.clear(ementa)
+    await userEvent.type(ementa, "Ementa corrigida")
+    cleanup()
+
+    renderizar(<NormasDoOrgao />)
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: /Ementa ou assunto/ })).toHaveValue("Ementa corrigida"),
+    )
+    // Cancelar a correção a tira da aba; a revogação tem o rascunho dela.
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:norma:${decreto.id}:corrigir`)).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Revogar" }))
+    await userEvent.type(screen.getByPlaceholderText(/revogada pelo Decreto/), "Revogada pelo Decreto 11.002")
+    cleanup()
+
+    renderizar(<NormasDoOrgao />)
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText(/revogada pelo Decreto/)).toHaveValue("Revogada pelo Decreto 11.002"),
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:norma:${decreto.id}:revogar`)).toBeNull()
   })
 
   it("excluir exige justificativa e lembra que norma que deixou de valer se revoga", async () => {

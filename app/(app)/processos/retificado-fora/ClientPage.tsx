@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { ConferenciaDaDivisao } from "@/components/processos/conferencia-da-divisao"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { ApiError } from "@/lib/api/auth-client"
 import { baixarRetificacaoExterna } from "@/lib/api/authoring-client"
 import {
@@ -44,6 +45,7 @@ import {
 } from "@/lib/dominio"
 import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
   ComparacaoDaRetificacao,
   ConfirmacaoDaDivisao,
@@ -410,6 +412,22 @@ function Confirmacao({
   const [aceitou, setAceitou] = useState(false)
   const [elaboracao, setElaboracao] = useState<EscolhaDaElaboracao>(ESCOLHA_INICIAL)
   const [tentou, setTentou] = useState(false)
+  /*
+    O digitado sobrevive à atualização da página (§150). O arquivo já está
+    guardado como a revisão; comparar de novo traz o formulário de volta. A
+    marcação do rascunho não volta: vale para a comparação daquela hora. O CPF
+    digitado também não é guardado na aba.
+  */
+  const local = useRascunhoLocal(
+    `retificacao-fora:${processoId}:${tipo}:${revisao}`,
+    { natureza, detalhe, elaboracao: { ...elaboracao, cpf: "" } },
+    { natureza: null as MotivoRetificacao | null, detalhe: "", elaboracao: ESCOLHA_INICIAL },
+    (valores) => {
+      setNatureza(valores.natureza)
+      setDetalhe(valores.detalhe)
+      setElaboracao({ ...valores.elaboracao, cpf: "" })
+    },
+  )
 
   const mudam = secoesQueMudam(comparacao)
   const iguais = comparacao.secoes.length - mudam.length
@@ -438,6 +456,7 @@ function Confirmacao({
       },
       {
         onSuccess: (gerado) => {
+          local.concluir()
           showToast(`A v${gerado.versao} d${artigoDo(tipo)} ${tipo} foi gravada como retificação.`)
           router.push(rotaDoDocumentoGerado(processoId, tipo, true))
         },
@@ -487,6 +506,7 @@ function Confirmacao({
                 A nota da versão cita o arquivo, a revisão e o SHA-256 depois do detalhe.
               </p>
             </div>
+            {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
             <div role="group" aria-label="Natureza da retificação" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {MOTIVOS.map((motivo) => (
                 <ChoiceCard

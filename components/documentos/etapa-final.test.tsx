@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { EtapaFinal } from "@/components/documentos/etapa-final"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -188,6 +188,32 @@ describe("etapa final do documento", () => {
       motivo: "alteracao_substancial",
       detalhe: "Prazo de entrega alterado.",
     })
+  })
+
+  it("a natureza e o detalhe voltam depois de atualizar; o CPF não; gerar a versão deixa o rascunho para trás (decisão 150)", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    await userEvent.click(await screen.findByText("Retificação: Alteração substancial"))
+    await userEvent.type(screen.getByLabelText("O que está sendo retificado"), "Prazo de entrega alterado.")
+    await userEvent.click(screen.getByRole("button", { name: /Pessoa Externa/ }))
+    await userEvent.type(screen.getByPlaceholderText("Ex.: José Pereira"), "José Pereira")
+    await userEvent.type(screen.getByRole("textbox", { name: "CPF de quem elaborou" }), "52998224725")
+    const guardado = window.sessionStorage.getItem(`geradocs:rascunho:etapa-final:${PROCESSO}:ETP:2`)
+    expect(guardado).toContain("Prazo de entrega alterado.")
+    expect(guardado).not.toContain("52998224725")
+    cleanup()
+
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    await waitFor(() => expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("Prazo de entrega alterado."))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Ex.: José Pereira")).toHaveValue("José Pereira")
+    expect(screen.getByRole("textbox", { name: "CPF de quem elaborou" })).toHaveValue("")
+    await userEvent.type(screen.getByRole("textbox", { name: "CPF de quem elaborou" }), "52998224725")
+    await userEvent.click(screen.getByRole("button", { name: /Retificar e Gerar v3/ }))
+    expect(gerar).toHaveBeenCalledWith(
+      true,
+      { responsavel: { nome: "José Pereira", cpf: "52998224725" } },
+      { motivo: "alteracao_substancial", detalhe: "Prazo de entrega alterado." },
+    )
   })
 
   it("os apontamentos abertos avisam sem travar, e o detalhe da retificação vem pronto (ADR-114)", async () => {

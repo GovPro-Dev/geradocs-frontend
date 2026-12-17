@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 
 import { Button, InfoBanner, Textarea } from "@/components/ui"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const FOCAVEIS = 'button:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
@@ -20,12 +22,15 @@ const FOCAVEIS = 'button:not([disabled]), textarea:not([disabled]), [href], [tab
  * Esc cancela e, ao fechar, volta para o botão que a abriu.
  */
 export function EncerramentoComPendencias({
+  chave,
   pendentes,
   apontamentosAbertos = 0,
   pendente,
   onConfirmar,
   onCancelar,
 }: {
+  /** Onde a justificativa digitada fica guardada na aba (§150). */
+  chave?: string
   /** Os títulos dos documentos que faltam, já na ordem do fluxo. */
   pendentes: string[]
   /** Os apontamentos abertos das manifestações ativas. */
@@ -44,6 +49,9 @@ export function EncerramentoComPendencias({
   const campoId = useId()
   const motivoId = useId()
   const vazia = justificativa.trim() === ""
+  const local = useRascunhoLocal(chave ?? null, { justificativa }, { justificativa: "" }, (valores) =>
+    setJustificativa(valores.justificativa),
+  )
 
   useEffect(() => {
     const quemAbriu = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -52,7 +60,9 @@ export function EncerramentoComPendencias({
   }, [])
 
   const cancelar = () => {
-    if (!pendente) onCancelar()
+    if (pendente) return
+    local.concluir()
+    onCancelar()
   }
 
   const teclado = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -111,6 +121,8 @@ export function EncerramentoComPendencias({
             )}
           </div>
         </InfoBanner>
+
+        {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={campoId} className="text-sm font-semibold text-text-2">

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import ModelosDoOrgao from "@/app/(app)/modelos/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -138,6 +138,40 @@ describe("modelos do órgão", () => {
     )
     // Publicado, o formulário fecha.
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Novo Modelo" })).not.toBeInTheDocument())
+    expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo")).toBeNull()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo:AGU-EDITAL-PC")).toBeNull()
+  })
+
+  it("o modelo novo volta com a minuta e o digitado depois de atualizar; cancelar o tira da aba (decisão 150)", async () => {
+    comPerfil("COORDENADOR")
+    comModelos([])
+    renderizar(<ModelosDoOrgao />)
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Modelo" }))
+    await userEvent.click(screen.getByRole("button", { name: /Minuta da AGU de Base/ }))
+    await userEvent.click(await screen.findByRole("option", { name: /Minuta AGU: Pregão/ }))
+    await userEvent.type(await screen.findByRole("textbox", { name: "Título" }), "Edital do Município")
+    cleanup()
+
+    renderizar(<ModelosDoOrgao />)
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Edital do Município"))
+    expect(screen.getByRole("textbox", { name: /Do Objeto/ })).toHaveValue("O objeto é [objeto].")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo")).toBeNull()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo:AGU-EDITAL-PC")).toBeNull()
+  })
+
+  it("a versão seguinte em edição volta aberta com o digitado", async () => {
+    comPerfil("COORDENADOR")
+    comModelos([doOrgao])
+    renderizar(<ModelosDoOrgao />)
+    await userEvent.click(await screen.findByRole("button", { name: "Nova Versão" }))
+    await userEvent.type(await screen.findByRole("textbox", { name: "Descrição" }), " Revisada.")
+    cleanup()
+
+    renderizar(<ModelosDoOrgao />)
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Descrição" })).toHaveValue("Cota ampliada. Revisada."))
+    expect(screen.getByRole("heading", { name: "Nova Versão · Edital do Município" })).toBeInTheDocument()
   })
 
   it("o coordenador publica a versão seguinte com o texto inteiro, e desativa com confirmação", async () => {

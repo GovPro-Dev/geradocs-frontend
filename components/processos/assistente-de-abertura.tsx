@@ -57,6 +57,7 @@ import {
   totalSecoes,
 } from "@/lib/documentos";
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { pontosHerdadosPorExtenso, problemaNoNumeroDoProcessoNovo, rotuloDaModalidade } from "@/lib/dominio";
 import { rotaDaConferenciaDaDivisao, rotaDoProcesso } from "@/lib/documentos/rotas";
 import { formatBRL, formatData, parseValorBR } from "@/lib/format";
@@ -68,6 +69,7 @@ import {
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
 } from "@/lib/dominio";
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import {
   FORMA_DA_DISPENSA,
   FUNDAMENTO_DA_DISPENSA,
@@ -285,6 +287,62 @@ export function AssistenteDeAbertura(
   // Passo 4 — o arquivo de cada documento feito fora, quando houver.
   const [deFora, setDeFora] = useState<Partial<Record<TipoDocumento, RascunhoDoDocumentoExterno>>>({});
   const rascunhoDe = (tipo: TipoDocumento) => deFora[tipo] ?? RASCUNHO_EXTERNO_VAZIO;
+
+  /*
+    O digitado sobrevive à atualização da página (§150). Volta no primeiro
+    passo, com tudo preenchido: os arquivos (o DFD e os documentos de fora) não
+    são guardados, e percorrer os passos mostra onde escolhê-los de novo.
+  */
+  const preenchido = {
+    modalidade,
+    fundamentoDaDispensa,
+    formaDaDispensa,
+    naturezaDoObjeto,
+    secretaria,
+    objeto,
+    objetoDemanda,
+    numeroNoOrgao,
+    abertoNoOrgaoEm,
+    valorRef,
+    fundamento,
+    opcionaisSelecionados,
+    pontos,
+  };
+  const local = useRascunhoLocal(
+    `abertura:${modo}${partida ? `:${partida.processoId}` : ""}`,
+    preenchido,
+    {
+      modalidade: dados ? (modalidades.find((m) => m.valor === dados.modalidade)?.key ?? "") : "",
+      fundamentoDaDispensa: dados?.fundamentoDaDispensa ?? "",
+      formaDaDispensa: dados?.formaDaDispensa ?? "",
+      naturezaDoObjeto: dados?.naturezaDoObjeto ?? "",
+      secretaria: dados?.secretariaId ?? "",
+      objeto: dados?.objeto ?? "",
+      objetoDemanda: dados?.objetoDemanda ?? "",
+      numeroNoOrgao: "",
+      abertoNoOrgaoEm: "",
+      valorRef: "",
+      fundamento: dados?.fundamentoLegal ?? "",
+      opcionaisSelecionados: dados?.documentos ?? [],
+      pontos: partida?.candidatos.map((c) => c.chave) ?? [],
+    } satisfies typeof preenchido,
+    (valores) => {
+      setStep(1);
+      setModalidade(valores.modalidade);
+      setFundamentoDaDispensa(valores.fundamentoDaDispensa);
+      setFormaDaDispensa(valores.formaDaDispensa);
+      setNaturezaDoObjeto(valores.naturezaDoObjeto);
+      setSecretaria(valores.secretaria);
+      setObjeto(valores.objeto);
+      setObjetoDemanda(valores.objetoDemanda);
+      setNumeroNoOrgao(valores.numeroNoOrgao);
+      setAbertoNoOrgaoEm(valores.abertoNoOrgaoEm);
+      setValorRef(valores.valorRef);
+      setFundamento(valores.fundamento);
+      setOpcionaisSelecionados(valores.opcionaisSelecionados);
+      setPontos(valores.pontos);
+    },
+  );
 
   // Os documentos cabíveis dependem da modalidade: a contratação direta não gera
   // edital de licitação e o ETP nela entra só "se for o caso" (Art. 72, I).
@@ -548,9 +606,12 @@ export function AssistenteDeAbertura(
       },
       {
         onSuccess: (aberto) => {
+          local.concluir();
           showToast(`Processo novo ${aberto.numero} aberto, ${pontosHerdadosPorExtenso(aberto.pontosHerdados)}.`);
           router.push(rotaDoProcesso(aberto.processoId));
         },
+        // A recusa do servidor vira aviso com o texto dele: o botão voltar calado não diz o que fazer.
+        onError: (erro) => showToast(erro.message),
       },
     );
   };
@@ -586,6 +647,8 @@ export function AssistenteDeAbertura(
       },
       {
         onSuccess: (processo) => {
+          // O processo existe: refazer a abertura o duplicaria, mesmo se um anexo falhar.
+          local.concluir();
           if (anexosDeFora.length > 0) {
             anexarDocumentosDeFora(processo.id);
             return;
@@ -593,6 +656,7 @@ export function AssistenteDeAbertura(
           // A lista já é integrada e exibe o rascunho persistido.
           router.push("/processos");
         },
+        onError: (erro) => showToast(erro.message),
       },
     );
   };
@@ -603,6 +667,9 @@ export function AssistenteDeAbertura(
       <div className="mb-8">
         <StepIndicator steps={passos} current={step} />
       </div>
+      {local.recuperado && (
+        <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-6" />
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div>

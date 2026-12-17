@@ -1790,6 +1790,7 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
 
 - **O que era.** A sessão durava 14 dias e se renovava a cada uso, então quem entrasse de vez em quando nunca mais digitava a senha. Quando a sessão caía com a tela aberta, nada levava a pessoa ao login: a sessão em cache ficava (`staleTime: Infinity`), e cada ação falhava com erro solto.
 - **Agora.** O back-end limita a sessão a 10h desde o login e 2h sem uso (ADR-092). No `auth-client`, a renovação recusada numa aba que tinha sessão chama os ouvintes de `aoExpirarSessao`. A primeira carga sem sessão e o "Sair" não contam como expiração, e servidor fora do ar também não. A `GuardaSessao` apaga da memória os dados da pessoa, marca a sessão como vazia e leva ao login, que mostra "Sua sessão expirou. Entre novamente para continuar." (`sessaoTerminouPorPrazo`). Um novo login apaga o aviso.
+- **Depois de atualizar a página (17/12/2026, achado 23 da auditoria).** A marca de que a aba tinha sessão ficava só em memória e sumia ao atualizar: a sessão revogada antes disso levava ao login sem o aviso. A marca agora fica também no `sessionStorage` da aba (`geradocs:sessao-na-aba`): o login e a renovação a põem, o "Sair" e a expiração a tiram. A renovação recusada numa aba com a marca é expiração, mesmo depois de atualizar. Quem só abriu o sistema nunca a tem, e a aba fechada a perde. Com o armazenamento bloqueado, vale só a marca em memória, como antes.
 - **Ordem de deploy.** Indiferente. Sem o back-end novo, a sessão só cai pelos 14 dias, e o aviso aparece do mesmo jeito.
 
 ## 148. Achados de tela do teste da IA em produção (10/12/2026)
@@ -1807,3 +1808,32 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
 ## 149. A tela diz quando a IA devolveu o texto sem mudança, e por que recusou (15/12/2026)
 
 No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" sobre texto já escrito voltaram iguais, e a tela dizia "Rascunho gerado" (achado C-67). Agora, quando o texto volta igual, sem contar linhas em branco, o aviso é "A IA não encontrou o que mudar: o texto da seção ficou como estava." (`avisoDaGeracao`, em `lib/documentos/avisos-do-rascunho.ts`). A recusa do rascunho pela plataforma (502 `AI_GENERATED_DRAFT_REJECTED`) já chegava à tela pela mensagem do servidor; com o ADR-108 do back-end, essa mensagem diz o tipo do problema e que o texto da seção não mudou (C-66), sem mudança no front.
+
+## 150. O que foi digitado e não salvo sobrevive à atualização da página (17/12/2026)
+
+- **O que era.** Atualizar a página no meio de um formulário ou do editor de seção apagava o que a pessoa tinha digitado e ainda não tinha salvo, sem aviso. Valia para o app inteiro (achado 10 da auditoria do plano de processos externos).
+- **Agora.**
+  - Cada formulário com texto livre guarda, a cada mudança, o que foi digitado e não salvo no `sessionStorage` da aba (`useRascunhoLocal`, em `lib/navegador/rascunho-local.ts`). Ao voltar à página, ou ao reabrir o formulário, o texto volta, com o aviso "Recuperamos o que você digitou aqui e não salvou" e o botão para descartá-lo.
+  - O rascunho guarda também o valor salvo de que partiu. Se o salvo mudou depois (outra aba, outra pessoa), o texto volta do mesmo jeito, e o aviso pede para conferir antes de salvar.
+  - Salvar, cancelar ou voltar o campo ao valor salvo apaga o rascunho.
+  - Enquanto houver texto por salvar num formulário aberto, fechar ou atualizar a aba pede confirmação do navegador (`beforeunload`).
+  - Sair da conta apaga os rascunhos da aba. Entrar com outra pessoa na mesma aba também; entrar de novo com a mesma pessoa, depois de a sessão expirar, os mantém.
+- **Por que `sessionStorage`, e não `localStorage`.** O texto de um documento público não fica no computador depois de fechada a aba, o que importa no computador compartilhado de uma prefeitura. O `sessionStorage` sobrevive à atualização, à volta do login e à reabertura da aba fechada pelo navegador. Fechar a aba de propósito é o caso que o aviso de saída cobre.
+- **O que não muda.** Arquivo escolhido para envio não é guardado: o navegador não deixa recolocá-lo no campo. A IA continua com a proposta guardada no servidor (ADR-066 do back-end), que a tela recupera como antes.
+- **Regras de cada formulário.**
+  - O CPF nunca vai para a aba: no retificado fora, na etapa final, na ficha do secretário e no cadastro de servidor ele volta vazio, e o resto volta.
+  - O formulário que abre por um botão e tinha rascunho reabre sozinho ao carregar a página: documentos, manifestações, itens, dotações, DFDs, normas, modelos e os cadastros da configuração e da administração.
+  - Recusado pelo servidor, o rascunho fica na aba; só o sucesso o apaga.
+  - O assistente de abertura volta no primeiro passo, com o que foi digitado.
+  - A chave da etapa final leva a versão do documento: o rascunho de uma versão não aparece na seguinte.
+  - A hora sugerida da coleta de preços não conta como digitada.
+  - A grade de tabela aberta é guardada por seção; trocar de seção a fecha.
+  - O documento de fora guarda autor, data e peça; o arquivo, não, e a tela diz que ele precisa ser escolhido de novo.
+  - A unidade fora da lista recuperada volta com o campo livre à mostra, como a fonte de preço já fazia.
+- **O que fica de fora, e por quê.**
+  - Senhas (login, redefinição e troca): nunca são guardadas.
+  - Buscas e filtros de listagem: refazê-los é um clique e não é trabalho perdido.
+  - A fonte de preço digitada da estimativa: grava sozinha 0,8 s depois de a pessoa parar de digitar.
+  - O recorte de páginas do PDF: a faixa só vale sobre o arquivo, que não é guardado.
+  - O questionário público da GovPri (onboarding): página sem conta, em que sair e trocar de pessoa não apagariam nada; as respostas são o contato de um visitante, e o aviso de dados promete que ficam só com a GovPro. São cliques que se refazem em um minuto.
+  - Os campos dos painéis do editor de seção (orientação da IA, dotação, nova versão) já entram no rascunho do editor.

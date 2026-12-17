@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { EstruturaDoDocumento } from "@/components/documentos/estrutura-do-documento"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -107,6 +107,23 @@ describe("estrutura do documento", () => {
 
     await waitFor(() => expect(corpo).toEqual({ title: "Nova seção", anchorSectionCode: "2", nested: false }))
     await waitFor(() => expect(screen.queryByPlaceholderText(/Memória de cálculo/)).not.toBeInTheDocument())
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:estrutura:${PROCESSO}:ETP`)).toBeNull()
+  })
+
+  it("a seção nova digitada volta com o formulário aberto; cancelar a tira da aba (decisão 150)", async () => {
+    exibir()
+    await abrirFormulario()
+    await userEvent.type(screen.getByPlaceholderText(/Memória de cálculo/), "Nova seção")
+    await escolher("Seção do catálogo em que a nova se ancora", /^2\. Requisitos/)
+    cleanup()
+
+    exibir()
+    await waitFor(() => expect(screen.getByPlaceholderText(/Memória de cálculo/)).toHaveValue("Nova seção"))
+    expect(screen.getByRole("button", { name: "Seção do catálogo em que a nova se ancora" })).toHaveTextContent(
+      /Requisitos/,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:estrutura:${PROCESSO}:ETP`)).toBeNull()
   })
 
   it("a recusa do servidor ao acrescentar vira aviso, em vez de silêncio", async () => {

@@ -1,13 +1,10 @@
 "use client"
 
-import {
-  keepPreviousData,
-  type QueryClient,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
+
+// O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
+import { useMutation } from "@/lib/api/envio-unico"
 
 import {
   enviarBrasao,
@@ -159,6 +156,7 @@ import {
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
+import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
 import type {
   AberturaDoProcessoNovo,
   AnexoExternoInput,
@@ -270,6 +268,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.logout(),
     onSuccess: () => {
+      apagarRascunhos()
       queryClient.setQueryData(chaves.sessao, null)
       queryClient.clear()
     },
@@ -421,6 +420,8 @@ export function useCriarProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: api.criarProcesso,
+    // O assistente sai da tela depois de criar.
+    umaVezSo: true,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["processos"] })
       void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
@@ -2386,6 +2387,8 @@ export function useAbrirProcessoNovo(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: AberturaDoProcessoNovo) => abrirProcessoNovo(processoId, input),
+    // O assistente sai da tela depois de abrir.
+    umaVezSo: true,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.propostaDoProcessoNovo(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })

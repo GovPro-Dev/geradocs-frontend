@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { Apontamento, Manifestacao } from "@/lib/types"
 
@@ -291,6 +291,30 @@ describe("registrar", () => {
     expect(screen.queryByRole("button", { name: "Registrar Apontamento" })).not.toBeInTheDocument()
   })
 
+  it("o duplo clique em Registrar Apontamento manda um pedido só (auditoria: dois Item 1)", async () => {
+    comTexto()
+    let pedidos = 0
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, () => {
+        pedidos++
+        return HttpResponse.json(apontamentoApi(), { status: 201 })
+      }),
+    )
+    renderizarLista([])
+
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória de cálculo")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "com memória de cálculo")
+    const registrar = screen.getByRole("button", { name: "Registrar Apontamento" })
+    // Os dois cliques na mesma tarefa, antes de o botão ficar desligado.
+    fireEvent.click(registrar)
+    fireEvent.click(registrar)
+
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 3 registrado."))
+    expect(pedidos).toBe(1)
+    expect(avisos).toHaveBeenCalledTimes(1)
+  })
+
   it("com documento e seção do processo, manda os dois; trocar o documento limpa a seção", async () => {
     comTexto()
     let corpo: { targetDocument: string | null; targetSectionCode: string | null; page: number | null } | undefined
@@ -565,5 +589,80 @@ describe("reabrir e excluir", () => {
     await userEvent.click(screen.getByRole("button", { name: "Excluir Item" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou este apontamento."))
     expect(screen.queryByRole("button", { name: "Excluir Item" })).not.toBeInTheDocument()
+  })
+})
+
+describe("o digitado e não salvo sobrevive à atualização da página (decisão 150)", () => {
+  const guardado = (chave: string) => window.sessionStorage.getItem(`geradocs:rascunho:${chave}`)
+
+  it("o item novo volta aberto, com o texto, e descartar o apaga", async () => {
+    comTexto()
+    const antes = renderizarLista([])
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória")
+    await userEvent.type(screen.getByLabelText(/Página/), "7")
+    expect(guardado(`apontamento:novo:${MANIFESTACAO}`)).toContain("Incluir a memória")
+    antes.unmount()
+
+    renderizarLista([])
+    await waitFor(() => expect(screen.getByLabelText(/Resumo/)).toHaveValue("Incluir a memória"))
+    expect(screen.getByLabelText(/Página/)).toHaveValue("7")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.getByLabelText(/Resumo/)).toHaveValue("")
+    expect(screen.getByLabelText(/Página/)).toHaveValue("")
+    expect(screen.queryByText(/Recuperamos/)).not.toBeInTheDocument()
+    expect(guardado(`apontamento:novo:${MANIFESTACAO}`)).toBeNull()
+  })
+
+  it("registrar e cancelar apagam o rascunho", async () => {
+    comTexto()
+    servidor.use(
+      http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, () =>
+        HttpResponse.json(apontamentoApi(), { status: 201 }),
+      ),
+    )
+    renderizarLista([])
+    await userEvent.click(await screen.findByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória")
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(guardado(`apontamento:novo:${MANIFESTACAO}`)).toBeNull()
+
+    await userEvent.click(screen.getByRole("button", { name: "Novo Apontamento" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória")
+    await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "com memória de cálculo")
+    expect(guardado(`apontamento:novo:${MANIFESTACAO}`)).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Registrar Apontamento" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 3 registrado."))
+    expect(guardado(`apontamento:novo:${MANIFESTACAO}`)).toBeNull()
+  })
+
+  it("o atendimento volta aberto, com a forma, a versão e a nota", async () => {
+    comTexto()
+    const antes = renderizarLista([apontamento({ documentoAlvo: "ETP" })])
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Atendimento" }))
+    await userEvent.type(screen.getByLabelText(/Versão que Atendeu/), "3")
+    await userEvent.type(screen.getByLabelText(/^Nota/), "Feito na versão 3.")
+    antes.unmount()
+
+    renderizarLista([apontamento({ documentoAlvo: "ETP" })])
+    await waitFor(() => expect(screen.getByLabelText(/^Nota/)).toHaveValue("Feito na versão 3."))
+    expect(screen.getByLabelText(/Versão que Atendeu/)).toHaveValue("3")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await screen.findByRole("button", { name: "Novo Apontamento" })
+  })
+
+  it("a correção volta aberta, e avisa quando o item salvo mudou depois", async () => {
+    comTexto()
+    const antes = renderizarLista([apontamento()])
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    await userEvent.type(screen.getByLabelText(/Resumo/), " e a pesquisa")
+    antes.unmount()
+
+    renderizarLista([apontamento({ resumo: "Incluir a memória de cálculo do quantitativo", versao: 1 })])
+    await waitFor(() => expect(screen.getByLabelText(/Resumo/)).toHaveValue("Incluir a memória de cálculo e a pesquisa"))
+    expect(screen.getByText(/O texto salvo mudou depois disso: confira antes de salvar\./)).toBeInTheDocument()
+    await screen.findByRole("button", { name: "Novo Apontamento" })
   })
 })

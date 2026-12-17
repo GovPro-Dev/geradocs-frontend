@@ -150,6 +150,38 @@ test("no assistente: cada documento escolhe arquivo ou elaboração, e os arquiv
   ).toBeVisible()
 })
 
+test("no assistente: o duplo clique em Incorporar Processo cria um processo só e sobe o arquivo uma vez", async ({
+  page,
+}) => {
+  // Auditoria do plano: o segundo clique chegava antes de o botão ficar desligado,
+  // e o servidor gravava dois processos com o mesmo número no órgão.
+  await noAssistente(page)
+  const ordem: string[] = []
+  await page.route(`${API}/procurement-processes**`, async (r) => {
+    if (r.request().method() === "POST") {
+      ordem.push("processo")
+      // A resposta demora, como na rede de verdade: o segundo clique chega com o primeiro em curso.
+      await new Promise((pronto) => setTimeout(pronto, 400))
+      await r.fulfill({ json: incorporado })
+      return
+    }
+    await r.fulfill({ json: { content: [incorporado], totalElements: 1, number: 0, totalPages: 1 } })
+  })
+  await page.route(`${API}/procurement-processes/*/documents/*/external-versions`, async (r) => {
+    ordem.push(new URL(r.request().url()).pathname.split("/").at(-2) ?? "")
+    await r.fulfill({ status: 201, json: revisaoApi("ETP", 1, true) })
+  })
+
+  await preencherAteOsDocumentosDeFora(page)
+  const etp = page.getByRole("region", { name: "Estudo Técnico Preliminar" })
+  await etp.locator('input[type="file"]').setInputFiles(PDF("ETP assinado.pdf"))
+  await page.getByRole("button", { name: "Incorporar Processo →" }).dblclick()
+
+  // Um documento só: a fila vem vazia.
+  await expect(page).toHaveURL(new RegExp(`/processos/conferir-divisao/?\\?id=${incorporado.id}&tipo=etp(&fila=)?$`))
+  expect(ordem).toEqual(["processo", "ETP"])
+})
+
 test("no assistente: um arquivo recusado não desfaz o processo, e a pessoa vai a ele", async ({ page }) => {
   await noAssistente(page)
   await page.route(`${API}/procurement-processes**`, (r) =>

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import AdminEntidades from "@/app/(app)/admin/entidades/page"
 import { sessaoAdmin } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 // O toast vive no provider do layout, fora destas telas: confere-se o que foi
@@ -290,6 +290,38 @@ describe("limite de usuários da entidade", () => {
 
     expect(screen.queryByLabelText(/Limite de usuários de Prefeitura/)).not.toBeInTheDocument()
     expect(screen.getByText("3 de 10")).toBeInTheDocument()
+  })
+
+  it("a entidade digitada volta aberta depois de atualizar; fechar pelo botão a tira da aba (decisão 150)", async () => {
+    comEntidades([])
+    renderizar(<AdminEntidades />)
+    await screen.findByText(/Nenhuma entidade cadastrada/)
+    await userEvent.click(screen.getByRole("button", { name: /Nova Entidade/ }))
+    await userEvent.type(screen.getByLabelText(/Nome da Entidade/), "Câmara Municipal")
+    await userEvent.click(screen.getByRole("button", { name: /Tipo da entidade/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Câmara" }))
+    cleanup()
+
+    renderizar(<AdminEntidades />)
+    await waitFor(() => expect(screen.getByLabelText(/Nome da Entidade/)).toHaveValue("Câmara Municipal"))
+    expect(screen.getByRole("button", { name: /Tipo da entidade/ })).toHaveTextContent("Câmara")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Nova Entidade/ }))
+    expect(screen.queryByLabelText(/Nome da Entidade/)).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:entidade-nova")).toBeNull()
+  })
+
+  it("o limite em edição volta aberto com o digitado; cancelar o tira da aba", async () => {
+    comEntidades()
+    renderizar(<AdminEntidades />)
+    await userEvent.click(await screen.findByRole("button", { name: /Alterar o limite de usuários de Prefeitura/ }))
+    await userEvent.keyboard("25")
+    cleanup()
+
+    renderizar(<AdminEntidades />)
+    await waitFor(() => expect(screen.getByLabelText(/Limite de usuários de Prefeitura/)).toHaveValue("25"))
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:limite-de-usuarios:${ENTIDADE.id}`)).toBeNull()
   })
 })
 

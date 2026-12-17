@@ -7,9 +7,16 @@ import { IconCheck, IconPencil, IconPlus, IconTrash, IconX } from "@/components/
 import { CampoDeUnidade } from "@/components/shared/campo-de-unidade"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useAtualizarItensDoDfd, useDfdsDoProcesso } from "@/lib/api/hooks"
 import type { DfdAnexado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
+import {
+  esquecerRascunho,
+  useAbrirComRascunho,
+  useAbrirOQueTemRascunho,
+  useRascunhoLocal,
+} from "@/lib/navegador/rascunho-local"
 
 /** Um item da demanda com o DFD a que ele pertence. */
 interface ItemVinculado {
@@ -18,6 +25,10 @@ interface ItemVinculado {
   /** Posição dentro do DFD — é o que identifica o item na hora de trocá-lo. */
   indice: number
 }
+
+/** Onde fica na aba o item digitado e não salvo (§150): o novo, por processo, ou o editado, pela posição no DFD. */
+const chaveDoItem = (processoId: string, alvo: ItemVinculado | null) =>
+  alvo ? `item:${alvo.dfd.id}:${alvo.indice}` : `item-novo:${processoId}`
 
 /**
  * Os itens da demanda, com o DFD de cada um.
@@ -44,12 +55,22 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
   const [editando, setEditando] = useState<ItemVinculado | null>(null)
   const [removendo, setRemovendo] = useState<string | null>(null)
 
+  const vinculados: ItemVinculado[] = (dfds.data ?? []).flatMap((dfd) =>
+    dfd.itens.map((item, indice) => ({ item, dfd, indice })),
+  )
+  // O item que estava sendo digitado volta aberto depois de atualizar (§150).
+  const abrirItem = (alvo: ItemVinculado | null) => {
+    setEditando(alvo)
+    setFormularioAberto(true)
+  }
+  useAbrirComRascunho(dfds.data && dfds.data.length > 0 ? chaveDoItem(processoId, null) : null, () =>
+    abrirItem(null),
+  )
+  useAbrirOQueTemRascunho(dfds.data ? vinculados : null, (alvo) => chaveDoItem(processoId, alvo), abrirItem)
+
   if (dfds.isPending || dfds.isError) return null
 
   const registrados = dfds.data
-  const vinculados: ItemVinculado[] = registrados.flatMap((dfd) =>
-    dfd.itens.map((item, indice) => ({ item, dfd, indice })),
-  )
 
   const aviso = (erro: unknown) =>
     showToast(erro instanceof Error ? erro.message : "Não foi possível salvar o item.")
@@ -62,6 +83,13 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
     itensDaOrigem: ItemDoDfd[],
     mensagem: string,
   ) => {
+    // O formulário fecha ao salvar; a cópia da aba só sai quando o servidor aceitar,
+    // e se ele recusar o item volta ao reabrir o formulário.
+    const chave = chaveDoItem(processoId, editando)
+    const pronto = () => {
+      esquecerRascunho(chave)
+      showToast(mensagem)
+    }
     trocarItens.mutate(
       { dfdId: destino.id, itens: itensDoDestino, dataPrevista: destino.dataPrevista },
       {
@@ -71,11 +99,11 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
             // gravação o item ficaria contado duas vezes na consolidação.
             trocarItens.mutate(
               { dfdId: origem.id, itens: itensDaOrigem, dataPrevista: origem.dataPrevista },
-              { onSuccess: () => showToast(mensagem), onError: aviso },
+              { onSuccess: pronto, onError: aviso },
             )
             return
           }
-          showToast(mensagem)
+          pronto()
         },
         onError: aviso,
       },
@@ -166,6 +194,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
           {formularioAberto && (
             <FormularioDoItem
               key={editando ? `${editando.dfd.id}-${editando.indice}` : "novo"}
+              chave={chaveDoItem(processoId, editando)}
               dfds={registrados}
               inicial={editando}
               salvando={trocarItens.isPending}
@@ -287,12 +316,14 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
 
 /** O item e o DFD a que ele pertence — os mesmos campos para incluir e editar. */
 function FormularioDoItem({
+  chave,
   dfds,
   inicial,
   salvando,
   onSalvar,
   onCancelar,
 }: {
+  chave: string
   dfds: DfdAnexado[]
   /** O item que está sendo editado; ausente inclui um novo. */
   inicial: ItemVinculado | null
@@ -308,6 +339,20 @@ function FormularioDoItem({
   // Com um DFD só não há escolha a fazer, e deixar o campo em branco seria
   // pedir à pessoa que confirmasse o óbvio.
   const [dfdId, setDfdId] = useState(inicial?.dfd.id ?? (dfds.length === 1 ? dfds[0]!.id : ""))
+  const [base] = useState(() => ({ descricao, unidade, quantidade, valorUnitario, codigoCatalogo, dfdId }))
+  const local = useRascunhoLocal(
+    chave,
+    { descricao, unidade, quantidade, valorUnitario, codigoCatalogo, dfdId },
+    base,
+    (valores) => {
+      setDescricao(valores.descricao)
+      setUnidade(valores.unidade)
+      setQuantidade(valores.quantidade)
+      setValorUnitario(valores.valorUnitario)
+      setCodigoCatalogo(valores.codigoCatalogo)
+      setDfdId(valores.dfdId)
+    },
+  )
 
   const destino = dfds.find((dfd) => dfd.id === dfdId) ?? null
   const impedimento =
@@ -325,6 +370,7 @@ function FormularioDoItem({
 
   return (
     <div className="mb-3 rounded-lg border border-royal bg-surface p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-2.5" />
       <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <FormField label="Descrição do item" required>
           <Input
@@ -407,7 +453,14 @@ function FormularioDoItem({
         >
           {salvando ? "Salvando..." : inicial ? "Salvar item" : "Adicionar item"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onCancelar}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            local.concluir()
+            onCancelar()
+          }}
+        >
           Cancelar
         </Button>
         <p

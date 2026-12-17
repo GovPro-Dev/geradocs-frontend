@@ -14,6 +14,7 @@ import {
   plural,
   type PropostaEmRevisao,
 } from "@/components/manifestacoes/propostas-da-ia"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useArquivoDaManifestacaoNaTela,
   useConfirmarLeituraDaImagem,
@@ -24,6 +25,7 @@ import {
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { juntarPaginas, problemaNaConfirmacaoDaImagem, problemaNoIntervaloDaImagem } from "@/lib/dominio"
 import { formatarBytes } from "@/lib/format"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
   DadosDaManifestacao,
   LeituraDaImagem,
@@ -85,6 +87,13 @@ export function LeituraDaImagemComIa({
   const [pedido, setPedido] = useState<Pedido>(SEM_INTERVALO)
   const [ciencia, setCiencia] = useState(false)
   const [leitura, setLeitura] = useState<{ dados: LeituraDaImagem; versao: number } | null>(null)
+  // A leitura paga não se perde ao atualizar a página: fica na aba até confirmar ou descartar (decisão 150).
+  useRascunhoLocal(
+    `leitura-imagem:${manifestacao.id}`,
+    { leitura },
+    { leitura: null as { dados: LeituraDaImagem; versao: number } | null },
+    (valores) => setLeitura(valores.leitura),
+  )
 
   const motivoDaIa =
     estadoDaIa === "verificando"
@@ -350,6 +359,22 @@ function TranscricaoDaImagem({
   const [propostas, setPropostas] = useState<PropostaEmRevisao[]>(() => leitura.propostas.map(emRevisao))
   const [registrarHomologacao, setRegistrarHomologacao] = useState(leitura.homologacao !== undefined)
   const [homologacao, setHomologacao] = useState<DadosDaManifestacao>(HOMOLOGACAO_EM_BRANCO)
+  const local = useRascunhoLocal(
+    `leitura-imagem:revisao:${manifestacaoId}`,
+    { paginas, propostas, registrarHomologacao, homologacao },
+    {
+      paginas: leitura.paginas,
+      propostas: leitura.propostas.map(emRevisao),
+      registrarHomologacao: leitura.homologacao !== undefined,
+      homologacao: HOMOLOGACAO_EM_BRANCO,
+    },
+    (valores) => {
+      setPaginas(valores.paginas)
+      setPropostas(valores.propostas)
+      setRegistrarHomologacao(valores.registrarHomologacao)
+      setHomologacao(valores.homologacao)
+    },
+  )
 
   // Cada trecho é conferido na transcrição como ela vai ficar gravada, com as correções do servidor.
   const transcricao = juntarPaginas(paginas)
@@ -393,6 +418,7 @@ function TranscricaoDaImagem({
               ].filter((parte): parte is string => parte !== null),
             ),
           )
+          local.concluir()
           onFechar()
         },
       },
@@ -403,6 +429,7 @@ function TranscricaoDaImagem({
       aria-label="Transcrição da IA"
       className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
     >
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div>
         <h3 className="m-0 font-display text-md font-bold text-text-1">Transcrição e Propostas da IA</h3>
         <p className="m-0 mt-0.5 text-sm text-text-3">
@@ -501,7 +528,15 @@ function TranscricaoDaImagem({
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={confirmar.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={confirmar.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Descartar
         </Button>
         <Button

@@ -4,7 +4,9 @@ import { useId, useState, type FormEvent, type ReactNode } from "react"
 
 import { Button, FormField, Input, ValidationMsg } from "@/components/ui"
 import { IconBuilding, IconUser } from "@/components/ui/icons"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { formatCPF } from "@/lib/auth/cpf"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { emEdicao, erroDoNome, errosDaFicha, type FichaEmEdicao } from "@/lib/secretarias/ficha"
 import type { Secretaria } from "@/lib/types"
 
@@ -46,13 +48,20 @@ function Grupo({ icone, titulo, dica, children }: { icone: ReactNode; titulo: st
  * @param secretaria a que está sendo editada; ausente, é um cadastro
  * @param outras     as demais secretarias do órgão, para apontar nome repetido
  */
+/** Onde fica na aba a secretaria digitada e não salva (§150): a nova, por órgão, ou a editada. */
+export const chaveDaSecretaria = (entidadeId: string, secretariaId?: string) =>
+  `secretaria:${entidadeId}:${secretariaId ?? "nova"}`
+
 export function FormularioDaSecretaria({
+  chave,
   secretaria,
   outras,
   pendente,
   onSalvar,
   onCancelar,
 }: {
+  /** Onde guardar o digitado na aba; ausente, não guarda. */
+  chave?: string
   secretaria?: Secretaria
   outras: Secretaria[]
   pendente: boolean
@@ -62,6 +71,16 @@ export function FormularioDaSecretaria({
   const [nome, setNome] = useState(secretaria?.nome ?? "")
   const [ficha, setFicha] = useState<FichaEmEdicao>(emEdicao(secretaria?.ficha ?? FICHA_EM_BRANCO))
   const [tentou, setTentou] = useState(false)
+  // O CPF do secretário não vai para a aba, como o das outras telas (§150).
+  const [base] = useState(() => ({ nome, ficha }))
+  const local = useRascunhoLocal(chave ?? null, { nome, ficha: { ...ficha, cpfNovo: "" } }, base, (valores) => {
+    setNome(valores.nome)
+    setFicha((atual) => ({ ...valores.ficha, cpfNovo: atual.cpfNovo }))
+  })
+  const cancelar = () => {
+    local.concluir()
+    onCancelar()
+  }
   const erroNome = erroDoNome(nome, outras)
   const erros = errosDaFicha(ficha)
   const alterar = (campo: keyof FichaEmEdicao, valor: string) => setFicha((f) => ({ ...f, [campo]: valor }))
@@ -80,7 +99,7 @@ export function FormularioDaSecretaria({
       onSubmit={salvar}
       onKeyDown={(e) => {
         // Esc desiste de onde estiver o foco, sem precisar caçar o botão.
-        if (e.key === "Escape" && !pendente) onCancelar()
+        if (e.key === "Escape" && !pendente) cancelar()
       }}
       aria-label={secretaria ? `Editar ${secretaria.nome}` : "Nova secretaria"}
       className="rounded-card border border-royal bg-surface p-5"
@@ -92,6 +111,7 @@ export function FormularioDaSecretaria({
       <p className="m-0 mt-1 mb-4 text-sm text-text-3">
         Só o nome é obrigatório. Os demais aparecem no DFD.
       </p>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-4" />
 
       <div className="mb-5">
         <FormField label="Nome da secretaria" required>
@@ -173,7 +193,7 @@ export function FormularioDaSecretaria({
       </div>
 
       <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4">
-        <Button variant="secondary" disabled={pendente} onClick={onCancelar}>
+        <Button variant="secondary" disabled={pendente} onClick={cancelar}>
           Cancelar
         </Button>
         <Button type="submit" disabled={pendente}>

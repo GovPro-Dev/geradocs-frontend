@@ -6,7 +6,7 @@ import { render } from "@testing-library/react"
 import { DadosDoOrgao } from "@/components/configuracoes/dados-do-orgao"
 import { Providers } from "@/components/shared/providers"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -75,6 +75,21 @@ describe("dados do órgão", () => {
     await userEvent.type(campoProcessos(), "0")
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
     await waitFor(() => expect(enviados[1]).toEqual({ staffCount: 1200, monthlyProcesses: 0, version: 0 }))
+    await waitFor(() => expect(window.sessionStorage.getItem("geradocs:rascunho:dimensionamento")).toBeNull())
+  })
+
+  it("os números digitados e não salvos voltam depois de atualizar (decisão 150)", async () => {
+    comDimensionamento({ staffCount: 10, monthlyProcesses: 2, processesOpenedThisMonth: 0, version: 4 })
+    renderizar(<DadosDoOrgao />)
+    await userEvent.type(await screen.findByRole("textbox", { name: "Número de servidores do órgão" }), "0")
+    cleanup()
+
+    renderizar(<DadosDoOrgao />)
+    await waitFor(() => expect(campoServidores()).toHaveValue("100"))
+    expect(campoProcessos()).toHaveValue("2")
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(campoServidores()).toHaveValue("10")
+    expect(window.sessionStorage.getItem("geradocs:rascunho:dimensionamento")).toBeNull()
   })
 
   it("fora das faixas, diz o que está errado e não envia", async () => {

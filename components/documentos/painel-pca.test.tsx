@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { PainelPca } from "@/components/documentos/painel-pca"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -199,6 +199,48 @@ describe("painel de previsão no PCA", () => {
         note: null,
       }),
     )
+  })
+
+  it("o item digitado volta com o formulário da demanda aberto; cancelar o tira da aba (decisão 150)", async () => {
+    responder(
+      verificacao({
+        plan: null,
+        foreseen: false,
+        citable: false,
+        citation: undefined,
+        findings: [
+          { demand: "Cimento CP-II 50 kg", foreseen: false },
+          { demand: "Areia média", foreseen: false },
+        ],
+      }),
+    )
+    renderizar(painel())
+    const informar = await screen.findAllByRole("button", { name: "Informar o item do PCA" })
+    await userEvent.click(informar[1]!)
+    await userEvent.type(screen.getByLabelText(/Item do PCA/), "2026-0731")
+    cleanup()
+
+    renderizar(painel())
+    await waitFor(() => expect(screen.getByLabelText(/Item do PCA/)).toHaveValue("2026-0731"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    // Voltou na demanda certa: a outra segue com o botão.
+    expect(screen.getAllByRole("button", { name: "Informar o item do PCA" })).toHaveLength(1)
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:pca:${PROCESSO}:Areia média`)).toBeNull()
+  })
+
+  it("o item já informado, aberto sem mudança, não vira rascunho", async () => {
+    responder(
+      verificacao({
+        findings: [
+          { demand: "Cimento CP-II 50 kg", foreseen: true, kind: "DECLARED", code: "2026-0731", declaredNote: "Portal." },
+        ],
+      }),
+    )
+    renderizar(painel())
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir o item informado" }))
+    expect(screen.getByLabelText(/Item do PCA/)).toHaveValue("2026-0731")
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:pca:${PROCESSO}:Cimento CP-II 50 kg`)).toBeNull()
   })
 
   it("citar preenche o rascunho da seção, e não grava por conta própria", async () => {
