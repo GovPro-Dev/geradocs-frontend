@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, quadroVazio, rota } from "./api"
 
 /**
  * As manifestações do processo (ADR-111 do back-end): o cartão no detalhe
@@ -222,6 +222,42 @@ test.describe("na página das manifestações", () => {
     await expect(page.getByRole("button", { name: "Reabrir" })).toBeVisible()
     expect(enviados.atendimento).toEqual({ form: "DOCUMENT_ATTACHMENT", note: null, attendedVersion: null, version: 0 })
     expect(chamouIa).toBe(false)
+  })
+})
+
+test.describe("o quadro do caminho", () => {
+  test("aparece sem manifestação, declara a publicação do edital e a desfaz", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [])
+    const enviados: unknown[] = []
+    let publicado: string | undefined
+    const quadro = () => ({
+      ...quadroVazio,
+      phase: { noticePublishedOn: publicado, signs: [], bidders: publicado !== undefined },
+    })
+    await page.route(`${API}/procurement-processes/*/path-board`, (r) => r.fulfill({ json: quadro() }))
+    await page.route(`${API}/procurement-processes/*/notice-publication`, async (r) => {
+      const corpo = r.request().postDataJSON() as { publishedOn: string | null }
+      enviados.push(corpo)
+      publicado = corpo.publishedOn ?? undefined
+      await r.fulfill({ json: quadro() })
+    })
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await expect(page.getByRole("heading", { name: "Quadro do Caminho" })).toBeVisible()
+    await expect(page.getByText("Edital não publicado.")).toBeVisible()
+    await expect(page.getByText("Nenhuma manifestação de terceiro.")).toBeVisible()
+    await expect(page.getByText("R$ 485.000,00")).toBeVisible()
+
+    await page.getByLabel("Edital Publicado em").fill("2026-08-25")
+    await page.getByRole("button", { name: "Salvar" }).click()
+    await expect(page.getByText("Edital publicado em 25/08/2026.")).toBeVisible()
+    await expect(page.getByText(/Há licitantes: desfazer o certame/)).toBeVisible()
+
+    await page.getByRole("button", { name: "Limpar" }).click()
+    await expect(page.getByText("Edital não publicado.")).toBeVisible()
+    expect(enviados).toEqual([{ publishedOn: "2026-08-25" }, { publishedOn: null }])
   })
 })
 

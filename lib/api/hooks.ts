@@ -138,6 +138,7 @@ import {
   transcreverManifestacao,
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
+import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import type {
@@ -198,6 +199,7 @@ export const chaves = {
     ["retificacoes-externas", processoId, tipo] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
   manifestacoes: (processoId: string) => ["manifestacoes", processoId] as const,
+  quadroDoCaminho: (processoId: string) => ["quadro-do-caminho", processoId] as const,
   manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
   textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
     ["texto-da-manifestacao", processoId, manifestacaoId] as const,
@@ -957,6 +959,7 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
@@ -1902,6 +1905,8 @@ export function useTextoDaManifestacao(processoId: string, manifestacaoId: strin
 function invalidarManifestacoes(queryClient: QueryClient, processoId: string, manifestacaoId?: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  // O quadro do caminho conta as rodadas e os itens abertos (ADR-121 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   // Os fatos dos autos olham os itens atendidos das outras manifestações do processo.
   void queryClient.invalidateQueries({ queryKey: chaves.conferencias(processoId) })
   // O editor mostra os apontamentos de cada documento (ADR-114).
@@ -2080,6 +2085,32 @@ export function useDespachos(processoId: string, manifestacaoId: string) {
     queryKey: chaves.despachos(processoId, manifestacaoId),
     queryFn: () => listarDespachos(processoId, manifestacaoId),
     enabled: processoId !== "" && manifestacaoId !== "",
+  })
+}
+
+/**
+ * O quadro do caminho (ADR-121 do back-end), relido a cada visita: o texto das
+ * seções muda o valor citado sem passar pelas manifestações.
+ */
+export function useQuadroDoCaminho(processoId: string) {
+  return useQuery({
+    queryKey: chaves.quadroDoCaminho(processoId),
+    queryFn: () => quadroDoCaminho(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** Declara, troca ou desfaz a publicação do edital. A declaração vai para a trilha do processo. */
+export function useDeclararPublicacaoDoEdital(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (publicadoEm: string | null) => declararPublicacaoDoEdital(processoId, publicadoEm),
+    onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

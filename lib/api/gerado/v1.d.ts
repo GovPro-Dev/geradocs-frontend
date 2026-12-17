@@ -1972,6 +1972,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/notice-publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["declareNoticePublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/path-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pathBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/pca": {
         parameters: {
             query?: never;
@@ -2426,7 +2458,7 @@ export interface components {
         };
         AuditEntryResponse: {
             /** @enum {string} */
-            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
             /** Format: uuid */
             actorId: string;
             actorName: string;
@@ -2547,6 +2579,13 @@ export interface components {
             expected?: string;
             matches: boolean;
             mismatch: boolean;
+        };
+        CitedValue: {
+            amount: number;
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel: string;
+            sectionTitle: string;
         };
         ClauseSuggestionView: {
             clauseId: string;
@@ -3540,6 +3579,13 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
         };
+        ModalityQuestion: {
+            findingId: string;
+            label: string;
+            /** @enum {string} */
+            status: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            summary: string;
+        };
         ModelDeviationView: {
             /** Format: int32 */
             clauses: number;
@@ -3559,6 +3605,10 @@ export interface components {
             publishedIn: string;
             title: string;
             version: string;
+        };
+        NoticePublicationRequest: {
+            /** Format: date */
+            publishedOn?: string;
         };
         OpeningView: {
             introduction?: string;
@@ -3690,6 +3740,13 @@ export interface components {
             password: string;
             token: string;
         };
+        PathBoardResponse: {
+            phase: components["schemas"]["Phase"];
+            reach: components["schemas"]["Reach"];
+            rounds: components["schemas"]["Rounds"];
+            timing: components["schemas"]["Timing"];
+            values: components["schemas"]["Values"];
+        };
         PcaPlanResponse: {
             fileStored: boolean;
             /** Format: date-time */
@@ -3709,6 +3766,12 @@ export interface components {
             findings: components["schemas"]["FindingResponse"][];
             foreseen: boolean;
             plan?: components["schemas"]["PcaPlanResponse"];
+        };
+        Phase: {
+            bidders: boolean;
+            /** Format: date */
+            noticePublishedOn?: string;
+            signs: string[];
         };
         PreparedByView: {
             cpf: string;
@@ -3902,6 +3965,14 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
+        };
+        Reach: {
+            /** Format: int32 */
+            conditioning: number;
+            economicTopics: string[];
+            /** Format: int32 */
+            open: number;
+            targets: components["schemas"]["Target"][];
         };
         ReadinessActRef: {
             citation: string;
@@ -4223,6 +4294,30 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Returned: {
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel: string;
+            earlierLabel: string;
+            findingId: string;
+            label: string;
+            sectionTitle: string;
+        };
+        Round: {
+            /** Format: date */
+            issuedOn?: string;
+            label: string;
+            manifestationId: string;
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            total: number;
+        };
+        Rounds: {
+            manifestations: components["schemas"]["Round"][];
+            modalityQuestioned: components["schemas"]["ModalityQuestion"][];
+            returned: components["schemas"]["Returned"][];
+        };
         SaveSectionRequest: {
             /** Format: uuid */
             aiProposalId?: string;
@@ -4409,6 +4504,18 @@ export interface components {
             title: string;
             version: string;
         };
+        Target: {
+            /** Format: int32 */
+            conditioning: number;
+            /** @enum {string} */
+            document?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel?: string;
+            /** Format: int32 */
+            open: number;
+            sectionCode?: string;
+            sectionTitle?: string;
+            topics: string[];
+        };
         TargetSection: {
             code: string;
             found: boolean;
@@ -4424,6 +4531,13 @@ export interface components {
             template: components["schemas"]["DocumentTemplate"];
             /** Format: int32 */
             version: number;
+        };
+        Timing: {
+            /** Format: int64 */
+            ageInDays: number;
+            crossedFiscalYear: boolean;
+            /** Format: date */
+            openedOn: string;
         };
         TopicView: {
             anchorSectionCode: string;
@@ -4553,6 +4667,11 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "PENDING_ACTIVATION";
         };
+        Values: {
+            cited: components["schemas"]["CitedValue"][];
+            diverge: boolean;
+            registered: number;
+        };
         VersionComparisonResponse: {
             errata: components["schemas"]["ErrataEntryView"][];
             /** Format: int32 */
@@ -4622,7 +4741,7 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
                 actorId?: string;
                 from?: string;
                 page?: number;
@@ -8485,6 +8604,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    declareNoticePublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticePublicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathBoardResponse"];
+                };
+            };
+        };
+    };
+    pathBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathBoardResponse"];
+                };
             };
         };
     };

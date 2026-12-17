@@ -371,7 +371,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           },
           "actorId" : {
@@ -717,6 +717,25 @@
           }
         },
         "required" : [ "cited", "matches", "mismatch" ],
+        "type" : "object"
+      },
+      "CitedValue" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "document" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "documentLabel" : {
+            "type" : "string"
+          },
+          "sectionTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "document", "documentLabel", "sectionTitle" ],
         "type" : "object"
       },
       "ClauseSuggestionView" : {
@@ -3640,6 +3659,25 @@
         "required" : [ "active", "id", "organizationId" ],
         "type" : "object"
       },
+      "ModalityQuestion" : {
+        "properties" : {
+          "findingId" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ATTENDED", "NOT_ACCEPTED", "OPEN" ],
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "findingId", "label", "status", "summary" ],
+        "type" : "object"
+      },
       "ModelDeviationView" : {
         "properties" : {
           "clauses" : {
@@ -3701,6 +3739,15 @@
           }
         },
         "required" : [ "code", "publishedIn", "title", "version" ],
+        "type" : "object"
+      },
+      "NoticePublicationRequest" : {
+        "properties" : {
+          "publishedOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "OpeningView" : {
@@ -4026,6 +4073,27 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "PathBoardResponse" : {
+        "properties" : {
+          "phase" : {
+            "$ref" : "#/components/schemas/Phase"
+          },
+          "reach" : {
+            "$ref" : "#/components/schemas/Reach"
+          },
+          "rounds" : {
+            "$ref" : "#/components/schemas/Rounds"
+          },
+          "timing" : {
+            "$ref" : "#/components/schemas/Timing"
+          },
+          "values" : {
+            "$ref" : "#/components/schemas/Values"
+          }
+        },
+        "required" : [ "phase", "reach", "rounds", "timing", "values" ],
+        "type" : "object"
+      },
       "PcaPlanResponse" : {
         "properties" : {
           "fileStored" : {
@@ -4079,6 +4147,25 @@
           }
         },
         "required" : [ "citable", "exerciseYear", "findings", "foreseen" ],
+        "type" : "object"
+      },
+      "Phase" : {
+        "properties" : {
+          "bidders" : {
+            "type" : "boolean"
+          },
+          "noticePublishedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "signs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "bidders", "signs" ],
         "type" : "object"
       },
       "PreparedByView" : {
@@ -4589,6 +4676,32 @@
           }
         },
         "required" : [ "bodySizePt", "font", "footerText", "headerText", "headingSizePt", "lineHeight", "marginBottomMm", "marginLeftMm", "marginRightMm", "marginTopMm" ],
+        "type" : "object"
+      },
+      "Reach" : {
+        "properties" : {
+          "conditioning" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "economicTopics" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "targets" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Target"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "conditioning", "economicTopics", "open", "targets" ],
         "type" : "object"
       },
       "ReadinessActRef" : {
@@ -5465,6 +5578,79 @@
         "required" : [ "board", "createdAt", "createdBy", "files", "findingsOpen", "findingsTotal", "id", "text", "version" ],
         "type" : "object"
       },
+      "Returned" : {
+        "properties" : {
+          "document" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "documentLabel" : {
+            "type" : "string"
+          },
+          "earlierLabel" : {
+            "type" : "string"
+          },
+          "findingId" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "sectionTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "document", "documentLabel", "earlierLabel", "findingId", "label", "sectionTitle" ],
+        "type" : "object"
+      },
+      "Round" : {
+        "properties" : {
+          "issuedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "manifestationId" : {
+            "type" : "string"
+          },
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "label", "manifestationId", "open", "total" ],
+        "type" : "object"
+      },
+      "Rounds" : {
+        "properties" : {
+          "manifestations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Round"
+            },
+            "type" : "array"
+          },
+          "modalityQuestioned" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ModalityQuestion"
+            },
+            "type" : "array"
+          },
+          "returned" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Returned"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "manifestations", "modalityQuestioned", "returned" ],
+        "type" : "object"
+      },
       "SaveSectionRequest" : {
         "properties" : {
           "aiProposalId" : {
@@ -6038,6 +6224,39 @@
         "required" : [ "code", "description", "documentType", "publishedIn", "sectionCount", "source", "title", "version" ],
         "type" : "object"
       },
+      "Target" : {
+        "properties" : {
+          "conditioning" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "document" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "documentLabel" : {
+            "type" : "string"
+          },
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "sectionTitle" : {
+            "type" : "string"
+          },
+          "topics" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "conditioning", "open", "topics" ],
+        "type" : "object"
+      },
       "TargetSection" : {
         "properties" : {
           "code" : {
@@ -6078,6 +6297,23 @@
           }
         },
         "required" : [ "documentType", "id", "publishedAt", "template", "version" ],
+        "type" : "object"
+      },
+      "Timing" : {
+        "properties" : {
+          "ageInDays" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "crossedFiscalYear" : {
+            "type" : "boolean"
+          },
+          "openedOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "ageInDays", "crossedFiscalYear", "openedOn" ],
         "type" : "object"
       },
       "TopicView" : {
@@ -6480,6 +6716,24 @@
         "required" : [ "email", "id", "memberships", "name", "profileAccess", "status" ],
         "type" : "object"
       },
+      "Values" : {
+        "properties" : {
+          "cited" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CitedValue"
+            },
+            "type" : "array"
+          },
+          "diverge" : {
+            "type" : "boolean"
+          },
+          "registered" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "cited", "diverge", "registered" ],
+        "type" : "object"
+      },
       "VersionComparisonResponse" : {
         "properties" : {
           "errata" : {
@@ -6620,7 +6874,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           }
         }, {
@@ -12532,6 +12786,70 @@
           }
         },
         "tags" : [ "market-alternative-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/notice-publication" : {
+      "put" : {
+        "operationId" : "declareNoticePublication",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NoticePublicationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PathBoardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "path-board-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/path-board" : {
+      "get" : {
+        "operationId" : "pathBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PathBoardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "path-board-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/pca" : {

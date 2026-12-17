@@ -11,6 +11,7 @@ import { AnexarManifestacao } from "@/components/manifestacoes/anexar-manifestac
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { DespachoDeResposta } from "@/components/manifestacoes/despacho-de-resposta"
 import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manifestacao"
+import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
 import { apontamentosAbertosPorExtenso } from "@/lib/dominio"
 import { rotaDasManifestacoes, rotaDoProcesso } from "@/lib/documentos/rotas"
@@ -92,6 +93,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
           O processo está encerrado. Reabra-o para mudar as manifestações e os apontamentos.
         </InfoBanner>
       )}
+
+      {/* Sempre visível, com ou sem manifestação (ADR-121 do back-end). */}
+      <div className="mb-5">
+        <QuadroDoCaminho processoId={processoId} somenteLeitura={encerrado} />
+      </div>
 
       {anexando && (
         <div className="mb-5">
