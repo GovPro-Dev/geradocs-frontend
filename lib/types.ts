@@ -1094,6 +1094,24 @@ export interface PropostaDaSugestaoDeArquivamento {
   versao: number
 }
 
+/** Como ficou o item 3 ou o item 6 na redação pela IA (ADR-124 do back-end). */
+export interface ItemDaSugestaoRedigido {
+  item: 3 | 6
+  /** Se o texto da IA entrou no item; senão ficou o texto proposto. */
+  redigido: boolean
+  /** Por que ficou o texto proposto; nulo quando a IA redigiu. */
+  motivo: string | null
+  citacoes: CitacaoConferida[]
+}
+
+/** O despacho de sugestão com os itens 3 e 6 da IA quando ela os redigiu; nada gravado, como a proposta. */
+export interface SugestaoRedigidaPelaIa extends PropostaDaSugestaoDeArquivamento {
+  itens: ItemDaSugestaoRedigido[]
+  /** Os vícios que foram à IA; os de fora passaram do limite de uma chamada. */
+  enviados: number
+  chamadas: number
+}
+
 /** Uma versão confirmada do despacho de sugestão de arquivamento, com os arquivos impressos na confirmação. */
 export interface SugestaoDeArquivamento {
   id: string

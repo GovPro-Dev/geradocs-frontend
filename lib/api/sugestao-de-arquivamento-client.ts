@@ -1,7 +1,12 @@
 import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
-import type { ArquivoDoDespacho, PropostaDaSugestaoDeArquivamento, SugestaoDeArquivamento } from "@/lib/types";
+import type {
+  ArquivoDoDespacho,
+  PropostaDaSugestaoDeArquivamento,
+  SugestaoDeArquivamento,
+  SugestaoRedigidaPelaIa,
+} from "@/lib/types";
 
 /**
  * O despacho de sugestão de arquivamento (ADR-123 do back-end): com o caminho
@@ -12,6 +17,7 @@ import type { ArquivoDoDespacho, PropostaDaSugestaoDeArquivamento, SugestaoDeArq
 
 type PropostaApi = components["schemas"]["ArchiveSuggestionProposalResponse"];
 type SugestaoApi = components["schemas"]["ArchiveSuggestionResponse"];
+type RedacaoApi = components["schemas"]["ArchiveSuggestionDraftResponse"];
 
 function doProcesso(processoId: string, final: string): string {
   return `/procurement-processes/${encodeURIComponent(processoId)}/${final}`;
@@ -46,6 +52,32 @@ export function paraSugestao(item: SugestaoApi): SugestaoDeArquivamento {
 export async function propostaDaSugestaoDeArquivamento(processoId: string): Promise<PropostaDaSugestaoDeArquivamento> {
   const proposta = await requisicaoProtegida<PropostaApi>(doProcesso(processoId, "archive-suggestion/proposal"));
   return { texto: proposta.text, vicios: proposta.openFindings, versao: proposta.version };
+}
+
+/**
+ * A IA redige os itens 3 e 6 (ADR-124 do back-end). Só com a ciência: os
+ * vícios, o quadro e a nota vão, mascarados, à IA de um terceiro. Toda citação
+ * vem com a origem conferida; o item em que a IA errou fica com o texto
+ * proposto, e o motivo vem junto. Nada é gravado.
+ */
+export async function redigirSugestaoDeArquivamentoComIa(processoId: string): Promise<SugestaoRedigidaPelaIa> {
+  const redacao = await requisicaoProtegida<RedacaoApi>(doProcesso(processoId, "archive-suggestion/draft"), {
+    method: "POST",
+    body: JSON.stringify({ acknowledged: true }),
+  });
+  return {
+    texto: redacao.text,
+    vicios: redacao.openFindings,
+    versao: redacao.version,
+    itens: redacao.sections.map((secao) => ({
+      item: secao.item === 6 ? 6 : 3,
+      redigido: secao.drafted,
+      motivo: secao.reason ?? null,
+      citacoes: secao.citations.map((citacao) => ({ texto: citacao.text, origem: citacao.origin })),
+    })),
+    enviados: redacao.sentFindings,
+    chamadas: redacao.calls,
+  };
 }
 
 /** As versões confirmadas, da mais nova para a mais antiga. */
