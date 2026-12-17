@@ -7,6 +7,7 @@ import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
 import { chaveDoArquivo, RecorteDoPdf } from "@/components/manifestacoes/recorte-do-pdf"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { baixarArquivoDaManifestacao } from "@/lib/api/manifestacoes-client"
 import {
   useCorrigirManifestacao,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/dominio"
 import { formatarBytes, formatData, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { ArquivoDaManifestacao, DadosDaManifestacao, Manifestacao } from "@/lib/types"
 
 type Edicao = "nenhuma" | "dados" | "arquivo" | "transcricao" | "exclusao"
@@ -73,6 +75,12 @@ export function PainelDaManifestacao({
   // A ligada usa o arquivo da de origem: trocar ou transcrever se faz lá.
   const podeMudarOArquivo = podeMudar && manifestacao.origem === undefined
   const fechar = () => setEdicao("nenhuma")
+  // O que foi digitado e não salvo volta aberto depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(podeMudar ? `manifestacao:dados:${manifestacao.id}` : null, () => setEdicao("dados"))
+  useAbrirComRascunho(podeMudar ? `manifestacao:exclusao:${manifestacao.id}` : null, () => setEdicao("exclusao"))
+  useAbrirComRascunho(podeMudarOArquivo ? `manifestacao:transcricao:${manifestacao.id}` : null, () =>
+    setEdicao("transcricao"),
+  )
   const detalhes = [
     manifestacao.protocolo ? `Protocolo ${manifestacao.protocolo}` : null,
     manifestacao.emitidaEm ? `de ${formatData(manifestacao.emitidaEm)}` : null,
@@ -307,21 +315,27 @@ function CorrigirDados({
   const showToast = useToast()
   const corrigir = useCorrigirManifestacao(processoId, manifestacao.id)
   const [dados, setDados] = useState(() => dadosDe(manifestacao))
+  const local = useRascunhoLocal(`manifestacao:dados:${manifestacao.id}`, dados, dadosDe(manifestacao), setDados)
   const problema = problemaNosDadosDaManifestacao(dados)
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <CamposDaManifestacao valor={dados} onChange={setDados} />
       <Rodape
         problema={problema}
         pendente={corrigir.isPending}
         rotulo="Salvar Dados"
         rotuloPendente="Salvando..."
-        onFechar={onFechar}
+        onFechar={() => {
+          local.concluir()
+          onFechar()
+        }}
         onConfirmar={() =>
           corrigir.mutate(
             { dados, versao: manifestacao.versao },
             {
               onSuccess: () => {
+                local.concluir()
                 showToast("Dados da manifestação corrigidos.")
                 onFechar()
               },
@@ -411,8 +425,16 @@ function Transcrever({
   const [digitado, setDigitado] = useState<string | null>(null)
   const atual = texto.data?.fonte === "transcricao" ? texto.data.texto : ""
   const valor = digitado ?? atual
+  // A caixa aparece antes de o texto chegar: o digitado é guardado desde a primeira letra.
+  const local = useRascunhoLocal(
+    `manifestacao:transcricao:${manifestacao.id}`,
+    { digitado },
+    { digitado: null as string | null },
+    (valores) => setDigitado(valores.digitado),
+  )
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <label htmlFor={id} className="text-sm font-semibold text-text-2">
         Transcrição da manifestação
       </label>
@@ -425,12 +447,16 @@ function Transcrever({
         pendente={transcrever.isPending}
         rotulo="Salvar Transcrição"
         rotuloPendente="Salvando..."
-        onFechar={onFechar}
+        onFechar={() => {
+          local.concluir()
+          onFechar()
+        }}
         onConfirmar={() =>
           transcrever.mutate(
             { transcricao: valor, versao: manifestacao.versao },
             {
               onSuccess: () => {
+                local.concluir()
                 showToast("Transcrição salva.")
                 onFechar()
               },
@@ -456,8 +482,12 @@ function Excluir({
   const id = useId()
   const excluir = useExcluirManifestacao(processoId, manifestacao.id)
   const [motivo, setMotivo] = useState("")
+  const local = useRascunhoLocal(`manifestacao:exclusao:${manifestacao.id}`, { motivo }, { motivo: "" }, (valores) =>
+    setMotivo(valores.motivo),
+  )
   return (
     <div className="flex flex-col gap-3 rounded-md border border-tint-danger-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <label htmlFor={id} className="text-sm font-semibold text-text-2">
         Por que a manifestação sai do processo?
       </label>
@@ -471,12 +501,16 @@ function Excluir({
         pendente={excluir.isPending}
         rotulo="Excluir Manifestação"
         rotuloPendente="Excluindo..."
-        onFechar={onFechar}
+        onFechar={() => {
+          local.concluir()
+          onFechar()
+        }}
         onConfirmar={() =>
           excluir.mutate(
             { motivo, versao: manifestacao.versao },
             {
               onSuccess: () => {
+                local.concluir()
                 showToast("Manifestação excluída.")
                 onFechar()
               },

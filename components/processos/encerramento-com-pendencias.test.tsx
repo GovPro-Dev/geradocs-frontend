@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
-import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 
 /**
  * Encerrar com documento por gerar: orienta e deixa seguir, mas só com
@@ -66,6 +66,28 @@ describe("encerramento com pendências", () => {
 
     expect(cancelar).toHaveBeenCalledTimes(2)
     expect(confirmar).not.toHaveBeenCalled()
+  })
+
+  it("a justificativa digitada volta depois de atualizar; cancelar a tira da aba (decisão 150)", async () => {
+    const montar = () =>
+      renderizar(
+        <EncerramentoComPendencias
+          chave="encerramento:p-1"
+          pendentes={PENDENTES}
+          pendente={false}
+          onConfirmar={vi.fn()}
+          onCancelar={vi.fn()}
+        />,
+      )
+    montar()
+    await userEvent.type(screen.getByRole("textbox"), "O objeto foi suprido por ata.")
+    cleanup()
+
+    montar()
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("O objeto foi suprido por ata."))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem("geradocs:rascunho:encerramento:p-1")).toBeNull()
   })
 
   it("o Tab não sai da janela", async () => {

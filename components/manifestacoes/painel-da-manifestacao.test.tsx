@@ -744,3 +744,42 @@ describe("o cartão do processo", () => {
     expect(await screen.findByText("Não foi possível carregar as manifestações.")).toBeInTheDocument()
   })
 })
+
+describe("o digitado e não salvo sobrevive à atualização da página (decisão 150)", () => {
+  it("a correção dos dados volta aberta, com o que foi digitado", async () => {
+    const antes = renderizarPainel()
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir Dados" }))
+    await userEvent.clear(screen.getByLabelText(/Órgão ou Unidade Emissora/))
+    await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Controladoria")
+    antes.unmount()
+
+    renderizarPainel()
+    await waitFor(() => expect(screen.getByLabelText(/Órgão ou Unidade Emissora/)).toHaveValue("Controladoria"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:manifestacao:dados:${MANIFESTACAO}`)).toBeNull()
+  })
+
+  it("a transcrição e o motivo da exclusão voltam abertos", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations/${MANIFESTACAO}/text`, () =>
+        HttpResponse.json({ revision: 2, source: "NONE", text: "", needsTranscription: true }),
+      ),
+    )
+    const semTexto = { ...manifestacao, arquivoVigente: { ...revisao2, temTexto: false } }
+    const antes = renderizarPainel(semTexto)
+    await userEvent.click(screen.getByRole("button", { name: "Colar Transcrição" }))
+    await userEvent.type(await screen.findByLabelText("Transcrição da manifestação"), "Recomenda-se a inclusão.")
+    antes.unmount()
+
+    const depois = renderizarPainel(semTexto)
+    await waitFor(() => expect(screen.getByLabelText("Transcrição da manifestação")).toHaveValue("Recomenda-se a inclusão."))
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await userEvent.type(screen.getByLabelText(/Por que a manifestação sai do processo/), "Em duplicidade.")
+    depois.unmount()
+
+    renderizarPainel(semTexto)
+    await waitFor(() => expect(screen.getByLabelText(/Por que a manifestação sai do processo/)).toHaveValue("Em duplicidade."))
+  })
+})

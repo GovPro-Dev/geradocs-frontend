@@ -3,16 +3,21 @@
 import { useState } from "react"
 
 import { Button, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useToast } from "@/components/shared/providers"
 import { useNormas, useVersoesDaNorma } from "@/lib/api/hooks"
 import type { DadosDaNorma, Norma } from "@/lib/api/regulation-client"
 import { formatData, formatDataHora, formatarBytes } from "@/lib/format"
+import { esquecerRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { FORMATOS_DA_NORMA, citacaoDaNorma, dadosDe } from "@/lib/normas/norma"
 
 import { BaixarNorma } from "./baixar-norma"
 import { FormularioDeNorma } from "./formulario-de-norma"
 
 type Painel = "nenhum" | "corrigir" | "arquivo" | "revogar" | "excluir"
+
+/** Os painéis com texto digitado, que voltam abertos depois de atualizar (§150). */
+const PAINEIS_COM_TEXTO = ["corrigir", "revogar", "excluir"] as const
 
 const mensagem = (erro: unknown, padrao: string) => (erro instanceof Error ? erro.message : padrao)
 
@@ -33,8 +38,17 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
   const [nomeDoArquivo, setNomeDoArquivo] = useState<string | null>(null)
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [tentou, setTentou] = useState(false)
+  const chaveDo = (qual: Painel) => `norma:${norma.id}:${qual}`
+  const local = useRascunhoLocal(
+    painel === "revogar" || painel === "excluir" ? chaveDo(painel) : null,
+    { texto },
+    { texto: "" },
+    (valores) => setTexto(valores.texto),
+  )
+  useAbrirOQueTemRascunho(coordenador ? PAINEIS_COM_TEXTO : null, chaveDo, setPainel)
 
   const abrir = (qual: Painel) => {
+    esquecerRascunho(chaveDo(painel))
     setPainel(qual)
     setTexto("")
     setNomeDoArquivo(null)
@@ -193,6 +207,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
       {painel === "corrigir" && (
         <div className="mt-4 border-t border-border pt-4">
           <FormularioDeNorma
+            chave={chaveDo("corrigir")}
             modo="correcao"
             inicial={dadosDe(norma)}
             pendente={corrigir.isPending}
@@ -231,6 +246,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
           <p className="m-0 text-sm text-text-3">
             A norma continua no acervo, marcada como revogada.
           </p>
+          <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
           <Textarea
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -253,6 +269,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
           <p className="m-0 text-sm text-text-3">
             Só para cadastro feito por engano. Se deixou de valer, <strong>revogue</strong>.
           </p>
+          <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
           <Textarea
             value={texto}
             onChange={(e) => setTexto(e.target.value)}

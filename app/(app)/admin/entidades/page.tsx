@@ -10,6 +10,7 @@ import { AproveitamentoDaIa } from "@/components/admin/aproveitamento-da-ia";
 import { EspacoDeFora } from "@/components/admin/espaco-de-fora";
 import { TetoDeIa } from "@/components/admin/teto-de-ia";
 import { useToast } from "@/components/shared/providers";
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
 import {
   useAtualizarLimiteDeUsuarios,
   useCriarEntidade,
@@ -18,11 +19,22 @@ import {
   useUsuarios,
 } from "@/lib/api/hooks";
 import { erroLimiteDeUsuarios, limiteDeUsuariosAtingido } from "@/lib/dominio/entidade";
+import {
+  esquecerRascunho,
+  useAbrirComRascunho,
+  useAbrirOQueTemRascunho,
+  useRascunhoLocal,
+} from "@/lib/navegador/rascunho-local";
 import { TIPO_ENTIDADE_LABEL, type Tenant, type TipoEntidade } from "@/lib/types";
 import { erroNomeInstitucional } from "@/lib/validacao/campos";
 import { SEM_VALOR } from "@/lib/format";
 
 const TIPOS = Object.entries(TIPO_ENTIDADE_LABEL).map(([value, label]) => ({ value, label }));
+
+/** Onde ficam na aba a entidade digitada e não cadastrada e o limite em edição (§150). */
+const ENTIDADE_NOVA = "entidade-nova";
+const chaveDoLimite = (entidadeId: string) => `limite-de-usuarios:${entidadeId}`;
+const SEM_ENTIDADE_DIGITADA = { nome: "", limite: "", tipo: "prefeitura" as TipoEntidade, agenciaExecutiva: false };
 
 /**
  * Entidades clientes da plataforma.
@@ -66,6 +78,41 @@ export default function AdminEntidades() {
   const [agenciaExecutiva, setAgenciaExecutiva] = useState(false);
   const qualificavel = tipo === "autarquia" || tipo === "fundacao";
 
+  // O cadastro e o limite digitados e não salvos voltam abertos depois de atualizar (§150).
+  const localDaEntidade = useRascunhoLocal(
+    novo ? ENTIDADE_NOVA : null,
+    { nome, limite, tipo, agenciaExecutiva },
+    SEM_ENTIDADE_DIGITADA,
+    (valores) => {
+      setNome(valores.nome);
+      setLimite(valores.limite);
+      setTipo(valores.tipo);
+      setAgenciaExecutiva(valores.agenciaExecutiva);
+    },
+  );
+  useAbrirComRascunho(ENTIDADE_NOVA, () => setNovo(true));
+  const limiteSalvo = (entidadeId: string) =>
+    String(entidades.data?.find((entidade) => entidade.id === entidadeId)?.limiteUsuarios ?? "");
+  const localDoLimite = useRascunhoLocal(
+    editandoLimite ? chaveDoLimite(editandoLimite.id) : null,
+    { valor: editandoLimite?.valor ?? "" },
+    { valor: editandoLimite ? limiteSalvo(editandoLimite.id) : "" },
+    (valores) => setEditandoLimite((atual) => (atual ? { ...atual, valor: valores.valor } : atual)),
+  );
+  useAbrirOQueTemRascunho(
+    entidades.data,
+    (entidade) => chaveDoLimite(entidade.id),
+    (entidade) => setEditandoLimite({ id: entidade.id, valor: String(entidade.limiteUsuarios ?? "") }),
+  );
+  const fecharLimite = () => {
+    localDoLimite.concluir();
+    setEditandoLimite(null);
+  };
+  const fecharCadastro = () => {
+    esquecerRascunho(ENTIDADE_NOVA);
+    setNovo(false);
+  };
+
   const ordenadas = [...(entidades.data ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const erroDoNome = erroNomeInstitucional(nome, "O nome da entidade");
@@ -81,7 +128,7 @@ export default function AdminEntidades() {
       {
         onSuccess: () => {
           showToast("Entidade cadastrada.");
-          setNovo(false);
+          fecharCadastro();
           setNome("");
           setLimite("");
           setTipo("prefeitura");
@@ -110,7 +157,7 @@ export default function AdminEntidades() {
       {
         onSuccess: (entidade) => {
           showToast(`Limite de ${entidade.nome} atualizado.`);
-          setEditandoLimite(null);
+          fecharLimite();
         },
         // O servidor recusa limite abaixo dos usuários ativos, e diz quantos são.
         onError: (e) => showToast(e instanceof Error ? e.message : "Não foi possível alterar o limite."),
@@ -132,7 +179,11 @@ export default function AdminEntidades() {
             Prefeituras, câmaras, autarquias e consórcios clientes.
           </p>
         </div>
-        <Button icon={<IconPlus size={14} strokeWidth={2.5} />} onClick={() => setNovo((v) => !v)}>
+        <Button
+          icon={<IconPlus size={14} strokeWidth={2.5} />}
+          // Fechar pelo mesmo botão é desistir, como o Cancelar.
+          onClick={() => (novo ? fecharCadastro() : setNovo(true))}
+        >
           Nova Entidade
         </Button>
       </div>
@@ -140,6 +191,11 @@ export default function AdminEntidades() {
       {novo && (
         <div className="mb-5 rounded-card border border-border bg-surface p-5">
           <h2 className="m-0 mb-4 font-display text-md font-bold text-text-1">Cadastrar Entidade</h2>
+          <RascunhoRecuperado
+            recuperado={localDaEntidade.recuperado}
+            onDescartar={localDaEntidade.descartar}
+            className="mb-4"
+          />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_220px_180px]">
             <FormField
               label="Nome da Entidade"
@@ -201,7 +257,7 @@ export default function AdminEntidades() {
             </div>
           )}
           <div className="mt-4 flex gap-2.5">
-            <Button variant="secondary" onClick={() => setNovo(false)}>
+            <Button variant="secondary" onClick={fecharCadastro}>
               Cancelar
             </Button>
             <p id="motivo-criar-entidade" className="sr-only">
@@ -289,7 +345,7 @@ export default function AdminEntidades() {
                                 autoFocus
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") salvarLimite();
-                                  if (e.key === "Escape") setEditandoLimite(null);
+                                  if (e.key === "Escape") fecharLimite();
                                 }}
                               />
                               <p id={`motivo-limite-${entidade.id}`} className={erroDoLimiteEditado ? "m-0 mt-1 text-xs text-danger" : "sr-only"}>
@@ -304,7 +360,7 @@ export default function AdminEntidades() {
                             >
                               {atualizarLimite.isPending ? "Salvando..." : "Salvar"}
                             </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setEditandoLimite(null)}>
+                            <Button size="sm" variant="secondary" onClick={fecharLimite}>
                               Cancelar
                             </Button>
                           </div>

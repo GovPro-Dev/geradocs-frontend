@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -85,6 +85,44 @@ describe("justificativa da minuta", () => {
     expect(screen.getByRole("textbox", { name: "Justificativa da Alteração" })).toHaveValue("Lei municipal.")
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(screen.getByRole("button", { name: "Editar Justificativa" })).toBeInTheDocument()
+  })
+
+  it("o digitado volta com a linha aberta depois de atualizar; salvar o tira da aba (decisão 150)", async () => {
+    const pedidos = comJustificativas()
+    renderizar(<JustificativaDoDesvio processoId={PROCESSO} tipo="Edital" secao={secao()} />)
+    await userEvent.click(screen.getByRole("button", { name: "Justificar" }))
+    await userEvent.type(screen.getByRole("textbox", { name: "Justificativa da Alteração" }), "Lei municipal.")
+    cleanup()
+
+    renderizar(<JustificativaDoDesvio processoId={PROCESSO} tipo="Edital" secao={secao()} />)
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Justificativa da Alteração" })).toHaveValue("Lei municipal."),
+    )
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Justificativa" }))
+    await waitFor(() => expect(pedidos).toHaveLength(1))
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(`geradocs:rascunho:desvio:${PROCESSO}:Edital:PC01`)).toBeNull(),
+    )
+  })
+
+  it("a justificativa já salva em edição volta em edição; cancelar a tira da aba", async () => {
+    const salva = secao({ justificativaDoDesvio: "Lei municipal." })
+    renderizar(<JustificativaDoDesvio processoId={PROCESSO} tipo="Edital" secao={salva} />)
+    await userEvent.click(screen.getByRole("button", { name: "Ver" }))
+    await userEvent.click(screen.getByRole("button", { name: "Editar Justificativa" }))
+    await userEvent.type(screen.getByRole("textbox", { name: "Justificativa da Alteração" }), " Revisada.")
+    cleanup()
+
+    renderizar(<JustificativaDoDesvio processoId={PROCESSO} tipo="Edital" secao={salva} />)
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Justificativa da Alteração" })).toHaveValue(
+        "Lei municipal. Revisada.",
+      ),
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.getByText("Lei municipal.")).toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:desvio:${PROCESSO}:Edital:PC01`)).toBeNull()
   })
 
   it("sem afastamento, nada aparece", () => {

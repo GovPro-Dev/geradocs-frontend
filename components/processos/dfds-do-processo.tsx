@@ -18,6 +18,7 @@ import { BaixarDfd } from "@/components/processos/baixar-dfd";
 import { MelhorarRedacao } from "@/components/processos/melhorar-redacao";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
 import {
   useAnexarArquivoAoDfd,
   useAtualizarItensDoDfd,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/api/hooks";
 import type { DfdAnexado, VersaoDoArquivoDfd } from "@/lib/api/procurement-client";
 import { dataBrasiliaISO, formatData, formatarBytes } from "@/lib/format";
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
 import {
   ATALHOS_DE_PRAZO,
   erroDaDataPrevista,
@@ -53,6 +55,8 @@ import { pendenciasDaFicha } from "@/lib/secretarias/ficha";
 export function DfdsDoProcesso({ processoId }: { processoId: string }) {
   const dfds = useDfdsDoProcesso(processoId);
   const [registrando, setRegistrando] = useState(false);
+  // O DFD digitado e não registrado volta com o formulário aberto (§150).
+  useAbrirComRascunho(chaveDoDfdNovo(processoId), () => setRegistrando(true));
 
   if (dfds.isPending) {
     return <LoadingState label="Carregando os DFDs do processo..." />;
@@ -110,6 +114,9 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
   );
 }
 
+/** Onde o DFD por registrar fica na aba (§150); o arquivo não é guardado. */
+const chaveDoDfdNovo = (processoId: string) => `dfd-novo:${processoId}`;
+
 /** Registrar um DFD: quem formalizou, como o processo se refere a ele, e o arquivo. */
 function RegistrarDfd({
   processoId,
@@ -130,6 +137,17 @@ function RegistrarDfd({
   const [dataPrevista, setDataPrevista] = useState("");
   const [problema, setProblema] = useState("");
   const campoDeArquivo = useRef<HTMLInputElement>(null);
+  const local = useRascunhoLocal(
+    chaveDoDfdNovo(processoId),
+    { secretaria, identificacao, dataPrevista, problema },
+    { secretaria: "", identificacao: "", dataPrevista: "", problema: "" },
+    (valores) => {
+      setSecretaria(valores.secretaria);
+      setIdentificacao(valores.identificacao);
+      setDataPrevista(valores.dataPrevista);
+      setProblema(valores.problema);
+    },
+  );
 
   const secretarias = tenant.data?.secretarias ?? [];
   const impedimento =
@@ -141,6 +159,9 @@ function RegistrarDfd({
 
   return (
     <div className="mb-3 rounded-lg border border-royal bg-surface p-4">
+      {local.recuperado && (
+        <RascunhoRecuperado className="mb-3.5" recuperado={local.recuperado} onDescartar={local.descartar} />
+      )}
       {/*
         Grade de quatro colunas, e não flex com `basis`: as colunas têm largura
         fixa e o topo alinhado, então a dica de um campo não empurra os outros
@@ -239,6 +260,7 @@ function RegistrarDfd({
               { secretariaId: secretaria, identificacao: identificacao.trim(), arquivo, dataPrevista, problema },
               {
                 onSuccess: () => {
+                  local.concluir();
                   showToast(`${identificacao.trim()} registrado no processo.`);
                   onPronto();
                 },
@@ -250,7 +272,14 @@ function RegistrarDfd({
         >
           {registrar.isPending ? "Registrando..." : "Registrar DFD"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onCancelar}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            local.concluir();
+            onCancelar();
+          }}
+        >
           Cancelar
         </Button>
         <p id={`motivo-dfd-${processoId}`} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>
@@ -381,6 +410,16 @@ function ProblemaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexad
   const [texto, setTexto] = useState(dfd.problema ?? "");
   const atualizar = useAtualizarItensDoDfd(processoId);
   const showToast = useToast();
+  // A situação-problema digitada e não salva volta em edição (§150).
+  const chave = `dfd:${dfd.id}:problema`;
+  const local = useRascunhoLocal(editando ? chave : null, { texto }, { texto: dfd.problema ?? "" }, (valores) =>
+    setTexto(valores.texto),
+  );
+  useAbrirComRascunho(chave, () => setEditando(true));
+  const fechar = () => {
+    local.concluir();
+    setEditando(false);
+  };
 
   if (!editando) {
     return (
@@ -395,6 +434,7 @@ function ProblemaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexad
   }
   return (
     <div className="flex flex-col gap-2">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label={`Situação-Problema de ${dfd.nomeDoArquivo}`} hint="Registre apenas fatos constatados pela unidade demandante.">
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} />
       </FormField>
@@ -403,12 +443,12 @@ function ProblemaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexad
         <Button size="sm" disabled={atualizar.isPending || texto.length > 2000} onClick={() =>
           atualizar.mutate(
             { dfdId: dfd.id, itens: dfd.itens, dataPrevista: dfd.dataPrevista, problema: texto },
-            { onSuccess: () => { setEditando(false); showToast("Situação-problema atualizada."); },
+            { onSuccess: () => { fechar(); showToast("Situação-problema atualizada."); },
               onError: (erro) => showToast(erro instanceof Error ? erro.message : "Não foi possível atualizar o DFD.") },
           )}>
           {atualizar.isPending ? "Salvando..." : "Salvar"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setEditando(false)}>Cancelar</Button>
+        <Button size="sm" variant="secondary" onClick={fechar}>Cancelar</Button>
       </div>
       {texto.length > 2000 && <ValidationMsg type="error" msg="Use até 2.000 caracteres." />}
     </div>
@@ -459,13 +499,23 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
   const gravar = useAtualizarItensDoDfd(processoId);
   const showToast = useToast();
   const erro = erroDaDataPrevista(data);
+  // A data escolhida e não salva volta em edição (§150).
+  const chave = `dfd:${dfd.id}:data`;
+  const local = useRascunhoLocal(editando ? chave : null, { data }, { data: dfd.dataPrevista ?? "" }, (valores) =>
+    setData(valores.data),
+  );
+  useAbrirComRascunho(chave, () => setEditando(true));
+  const fechar = () => {
+    local.concluir();
+    setEditando(false);
+  };
 
   const salvar = (nova: string | null) =>
     gravar.mutate(
       { dfdId: dfd.id, itens: dfd.itens, dataPrevista: nova },
       {
         onSuccess: () => {
-          setEditando(false);
+          fechar();
           showToast(nova ? "Data prevista atualizada." : "Data prevista removida.");
         },
         onError: (falha) => showToast(falha instanceof Error ? falha.message : "Não foi possível salvar a data."),
@@ -515,7 +565,7 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
             ariaLabel={`Nova data prevista de ${dfd.nomeDoArquivo}`}
             autoFocus
             onKeyDown={(e) => {
-              if (e.key === "Escape") setEditando(false);
+              if (e.key === "Escape") fechar();
               if (e.key === "Enter" && data && !erro) salvar(data);
             }}
           />
@@ -523,10 +573,11 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
         <Button size="sm" disabled={gravar.isPending} onClick={() => !erro && salvar(data || null)}>
           {gravar.isPending ? "Salvando..." : "Salvar"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditando(false)}>
+        <Button size="sm" variant="ghost" onClick={fechar}>
           Cancelar
         </Button>
       </div>
+      <RascunhoRecuperado className="mt-1.5" recuperado={local.recuperado} onDescartar={local.descartar} />
       <AtalhosDePrazo onEscolher={setData}>
         {dfd.dataPrevista && (
           <button

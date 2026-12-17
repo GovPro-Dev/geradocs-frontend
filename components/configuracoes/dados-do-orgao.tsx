@@ -4,11 +4,13 @@ import { useId, useState } from "react"
 
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { Button, FormField, Input, ValidationMsg } from "@/components/ui"
 import { useDimensionamento } from "@/lib/api/hooks"
 import type { Dimensionamento } from "@/lib/api/implantation-client"
 import { formatContagemBR } from "@/lib/format"
 import { errosDoDimensionamento, inteiroDigitado } from "@/lib/implantacao/dimensionamento"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 /**
  * Número de servidores e média de processos por mês, declarados pelo órgão
@@ -36,6 +38,12 @@ function Formulario({ dados }: { dados: Dimensionamento }) {
   )
   const [tentou, setTentou] = useState(false)
   const motivoId = useId()
+  // Os números digitados e não salvos voltam depois de atualizar (§150).
+  const [base] = useState(() => ({ servidores, processosPorMes }))
+  const local = useRascunhoLocal("dimensionamento", { servidores, processosPorMes }, base, (valores) => {
+    setServidores(valores.servidores)
+    setProcessosPorMes(valores.processosPorMes)
+  })
 
   const erros = errosDoDimensionamento(servidores, processosPorMes)
   const temErro = Object.keys(erros).length > 0
@@ -52,7 +60,10 @@ function Formulario({ dados }: { dados: Dimensionamento }) {
         versao: dados.versao,
       },
       {
-        onSuccess: () => showToast("Dados do órgão salvos."),
+        onSuccess: () => {
+          local.concluir()
+          showToast("Dados do órgão salvos.")
+        },
         onError: (erro) => showToast(erro instanceof Error ? erro.message : "Não foi possível salvar os dados do órgão."),
       },
     )
@@ -66,6 +77,7 @@ function Formulario({ dados }: { dados: Dimensionamento }) {
       <p className="m-0 mb-4 text-sm text-text-3">
         Informação do próprio órgão. Não muda limite de usuários nem de armazenamento.
       </p>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-4" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="Número de servidores do órgão" required>

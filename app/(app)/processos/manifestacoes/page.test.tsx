@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import ManifestacoesPage from "@/app/(app)/processos/manifestacoes/page"
 import { processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -105,6 +105,38 @@ describe("a página das manifestações", () => {
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=nova`, { scroll: false }),
     )
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:manifestacao-nova:${PROCESSO}`)).toBeNull()
+  })
+
+  it("os dados digitados e não anexados reabrem o formulário; o arquivo se escolhe de novo (decisão 150)", async () => {
+    abrir({ id: PROCESSO })
+    await userEvent.click(await screen.findByRole("button", { name: "Anexar Manifestação" }))
+    await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Procuradoria")
+    cleanup()
+
+    abrir({ id: PROCESSO })
+    expect(await screen.findByRole("heading", { name: "Anexar Manifestação" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText(/Órgão ou Unidade Emissora/)).toHaveValue("Procuradoria"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:manifestacao-nova:${PROCESSO}`)).toBeNull()
+    cleanup()
+
+    abrir({ id: PROCESSO })
+    expect(await screen.findByRole("button", { name: "Anexar Manifestação" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
+  })
+
+  it("com o processo encerrado, o rascunho da manifestação não reabre o formulário", async () => {
+    window.sessionStorage.setItem(
+      `geradocs:rascunho:manifestacao-nova:${PROCESSO}`,
+      JSON.stringify({ base: "{}", valores: { emissor: "Procuradoria" } }),
+    )
+    servidor.use(http.get(`${BASE}`, () => HttpResponse.json({ ...processoApi, status: "CLOSED" })))
+    abrir({ id: PROCESSO })
+    expect(await screen.findByText(/O processo está encerrado\. Reabra-o/)).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
   })
 
   it("lista as ativas com os abertos, recolhe as excluídas e abre a escolhida", async () => {

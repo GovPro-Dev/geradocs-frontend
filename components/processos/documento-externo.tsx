@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 import { Button, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { baixarVersaoExterna } from "@/lib/api/documento-externo-client"
 import { useAnexarVersaoExterna, useDefinirNumeroDaPeca, useEspacoExterno } from "@/lib/api/hooks"
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/lib/dominio"
 import { rotaDaConferenciaDaDivisao } from "@/lib/documentos/rotas"
 import { formatarBytes, formatData, formatDataHora } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type { EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types"
 
@@ -271,6 +273,16 @@ function NumeroDaPeca({
   const [editando, setEditando] = useState(false)
   const [valor, setValor] = useState("")
   const problema = problemaNoNumeroDaPeca(valor)
+  // O número digitado e não salvo volta com o campo aberto depois de atualizar (§150).
+  const chave = `peca:${processoId}:${versao.tipo}:${versao.revisao}`
+  const local = useRascunhoLocal(editando ? chave : null, { valor }, { valor: versao.peca ?? "" }, (valores) =>
+    setValor(valores.valor),
+  )
+  useAbrirComRascunho(podeCorrigir ? chave : null, () => setEditando(true))
+  const fechar = () => {
+    local.concluir()
+    setEditando(false)
+  }
   if (!editando) {
     if (!versao.peca && !podeCorrigir) return null
     return (
@@ -299,9 +311,10 @@ function NumeroDaPeca({
     )
   }
   const salvar = () =>
-    definir.mutate({ tipo: versao.tipo, revisao: versao.revisao, peca: valor }, { onSuccess: () => setEditando(false) })
+    definir.mutate({ tipo: versao.tipo, revisao: versao.revisao, peca: valor }, { onSuccess: fechar })
   return (
     <div className="mt-2 flex flex-col gap-1.5">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <label htmlFor={`${id}-peca`} className="text-sm font-semibold text-text-2">
         Nº da Peça
       </label>
@@ -321,7 +334,7 @@ function NumeroDaPeca({
         >
           {definir.isPending ? "Salvando..." : "Salvar"}
         </Button>
-        <Button size="sm" variant="ghost" disabled={definir.isPending} onClick={() => setEditando(false)}>
+        <Button size="sm" variant="ghost" disabled={definir.isPending} onClick={fechar}>
           Cancelar
         </Button>
       </div>
@@ -355,6 +368,9 @@ export function EspacoDoOrgao({ espaco, problema }: { espaco: EspacoExterno | un
  * Anexar de novo antes da v1 cria a revisão seguinte; a anterior continua
  * baixável.
  */
+/** Onde ficam na aba o autor, a data e a peça digitados para o documento de fora (§150); o arquivo não. */
+export const chaveDoDocumentoExterno = (processoId: string, tipo: TipoDocumento) => `externo:${processoId}:${tipo}`
+
 export function AnexarDocumentoExterno({
   processoId,
   entidadeId,
@@ -372,6 +388,16 @@ export function AnexarDocumentoExterno({
   const anexar = useAnexarVersaoExterna(processoId)
   const espaco = useEspacoExterno(entidadeId)
   const [rascunho, setRascunho] = useState<RascunhoDoDocumentoExterno>(RASCUNHO_EXTERNO_VAZIO)
+  const local = useRascunhoLocal(
+    chaveDoDocumentoExterno(processoId, tipo),
+    { autor: rascunho.autor, datadoEm: rascunho.datadoEm, peca: rascunho.peca },
+    { autor: "", datadoEm: "", peca: "" },
+    (valores) => setRascunho((atual) => ({ ...atual, ...valores })),
+  )
+  const fechar = () => {
+    local.concluir()
+    onFechar()
+  }
   // Só o arquivo que passou nas outras regras é medido contra o espaço.
   const semEspaco =
     rascunho.arquivo && problemaNoArquivoExterno(rascunho.arquivo) === null
@@ -395,7 +421,7 @@ export function AnexarDocumentoExterno({
       {
         onSuccess: (versao) => {
           showToast(`${tipo} anexado como versão 0, revisão ${versao.revisao}.`)
-          onFechar()
+          fechar()
         },
       },
     )
@@ -407,6 +433,8 @@ export function AnexarDocumentoExterno({
           ? "O arquivo novo vira a revisão seguinte da versão 0. A anterior continua baixável."
           : "O arquivo fica guardado como chegou, como versão 0, e pode ser baixado a qualquer momento."}
       </p>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
+      {local.recuperado && <p className="m-0 mb-3 text-sm text-text-3">O arquivo não fica guardado: escolha-o de novo.</p>}
       <CamposDoDocumentoExterno tipo={tipo} valor={rascunho} onChange={mudar} />
       <div className="mt-3">
         {/* A recusa do servidor já diz o que falta; o aviso da tela não a repete. */}
@@ -422,7 +450,7 @@ export function AnexarDocumentoExterno({
         >
           {anexar.isPending ? "Anexando..." : "Anexar"}
         </Button>
-        <Button size="sm" variant="ghost" disabled={anexar.isPending} onClick={onFechar}>
+        <Button size="sm" variant="ghost" disabled={anexar.isPending} onClick={fechar}>
           Cancelar
         </Button>
       </div>

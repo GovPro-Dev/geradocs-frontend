@@ -396,3 +396,34 @@ describe("decisão da autoridade", () => {
     })
   })
 })
+
+describe("o digitado e não registrado sobrevive à atualização da página (decisão 150)", () => {
+  it("o registro volta aberto com a manifestação, o desfecho e a observação", async () => {
+    comRegistros()
+    comManifestacoes()
+    const antes = renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Decisão" }))
+    await userEvent.selectOptions(await screen.findByLabelText(/Manifestação com a decisão/), DECISAO_1)
+    await userEvent.click(screen.getByRole("button", { name: /Arquivado/ }))
+    await userEvent.type(screen.getByLabelText(/Observação/), "Conforme o despacho.")
+    antes.unmount()
+
+    renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
+    await waitFor(() => expect(screen.getByLabelText(/Observação/)).toHaveValue("Conforme o despacho."))
+    expect(screen.getByLabelText(/Manifestação com a decisão/)).toHaveValue(DECISAO_1)
+    // O desfecho voltou escolhido: o aviso de encerrar só aparece com ele.
+    expect(screen.getByText(/será encerrado como arquivado e não poderá ser reaberto/)).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+  })
+
+  it("o motivo de desfazer volta aberto", async () => {
+    comRegistros(registro("r1", "ARCHIVED", 1))
+    const antes = renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Desfazer Registro" }))
+    await userEvent.type(screen.getByLabelText(/Por que o registro é desfeito/), "Engano.")
+    antes.unmount()
+
+    renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
+    await waitFor(() => expect(screen.getByLabelText(/Por que o registro é desfeito/)).toHaveValue("Engano."))
+  })
+})

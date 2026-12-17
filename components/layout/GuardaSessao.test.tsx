@@ -1,5 +1,8 @@
+import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { act, renderizar, screen, waitFor } from "@/lib/teste/renderizar"
 
 /**
@@ -67,5 +70,46 @@ describe("GuardaSessao: sessão que cai com a tela aberta", () => {
     unmount()
 
     expect(expiracao.cancelado).toBe(true)
+  })
+})
+
+/** Uma tela com um campo, que recoloca o rascunho da aba como as de verdade. */
+function TelaComCampo() {
+  const [nota, setNota] = useState({ texto: "" })
+  const { recuperado } = useRascunhoLocal("nota:1", nota, { texto: "" }, setNota)
+  return <p>{recuperado ? `Recuperado: ${nota.texto}` : "Campo vazio"}</p>
+}
+
+function guardarRascunhoDe(dono: string) {
+  window.sessionStorage.setItem("geradocs:rascunhos-de", dono)
+  window.sessionStorage.setItem(
+    "geradocs:rascunho:nota:1",
+    JSON.stringify({ base: JSON.stringify({ texto: "" }), valores: { texto: "o que ficou por salvar" } }),
+  )
+}
+
+describe("GuardaSessao: rascunhos da aba (decisão 150)", () => {
+  it("a mesma pessoa encontra o que digitou e não salvou", async () => {
+    guardarRascunhoDe(sessaoServidor.user.id)
+    const GuardaSessao = await importarGuarda()
+    renderizar(
+      <GuardaSessao>
+        <TelaComCampo />
+      </GuardaSessao>,
+    )
+    expect(await screen.findByText("Recuperado: o que ficou por salvar")).toBeInTheDocument()
+  })
+
+  it("outra pessoa na mesma aba não vê o rascunho de quem saiu", async () => {
+    guardarRascunhoDe("outra-pessoa")
+    const GuardaSessao = await importarGuarda()
+    renderizar(
+      <GuardaSessao>
+        <TelaComCampo />
+      </GuardaSessao>,
+    )
+    expect(await screen.findByText("Campo vazio")).toBeInTheDocument()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:nota:1")).toBeNull()
+    expect(window.sessionStorage.getItem("geradocs:rascunhos-de")).toBe(sessaoServidor.user.id)
   })
 })

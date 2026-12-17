@@ -5,7 +5,9 @@ import { useId, useState } from "react"
 import { Button, Dropdown, Input } from "@/components/ui"
 import { IconCheck, IconChevronDown, IconPencil, IconPlus, IconTrash, IconX } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useEstruturaDoDocumento } from "@/lib/api/hooks"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -36,6 +38,19 @@ export function EstruturaDoDocumento({
   const [renomeando, setRenomeando] = useState<{ id: string; titulo: string } | null>(null)
   const tituloId = useId()
   const motivoId = useId()
+  // A seção nova digitada e não acrescentada volta com o formulário aberto (§150).
+  const chave = `estrutura:${processoId}:${tipo}`
+  const local = useRascunhoLocal(
+    chave,
+    { titulo, ancora, subtopico },
+    { titulo: "", ancora: "", subtopico: true },
+    (valores) => {
+      setTitulo(valores.titulo)
+      setAncora(valores.ancora)
+      setSubtopico(valores.subtopico)
+    },
+  )
+  useAbrirComRascunho(chave, () => setAberto(true))
 
   const doCatalogo = secoes.filter((secao) => secao.origem === "catalogo")
   const grupos = agrupar(secoes)
@@ -154,6 +169,7 @@ export function EstruturaDoDocumento({
         </div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-ice p-3">
+          <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <label htmlFor={tituloId} className="mb-1 block text-sm font-semibold text-text-2">
@@ -205,7 +221,10 @@ export function EstruturaDoDocumento({
                   { titulo: titulo.trim(), ancora, subtopico },
                   {
                     onSuccess: () => {
+                      // Acrescentada, o formulário volta vazio, e a cópia da aba sai junto.
                       setTitulo("")
+                      setAncora("")
+                      setSubtopico(true)
                       setAberto(false)
                     },
                     onError: avisar,
@@ -215,7 +234,14 @@ export function EstruturaDoDocumento({
             >
               {acrescentar.isPending ? "Acrescentando..." : "Acrescentar"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAberto(false)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                local.concluir()
+                setAberto(false)
+              }}
+            >
               Cancelar
             </Button>
           </div>

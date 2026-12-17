@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, FileUpload, ValidationMsg } from "@/components/ui"
 import { IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
 import { chaveDoArquivo, RecorteDoPdf } from "@/components/manifestacoes/recorte-do-pdf"
 import { useAnexarManifestacao } from "@/lib/api/hooks"
@@ -16,7 +17,11 @@ import {
   problemaNosDadosDaManifestacao,
 } from "@/lib/dominio"
 import { formatarBytes } from "@/lib/format"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { DadosDaManifestacao, Manifestacao } from "@/lib/types"
+
+/** Onde os dados da manifestação por anexar ficam na aba (§150). */
+export const chaveDaManifestacaoNova = (processoId: string) => `manifestacao-nova:${processoId}`
 
 /**
  * Anexa o parecer, despacho ou outra manifestação que o processo recebeu. O
@@ -38,6 +43,8 @@ export function AnexarManifestacao({
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [recorte, setRecorte] = useState<File | null>(null)
   const [dados, setDados] = useState<DadosDaManifestacao>(DADOS_DA_MANIFESTACAO_VAZIOS)
+  // Os dados digitados voltam depois de atualizar; o arquivo não, e é escolhido de novo (§150).
+  const local = useRascunhoLocal(chaveDaManifestacaoNova(processoId), dados, DADOS_DA_MANIFESTACAO_VAZIOS, setDados)
   const enviado = recorte ?? arquivo
   const problemaNoArquivo = arquivo ? problemaNoEnvioDoArquivo(arquivo, recorte) : "Escolha o arquivo da manifestação."
   const problemaNosDados = problemaNosDadosDaManifestacao(dados)
@@ -54,6 +61,7 @@ export function AnexarManifestacao({
       { arquivo: enviado, dados },
       {
         onSuccess: (manifestacao) => {
+          local.concluir()
           showToast(
             manifestacao.arquivoVigente.temTexto
               ? "Manifestação anexada. Registre os apontamentos dela."
@@ -69,6 +77,9 @@ export function AnexarManifestacao({
   return (
     <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5">
       <h2 className="m-0 font-display text-md font-bold text-text-1">Anexar Manifestação</h2>
+      {local.recuperado && (
+        <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
+      )}
       <div className="flex flex-col gap-1.5">
         <FileUpload
           file={arquivo?.name ?? null}
@@ -94,7 +105,14 @@ export function AnexarManifestacao({
             {problema}
           </span>
         )}
-        <Button variant="ghost" disabled={anexar.isPending} onClick={onCancelar}>
+        <Button
+          variant="ghost"
+          disabled={anexar.isPending}
+          onClick={() => {
+            local.concluir()
+            onCancelar()
+          }}
+        >
           Cancelar
         </Button>
         <Button

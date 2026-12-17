@@ -3,7 +3,9 @@
 import { useState } from "react"
 
 import { Button, Dropdown, FileUpload, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { ESPECIES_DE_NORMA, type DadosDaNorma, type EspecieNorma, type Norma } from "@/lib/api/regulation-client"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { FORMATOS_DA_NORMA, citacaoDaNorma, eALeiGeral, errosDaNorma } from "@/lib/normas/norma"
 
 const NENHUMA = ""
@@ -16,6 +18,7 @@ const NENHUMA = ""
  * é outra ação, que guarda a versão anterior.
  */
 export function FormularioDeNorma({
+  chave,
   modo,
   inicial,
   pendente,
@@ -23,6 +26,8 @@ export function FormularioDeNorma({
   onEnviar,
   onCancelar,
 }: {
+  /** Onde o digitado fica guardado na aba (§150); o arquivo não é guardado. */
+  chave?: string
   modo: "cadastro" | "correcao"
   inicial: DadosDaNorma
   pendente: boolean
@@ -38,6 +43,10 @@ export function FormularioDeNorma({
   // Os erros aparecem depois da primeira tentativa: apontar campo vazio antes
   // de a pessoa começar a preencher é reclamar do que ela ainda vai fazer.
   const [tentou, setTentou] = useState(false)
+  const local = useRascunhoLocal(chave ?? null, { dados, substitui }, { dados: inicial, substitui: NENHUMA }, (valores) => {
+    setDados(valores.dados)
+    setSubstitui(valores.substitui)
+  })
 
   const erros = errosDaNorma(dados, modo === "cadastro" ? arquivo : undefined)
   const jurisprudencia = dados.especie === "JURISPRUDENCE"
@@ -51,6 +60,7 @@ export function FormularioDeNorma({
 
   return (
     <div className="flex flex-col gap-4">
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <FormField label="Espécie" required>
           <Dropdown
@@ -140,7 +150,14 @@ export function FormularioDeNorma({
       )}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" disabled={pendente} onClick={onCancelar}>
+        <Button
+          variant="secondary"
+          disabled={pendente}
+          onClick={() => {
+            local.concluir()
+            onCancelar()
+          }}
+        >
           Cancelar
         </Button>
         <Button disabled={pendente} onClick={enviar}>

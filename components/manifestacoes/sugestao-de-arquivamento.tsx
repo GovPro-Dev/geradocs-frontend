@@ -6,6 +6,7 @@ import { Button, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/u
 import { IconDownload, IconSparkles } from "@/components/ui/icons"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { baixarSugestaoDeArquivamento } from "@/lib/api/sugestao-de-arquivamento-client"
 import {
   useAvaliacaoDoCaminho,
@@ -20,6 +21,7 @@ import { problemaNaSugestaoDeArquivamento } from "@/lib/dominio"
 import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type { ArquivoDoDespacho, SugestaoDeArquivamento as Sugestao, SugestaoRedigidaPelaIa } from "@/lib/types"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 /** A mensagem do servidor, ou a de reserva. */
 function mensagem(erro: unknown, reserva: string): string {
@@ -68,9 +70,11 @@ export function SugestaoDeArquivamento({
   const recomecar = caminho.data?.escolha?.caminho === "recomecar"
   const semVicio = (caminho.data?.abertos ?? 0) === 0
   const versoes = sugestoes.data ?? []
+  const podeRedigir = !somenteLeitura && recomecar && !semVicio && sugestoes.isSuccess
+  // A redação digitada e não confirmada volta aberta depois de atualizar a página (decisão 150).
+  useAbrirComRascunho(podeRedigir ? `arquivamento:${processoId}` : null, () => setRedigindo(true))
 
   if (!recomecar && versoes.length === 0) return null
-  const podeRedigir = !somenteLeitura && recomecar && !semVicio && sugestoes.isSuccess
 
   return (
     <section
@@ -137,17 +141,30 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
   const confirmar = useConfirmarSugestaoDeArquivamento(processoId)
   const [digitado, setDigitado] = useState<string | null>(null)
   const [redacao, setRedacao] = useState<SugestaoRedigidaPelaIa | null>(null)
+  const proposto = proposta.data?.texto ?? ""
+  // O que foi digitado, e o que a IA redigiu, ficam na aba até confirmar (decisão 150). O proposto
+  // entra na base: se os itens mudaram depois, o aviso pede para conferir.
+  const local = useRascunhoLocal(
+    proposta.isSuccess ? `arquivamento:${processoId}` : null,
+    { digitado, redacao, proposto },
+    { digitado: null, redacao: null, proposto },
+    (valores) => {
+      setDigitado(valores.digitado)
+      setRedacao(valores.redacao)
+    },
+  )
 
   if (proposta.isPending) return <LoadingState label="Montando a proposta..." />
   if (proposta.isError) {
     return <ErrorState message={proposta.error.message} onRetry={() => void proposta.refetch()} />
   }
-  const { texto: proposto, vicios: total, versao } = proposta.data
+  const { vicios: total, versao } = proposta.data
   const texto = digitado ?? proposto
   const problema = problemaNaSugestaoDeArquivamento(texto)
 
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor={textoId} className="text-sm font-semibold text-text-2">
           Texto do despacho
@@ -186,7 +203,15 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
             {problema}
           </span>
         )}
-        <Button size="sm" variant="ghost" disabled={confirmar.isPending} onClick={onFechar}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={confirmar.isPending}
+          onClick={() => {
+            local.concluir()
+            onFechar()
+          }}
+        >
           Cancelar
         </Button>
         <Button
@@ -198,6 +223,7 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
               { texto, versaoEsperada: versao },
               {
                 onSuccess: (gerado) => {
+                  local.concluir()
                   showToast(`Despacho de sugestão versão ${gerado.versao} gerado.`)
                   onFechar()
                 },

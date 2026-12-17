@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { Manifestacao } from "@/lib/types"
 
@@ -440,6 +440,33 @@ describe("as propostas", () => {
     await enviarComCiencia()
     return screen.findByRole("list", { name: "Propostas" })
   }
+
+  it("a leitura paga e a revisão dela sobrevivem à atualização da página; descartar as apaga (decisão 150)", async () => {
+    comTexto()
+    comIa()
+    responder(`${LEITURA}/preview`, [json(PREVIA)])
+    const leituras = responder(LEITURA, [json(LEITURA_COM_HOMOLOGACAO)])
+    montar()
+    await abrirPrevia()
+    await enviarComCiencia()
+    await screen.findByRole("list", { name: "Propostas" })
+    await userEvent.click(screen.getByRole("checkbox", { name: "Registrar a proposta 2" }))
+    cleanup()
+
+    montar()
+    const lista = await screen.findByRole("list", { name: "Propostas" })
+    await waitFor(() =>
+      expect(within(lista).getByRole("checkbox", { name: "Registrar a proposta 2" })).not.toBeChecked(),
+    )
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    // A IA não foi chamada de novo.
+    expect(leituras).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole("button", { name: "Descartar" }))
+    expect(screen.queryByRole("list", { name: "Propostas" })).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:leitura-ia:${MANIFESTACAO}`)).toBeNull()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:leitura-ia:revisao:${MANIFESTACAO}`)).toBeNull()
+  })
 
   it("vêm com o alvo e as marcas; a já registrada vem desmarcada; nada foi gravado", async () => {
     const lista = await lerAte()

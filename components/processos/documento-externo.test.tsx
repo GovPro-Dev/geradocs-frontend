@@ -7,7 +7,7 @@ import {
   VersaoZero,
 } from "@/components/processos/documento-externo"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { VersaoExterna } from "@/lib/types"
 
@@ -237,6 +237,21 @@ describe("o número da peça na capa (ADR-109 do back-end)", () => {
     fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "" } })
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
     await waitFor(() => expect(corpos).toEqual([{ pieceNumber: null }]))
+    await waitFor(() => expect(screen.queryByLabelText("Nº da Peça")).not.toBeInTheDocument())
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:peca:${PROCESSO}:ETP:2`)).toBeNull()
+  })
+
+  it("o número digitado e não salvo volta com o campo aberto; cancelar o tira da aba (decisão 150)", async () => {
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "16" })]} podeCorrigirPeca />)
+    await userEvent.click(screen.getByRole("button", { name: "Corrigir" }))
+    await userEvent.type(screen.getByLabelText("Nº da Peça"), "7")
+    cleanup()
+
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "16" })]} podeCorrigirPeca />)
+    await waitFor(() => expect(screen.getByLabelText("Nº da Peça")).toHaveValue("167"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:peca:${PROCESSO}:ETP:2`)).toBeNull()
   })
 
   it("a recusa do servidor aparece ali mesmo, e o campo continua aberto", async () => {
@@ -414,6 +429,26 @@ describe("anexar pelo cartão", () => {
     renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="Edital" jaTemRevisao onFechar={cancelar} />)
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(cancelar).toHaveBeenCalled()
+  })
+
+  it("autor, data e peça digitados voltam depois de atualizar, e o arquivo é pedido de novo (decisão 150)", async () => {
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="ETP" jaTemRevisao={false} onFechar={vi.fn()} />)
+    escolher(new File(["%PDF-1.7"], "etp.pdf", { type: "application/pdf" }))
+    fireEvent.change(screen.getByLabelText("Quem Elaborou"), { target: { value: "Maria" } })
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "000016" } })
+    cleanup()
+
+    const fechar = vi.fn()
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="ETP" jaTemRevisao={false} onFechar={fechar} />)
+    expect(await screen.findByText("O arquivo não fica guardado: escolha-o de novo.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
+    escolher(new File(["%PDF-1.7"], "etp.pdf", { type: "application/pdf" }))
+    expect(screen.getByLabelText("Quem Elaborou")).toHaveValue("Maria")
+    expect(screen.getByLabelText("Nº da Peça")).toHaveValue("000016")
+    expect(screen.getByRole("button", { name: "Anexar" })).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(fechar).toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:externo:${PROCESSO}:ETP`)).toBeNull()
   })
 })
 

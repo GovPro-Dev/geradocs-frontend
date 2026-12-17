@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
-import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import type { SecaoDocumento } from "@/lib/types"
 
 const SECAO: SecaoDocumento = {
@@ -52,6 +52,48 @@ describe("dispensa de seção", () => {
     await userEvent.click(screen.getByRole("button", { name: /registrar dispensa/i }))
 
     expect(dispensar).toHaveBeenCalledWith("Item único, sem métrica.")
+  })
+
+  it("a justificativa digitada volta aberta depois de atualizar; cancelar a tira da aba (decisão 150)", async () => {
+    const montar = () =>
+      renderizar(
+        <DispensaDeSecao processoId="p-1" secao={SECAO} pendente={false} onDispensar={vi.fn()} onDesfazer={vi.fn()} />,
+      )
+    montar()
+    await userEvent.click(screen.getByRole("button", { name: /dispensar esta seção/i }))
+    await userEvent.type(screen.getByRole("textbox"), "Item único.")
+    cleanup()
+
+    montar()
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Item único."))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem("geradocs:rascunho:dispensa:p-1:ETP:7")).toBeNull()
+    cleanup()
+
+    montar()
+    expect(screen.getByRole("button", { name: /dispensar esta seção/i })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+  })
+
+  it("registrada, a justificativa sai da aba quando volta como a salva", async () => {
+    const { rerender } = renderizar(
+      <DispensaDeSecao processoId="p-1" secao={SECAO} pendente={false} onDispensar={vi.fn()} onDesfazer={vi.fn()} />,
+    )
+    await userEvent.click(screen.getByRole("button", { name: /dispensar esta seção/i }))
+    await userEvent.type(screen.getByRole("textbox"), "Item único.")
+    expect(window.sessionStorage.getItem("geradocs:rascunho:dispensa:p-1:ETP:7")).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: /registrar dispensa/i }))
+    rerender(
+      <DispensaDeSecao
+        processoId="p-1"
+        secao={{ ...SECAO, justificativaDispensa: "Item único." }}
+        pendente={false}
+        onDispensar={vi.fn()}
+        onDesfazer={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(window.sessionStorage.getItem("geradocs:rascunho:dispensa:p-1:ETP:7")).toBeNull())
   })
 
   it("já dispensada, mostra a justificativa e permite desfazer", async () => {
