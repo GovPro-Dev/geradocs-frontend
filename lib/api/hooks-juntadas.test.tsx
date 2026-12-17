@@ -47,9 +47,9 @@ describe("hooks dos documentos gerados", () => {
     const { wrapper, invalidou } = ambiente()
     const { result } = renderHook(() => useExportarJuntada(), { wrapper })
 
-    await result.current.mutateAsync({ processoId: "p-1", formato: "PDF", ordem: ["TR"] })
+    await result.current.mutateAsync({ processoId: "p-1", formato: "PDF", ordem: ["TR"], despachos: ["m-1"] })
 
-    expect(api.baixarJuntadaDoProcesso).toHaveBeenCalledWith("p-1", "PDF", ["TR"])
+    expect(api.baixarJuntadaDoProcesso).toHaveBeenCalledWith("p-1", "PDF", ["TR"], ["m-1"])
     const chavesInvalidadas = invalidou.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey))
     expect(chavesInvalidadas).toContain(JSON.stringify(["juntadas"]))
     expect(chavesInvalidadas).toContain(JSON.stringify(chaves.trilha("p-1")))

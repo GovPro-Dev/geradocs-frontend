@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 
-import { Button, ChoiceCard, Dropdown, InfoBanner, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
+import { Button, ChoiceCard, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -23,23 +23,29 @@ import {
   useContextosDaContratacao,
   useDocumentos,
   useEncerrarProcesso,
+  useManifestacoes,
   useProcesso,
   useSecoes,
   useServidoresDoOrgao,
   useSessao,
+  useVersoesExternas,
 } from "@/lib/api/hooks"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
 import { ConferenciaDaDispensa } from "@/components/processos/conferencia-da-dispensa"
 import { ConsolidacaoDaDemanda } from "@/components/processos/consolidacao-da-demanda"
 import { ContextosDaContratacao } from "@/components/processos/contextos-da-contratacao"
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto"
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
+import { AnexarDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
+import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
+import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
 import {
   CATALOGO,
@@ -49,16 +55,29 @@ import {
   ordenar,
   pendencias,
 } from "@/lib/documentos"
-import { rotaDoDocumentoGerado, rotaDosDocumentosDoProcesso } from "@/lib/documentos/rotas"
+import {
+  rotaDoDocumentoGerado,
+  rotaDoProcesso,
+  rotaDoProcessoNovo,
+  rotaDoRetificadoFora,
+  rotaDosDocumentosDoProcesso,
+} from "@/lib/documentos/rotas"
 import {
   documentosPendentes,
+  apontamentosAbertosPorExtenso,
   documentosPorFazerSemCobranca,
+  encerraOProcesso,
   houveTroca,
   impactoTrocaModalidade,
+  podeAbrirProcessoNovo,
+  problemaNaAberturaNoOrgao,
+  problemaNoNumeroDoIncorporado,
+  problemaNoNumeroDoProcessoNovo,
+  ROTULO_DO_DESFECHO,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { formatBRL, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
 import { opcoesDeSecretaria } from "@/lib/secretarias/opcoes"
 import {
   NATUREZA_DO_OBJETO,
@@ -86,6 +105,11 @@ export default function HubProcesso() {
   const { data: tenant } = useConfigTenant()
   const atualizar = useAtualizarProcesso()
   const encerrar = useEncerrarProcesso()
+  // Apontamento aberto não impede o encerramento: pede justificativa, como o documento que falta (ADR-111 do back-end).
+  const manifestacoes = useManifestacoes(processoId)
+  const apontamentosAbertos = (manifestacoes.data ?? [])
+    .filter((m) => !m.excluida)
+    .reduce((soma, m) => soma + m.apontamentosAbertos, 0)
 
   // Seções de cada tipo, para o progresso dos cards. As chamadas são explícitas
   // e em ordem fixa porque hooks não podem ser chamados em laço. Só consultamos
@@ -101,6 +125,11 @@ export default function HubProcesso() {
     Contrato: useSecoes(processoId, "Contrato", temDocumento("Contrato")),
   }
 
+  // O documento feito fora, a versão 0 de cada tipo (ADR-105 do back-end).
+  const versoesExternas = useVersoesExternas(processoId)
+  // O tipo cujo envio de documento feito fora está aberto no cartão.
+  const [anexandoDeFora, setAnexandoDeFora] = useState<TipoDocumento | null>(null)
+
   const [editando, setEditando] = useState(false)
   // Os tópicos que cada natureza traz ao ETP, para a dica da escolha, e os
   // contextos declarados, que a edição da capa grava junto (ADR-061).
@@ -109,6 +138,9 @@ export default function HubProcesso() {
   const [contextosEscolhidos, setContextosEscolhidos] = useState<string[]>([])
   const [objeto, setObjeto] = useState("")
   const [objetoDemanda, setObjetoDemanda] = useState("")
+  const [numeroNoOrgao, setNumeroNoOrgao] = useState("")
+  // Só o processo incorporado tem a data de abertura no órgão (ADR-103 do back-end).
+  const [abertoNoOrgaoEm, setAbertoNoOrgaoEm] = useState("")
   const [secretaria, setSecretaria] = useState("")
   const [responsavel, setResponsavel] = useState("")
   const [valor, setValor] = useState("")
@@ -135,6 +167,8 @@ export default function HubProcesso() {
     if (!processo.data) return
     setObjeto(processo.data.objeto)
     setObjetoDemanda(processo.data.objetoDemanda ?? "")
+    setNumeroNoOrgao(processo.data.numeroNoOrgao ?? "")
+    setAbertoNoOrgaoEm(processo.data.incorporacao?.abertoNoOrgaoEm ?? "")
     setSecretaria(processo.data.secretariaId ?? "")
     setResponsavel(processo.data.responsavelId ?? "")
     setValor(formatNumeroBR(processo.data.valorEstimado))
@@ -187,6 +221,17 @@ export default function HubProcesso() {
   // Moeda em reais, positiva e com duas casas: a máscara do campo já garante o
   // formato, e aqui só falta o maior que zero.
   const valorValido = !editando || parseValorBR(valor) > 0
+  // No incorporado o número é obrigatório e a data de abertura no órgão se
+  // corrige aqui; no nativo o número é opcional e a data não existe (ADR-103).
+  // O processo novo nunca leva o número do antigo (ADR-126 do back-end).
+  const incorporacao = proc.incorporacao
+  const problemaNoNumero = !editando
+    ? null
+    : incorporacao
+      ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
+      : problemaNoNumeroDoProcessoNovo(numeroNoOrgao, proc.originadoDe?.numeroNoOrgao)
+  const problemaNaAbertura = editando && incorporacao ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null
+  const problemaNaIdentificacao = problemaNoNumero ?? problemaNaAbertura
 
   /**
    * Grava a capa inteira de uma vez: os dados do processo (com a troca de
@@ -199,6 +244,10 @@ export default function HubProcesso() {
         id: processoId,
         objeto: objeto.trim() || undefined,
         objetoDemanda: objetoDemanda.trim(),
+        // Só quando muda: a troca vai para a trilha (ADR-096), e em branco apaga.
+        ...(numeroNoOrgao.trim() !== (proc.numeroNoOrgao ?? "") ? { numeroNoOrgao: numeroNoOrgao.trim() } : {}),
+        // Como o número: só a troca vai, e para a trilha (ADR-103).
+        ...(incorporacao && abertoNoOrgaoEm !== incorporacao.abertoNoOrgaoEm ? { abertoNoOrgaoEm } : {}),
         // A troca de secretaria vai para a trilha; mantida, nem é enviada.
         secretariaId: secretaria && secretaria !== proc.secretariaId ? secretaria : undefined,
         // Como a secretaria: só a troca vai, e para a trilha.
@@ -267,6 +316,7 @@ export default function HubProcesso() {
   // A regra é do domínio, e não uma filtragem repetida aqui: o servidor cobra a
   // mesma coisa ao encerrar, e duas cópias da regra é como elas divergem.
   const pendentes = documentosPendentes(proc, tiposGeradosAgora)
+  const temPendencia = pendentes.length > 0 || apontamentosAbertos > 0
   const semCobranca = documentosPorFazerSemCobranca(proc, tiposGeradosAgora)
   const podeEncerrar = proc.status !== "concluido" && proc.documentos.length > 0
 
@@ -311,9 +361,15 @@ export default function HubProcesso() {
     const concluidas = secoesLista.filter((s) => s.status === "Completo").length
     const total = secoesLista.length
     const progresso = finalizado ? 100 : total > 0 ? Math.round((concluidas / total) * 100) : 0
+    // As normas citadas que mudaram (ADR-100 do back-end): o servidor só os manda no documento em elaboração.
+    const avisosDeNorma = contarAvisos(secoesLista)
     // Enquanto as seções não chegam, o cartão não afirma "0%" nem "Elaborar":
     // no Render frio isso durava até 15 s, em documento já completo.
     const carregandoSecoes = !finalizado && secoesPorTipo[tipo].isPending
+    // A versão 0 vem antes da primeira versão: anexar só cabe sem v1 e com o
+    // processo aberto, as mesmas regras do servidor.
+    const revisoesDeFora = (versoesExternas.data ?? []).filter((v) => v.tipo === tipo)
+    const podeAnexarDeFora = !finalizado && proc.status !== "concluido"
     // Só as seções indispensáveis liberam a geração (no ETP, Art. 18, § 2º).
     const obrigatoriasOk =
       total > 0 && secoesLista.filter((s) => s.obrigatoria).every((s) => s.status === "Completo")
@@ -404,11 +460,33 @@ export default function HubProcesso() {
 
         <ProgressBar percent={progresso} />
 
+        {revisoesDeFora.length > 0 && (
+          <VersaoZero
+            processoId={processoId}
+            revisoes={revisoesDeFora}
+            podeDividir={podeAnexarDeFora}
+            podeCorrigirPeca={proc.status !== "concluido"}
+          />
+        )}
+        {anexandoDeFora === tipo && podeAnexarDeFora && (
+          <AnexarDocumentoExterno
+            processoId={processoId}
+            entidadeId={proc.entidadeId}
+            tipo={tipo}
+            jaTemRevisao={revisoesDeFora.length > 0}
+            onFechar={() => setAnexandoDeFora(null)}
+          />
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {dependePendente && (
             <Tag tone="warning">
               Fundamenta-se em {bloqueios.map((d) => CATALOGO[d].titulo).join(" e ")}
+            </Tag>
+          )}
+          {avisosDeNorma > 0 && (
+            <Tag tone="warning">
+              {avisosDeNorma === 1 ? "1 aviso de norma alterada" : `${avisosDeNorma} avisos de norma alterada`}
             </Tag>
           )}
           {finalizado ? (
@@ -431,9 +509,15 @@ export default function HubProcesso() {
                 estavam, iguais às da anterior (§93).
               */}
               {proc.status !== "concluido" && (
-                <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
-                  Retificar
-                </Button>
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
+                    Retificar
+                  </Button>
+                  {/* O documento retificado fora da plataforma vira a versão seguinte (ADR-117 do back-end). */}
+                  <Button size="sm" variant="ghost" onClick={() => router.push(rotaDoRetificadoFora(processoId, tipo))}>
+                    Retificado Fora
+                  </Button>
+                </>
               )}
             </>
           ) : obrigatoriasOk ? (
@@ -471,7 +555,16 @@ export default function HubProcesso() {
             enquanto ficasse contava como pendência no encerramento para
             sempre. Concluído não sai: virou peça dos autos (§80).
           */}
-          {!finalizado && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
+          {podeAnexarDeFora && anexandoDeFora !== tipo && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora(tipo)}>
+              {revisoesDeFora.length > 0 ? "Anexar Nova Revisão" : "Anexar Documento Feito Fora"}
+            </Button>
+          )}
+          {/*
+            Com a versão 0 anexada, o documento já é peça dos autos: retirá-lo
+            esconderia o arquivo guardado, que seguiria contando no teto.
+          */}
+          {!finalizado && revisoesDeFora.length === 0 && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
             <Button
               size="sm"
               variant="ghost"
@@ -506,8 +599,53 @@ export default function HubProcesso() {
               Processo, que é do que eles falam.
             */}
             <span className="font-mono text-xs text-text-muted">{proc.numero}</span>
+            {proc.numeroNoOrgao && (
+              <span className="ml-2 text-xs text-text-muted">
+                · Processo no órgão nº <span className="font-mono">{proc.numeroNoOrgao}</span>
+              </span>
+            )}
+            {incorporacao && (
+              <span className="ml-2">
+                <Tag tone="neutral">Incorporado</Tag>
+              </span>
+            )}
             {!editando && (
               <h1 className="mt-2 mb-0 font-display text-2xl font-extrabold tracking-tight break-words text-text-1">{proc.objeto}</h1>
+            )}
+            {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
+            {incorporacao && (
+              <p className="m-0 mt-1 text-sm text-text-3">
+                Aberto no órgão em {formatData(incorporacao.abertoNoOrgaoEm)}. Incorporado à plataforma em{" "}
+                {formatDataHora(incorporacao.incorporadoEm)}.
+              </p>
+            )}
+            {/*
+              O vínculo nos dois sentidos (ADR-126 do back-end): o antigo fica
+              como referência, só para leitura, com os documentos e os downloads.
+            */}
+            {proc.originadoDe && (
+              <p className="m-0 mt-1 text-sm text-text-3">
+                Originado de{" "}
+                <Link href={rotaDoProcesso(proc.originadoDe.processoId)} className="font-mono font-semibold text-royal">
+                  {proc.originadoDe.numero}
+                </Link>
+                {proc.originadoDe.numeroNoOrgao && (
+                  <>
+                    {" "}
+                    (nº <span className="font-mono">{proc.originadoDe.numeroNoOrgao}</span> no órgão)
+                  </>
+                )}
+                , que fica como referência.
+              </p>
+            )}
+            {proc.processoNovo && (
+              <p className="m-0 mt-1 text-sm text-text-3">
+                Processo novo aberto a partir deste:{" "}
+                <Link href={rotaDoProcesso(proc.processoNovo.processoId)} className="font-mono font-semibold text-royal">
+                  {proc.processoNovo.numero}
+                </Link>
+                .
+              </p>
             )}
           </div>
           {!editando ? (
@@ -519,15 +657,17 @@ export default function HubProcesso() {
               <p id="motivo-salvar-capa" className="sr-only">
                 {!valorValido
                   ? "Informe um valor estimado maior que zero."
-                  : "Escolha a forma da dispensa: direta ou com disputa."}
+                  : problemaNaIdentificacao ?? "Escolha a forma da dispensa: direta ou com disputa."}
               </p>
               <Button variant="secondary" size="sm" disabled={pendente} onClick={cancelarEdicao}>
                 Cancelar
               </Button>
               <Button
                 size="sm"
-                disabled={pendente || !trocaDefinida || !valorValido}
-                ariaDescribedBy={trocaDefinida && valorValido ? undefined : "motivo-salvar-capa"}
+                disabled={pendente || !trocaDefinida || !valorValido || problemaNaIdentificacao !== null}
+                ariaDescribedBy={
+                  trocaDefinida && valorValido && problemaNaIdentificacao === null ? undefined : "motivo-salvar-capa"
+                }
                 onClick={() => void salvarEdicao()}
               >
                 {pendente ? "Salvando..." : "Salvar"}
@@ -555,9 +695,47 @@ export default function HubProcesso() {
           </dl>
           )}
 
+          {editando && (
+            <dl className="m-0">
+              <Campo rotulo="Número do Processo no Órgão" editando>
+                <Input
+                  value={numeroNoOrgao}
+                  onChange={(e) => setNumeroNoOrgao(e.target.value)}
+                  ariaLabel="Número do processo no órgão"
+                  placeholder="Ex: 004321/2025"
+                />
+                <p className="m-0 mt-1 text-xs text-text-3">
+                  {problemaNoNumero ??
+                    (incorporacao
+                      ? "Obrigatório no processo incorporado. Sai na abertura dos documentos concluídos a partir de agora."
+                      : "Opcional. Sai na abertura dos documentos concluídos a partir de agora.")}
+                </p>
+              </Campo>
+            </dl>
+          )}
+
+          {editando && incorporacao && (
+            <dl className="m-0">
+              <Campo rotulo="Data de Abertura no Órgão" editando>
+                <Input
+                  type="date"
+                  value={abertoNoOrgaoEm}
+                  onChange={(e) => setAbertoNoOrgaoEm(e.target.value)}
+                  ariaLabel="Data de abertura no órgão"
+                />
+                <p className="m-0 mt-1 text-xs text-text-3">
+                  {problemaNaAbertura ?? "O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."}
+                </p>
+              </Campo>
+            </dl>
+          )}
+
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Campo rotulo="Status">
-              <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>
+                <ArquivamentoSugerido processo={proc} comData />
+              </div>
             </Campo>
             <Campo rotulo="Valor Estimado" editando={editando}>
               {editando ? (
@@ -872,6 +1050,8 @@ export default function HubProcesso() {
         </InfoBanner>
       )}
 
+      <ManifestacoesDoProcesso processoId={processoId} />
+
       {/* Encerramento — a plataforma entrega os documentos; o protocolo é no GPI */}
       {podeEncerrar && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
@@ -879,8 +1059,12 @@ export default function HubProcesso() {
             <div className="font-display text-md font-bold text-text-1">Encerrar Processo</div>
             <p id="ajuda-encerrar" className="m-0 mt-1 text-sm text-text-3">
               {pendentes.length === 0
-                ? "Obrigatórios gerados. Protocole os arquivos no sistema da entidade."
-                : `Faltam: ${pendentes.map((t) => CATALOGO[t].titulo).join(", ")}. Encerrar exige justificativa.`}
+                ? apontamentosAbertos === 0
+                  ? "Obrigatórios gerados. Protocole os arquivos no sistema da entidade."
+                  : `Obrigatórios gerados, com ${apontamentosAbertosPorExtenso(apontamentosAbertos)}. Encerrar exige justificativa.`
+                : `Faltam: ${pendentes.map((t) => CATALOGO[t].titulo).join(", ")}${
+                    apontamentosAbertos > 0 ? `, e há ${apontamentosAbertosPorExtenso(apontamentosAbertos)}` : ""
+                  }. Encerrar exige justificativa.`}
               {/* O opcional por fazer não é cobrado, mas fica dito: encerrar sem ele é escolha.
                   "Sem elaborar" chamava assim documento 100% preenchido que só faltava gerar (§140). */}
               {semCobranca.length > 0 &&
@@ -893,7 +1077,7 @@ export default function HubProcesso() {
             icon={<IconArrowRight size={14} strokeWidth={2.5} />}
             disabled={encerrar.isPending}
             onClick={() =>
-              pendentes.length === 0 ? encerrarProcesso("") : setConfirmandoEncerramento(true)
+              temPendencia ? setConfirmandoEncerramento(true) : encerrarProcesso("")
             }
           >
             {encerrar.isPending ? "Encerrando..." : "Encerrar Processo"}
@@ -901,9 +1085,10 @@ export default function HubProcesso() {
         </div>
       )}
 
-      {confirmandoEncerramento && pendentes.length > 0 && (
+      {confirmandoEncerramento && temPendencia && (
         <EncerramentoComPendencias
           pendentes={pendentes.map((t) => CATALOGO[t].titulo)}
+          apontamentosAbertos={apontamentosAbertos}
           pendente={encerrar.isPending}
           onConfirmar={encerrarProcesso}
           onCancelar={() => setConfirmandoEncerramento(false)}
@@ -912,8 +1097,31 @@ export default function HubProcesso() {
 
       {proc.status === "concluido" && (
         <InfoBanner tone="success" className="mt-6">
-          Processo encerrado.
+          {proc.decisaoDaAutoridade && encerraOProcesso(proc.decisaoDaAutoridade.desfecho)
+            ? `Processo ${ROTULO_DO_DESFECHO[proc.decisaoDaAutoridade.desfecho].toLowerCase()} por decisão da autoridade.`
+            : "Processo encerrado."}
         </InfoBanner>
+      )}
+
+      {/* O recomeço (ADR-126 do back-end): um processo novo por antigo, só depois da decisão que encerra. */}
+      {podeAbrirProcessoNovo(proc) && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-md font-bold text-text-1">Abrir Processo Novo</div>
+            <p className="m-0 mt-1 text-sm text-text-3">
+              Com o objeto, a secretaria e a modalidade deste para revisar, sem DFD e sem o valor estimado, e com os
+              pontos de atenção que você escolher. Este processo fica como referência, e o registro da decisão não
+              pode mais ser desfeito.
+            </p>
+          </div>
+          <Link
+            href={rotaDoProcessoNovo(proc.id)}
+            className="flex h-9 shrink-0 items-center gap-1.75 rounded-md bg-royal px-3 text-base font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
+          >
+            Abrir Processo Novo
+            <IconArrowRight size={14} strokeWidth={2.5} />
+          </Link>
+        </div>
       )}
 
       {/* Trilha — o que o servidor registrou, e não o que esta aba viu (ADR-024) */}

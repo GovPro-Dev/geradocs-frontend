@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest"
 
 import {
   agruparPorProcesso,
+  depoisDaConferencia,
+  rotaDaConferenciaDaDivisao,
+  rotaDoRetificadoFora,
+  rotaDasManifestacoes,
   rotaDoDocumentoGerado,
+  rotaDaRetificacao,
+  rotaDoEditor,
+  rotaDoProcesso,
+  rotaDoProcessoNovo,
   rotaDosDocumentosDoProcesso,
   tiposNoAcervo,
 } from "@/lib/documentos/rotas"
-import type { DocumentoGerado, TipoDocumento } from "@/lib/types"
+import type { Apontamento, DocumentoGerado, TipoDocumento } from "@/lib/types"
 
 function gerado(processoId: string, tipo: TipoDocumento, geradoEm: string, numero?: string): DocumentoGerado {
   return {
@@ -33,6 +41,66 @@ describe("rotas entre o processo e os documentos", () => {
   it("os documentos do processo em Documentos, com a juntada já aberta se pedida", () => {
     expect(rotaDosDocumentosDoProcesso("p-1")).toBe("/documentos?processo=p-1")
     expect(rotaDosDocumentosDoProcesso("p-1", true)).toBe("/documentos?processo=p-1&juntada=1")
+  })
+
+  it("a retificação abre o editor na seção do apontamento, ou na primeira", () => {
+    const base = {
+      id: "a-9",
+      manifestacaoId: "m-1",
+      ordem: 1,
+      resumo: "r",
+      trecho: "t",
+      revisaoDeOrigem: 1,
+      condicionaSeguimento: false,
+      origem: "manual",
+      situacao: "aberto",
+      situacaoRotulo: "Aberto",
+      versao: 0,
+      registradoPor: "Ana",
+      registradoEm: "2026-12-15T13:30:00Z",
+    } satisfies Apontamento
+    expect(rotaDaRetificacao("p-1", base)).toBeNull()
+    expect(rotaDaRetificacao("p-1", { ...base, documentoAlvo: "ETP" })).toBe(
+      "/processos/documento?id=p-1&tipo=etp&secao=1&apontamento=a-9",
+    )
+    expect(
+      rotaDaRetificacao("p-1", { ...base, documentoAlvo: "TR", secaoAlvo: { codigo: "4", titulo: "Requisitos" } }),
+    ).toBe("/processos/documento?id=p-1&tipo=tr&secao=4&apontamento=a-9")
+  })
+
+  it("o editor e o detalhe do processo", () => {
+    expect(rotaDoEditor("p-1", "TR")).toBe("/processos/documento?id=p-1&tipo=tr")
+    expect(rotaDoProcesso("p-1")).toBe("/processos/detalhe?id=p-1")
+  })
+
+  it("o assistente do processo novo parte do processo antigo (ADR-126)", () => {
+    expect(rotaDoProcessoNovo("p-1")).toBe("/processos/processo-novo?id=p-1")
+    expect(rotaDoProcessoNovo("a b&c")).toBe("/processos/processo-novo?id=a+b%26c")
+  })
+
+  it("as manifestações do processo, já abertas numa quando pedida", () => {
+    expect(rotaDasManifestacoes("p-1")).toBe("/processos/manifestacoes?id=p-1")
+    expect(rotaDasManifestacoes("p-1", "m-2")).toBe("/processos/manifestacoes?id=p-1&m=m-2")
+  })
+
+  it("a conferência da divisão, com a fila do assistente quando vem dele", () => {
+    expect(rotaDaConferenciaDaDivisao("p-1", "ETP")).toBe("/processos/conferir-divisao?id=p-1&tipo=etp")
+    expect(rotaDoRetificadoFora("p-1", "ETP")).toBe("/processos/retificado-fora?id=p-1&tipo=etp")
+    expect(rotaDaConferenciaDaDivisao("p-1", "ETP", ["TR", "Edital"])).toBe(
+      "/processos/conferir-divisao?id=p-1&tipo=etp&fila=tr%2Cedital",
+    )
+    // A fila vazia diz que veio do assistente: o fim leva ao processo.
+    expect(rotaDaConferenciaDaDivisao("p-1", "Edital", [])).toBe("/processos/conferir-divisao?id=p-1&tipo=edital&fila=")
+  })
+
+  it("depois da conferência: fora do assistente, o editor ou o processo; nele, o próximo da fila", () => {
+    expect(depoisDaConferencia("p-1", "ETP", undefined, true)).toBe("/processos/documento?id=p-1&tipo=etp")
+    expect(depoisDaConferencia("p-1", "ETP", undefined, false)).toBe("/processos/detalhe?id=p-1")
+    expect(depoisDaConferencia("p-1", "ETP", ["TR", "Edital"], true)).toBe(
+      "/processos/conferir-divisao?id=p-1&tipo=tr&fila=edital",
+    )
+    expect(depoisDaConferencia("p-1", "ETP", ["TR"], false)).toBe("/processos/conferir-divisao?id=p-1&tipo=tr&fila=")
+    expect(depoisDaConferencia("p-1", "TR", [], true)).toBe("/processos/detalhe?id=p-1")
   })
 
   it("agrupa por processo, o mais recente primeiro, e os documentos na ordem do fluxo", () => {

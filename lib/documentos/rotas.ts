@@ -5,7 +5,7 @@
  */
 
 import { CATALOGO, ordenar } from "@/lib/documentos/catalogo"
-import type { DocumentoGerado, TipoDocumento } from "@/lib/types"
+import type { Apontamento, DocumentoGerado, TipoDocumento } from "@/lib/types"
 
 /**
  * A página do documento gerado.
@@ -23,6 +23,66 @@ export function rotaDosDocumentosDoProcesso(processoId: string, juntada = false)
   const consulta = new URLSearchParams({ processo: processoId })
   if (juntada) consulta.set("juntada", "1")
   return `/documentos?${consulta.toString()}`
+}
+
+/** O editor do documento do processo. */
+export function rotaDoEditor(processoId: string, tipo: TipoDocumento): string {
+  return `/processos/documento?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
+}
+
+/**
+ * O editor aberto para retificar o apontamento (ADR-114 do back-end): na seção dele, ou na primeira quando ele só
+ * aponta o documento. Apontamento do Processo não tem onde retificar.
+ */
+export function rotaDaRetificacao(processoId: string, apontamento: Apontamento): string | null {
+  if (!apontamento.documentoAlvo) return null
+  return `/processos/documento?${new URLSearchParams({
+    id: processoId,
+    tipo: CATALOGO[apontamento.documentoAlvo].slug,
+    secao: apontamento.secaoAlvo?.codigo ?? "1",
+    apontamento: apontamento.id,
+  }).toString()}`
+}
+
+/** O detalhe do processo. */
+export function rotaDoProcesso(processoId: string): string {
+  return `/processos/detalhe?${new URLSearchParams({ id: processoId }).toString()}`
+}
+
+/** O assistente do processo novo a partir do antigo (ADR-126 do back-end). */
+export function rotaDoProcessoNovo(processoAntigoId: string): string {
+  return `/processos/processo-novo?${new URLSearchParams({ id: processoAntigoId }).toString()}`
+}
+
+/** As manifestações do processo; com `manifestacaoId`, já aberta nela. */
+export function rotaDasManifestacoes(processoId: string, manifestacaoId?: string): string {
+  const consulta = new URLSearchParams({ id: processoId })
+  if (manifestacaoId) consulta.set("m", manifestacaoId)
+  return `/processos/manifestacoes?${consulta.toString()}`
+}
+
+/**
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end).
+ *
+ * @param fila os documentos a conferir depois deste, quando a conferência vem
+ *             do assistente de incorporação; com ela, o fim leva ao processo
+ */
+export function rotaDaConferenciaDaDivisao(processoId: string, tipo: TipoDocumento, fila?: TipoDocumento[]): string {
+  const consulta = new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug })
+  if (fila) consulta.set("fila", fila.map((t) => CATALOGO[t].slug).join(","))
+  return `/processos/conferir-divisao?${consulta.toString()}`
+}
+
+/** Para onde a conferência segue, confirmada ou deixada para depois. */
+export function depoisDaConferencia(
+  processoId: string,
+  tipo: TipoDocumento,
+  fila: TipoDocumento[] | undefined,
+  confirmada: boolean,
+): string {
+  if (fila === undefined) return confirmada ? rotaDoEditor(processoId, tipo) : rotaDoProcesso(processoId)
+  const [proximo, ...resto] = fila
+  return proximo ? rotaDaConferenciaDaDivisao(processoId, proximo, resto) : rotaDoProcesso(processoId)
 }
 
 /** Os documentos gerados de um processo, agrupados. */
@@ -63,4 +123,9 @@ export function agruparPorProcesso(documentos: DocumentoGerado[]): DocumentosDoP
 export function tiposNoAcervo(documentos: DocumentoGerado[]): { tipo: TipoDocumento; quantidade: number }[] {
   const tipos = ordenar([...new Set(documentos.map((documento) => documento.tipo))])
   return tipos.map((tipo) => ({ tipo, quantidade: documentos.filter((documento) => documento.tipo === tipo).length }))
+}
+
+/** O documento retificado fora da plataforma, depois da v1 (ADR-117 do back-end). */
+export function rotaDoRetificadoFora(processoId: string, tipo: TipoDocumento): string {
+  return `/processos/retificado-fora?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
 }

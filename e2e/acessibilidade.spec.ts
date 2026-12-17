@@ -1,7 +1,18 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota, sessaoAdmin, semSessao } from "./api"
+import {
+  comNormasGerais,
+  comProcessoEDocumento,
+  comSessao,
+  processo,
+  rota,
+  sessaoAdmin,
+  sessaoServidor,
+  semSessao,
+} from "./api"
+import { comAvisos } from "./avisos"
+import { naConferencia } from "./divisao"
 
 /**
  * Acessibilidade tem peso próprio aqui: o produto é usado por servidores
@@ -104,6 +115,27 @@ test("o cadastro de processo não tem violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("a incorporação de processo não tem violação grave", async ({ page }) => {
+  await comSessao(page)
+  await page.goto(rota("/processos/incorporar"))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("a conferência da divisão do documento feito fora não tem violação grave", async ({ page }) => {
+  await naConferencia(page)
+  await page.goto(rota(`/processos/conferir-divisao?id=${processo.id}&tipo=etp`))
+  await expect(page.getByRole("button", { name: "Confirmar Divisão" })).toBeVisible()
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("a etapa final com avisos do texto e de coerência não tem violação grave", async ({ page }) => {
+  await comAvisos(page)
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
+  await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("o timbre do órgão não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await page.goto(rota("/configuracoes/timbre"))
@@ -114,6 +146,54 @@ test("o timbre do órgão não tem violação grave", async ({ page }) => {
 test("o cadastro de secretarias não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await page.goto(rota("/configuracoes/secretarias"))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("os dados do órgão não têm violação grave", async ({ page }) => {
+  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+  await page.route("**/api/v1/organization-sizing", (r) =>
+    r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
+  )
+  await page.goto(rota("/configuracoes/orgao"))
+  await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("a prontidão do órgão não tem violação grave, com itens em cada situação", async ({ page }) => {
+  await comSessao(page, sessaoServidor)
+  await page.route("**/api/v1/organization-readiness", (r) =>
+    r.fulfill({
+      json: {
+        regulatingDecree: { status: "ATTENTION", reason: "WITHOUT_TEXT", decree: { id: "d1", citation: "Decreto nº 10.210" } },
+        regulationsWithoutText: { status: "ATTENTION", regulations: [{ id: "d1", citation: "Decreto nº 10.210" }] },
+        generalRegulations: {
+          status: "READY",
+          regulations: [{ code: "LEI-14133-2021", citation: "Lei nº 14.133/2021", version: 3, compiledOn: "2026-12-07" }],
+        },
+        dispensationLimits: { status: "READY", currentYear: 2026, fiscalYear: 2026, legalSource: "Decreto nº 12.807/2025" },
+        letterhead: { status: "MISSING", configured: false, hasLogo: false },
+        departments: { status: "READY", total: 2, incomplete: [] },
+        pca: { status: "MISSING", year: 2026 },
+        staff: { status: "READY", activeCoordinators: 1, pendingCoordinators: 0, otherStaff: 2, occupiedSeats: 3, maxUsers: 10 },
+        sizing: { status: "READY" },
+        organizationModels: { status: "INFO", count: 1 },
+        jurisprudence: { status: "INFO", count: 0 },
+      },
+    }),
+  )
+  await page.goto(rota("/configuracoes/prontidao"))
+  await expect(page.getByText(/itens prontos/)).toBeVisible()
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("as normas do órgão, com as normas gerais, não têm violação grave", async ({ page }) => {
+  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+  await comNormasGerais(page)
+  await page.goto(rota("/normas"))
+  await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })
@@ -148,6 +228,15 @@ test("o detalhe do processo não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await comProcessoEDocumento(page)
   await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("as manifestações com o quadro do caminho não têm violação grave", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  await page.goto(rota(`/processos/manifestacoes?id=${encodeURIComponent(processo.id)}`))
+  await expect(page.getByText("Edital não publicado.")).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })

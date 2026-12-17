@@ -9,11 +9,14 @@ import {
   IconClock,
   IconDownload,
   IconFile,
+  IconFolder,
   IconPlus,
 } from "@/components/ui/icons";
 import { ErrorState, SkeletonRows } from "@/components/shared/estados";
 import { Th } from "@/components/shared/tabela";
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios";
+import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos";
+import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido";
 import { useEstatisticas, useProcessos, useSessao } from "@/lib/api/hooks";
 import { dataPorExtenso, formatBRL, formatData, saudacao } from "@/lib/format";
 import PainelAdmin from "@/app/(app)/admin/PainelAdmin";
@@ -43,13 +46,23 @@ export default function Dashboard() {
           </h2>
           {sessao?.entidade && <p className="m-0 mt-0.5 text-sm text-text-muted">{sessao.entidade.nome}</p>}
         </div>
-        <Link
-          href="/processos/novo"
-          className="flex items-center gap-2 rounded-xl bg-royal px-5 py-2.75 text-md font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
-        >
-          <IconPlus size={15} strokeWidth={2.5} />
-          Novo Processo de Contratação
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {/* O processo aberto antes, no órgão, entra pelo mesmo assistente (ADR-103 do back-end). */}
+          <Link
+            href="/processos/incorporar"
+            className="flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-2.75 text-md font-semibold text-text-2 no-underline transition-colors hover:bg-ice"
+          >
+            <IconFolder size={15} />
+            Incorporar Processo
+          </Link>
+          <Link
+            href="/processos/novo"
+            className="flex items-center gap-2 rounded-xl bg-royal px-5 py-2.75 text-md font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
+          >
+            <IconPlus size={15} strokeWidth={2.5} />
+            Novo Processo de Contratação
+          </Link>
+        </div>
       </div>
 
       {/* Stats */}
@@ -148,7 +161,11 @@ export default function Dashboard() {
                       <ProgressoDosObrigatorios processo={p} barra />
                     </td>
                     <td className="px-4 py-3.25">
-                      <StatusBadge status={p.status} size="sm" />
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={p.status} size="sm" />
+                        <ApontamentosAbertos processo={p} />
+                        <ArquivamentoSugerido processo={p} />
+                      </div>
                     </td>
                     <td className="px-4 py-3.25 text-sm text-text-muted">{formatData(p.ultimaMovimentacaoEm)}</td>
                   </tr>

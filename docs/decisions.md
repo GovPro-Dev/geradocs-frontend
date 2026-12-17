@@ -245,6 +245,8 @@ Tomadas em 21/08/2026, junto com a §24. Fecham as cinco perguntas que o [plano 
 
 ### 25.1 Apontamentos por seção e parecer jurídico saem do produto
 
+> **Revisada em 12/12/2026** pela ADR-094 do back-end: o parecer e o despacho voltam como insumo que o servidor recebe e anexa, e os apontamentos como lista de trabalho do próprio servidor. O fluxo de aprovação continua fora (§24 a §26): nenhum status, fila, papel ou aprovação volta, e o parecer segue emitido e assinado no sistema do órgão.
+
 Nenhum dos dois sobrevive à remoção do fluxo. O `ApontamentoRetificacao` não vira revisão interna e não há campo para anexar o parecer do Art. 53 — ele é emitido e guardado no GPI.
 
 **Por quê:** ambos existiam como peças do fluxo entre setores. Mantê-los "por precaução", sem quem os produza, deixaria dois conceitos na interface que ninguém alimenta — e conceito órfão é lido por quem chega depois como funcionalidade a usar.
@@ -1789,3 +1791,19 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
 - **O que era.** A sessão durava 14 dias e se renovava a cada uso, então quem entrasse de vez em quando nunca mais digitava a senha. Quando a sessão caía com a tela aberta, nada levava a pessoa ao login: a sessão em cache ficava (`staleTime: Infinity`), e cada ação falhava com erro solto.
 - **Agora.** O back-end limita a sessão a 10h desde o login e 2h sem uso (ADR-092). No `auth-client`, a renovação recusada numa aba que tinha sessão chama os ouvintes de `aoExpirarSessao`. A primeira carga sem sessão e o "Sair" não contam como expiração, e servidor fora do ar também não. A `GuardaSessao` apaga da memória os dados da pessoa, marca a sessão como vazia e leva ao login, que mostra "Sua sessão expirou. Entre novamente para continuar." (`sessaoTerminouPorPrazo`). Um novo login apaga o aviso.
 - **Ordem de deploy.** Indiferente. Sem o back-end novo, a sessão só cai pelos 14 dias, e o aviso aparece do mesmo jeito.
+
+## 148. Achados de tela do teste da IA em produção (10/12/2026)
+
+- **O que era.** Três falhas de tela no teste da IA em produção:
+  - O aviso de referência federal do rascunho (ADR-079 e ADR-091 do back-end) entrava na lista recolhida "fontes não integradas", com o rótulo errado, e ninguém o via.
+  - Ao salvar uma seção, o `useAtualizarSecao` não esperava a releitura das seções. Por isso, a "Revisão com IA" começada logo depois do salvamento partia da lista antiga e pulava a última seção.
+  - A seção que ficou vazia, porque a geração dela falhou, sumia da conta da revisão, que dizia "2 com sugestão · 16 sem alteração" sem mencioná-la.
+- **Agora.** As três falhas foram corrigidas assim:
+  - O aviso de referência federal aparece aberto, num `InfoBanner` de alerta logo abaixo da seção. A separação fica em `lib/documentos/avisos-do-rascunho.ts`, pelo começo fixo do texto do aviso do servidor.
+  - O salvamento só termina com as seções já relidas.
+  - A contagem da revisão diz quantas seções não foram revisadas e quantas estão sem texto, e um alerta lista as seções sem texto.
+- **Ordem de deploy.** Indiferente: nada depende do back-end novo. Se o servidor mudar o começo do aviso federal, o aviso volta para a lista das fontes, sem quebrar a tela.
+
+## 149. A tela diz quando a IA devolveu o texto sem mudança, e por que recusou (15/12/2026)
+
+No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" sobre texto já escrito voltaram iguais, e a tela dizia "Rascunho gerado" (achado C-67). Agora, quando o texto volta igual, sem contar linhas em branco, o aviso é "A IA não encontrou o que mudar: o texto da seção ficou como estava." (`avisoDaGeracao`, em `lib/documentos/avisos-do-rascunho.ts`). A recusa do rascunho pela plataforma (502 `AI_GENERATED_DRAFT_REJECTED`) já chegava à tela pela mensagem do servidor; com o ADR-108 do back-end, essa mensagem diz o tipo do problema e que o texto da seção não mudou (C-66), sem mudança no front.

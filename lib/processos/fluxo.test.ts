@@ -73,4 +73,24 @@ describe("integridade da tabela", () => {
     expect(EVENTO_LABEL.troca_modalidade).toBeTruthy()
     expect(EVENTO_LABEL.retificacao).toBeTruthy()
   })
+
+  it("o documento de fora anexado tem rótulo próprio na trilha (ADR-105 do back-end)", () => {
+    expect(EVENTO_LABEL.documento_externo).toBe("Documento de Fora Anexado")
+    expect(new Set(TRANSICOES.map((t) => t.evento)).has("documento_externo")).toBe(false)
+  })
+
+  it("os atos das manifestações têm rótulo e não mudam o status (ADR-111 do back-end)", () => {
+    expect(EVENTO_LABEL.manifestacao_anexada).toBe("Manifestação Anexada")
+    expect(EVENTO_LABEL.manifestacao_corrigida).toBe("Manifestação Corrigida")
+    expect(EVENTO_LABEL.manifestacao_excluida).toBe("Manifestação Excluída")
+    expect(EVENTO_LABEL.apontamento_registrado).toBe("Apontamento Registrado")
+    expect(EVENTO_LABEL.apontamento_corrigido).toBe("Apontamento Corrigido")
+    // "Atendido" estaria errado para o não acolhido: o rótulo diz só que houve o registro.
+    expect(EVENTO_LABEL.apontamento_resolvido).toBe("Atendimento Registrado")
+    expect(EVENTO_LABEL.apontamento_reaberto).toBe("Apontamento Reaberto")
+    expect(EVENTO_LABEL.apontamento_excluido).toBe("Apontamento Excluído")
+    const comTransicao = new Set(TRANSICOES.map((t) => t.evento))
+    expect(comTransicao.has("manifestacao_anexada")).toBe(false)
+    expect(comTransicao.has("apontamento_resolvido")).toBe(false)
+  })
 })

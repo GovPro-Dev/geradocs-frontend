@@ -303,6 +303,9 @@ describe("juntadas exportadas", () => {
     fileName: "PROC-2026-000001-JUNTADA-TR-v1-ETP-v2.pdf",
     createdAt: "2026-10-14T18:44:00Z",
     createdByName: "Maria Costa",
+    responses: [
+      { manifestationId: "m-1", manifestationLabel: "Parecer jurídico nº 471/2025 · Procuradoria", responseVersion: 2 },
+    ],
     items: [
       { documentType: "TR", documentVersion: 1 },
       { documentType: "ETP", documentVersion: 2 },
@@ -331,6 +334,7 @@ describe("juntadas exportadas", () => {
       nomeDoArquivo: "PROC-2026-000001-JUNTADA-TR-v1-ETP-v2.pdf",
       exportadaEm: "2026-10-14T18:44:00Z",
       exportadaPor: "Maria Costa",
+      despachos: [{ manifestacaoId: "m-1", rotulo: "Parecer jurídico nº 471/2025 · Procuradoria", versao: 2 }],
       // Tipo que a interface não conhece não vira item sem rótulo.
       itens: [
         { tipo: "TR", versao: 1 },
@@ -338,6 +342,46 @@ describe("juntadas exportadas", () => {
       ],
     })
     expect(consultas).toEqual(["?processId=p-1", ""])
+  })
+
+  it("oferece os despachos vigentes e os manda à juntada antes dos documentos (ADR-120)", async () => {
+    let consulta = new URLSearchParams()
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/bundle/responses`, () =>
+        HttpResponse.json([
+          {
+            manifestationId: "m-1",
+            manifestationLabel: "Parecer jurídico nº 471/2025 · Procuradoria",
+            version: 2,
+            confirmedAt: "2026-12-16T10:00:00Z",
+            findingsTotal: 3,
+            findingsOpen: 1,
+          },
+        ]),
+      ),
+      http.get(`${urlDaApi}/procurement-processes/:id/bundle`, ({ request }) => {
+        consulta = new URL(request.url).searchParams
+        return HttpResponse.arrayBuffer(new TextEncoder().encode("%PDF").buffer as ArrayBuffer)
+      }),
+    )
+    const { baixarJuntada, despachosParaJuntada } = await carregarClienteLimpo()
+
+    expect(await despachosParaJuntada("p-1")).toEqual([
+      {
+        manifestacaoId: "m-1",
+        rotulo: "Parecer jurídico nº 471/2025 · Procuradoria",
+        versao: 2,
+        confirmadoEm: "2026-12-16T10:00:00Z",
+        apontamentos: 3,
+        abertos: 1,
+      },
+    ])
+    await baixarJuntada("p-1", "PDF", ["TR"], ["m-2", "m-1"])
+    expect(consulta.getAll("responses")).toEqual(["m-2", "m-1"])
+    expect(consulta.getAll("documents")).toEqual(["TR"])
+    await baixarJuntada("p-1", "DOCX", ["ETP"])
+    expect(consulta.getAll("responses")).toEqual([])
+    expect(consulta.get("format")).toBe("DOCX")
   })
 
   it("baixa de novo pela rota da juntada, com o nome que o servidor manda", async () => {

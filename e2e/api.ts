@@ -121,6 +121,19 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
       },
     }),
   )
+  // Depois de `/procurement-processes**`: o quadro do caminho (ADR-121) do
+  // processo novo, sem publicação, sem rodada e sem valor citado.
+  await page.route(`${API}/procurement-processes/*/path-board`, (rota) =>
+    rota.fulfill({ json: quadroVazio }),
+  )
+  // "Avaliar caminho" (ADR-122): os três caminhos do processo novo, sem avaliação.
+  await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) =>
+    rota.fulfill({ json: caminhosVazios }),
+  )
+  // Nenhum despacho de sugestão de arquivamento (ADR-123).
+  await page.route(`${API}/procurement-processes/*/archive-suggestions`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhum registro da decisão da autoridade (ADR-125).
+  await page.route(`${API}/procurement-processes/*/authority-decisions`, (rota) => rota.fulfill({ json: [] }))
   await page.route(`${API}/generated-documents`, (rota) => rota.fulfill({ json: [] }))
   // As juntadas exportadas (ADR-049): o órgão sem nenhuma é o caminho feliz.
   await page.route(`${API}/document-bundles**`, (rota) => rota.fulfill({ json: [] }))
@@ -130,12 +143,44 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
     }),
   )
   await page.route(`${API}/organizations**`, (rota) => rota.fulfill({ json: [] }))
+  // Depois de `/organizations**`: o espaço dos documentos de fora (ADR-106) no
+  // padrão de 100 MB, vazio. Um `[]` aqui viraria um espaço sem número na tela.
+  await page.route(`${API}/organizations/*/external-storage`, (rota) =>
+    rota.fulfill({ json: { limitBytes: 104_857_600, usedBytes: 0, remainingBytes: 104_857_600, defined: false } }),
+  )
   // Sem modelo de IA: é o padrão da instalação e o que roda hoje (ADR-029).
   await page.route(`${API}/ai/status`, (rota) => rota.fulfill({ json: { available: false } }))
   // Antes de `/users**`: a rota da foto é mais específica e devolve binário, não
   // JSON. Sem ela, `[]` chegaria como se fosse uma imagem.
   await page.route(`${API}/users/*/avatar`, (rota) => rota.fulfill({ status: 404, body: "" }))
   await page.route(`${API}/users**`, (rota) => rota.fulfill({ json: [] }))
+}
+
+/** O quadro do caminho do processo novo, como o servidor o devolve. */
+export const quadroVazio = {
+  phase: { signs: [], bidders: false },
+  timing: { openedOn: "2026-08-20", ageInDays: 0, crossedFiscalYear: false },
+  rounds: { manifestations: [], returned: [], modalityQuestioned: [] },
+  reach: { open: 0, conditioning: 0, targets: [], economicTopics: [] },
+  values: { registered: 485000, cited: [], diverge: false },
+}
+
+/** "Avaliar caminho" do processo novo, como o servidor o devolve. */
+export const caminhosVazios = {
+  options: [
+    { path: "RECTIFY", label: "Retificar", requires: [] },
+    { path: "RESPOND", label: "Responder", requires: [] },
+    {
+      path: "RESTART",
+      label: "Recomeçar",
+      requires: [
+        "Despacho de sugestão de arquivamento à autoridade, com os vícios item a item.",
+        "Decisão da autoridade: revogação ou anulação.",
+        "Processo novo com DFDs novos e os documentos refeitos.",
+      ],
+    },
+  ],
+  openFindings: 0,
 }
 
 /** Um processo com ETP previsto, como o servidor o devolve. */
@@ -222,6 +267,30 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/contracting-contexts`, (rota) =>
     rota.fulfill({ json: { catalogVersion: "2026-11", contexts: [] } }),
   )
+  // Os documentos feitos fora (ADR-105): o processo nativo não tem nenhum.
+  await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
+  // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
+  await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
+  // O quadro do caminho (ADR-121): o do processo novo.
+  await page.route(`${API}/procurement-processes/*/path-board`, (rota) => rota.fulfill({ json: quadroVazio }))
+  // "Avaliar caminho" (ADR-122): os três caminhos, sem avaliação.
+  await page.route(`${API}/procurement-processes/*/path-assessment`, (rota) => rota.fulfill({ json: caminhosVazios }))
+  // Nenhum despacho de sugestão de arquivamento (ADR-123).
+  await page.route(`${API}/procurement-processes/*/archive-suggestions`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhum registro da decisão da autoridade (ADR-125).
+  await page.route(`${API}/procurement-processes/*/authority-decisions`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhum despacho de resposta confirmado (ADR-118).
+  await page.route(`${API}/procurement-processes/*/manifestations/*/responses`, (rota) => rota.fulfill({ json: [] }))
+  // Os despachos que podem abrir a juntada (ADR-120): nenhum confirmado.
+  await page.route(`${API}/procurement-processes/*/bundle/responses`, (rota) => rota.fulfill({ json: [] }))
+  // E, sem manifestação, nenhum apontamento para o documento (ADR-114).
+  await page.route(`${API}/procurement-processes/*/documents/*/findings`, (rota) =>
+    rota.fulfill({ json: { findings: [] } }),
+  )
+  // E nenhum aviso sem IA no texto (ADR-115).
+  await page.route(`${API}/procurement-processes/*/documents/*/warnings`, (rota) =>
+    rota.fulfill({ json: { warnings: [], coherence: [] } }),
+  )
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),
   )
@@ -286,3 +355,44 @@ export const CITACAO_PCA = [
   "- Cimento CP-II 50 kg.",
   "Quanto a eles, registra-se: [justificar a contratação não prevista no Plano de Contratações Anual].",
 ].join("\n\n")
+
+const normasGerais = [
+  {
+    code: "LEI-14133-2021",
+    kind: "LAW",
+    kindLabel: "Lei",
+    number: "14.133",
+    publishedOn: "2021-04-01",
+    title: "Lei de Licitações e Contratos Administrativos.",
+    citation: "Lei nº 14.133, de 1º de abril de 2021",
+    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm",
+    compiledOn: "2026-12-12",
+    version: 1,
+    characters: 267673,
+  },
+  {
+    code: "DECRETO-12807-2025",
+    kind: "DECREE",
+    kindLabel: "Decreto",
+    number: "12.807",
+    publishedOn: "2025-12-29",
+    title: "Atualiza os valores estabelecidos na Lei nº 14.133, de 1º de abril de 2021.",
+    citation: "Decreto nº 12.807, de 29 de dezembro de 2025",
+    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm",
+    compiledOn: "2026-12-12",
+    version: 1,
+    characters: 1865,
+  },
+]
+
+/**
+ * O acervo do órgão vazio e as normas gerais da plataforma (ADR-098). Sem
+ * argumento, a resposta é a do back-end anterior à ADR-099, sem os campos da
+ * atualização; `daLei` acrescenta campos à Lei 14.133.
+ */
+export async function comNormasGerais(page: Page, daLei: Record<string, unknown> = {}) {
+  await page.route("**/api/v1/regulations", (r) => r.fulfill({ json: [] }))
+  await page.route("**/api/v1/general-regulations", (r) =>
+    r.fulfill({ json: [{ ...normasGerais[0], ...daLei }, normasGerais[1]] }),
+  )
+}

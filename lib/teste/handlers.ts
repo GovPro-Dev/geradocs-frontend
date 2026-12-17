@@ -1,15 +1,50 @@
 import { HttpResponse, http } from "msw"
 
-import { autenticacao, documentoApi, geracaoApi, processoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
+import {
+  autenticacao,
+  documentoApi,
+  geracaoApi,
+  normasGeraisApi,
+  processoApi,
+  sessaoServidor,
+} from "@/lib/teste/fixtures-api"
 
 const API = "http://localhost:8080/api/v1"
 
 /** Caminho feliz. Cada teste sobrescreve o que precisa com `servidor.use`. */
+/** O quadro do caminho do processo novo: sem publicação, sem rodada, sem valor citado. */
+export const quadroVazioApi = {
+  phase: { signs: [], bidders: false },
+  timing: { openedOn: "2026-12-01", ageInDays: 16, crossedFiscalYear: false },
+  rounds: { manifestations: [], returned: [], modalityQuestioned: [] },
+  reach: { open: 0, conditioning: 0, targets: [], economicTopics: [] },
+  values: { registered: 12500, cited: [], diverge: false },
+}
+
+/** "Avaliar caminho" do processo novo: os três caminhos, sem item aberto, sem avaliação nem escolha. */
+export const caminhosVaziosApi = {
+  options: [
+    { path: "RECTIFY", label: "Retificar", requires: [] },
+    { path: "RESPOND", label: "Responder", requires: [] },
+    {
+      path: "RESTART",
+      label: "Recomeçar",
+      requires: [
+        "Despacho de sugestão de arquivamento à autoridade, com os vícios item a item.",
+        "Decisão da autoridade: revogação ou anulação.",
+        "Processo novo com DFDs novos e os documentos refeitos.",
+      ],
+    },
+  ],
+  openFindings: 0,
+}
+
 export const handlers = [
   http.post(`${API}/auth/login`, () => HttpResponse.json(autenticacao)),
   http.post(`${API}/auth/refresh`, () => HttpResponse.json(autenticacao)),
   http.post(`${API}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/me`, () => HttpResponse.json(sessaoServidor)),
+  http.get(`${API}/general-regulations`, () => HttpResponse.json(normasGeraisApi)),
   http.post(`${API}/auth/password-recovery`, () => new HttpResponse(null, { status: 202 })),
   http.post(`${API}/auth/password-reset`, () => new HttpResponse(null, { status: 204 })),
 
@@ -28,6 +63,12 @@ export const handlers = [
       defined: true,
       available: true,
     }),
+  ),
+
+  // O espaço dos documentos de fora do órgão (ADR-106): no caminho feliz, o
+  // padrão de 100 MB, vazio. Um teste do aviso o troca por cheio ou desligado.
+  http.get(`${API}/organizations/:id/external-storage`, () =>
+    HttpResponse.json({ limitBytes: 104857600, usedBytes: 0, remainingBytes: 104857600, defined: false }),
   ),
 
   // O aproveitamento da IA da entidade (ADR-071): no caminho feliz, ainda sem proposta decidida.
@@ -63,6 +104,19 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/versions`, () =>
     HttpResponse.json([]),
   ),
+  // O documento sem versão 0 feita fora: a etapa final e a errata perguntam
+  // sempre, e o caso comum não pede escolha (ADR-109 do back-end).
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+    HttpResponse.json({
+      revision: null,
+      pieceNumber: null,
+      choiceRequired: false,
+      incorporationBlockedReason: null,
+      differences: [],
+      errataAvailable: false,
+      pagesAvailable: false,
+    }),
+  ),
   // A impressão do arquivo, desde o 11.1: gerar um documento passa por aqui, e
   // sem a rota toda geração no teste falharia por rota ausente.
   http.post(`${API}/procurement-processes/:id/documents/:tipo/generations`, () =>
@@ -76,6 +130,31 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/generations`, () =>
     HttpResponse.json([geracaoApi]),
   ),
+  // Nenhum fato nos autos e nenhuma conferência (ADR-113 do back-end): a lista
+  // de apontamentos lê isto sempre. Quem testa a conferência declara a sua.
+  http.get(`${API}/procurement-processes/:id/manifestations/:m/check`, () =>
+    HttpResponse.json({ findings: [], checked: [], notChecked: [], calls: 0 }),
+  ),
+  // Nenhum despacho de resposta confirmado (ADR-118 do back-end): a manifestação
+  // aberta lê isto sempre. Quem testa o despacho declara o seu.
+  http.get(`${API}/procurement-processes/:id/manifestations/:m/responses`, () => HttpResponse.json([])),
+  // Os despachos que podem abrir a juntada (ADR-120): nenhum confirmado é o caminho comum.
+  http.get(`${API}/procurement-processes/:id/bundle/responses`, () => HttpResponse.json([])),
+  // Nenhum apontamento para o documento (ADR-114 do back-end): o editor e a
+  // etapa final leem isto sempre. Quem testa o atendimento declara o seu.
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/findings`, () => HttpResponse.json({ findings: [] })),
+  // O quadro do caminho (ADR-121 do back-end): o processo novo, sem manifestação.
+  // Quem testa o quadro declara o seu.
+  http.get(`${API}/procurement-processes/:id/path-board`, () => HttpResponse.json(quadroVazioApi)),
+  // "Avaliar caminho" (ADR-122 do back-end): o do processo novo. Quem testa a avaliação declara a sua.
+  http.get(`${API}/procurement-processes/:id/path-assessment`, () => HttpResponse.json(caminhosVaziosApi)),
+  // Nenhum despacho de sugestão de arquivamento (ADR-123 do back-end). Quem testa o despacho declara o seu.
+  http.get(`${API}/procurement-processes/:id/archive-suggestions`, () => HttpResponse.json([])),
+  // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
+    HttpResponse.json({ warnings: [], coherence: [] }),
+  ),
 ]
 
 export const urlDaApi = API
+

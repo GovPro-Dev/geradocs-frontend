@@ -1,11 +1,19 @@
 import { HttpResponse, http } from "msw"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import NormasDoOrgao from "@/app/(app)/normas/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
+import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+
+const toast = vi.fn()
+vi.mock("@/components/shared/providers", async (original) => ({
+  ...(await original<typeof import("@/components/shared/providers")>()),
+  useToast: () => toast,
+}))
+
+beforeEach(() => toast.mockReset())
 
 /**
  * Normas do Órgão (ADR-043 do back-end).
@@ -118,6 +126,101 @@ describe("normas do órgão", () => {
 
     expect(screen.getByText("Informe a ementa ou o assunto da norma.")).toBeInTheDocument()
     expect(screen.getByText(/Anexe o arquivo da norma/)).toBeInTheDocument()
+  })
+
+  it("a norma nova pode substituir uma vigente: a substituída vai junto, e a revogada não aparece (ADR-100)", async () => {
+    comPerfil("COORDENADOR")
+    const revogada = { ...decreto, id: "0b4f1c2e-2222-4222-8333-444455556666", number: "8.000", status: "REVOKED" }
+    comNormas([decreto, revogada])
+    let dados: Record<string, unknown> | undefined
+    servidor.use(
+      http.post(`${urlDaApi}/regulations`, async ({ request }) => {
+        dados = JSON.parse(await ((await request.formData()).get("dados") as Blob).text())
+        return HttpResponse.json({ ...decreto, number: "11.002" }, { status: 201 })
+      }),
+    )
+    renderizar(<NormasDoOrgao />)
+
+    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "11.002")
+    await userEvent.type(screen.getByPlaceholderText(/Regulamenta a Lei nº 14.133\/2021 no âmbito/), "Novo regulamento")
+    await userEvent.upload(
+      screen.getByLabelText(/Clique para selecionar a norma/),
+      new File(["Art. 1º"], "decreto.txt", { type: "text/plain" }),
+    )
+    expect(screen.queryByText(/a substituída é revogada/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Norma que esta substitui" }))
+    expect(screen.queryByRole("option", { name: /Decreto nº 8.000/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("option", { name: "Decreto nº 10.210, de 05/03/2025" }))
+    expect(
+      screen.getByText("Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso."),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)!)
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Norma cadastrada. A norma substituída foi revogada."))
+    expect(dados).toMatchObject({ number: "11.002", replaces: decreto.id })
+  })
+
+  it("sem norma vigente, o cadastro não oferece o que substituir; Nenhuma não manda substituição", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([])
+    renderizar(<NormasDoOrgao />)
+    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    expect(screen.queryByRole("button", { name: "Norma que esta substitui" })).not.toBeInTheDocument()
+  })
+
+  it("na jurisprudência, o número se escreve como o tribunal escreve", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([])
+    renderizar(<NormasDoOrgao />)
+
+    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    expect(screen.queryByText(/Como o tribunal escreve/)).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Ex.: 10.210/2025")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
+    await userEvent.click(screen.getByRole("option", { name: "Jurisprudência" }))
+
+    expect(screen.getByText("Como o tribunal escreve; é assim que a norma é citada.")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Ex.: Acórdão 1.234/2024-TCU-Plenário")).toBeInTheDocument()
+  })
+
+  it("cadastrar a Lei 14.133 avisa que ela já vem com a plataforma, sem impedir", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([])
+    renderizar(<NormasDoOrgao />)
+
+    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "14.133/2021")
+    expect(screen.queryByText(/já vem com a plataforma/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
+    await userEvent.click(screen.getByRole("option", { name: "Lei" }))
+
+    expect(
+      screen.getByText("A Lei nº 14.133/2021 já vem com a plataforma, em Normas gerais: não precisa cadastrá-la."),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)).toBeEnabled()
+  })
+
+  it("abaixo do acervo do órgão, as normas gerais da plataforma, só para leitura", async () => {
+    comPerfil("COORDENADOR")
+    comNormas([decreto])
+    renderizar(<NormasDoOrgao />)
+
+    expect(await screen.findByRole("heading", { name: "Normas gerais" })).toBeInTheDocument()
+    expect(await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeInTheDocument()
+    // A contagem do acervo é só das normas do órgão.
+    expect(screen.getByText(/1 norma · 1 vigente/)).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Revogar" })).toHaveLength(1)
+  })
+
+  it("o acórdão aparece no acervo citado pelo número", async () => {
+    comPerfil("SERVIDOR")
+    comNormas([
+      { ...decreto, kind: "JURISPRUDENCE", kindLabel: "Jurisprudência", number: "Acórdão 1.234/2024-TCU-Plenário", publishedOn: "2024-06-19" },
+    ])
+    renderizar(<NormasDoOrgao />)
+
+    expect(await screen.findByRole("heading", { name: "Acórdão 1.234/2024-TCU-Plenário, de 19/06/2024" })).toBeInTheDocument()
   })
 
   it("excluir exige justificativa e lembra que norma que deixou de valer se revoga", async () => {

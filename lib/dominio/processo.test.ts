@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
+  NUMERO_NO_ORGAO_MAX,
+  problemaNoNumeroNoOrgao,
+  problemaNoNumeroDoIncorporado,
+  problemaNaAberturaNoOrgao,
+  LEI_14133_PUBLICADA,
   documentosPendentes,
   documentosPorFazerSemCobranca,
   statusDoDocumentoNoProcesso,
@@ -118,5 +123,74 @@ describe("statusDoDocumentoNoProcesso", () => {
   it("os demais tipos não mexem em status nenhum", () => {
     expect(statusDoDocumentoNoProcesso("Edital")).toEqual({})
     expect(statusDoDocumentoNoProcesso("Cotação")).toEqual({})
+  })
+})
+
+describe("problemaNoNumeroNoOrgao", () => {
+  it("em branco é não informado, e serve: o campo é opcional (ADR-096)", () => {
+    expect(problemaNoNumeroNoOrgao("")).toBeNull()
+    expect(problemaNoNumeroNoOrgao("   ")).toBeNull()
+    expect(problemaNoNumeroNoOrgao("004321/2025")).toBeNull()
+  })
+
+  it("aceita até 60 caracteres depois de aparar, como o back-end", () => {
+    expect(NUMERO_NO_ORGAO_MAX).toBe(60)
+    expect(problemaNoNumeroNoOrgao("9".repeat(60))).toBeNull()
+    expect(problemaNoNumeroNoOrgao(` ${"9".repeat(60)} `)).toBeNull()
+    expect(problemaNoNumeroNoOrgao("9".repeat(61))).toBe("O número do processo no órgão tem até 60 caracteres.")
+  })
+})
+
+describe("problemaNoNumeroDoIncorporado", () => {
+  it("no incorporado o número é obrigatório, e em branco não serve", () => {
+    const falta = "Informe o número do processo no órgão: o processo incorporado precisa dele."
+    expect(problemaNoNumeroDoIncorporado("")).toBe(falta)
+    expect(problemaNoNumeroDoIncorporado("   ")).toBe(falta)
+  })
+
+  it("informado, vale o mesmo limite do campo opcional", () => {
+    expect(problemaNoNumeroDoIncorporado("004521/2025")).toBeNull()
+    expect(problemaNoNumeroDoIncorporado("9".repeat(60))).toBeNull()
+    expect(problemaNoNumeroDoIncorporado("9".repeat(61))).toBe("O número do processo no órgão tem até 60 caracteres.")
+  })
+})
+
+describe("problemaNaAberturaNoOrgao", () => {
+  const hoje = "2026-12-12"
+
+  it("aceita de 01/04/2021 até hoje, inclusive as duas pontas", () => {
+    expect(LEI_14133_PUBLICADA).toBe("2021-04-01")
+    expect(problemaNaAberturaNoOrgao("2021-04-01", hoje)).toBeNull()
+    expect(problemaNaAberturaNoOrgao("2025-10-07", hoje)).toBeNull()
+    expect(problemaNaAberturaNoOrgao(hoje, hoje)).toBeNull()
+  })
+
+  it("recusa a data ausente ou incompleta, como o campo a entrega", () => {
+    const falta = "Informe a data de abertura do processo no órgão."
+    expect(problemaNaAberturaNoOrgao("", hoje)).toBe(falta)
+    expect(problemaNaAberturaNoOrgao("2025-10", hoje)).toBe(falta)
+    expect(problemaNaAberturaNoOrgao("07/10/2025", hoje)).toBe(falta)
+  })
+
+  it("recusa a data futura, a partir de amanhã", () => {
+    expect(problemaNaAberturaNoOrgao("2026-12-13", hoje)).toBe("A data de abertura no órgão não pode ser futura.")
+  })
+
+  it("recusa a data anterior à Lei 14.133, a partir da véspera", () => {
+    expect(problemaNaAberturaNoOrgao("2021-03-31", hoje)).toBe(
+      "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada.",
+    )
+  })
+
+  it("sem o dia informado, compara com hoje em Brasília", () => {
+    vi.useFakeTimers()
+    // 01h30 UTC do dia 13 ainda é 22h30 do dia 12 em Brasília.
+    vi.setSystemTime(new Date("2026-12-13T01:30:00Z"))
+    try {
+      expect(problemaNaAberturaNoOrgao("2026-12-12")).toBeNull()
+      expect(problemaNaAberturaNoOrgao("2026-12-13")).toBe("A data de abertura no órgão não pode ser futura.")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

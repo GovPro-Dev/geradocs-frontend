@@ -106,4 +106,51 @@ describe("encerramento com pendências", () => {
     expect(gatilho).toHaveFocus()
     gatilho.remove()
   })
+
+  it("só com apontamentos abertos, diz quantos e não fala em documento (ADR-111 do back-end)", () => {
+    renderizar(
+      <EncerramentoComPendencias
+        pendentes={[]}
+        apontamentosAbertos={2}
+        pendente={false}
+        onConfirmar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    )
+    const dialogo = screen.getByRole("dialog", { name: /encerrar processo com pendências/i })
+    expect(dialogo).toHaveAccessibleDescription("Há 2 apontamentos de manifestação ainda abertos.")
+    expect(screen.getByRole("textbox", { name: /justificativa/i })).toHaveAttribute(
+      "placeholder",
+      "Explique por que o processo pode ser encerrado com apontamentos abertos.",
+    )
+  })
+
+  it("com documento e um apontamento aberto, diz os dois, no singular", () => {
+    renderizar(
+      <EncerramentoComPendencias
+        pendentes={["Termo de Referência"]}
+        apontamentosAbertos={1}
+        pendente={false}
+        onConfirmar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole("dialog", { name: /encerrar processo com pendências/i })).toHaveAccessibleDescription(
+      /Falta gerar 1 documento:.*Termo de Referência.*Há 1 apontamento de manifestação ainda aberto\./,
+    )
+    expect(screen.getByRole("textbox", { name: /justificativa/i })).toHaveAttribute(
+      "placeholder",
+      "Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos.",
+    )
+  })
+
+  it("só com documento por gerar, a justificativa fala só dos documentos", () => {
+    renderizar(
+      <EncerramentoComPendencias pendentes={["Termo de Referência"]} pendente={false} onConfirmar={vi.fn()} onCancelar={vi.fn()} />,
+    )
+    expect(screen.getByRole("textbox", { name: /justificativa/i })).toHaveAttribute(
+      "placeholder",
+      "Explique por que o processo pode ser encerrado sem esses documentos.",
+    )
+  })
 })
