@@ -1163,6 +1163,65 @@ describe("o despacho de resposta", () => {
     expect(segundo?.arquivos.map((a) => a.nomeDoArquivo)).toEqual(["P-DESPACHO-v2.docx", "outro.docx"])
   })
 
+  it("a redação pela IA manda a ciência e traz cada item com as citações e o motivo", async () => {
+    const capturado = capturarJson("post", `${ROTA}/response/draft`, {
+      text: "DO: Secretaria\n1. Parágrafo da IA.",
+      board: [
+        {
+          position: 1,
+          summary: "Matriz de riscos",
+          excerpt: '"matriz"',
+          attendance: "Justificativa de não aplicação · Atendido",
+          measure: "A matriz não se aplica.",
+          open: false,
+        },
+      ],
+      findingsTotal: 2,
+      findingsOpen: 0,
+      version: 3,
+      items: [
+        {
+          findingId: "f-1",
+          position: 1,
+          drafted: true,
+          citations: [{ text: "art. 22", origin: "a nota do servidor" }],
+        },
+        { findingId: "f-2", position: 2, drafted: false, reason: "A IA não redigiu este item.", citations: [] },
+      ],
+      calls: 2,
+    })
+    const { redigirDespachoComIa } = await cliente()
+
+    expect(await redigirDespachoComIa(PROCESSO, MANIFESTACAO)).toEqual({
+      texto: "DO: Secretaria\n1. Parágrafo da IA.",
+      quadro: [
+        {
+          item: 1,
+          apontamento: "Matriz de riscos",
+          trecho: '"matriz"',
+          atendimento: "Justificativa de não aplicação · Atendido",
+          providencia: "A matriz não se aplica.",
+          aberto: false,
+        },
+      ],
+      total: 2,
+      abertos: 0,
+      versao: 3,
+      itens: [
+        {
+          apontamentoId: "f-1",
+          item: 1,
+          redigido: true,
+          motivo: null,
+          citacoes: [{ texto: "art. 22", origem: "a nota do servidor" }],
+        },
+        { apontamentoId: "f-2", item: 2, redigido: false, motivo: "A IA não redigiu este item.", citacoes: [] },
+      ],
+      chamadas: 2,
+    })
+    expect(capturado.corpo).toEqual({ acknowledged: true })
+  })
+
   it("baixar pede a versão e o formato", async () => {
     const bytes = new Uint8Array([80, 75])
     servidor.use(

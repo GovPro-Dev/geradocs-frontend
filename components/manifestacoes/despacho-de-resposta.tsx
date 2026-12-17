@@ -2,17 +2,30 @@
 
 import { useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
-import { IconDownload } from "@/components/ui/icons"
-import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { Button, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
+import { IconDownload, IconSparkles } from "@/components/ui/icons"
+import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { Th } from "@/components/shared/tabela"
 import { baixarDespacho } from "@/lib/api/manifestacoes-client"
-import { useConfirmarDespacho, useDespachos, usePropostaDoDespacho } from "@/lib/api/hooks"
+import {
+  useConfirmarDespacho,
+  useDespachos,
+  useEstadoDaIa,
+  usePropostaDoDespacho,
+  useRedigirDespachoComIa,
+} from "@/lib/api/hooks"
+import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { celulasDoQuadro, problemaNoTextoDoDespacho, situacaoDosItens } from "@/lib/dominio"
-import { formatarBytes, formatDataHora } from "@/lib/format"
+import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
-import type { ArquivoDoDespacho, DespachoDeResposta as Despacho, LinhaDoQuadro, Manifestacao } from "@/lib/types"
+import type {
+  ArquivoDoDespacho,
+  DespachoDeResposta as Despacho,
+  LinhaDoQuadro,
+  Manifestacao,
+  RedacaoPelaIa,
+} from "@/lib/types"
 
 /** A mensagem do servidor, ou a de reserva. */
 function mensagem(erro: unknown, reserva: string): string {
@@ -116,6 +129,7 @@ function Redacao({
   const proposta = usePropostaDoDespacho(processoId, manifestacaoId, true)
   const confirmar = useConfirmarDespacho(processoId, manifestacaoId)
   const [digitado, setDigitado] = useState<string | null>(null)
+  const [redacao, setRedacao] = useState<RedacaoPelaIa | null>(null)
 
   if (proposta.isPending) return <LoadingState label="Montando a proposta..." />
   if (proposta.isError) {
@@ -135,17 +149,31 @@ function Redacao({
           Proposto no molde dos despachos, com uma frase por item. Revise e ajuste antes de confirmar: o arquivo sai
           com este texto.
         </p>
+        <RedigirComIa
+          processoId={processoId}
+          manifestacaoId={manifestacaoId}
+          resolvidos={total - abertos}
+          onRedigido={(redigida) => {
+            setRedacao(redigida)
+            setDigitado(redigida.texto)
+          }}
+        />
         <Textarea id={textoId} rows={14} value={texto} onChange={(e) => setDigitado(e.target.value)} />
         {digitado !== null && digitado !== proposto && (
           <button
             type="button"
-            onClick={() => setDigitado(null)}
+            onClick={() => {
+              setDigitado(null)
+              setRedacao(null)
+            }}
             className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm font-semibold text-royal"
           >
             Voltar ao texto proposto
           </button>
         )}
       </div>
+
+      {redacao && <ResultadoDaRedacao redacao={redacao} />}
 
       <div className="flex flex-col gap-2">
         <p className="m-0 text-sm font-semibold text-text-2">Prévia do quadro de atendimento</p>
@@ -192,6 +220,160 @@ function Redacao({
         </Button>
       </div>
     </div>
+  )
+}
+
+function plural(total: number, um: string, varios: string): string {
+  return total === 1 ? `1 ${um}` : `${formatContagemBR(total)} ${varios}`
+}
+
+/**
+ * Pede à IA o parágrafo de cada item resolvido (ADR-119 do back-end). Só vai
+ * com a ciência, e o texto que volta substitui o da caixa: nada é gravado até
+ * a confirmação.
+ */
+function RedigirComIa({
+  processoId,
+  manifestacaoId,
+  resolvidos,
+  onRedigido,
+}: {
+  processoId: string
+  manifestacaoId: string
+  /** Quantos apontamentos já têm a decisão registrada. */
+  resolvidos: number
+  onRedigido: (redacao: RedacaoPelaIa) => void
+}) {
+  const id = useId()
+  const showToast = useToast()
+  const estadoDaIa = useEstadoDaIa()
+  const redigir = useRedigirDespachoComIa(processoId, manifestacaoId)
+  const [pedindo, setPedindo] = useState(false)
+  const [ciencia, setCiencia] = useState(false)
+
+  const motivo =
+    resolvidos === 0
+      ? "Resolva ao menos um apontamento: a IA redige a partir das suas decisões."
+      : estadoDaIa === "verificando"
+        ? "Verificando a IA..."
+        : estadoDaIa === "sem-modelo"
+          ? "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível."
+          : estadoDaIa === "sem-teto"
+            ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+            : "A IA redige o parágrafo de cada item resolvido citando só o que está nas suas notas e nas normas."
+  // O limite do plano abre o aviso próprio (ADR 109): repetir aqui seria dizer a mesma coisa duas vezes.
+  const erro = redigir.isError && !ehLimiteDaIa(redigir.error) ? redigir.error : null
+
+  const enviar = () =>
+    redigir.mutate(undefined, {
+      onSuccess: (redigida) => {
+        setPedindo(false)
+        setCiencia(false)
+        onRedigido(redigida)
+        showToast("Texto redigido pela IA: revise antes de confirmar.")
+      },
+    })
+
+  if (!pedindo) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<IconSparkles size={14} />}
+            disabled={estadoDaIa !== "disponivel" || resolvidos === 0}
+            ariaDescribedBy={`${id}-motivo`}
+            onClick={() => {
+              redigir.reset()
+              setPedindo(true)
+            }}
+          >
+            Redigir com IA
+          </Button>
+        </div>
+        <p id={`${id}-motivo`} className="m-0 text-sm text-text-3">
+          {motivo}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <section aria-label="Redigir com IA" className="flex flex-col gap-2.5 rounded-md border border-border bg-ice p-3.5">
+      <p className="m-0 text-sm text-text-2">
+        Vão à IA {plural(resolvidos, "item resolvido", "itens resolvidos")}, com a sua decisão, a nota e as normas do
+        acervo. Os itens abertos ficam com a frase de pendência. O texto que voltar substitui o da caixa.
+      </p>
+      <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
+        <input
+          id={`${id}-ciencia`}
+          type="checkbox"
+          className="mt-0.5 size-4 accent-royal"
+          checked={ciencia}
+          onChange={(e) => setCiencia(e.target.checked)}
+        />
+        <span>
+          Estou ciente de que os apontamentos resolvidos, as minhas notas e os dados do processo vão para a IA de um
+          terceiro. CPF, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+        </span>
+      </label>
+      {erro && <ValidationMsg type="error" msg={erro.message} />}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {redigir.isPending && <InlineSpinner label="Redigindo... aguarde." />}
+        <Button size="sm" variant="ghost" disabled={redigir.isPending} onClick={() => setPedindo(false)}>
+          Cancelar
+        </Button>
+        <Button
+          size="sm"
+          icon={<IconSparkles size={14} />}
+          disabled={!ciencia || redigir.isPending}
+          onClick={enviar}
+        >
+          Enviar à IA
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/** Item a item: o que a IA redigiu, com a origem de cada citação, e o que ficou com o texto proposto. */
+function ResultadoDaRedacao({ redacao }: { redacao: RedacaoPelaIa }) {
+  const redigidos = redacao.itens.filter((item) => item.redigido).length
+  return (
+    <section aria-label="Redação pela IA" className="flex flex-col gap-2">
+      <InfoBanner tone={redigidos === redacao.itens.length ? "success" : "warning"}>
+        {plural(redigidos, "item redigido", "itens redigidos")} pela IA de{" "}
+        {formatContagemBR(redacao.itens.length)} em {plural(redacao.chamadas, "chamada", "chamadas")}. Confira cada
+        citação antes de confirmar.
+      </InfoBanner>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {redacao.itens.map((item) => (
+          <li key={item.apontamentoId} className="rounded-md border border-border px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-text-1">Item {item.item}</span>
+              <Tag tone={item.redigido ? "success" : "warning"}>
+                {item.redigido ? "Redigido pela IA" : "Texto proposto"}
+              </Tag>
+            </div>
+            {item.motivo && <p className="m-0 mt-1 text-text-3">{item.motivo}</p>}
+            {item.citacoes.length > 0 && (
+              <ul aria-label={`Citações do item ${item.item}`} className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+                {item.citacoes.map((citacao, indice) => (
+                  <li key={`${indice}-${citacao.texto}`} className="text-text-2">
+                    <span className="font-semibold">{citacao.texto}</span>
+                    <span className="text-text-3"> · {citacao.origem}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {item.redigido && item.citacoes.length === 0 && (
+              <p className="m-0 mt-1 text-text-3">Sem dispositivo citado.</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

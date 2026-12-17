@@ -1828,6 +1828,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/proposal": {
         parameters: {
             query?: never;
@@ -4097,6 +4113,35 @@ export interface components {
             /** Format: int32 */
             position: number;
             summary: string;
+        };
+        ResponseDispatchCitationResponse: {
+            origin: string;
+            text: string;
+        };
+        ResponseDispatchDraftItemResponse: {
+            citations: components["schemas"]["ResponseDispatchCitationResponse"][];
+            drafted: boolean;
+            /** Format: uuid */
+            findingId: string;
+            /** Format: int32 */
+            position: number;
+            reason?: string;
+        };
+        ResponseDispatchDraftRequest: {
+            acknowledged?: boolean;
+        };
+        ResponseDispatchDraftResponse: {
+            board: components["schemas"]["ResponseDispatchBoardRowResponse"][];
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            items: components["schemas"]["ResponseDispatchDraftItemResponse"][];
+            text: string;
+            /** Format: int32 */
+            version: number;
         };
         ResponseDispatchFileResponse: {
             /** Format: int64 */
@@ -8103,6 +8148,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationReadingPreviewResponse"];
+                };
+            };
+        };
+    };
+    draftResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResponseDispatchDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResponseDispatchDraftResponse"];
                 };
             };
         };

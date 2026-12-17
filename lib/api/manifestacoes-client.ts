@@ -21,6 +21,7 @@ import type {
   PreviaDaConferencia,
   PropostaDoDespacho,
   PreviaDaLeitura,
+  RedacaoPelaIa,
   SituacaoDaConferencia,
   TextoDaManifestacao,
   TipoDocumento,
@@ -49,6 +50,7 @@ type ApontamentosDoDocumentoApi = components["schemas"]["DocumentFindingsRespons
 type TrocaApi = components["schemas"]["ReadingCorrectionsResponse"];
 type PropostaApi = components["schemas"]["ResponseDispatchProposalResponse"];
 type DespachoApi = components["schemas"]["ResponseDispatchResponse"];
+type RedacaoApi = components["schemas"]["ResponseDispatchDraftResponse"];
 
 const tipos: Record<TipoDocumento, DocumentoDaApi> = {
   "Cotação": "COTACAO",
@@ -328,9 +330,36 @@ function paraDespacho(item: DespachoApi): DespachoDeResposta {
 
 /** O despacho de resposta proposto (ADR-118 do back-end): o texto no molde e a prévia do quadro; não grava. */
 export async function propostaDoDespacho(processoId: string, manifestacaoId: string): Promise<PropostaDoDespacho> {
-  const proposta = await requisicaoProtegida<PropostaApi>(
-    `${daManifestacao(processoId, manifestacaoId)}/response/proposal`,
+  return paraProposta(
+    await requisicaoProtegida<PropostaApi>(`${daManifestacao(processoId, manifestacaoId)}/response/proposal`),
   );
+}
+
+/**
+ * A IA redige o parágrafo de cada item resolvido (ADR-119 do back-end). Só com
+ * a ciência: as decisões e as notas vão, mascaradas, à IA de um terceiro. Toda
+ * citação vem com a origem conferida; o item em que a IA inventou fica com a
+ * frase proposta, e o motivo vem junto. Nada é gravado.
+ */
+export async function redigirDespachoComIa(processoId: string, manifestacaoId: string): Promise<RedacaoPelaIa> {
+  const redacao = await requisicaoProtegida<RedacaoApi>(`${daManifestacao(processoId, manifestacaoId)}/response/draft`, {
+    method: "POST",
+    body: JSON.stringify({ acknowledged: true }),
+  });
+  return {
+    ...paraProposta(redacao),
+    itens: redacao.items.map((item) => ({
+      apontamentoId: item.findingId,
+      item: item.position,
+      redigido: item.drafted,
+      motivo: item.reason ?? null,
+      citacoes: item.citations.map((citacao) => ({ texto: citacao.text, origem: citacao.origin })),
+    })),
+    chamadas: redacao.calls,
+  };
+}
+
+function paraProposta(proposta: PropostaApi): PropostaDoDespacho {
   return {
     texto: proposta.text,
     quadro: proposta.board.map((linha) => ({

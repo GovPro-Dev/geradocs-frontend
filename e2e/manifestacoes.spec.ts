@@ -490,4 +490,114 @@ test.describe("o despacho de resposta", () => {
     await page.getByRole("button", { name: "Baixar o PDF da versão 2" }).click()
     expect((await baixado).suggestedFilename()).toBe("PROC-DESPACHO-v2.pdf")
   })
+
+  test("a IA redige o item resolvido com a origem de cada citação; o que ela inventou fica com o texto proposto", async ({
+    page,
+  }) => {
+    const PARAGRAFO =
+      "Quanto à memória de cálculo, ela consta dos autos, nos termos do art. 23 da Lei nº 14.133/2021."
+    const REDIGIDO = `DO: Secretaria de Saúde\nAO: Procuradoria Municipal\n\n1. ${PARAGRAFO}\n2. Juntar a CND: atendido com a juntada de documento.`
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+    await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+      r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+    )
+    await comManifestacoes(page, [manifestacao({ openFindings: 0, totalFindings: 2 })])
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1`, (r) =>
+      r.fulfill({
+        json: {
+          manifestation: manifestacao({ openFindings: 0, totalFindings: 2 }),
+          files: [manifestacao().currentFile],
+          findings: [apontamento()],
+        },
+      }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/text`, (r) =>
+      r.fulfill({ json: { revision: 1, source: "EXTRACTED", text: TEXTO, needsTranscription: false } }),
+    )
+    const quadro = [
+      {
+        position: 1,
+        summary: "Incluir a memória de cálculo do quantitativo",
+        excerpt: '"justificativa do quantitativo estimado"',
+        attendance: "Justificativa de não aplicação · Atendido",
+        measure: "A memória está nos autos.",
+        open: false,
+      },
+      {
+        position: 2,
+        summary: "Juntar a CND",
+        excerpt: '"juntar a certidão"',
+        attendance: "Juntada de documento · Atendido",
+        measure: "Peça 50.",
+        open: false,
+      },
+    ]
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/response/proposal`, (r) =>
+      r.fulfill({ json: { text: PROPOSTO, board: quadro, findingsTotal: 2, findingsOpen: 0, version: 0 } }),
+    )
+    const pedidos: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/response/draft`, (r) => {
+      pedidos.push(r.request().postDataJSON())
+      return r.fulfill({
+        json: {
+          text: REDIGIDO,
+          board: quadro,
+          findingsTotal: 2,
+          findingsOpen: 0,
+          version: 0,
+          items: [
+            {
+              findingId: "ap-1",
+              position: 1,
+              drafted: true,
+              citations: [
+                { text: "art. 23", origin: "a manifestação" },
+                { text: "14.133/2021", origin: "a nota do servidor" },
+              ],
+            },
+            {
+              findingId: "ap-2",
+              position: 2,
+              drafted: false,
+              reason:
+                'A IA citou "Acórdão TCU nº 1.234/2019", que não está nas fontes do item, mesmo na segunda tentativa: ficou o texto proposto.',
+              citations: [],
+            },
+          ],
+          calls: 2,
+        },
+      })
+    })
+    const enviados: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/responses`, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: enviados.length > 0 ? [versao(1)] : [] })
+      enviados.push(r.request().postDataJSON())
+      return r.fulfill({ status: 201, json: versao(1) })
+    })
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
+    await page.getByRole("button", { name: "Redigir Despacho" }).click()
+    const texto = page.getByLabel("Texto do despacho")
+    await expect(texto).toHaveValue(PROPOSTO)
+    await page.getByRole("button", { name: "Redigir com IA" }).click()
+    const enviar = page.getByRole("button", { name: "Enviar à IA" })
+    await expect(enviar).toBeDisabled()
+    await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
+    await enviar.click()
+
+    await expect(texto).toHaveValue(REDIGIDO)
+    expect(pedidos).toEqual([{ acknowledged: true }])
+    const resultado = page.getByRole("region", { name: "Redação pela IA" })
+    await expect(resultado).toContainText("1 item redigido pela IA de 2 em 2 chamadas.")
+    const citacoes = resultado.getByRole("list", { name: "Citações do item 1" }).getByRole("listitem")
+    await expect(citacoes).toHaveText(["art. 23 · a manifestação", "14.133/2021 · a nota do servidor"])
+    await expect(resultado).toContainText("Texto proposto")
+    await expect(resultado).toContainText('A IA citou "Acórdão TCU nº 1.234/2019"')
+
+    await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
+    await expect(page.getByText("Despacho versão 1 gerado.")).toBeVisible()
+    expect(enviados).toEqual([{ text: REDIGIDO, expectedVersion: 0 }])
+  })
 })
