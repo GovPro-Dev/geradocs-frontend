@@ -27,7 +27,7 @@ import type {
 } from "@/lib/types"
 
 /**
- * A conferência da divisão do documento feito fora (ADR-108 do back-end):
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end):
  * cada bloco do original ao lado do destino. Confirmar escreve o texto no
  * rascunho e registra para onde foi cada trecho. A IA pode sugerir o destino
  * do que ficou sem lugar (ADR-110 do back-end); a sugestão só preenche a tela.

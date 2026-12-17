@@ -134,7 +134,7 @@ test("no assistente: cada documento escolhe arquivo ou elaboração, e os arquiv
   )
 
   await incorporar.click()
-  // A incorporação termina na conferência da divisão, um documento por vez (ADR-108 do back-end).
+  // A incorporação termina na conferência da divisão, um documento por vez (ADR-129 do back-end).
   await expect(page).toHaveURL(new RegExp(`/processos/conferir-divisao/?\\?id=${incorporado.id}&tipo=etp&fila=tr$`))
   expect(ordem).toEqual(["processo", "ETP", "TR"])
   expect(envios).toEqual([

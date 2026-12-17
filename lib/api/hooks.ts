@@ -1503,7 +1503,7 @@ export function usePropostaDeDivisao(
 }
 
 /**
- * Confirma a divisão conferida (ADR-108 do back-end). O rascunho, a lista das
+ * Confirma a divisão conferida (ADR-129 do back-end). O rascunho, a lista das
  * revisões (quem conferiu), a trilha e o progresso do processo mudam juntos.
  */
 /** O que iria à IA na sugestão da divisão (ADR-110 do back-end). É POST, mas não chama a IA nem grava. */

@@ -518,7 +518,7 @@ function escolha(bloco: number, destino: DestinoDoBloco, inicio?: number): Escol
 }
 
 /**
- * Confirma a divisão conferida (ADR-108 do back-end): o texto vai para o
+ * Confirma a divisão conferida (ADR-129 do back-end): o texto vai para o
  * rascunho e a divisão fica registrada. Devolve o documento como o editor o abre.
  */
 export async function confirmarDivisao(

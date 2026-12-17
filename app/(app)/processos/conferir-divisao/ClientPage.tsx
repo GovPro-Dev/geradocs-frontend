@@ -18,7 +18,7 @@ import { formatarBytes } from "@/lib/format"
 import type { TipoDocumento } from "@/lib/types"
 
 /**
- * A conferência da divisão do documento feito fora (ADR-108 do back-end).
+ * A conferência da divisão do documento feito fora (ADR-129 do back-end).
  * Vale para a revisão vigente da versão 0. Vinda do assistente de
  * incorporação, segue para o próximo documento da fila.
  */

@@ -1377,7 +1377,7 @@ describe("quando o servidor recusa a geração por IA", () => {
   })
 })
 
-describe("a divisão do documento feito fora (ADR-107 e ADR-108)", () => {
+describe("a divisão do documento feito fora (ADR-107 e ADR-129)", () => {
   const rotaDaDivisao = `${urlDaApi}/procurement-processes/${PROCESSO}/documents/TR/external-versions/2/segmentation`
 
   const propostaApi = {

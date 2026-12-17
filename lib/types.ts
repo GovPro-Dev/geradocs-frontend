@@ -513,7 +513,7 @@ export interface VersaoExterna {
   /** O nome de quem anexou. */
   anexadoPor: string
   anexadoEm: string
-  /** Quem conferiu a divisão em seções desta revisão, quando conferida (ADR-108 do back-end). */
+  /** Quem conferiu a divisão em seções desta revisão, quando conferida (ADR-129 do back-end). */
   divisaoConferidaPor?: string
   divisaoConferidaEm?: string
 }
@@ -561,7 +561,7 @@ export interface PropostaDeDivisao {
   avisos: AvisoDoTexto[]
 }
 
-/** Para onde vai um bloco na conferência (ADR-108 do back-end). */
+/** Para onde vai um bloco na conferência (ADR-129 do back-end). */
 export type DestinoDoBloco =
   | { tipo: "secao"; secao: string }
   | { tipo: "nova"; ancora: string }

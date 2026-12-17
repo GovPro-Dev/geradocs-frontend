@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { comProcessoEDocumento, comSessao, processo } from "./api"
 
 /**
- * O dublê da conferência da divisão (ADR-108 do back-end): o ETP feito fora,
+ * O dublê da conferência da divisão (ADR-129 do back-end): o ETP feito fora,
  * com preâmbulo, um bloco achado e um sem seção.
  */
 const API = "**/api/v1"
