@@ -6,14 +6,23 @@ import { Button, FileUpload, ValidationMsg } from "@/components/ui"
 import { IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
+import { chaveDoArquivo, RecorteDoPdf } from "@/components/manifestacoes/recorte-do-pdf"
 import { useAnexarManifestacao } from "@/lib/api/hooks"
-import { DADOS_DA_MANIFESTACAO_VAZIOS, problemaNoArquivoExterno, problemaNosDadosDaManifestacao } from "@/lib/dominio"
+import {
+  DADOS_DA_MANIFESTACAO_VAZIOS,
+  precisaDeRecorte,
+  recortavel,
+  problemaNoEnvioDoArquivo,
+  problemaNosDadosDaManifestacao,
+} from "@/lib/dominio"
 import { formatarBytes } from "@/lib/format"
 import type { DadosDaManifestacao, Manifestacao } from "@/lib/types"
 
 /**
  * Anexa o parecer, despacho ou outra manifestação que o processo recebeu. O
  * arquivo é obrigatório: é nele que o trecho de cada apontamento é conferido.
+ * O PDF pode ser recortado no navegador, e acima de 20 MB só sobe recortado
+ * (ADR-128 do back-end): vai o recorte, e a íntegra fica no computador.
  */
 export function AnexarManifestacao({
   processoId,
@@ -27,15 +36,22 @@ export function AnexarManifestacao({
   const showToast = useToast()
   const anexar = useAnexarManifestacao(processoId)
   const [arquivo, setArquivo] = useState<File | null>(null)
+  const [recorte, setRecorte] = useState<File | null>(null)
   const [dados, setDados] = useState<DadosDaManifestacao>(DADOS_DA_MANIFESTACAO_VAZIOS)
-  const problemaNoArquivo = arquivo ? problemaNoArquivoExterno(arquivo) : "Escolha o arquivo da manifestação."
+  const enviado = recorte ?? arquivo
+  const problemaNoArquivo = arquivo ? problemaNoEnvioDoArquivo(arquivo, recorte) : "Escolha o arquivo da manifestação."
   const problemaNosDados = problemaNosDadosDaManifestacao(dados)
   const problema = problemaNoArquivo ?? problemaNosDados
 
+  const escolher = (escolhido: File | null) => {
+    setArquivo(escolhido)
+    setRecorte(null)
+  }
+
   const enviar = () => {
-    if (!arquivo || problema) return
+    if (!enviado || problema) return
     anexar.mutate(
-      { arquivo, dados },
+      { arquivo: enviado, dados },
       {
         onSuccess: (manifestacao) => {
           showToast(
@@ -57,12 +73,16 @@ export function AnexarManifestacao({
         <FileUpload
           file={arquivo?.name ?? null}
           onChange={() => undefined}
-          onArquivo={setArquivo}
+          onArquivo={escolher}
           placeholder="Clique para selecionar o parecer ou despacho (PDF ou DOCX)"
         />
+        {arquivo && recortavel(arquivo) && (
+          <RecorteDoPdf key={chaveDoArquivo(arquivo)} arquivo={arquivo} onRecorte={setRecorte} />
+        )}
         {arquivo &&
+          !recorte &&
           (problemaNoArquivo ? (
-            <ValidationMsg type="error" msg={problemaNoArquivo} />
+            !precisaDeRecorte(arquivo) && <ValidationMsg type="error" msg={problemaNoArquivo} />
           ) : (
             <p className="m-0 text-sm text-text-3">{formatarBytes(arquivo.size)}</p>
           ))}

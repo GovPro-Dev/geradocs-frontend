@@ -1,5 +1,10 @@
-import { expect, type Page, test } from "@playwright/test"
+import { randomBytes } from "node:crypto"
 
+import AxeBuilder from "@axe-core/playwright"
+import { expect, type Page, test } from "@playwright/test"
+import { PDFDocument } from "pdf-lib"
+
+import { PDF_PROTEGIDO } from "../lib/teste/pdf-protegido"
 import { comProcessoEDocumento, comSessao, processo, quadroVazio, rota } from "./api"
 
 /**
@@ -1131,5 +1136,130 @@ test.describe("o despacho de resposta", () => {
     await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
     await expect(page.getByText("Despacho versão 1 gerado.")).toBeVisible()
     expect(enviados).toEqual([{ text: REDIGIDO, expectedVersion: 0 }])
+  })
+})
+
+test.describe("o recorte do PDF no navegador", () => {
+  const MB = 1024 * 1024
+
+  /**
+   * A íntegra de teste: `paginas` páginas com a largura 100 + i na página i e
+   * um anexo de bytes que não se comprimem, como as imagens de um digitalizado.
+   * O anexo fica no catálogo, fora das páginas, e o recorte não o leva.
+   */
+  async function integra(paginas: number, peso: number): Promise<Buffer> {
+    const documento = await PDFDocument.create()
+    for (let i = 1; i <= paginas; i++) documento.addPage([100 + i, 300])
+    await documento.attach(randomBytes(peso), "digitalizacao.bin", { mimeType: "application/octet-stream" })
+    return Buffer.from(await documento.save())
+  }
+
+  /** O arquivo de um envio multipart: o nome, como o navegador mandou, e o PDF. */
+  function arquivoDoEnvio(corpo: Buffer) {
+    const texto = corpo.toString("latin1")
+    const inicio = texto.indexOf("%PDF-")
+    const fim = texto.lastIndexOf("%%EOF") + "%%EOF".length
+    return { nome: /filename="([^"]*)"/.exec(corpo.toString("utf8"))?.[1], pdf: corpo.subarray(inicio, fim) }
+  }
+
+  async function graves(page: Page) {
+    const { violations } = await new AxeBuilder({ page }).include('section[aria-label="Recorte do PDF"]').analyze()
+    return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)
+  }
+
+  test("a íntegra acima de 20 MB fica no computador: só as páginas escolhidas sobem", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const arquivo = await integra(12, 21 * MB)
+    expect(arquivo.length).toBeGreaterThan(20 * MB)
+    const envios: Buffer[] = []
+    const lista: Record<string, unknown>[] = []
+    const nova = manifestacao({
+      kind: "ORDER",
+      kindLabel: "Despacho",
+      issuer: "Secretaria de Obras",
+      issuerNumber: undefined,
+      label: "Despacho · Secretaria de Obras",
+      currentFile: {
+        ...manifestacao().currentFile,
+        fileName: "integra (páginas 3 a 5).pdf",
+        byteSize: 2048,
+        textAvailable: false,
+      },
+      openFindings: 0,
+      openConditioningFindings: 0,
+      totalFindings: 0,
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations`, async (r) => {
+      if (r.request().method() !== "POST") return r.fulfill({ json: lista })
+      envios.push(r.request().postDataBuffer() ?? Buffer.alloc(0))
+      lista.push(nova)
+      return r.fulfill({ status: 201, json: nova })
+    })
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1`, (r) =>
+      r.fulfill({ json: { manifestation: nova, files: [nova.currentFile], findings: [] } }),
+    )
+    await page.route(`${API}/procurement-processes/*/manifestations/m-1/text`, (r) =>
+      r.fulfill({ json: { revision: 1, source: "NONE", text: "", needsTranscription: true } }),
+    )
+
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await page.getByRole("button", { name: "Anexar Manifestação" }).click()
+    await page.locator('input[type="file"]').setInputFiles({ name: "integra.pdf", mimeType: "application/pdf", buffer: arquivo })
+    const recorte = page.getByRole("region", { name: "Recorte do PDF" })
+    await expect(recorte).toContainText("acima de 20 MB. Recorte as páginas da manifestação")
+    await page.getByLabel(/Órgão ou Unidade Emissora/).fill("Secretaria de Obras")
+    const anexar = page.getByRole("button", { name: "Anexar", exact: true })
+    await expect(anexar).toBeDisabled()
+    await expect(page.getByText("Recorte as páginas da manifestação: o arquivo passa de 20 MB.")).toHaveCount(1)
+
+    await recorte.getByRole("button", { name: "Recortar Páginas" }).click()
+    await expect(recorte).toContainText("O PDF tem 12 páginas. Escolha as páginas da manifestação.")
+    await expect(recorte.getByRole("button", { name: "Enviar o Arquivo Inteiro" })).toHaveCount(0)
+    await recorte.getByLabel("Da Página").fill("3")
+    await recorte.getByLabel("Até a Página").fill("13")
+    await expect(recorte.getByRole("button", { name: "Recortar", exact: true })).toBeDisabled()
+    await expect(recorte).toContainText("Informe um intervalo de páginas entre 1 e 12, da menor para a maior.")
+    await recorte.getByLabel("Até a Página").fill("5")
+    await recorte.getByRole("button", { name: "Recortar", exact: true }).click()
+    await expect(recorte).toContainText(/Vai só o recorte: integra \(páginas 3 a 5\)\.pdf, \d/)
+    expect(await graves(page)).toEqual([])
+
+    await expect(anexar).toBeEnabled()
+    await anexar.click()
+    await expect(
+      page.getByText("Manifestação anexada. O arquivo não tem texto: cole a transcrição antes dos apontamentos."),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/m=m-1/)
+
+    expect(envios).toHaveLength(1)
+    const corpo = envios[0]!
+    // Sobem só as três páginas: o anexo de 21 MB ficou no computador.
+    expect(corpo.length).toBeLessThan(64 * 1024)
+    const enviado = arquivoDoEnvio(corpo)
+    expect(enviado.nome).toBe("integra (páginas 3 a 5).pdf")
+    const pecas = await PDFDocument.load(enviado.pdf)
+    expect(pecas.getPages().map((p) => p.getWidth())).toEqual([103, 104, 105])
+  })
+
+  test("o PDF protegido não se recorta e a tela manda baixar a peça no GPI", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [])
+    await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await page.getByRole("button", { name: "Anexar Manifestação" }).click()
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "protegido.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(PDF_PROTEGIDO, "base64"),
+    })
+    const recorte = page.getByRole("region", { name: "Recorte do PDF" })
+    await recorte.getByRole("button", { name: "Recortar Páginas" }).click()
+    await expect(recorte).toContainText(
+      "O PDF é protegido e não pode ser recortado aqui. Baixe a peça no GPI e anexe-a.",
+    )
+    // Pequeno, ele ainda pode subir inteiro: o servidor lê o que puder.
+    await page.getByLabel(/Órgão ou Unidade Emissora/).fill("Gabinete")
+    await expect(page.getByRole("button", { name: "Anexar", exact: true })).toBeEnabled()
   })
 })
