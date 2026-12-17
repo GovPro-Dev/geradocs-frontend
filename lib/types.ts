@@ -434,6 +434,11 @@ export type EventoProcesso =
   | "apontamento_resolvido"
   | "apontamento_reaberto"
   | "apontamento_excluido"
+  // A conferência com IA dos itens (ADR-113 do back-end).
+  | "apontamentos_conferidos"
+  // A ciência dos avisos sem IA do texto e de coerência (ADR-115 do back-end).
+  | "aviso_ciente"
+  | "coerencia_ciente"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
@@ -533,6 +538,8 @@ export interface PropostaDeDivisao {
   texto: string
   trechos: TrechoProposto[]
   secoes: SecaoDeDestino[]
+  /** Os avisos sem IA do texto da versão 0 (ADR-115 do back-end). Nunca travam a confirmação. */
+  avisos: AvisoDoTexto[]
 }
 
 /** Para onde vai um bloco na conferência (ADR-108 do back-end). */
@@ -853,7 +860,8 @@ export interface ArquivoDaManifestacao {
   revisao: number
   vigente: boolean
   nomeDoArquivo: string
-  formato: "PDF" | "DOCX"
+  /** "Texto" é o das Pendências internas, que a plataforma escreve (ADR-115 do back-end). */
+  formato: "PDF" | "DOCX" | "Texto"
   /** Em bytes. */
   tamanho: number
   sha256: string
@@ -897,6 +905,11 @@ export interface Manifestacao {
    * troca arquivo nem recebe transcrição, e o texto dela começa onde a de origem a apontou.
    */
   origem?: { manifestacaoId: string; revisao: number }
+  /**
+   * As Pendências internas (ADR-115 do back-end): a plataforma escreve o texto com as frases levadas dos avisos.
+   * Não troca arquivo, não é corrigida nem excluída, não é lida nem conferida pela IA e não recebe item à mão.
+   */
+  interna: boolean
 }
 
 /** Um item do que a manifestação pede, com o trecho literal conferido pelo servidor. */
@@ -913,7 +926,8 @@ export interface Apontamento {
   documentoAlvo?: TipoDocumento
   secaoAlvo?: { codigo: string; titulo: string }
   condicionaSeguimento: boolean
-  origem: "manual" | "ia"
+  /** "aviso": levado ao painel de um aviso do texto (ADR-115 do back-end). */
+  origem: "manual" | "ia" | "aviso"
   situacao: SituacaoDoApontamento
   situacaoRotulo: string
   forma?: FormaDeAtendimento
@@ -1139,4 +1153,52 @@ export interface PreviaDaConferencia {
 export interface EnvioDaConferencia {
   tirados: string[]
   ciencia: boolean
+}
+
+/** O tipo do aviso sem IA do texto do documento (ADR-115 do back-end). */
+export type TipoDeAvisoDoTexto =
+  | "pendencia"
+  | "marcador"
+  | "lei_revogada"
+  | "norma_revogada"
+  | "outro_processo"
+  | "acordao"
+  | "chatbot"
+
+/**
+ * Um aviso do texto, recalculado a cada leitura. Some com "Ciente" e volta se a
+ * frase mudar; a pendência e o marcador também podem ir ao painel.
+ */
+export interface AvisoDoTexto {
+  /** O hash do tipo, da seção e da frase: identifica o aviso naquele trecho. */
+  chave: string
+  tipo: TipoDeAvisoDoTexto
+  tipoRotulo: string
+  /** A pendência e o marcador: os que vão ao painel. */
+  vaiAoPainel: boolean
+  secao?: { codigo: string; titulo?: string }
+  /** O que foi achado: "R$ XX", "Lei 8.666/1993". */
+  assunto: string
+  frase: string
+  /** O item das Pendências internas, quando o aviso já foi levado ao painel. */
+  apontamentoId?: string
+}
+
+/** O dado que mudou noutro documento ou no cadastro e ainda aparece no texto (ADR-115 do back-end). */
+export interface AvisoDeCoerencia {
+  id: string
+  secao?: { codigo: string; titulo?: string }
+  /** O cadastro do processo, ou a versão do documento de onde o dado saiu. */
+  origem: { tipo: "cadastro" } | { tipo: "versao"; documento: string; versao: number }
+  dadoRotulo: string
+  antes: string
+  /** Sem valor quando o dado saiu. */
+  depois?: string
+  frase: string
+  criadoEm: string
+}
+
+export interface AvisosDoDocumento {
+  avisos: AvisoDoTexto[]
+  coerencia: AvisoDeCoerencia[]
 }

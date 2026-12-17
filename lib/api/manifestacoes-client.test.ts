@@ -561,6 +561,28 @@ describe("o apontamento", () => {
 describe("a leitura pela IA (ADR-112)", () => {
   const LEITURA = `${BASE}/manifestations/${MANIFESTACAO}/reading`
 
+  it("as Pendências internas vêm marcadas, com o arquivo de texto e os itens de origem Aviso", async () => {
+    servidor.use(
+      http.get(`${BASE}/manifestations/${MANIFESTACAO}`, () =>
+        HttpResponse.json({
+          manifestation: {
+            ...manifestacaoMinimaApi,
+            kind: "OTHER",
+            internal: true,
+            currentFile: { ...manifestacaoMinimaApi.currentFile, mediaType: "text/plain", fileName: "pendencias.txt" },
+          },
+          files: [],
+          findings: [{ ...apontamentoMinimoApi, origin: "WARNING" }],
+        }),
+      ),
+    )
+    const { detalharManifestacao } = await cliente()
+    const detalhe = await detalharManifestacao(PROCESSO, MANIFESTACAO)
+    expect(detalhe.manifestacao.interna).toBe(true)
+    expect(detalhe.manifestacao.arquivoVigente.formato).toBe("Texto")
+    expect(detalhe.apontamentos[0]?.origem).toBe("aviso")
+  })
+
   it("a homologação ligada traz a manifestação e a revisão de origem", async () => {
     servidor.use(
       http.get(`${BASE}/manifestations`, () =>

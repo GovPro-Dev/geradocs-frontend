@@ -47,6 +47,12 @@ import {
 } from "@/lib/api/authoring-client"
 import { confirmarContextos, contextosDoProcesso } from "@/lib/api/contextos-client"
 import {
+  darCienciaDaCoerencia,
+  darCienciaDoAviso,
+  lerAvisosDoDocumento,
+  levarAvisoAoPainel,
+} from "@/lib/api/avisos-client"
+import {
   anexarVersaoExterna,
   anexarVersoesExternas,
   definirEspacoExterno,
@@ -187,6 +193,8 @@ export const chaves = {
   apontamentosDosDocumentos: (processoId: string) => ["apontamentos-do-documento", processoId] as const,
   apontamentosDoDocumento: (processoId: string, tipo: TipoDocumento) =>
     ["apontamentos-do-documento", processoId, tipo] as const,
+  avisosDosDocumentos: (processoId: string) => ["avisos-do-documento", processoId] as const,
+  avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
   conferencia: (processoId: string, manifestacaoId: string) =>
     ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
 }
@@ -384,6 +392,8 @@ export function useAtualizarProcesso() {
       // O valor e o inciso são o que a conferência compara: mantê-la velha
       // mostraria um alerta que a edição acabou de resolver.
       void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processo.id) })
+      // Objeto, modalidade, valor e secretaria trocados viram aviso de coerência nos documentos (ADR-115 do back-end).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processo.id) })
     },
   })
 }
@@ -427,7 +437,11 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
     // 10/12/2026).
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) }),
+    onSuccess: () => {
+      // Os avisos do texto e os de coerência saem do texto salvo (ADR-115 do back-end).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      return queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
+    },
   })
 }
 
@@ -855,6 +869,8 @@ export function useGerarDocumento() {
       void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(input.processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(input.processoId) })
       void queryClient.invalidateQueries({ queryKey: ["manifestacao", input.processoId] })
+      // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(input.processoId) })
     },
   })
 }
@@ -2006,5 +2022,55 @@ export function useReabrirApontamento(processoId: string, manifestacaoId: string
     mutationFn: (input: { apontamentoId: string; versao: number }) =>
       reabrirApontamento(processoId, input.apontamentoId, input.versao),
     onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/**
+ * Os avisos sem IA do documento (ADR-115 do back-end): os do texto, recalculados
+ * pelo servidor a cada leitura, e os de coerência. Sempre relidos ao abrir.
+ */
+export function useAvisosDoDocumento(processoId: string, tipo: TipoDocumento, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.avisosDoDocumento(processoId, tipo),
+    queryFn: () => lerAvisosDoDocumento(processoId, tipo),
+    enabled: processoId !== "" && habilitado,
+    staleTime: 0,
+  })
+}
+
+/** "Ciente" no aviso do texto: some da lista e volta se a frase mudar. */
+export function useCienteDoAviso(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (chave: string) => darCienciaDoAviso(processoId, tipo, chave),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Leva a pendência ou o marcador ao painel, no grupo "Pendências internas". */
+export function useLevarAvisoAoPainel(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (chave: string) => levarAvisoAoPainel(processoId, tipo, chave),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      invalidarManifestacoes(queryClient, processoId)
+    },
+  })
+}
+
+/** "Ciente" no aviso de coerência. */
+export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (avisoId: string) => darCienciaDaCoerencia(processoId, tipo, avisoId),
+    onSettled: () => {
+      // Também no erro: o aviso que já saiu (404) some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }

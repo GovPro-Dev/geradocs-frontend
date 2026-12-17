@@ -1,6 +1,7 @@
 import "client-only";
 
 import { requisicaoProtegida } from "@/lib/api/auth-client";
+import { paraAvisoDoTexto } from "@/lib/api/avisos-client";
 import type { components } from "@/lib/api/gerado/v1";
 import type { ClausulaCondicional, SugestaoDaClausula, Veredito } from "@/lib/documentos/clausulas-condicionais";
 import type { Elaboracao } from "@/lib/documentos/elaboracao";
@@ -492,6 +493,7 @@ export async function proporDivisao(
       ancora: s.anchor,
       escrita: s.written,
     })),
+    avisos: r.warnings.map(paraAvisoDoTexto),
   };
 }
 

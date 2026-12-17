@@ -11,6 +11,7 @@ import {
   sessaoServidor,
   semSessao,
 } from "./api"
+import { comAvisos } from "./avisos"
 import { naConferencia } from "./divisao"
 
 /**
@@ -125,6 +126,13 @@ test("a conferência da divisão do documento feito fora não tem violação gra
   await naConferencia(page)
   await page.goto(rota(`/processos/conferir-divisao?id=${processo.id}&tipo=etp`))
   await expect(page.getByRole("button", { name: "Confirmar Divisão" })).toBeVisible()
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("a etapa final com avisos do texto e de coerência não tem violação grave", async ({ page }) => {
+  await comAvisos(page)
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
+  await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 

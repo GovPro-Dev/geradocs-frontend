@@ -23,6 +23,7 @@ import {
   usePropostaPendente,
   useRejeitarPropostaDeIa,
   useSecoes,
+  useAvisosDoDocumento,
   useVersoesExternas,
 } from "@/lib/api/hooks"
 import { CATALOGO, porSlug } from "@/lib/documentos"
@@ -36,6 +37,7 @@ import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
+import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
 import { ApontamentosDaSecao, type AtendimentoPendente } from "@/components/documentos/apontamentos-da-secao"
 import {
@@ -121,6 +123,8 @@ export default function EditorDocumento() {
   const processo = useProcesso(processoId)
   const documento = useDocumentoEmElaboracao(processoId, tipo)
   const secoes = useSecoes(processoId, tipo)
+  // A coerência fica na seção onde o dado aparece (ADR-115 do back-end); a lista inteira, na etapa final.
+  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const documentos = useDocumentos()
   const salvar = useAtualizarSecao(processoId, tipo)
   const gerar = useGerarRascunhoDaSecao(processoId, tipo)
@@ -985,6 +989,15 @@ export default function EditorDocumento() {
           {!naEtapaFinal && active?.avisosDeNorma?.length ? (
             <div className="mb-3">
               <AvisosDeNorma processoId={processoId} tipo={tipo} secao={active} onRetificar={retificarASecao} />
+            </div>
+          ) : null}
+          {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
+              <AvisosDeCoerencia
+                processoId={processoId}
+                tipo={tipo}
+                avisos={(avisosDoDocumento.data?.coerencia ?? []).filter((aviso) => aviso.secao?.codigo === active.id)}
+              />
             </div>
           ) : null}
 

@@ -235,6 +235,10 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/documents/*/findings`, (rota) =>
     rota.fulfill({ json: { findings: [] } }),
   )
+  // E nenhum aviso sem IA no texto (ADR-115).
+  await page.route(`${API}/procurement-processes/*/documents/*/warnings`, (rota) =>
+    rota.fulfill({ json: { warnings: [], coherence: [] } }),
+  )
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),
   )

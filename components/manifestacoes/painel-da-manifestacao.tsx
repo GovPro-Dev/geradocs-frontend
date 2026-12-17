@@ -65,7 +65,8 @@ export function PainelDaManifestacao({
   const [verAnteriores, setVerAnteriores] = useState(false)
   const vigente = manifestacao.arquivoVigente
   const anteriores = arquivos.filter((a) => a.revisao !== vigente.revisao)
-  const podeMudar = !somenteLeitura && !manifestacao.excluida
+  // As Pendências internas são escritas pela plataforma (ADR-115 do back-end): nem dados, nem arquivo, nem exclusão.
+  const podeMudar = !somenteLeitura && !manifestacao.excluida && !manifestacao.interna
   // A ligada usa o arquivo da de origem: trocar ou transcrever se faz lá.
   const podeMudarOArquivo = podeMudar && manifestacao.origem === undefined
   const fechar = () => setEdicao("nenhuma")
@@ -107,6 +108,13 @@ export function PainelDaManifestacao({
 
       {edicao === "dados" && <CorrigirDados processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
       {edicao === "exclusao" && <Excluir processoId={processoId} manifestacao={manifestacao} onFechar={fechar} />}
+
+      {manifestacao.interna && (
+        <InfoBanner tone="info">
+          Escrita pela plataforma com as frases levadas dos avisos do texto. Cada item funciona como os demais; o grupo
+          não troca arquivo, não é corrigido nem excluído e fica fora do detalhe da retificação.
+        </InfoBanner>
+      )}
 
       {manifestacao.origem && (
         <InfoBanner tone="info">

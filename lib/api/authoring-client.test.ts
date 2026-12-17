@@ -1401,6 +1401,18 @@ describe("a divisão do documento feito fora (ADR-107 e ADR-108)", () => {
       { code: "TS01", title: "Condições Gerais", anchor: true, written: false },
       { code: "AH-1", title: "Observações", anchor: false, written: true },
     ],
+    warnings: [
+      {
+        key: "v0:INTERNAL_PENDING:abc",
+        kind: "INTERNAL_PENDING",
+        kindLabel: "Pendência interna",
+        pending: true,
+        start: 12,
+        end: 20,
+        subject: "verificar",
+        sentence: "Verificar com o setor.",
+      },
+    ],
   }
 
   it("a proposta pede a minuta escolhida e traduz trechos e seções", async () => {
@@ -1434,6 +1446,16 @@ describe("a divisão do documento feito fora (ADR-107 e ADR-108)", () => {
       secoes: [
         { codigo: "TS01", titulo: "Condições Gerais", ancora: true, escrita: false },
         { codigo: "AH-1", titulo: "Observações", ancora: false, escrita: true },
+      ],
+      avisos: [
+        {
+          chave: "v0:INTERNAL_PENDING:abc",
+          tipo: "pendencia",
+          tipoRotulo: "Pendência interna",
+          vaiAoPainel: true,
+          assunto: "verificar",
+          frase: "Verificar com o setor.",
+        },
       ],
     })
   })

@@ -55,6 +55,7 @@ const PROPOSTA = {
   sections: [],
   segments: [{ kind: "SECTION", start: 0, end: 45, block: 1, heading: "1. DESCRIÇÃO DA NECESSIDADE", sectionCode: "1" }],
   documentSections: [{ code: "1", title: "Descrição da Necessidade", anchor: true, written: false }],
+  warnings: [] as unknown[],
 }
 
 function abrir(parametros: Record<string, string>) {
@@ -127,6 +128,45 @@ describe("conferir a divisão", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Confirmar Divisão" }))
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Divisão conferida. O texto da Cotação está no rascunho."))
     expect(push).toHaveBeenLastCalledWith(`/processos/conferir-divisao?id=${PROCESSO}&tipo=etp&fila=`)
+  })
+
+  it("os avisos do texto da versão 0 aparecem acima da divisão e não travam a confirmação", async () => {
+    comVersoes([versao("ETP")])
+    comProposta("ETP", () =>
+      HttpResponse.json({
+        ...PROPOSTA,
+        warnings: [
+          {
+            key: "v0:UNFILLED_MARKER:1",
+            kind: "UNFILLED_MARKER",
+            kindLabel: "Marcador não preenchido",
+            pending: true,
+            start: 0,
+            end: 5,
+            subject: "[XX]",
+            sentence: "A merenda de [XX] acabou.",
+          },
+        ],
+      }),
+    )
+    comConfirmacao("ETP")
+    let ciente = ""
+    servidor.use(
+      http.post(`${BASE}/documents/ETP/warnings/:chave/acknowledge`, ({ params }) => {
+        ciente = String(params.chave)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    abrir({ id: PROCESSO, tipo: "etp" })
+
+    expect(await screen.findByRole("heading", { name: "Avisos do Texto (1)" })).toBeInTheDocument()
+    expect(screen.getByText(/A merenda de \[XX\] acabou\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ciente" }))
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /Avisos do Texto/ })).not.toBeInTheDocument())
+    expect(ciente).toBe("v0:UNFILLED_MARKER:1")
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar Divisão" }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/documento?id=${PROCESSO}&tipo=etp`))
   })
 
   it("no último da fila, deixar para depois leva ao processo; slug desconhecido na fila é ignorado", async () => {

@@ -537,6 +537,9 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   FINDING_RESOLVED: "apontamento_resolvido",
   FINDING_REOPENED: "apontamento_reaberto",
   FINDING_EXCLUDED: "apontamento_excluido",
+  FINDING_CHECKED: "apontamentos_conferidos",
+  DOCUMENT_WARNING_ACKNOWLEDGED: "aviso_ciente",
+  DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED: "coerencia_ciente",
 }
 
 interface TrilhaDaApi {
