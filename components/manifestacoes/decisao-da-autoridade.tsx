@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, ChoiceCard, FormField, InfoBanner, Select, Tag, Textarea } from "@/components/ui"
@@ -11,8 +12,10 @@ import {
   useManifestacoes,
   useRegistrarDecisaoDaAutoridade,
 } from "@/lib/api/hooks"
+import { rotaDoProcesso, rotaDoProcessoNovo } from "@/lib/documentos/rotas"
 import {
   encerraOProcesso,
+  podeAbrirProcessoNovo,
   problemaNaDecisao,
   problemaNoMotivoDeDesfazer,
   ROTULO_DO_DESFECHO,
@@ -32,12 +35,14 @@ const DESFECHOS: Array<{ desfecho: DesfechoDaDecisao; desc: string }> = [
  * Aparece com o arquivamento sugerido ou com registro feito. O servidor aponta
  * a manifestação do tipo decisão e o desfecho: arquivado, revogado e anulado
  * encerram o processo; o retorno para saneamento tira a situação. O último
- * registro vigente pode ser desfeito com o motivo; nada é apagado.
+ * registro vigente pode ser desfeito com o motivo; nada é apagado. Com a
+ * decisão que encerra, o processo novo pode ser aberto a partir deste
+ * (ADR-126), e então o registro não se desfaz mais.
  */
 export function DecisaoDaAutoridade({
   processo,
 }: {
-  processo: Pick<Processo, "id" | "status" | "arquivamentoSugeridoEm">
+  processo: Pick<Processo, "id" | "status" | "arquivamentoSugeridoEm" | "decisaoDaAutoridade" | "processoNovo">
 }) {
   const tituloId = useId()
   const [registrando, setRegistrando] = useState(false)
@@ -78,6 +83,25 @@ export function DecisaoDaAutoridade({
         <InfoBanner tone="info">O processo está encerrado. Reabra-o para registrar a decisão da autoridade.</InfoBanner>
       )}
 
+      {processo.processoNovo ? (
+        <InfoBanner tone="info">
+          Processo novo aberto a partir deste:{" "}
+          <Link href={rotaDoProcesso(processo.processoNovo.processoId)} className="font-mono font-semibold text-royal">
+            {processo.processoNovo.numero}
+          </Link>
+          . O registro da decisão não pode mais ser desfeito.
+        </InfoBanner>
+      ) : (
+        podeAbrirProcessoNovo(processo) && (
+          <InfoBanner tone="info">
+            O processo encerrado pode recomeçar num processo novo, com os pontos de atenção daqui.{" "}
+            <Link href={rotaDoProcessoNovo(processo.id)} className="font-semibold text-royal">
+              Abrir Processo Novo
+            </Link>
+          </InfoBanner>
+        )
+      )}
+
       {registrando && podeRegistrar && (
         <Registro processoId={processo.id} registros={registros} onFechar={() => setRegistrando(false)} />
       )}
@@ -96,6 +120,7 @@ export function DecisaoDaAutoridade({
               processoId={processo.id}
               registro={registro}
               desfazivel={registro.id === ultimo?.id}
+              processoNovo={processo.processoNovo?.numero}
             />
           ))}
         </ul>
@@ -225,17 +250,24 @@ function Registro({
   )
 }
 
-/** Um registro: o desfecho, a manifestação, quem registrou e, se desfeito, quem, quando e por quê. */
+/**
+ * Um registro: o desfecho, a manifestação, quem registrou e, se desfeito, quem, quando e por quê.
+ *
+ * @param processoNovo o número do processo novo aberto a partir deste: com ele, o último vigente não se desfaz
+ */
 function Registrado({
   processoId,
   registro,
-  desfazivel,
+  desfazivel: ultimoVigente,
+  processoNovo,
 }: {
   processoId: string
   registro: Decisao
   desfazivel: boolean
+  processoNovo: string | undefined
 }) {
   const [desfazendo, setDesfazendo] = useState(false)
+  const desfazivel = ultimoVigente && processoNovo === undefined
   return (
     <li className="flex flex-col gap-2 rounded-md border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -258,6 +290,12 @@ function Registrado({
       {registro.desfeita && (
         <p className="m-0 text-sm text-text-3">
           Desfeito por {registro.desfeita.por} em {formatDataHora(registro.desfeita.em)}: {registro.desfeita.motivo}
+        </p>
+      )}
+      {ultimoVigente && processoNovo !== undefined && (
+        <p className="m-0 text-sm text-text-3">
+          Não se desfaz: o processo novo <span className="font-mono">{processoNovo}</span> foi aberto a partir desta
+          decisão.
         </p>
       )}
       {desfazendo && <Desfazer processoId={processoId} registro={registro} onFechar={() => setDesfazendo(false)} />}

@@ -337,4 +337,61 @@ describe("decisão da autoridade", () => {
     expect(screen.queryByLabelText(/Por que o registro é desfeito/)).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Desfazer Registro" })).toBeInTheDocument()
   })
+
+  describe("o processo novo a partir deste (ADR-126)", () => {
+    const decidido = (desfecho: Desfecho) => ({
+      ...ENCERRADO,
+      decisaoDaAutoridade: { desfecho, registradaEm: "2026-12-17T13:45:00Z" },
+    })
+
+    it("com a decisão que encerra e sem processo novo, oferece abrir um, e o registro ainda se desfaz", async () => {
+      comRegistros(registro("r1", "ARCHIVED", 1))
+      renderizar(<DecisaoDaAutoridade processo={decidido("ARCHIVED")} />)
+      const abrir = await screen.findByRole("link", { name: "Abrir Processo Novo" })
+      expect(abrir).toHaveAttribute("href", `/processos/processo-novo?id=${PROCESSO}`)
+      expect(
+        screen.getByText(/O processo encerrado pode recomeçar num processo novo, com os pontos de atenção daqui\./),
+      ).toBeInTheDocument()
+      expect(await screen.findByRole("button", { name: "Desfazer Registro" })).toBeInTheDocument()
+    })
+
+    it("o saneamento não encerra: nada de processo novo", async () => {
+      comRegistros(registro("r1", "SANITATION", 1))
+      renderizar(<DecisaoDaAutoridade processo={{ ...decidido("SANITATION"), status: "rascunho" as const }} />)
+      await screen.findByRole("button", { name: "Desfazer Registro" })
+      expect(screen.queryByRole("link", { name: "Abrir Processo Novo" })).not.toBeInTheDocument()
+    })
+
+    it("com o processo novo aberto: o link para ele, e o último vigente não se desfaz mais", async () => {
+      comRegistros(
+        registro("r2", "REVOKED", 2),
+        registro("r1", "ARCHIVED", 1, {
+          undoneBy: "Ana Souza",
+          undoneAt: "2026-12-17T15:00:00Z",
+          undoReason: "Desfecho errado.",
+        }),
+      )
+      const novo = "3f2b1a00-1111-4222-8333-000000000011"
+      renderizar(
+        <DecisaoDaAutoridade
+          processo={{ ...decidido("REVOKED"), processoNovo: { processoId: novo, numero: "PROC-2026-000011" } }}
+        />,
+      )
+      const lista = await screen.findByRole("list", { name: "Registros da decisão da autoridade" })
+      expect(screen.getByRole("link", { name: "PROC-2026-000011" })).toHaveAttribute(
+        "href",
+        `/processos/detalhe?id=${novo}`,
+      )
+      expect(screen.getByText(/O registro da decisão não pode mais ser desfeito\./)).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: "Abrir Processo Novo" })).not.toBeInTheDocument()
+      const itens = within(lista).getAllByRole("listitem")
+      expect(within(itens[0] as HTMLElement).queryByRole("button")).not.toBeInTheDocument()
+      const frase = "Não se desfaz: o processo novo PROC-2026-000011 foi aberto a partir desta decisão."
+      const naFrase = (_: string, el: Element | null) => el?.tagName === "P" && el.textContent === frase
+      expect(within(itens[0] as HTMLElement).getByText(naFrase)).toBeInTheDocument()
+      // O desfeito antigo não ganha a frase: só o último vigente.
+      expect(within(itens[1] as HTMLElement).queryByText(naFrase)).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Desfazer Registro" })).not.toBeInTheDocument()
+    })
+  })
 })

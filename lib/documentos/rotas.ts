@@ -49,6 +49,11 @@ export function rotaDoProcesso(processoId: string): string {
   return `/processos/detalhe?${new URLSearchParams({ id: processoId }).toString()}`
 }
 
+/** O assistente do processo novo a partir do antigo (ADR-126 do back-end). */
+export function rotaDoProcessoNovo(processoAntigoId: string): string {
+  return `/processos/processo-novo?${new URLSearchParams({ id: processoAntigoId }).toString()}`
+}
+
 /** As manifestações do processo; com `manifestacaoId`, já aberta nela. */
 export function rotaDasManifestacoes(processoId: string, manifestacaoId?: string): string {
   const consulta = new URLSearchParams({ id: processoId })

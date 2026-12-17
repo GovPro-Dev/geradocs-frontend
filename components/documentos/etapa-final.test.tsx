@@ -294,6 +294,42 @@ describe("etapa final do documento", () => {
     expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("")
   })
 
+  it("os pontos herdados do processo antigo avisam sem travar, também sem apontamento do documento (ADR-126)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 2 }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    const aviso = await screen.findByText("2 pontos de atenção herdados seguem abertos")
+    expect(aviso.tagName).toBe("STRONG")
+    expect(screen.getByText(/nas Orientações herdadas do processo antigo\. A geração não espera por eles/)).toBeInTheDocument()
+    expect(screen.queryByText(/apontamentos? das manifestações/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("um ponto herdado aberto fala no singular", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 1 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText("1 ponto de atenção herdado segue aberto")).toBeInTheDocument()
+  })
+
+  it("sem ponto herdado aberto, nada se diz deles", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 0 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    await screen.findByRole("button", { name: /Gerar/ })
+    expect(screen.queryByText(/herdad/)).not.toBeInTheDocument()
+  })
+
   it("com as seções iguais às da versão gerada, avisa que a nova sairia com o mesmo texto", async () => {
     renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true, { alterado: false })
 

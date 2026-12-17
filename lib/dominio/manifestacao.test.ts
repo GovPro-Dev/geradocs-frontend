@@ -6,6 +6,7 @@ import {
   TIPOS_DE_MANIFESTACAO,
   apontamentosAbertosPorExtenso,
   normalizarTrecho,
+  pontosHerdadosAbertosPorExtenso,
   problemaNaTranscricao,
   problemaNoApontamento,
   problemaNoAtendimento,
@@ -211,5 +212,10 @@ describe("os abertos por extenso", () => {
   it("concorda no singular e no plural", () => {
     expect(apontamentosAbertosPorExtenso(1)).toBe("1 apontamento aberto")
     expect(apontamentosAbertosPorExtenso(3)).toBe("3 apontamentos abertos")
+  })
+
+  it("os pontos de atenção herdados que seguem abertos, por extenso (ADR-126)", () => {
+    expect(pontosHerdadosAbertosPorExtenso(1)).toBe("1 ponto de atenção herdado segue aberto")
+    expect(pontosHerdadosAbertosPorExtenso(2)).toBe("2 pontos de atenção herdados seguem abertos")
   })
 })

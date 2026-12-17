@@ -10,6 +10,7 @@ import {
   rotaDaRetificacao,
   rotaDoEditor,
   rotaDoProcesso,
+  rotaDoProcessoNovo,
   rotaDosDocumentosDoProcesso,
   tiposNoAcervo,
 } from "@/lib/documentos/rotas"
@@ -70,6 +71,11 @@ describe("rotas entre o processo e os documentos", () => {
   it("o editor e o detalhe do processo", () => {
     expect(rotaDoEditor("p-1", "TR")).toBe("/processos/documento?id=p-1&tipo=tr")
     expect(rotaDoProcesso("p-1")).toBe("/processos/detalhe?id=p-1")
+  })
+
+  it("o assistente do processo novo parte do processo antigo (ADR-126)", () => {
+    expect(rotaDoProcessoNovo("p-1")).toBe("/processos/processo-novo?id=p-1")
+    expect(rotaDoProcessoNovo("a b&c")).toBe("/processos/processo-novo?id=a+b%26c")
   })
 
   it("as manifestações do processo, já abertas numa quando pedida", () => {

@@ -31,6 +31,7 @@ import {
   IconZap,
 } from "@/components/ui/icons";
 import {
+  useAbrirProcessoNovo,
   useAnexarVersoesExternas,
   useConfigTenant,
   useCriarProcesso,
@@ -56,8 +57,8 @@ import {
   totalSecoes,
 } from "@/lib/documentos";
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
-import { rotuloDaModalidade } from "@/lib/dominio";
-import { rotaDaConferenciaDaDivisao } from "@/lib/documentos/rotas";
+import { pontosHerdadosPorExtenso, problemaNoNumeroDoProcessoNovo, rotuloDaModalidade } from "@/lib/dominio";
+import { rotaDaConferenciaDaDivisao, rotaDoProcesso } from "@/lib/documentos/rotas";
 import { formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
   problemaDeEspaco,
@@ -75,6 +76,7 @@ import {
   type FormaDaDispensa,
   type FundamentoDaDispensa,
   type Modalidade,
+  type PropostaDoProcessoNovo,
   type TipoDocumento,
 } from "@/lib/types";
 
@@ -193,12 +195,23 @@ const labelClasses = "text-base font-semibold text-text-2";
  * incorporado é um processo como outro, com a modalidade, a secretaria e os
  * documentos de sempre. O que muda é a identificação: ao incorporar, o número
  * no órgão é obrigatório e a data em que o processo abriu lá também.
+ *
+ * <p>O processo novo a partir do antigo (ADR-126 do back-end) também passa por
+ * aqui: os passos vêm preenchidos com os dados do antigo para revisar, o valor
+ * estimado zerado, o número no órgão em branco e sem DFD, e um último passo
+ * escolhe os pontos de atenção que o processo novo herda.
  */
-export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) {
+export function AssistenteDeAbertura(
+  props: { modo: "novo" | "incorporar" } | { modo: "recomecar"; partida: PropostaDoProcessoNovo },
+) {
+  const { modo } = props;
   const incorporar = modo === "incorporar";
+  const partida = props.modo === "recomecar" ? props.partida : undefined;
+  const dados = partida?.dados;
   const router = useRouter();
   const { data: tenant, isSuccess: tenantCarregado } = useConfigTenant();
   const criarProcesso = useCriarProcesso();
+  const abrirProcessoNovo = useAbrirProcessoNovo(partida?.processoId ?? "");
   const anexarDeFora = useAnexarVersoesExternas();
   // O espaço do órgão para os documentos de fora (ADR-106 do back-end): só
   // quem incorpora anexa, e só então vale a leitura.
@@ -219,29 +232,35 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   */
   const passos = incorporar
     ? ["Modalidade", "Identificação", "Documentos", "Documentos de Fora"]
-    : ["Modalidade", "Identificação", "Documentos"];
+    : partida
+      ? ["Modalidade", "Identificação", "Documentos", "Pontos Herdados"]
+      : ["Modalidade", "Identificação", "Documentos"];
   const ultimoPasso = passos.length;
 
   // Passo 1 — modalidade
-  const [modalidade, setModalidade] = useState("");
+  const [modalidade, setModalidade] = useState(
+    dados ? (modalidades.find((m) => m.valor === dados.modalidade)?.key ?? "") : "",
+  );
   /*
     O inciso do Art. 75. Só a dispensa o tem, e o artigo tem dezoito incisos —
     só dois com limite de valor. Sem esta declaração, ou a plataforma alerta
     sobre valor numa dispensa por emergência, ou cala onde precisa falar (§77).
   */
-  const [fundamentoDaDispensa, setFundamentoDaDispensa] = useState<FundamentoDaDispensa | "">("");
+  const [fundamentoDaDispensa, setFundamentoDaDispensa] = useState<FundamentoDaDispensa | "">(
+    dados?.fundamentoDaDispensa ?? "",
+  );
   /*
     Direta ou com disputa (ADR-046): as duas são contratação direta, mas pedem
     documentos diferentes — a com disputa tem o Aviso no lugar do edital e as
     opções do pregão. Sem esta escolha não há como sugerir os documentos certos.
   */
-  const [formaDaDispensa, setFormaDaDispensa] = useState<FormaDaDispensa | "">("");
-  const [naturezaDoObjeto, setNaturezaDoObjeto] = useState<NaturezaDoObjeto | "">("");
+  const [formaDaDispensa, setFormaDaDispensa] = useState<FormaDaDispensa | "">(dados?.formaDaDispensa ?? "");
+  const [naturezaDoObjeto, setNaturezaDoObjeto] = useState<NaturezaDoObjeto | "">(dados?.naturezaDoObjeto ?? "");
 
   // Passo 2 — identificação
-  const [secretaria, setSecretaria] = useState("");
-  const [objeto, setObjeto] = useState("");
-  const [objetoDemanda, setObjetoDemanda] = useState("");
+  const [secretaria, setSecretaria] = useState(dados?.secretariaId ?? "");
+  const [objeto, setObjeto] = useState(dados?.objeto ?? "");
+  const [objetoDemanda, setObjetoDemanda] = useState(dados?.objetoDemanda ?? "");
   // O número do processo no sistema do órgão (ADR-096 do back-end), quando já existe.
   const [numeroNoOrgao, setNumeroNoOrgao] = useState("");
   // A data em que o processo abriu no órgão: só ao incorporar (ADR-103 do back-end).
@@ -249,13 +268,19 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
   const [dfdFile, setDFDFile] = useState<string | null>(null);
   // O arquivo, e não só o nome: é ele que sobe e vira o primeiro DFD anexado.
   const [dfdConteudo, setDfdConteudo] = useState<File | null>(null);
+  // No processo novo, o valor vem zerado: a base econômica é refeita (ADR-126 do back-end).
   const [valorRef, setValorRef] = useState("");
-  const [fundamento, setFundamento] = useState("");
+  const [fundamento, setFundamento] = useState(dados?.fundamentoLegal ?? "");
 
   // Passo 3 — documentos e fases
   const [opcionaisSelecionados, setOpcionaisSelecionados] = useState<
     TipoDocumento[]
-  >([]);
+  >(dados?.documentos ?? []);
+
+  // Passo 4 do processo novo — os pontos de atenção herdados, todos marcados de início.
+  const [pontos, setPontos] = useState<string[]>(partida?.candidatos.map((c) => c.chave) ?? []);
+  const alternarPonto = (chave: string) =>
+    setPontos((atuais) => (atuais.includes(chave) ? atuais.filter((c) => c !== chave) : [...atuais, chave]));
 
   // Passo 4 — o arquivo de cada documento feito fora, quando houver.
   const [deFora, setDeFora] = useState<Partial<Record<TipoDocumento, RascunhoDoDocumentoExterno>>>({});
@@ -389,14 +414,17 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
     );
   };
 
-  // Ao menos um entre DFD e Objeto da Demanda alimenta o ETP — um dos dois é obrigatório.
+  // Ao menos um entre DFD e Objeto da Demanda alimenta o ETP — um dos dois é
+  // obrigatório. O processo novo nasce sem DFD: o objeto da demanda é a saída.
   const dfdOuObjeto = dfdFile !== null || objetoDemanda.trim() !== "";
 
   // Ao incorporar, o número no órgão é obrigatório: é por ele que o processo é
-  // achado no protocolo de lá.
+  // achado no protocolo de lá. No processo novo, nunca o do antigo.
   const problemaNoNumero = incorporar
     ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
-    : problemaNoNumeroNoOrgao(numeroNoOrgao);
+    : partida
+      ? problemaNoNumeroDoProcessoNovo(numeroNoOrgao, partida.numeroNoOrgao)
+      : problemaNoNumeroNoOrgao(numeroNoOrgao);
   const problemaNaAbertura = incorporar ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null;
 
   /*
@@ -425,8 +453,10 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
       problemaNaAbertura === null) ||
     step === 3 ||
     (step === 4 &&
-      documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null) &&
-      problemaDoEspaco === null);
+      // O quarto passo do processo novo são os pontos herdados: nenhum é escolha válida.
+      (partida !== undefined ||
+        (documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null) &&
+          problemaDoEspaco === null)));
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
   // Não antecipamos um número no cliente para evitar colisões entre usuários.
@@ -493,8 +523,44 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
     );
   };
 
+  /*
+    O processo novo vai por outra rota (ADR-126 do back-end): o servidor trava
+    o antigo, confere a decisão de novo, grava o vínculo e cria as Orientações
+    herdadas. A capa do novo é o destino: é lá que o "Originado de" aparece.
+  */
+  const abrirONovo = (antigo: PropostaDoProcessoNovo, modalidadeEscolhida: Modalidade) => {
+    abrirProcessoNovo.mutate(
+      {
+        objeto: objeto.trim(),
+        objetoDemanda: objetoDemanda.trim() || undefined,
+        modalidade: modalidadeEscolhida,
+        ...(fundamentoDaDispensa === "" ? {} : { fundamentoDaDispensa }),
+        ...(forma ? { formaDaDispensa: forma } : {}),
+        ...(naturezaDoObjeto === "" ? {} : { naturezaDoObjeto }),
+        secretaria,
+        valorEstimado: parseValorBR(valorRef),
+        fundamentoLegal: fundamento.trim() || undefined,
+        ...(numeroNoOrgao.trim() ? { numeroNoOrgao: numeroNoOrgao.trim() } : {}),
+        urgente: antigo.dados.urgente,
+        documentos: documentosEscolhidos,
+        // Na ordem da proposta, como o servidor grava.
+        pontos: antigo.candidatos.map((c) => c.chave).filter((chave) => pontos.includes(chave)),
+      },
+      {
+        onSuccess: (aberto) => {
+          showToast(`Processo novo ${aberto.numero} aberto, ${pontosHerdadosPorExtenso(aberto.pontosHerdados)}.`);
+          router.push(rotaDoProcesso(aberto.processoId));
+        },
+      },
+    );
+  };
+
   const handleCreate = () => {
     if (!modalidadeSel) return;
+    if (partida) {
+      abrirONovo(partida, modalidadeSel.valor);
+      return;
+    }
     const valorNumerico = parseValorBR(valorRef);
     criarProcesso.mutate(
       {
@@ -548,6 +614,19 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                   Para o processo que já foi aberto no órgão, fora da
                   plataforma. Ele entra com o número e a data de abertura de
                   lá, e segue aqui como qualquer outro processo.
+                </InfoBanner>
+              )}
+              {partida && (
+                <InfoBanner className="mb-6">
+                  Processo novo a partir do <span className="font-mono">{partida.numero}</span>
+                  {partida.numeroNoOrgao && (
+                    <>
+                      {" "}
+                      (nº <span className="font-mono">{partida.numeroNoOrgao}</span> no órgão)
+                    </>
+                  )}
+                  . Os dados vêm do antigo para revisar: o valor estimado vem zerado, o número no órgão em branco, e
+                  os DFDs, cotações e documentos do antigo não vêm.
                 </InfoBanner>
               )}
               <h2 className={headingClasses}>Selecione a Modalidade</h2>
@@ -713,7 +792,9 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                   hint={
                     incorporar
                       ? "Como está no protocolo do órgão; sai na abertura dos documentos."
-                      : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
+                      : partida
+                        ? "Opcional. O do processo novo no protocolo do órgão, nunca o do antigo."
+                        : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
                   }
                 >
                   <Input
@@ -750,7 +831,17 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                   </FormField>
                 )}
 
-                {/* Upload do DFD */}
+                {/*
+                  O processo novo nasce sem DFD (ADR-126 do back-end): o
+                  quantitativo do antigo não vem, e o DFD novo é anexado no
+                  processo, depois da abertura.
+                */}
+                {partida ? (
+                  <InfoBanner tone="info">
+                    Os DFDs do processo antigo não vêm: o processo novo nasce sem o quantitativo dele. Anexe o DFD
+                    novo no processo, depois da abertura.
+                  </InfoBanner>
+                ) : (
                 <div className="rounded-card border border-border bg-surface px-5 py-4.5">
                   <div className="mb-3">
                     <span className="inline-flex items-center gap-2 text-base font-bold text-text-2">
@@ -769,11 +860,12 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                     accept=".pdf,.docx,.doc"
                   />
                 </div>
+                )}
 
                 <FormField
                   label="Objeto da Demanda"
                   required={!dfdFile}
-                  hint={dfdFile ? undefined : "Obrigatório sem DFD."}
+                  hint={dfdFile ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
                 >
                   <Textarea
                     value={objetoDemanda}
@@ -785,7 +877,11 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                     <div className="mt-2">
                       <ValidationMsg
                         type="error"
-                        msg="Anexe o DFD ou preencha o Objeto da Demanda para continuar."
+                        msg={
+                          partida
+                            ? "Preencha o Objeto da Demanda para continuar."
+                            : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
+                        }
                       />
                     </div>
                   )}
@@ -803,7 +899,10 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                 </FormField>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FormField label="Valor de Referência Estimado">
+                  <FormField
+                    label="Valor de Referência Estimado"
+                    hint={partida ? "Vem zerado: a base econômica do processo novo é refeita." : undefined}
+                  >
                     <MoneyInput value={valorRef} onChange={setValorRef} />
                   </FormField>
                   <FormField label="Fundamento Legal">
@@ -863,8 +962,83 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
             </div>
           )}
 
+          {/* ── Passo 4 do processo novo: os pontos herdados (ADR-126 do back-end) ── */}
+          {step === 4 && partida && (
+            <div>
+              <h2 className={headingClasses}>Pontos de Atenção Herdados</h2>
+              <p className={subtextClasses}>
+                Os pontos marcados entram no processo novo como Orientações herdadas, no painel de apontamentos, e
+                avisam na geração de cada documento até serem atendidos. Desmarque o que não vale para o processo
+                novo.
+              </p>
+              {partida.candidatos.length === 0 ? (
+                <InfoBanner tone="info">
+                  O processo antigo não tem apontamento aberto nem orientação no item 6 do despacho de sugestão de
+                  arquivamento: o processo novo abre sem pontos herdados.
+                </InfoBanner>
+              ) : (
+                <>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm text-text-3">
+                      {pontos.length} de {partida.candidatos.length} marcados
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setPontos(partida.candidatos.map((c) => c.chave))}
+                      >
+                        Marcar Todos
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setPontos([])}
+                      >
+                        Desmarcar Todos
+                      </Button>
+                    </div>
+                  </div>
+                  <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                    {partida.candidatos.map((candidato) => {
+                      const marcado = pontos.includes(candidato.chave);
+                      return (
+                        <li key={candidato.chave}>
+                          <label
+                            className={`flex cursor-pointer items-start gap-3 rounded-card px-4 py-3.5 ${
+                              marcado ? "border-2 border-royal bg-ice" : "border border-border bg-surface"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={marcado}
+                              aria-label={`Herdar: ${candidato.resumo}`}
+                              onChange={() => alternarPonto(candidato.chave)}
+                              className="mt-1 size-4 shrink-0 accent-royal"
+                            />
+                            <span className="block min-w-0 flex-1">
+                              <span className="block text-xs text-text-muted">{candidato.origem}</span>
+                              <span className="mt-0.5 block text-base font-semibold break-words text-text-1">
+                                {candidato.resumo}
+                              </span>
+                              {candidato.texto !== candidato.resumo && (
+                                <span className="mt-1 block text-sm break-words whitespace-pre-line text-text-3">
+                                  {candidato.texto}
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+
           {/* ── Passo 4, só ao incorporar ── */}
-          {step === 4 && (
+          {step === 4 && incorporar && (
             <div>
               <h2 className={headingClasses}>Documentos de Fora</h2>
               <p className={subtextClasses}>
@@ -916,14 +1090,18 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
             </p>
             <Button
               size="lg"
-              disabled={!canProceed || criarProcesso.isPending || anexarDeFora.isPending}
+              disabled={
+                !canProceed || criarProcesso.isPending || anexarDeFora.isPending || abrirProcessoNovo.isPending
+              }
               ariaDescribedBy="motivo-avancar"
               onClick={() => {
                 if (step < ultimoPasso) setStep((s) => s + 1);
                 else handleCreate();
               }}
             >
-              {anexarDeFora.isPending
+              {abrirProcessoNovo.isPending
+                ? "Abrindo processo novo..."
+                : anexarDeFora.isPending
                 ? "Anexando documentos de fora..."
                 : criarProcesso.isPending
                 ? incorporar
@@ -931,6 +1109,8 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                   : "Criando processo..."
                 : step === ultimoPasso && incorporar
                   ? "Incorporar Processo →"
+                  : step === ultimoPasso && partida
+                  ? "Abrir Processo Novo →"
                   : step === ultimoPasso
                   ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
                     // lista. Promessa de navegação que não se cumpre é pior que
@@ -964,6 +1144,7 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                 { rotulo: "Secretaria", valor: secretariaNome },
                 { rotulo: "Descrição", valor: objeto.trim() },
                 { rotulo: "Número no órgão", valor: numeroNoOrgao.trim() },
+                ...(partida ? [{ rotulo: "Originado de", valor: partida.numero }] : []),
                 ...(incorporar
                   ? [
                       {
@@ -991,6 +1172,15 @@ export function AssistenteDeAbertura({ modo }: { modo: "novo" | "incorporar" }) 
                       {
                         rotulo: "Documentos de fora",
                         valor: anexosDeFora.map((a) => a.tipo).join(" · "),
+                      },
+                    ]
+                  : []),
+                ...(partida
+                  ? [
+                      {
+                        rotulo: "Pontos herdados",
+                        // Zero é escolha, e não "não definido".
+                        valor: pontosHerdadosPorExtenso(pontos.length),
                       },
                     ]
                   : []),
