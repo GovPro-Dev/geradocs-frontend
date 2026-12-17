@@ -115,6 +115,28 @@ describe("os caminhos", () => {
     expect(avaliar).toHaveAccessibleDescription("Não há apontamento aberto: não há caminho a avaliar.")
   })
 
+  it("repete a linha igual sem confundir os itens: dois pareceres do mesmo emissor, sem número", async () => {
+    const erro = vi.spyOn(console, "error")
+    const igual = "Despacho de resposta: Parecer jurídico · Procuradoria Municipal, fundamentando o item aberto."
+    comPainel(
+      painel({
+        options: opcoes.map((opcao) => (opcao.path === "RESPOND" ? { ...opcao, requires: [igual, igual] } : opcao)),
+        assessment: {
+          ...avaliacao,
+          reasons: [avaliacao.reasons[0], avaliacao.reasons[0]],
+          notes: [avaliacao.notes[1], avaliacao.notes[1]],
+        },
+      }),
+    )
+    montar()
+    const responder = within(await screen.findByRole("listitem", { name: "Responder" }))
+    expect(responder.getByRole("list", { name: "O que Responder exige" }).querySelectorAll("li")).toHaveLength(2)
+    expect(responder.getByRole("list", { name: "Observações da IA sobre Responder" }).querySelectorAll("li")).toHaveLength(2)
+    expect(screen.getByRole("list", { name: "Motivos da sugestão" }).querySelectorAll(":scope > li")).toHaveLength(2)
+    expect(erro.mock.calls.filter(([mensagem]) => String(mensagem).includes("same key"))).toEqual([])
+    erro.mockRestore()
+  })
+
   it("carrega, e o erro da leitura deixa tentar de novo", async () => {
     let chamadas = 0
     servidor.use(
