@@ -316,3 +316,173 @@ describe("o despacho de resposta", () => {
     expect(await screen.findByText("Nenhuma versão confirmada.")).toBeInTheDocument()
   })
 })
+
+/** A redação pela IA (ADR-119 do back-end): a ciência, o texto que volta e o resultado item a item. */
+describe("a redação do despacho pela IA", () => {
+  const PARAGRAFO = "Quanto à matriz de riscos, ela não se aplica, nos termos do art. 22, § 3º, da Lei nº 14.133/2021."
+  const TEXTO_REDIGIDO = `DO: Secretaria de Saúde\nAO: Procuradoria Municipal\n\n1. ${PARAGRAFO}\n2. Corrigir o prazo: atendido.`
+
+  function comIa() {
+    servidor.use(http.get(`${urlDaApi}/ai/status`, () => HttpResponse.json({ available: true })))
+  }
+
+  function redacao(extra: Record<string, unknown> = {}) {
+    return {
+      ...proposta({ findingsOpen: 0 }),
+      text: TEXTO_REDIGIDO,
+      items: [
+        {
+          findingId: "f-1",
+          position: 1,
+          drafted: true,
+          citations: [
+            { text: "art. 22", origin: "a nota do servidor" },
+            { text: "§ 3º", origin: "a nota do servidor" },
+          ],
+        },
+        {
+          findingId: "f-2",
+          position: 2,
+          drafted: false,
+          reason: 'A IA citou "art. 92", que não está nas fontes do item, mesmo na segunda tentativa: ficou o texto proposto.',
+          citations: [],
+        },
+      ],
+      calls: 2,
+      ...extra,
+    }
+  }
+
+  async function abrirRedacao() {
+    renderizarDespacho()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    return screen.findByLabelText("Texto do despacho")
+  }
+
+  it("sem modelo de IA, o botão fica desligado e diz por quê", async () => {
+    servidor.use(http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta())))
+    await abrirRedacao()
+    const botao = screen.getByRole("button", { name: "Redigir com IA" })
+    await waitFor(() =>
+      expect(botao).toHaveAccessibleDescription(
+        "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível.",
+      ),
+    )
+    expect(botao).toBeDisabled()
+  })
+
+  it("sem item resolvido, não há o que redigir", async () => {
+    comIa()
+    servidor.use(http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ findingsOpen: 2 }))))
+    await abrirRedacao()
+    const botao = screen.getByRole("button", { name: "Redigir com IA" })
+    expect(botao).toBeDisabled()
+    expect(botao).toHaveAccessibleDescription(
+      "Resolva ao menos um apontamento: a IA redige a partir das suas decisões.",
+    )
+  })
+
+  it("com a ciência, o texto da IA vai para a caixa, com as citações e o motivo do item que ficou; confirma o redigido", async () => {
+    comIa()
+    const pedidos: unknown[] = []
+    let confirmado: unknown
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ findingsOpen: 0 }))),
+      http.post(`${ROTA}/response/draft`, async ({ request }) => {
+        pedidos.push(await request.json())
+        return HttpResponse.json(redacao())
+      }),
+      http.post(`${ROTA}/responses`, async ({ request }) => {
+        confirmado = await request.json()
+        return HttpResponse.json(despacho(2), { status: 201 })
+      }),
+    )
+    const texto = await abrirRedacao()
+    const botao = screen.getByRole("button", { name: "Redigir com IA" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    expect(botao).toHaveAccessibleDescription(
+      "A IA redige o parágrafo de cada item resolvido citando só o que está nas suas notas e nas normas.",
+    )
+    await userEvent.click(botao)
+
+    expect(screen.getByText(/Vão à IA 2 itens resolvidos/)).toBeInTheDocument()
+    const enviar = screen.getByRole("button", { name: "Enviar à IA" })
+    expect(enviar).toBeDisabled()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(enviar)
+
+    await waitFor(() => expect(texto).toHaveValue(TEXTO_REDIGIDO))
+    expect(pedidos).toEqual([{ acknowledged: true }])
+    expect(avisos).toHaveBeenCalledWith("Texto redigido pela IA: revise antes de confirmar.")
+    expect(screen.queryByRole("button", { name: "Enviar à IA" })).not.toBeInTheDocument()
+    const resultado = screen.getByRole("region", { name: "Redação pela IA" })
+    expect(within(resultado).getByText(/1 item redigido pela IA de 2 em 2 chamadas/)).toBeInTheDocument()
+    expect(within(resultado).getByText("Redigido pela IA")).toBeInTheDocument()
+    expect(within(resultado).getByText("Texto proposto")).toBeInTheDocument()
+    const citacoes = within(resultado).getByRole("list", { name: "Citações do item 1" })
+    expect(within(citacoes).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "art. 22 · a nota do servidor",
+      "§ 3º · a nota do servidor",
+    ])
+    expect(within(resultado).getByText(/A IA citou "art\. 92"/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    await waitFor(() => expect(confirmado).toEqual({ text: TEXTO_REDIGIDO, expectedVersion: 1 }))
+  })
+
+  it("tudo redigido numa chamada; voltar ao proposto tira o resultado", async () => {
+    comIa()
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta())),
+      http.post(`${ROTA}/response/draft`, () =>
+        HttpResponse.json(
+          redacao({ items: [{ findingId: "f-2", position: 2, drafted: true, citations: [] }], calls: 1 }),
+        ),
+      ),
+    )
+    const texto = await abrirRedacao()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir com IA" }))
+    expect(screen.getByText(/Vão à IA 1 item resolvido,/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+
+    expect(await screen.findByText(/1 item redigido pela IA de 1 em 1 chamada\./)).toBeInTheDocument()
+    expect(screen.getByText("Sem dispositivo citado.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Voltar ao texto proposto" }))
+    expect(texto).toHaveValue(TEXTO_PROPOSTO)
+    expect(screen.queryByRole("region", { name: "Redação pela IA" })).not.toBeInTheDocument()
+  })
+
+  it("o erro aparece e o texto fica; o limite do plano fica com o aviso próprio; cancelar volta ao botão", async () => {
+    comIa()
+    let chamadas = 0
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta())),
+      http.post(`${ROTA}/response/draft`, () => {
+        chamadas += 1
+        return chamadas === 1
+          ? HttpResponse.json({ detail: "O rascunho gerado não pôde ser aceito com segurança." }, { status: 502 })
+          : HttpResponse.json({ code: "AI_BUDGET_EXHAUSTED", detail: "O limite acabou." }, { status: 402 })
+      }),
+    )
+    const texto = await abrirRedacao()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir com IA" }))
+    await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+    expect(await screen.findByText("O rascunho gerado não pôde ser aceito com segurança.")).toBeInTheDocument()
+    expect(texto).toHaveValue(TEXTO_PROPOSTO)
+
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+    await waitFor(() => expect(chamadas).toBe(2))
+    await waitFor(() =>
+      expect(screen.queryByText("O rascunho gerado não pôde ser aceito com segurança.")).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByText("O limite acabou.", { selector: ".text-danger" })).not.toBeInTheDocument()
+
+    const painel = screen.getByRole("region", { name: "Redigir com IA" })
+    await userEvent.click(within(painel).getByRole("button", { name: "Cancelar" }))
+    expect(screen.getByRole("button", { name: "Redigir com IA" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Texto do despacho")).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: /Estou ciente/ })).not.toBeInTheDocument()
+  })
+})

@@ -134,6 +134,7 @@ import {
   reabrirApontamento,
   registrarApontamento,
   propostaDoDespacho,
+  redigirDespachoComIa,
   transcreverManifestacao,
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
@@ -2079,6 +2080,19 @@ export function useConfirmarDespacho(processoId: string, manifestacaoId: string)
       void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
+  })
+}
+
+/**
+ * A redação do despacho pela IA (ADR-119 do back-end), com o Bô em cena. Não
+ * grava: o texto vai para a caixa e só vira versão na confirmação. A ciência
+ * fica registrada na trilha, por isso ela é relida também na recusa.
+ */
+export function useRedigirDespachoComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => redigirDespachoComIa(processoId, manifestacaoId)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
   })
 }
 

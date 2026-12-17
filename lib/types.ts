@@ -1029,6 +1029,29 @@ export interface PropostaDoDespacho {
   versao: number
 }
 
+/** Um dispositivo que a IA citou no parágrafo e onde ele foi achado nas fontes do item. */
+export interface CitacaoConferida {
+  texto: string
+  origem: string
+}
+
+/** Como ficou cada item resolvido na redação pela IA (ADR-119 do back-end). */
+export interface ItemRedigido {
+  apontamentoId: string
+  item: number
+  /** Se o parágrafo da IA entrou no texto; senão ficou a frase proposta. */
+  redigido: boolean
+  /** Por que ficou o texto proposto; nulo quando a IA redigiu. */
+  motivo: string | null
+  citacoes: CitacaoConferida[]
+}
+
+/** O despacho com os parágrafos da IA nos itens resolvidos; nada gravado, como a proposta. */
+export interface RedacaoPelaIa extends PropostaDoDespacho {
+  itens: ItemRedigido[]
+  chamadas: number
+}
+
 export interface ArquivoDoDespacho {
   formato: "PDF" | "DOCX"
   nomeDoArquivo: string

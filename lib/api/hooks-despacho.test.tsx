@@ -4,13 +4,20 @@ import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import * as cliente from "@/lib/api/manifestacoes-client"
-import { chaves, useConfirmarDespacho, useDespachos, usePropostaDoDespacho } from "@/lib/api/hooks"
+import {
+  chaves,
+  useConfirmarDespacho,
+  useDespachos,
+  usePropostaDoDespacho,
+  useRedigirDespachoComIa,
+} from "@/lib/api/hooks"
 
 /** O despacho de resposta (ADR-118 do back-end), pelos hooks da tela. */
 vi.mock("@/lib/api/manifestacoes-client", () => ({
   propostaDoDespacho: vi.fn(),
   listarDespachos: vi.fn(),
   confirmarDespacho: vi.fn(),
+  redigirDespachoComIa: vi.fn(),
 }))
 
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
@@ -73,5 +80,23 @@ describe("o despacho de resposta", () => {
     expect(cliente.confirmarDespacho).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, "DO: Secretaria", 1)
     const esperadas = [JSON.stringify(["despachos", PROCESSO, MANIFESTACAO]), JSON.stringify(chaves.trilha(PROCESSO))]
     expect(invalidadas()).toEqual([...esperadas, ...esperadas])
+  })
+
+  it("redigir com IA pede a manifestação certa e relê a trilha, também na recusa", async () => {
+    const { wrapper, invalidadas } = ambiente()
+    vi.mocked(cliente.redigirDespachoComIa).mockResolvedValueOnce({ texto: "redigido" } as never)
+    vi.mocked(cliente.redigirDespachoComIa).mockRejectedValueOnce(new Error("A IA não respondeu."))
+    const { result } = renderHook(() => useRedigirDespachoComIa(PROCESSO, MANIFESTACAO), { wrapper })
+
+    await act(async () => {
+      expect(await result.current.mutateAsync()).toEqual({ texto: "redigido" })
+    })
+    await act(async () => {
+      await expect(result.current.mutateAsync()).rejects.toThrow("A IA não respondeu.")
+    })
+
+    expect(cliente.redigirDespachoComIa).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO)
+    const trilha = JSON.stringify(chaves.trilha(PROCESSO))
+    expect(invalidadas()).toEqual([trilha, trilha])
   })
 })

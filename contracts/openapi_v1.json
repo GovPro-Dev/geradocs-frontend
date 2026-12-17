@@ -5220,6 +5220,89 @@
         "required" : [ "attendance", "excerpt", "measure", "open", "position", "summary" ],
         "type" : "object"
       },
+      "ResponseDispatchCitationResponse" : {
+        "properties" : {
+          "origin" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "origin", "text" ],
+        "type" : "object"
+      },
+      "ResponseDispatchDraftItemResponse" : {
+        "properties" : {
+          "citations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResponseDispatchCitationResponse"
+            },
+            "type" : "array"
+          },
+          "drafted" : {
+            "type" : "boolean"
+          },
+          "findingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "position" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "citations", "drafted", "findingId", "position" ],
+        "type" : "object"
+      },
+      "ResponseDispatchDraftRequest" : {
+        "properties" : {
+          "acknowledged" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "ResponseDispatchDraftResponse" : {
+        "properties" : {
+          "board" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResponseDispatchBoardRowResponse"
+            },
+            "type" : "array"
+          },
+          "calls" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "findingsOpen" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "findingsTotal" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResponseDispatchDraftItemResponse"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "board", "calls", "findingsOpen", "findingsTotal", "items", "text", "version" ],
+        "type" : "object"
+      },
       "ResponseDispatchFileResponse" : {
         "properties" : {
           "byteSize" : {
@@ -11921,6 +12004,50 @@
           }
         },
         "tags" : [ "manifestation-reading-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/draft" : {
+      "post" : {
+        "operationId" : "draftResponse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "manifestationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResponseDispatchDraftRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResponseDispatchDraftResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "response-dispatch-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/proposal" : {
