@@ -130,7 +130,7 @@ describe("problemaNoNumeroNoOrgao", () => {
   it("em branco é não informado, e serve: o campo é opcional (ADR-096)", () => {
     expect(problemaNoNumeroNoOrgao("")).toBeNull()
     expect(problemaNoNumeroNoOrgao("   ")).toBeNull()
-    expect(problemaNoNumeroNoOrgao("006178/2025")).toBeNull()
+    expect(problemaNoNumeroNoOrgao("004321/2025")).toBeNull()
   })
 
   it("aceita até 60 caracteres depois de aparar, como o back-end", () => {

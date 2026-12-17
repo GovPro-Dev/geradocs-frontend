@@ -301,8 +301,8 @@ describe("criarProcessoReal", () => {
     expect(corpo.objectNature).toBe("SERVICES")
     // Sem o número do órgão vai nulo; com ele, aparado (ADR-096).
     expect(corpo.externalProtocolNumber).toBeNull()
-    await criarProcessoReal({ ...entrada, numeroNoOrgao: "  006178/2025 " })
-    expect(corpo.externalProtocolNumber).toBe("006178/2025")
+    await criarProcessoReal({ ...entrada, numeroNoOrgao: "  004321/2025 " })
+    expect(corpo.externalProtocolNumber).toBe("004321/2025")
     await criarProcessoReal({ ...entrada, numeroNoOrgao: "   " })
     expect(corpo.externalProtocolNumber).toBeNull()
   })
@@ -445,7 +445,7 @@ describe("atualizarProcessoReal", () => {
 
   it("o número do processo no órgão vai só quando muda, e em branco o apaga (ADR-096)", async () => {
     const corpos: Record<string, unknown>[] = []
-    const comNumero = { ...processoApi, externalProtocolNumber: "006178/2025" }
+    const comNumero = { ...processoApi, externalProtocolNumber: "004321/2025" }
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(comNumero)),
       http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
@@ -455,16 +455,16 @@ describe("atualizarProcessoReal", () => {
     )
     const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
     const atual = await obterProcesso(processoApi.id)
-    expect(atual.numeroNoOrgao).toBe("006178/2025")
+    expect(atual.numeroNoOrgao).toBe("004321/2025")
     expect(atual.numero).toBe(processoApi.processNumber)
 
     await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
-    await atualizarProcessoReal(atual, { numeroNoOrgao: "  2311/2026 " })
+    await atualizarProcessoReal(atual, { numeroNoOrgao: "  5555/2026 " })
     await atualizarProcessoReal(atual, { numeroNoOrgao: "   " })
 
     // Ausente, o servidor mantém o atual: a edição de outro campo não o toca.
     expect(corpos[0]).not.toHaveProperty("externalProtocolNumber")
-    expect(corpos[1]?.externalProtocolNumber).toBe("2311/2026")
+    expect(corpos[1]?.externalProtocolNumber).toBe("5555/2026")
     expect(corpos[2]?.externalProtocolNumber).toBe("")
   })
 
@@ -1590,7 +1590,7 @@ describe("processo incorporado", () => {
             event,
             actorName: "Maria",
             occurredAt: "2026-12-16T10:00:00Z",
-            reason: "Parecer jurídico nº 471/2025 · Procuradoria",
+            reason: "Parecer jurídico nº 9/2026 · Procuradoria",
           })),
         ),
       ),
@@ -1600,6 +1600,6 @@ describe("processo incorporado", () => {
     const trilha = await trilhaDoProcesso(processoApi.id)
 
     expect(trilha.map((e) => e.evento)).toEqual(acoes.map(([, evento]) => evento))
-    expect(trilha[0]?.comentario).toBe("Parecer jurídico nº 471/2025 · Procuradoria")
+    expect(trilha[0]?.comentario).toBe("Parecer jurídico nº 9/2026 · Procuradoria")
   })
 })

@@ -20,7 +20,7 @@ import type { ApontamentoInput, AtendimentoInput, DadosDaManifestacao } from "@/
 const HOJE = "2026-12-16"
 const DADOS: DadosDaManifestacao = { ...DADOS_DA_MANIFESTACAO_VAZIOS, emissor: "Procuradoria Municipal" }
 
-const TEXTO = `PARECER JURÍDICO Nº 471/2025
+const TEXTO = `PARECER JURÍDICO Nº 9/2026
 Recomenda-se a inclusão da justificativa
 do quantitativo estimado, com memória de cálculo.`
 
@@ -59,7 +59,7 @@ describe("os dados da manifestação", () => {
   })
 
   it("passam completos, com a data de hoje e a do dia da lei", () => {
-    const completos = { ...DADOS, numeroDoEmissor: "471/2025", protocolo: "10632/2025", peca: "fls. 40-44" }
+    const completos = { ...DADOS, numeroDoEmissor: "9/2026", protocolo: "7777/2025", peca: "fls. 40-44" }
     expect(problemaNosDadosDaManifestacao({ ...completos, emitidaEm: HOJE }, HOJE)).toBeNull()
     expect(problemaNosDadosDaManifestacao({ ...completos, emitidaEm: "2021-04-01" }, HOJE)).toBeNull()
   })

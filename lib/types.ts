@@ -973,7 +973,7 @@ export interface AtendimentoInput {
 /** Um apontamento do documento, como o editor e a geração o mostram. */
 export interface ApontamentoDoDocumento {
   apontamento: Apontamento
-  /** O rótulo da manifestação, como "Parecer jurídico nº 471/2025 · Procuradoria". */
+  /** O rótulo da manifestação, como "Parecer jurídico nº 9/2026 · Procuradoria". */
   manifestacao: string
   /** A situação da última conferência, quando há e não está desatualizada. */
   conferencia?: SituacaoDaConferencia

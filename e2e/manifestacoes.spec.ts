@@ -9,7 +9,7 @@ import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
  */
 const API = "**/api/v1"
 const SHA = "0123456789abcdef".repeat(4)
-const TEXTO = "PARECER JURÍDICO Nº 471/2025\nRecomenda-se a inclusão da justificativa\ndo quantitativo estimado."
+const TEXTO = "PARECER JURÍDICO Nº 9/2026\nRecomenda-se a inclusão da justificativa\ndo quantitativo estimado."
 
 function manifestacao(extra: Record<string, unknown> = {}) {
   return {
@@ -17,14 +17,14 @@ function manifestacao(extra: Record<string, unknown> = {}) {
     kind: "LEGAL_OPINION",
     kindLabel: "Parecer jurídico",
     issuer: "Procuradoria Municipal",
-    issuerNumber: "471/2025",
+    issuerNumber: "9/2026",
     issuedOn: "2025-12-01",
-    label: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+    label: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
     version: 1,
     currentFile: {
       revision: 1,
       current: true,
-      fileName: "parecer-471.pdf",
+      fileName: "parecer-9.pdf",
       mediaType: "application/pdf",
       byteSize: 91_204,
       sha256: SHA,
@@ -192,7 +192,7 @@ test.describe("na página das manifestações", () => {
     })
 
     await page.goto(rota(`/processos/manifestacoes?id=${processo.id}&m=m-1`))
-    await expect(page.getByRole("heading", { name: "Parecer jurídico nº 471/2025 · Procuradoria Municipal" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Parecer jurídico nº 9/2026 · Procuradoria Municipal" })).toBeVisible()
     await expect(page.getByRole("button", { name: "Ler com IA" })).toBeDisabled()
     await page.getByRole("button", { name: "Novo Apontamento" }).click()
     await page.getByLabel(/Resumo/).fill("Incluir a memória de cálculo do quantitativo")
@@ -253,7 +253,7 @@ test.describe("a leitura pela IA", () => {
           revision: 1,
           pageCount: 2,
           paragraphs: [
-            { index: 0, page: 1, text: "PARECER JURÍDICO Nº 471/2025\nInteressado: CPF [CPF]", detections: ["CPF"] },
+            { index: 0, page: 1, text: "PARECER JURÍDICO Nº 9/2026\nInteressado: CPF [CPF]", detections: ["CPF"] },
             { index: 1, page: 2, text: "DESPACHO DE HOMOLOGAÇÃO\nHOMOLOGO o parecer", detections: [] },
           ],
           processCheck: { cited: [], matches: false, mismatch: false },
@@ -371,7 +371,7 @@ test.describe("a leitura pela IA", () => {
 
     // A homologação ligada aparece na lista e, aberta, diz de onde veio e leva de volta.
     await page.getByRole("button", { name: /Homologação ou decisão da autoridade · Gabinete do Prefeito/ }).click()
-    await expect(page.getByText(/Veio no arquivo de Parecer jurídico nº 471\/2025 · Procuradoria Municipal, revisão 1/)).toBeVisible()
+    await expect(page.getByText(/Veio no arquivo de Parecer jurídico nº 9\/2026 · Procuradoria Municipal, revisão 1/)).toBeVisible()
     await expect(page.getByRole("button", { name: "Trocar Arquivo" })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Ler com IA" })).toHaveCount(0)
   })

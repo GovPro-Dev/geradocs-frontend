@@ -50,11 +50,11 @@ const manifestacao: Manifestacao = {
   tipo: "LEGAL_OPINION",
   tipoRotulo: "Parecer jurídico",
   emissor: "Procuradoria Municipal",
-  numeroDoEmissor: "471/2025",
-  protocolo: "6178/2025",
+  numeroDoEmissor: "9/2026",
+  protocolo: "4321/2025",
   emitidaEm: "2025-12-01",
   peca: "fls. 40-44",
-  rotulo: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+  rotulo: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
   versao: 5,
   arquivoVigente: revisao2,
   apontamentosAbertos: 1,
@@ -112,7 +112,7 @@ describe("o painel", () => {
   it("mostra os dados, o arquivo vigente e as revisões anteriores sob demanda", async () => {
     renderizarPainel()
     expect(screen.getByRole("heading", { name: manifestacao.rotulo })).toBeInTheDocument()
-    expect(screen.getByText(/Protocolo 6178\/2025 · de 01\/12\/2025 · fls\. 40-44/)).toBeInTheDocument()
+    expect(screen.getByText(/Protocolo 4321\/2025 · de 01\/12\/2025 · fls\. 40-44/)).toBeInTheDocument()
     expect(screen.getByText("Arquivo · revisão 2")).toBeInTheDocument()
     expect(screen.getByText("parecer corrigido.pdf")).toBeInTheDocument()
     expect(screen.queryByText(/Revisão 1 · parecer\.pdf/)).not.toBeInTheDocument()
@@ -137,10 +137,10 @@ describe("o painel", () => {
         manifestacao={ligada}
         arquivos={[revisao2]}
         somenteLeitura={false}
-        origem={{ rotulo: "Parecer jurídico nº 471/2025", onAbrir }}
+        origem={{ rotulo: "Parecer jurídico nº 9/2026", onAbrir }}
       />,
     )
-    expect(screen.getByText(/Veio no arquivo de Parecer jurídico nº 471\/2025, revisão 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Veio no arquivo de Parecer jurídico nº 9\/2026, revisão 2/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Corrigir Dados" })).toBeInTheDocument()
@@ -219,8 +219,8 @@ describe("o painel", () => {
       expect(corpo).toEqual({
         kind: "TECHNICAL_OPINION",
         issuer: "Controladoria",
-        issuerNumber: "471/2025",
-        protocolNumber: "6178/2025",
+        issuerNumber: "9/2026",
+        protocolNumber: "4321/2025",
         issuedOn: "2025-12-01",
         pieceReference: "fls. 40-44",
         version: 5,
@@ -428,26 +428,26 @@ describe("anexar", () => {
     )
     await userEvent.upload(
       screen.getByLabelText(/parecer ou despacho/),
-      new File(["%PDF-1.7"], "Parecer 471.pdf", { type: PDF }),
+      new File(["%PDF-1.7"], "Parecer 9.pdf", { type: PDF }),
     )
     expect(screen.getByText("8 B")).toBeInTheDocument()
     expect(document.getElementById(anexar.getAttribute("aria-describedby") as string)).toHaveTextContent(
       "Informe o órgão ou a unidade que emitiu a manifestação.",
     )
     await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Procuradoria Municipal")
-    await userEvent.type(screen.getByLabelText(/Nº do Emissor/), "471/2025")
-    await userEvent.type(screen.getByLabelText(/Nº no Protocolo/), "6178/2025")
+    await userEvent.type(screen.getByLabelText(/Nº do Emissor/), "9/2026")
+    await userEvent.type(screen.getByLabelText(/Nº no Protocolo/), "4321/2025")
     await userEvent.type(screen.getByLabelText(/Peça ou Folhas/), "fls. 40")
     await userEvent.click(anexar)
 
     await waitFor(() =>
       expect(recebido).toEqual({
-        nome: "Parecer 471.pdf",
+        nome: "Parecer 9.pdf",
         dados: {
           kind: "LEGAL_OPINION",
           issuer: "Procuradoria Municipal",
-          issuerNumber: "471/2025",
-          protocolNumber: "6178/2025",
+          issuerNumber: "9/2026",
+          protocolNumber: "4321/2025",
           issuedOn: null,
           pieceReference: "fls. 40",
         },

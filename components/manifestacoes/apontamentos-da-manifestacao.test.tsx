@@ -22,7 +22,7 @@ beforeEach(() => avisos.mockClear())
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 const MANIFESTACAO = "7a1c2b00-2222-4333-8444-555566667777"
 const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
-const TEXTO = `PARECER JURÍDICO Nº 471/2025
+const TEXTO = `PARECER JURÍDICO Nº 9/2026
 Recomenda-se a inclusão da justificativa
 do quantitativo estimado, com memória de cálculo.`
 
@@ -31,7 +31,7 @@ const manifestacao: Manifestacao = {
   tipo: "LEGAL_OPINION",
   tipoRotulo: "Parecer jurídico",
   emissor: "Procuradoria Municipal",
-  rotulo: "Parecer jurídico nº 471/2025 · Procuradoria Municipal",
+  rotulo: "Parecer jurídico nº 9/2026 · Procuradoria Municipal",
   versao: 1,
   arquivoVigente: {
     revisao: 1,

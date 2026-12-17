@@ -41,7 +41,7 @@ export function marcadosDeInicio(itens: ApontamentoDoDocumento[]): string[] {
     .map((item) => item.apontamento.id)
 }
 
-/** O rótulo do item na tela: "Parecer jurídico nº 471/2025 · Procuradoria, item 3". */
+/** O rótulo do item na tela: "Parecer jurídico nº 9/2026 · Procuradoria, item 3". */
 export function rotuloDoItem(item: ApontamentoDoDocumento): string {
   return `${item.manifestacao}, item ${item.apontamento.ordem}`
 }

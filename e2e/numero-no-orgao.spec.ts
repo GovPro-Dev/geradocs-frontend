@@ -39,22 +39,22 @@ test("o número no órgão aparece no topo, edita-se na capa e em branco é apag
   await campo.fill("9".repeat(61))
   await expect(page.locator("p:not(.sr-only)", { hasText: "O número do processo no órgão tem até 60 caracteres." })).toBeVisible()
   await expect(page.getByRole("button", { name: /^Salvar/ })).toBeDisabled()
-  await campo.fill("  006178/2025 ")
+  await campo.fill("  004321/2025 ")
   await page.getByRole("button", { name: /^Salvar/ }).click()
 
   await expect.poll(() => patches.length).toBe(1)
-  expect(patches[0]?.externalProtocolNumber).toBe("006178/2025")
-  await expect(page.getByText(/Processo no órgão nº/)).toContainText("006178/2025")
+  expect(patches[0]?.externalProtocolNumber).toBe("004321/2025")
+  await expect(page.getByText(/Processo no órgão nº/)).toContainText("004321/2025")
   await expect(page.getByText(processo.processNumber)).toBeVisible()
 
   // Salvar outro campo não reenvia o número: o servidor mantém o atual.
   await page.getByRole("button", { name: "Editar Dados" }).click()
-  await expect(page.getByRole("textbox", { name: "Número do processo no órgão" })).toHaveValue("006178/2025")
+  await expect(page.getByRole("textbox", { name: "Número do processo no órgão" })).toHaveValue("004321/2025")
   await page.getByRole("radiogroup", { name: "Natureza do Objeto" }).getByRole("radio", { name: "Bens" }).click()
   await page.getByRole("button", { name: /^Salvar/ }).click()
   await expect.poll(() => patches.length).toBe(2)
   expect(patches[1]).not.toHaveProperty("externalProtocolNumber")
-  await expect(page.getByText(/Processo no órgão nº/)).toContainText("006178/2025")
+  await expect(page.getByText(/Processo no órgão nº/)).toContainText("004321/2025")
 
   // Em branco apaga.
   await page.getByRole("button", { name: "Editar Dados" }).click()
