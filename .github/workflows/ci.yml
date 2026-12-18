@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev, feature/processos-externos]
+    branches: [main, dev]
   pull_request:
 
 jobs:
