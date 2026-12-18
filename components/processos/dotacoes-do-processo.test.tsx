@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { anoBrasilia } from "@/lib/format"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -141,6 +141,34 @@ describe("dotações do processo", () => {
     await waitFor(() => expect(corpo).not.toBeNull())
     expect(corpo!.workProgram).toBe("12.361.0004.2.046")
     expect(corpo!.ledgerCode).toBe("1245")
+    await waitFor(() => expect(window.sessionStorage.getItem(`geradocs:rascunho:dotacao:${daApi.id}`)).toBeNull())
+  })
+
+  it("a dotação nova digitada volta com o formulário aberto; cancelar a tira da aba (decisão 150)", async () => {
+    comDotacoes([])
+    renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Declarar Dotação" }))
+    await userEvent.type(screen.getByLabelText("Unidade Orçamentária"), "02.01 - Educação")
+    await userEvent.type(screen.getByLabelText(/Valor Previsto/), "850000")
+    cleanup()
+
+    renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    await waitFor(() => expect(screen.getByLabelText("Unidade Orçamentária")).toHaveValue("02.01 - Educação"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:dotacao-nova:${PROCESSO}`)).toBeNull()
+  })
+
+  it("a correção digitada volta aberta na dotação certa", async () => {
+    comDotacoes([daApi])
+    renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    await userEvent.type(screen.getByLabelText("Ficha"), "9")
+    cleanup()
+
+    renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    await waitFor(() => expect(screen.getByLabelText("Ficha")).toHaveValue("12459"))
+    expect(screen.getByRole("button", { name: "Salvar Correção" })).toBeInTheDocument()
   })
 
   it("retirar pede confirmação antes de tirar o crédito do processo", async () => {

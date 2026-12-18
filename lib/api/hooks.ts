@@ -1,13 +1,10 @@
 "use client"
 
-import {
-  keepPreviousData,
-  type QueryClient,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
+
+// O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
+import { useMutation } from "@/lib/api/envio-unico"
 
 import {
   enviarBrasao,
@@ -34,13 +31,36 @@ import { acompanharIa } from "@/lib/api/acompanhar-ia"
 import { revisarAta } from "@/lib/api/ata-client"
 import {
   analisarClausulasCondicionais,
+  confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
+  atenderApontamentosComIa,
   lerPropostaPendenteDaSecao,
+  previaDaIaNaDivisao,
+  proporDivisao,
+  sugerirDivisaoComIa,
   rejeitarPropostaDeIa,
   sugerirClausulasCondicionais,
   tirarClausulasCondicionais,
+  compararRetificacao,
+  enviarRetificacaoExterna,
+  listarRetificacoesExternas,
+  proporDivisaoDaRetificacao,
 } from "@/lib/api/authoring-client"
 import { confirmarContextos, contextosDoProcesso } from "@/lib/api/contextos-client"
+import {
+  darCienciaDaCoerencia,
+  darCienciaDoAviso,
+  lerAvisosDoDocumento,
+  levarAvisoAoPainel,
+} from "@/lib/api/avisos-client"
+import {
+  anexarVersaoExterna,
+  anexarVersoesExternas,
+  definirEspacoExterno,
+  definirNumeroDaPeca,
+  lerEspacoExterno,
+  listarVersoesExternas,
+} from "@/lib/api/documento-externo-client"
 import {
   desativarModelo,
   detalheDoModelo,
@@ -48,8 +68,10 @@ import {
   publicarModelo,
   publicarVersaoDoModelo,
 } from "@/lib/api/modelos-client"
-import { geracoesDoDocumento, listarJuntadas } from "@/lib/api/generation-client"
+import { despachosParaJuntada, geracoesDoDocumento, listarJuntadas } from "@/lib/api/generation-client"
 import {
+  abrirProcessoNovo,
+  propostaDoProcessoNovo,
   anexarArquivoAoDfd,
   listarVersoesDoArquivoDfd,
   anexarDocumentoDaColeta,
@@ -76,6 +98,8 @@ import {
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
+import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
+import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
   corrigirNorma,
@@ -86,8 +110,72 @@ import {
   trocarArquivoDaNorma,
   versoesDaNorma,
 } from "@/lib/api/regulation-client"
+import {
+  anexarManifestacao,
+  baixarArquivoDaManifestacao,
+  confirmarDespacho,
+  atenderApontamento,
+  conferenciaDosApontamentos,
+  conferirComIa,
+  confirmarLeitura,
+  confirmarLeituraDaImagem,
+  corrigirApontamento,
+  corrigirManifestacao,
+  detalharManifestacao,
+  excluirApontamento,
+  excluirManifestacao,
+  lerComIa,
+  lerImagemComIa,
+  lerTextoDaManifestacao,
+  listarDespachos,
+  listarManifestacoes,
+  listarApontamentosDoDocumento,
+  trocarOndeSeLe,
+  previaDaConferencia,
+  previaDaLeitura,
+  previaDaLeituraDaImagem,
+  reabrirApontamento,
+  registrarApontamento,
+  propostaDoDespacho,
+  redigirDespachoComIa,
+  transcreverManifestacao,
+  trocarArquivoDaManifestacao,
+} from "@/lib/api/manifestacoes-client"
+import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
+import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
+import {
+  confirmarSugestaoDeArquivamento,
+  listarSugestoesDeArquivamento,
+  redigirSugestaoDeArquivamentoComIa,
+  propostaDaSugestaoDeArquivamento,
+} from "@/lib/api/sugestao-de-arquivamento-client"
+import {
+  desfazerDecisaoDaAutoridade,
+  listarDecisoesDaAutoridade,
+  registrarDecisaoDaAutoridade,
+} from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
-import type { MetodoDaEstimativa, TipoDocumento, Tenant } from "@/lib/types"
+import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
+import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
+import type {
+  AberturaDoProcessoNovo,
+  AnexoExternoInput,
+  Apontamento,
+  ApontamentoInput,
+  AtendimentoInput,
+  ConfirmacaoDaDivisao,
+  ConfirmacaoDaLeitura,
+  ConfirmacaoDaLeituraDaImagem,
+  DadosDaManifestacao,
+  DesfechoDaDecisao,
+  EnvioDaConferencia,
+  EscolhaDoCaminho,
+  EnvioDaLeitura,
+  EnvioDaLeituraDaImagem,
+  MetodoDaEstimativa,
+  TipoDocumento,
+  Tenant,
+} from "@/lib/types"
 
 /**
  * Hooks de dados — única porta de entrada das views para a camada de API.
@@ -125,7 +213,36 @@ export const chaves = {
   auditoria: (params: api.ConsultaAuditoria) => ["auditoria", params] as const,
   servidoresDoOrgao: ["servidores-do-orgao"] as const,
   juntadas: (processoId?: string) => ["juntadas", processoId ?? "todas"] as const,
+  despachosDaJuntada: (processoId: string) => ["despachos-da-juntada", processoId] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
+  versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
+  retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
+    ["retificacoes-externas", processoId, tipo] as const,
+  espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
+  manifestacoes: (processoId: string) => ["manifestacoes", processoId] as const,
+  quadroDoCaminho: (processoId: string) => ["quadro-do-caminho", processoId] as const,
+  avaliacaoDoCaminho: (processoId: string) => ["avaliacao-do-caminho", processoId] as const,
+  manifestacao: (processoId: string, manifestacaoId: string) => ["manifestacao", processoId, manifestacaoId] as const,
+  arquivoDaManifestacao: (processoId: string, manifestacaoId: string, revisao: number) =>
+    ["arquivo-da-manifestacao", processoId, manifestacaoId, revisao] as const,
+  textoDaManifestacao: (processoId: string, manifestacaoId: string) =>
+    ["texto-da-manifestacao", processoId, manifestacaoId] as const,
+  conferencias: (processoId: string) => ["conferencia-dos-apontamentos", processoId] as const,
+  apontamentosDosDocumentos: (processoId: string) => ["apontamentos-do-documento", processoId] as const,
+  apontamentosDoDocumento: (processoId: string, tipo: TipoDocumento) =>
+    ["apontamentos-do-documento", processoId, tipo] as const,
+  avisosDosDocumentos: (processoId: string) => ["avisos-do-documento", processoId] as const,
+  avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
+  conferencia: (processoId: string, manifestacaoId: string) =>
+    ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
+  despachos: (processoId: string, manifestacaoId: string) => ["despachos", processoId, manifestacaoId] as const,
+  propostaDoDespacho: (processoId: string, manifestacaoId: string) =>
+    ["proposta-do-despacho", processoId, manifestacaoId] as const,
+  sugestoesDeArquivamento: (processoId: string) => ["sugestoes-de-arquivamento", processoId] as const,
+  propostaDaSugestaoDeArquivamento: (processoId: string) =>
+    ["proposta-da-sugestao-de-arquivamento", processoId] as const,
+  decisoesDaAutoridade: (processoId: string) => ["decisoes-da-autoridade", processoId] as const,
+  propostaDoProcessoNovo: (processoId: string) => ["proposta-do-processo-novo", processoId] as const,
 }
 
 /* ── Sessão / autenticação ─────────────────────────────────────────────────── */
@@ -151,6 +268,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.logout(),
     onSuccess: () => {
+      apagarRascunhos()
       queryClient.setQueryData(chaves.sessao, null)
       queryClient.clear()
     },
@@ -302,6 +420,8 @@ export function useCriarProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: api.criarProcesso,
+    // O assistente sai da tela depois de criar.
+    umaVezSo: true,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["processos"] })
       void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
@@ -321,6 +441,8 @@ export function useAtualizarProcesso() {
       // O valor e o inciso são o que a conferência compara: mantê-la velha
       // mostraria um alerta que a edição acabou de resolver.
       void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processo.id) })
+      // Objeto, modalidade, valor e secretaria trocados viram aviso de coerência nos documentos (ADR-115 do back-end).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processo.id) })
     },
   })
 }
@@ -361,8 +483,13 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
       propostaId?: string
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
+    // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
+    // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
+    // 10/12/2026).
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
+      // Os avisos do texto e os de coerência saem do texto salvo (ADR-115 do back-end).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      return queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
     },
   })
 }
@@ -504,6 +631,19 @@ export function useJustificarDesvio(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; texto: string }) =>
       api.justificarDesvio(processoId, tipo, input.secaoId, input.texto),
+    onSuccess: (documento) => {
+      queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Mantém a seção diante do aviso de norma alterada; a decisão vai à trilha (ADR-100 do back-end). */
+export function useManterDianteDoAviso(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { secaoId: string; avisoId: string }) =>
+      api.manterDianteDoAviso(processoId, tipo, input.secaoId, input.avisoId),
     onSuccess: (documento) => {
       queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
@@ -717,6 +857,22 @@ export function useComparacaoDeVersoes(
   })
 }
 
+/**
+ * O que a v1 pode ser diante da versão 0 feita fora (ADR-109 do back-end):
+ * a etapa final pergunta incorporação ou retificação, e a errata oferece a
+ * versão 0 quando a divisão foi conferida.
+ */
+export function useVersaoZero(processoId: string, tipo: TipoDocumento, ativo = true) {
+  return useQuery({
+    queryKey: ["versao-zero", processoId, tipo],
+    queryFn: () => api.situacaoDaVersaoZero(processoId, tipo),
+    enabled: processoId !== "" && ativo,
+    // As diferenças seguem o texto das seções, que muda a cada salvamento:
+    // a etapa final lê de novo ao abrir, e não a situação de antes da edição.
+    refetchOnMount: "always",
+  })
+}
+
 /** As versões com o texto de cada uma, para comparar o que mudou. */
 export function useVersoesComTexto(processoId: string, tipo: TipoDocumento) {
   return useQuery({
@@ -746,19 +902,99 @@ export function useGerarDocumento() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: api.GerarDocumentoInput) => api.gerarDocumento(input),
+    onSuccess: (_doc, input) => depoisDaNovaVersao(queryClient, input.processoId),
+  })
+}
+
+/**
+ * Confirma o documento retificado fora (ADR-117 do back-end): a versão nova
+ * mexe no mesmo que a conclusão, e a lista dos arquivos retificados mostra a
+ * revisão confirmada.
+ */
+export function useConfirmarRetificacaoExterna() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: api.ConfirmarRetificacaoExternaInput) => api.confirmarRetificacaoExterna(input),
     onSuccess: (_doc, input) => {
-      void queryClient.invalidateQueries({ queryKey: chaves.documentos })
-      void queryClient.invalidateQueries({ queryKey: chaves.resumoDocumentos })
-      void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
-      void queryClient.invalidateQueries({ queryKey: ["processos"] })
-      void queryClient.invalidateQueries({ queryKey: ["secoes"] })
-      void queryClient.invalidateQueries({ queryKey: ["versoes"] })
-      void queryClient.invalidateQueries({ queryKey: ["corpo-documento"] })
-      void queryClient.invalidateQueries({ queryKey: ["versoes-com-texto"] })
-      void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
-      void queryClient.invalidateQueries({ queryKey: chaves.processo(input.processoId) })
+      depoisDaNovaVersao(queryClient, input.processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(input.processoId, input.tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(input.processoId) })
+    },
+    // A recusa pode vir de outra confirmação da mesma revisão: a lista é lida de novo.
+    onError: (_erro, input) => {
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(input.processoId, input.tipo) })
     },
   })
+}
+
+/** Os arquivos retificados fora do documento, da revisão mais nova para a mais antiga. */
+export function useRetificacoesExternas(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.retificacoesExternas(processoId, tipo),
+    queryFn: () => listarRetificacoesExternas(processoId, tipo),
+    enabled: processoId !== "",
+  })
+}
+
+/** Envia o arquivo retificado fora. Nada muda no documento; o espaço do órgão, sim. */
+export function useEnviarRetificacaoExterna(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (arquivo: File) => enviarRetificacaoExterna(processoId, tipo, arquivo),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.retificacoesExternas(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * A divisão do arquivo retificado nas seções do documento vigente. Sem cache e
+ * sem nova tentativa, como a proposta da versão 0: depende do rascunho do momento.
+ */
+export function usePropostaDaRetificacao(processoId: string, tipo: TipoDocumento, revisao: number, habilitada: boolean) {
+  return useQuery({
+    queryKey: ["proposta-da-retificacao", processoId, tipo, revisao],
+    queryFn: () => proporDivisaoDaRetificacao(processoId, tipo, revisao),
+    enabled: processoId !== "" && habilitada,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** A versão nova comparada com a vigente. É POST, mas o servidor desfaz tudo: nada se grava. */
+export function useCompararRetificacao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (destinos: ConfirmacaoDaDivisao["destinos"]) => compararRetificacao(processoId, tipo, revisao, destinos),
+  })
+}
+
+/** O que muda depois de uma versão nova: o acervo, o histórico, o rascunho, os apontamentos e os avisos. */
+function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.documentos })
+  void queryClient.invalidateQueries({ queryKey: chaves.resumoDocumentos })
+  void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
+  void queryClient.invalidateQueries({ queryKey: ["secoes"] })
+  void queryClient.invalidateQueries({ queryKey: ["versoes"] })
+  void queryClient.invalidateQueries({ queryKey: ["corpo-documento"] })
+  void queryClient.invalidateQueries({ queryKey: ["versoes-com-texto"] })
+  void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
+  void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
+  void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
+  void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+  // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
 
 /** As gerações do documento, cada uma com os seus arquivos — a mais recente primeiro. */
@@ -776,14 +1012,26 @@ export function useJuntadas(processoId?: string) {
 }
 
 /**
+ * Os despachos de resposta que podem abrir a juntada (ADR-120). Relidos a cada
+ * abertura: a confirmação de uma versão ou a exclusão da manifestação mudam a oferta.
+ */
+export function useDespachosParaJuntada(processoId: string) {
+  return useQuery({
+    queryKey: chaves.despachosDaJuntada(processoId),
+    queryFn: () => despachosParaJuntada(processoId),
+    staleTime: 0,
+  })
+}
+
+/**
  * Exporta a juntada e devolve o arquivo. Recarrega as juntadas e a trilha: a
  * exportação fica registrada e entra no histórico do processo (ADR-049).
  */
 export function useExportarJuntada() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; formato: "PDF" | "DOCX"; ordem: TipoDocumento[] }) =>
-      api.baixarJuntadaDoProcesso(input.processoId, input.formato, input.ordem),
+    mutationFn: (input: { processoId: string; formato: "PDF" | "DOCX"; ordem: TipoDocumento[]; despachos: string[] }) =>
+      api.baixarJuntadaDoProcesso(input.processoId, input.formato, input.ordem, input.despachos),
     onSuccess: (_arquivo, input) => {
       void queryClient.invalidateQueries({ queryKey: ["juntadas"] })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(input.processoId) })
@@ -1147,6 +1395,151 @@ export function useRemoverDfd(processoId: string) {
  * uma lista — com a data de cada anexo, que é o que responde "qual DFD embasou
  * o ETP daquela data".
  */
+/** As revisões dos documentos feitos fora do processo, a versão 0 (ADR-105 do back-end). */
+export function useVersoesExternas(processoId: string) {
+  return useQuery({
+    queryKey: chaves.versoesExternas(processoId),
+    queryFn: () => listarVersoesExternas(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * O espaço dos documentos de fora do órgão (ADR-106 do back-end). Todo anexo
+ * muda o ocupado, e a recusa pode vir de um envio de outra pessoa: depois de
+ * cada tentativa, o espaço é lido de novo.
+ */
+export function useEspacoExterno(entidadeId: string) {
+  return useQuery({
+    queryKey: chaves.espacoExterno(entidadeId),
+    queryFn: () => lerEspacoExterno(entidadeId),
+    enabled: entidadeId !== "",
+  })
+}
+
+/** Só o administrador da plataforma define; o servidor recusa os demais. */
+export function useDefinirEspacoExterno() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ entidadeId, megabytes }: { entidadeId: string; megabytes: number }) =>
+      definirEspacoExterno(entidadeId, megabytes),
+    onSuccess: (_resposta, { entidadeId }) => {
+      void queryClient.invalidateQueries({ queryKey: chaves.espacoExterno(entidadeId) })
+    },
+  })
+}
+
+/**
+ * Os documentos de fora escolhidos no assistente, enviados depois que o
+ * processo existe. O processo é novo: do cache, só o espaço do órgão muda.
+ */
+export function useAnexarVersoesExternas() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
+      anexarVersoesExternas(input.processoId, input.anexos),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * Corrige o número da peça de uma revisão (ADR-109 do back-end): a lista, a
+ * trilha e a situação da versão 0, que a errata e a etapa final leem, mudam juntas.
+ */
+export function useDefinirNumeroDaPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { tipo: TipoDocumento; revisao: number; peca: string }) =>
+      definirNumeroDaPeca(processoId, input.tipo, input.revisao, input.peca),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["versao-zero", processoId] })
+      void queryClient.invalidateQueries({ queryKey: ["comparacao-versoes", processoId] })
+    },
+  })
+}
+
+/** Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. */
+export function useAnexarVersaoExterna(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { tipo: TipoDocumento } & AnexoExternoInput) =>
+      anexarVersaoExterna(processoId, input.tipo, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * A proposta de divisão da revisão do documento feito fora (ADR-107 do
+ * back-end). Sem cache e sem nova tentativa: depende do rascunho do momento,
+ * e a recusa (arquivo sem texto, revisão substituída) não muda tentando de novo.
+ *
+ * @param habilitada falso enquanto a minuta do documento em branco não foi escolhida
+ */
+export function usePropostaDeDivisao(
+  processoId: string,
+  tipo: TipoDocumento,
+  revisao: number,
+  codigoDoModelo: string | undefined,
+  habilitada: boolean,
+) {
+  return useQuery({
+    queryKey: ["proposta-de-divisao", processoId, tipo, revisao, codigoDoModelo ?? null],
+    queryFn: () => proporDivisao(processoId, tipo, revisao, codigoDoModelo),
+    enabled: processoId !== "" && habilitada,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/**
+ * Confirma a divisão conferida (ADR-129 do back-end). O rascunho, a lista das
+ * revisões (quem conferiu), a trilha e o progresso do processo mudam juntos.
+ */
+/** O que iria à IA na sugestão da divisão (ADR-110 do back-end). É POST, mas não chama a IA nem grava. */
+export function usePreviaDaIaNaDivisao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (codigoDoModelo: string | undefined) => previaDaIaNaDivisao(processoId, tipo, revisao, codigoDoModelo),
+  })
+}
+
+/**
+ * A sugestão da IA para o texto sem lugar (ADR-110 do back-end). Não invalida
+ * nada: a sugestão só preenche a conferência, e nada é gravado até confirmar.
+ */
+export function useSugerirDivisaoComIa(processoId: string, tipo: TipoDocumento, revisao: number) {
+  return useMutation({
+    mutationFn: (envio: { codigoDoModelo?: string; tirados: number[]; ciencia: boolean }) =>
+      acompanharIa(() => sugerirDivisaoComIa(processoId, tipo, revisao, envio)),
+  })
+}
+
+export function useConfirmarDivisao(processoId: string, tipo: TipoDocumento, revisao: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaDivisao) => confirmarDivisao(processoId, tipo, revisao, confirmacao),
+    onSuccess: (documento) => {
+      queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: ["versao-zero", processoId] })
+    },
+  })
+}
+
 export function useDfdsDoProcesso(processoId: string) {
   return useQuery({
     queryKey: chaves.dfds(processoId),
@@ -1448,6 +1841,47 @@ export function useVersoesDaNorma(id: string, aberto: boolean) {
   })
 }
 
+/* ── Normas gerais da plataforma (ADR-098) ─────────────────────────────────── */
+
+/**
+ * A Lei 14.133 compilada e o decreto de valores. Mudam só quando a plataforma
+ * publica redação nova, por isso a lista fica valendo por uma hora.
+ */
+export function useNormasGerais() {
+  return useQuery({
+    queryKey: ["normas-gerais"],
+    queryFn: listarNormasGerais,
+    staleTime: 60 * 60 * 1000,
+    // A rota que não existe não passa a existir na segunda tentativa.
+    retry: (falhas, erro) => !semBaseGeral(erro) && falhas < 1,
+  })
+}
+
+/* ── Implantação do órgão (ADR-097) ─────────────────────────────────────────── */
+
+const CHAVE_DIMENSIONAMENTO = ["implantacao", "dimensionamento"] as const
+
+/** Número de servidores e média de processos por mês, e o uso real do mês. */
+export function useDimensionamento() {
+  const queryClient = useQueryClient()
+  const dimensionamento = useQuery({ queryKey: CHAVE_DIMENSIONAMENTO, queryFn: obterDimensionamento })
+  return {
+    dimensionamento,
+    declarar: useMutation({
+      mutationFn: declararDimensionamento,
+      onSuccess: (salvo) => queryClient.setQueryData(CHAVE_DIMENSIONAMENTO, salvo),
+    }),
+  }
+}
+
+/**
+ * O painel de prontidão do órgão (ADR-101). Lido de novo a cada vez que a tela
+ * abre: o que ele confere muda nas outras telas (normas, timbre, secretarias).
+ */
+export function useProntidao() {
+  return useQuery({ queryKey: ["implantacao", "prontidao"], queryFn: obterProntidao, staleTime: 0, refetchOnMount: "always" })
+}
+
 /* ── Onboarding da GovPri (§130) ────────────────────────────────────────────── */
 
 /** Os municípios da UF (IBGE). Lista estável: fica em cache a sessão inteira. */
@@ -1465,5 +1899,629 @@ export function useMunicipiosDaUf(uf: string | undefined) {
 export function useEnviarLead() {
   return useMutation({
     mutationFn: (input: { respostas: Respostas; origem: string }) => enviarLead(input.respostas, input.origem),
+  })
+}
+
+/* ── Manifestações e apontamentos (ADR-111 do back-end) ───────────────────── */
+
+/** As manifestações do processo; o cartão do processo e o encerramento contam os apontamentos abertos. */
+export function useManifestacoes(processoId: string) {
+  return useQuery({
+    queryKey: chaves.manifestacoes(processoId),
+    queryFn: () => listarManifestacoes(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+export function useDetalheDaManifestacao(processoId: string, manifestacaoId: string) {
+  return useQuery({
+    queryKey: chaves.manifestacao(processoId, manifestacaoId),
+    queryFn: () => detalharManifestacao(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "",
+  })
+}
+
+/** O texto em que o trecho é conferido. Muda com a troca do arquivo e com a transcrição. */
+export function useTextoDaManifestacao(processoId: string, manifestacaoId: string, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId),
+    queryFn: () => lerTextoDaManifestacao(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+  })
+}
+
+/**
+ * Tudo o que uma mudança numa manifestação pode alterar: a lista (contagens),
+ * o detalhe, o texto, a trilha e o processo (o encerramento lê os abertos).
+ * Também no erro: a recusa por versão velha pede a leitura nova.
+ */
+function invalidarManifestacoes(queryClient: QueryClient, processoId: string, manifestacaoId?: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  // O quadro do caminho conta as rodadas e os itens abertos (ADR-121 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  // Os caminhos e a avaliação da IA olham os mesmos abertos (ADR-122 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+  // Os fatos dos autos olham os itens atendidos das outras manifestações do processo.
+  void queryClient.invalidateQueries({ queryKey: chaves.conferencias(processoId) })
+  // O editor mostra os apontamentos de cada documento (ADR-114).
+  void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
+  if (manifestacaoId !== undefined) {
+    void queryClient.invalidateQueries({ queryKey: chaves.manifestacao(processoId, manifestacaoId) })
+    void queryClient.invalidateQueries({ queryKey: chaves.textoDaManifestacao(processoId, manifestacaoId) })
+  }
+}
+
+/** O arquivo soma no espaço do órgão (ADR-106 do back-end): o espaço é lido de novo depois de cada envio. */
+export function useAnexarManifestacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; dados: DadosDaManifestacao }) =>
+      anexarManifestacao(processoId, input.arquivo, input.dados),
+    onSettled: () => {
+      invalidarManifestacoes(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+export function useCorrigirManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { dados: DadosDaManifestacao; versao: number }) =>
+      corrigirManifestacao(processoId, manifestacaoId, input.dados, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useTrocarArquivoDaManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; versao: number }) =>
+      trocarArquivoDaManifestacao(processoId, manifestacaoId, input.arquivo, input.versao),
+    onSettled: () => {
+      invalidarManifestacoes(queryClient, processoId, manifestacaoId)
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+export function useTranscreverManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { transcricao: string; versao: number }) =>
+      transcreverManifestacao(processoId, manifestacaoId, input.transcricao, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useExcluirManifestacao(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { motivo: string; versao: number }) =>
+      excluirManifestacao(processoId, manifestacaoId, input.motivo, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/** Os parágrafos como iriam à IA (ADR-112 do back-end). Não invalida nada: a prévia não chama a IA nem grava. */
+export function usePreviaDaLeitura(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (intervalo: { paginaInicial: number | null; paginaFinal: number | null }) =>
+      previaDaLeitura(processoId, manifestacaoId, intervalo),
+  })
+}
+
+/**
+ * A leitura pela IA. Só a trilha muda (a ciência do envio vai para ela); as propostas voltam à tela e nada é
+ * gravado até a confirmação.
+ */
+export function useLerComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaLeitura) => acompanharIa(() => lerComIa(processoId, manifestacaoId, envio)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/** Grava os itens marcados e a homologação ligada: a lista ganha a manifestação nova. */
+export function useConfirmarLeitura(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaLeitura) => confirmarLeitura(processoId, manifestacaoId, confirmacao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/**
+ * O PDF da revisão, para conferir a transcrição ao lado dele (ADR-127 do back-end). A rota é autenticada: os bytes
+ * vêm por `fetch` e viram um object URL, revogado ao fechar, e o cache não guarda o arquivo depois disso.
+ */
+export function useArquivoDaManifestacaoNaTela(processoId: string, manifestacaoId: string, revisao: number) {
+  const query = useQuery({
+    queryKey: chaves.arquivoDaManifestacao(processoId, manifestacaoId, revisao),
+    queryFn: async () => {
+      const { conteudo } = await baixarArquivoDaManifestacao(processoId, manifestacaoId, revisao)
+      // O tipo explícito faz o navegador abrir o visualizador de PDF, qualquer que seja o cabeçalho da resposta.
+      return new Blob([conteudo], { type: "application/pdf" })
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const blob = query.data ?? null
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
+  useEffect(() => {
+    if (!url) return
+    return () => URL.revokeObjectURL(url)
+  }, [url])
+  return { url, carregando: query.isPending, falhou: query.isError }
+}
+
+/** As páginas, as chamadas e o tamanho do que iria à IA (ADR-127 do back-end). Não invalida nada: não chama a IA. */
+export function usePreviaDaLeituraDaImagem(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (intervalo: { paginaInicial: number | null; paginaFinal: number | null }) =>
+      previaDaLeituraDaImagem(processoId, manifestacaoId, intervalo),
+  })
+}
+
+/** A leitura da imagem pela IA. Só a trilha muda (a ciência do envio vai para ela); nada é gravado até a confirmação. */
+export function useLerImagemComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaLeituraDaImagem) =>
+      acompanharIa(() => lerImagemComIa(processoId, manifestacaoId, envio)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/** Grava a transcrição, os itens e a homologação ligada: o texto passa a existir, e a lista ganha a manifestação nova. */
+export function useConfirmarLeituraDaImagem(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (confirmacao: ConfirmacaoDaLeituraDaImagem) =>
+      confirmarLeituraDaImagem(processoId, manifestacaoId, confirmacao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/** Os fatos dos autos de cada apontamento, sem IA, e a última conferência (ADR-113 do back-end). */
+export function useConferenciaDosApontamentos(processoId: string, manifestacaoId: string, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.conferencia(processoId, manifestacaoId),
+    queryFn: () => conferenciaDosApontamentos(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+  })
+}
+
+/** O que iria à IA, menos os tirados. Não invalida nada: a prévia não chama a IA nem grava. */
+export function usePreviaDaConferencia(processoId: string, manifestacaoId: string) {
+  return useMutation({
+    mutationFn: (tirados: string[]) => previaDaConferencia(processoId, manifestacaoId, tirados),
+  })
+}
+
+/** Confere com a IA e grava a última conferência: a conferência e a trilha são lidas de novo, também no erro. */
+export function useConferirComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (envio: EnvioDaConferencia) =>
+      acompanharIa(() => conferirComIa(processoId, manifestacaoId, envio)),
+    onSuccess: (resultado) => queryClient.setQueryData(chaves.conferencia(processoId, manifestacaoId), resultado),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.conferencia(processoId, manifestacaoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+export function useRegistrarApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (apontamento: ApontamentoInput) => registrarApontamento(processoId, manifestacaoId, apontamento),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useCorrigirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; apontamento: ApontamentoInput; versao: number }) =>
+      corrigirApontamento(processoId, input.apontamentoId, input.apontamento, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useExcluirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; versao: number }) =>
+      excluirApontamento(processoId, input.apontamentoId, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+export function useAtenderApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; atendimento: AtendimentoInput; versao: number }) =>
+      atenderApontamento(processoId, input.apontamentoId, input.atendimento, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/* ── Despacho de resposta (ADR-118 do back-end) ────────────────────────────── */
+
+/**
+ * O texto no molde e a prévia do quadro. Só é lido quando a pessoa abre a
+ * redação, e sempre de novo: a prévia segue os apontamentos de agora.
+ */
+export function usePropostaDoDespacho(processoId: string, manifestacaoId: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: chaves.propostaDoDespacho(processoId, manifestacaoId),
+    queryFn: () => propostaDoDespacho(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "" && habilitado,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/** As versões confirmadas, da mais nova para a mais antiga. */
+export function useDespachos(processoId: string, manifestacaoId: string) {
+  return useQuery({
+    queryKey: chaves.despachos(processoId, manifestacaoId),
+    queryFn: () => listarDespachos(processoId, manifestacaoId),
+    enabled: processoId !== "" && manifestacaoId !== "",
+  })
+}
+
+/**
+ * O quadro do caminho (ADR-121 do back-end), relido a cada visita: o texto das
+ * seções muda o valor citado sem passar pelas manifestações.
+ */
+export function useQuadroDoCaminho(processoId: string) {
+  return useQuery({
+    queryKey: chaves.quadroDoCaminho(processoId),
+    queryFn: () => quadroDoCaminho(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** Declara, troca ou desfaz a publicação do edital. A declaração vai para a trilha do processo. */
+export function useDeclararPublicacaoDoEdital(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (publicadoEm: string | null) => declararPublicacaoDoEdital(processoId, publicadoEm),
+    onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Os três caminhos, a última sugestão da IA e a escolha vigente (ADR-122 do back-end). */
+export function useAvaliacaoDoCaminho(processoId: string) {
+  return useQuery({
+    queryKey: chaves.avaliacaoDoCaminho(processoId),
+    queryFn: () => avaliacaoDoCaminho(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** Pede a sugestão do caminho à IA, com a ciência. A ciência e a avaliação vão para a trilha. */
+export function useAvaliarCaminho(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => avaliarCaminhoComIa(processoId)),
+    onSuccess: (avaliacao) => queryClient.setQueryData(chaves.avaliacaoDoCaminho(processoId), avaliacao),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Registra a escolha do caminho. Também no erro relê: a recusa por avaliação antiga pede a leitura nova. */
+export function useEscolherCaminho(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolha: EscolhaDoCaminho) => escolherCaminho(processoId, escolha),
+    onSuccess: (avaliacao) => queryClient.setQueryData(chaves.avaliacaoDoCaminho(processoId), avaliacao),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Grava a versão seguinte. Também no erro relê a lista: a recusa por versão velha pede a leitura nova. */
+export function useConfirmarDespacho(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
+      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.despachosDaJuntada(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/**
+ * A redação do despacho pela IA (ADR-119 do back-end), com o Bô em cena. Não
+ * grava: o texto vai para a caixa e só vira versão na confirmação. A ciência
+ * fica registrada na trilha, por isso ela é relida também na recusa.
+ */
+export function useRedigirDespachoComIa(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => redigirDespachoComIa(processoId, manifestacaoId)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/* ── Despacho de sugestão de arquivamento (ADR-123 do back-end) ────────────── */
+
+/**
+ * O texto proposto com os vícios de agora. Só é lido quando a pessoa abre a
+ * redação, e sempre de novo: os apontamentos e a escolha podem ter mudado.
+ */
+export function usePropostaDaSugestaoDeArquivamento(processoId: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: chaves.propostaDaSugestaoDeArquivamento(processoId),
+    queryFn: () => propostaDaSugestaoDeArquivamento(processoId),
+    enabled: processoId !== "" && habilitado,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/** A IA redige os itens 3 e 6, com a ciência; nada é gravado, e a trilha ganha a ciência. */
+export function useRedigirSugestaoDeArquivamentoComIa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => acompanharIa(() => redigirSugestaoDeArquivamentoComIa(processoId)),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) }),
+  })
+}
+
+/** As versões confirmadas, da mais nova para a mais antiga. */
+export function useSugestoesDeArquivamento(processoId: string) {
+  return useQuery({
+    queryKey: chaves.sugestoesDeArquivamento(processoId),
+    queryFn: () => listarSugestoesDeArquivamento(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * Grava a versão seguinte. Também no erro relê: a recusa por versão velha
+ * pede a leitura nova. O processo e a lista passam a mostrar "Arquivamento sugerido".
+ */
+export function useConfirmarSugestaoDeArquivamento(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
+      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.sugestoesDeArquivamento(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/* ── A decisão da autoridade (ADR-125 do back-end) ────────────────────────── */
+
+/** Os registros da decisão, do mais novo para o mais antigo, os desfeitos junto. */
+export function useDecisoesDaAutoridade(processoId: string) {
+  return useQuery({
+    queryKey: chaves.decisoesDaAutoridade(processoId),
+    queryFn: () => listarDecisoesDaAutoridade(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * Tudo o que o registro e o desfazimento mudam: os registros, o processo (a
+ * situação e o encerramento), a lista, a trilha e as manifestações (a que
+ * sustenta o registro fica). Também no erro: a recusa pede a leitura nova.
+ */
+function invalidarDecisoes(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.decisoesDaAutoridade(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
+}
+
+/** Registra a decisão; arquivado, revogado e anulado encerram o processo. */
+export function useRegistrarDecisaoDaAutoridade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { manifestacaoId: string; desfecho: DesfechoDaDecisao; observacao: string }) =>
+      registrarDecisaoDaAutoridade(processoId, input),
+    onSettled: () => invalidarDecisoes(queryClient, processoId),
+  })
+}
+
+/** Desfaz o último registro vigente, com o motivo. */
+export function useDesfazerDecisaoDaAutoridade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { decisaoId: string; motivo: string }) =>
+      desfazerDecisaoDaAutoridade(processoId, input.decisaoId, input.motivo),
+    onSettled: () => invalidarDecisoes(queryClient, processoId),
+  })
+}
+
+/* ── O processo novo a partir do antigo (ADR-126 do back-end) ─────────────── */
+
+/**
+ * Os dados de partida e os pontos candidatos. Lida de novo a cada visita: os
+ * apontamentos do antigo e o despacho podem ter mudado.
+ */
+export function usePropostaDoProcessoNovo(processoId: string) {
+  return useQuery({
+    queryKey: chaves.propostaDoProcessoNovo(processoId),
+    queryFn: () => propostaDoProcessoNovo(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/**
+ * Abre o processo novo. O antigo ganha o vínculo e a trilha, e o registro da
+ * decisão dele deixa de poder ser desfeito; a lista ganha o novo. Também no
+ * erro: a recusa pede a proposta nova.
+ */
+export function useAbrirProcessoNovo(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AberturaDoProcessoNovo) => abrirProcessoNovo(processoId, input),
+    // O assistente sai da tela depois de abrir.
+    umaVezSo: true,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.propostaDoProcessoNovo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.decisoesDaAutoridade(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["processos"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.estatisticas })
+    },
+  })
+}
+
+/* ── Atender apontamentos no editor (ADR-114 do back-end) ──────────────────── */
+
+/** Os apontamentos que miram o documento, com o motivo de vir desmarcado e o detalhe da retificação. */
+export function useApontamentosDoDocumento(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.apontamentosDoDocumento(processoId, tipo),
+    queryFn: () => listarApontamentosDoDocumento(processoId, tipo),
+    enabled: processoId !== "",
+  })
+}
+
+/** A IA revisa o texto da seção para atender os itens marcados. Não grava: a proposta espera o servidor. */
+export function useAtenderComIa(processoId: string, tipo: TipoDocumento) {
+  return useMutation({
+    mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
+      acompanharIa(() =>
+        atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+      ),
+  })
+}
+
+/**
+ * A troca literal do "onde se lê, leia-se" dos itens no texto da seção (ADR-116 do back-end). Sem IA e sem gravar: o
+ * texto entra quando o servidor salva.
+ */
+export function useTrocarOndeSeLe(processoId: string, tipo: TipoDocumento) {
+  return useMutation({
+    mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
+      trocarOndeSeLe(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+  })
+}
+
+/**
+ * Marca o item como atendido por retificação do documento, com a versão vazia: a geração da próxima versão a
+ * preenche (ADR-114 do back-end).
+ */
+export function useMarcarComoAtendido(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (apontamento: Apontamento) =>
+      atenderApontamento(
+        processoId,
+        apontamento.id,
+        { forma: "DOCUMENT_RECTIFICATION", nota: "", versaoQueAtendeu: null },
+        apontamento.versao,
+      ),
+    onSettled: (_resultado, _erro, apontamento) =>
+      invalidarManifestacoes(queryClient, processoId, apontamento.manifestacaoId),
+  })
+}
+
+/** O apontamento só do documento passa a ser desta seção. O servidor confere o trecho de novo. */
+export function useVincularASecao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamento: Apontamento; secaoCodigo: string }) =>
+      corrigirApontamento(
+        processoId,
+        input.apontamento.id,
+        entradaDoApontamento(input.apontamento, input.secaoCodigo),
+        input.apontamento.versao,
+      ),
+    onSettled: (_resultado, _erro, input) =>
+      invalidarManifestacoes(queryClient, processoId, input.apontamento.manifestacaoId),
+  })
+}
+
+export function useReabrirApontamento(processoId: string, manifestacaoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { apontamentoId: string; versao: number }) =>
+      reabrirApontamento(processoId, input.apontamentoId, input.versao),
+    onSettled: () => invalidarManifestacoes(queryClient, processoId, manifestacaoId),
+  })
+}
+
+/**
+ * Os avisos sem IA do documento (ADR-115 do back-end): os do texto, recalculados
+ * pelo servidor a cada leitura, e os de coerência. Sempre relidos ao abrir.
+ */
+export function useAvisosDoDocumento(processoId: string, tipo: TipoDocumento, habilitado = true) {
+  return useQuery({
+    queryKey: chaves.avisosDoDocumento(processoId, tipo),
+    queryFn: () => lerAvisosDoDocumento(processoId, tipo),
+    enabled: processoId !== "" && habilitado,
+    staleTime: 0,
+  })
+}
+
+/** "Ciente" no aviso do texto: some da lista e volta se a frase mudar. */
+export function useCienteDoAviso(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (chave: string) => darCienciaDoAviso(processoId, tipo, chave),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Leva a pendência ou o marcador ao painel, no grupo "Pendências internas". */
+export function useLevarAvisoAoPainel(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (chave: string) => levarAvisoAoPainel(processoId, tipo, chave),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      invalidarManifestacoes(queryClient, processoId)
+    },
+  })
+}
+
+/** "Ciente" no aviso de coerência. */
+export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (avisoId: string) => darCienciaDaCoerencia(processoId, tipo, avisoId),
+    onSettled: () => {
+      // Também no erro: o aviso que já saiu (404) some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }

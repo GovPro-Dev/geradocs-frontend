@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import Usuarios from "@/app/(app)/configuracoes/usuarios/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 // O toast vive no provider do layout, fora destas telas: confere-se o que foi
@@ -103,6 +103,22 @@ describe("usuários da entidade", () => {
     // Fora do painel de cadastro: ele fecha no sucesso, e o aviso nascia
     // desmontado — o servidor era gravado e a senha nunca aparecia.
     await waitFor(() => expect(screen.getByText(porTextoInteiro(SENHA_DE_TESTE))).toBeInTheDocument())
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:servidor-novo:${ENTIDADE}`)).toBeNull()
+  })
+
+  it("o cadastro digitado pelo coordenador volta aberto depois de atualizar; cancelar o tira da aba (decisão 150)", async () => {
+    comCoordenador([])
+    renderizar(<Usuarios />)
+    await userEvent.click(await screen.findByRole("button", { name: /Adicionar Servidor/ }))
+    await userEvent.type(screen.getByPlaceholderText("Nome do servidor"), "João da Silva")
+    await userEvent.type(screen.getByPlaceholderText("000.000.000-00"), "52998224725")
+    cleanup()
+
+    renderizar(<Usuarios />)
+    await waitFor(() => expect(screen.getByPlaceholderText("Nome do servidor")).toHaveValue("João da Silva"))
+    expect(screen.getByPlaceholderText("000.000.000-00")).toHaveValue("")
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:servidor-novo:${ENTIDADE}`)).toBeNull()
   })
 
   it("o cadastro do coordenador tem os mesmos campos do administrador, com a entidade travada", async () => {

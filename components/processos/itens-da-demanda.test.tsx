@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -156,6 +156,57 @@ describe("itens da demanda", () => {
     await waitFor(() => expect(gravado["d-1"]).toHaveLength(2))
     expect(gravado["d-1"]?.[1]?.quantity).toBe(80)
     expect(gravado["d-1"]?.[0]?.description).toBe("Papel A4")
+    await waitFor(() => expect(window.sessionStorage.getItem("geradocs:rascunho:item:d-1:1")).toBeNull())
+  })
+
+  it("o item novo digitado volta com o formulário aberto; cancelar o tira da aba (decisão 150)", async () => {
+    comDfds([dfd("d-1", "DFD 003/2026", "Secretaria de Educação", [])])
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await userEvent.click(await screen.findByRole("button", { name: /Adicionar item/ }))
+    await preencher("Papel A4", "Resma (RESMA)", "1200")
+    cleanup()
+
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await waitFor(() => expect(screen.getByPlaceholderText("Ex: Papel A4 75 g/m2")).toHaveValue("Papel A4"))
+    expect(screen.getByLabelText(/Quantidade/)).toHaveValue("1.200")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:item-novo:${PROCESSO}`)).toBeNull()
+  })
+
+  it("a unidade fora da lista volta com o campo livre à mostra", async () => {
+    comDfds([dfd("d-1", "DFD 003/2026", "Secretaria de Educação", [])])
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await userEvent.click(await screen.findByRole("button", { name: /Adicionar item/ }))
+    await preencher("Tijolo maciço", "Outra (informar)", "300")
+    await userEvent.type(screen.getByLabelText("Unidade: informe qual"), "MILHEIRO")
+    cleanup()
+
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await waitFor(() => expect(screen.getByLabelText("Unidade: informe qual")).toHaveValue("MILHEIRO"))
+    expect(screen.getByRole("button", { name: /Unidade/ })).toHaveTextContent("Outra (informar)")
+  })
+
+  it("o item em edição volta aberto; recusado pelo servidor, ele continua na aba", async () => {
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/dfds/:dfdId/items`, () =>
+        HttpResponse.json({ detail: "Indisponível." }, { status: 503 }),
+      ),
+    )
+    comDfds([dfd("d-1", "DFD 003/2026", "Secretaria de Educação", [papel, caneta])])
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await userEvent.click((await screen.findAllByRole("button", { name: "Editar" }))[1]!)
+    const quantidade = screen.getByLabelText(/Quantidade/)
+    await userEvent.clear(quantidade)
+    await userEvent.type(quantidade, "80")
+    cleanup()
+
+    renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await waitFor(() => expect(screen.getByLabelText(/Quantidade/)).toHaveValue("80"))
+    expect(screen.getByPlaceholderText("Ex: Papel A4 75 g/m2")).toHaveValue("Caneta azul")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar item" }))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar item" })).not.toBeInTheDocument())
+    expect(window.sessionStorage.getItem("geradocs:rascunho:item:d-1:1")).not.toBeNull()
   })
 
   it("mudar o vínculo tira o item de um DFD e põe no outro", async () => {

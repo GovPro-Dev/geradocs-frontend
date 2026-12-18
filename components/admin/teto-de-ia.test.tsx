@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TetoDeIa } from "@/components/admin/teto-de-ia"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -78,6 +78,24 @@ describe("teto de IA da entidade", () => {
 
     await waitFor(() => expect(enviado).toEqual({ limitAmount: 25.5 }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Teto de IA de Prefeitura de Teste atualizado."))
+     expect(window.sessionStorage.getItem(`geradocs:rascunho:teto-de-ia:${ENTIDADE}`)).toBeNull()
+  })
+
+  it("o teto digitado volta com o campo aberto depois de atualizar; cancelar o tira da aba (decisão 150)", async () => {
+    comTeto({ spentAmount: 0, defined: false, available: false })
+    renderizar(<TetoDeIa entidadeId={ENTIDADE} nome="Prefeitura de Teste" />)
+    await userEvent.click(await screen.findByRole("button", { name: /Definir o teto mensal de IA de Prefeitura de Teste/ }))
+    await userEvent.type(screen.getByRole("textbox", { name: /Teto mensal de IA de Prefeitura de Teste/ }), "25,50")
+    cleanup()
+
+    renderizar(<TetoDeIa entidadeId={ENTIDADE} nome="Prefeitura de Teste" />)
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: /Teto mensal de IA de Prefeitura de Teste/ })).toHaveValue("25,50"),
+    )
+    expect(screen.getByText("Recuperado, ainda não salvo.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:teto-de-ia:${ENTIDADE}`)).toBeNull()
   })
 
   it("não salva com o campo vazio", async () => {

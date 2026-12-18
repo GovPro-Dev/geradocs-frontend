@@ -8,6 +8,8 @@ import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/compo
 import { IconArrowRight, IconCheckCircle, IconCheck, IconHelp, IconSave } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
@@ -23,6 +25,8 @@ import {
   usePropostaPendente,
   useRejeitarPropostaDeIa,
   useSecoes,
+  useAvisosDoDocumento,
+  useVersoesExternas,
 } from "@/lib/api/hooks"
 import { CATALOGO, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
@@ -34,7 +38,14 @@ import { EtapaFinal } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
+import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
+import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
+import {
+  ApontamentosDaSecao,
+  type AtendimentoPendente,
+  type TrocaPendente,
+} from "@/components/documentos/apontamentos-da-secao"
 import {
   EscolhaDoModelo,
   TextosDeOutroModelo,
@@ -47,6 +58,7 @@ import {
   PainelDoPrecoDeReferencia,
 } from "@/components/documentos/paineis-da-cotacao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
+import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
 import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import {
@@ -58,6 +70,7 @@ import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
 import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
+import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -97,6 +110,12 @@ const PARAMETRO_DO_PAINEL = "painel"
  * etapa final, junto da versão nova.
  */
 const PARAMETRO_DA_RETIFICACAO = "retificar"
+/**
+ * `?secao=4&apontamento=…` abre na seção do apontamento e o destaca: é por onde o "Retificar" do painel de
+ * apontamentos leva (ADR-114 do back-end). Sem seção, o apontamento do documento abre na primeira.
+ */
+const PARAMETRO_DA_SECAO = "secao"
+const PARAMETRO_DO_APONTAMENTO = "apontamento"
 
 export default function EditorDocumento() {
   const searchParams = useSearchParams()
@@ -111,6 +130,8 @@ export default function EditorDocumento() {
   const processo = useProcesso(processoId)
   const documento = useDocumentoEmElaboracao(processoId, tipo)
   const secoes = useSecoes(processoId, tipo)
+  // A coerência fica na seção onde o dado aparece (ADR-115 do back-end); a lista inteira, na etapa final.
+  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const documentos = useDocumentos()
   const salvar = useAtualizarSecao(processoId, tipo)
   const gerar = useGerarRascunhoDaSecao(processoId, tipo)
@@ -124,6 +145,9 @@ export default function EditorDocumento() {
   const rejeitarProposta = useRejeitarPropostaDeIa(processoId, tipo)
   const limparPropostaPendente = useLimparPropostaPendente(processoId, tipo)
   const gerarDocumento = useGerarDocumento()
+  // O documento feito fora, quando há: a versão 0 vigente (ADR-105 do back-end).
+  const versoesExternas = useVersoesExternas(processoId)
+  const versaoZero = (versoesExternas.data ?? []).find((v) => v.tipo === tipo && v.vigente)
 
   const documentoGerado = (documentos.data ?? []).find(
     (d) => d.processoId === processoId && d.tipo === tipo,
@@ -132,8 +156,18 @@ export default function EditorDocumento() {
   const retificando = jaGerado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
 
   const [activeSection, setActiveSection] = useState(
-    searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL ? ETAPA_FINAL : "1",
+    searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL
+      ? ETAPA_FINAL
+      : (searchParams.get(PARAMETRO_DA_SECAO) ?? "1"),
   )
+  const apontamentoDestacado = searchParams.get(PARAMETRO_DO_APONTAMENTO) ?? undefined
+  /** A revisão da IA para atender apontamentos, à espera de Aplicar ou Descartar (ADR-114 do back-end). */
+  const [atendimento, setAtendimento] = useState<AtendimentoPendente | null>(null)
+  /** Os itens que a proposta aplicada atende: salvá-la oferece marcá-los como atendidos. */
+  const [itensDaProposta, setItensDaProposta] = useState<string[] | null>(null)
+  const [atendidosNoTexto, setAtendidosNoTexto] = useState<{ secao: string; ids: string[] } | null>(null)
+  /** Os itens trocados pelo "onde se lê" no texto da seção (ADR-116 do back-end): salvar oferece marcá-los. */
+  const [itensDaTroca, setItensDaTroca] = useState<{ secao: string; ids: string[] } | null>(null)
   const [rascunho, setRascunho] = useState("")
   /*
     A orientação à IA é da seção em que foi escrita (§91): trocar de seção a
@@ -169,6 +203,13 @@ export default function EditorDocumento() {
   const secaoAtivaRef = useRef(activeSection)
   /** Para o caminho manual levar o cursor ao campo, em vez de só apontá-lo. */
   const campoDoTexto = useRef<HTMLTextAreaElement>(null)
+  const areaDaSecao = useRef<HTMLDivElement>(null)
+  /** Retificar é editar o texto: leva ao campo da seção, o do painel inclusive. */
+  const retificarASecao = () => {
+    const campo = campoDoTexto.current ?? areaDaSecao.current?.querySelector("textarea")
+    campo?.scrollIntoView({ block: "center", behavior: "smooth" })
+    campo?.focus()
+  }
   const irPara = (id: string) => {
     if (id !== secaoAtivaRef.current) {
       // O texto em escrita é da seção que ficou para trás.
@@ -178,6 +219,10 @@ export default function EditorDocumento() {
       setRascunhoDaIaPendente(false)
       // O servidor guarda a proposta como pendente: ao voltar, ela é restaurada.
       setPropostaId(null)
+      setAtendimento(null)
+      setItensDaProposta(null)
+      setItensDaTroca(null)
+      // `atendidosNoTexto` fica: é da seção onde o texto foi salvo, e volta a aparecer nela.
     }
     secaoAtivaRef.current = id
     setActiveSection(id)
@@ -286,6 +331,13 @@ export default function EditorDocumento() {
     if (!propostaRestauravel?.proposalId || secaoSincronizada !== activeSection) return
     if (rascunhoDaIaPendente || propostaRestauravel.proposalId === propostaId) return
     if (semLinhasEmBranco(rascunhoAtualRef.current) !== semLinhasEmBranco(active?.conteudo ?? "")) return
+    // A revisão para atender apontamentos volta como diferença, para Aplicar ou Descartar, e não escrita no campo.
+    if (propostaRestauravel.apontamentoIds?.length) {
+      if (atendimento?.resultado.proposalId === propostaRestauravel.proposalId) return
+      setAtendimento({ secao: activeSection, base: rascunhoAtualRef.current, resultado: propostaRestauravel })
+      showToast("Recuperamos a revisão da IA para atender apontamentos. Aplique ou descarte.")
+      return
+    }
     // Desfazer o rascunho restaurado é o mesmo que descartá-lo: volta o texto salvo (§114).
     setEscrita({
       secao: activeSection,
@@ -299,19 +351,76 @@ export default function EditorDocumento() {
     setRascunhoDaIaPendente(true)
     setPropostaId(propostaRestauravel.proposalId)
     showToast("Recuperamos o rascunho da IA que ficou sem salvar. O texto salvo só muda quando você salvar.")
-  }, [propostaRestauravel, secaoSincronizada, activeSection, rascunhoDaIaPendente, propostaId, active?.conteudo, showToast])
+  }, [
+    propostaRestauravel,
+    secaoSincronizada,
+    activeSection,
+    rascunhoDaIaPendente,
+    propostaId,
+    active?.conteudo,
+    showToast,
+    atendimento?.resultado.proposalId,
+  ])
+
+  /*
+    O que foi digitado e não salvo sobrevive à atualização da página (§150).
+    Espera a proposta pendente da IA: se há uma, o efeito acima a recoloca
+    antes, e o digitado por cima dela volta depois, com a proposta ainda à
+    espera de salvar. O texto da IA intocado não é guardado aqui: o servidor já
+    o guarda (ADR-066).
+  */
+  const chaveDoRascunho = (secaoId: string) => `secao:${processoId}:${tipo}:${secaoId}`
+  const textoSalvo = semLinhasEmBranco(active?.conteudo ?? "")
+  const textoDaIaIntocado =
+    rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection && rascunho === escrita.escrito
+  const local = useRascunhoLocal(
+    active && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
+      ? chaveDoRascunho(active.id)
+      : null,
+    {
+      rascunho: igualAoGravado || textoDaIaIntocado ? textoSalvo : rascunho,
+      orientacao: orientacaoDaSecao.texto,
+    },
+    { rascunho: textoSalvo, orientacao: "" },
+    (valores) => {
+      setRascunho(valores.rascunho)
+      setOrientacao({ secao: activeSection, texto: valores.orientacao, avisos: [] })
+    },
+  )
+  const descartarRecuperado = () => {
+    local.descartar()
+    // Com a proposta da IA à espera, descartar o digitado volta ao texto dela, não ao salvo.
+    if (rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection) setRascunho(escrita.escrito)
+  }
 
   /*
     Trocar de seção salva o que ficou por salvar (§114), sem perguntar. Vale
     também para o rascunho da IA: salvar é aceitá-lo (ADR-066), como no botão.
     Antes, o rascunho da IA pedia confirmação do navegador para sair.
   */
+  /** Os itens que o texto atende: os da proposta da IA, que salvar aceita, e os trocados pelo "onde se lê". */
+  const itensParaMarcar = (secaoId: string): string[] => [
+    ...new Set([
+      ...(rascunhoDaIaPendente && propostaId ? (itensDaProposta ?? []) : []),
+      ...(itensDaTroca?.secao === secaoId ? itensDaTroca.ids : []),
+    ]),
+  ]
+
   const trocarSecao = (id: string) => {
     if (active && naoGravado) {
       const secaoId = active.id
+      const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
+      const itens = itensParaMarcar(secaoId)
       salvar.mutate(
-        { ...gravacaoDa(active), ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}) },
-        { onSuccess: () => limparPropostaPendente(secaoId) },
+        { ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) },
+        {
+          onSuccess: () => {
+            limparPropostaPendente(secaoId)
+            esquecerRascunho(chaveDoRascunho(secaoId))
+            // Aceitou a revisão para atender apontamentos: a seção oferece marcá-los quando a pessoa voltar.
+            if (itens.length > 0) setAtendidosNoTexto({ secao: secaoId, ids: itens })
+          },
+        },
       )
     }
     irPara(id)
@@ -328,12 +437,18 @@ export default function EditorDocumento() {
       },
       {
         onSuccess: () => {
+          // Salvar aceitou a revisão para atender apontamentos: a tela oferece marcá-los (ADR-114 do back-end).
+          const itens = itensParaMarcar(active.id)
+          if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
+          setItensDaProposta(null)
+          setItensDaTroca(null)
           setSaved(true)
           setFontesDoRascunho(null)
           setRascunhoDaIaPendente(false)
           setPropostaId(null)
           setEscrita(null)
           limparPropostaPendente(active.id)
+          local.concluir()
           setTimeout(() => setSaved(false), 2500)
           // `irPara`, e não `trocarSecao`: o que havia na tela acabou de ser
           // gravado, e regravá-lo aqui devolveria a seção ao estado de rascunho.
@@ -354,6 +469,7 @@ export default function EditorDocumento() {
     if (propostaId) rejeitarProposta.mutate({ secaoId: active.id, propostaId })
     limparPropostaPendente(active.id)
     setPropostaId(null)
+    setItensDaProposta(null)
     setFontesDoRascunho(null)
     setRascunhoDaIaPendente(false)
     setRascunho(semLinhasEmBranco(active.conteudo ?? ""))
@@ -370,12 +486,59 @@ export default function EditorDocumento() {
       if (propostaId) rejeitarProposta.mutate({ secaoId: active.id, propostaId })
       limparPropostaPendente(active.id)
       setPropostaId(null)
+      setItensDaProposta(null)
       setFontesDoRascunho(null)
       setRascunhoDaIaPendente(false)
     }
     setRascunho(escrita.anterior)
     setEscrita(null)
+    setItensDaTroca(null)
     showToast("Texto anterior restaurado.")
+  }
+
+  /** A revisão para atender entra como a do "Gerar com IA": "Desfazer" volta o texto, salvar aceita (ADR-066). */
+  const aplicarAtendimento = (pedido: AtendimentoPendente) => {
+    if (!active || pedido.secao !== active.id) return
+    if (rascunhoAtualRef.current !== pedido.base) {
+      showToast("O texto foi alterado depois do pedido. Descarte a revisão e peça de novo.")
+      return
+    }
+    const escrito = semLinhasEmBranco(pedido.resultado.content)
+    setEscrita({ secao: active.id, anterior: pedido.base, escrito, rotulo: "IA", ia: true })
+    setRascunho(escrito)
+    setFontesDoRascunho(pedido.resultado)
+    setRascunhoDaIaPendente(true)
+    setPropostaId(pedido.resultado.proposalId ?? null)
+    setItensDaProposta(pedido.resultado.apontamentoIds ?? [])
+    setAtendimento(null)
+    limparPropostaPendente(active.id)
+    showToast("Revisão aplicada. Revise o texto e salve para aceitá-la.")
+  }
+
+  /** A troca literal entra como as escritas sem IA (§114): "Desfazer" volta o texto, e salvar a grava. */
+  const aplicarTroca = (pedido: TrocaPendente) => {
+    if (!active || pedido.secao !== active.id) return
+    if (rascunhoAtualRef.current !== pedido.base) {
+      showToast("O texto foi alterado depois do pedido. Peça a troca de novo.")
+      return
+    }
+    const escrito = pedido.troca.conteudo
+    setEscrita({ secao: active.id, anterior: pedido.base, escrito, rotulo: "Onde se lê", ia: false })
+    setRascunho(escrito)
+    setItensDaTroca({
+      secao: active.id,
+      ids: [...(itensDaTroca?.secao === active.id ? itensDaTroca.ids : []), ...pedido.troca.apontamentoIds],
+    })
+    showToast("Troca aplicada. Revise o texto e salve.")
+  }
+
+  const descartarAtendimento = (pedido: AtendimentoPendente) => {
+    if (pedido.resultado.proposalId) {
+      rejeitarProposta.mutate({ secaoId: pedido.secao, propostaId: pedido.resultado.proposalId })
+    }
+    limparPropostaPendente(pedido.secao)
+    setAtendimento(null)
+    showToast("Revisão da IA descartada.")
   }
 
   const handleGerarIA = () => {
@@ -412,7 +575,7 @@ export default function EditorDocumento() {
       limparPropostaPendente(secaoId)
       const aviso = avisoDasTabelas(textoAntesDaGeracao, conteudo)
       if (aviso) showToast(aviso)
-      showToast("Rascunho gerado. Revise os fatos e as lacunas antes de salvar.")
+      showToast(avisoDaGeracao(textoAntesDaGeracao, conteudo))
     }
 
     if (gerar.isPending) return
@@ -526,6 +689,7 @@ export default function EditorDocumento() {
       : {}),
     ...(active?.notasDaMinuta?.length ? { notasDaMinuta: active.notasDaMinuta } : {}),
     ...(orientacaoDaSecao.erro ? { erro: orientacaoDaSecao.erro } : {}),
+    ...(active ? { chaveDasTabelas: `tabela:${processoId}:${tipo}:${active.id}` } : {}),
   }
 
   return (
@@ -598,6 +762,20 @@ export default function EditorDocumento() {
               processo dizendo uma coisa, esta tela mostrando outra e nada
               avisando (§80).
             */}
+            {/*
+              O que o órgão produziu fora continua guardado como chegou: quem
+              redige aqui pode baixá-lo para conferir, sem sair do editor.
+            */}
+            {versaoZero && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-sm bg-ice px-2 py-1.5">
+                <span className="min-w-0 text-2xs leading-snug text-text-3">
+                  <span className="font-semibold text-text-2">Versão 0 feita fora</span> · revisão{" "}
+                  {versaoZero.revisao}
+                  <span className="block break-words">{versaoZero.nomeDoArquivo}</span>
+                </span>
+                <BaixarVersaoExterna processoId={processoId} versao={versaoZero} />
+              </div>
+            )}
             {documento.data?.alteradoDesdeAVersao && (
               <div className="mt-1.5 rounded-sm bg-tint-warning-bg px-2 py-1 text-2xs leading-snug text-tint-warning-fg">
                 Alterado desde a última geração.
@@ -843,15 +1021,17 @@ export default function EditorDocumento() {
               abertura={documento.data?.abertura}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               pendente={gerarDocumento.isPending}
-              onGerar={(regerar, elaboracao, retificacao) =>
+              onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
                 gerarDocumento.mutate(
-                  { processoId, tipo, elaboracao, retificacao },
+                  { processoId, tipo, elaboracao, retificacao, ...(incorporacao ? { incorporacao } : {}) },
                   {
                     // Vai ao documento gerado, e não de volta à capa: é ele
                     // que a pessoa quer ver e baixar (ADR-049).
                     onSuccess: (doc) => {
                       showToast(
-                        retificacao
+                        incorporacao
+                          ? `${tipo} incorporado (${rotuloDaVersao(doc.versao)}).`
+                          : retificacao
                           ? `${tipo} retificado (${rotuloDaVersao(doc.versao)}).`
                           : `${tipo} ${regerar ? "regerado" : "gerado"}.`,
                       )
@@ -872,56 +1052,98 @@ export default function EditorDocumento() {
             />
           )}
 
-          {!naEtapaFinal && active?.painel && active.painel !== "ata" ? (
-            /*
-              O painel recebe a geração: ele é quem sabe montar o rascunho a
-              partir do processo, e os dois botões ficam lado a lado lá dentro.
-            */
-            <>
-              <PainelDaSecao
-                secao={active}
+          {/*
+            A norma citada mudou depois de escrita (ADR-100 do back-end): o
+            aviso fica acima do texto, em qualquer seção, e nada trava.
+          */}
+          {!naEtapaFinal && active?.avisosDeNorma?.length ? (
+            <div className="mb-3">
+              <AvisosDeNorma processoId={processoId} tipo={tipo} secao={active} onRetificar={retificarASecao} />
+            </div>
+          ) : null}
+          {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
+              <AvisosDeCoerencia
                 processoId={processoId}
-                rascunho={rascunho}
-                setRascunho={setRascunho}
-                gerando={gerandoRascunho}
-                onGerarComIa={handleGerarIA}
+                tipo={tipo}
+                avisos={(avisosDoDocumento.data?.coerencia ?? []).filter((aviso) => aviso.secao?.codigo === active.id)}
               />
-            </>
-          ) : !naEtapaFinal && active ? (
-            <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
-              {active.desvioDaMinuta && (
-                <div className="mb-3">
-                  <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
-                </div>
-              )}
-              {/*
-                O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
-                dos painéis (§112). A seção concluída também os mostra: era só
-                aqui que o texto da minuta ficava fora de alcance (§114).
-              */}
-              <div className="flex flex-col gap-3">
-                <Textarea
-                  ref={campoDoTexto}
-                  value={rascunho}
-                  onChange={(e) => setRascunho(e.target.value)}
-                  rows={6}
-                  placeholder="Preencha o conteúdo desta seção..."
-                />
-                <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-                <CaminhosDaSecao
+            </div>
+          ) : null}
+
+          {local.recuperado && !naEtapaFinal ? (
+            <RascunhoRecuperado recuperado={local.recuperado} onDescartar={descartarRecuperado} className="mb-3" />
+          ) : null}
+          <div ref={areaDaSecao}>
+            {!naEtapaFinal && active?.painel && active.painel !== "ata" ? (
+              /*
+                O painel recebe a geração: ele é quem sabe montar o rascunho a
+                partir do processo, e os dois botões ficam lado a lado lá dentro.
+              */
+              <>
+                <PainelDaSecao
+                  secao={active}
+                  processoId={processoId}
+                  rascunho={rascunho}
+                  setRascunho={setRascunho}
                   gerando={gerandoRascunho}
                   onGerarComIa={handleGerarIA}
-                  texto={rascunho}
-                  setTexto={setRascunho}
                 />
-              </div>
-            </SectionBlock>
-          ) : null}
+              </>
+            ) : !naEtapaFinal && active ? (
+              <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
+                {active.desvioDaMinuta && (
+                  <div className="mb-3">
+                    <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+                  </div>
+                )}
+                {/*
+                  O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
+                  dos painéis (§112). A seção concluída também os mostra: era só
+                  aqui que o texto da minuta ficava fora de alcance (§114).
+                */}
+                <div className="flex flex-col gap-3">
+                  <Textarea
+                    ref={campoDoTexto}
+                    value={rascunho}
+                    onChange={(e) => setRascunho(e.target.value)}
+                    rows={6}
+                    placeholder="Preencha o conteúdo desta seção..."
+                  />
+                  <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
+                  <CaminhosDaSecao
+                    gerando={gerandoRascunho}
+                    onGerarComIa={handleGerarIA}
+                    texto={rascunho}
+                    setTexto={setRascunho}
+                  />
+                </div>
+              </SectionBlock>
+            ) : null}
+          </div>
 
           {/*
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo
             `rascunho`, e quem decide quais tirar é quem assina (ADR 117).
           */}
+          {!naEtapaFinal && active && (
+            <div className="mb-4">
+              <ApontamentosDaSecao
+                processoId={processoId}
+                tipo={tipo}
+                secaoId={active.id}
+                texto={rascunho}
+                destacado={apontamentoDestacado}
+                pendente={atendimento}
+                atendidosNoTexto={atendidosNoTexto?.secao === active.id ? atendidosNoTexto.ids : []}
+                onAtendimento={setAtendimento}
+                onAplicar={aplicarAtendimento}
+                onDescartar={descartarAtendimento}
+                onAplicarTroca={aplicarTroca}
+                onMarcados={() => setAtendidosNoTexto(null)}
+              />
+            </div>
+          )}
           {!naEtapaFinal && active && (
             <ClausulasCondicionais
               processoId={processoId}
@@ -1024,6 +1246,8 @@ export default function EditorDocumento() {
           {active && !active.obrigatoria && active.origem === "catalogo" && rascunho.trim() === "" && (
             <div className="mt-4">
               <DispensaDeSecao
+                key={active.id}
+                processoId={processoId}
                 secao={active}
                 tipo={tipo}
                 pendente={salvar.isPending}

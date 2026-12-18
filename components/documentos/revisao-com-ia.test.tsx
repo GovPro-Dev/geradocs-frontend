@@ -104,7 +104,9 @@ describe("revisão com IA", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Revisar com IA" })).toBeEnabled())
     await userEvent.click(screen.getByRole("button", { name: "Revisar com IA" }))
 
-    expect(await screen.findByRole("status")).toHaveTextContent("1 com sugestão · 1 sem alteração")
+    expect(await screen.findByRole("status")).toHaveTextContent("1 com sugestão · 1 sem alteração · 1 sem texto")
+    // A seção vazia fica fora, e a tela diz qual é (teste de tela em produção, 10/12/2026).
+    expect(screen.getByText(/Sem texto, e por isso fora da revisão: Seção 3\./)).toBeInTheDocument()
     expect(pedidos).toEqual([
       { secao: "1", corpo: { draft: "Texto um.", mode: "REVIEW" } },
       { secao: "2", corpo: { draft: "Texto dois.", mode: "REVIEW" } },
@@ -143,6 +145,7 @@ describe("revisão com IA", () => {
     await userEvent.click(screen.getByRole("button", { name: "Revisar com IA" }))
 
     expect(await screen.findByText(/Não foi possível revisar: Seção 1\./)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("1 não revisada")
     expect(screen.getByRole("status")).toHaveTextContent("0 com sugestão · 1 sem alteração")
   })
 

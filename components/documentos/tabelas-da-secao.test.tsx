@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
-import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 
 /** Campo de texto de verdade, para conferir o que o editor devolve ao texto da seção. */
 function ComTexto({ inicial, aoMudar = vi.fn() }: { inicial: string; aoMudar?: (texto: string) => void }) {
@@ -128,5 +128,55 @@ describe("editor de tabela da seção", () => {
       renderizar(<TabelasDaSecao texto="" onChange={vi.fn()} />)
       expect(screen.queryByRole("button", { name: /Notas da AGU/ })).not.toBeInTheDocument()
     })
+  })
+})
+
+/** A grade aberta e ainda fora do texto volta depois de atualizar (decisão 150). */
+describe("a grade aberta na aba", () => {
+  const CHAVE = "tabela:p-1:ETP:3"
+  function NoEditor({ chave = CHAVE, inicial }: { chave?: string; inicial: string }) {
+    return (
+      <OrientacaoDaIaContexto.Provider value={{ texto: "", onTexto: vi.fn(), avisos: [], chaveDasTabelas: chave }}>
+        <ComTexto inicial={inicial} />
+      </OrientacaoDaIaContexto.Provider>
+    )
+  }
+
+  it("a tabela em edição volta aberta com o digitado; salvar a leva ao texto e a tira da aba", async () => {
+    renderizar(<NoEditor inicial={"Antes.\n\nA | B\n1 | 2"} />)
+    await userEvent.click(screen.getByRole("button", { name: "Editar tabela 1" }))
+    await userEvent.type(screen.getByLabelText("Linha 1, coluna 2"), "5")
+    cleanup()
+
+    renderizar(<NoEditor inicial={"Antes.\n\nA | B\n1 | 2"} />)
+    expect(await screen.findByLabelText("Linha 1, coluna 2")).toHaveValue("25")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Salvar tabela" }))
+    expect(campo().value).toBe("Antes.\n\nA | B\n1 | 25")
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:${CHAVE}`)).toBeNull()
+  })
+
+  it("descartar fecha a grade; a tabela que saiu do texto volta como nova", async () => {
+    renderizar(<NoEditor inicial={"A | B\n1 | 2"} />)
+    await userEvent.click(screen.getByRole("button", { name: "Editar tabela 1" }))
+    await userEvent.type(screen.getByLabelText("Linha 1, coluna 1"), "0")
+    cleanup()
+
+    renderizar(<NoEditor inicial="Sem tabela." />)
+    expect(await screen.findByText("Nova tabela")).toBeInTheDocument()
+    expect(screen.getByLabelText("Linha 1, coluna 1")).toHaveValue("10")
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.queryByText("Nova tabela")).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:${CHAVE}`)).toBeNull()
+  })
+
+  it("a grade de uma seção não passa para a outra", async () => {
+    const { rerender } = renderizar(<NoEditor inicial={"A | B\n1 | 2"} />)
+    await userEvent.click(screen.getByRole("button", { name: "Inserir tabela" }))
+    await userEvent.type(screen.getByLabelText("Linha 1, coluna 1"), "x")
+    rerender(<NoEditor chave="tabela:p-1:ETP:4" inicial={"A | B\n1 | 2"} />)
+    expect(screen.queryByText("Nova tabela")).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:${CHAVE}`)).not.toBeNull()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:tabela:p-1:ETP:4")).toBeNull()
   })
 })

@@ -14,7 +14,7 @@ import {
   rotuloDoAto,
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
-import { citacaoDaNorma } from "@/lib/normas/norma"
+import { citacaoDaNorma, ehAtoDoOrgao } from "@/lib/normas/norma"
 import type { TipoDocumento } from "@/lib/types"
 
 /** Que espécie de norma vem primeiro na lista: a portaria no ETP, o decreto no Edital. */
@@ -156,7 +156,7 @@ export function ElaboracaoDoDocumento({
 
   const preferida = ESPECIE_PREFERIDA[tipo]
   const vigentes = (normas.data ?? [])
-    .filter((n) => n.vigente)
+    .filter((n) => n.vigente && ehAtoDoOrgao(n))
     .sort((a, b) => Number(b.especie === preferida) - Number(a.especie === preferida))
 
   const valorDoAto = escolha.ato === "norma" ? `norma:${escolha.normaId}` : escolha.ato

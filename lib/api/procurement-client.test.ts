@@ -92,6 +92,57 @@ describe("listarProcessos", () => {
     expect(itens[0]?.ultimaMovimentacaoEm).toBe(processoApi.updatedAt)
   })
 
+  it("traz os apontamentos abertos quando o servidor os conta, e não afirma zero quando não (ADR-120)", async () => {
+    const comAbertos = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000001", openFindings: 3, openConditioningFindings: 1 }
+    const soTotal = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000002", openFindings: 0 }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(pagina([comAbertos, soTotal, processoApi])),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.apontamentosAbertos).toEqual({ total: 3, condicionantes: 1 })
+    expect(itens[1]?.apontamentosAbertos).toEqual({ total: 0, condicionantes: 0 })
+    expect(itens[2]).not.toHaveProperty("apontamentosAbertos")
+  })
+
+  it("traz desde quando o arquivamento está sugerido; nulo ou ausente, nada (ADR-123)", async () => {
+    const sugerido = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000003", archiveSuggestedAt: "2026-12-17T13:45:00Z" }
+    const nulo = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000004", archiveSuggestedAt: null }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(pagina([sugerido, nulo, processoApi]))),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.arquivamentoSugeridoEm).toBe("2026-12-17T13:45:00Z")
+    expect(itens[1]).not.toHaveProperty("arquivamentoSugeridoEm")
+    expect(itens[2]).not.toHaveProperty("arquivamentoSugeridoEm")
+  })
+
+  it("traz o último registro vigente da decisão da autoridade; nulo ou ausente, nada (ADR-125)", async () => {
+    const decidido = {
+      ...processoApi,
+      id: "3f2b1a00-1111-4222-8333-000000000005",
+      authorityDecision: { outcome: "REVOKED", recordedAt: "2026-12-17T14:00:00Z" },
+    }
+    const nulo = { ...processoApi, id: "3f2b1a00-1111-4222-8333-000000000006", authorityDecision: null }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(pagina([decidido, nulo, processoApi]))),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.decisaoDaAutoridade).toEqual({ desfecho: "REVOKED", registradaEm: "2026-12-17T14:00:00Z" })
+    expect(itens[1]).not.toHaveProperty("decisaoDaAutoridade")
+    expect(itens[2]).not.toHaveProperty("decisaoDaAutoridade")
+  })
+
   it("converte a paginação de base zero da API para base um da interface", async () => {
     let recebida: URL | undefined
     servidor.use(
@@ -299,6 +350,12 @@ describe("criarProcessoReal", () => {
 
     await criarProcessoReal({ ...entrada, naturezaDoObjeto: "SERVICES" })
     expect(corpo.objectNature).toBe("SERVICES")
+    // Sem o número do órgão vai nulo; com ele, aparado (ADR-096).
+    expect(corpo.externalProtocolNumber).toBeNull()
+    await criarProcessoReal({ ...entrada, numeroNoOrgao: "  004321/2025 " })
+    expect(corpo.externalProtocolNumber).toBe("004321/2025")
+    await criarProcessoReal({ ...entrada, numeroNoOrgao: "   " })
+    expect(corpo.externalProtocolNumber).toBeNull()
   })
 
   it("preserva o objeto da demanda e o fundamento legal quando existem", async () => {
@@ -435,6 +492,42 @@ describe("atualizarProcessoReal", () => {
     await atualizarProcessoReal({ ...atual, naturezaDoObjeto: undefined }, { objeto: "Outra" })
 
     expect(corpos.map((corpo) => corpo.objectNature)).toEqual(["GOODS", "WORKS_AND_ENGINEERING", null, null])
+  })
+
+  it("o número do processo no órgão vai só quando muda, e em branco o apaga (ADR-096)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    const comNumero = { ...processoApi, externalProtocolNumber: "004321/2025" }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(comNumero)),
+      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(comNumero)
+      }),
+    )
+    const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
+    const atual = await obterProcesso(processoApi.id)
+    expect(atual.numeroNoOrgao).toBe("004321/2025")
+    expect(atual.numero).toBe(processoApi.processNumber)
+
+    await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
+    await atualizarProcessoReal(atual, { numeroNoOrgao: "  5555/2026 " })
+    await atualizarProcessoReal(atual, { numeroNoOrgao: "   " })
+
+    // Ausente, o servidor mantém o atual: a edição de outro campo não o toca.
+    expect(corpos[0]).not.toHaveProperty("externalProtocolNumber")
+    expect(corpos[1]?.externalProtocolNumber).toBe("5555/2026")
+    expect(corpos[2]?.externalProtocolNumber).toBe("")
+  })
+
+  it("processo sem número no órgão não o inventa", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () =>
+        HttpResponse.json({ ...processoApi, externalProtocolNumber: null }),
+      ),
+    )
+    const { obterProcesso } = await carregarClienteLimpo()
+    const atual = await obterProcesso(processoApi.id)
+    expect(atual).not.toHaveProperty("numeroNoOrgao")
   })
 
   it("a secretaria só vai quando a capa a troca — ausente, o servidor mantém a atual", async () => {
@@ -723,6 +816,13 @@ describe("trilha: a elaboração aparece junto do cadastro", () => {
             occurredAt: "2026-08-26T07:00:00Z",
             reason: "Contextos da contratação confirmados: Serviço com Condutor de Veículo",
           },
+          {
+            event: "DOCUMENT_REGULATION_NOTICE_KEPT",
+            actorName: "Maria",
+            occurredAt: "2026-08-26T06:00:00Z",
+            reason:
+              "ETP · Estimativa das Quantidades mantida como está diante do aviso: art. 75, I da Lei nº 14.133/2021, alterado pela Lei nº 15.310, de 2026",
+          },
         ]),
       ),
     )
@@ -739,8 +839,10 @@ describe("trilha: a elaboração aparece junto do cadastro", () => {
       "secao_escrita",
       "dfd_anexado",
       "contextos_confirmados",
+      "aviso_de_norma_mantido",
     ])
     expect(trilha[2]?.comentario).toContain("sem alternativa")
+    expect(trilha[6]?.comentario).toContain("mantida como está diante do aviso")
   })
 })
 
@@ -1355,5 +1457,432 @@ describe("conferência da dispensa", () => {
     )
     const limpo = await carregarClienteLimpo()
     expect((await limpo.obterProcesso(processoApi.id)).fundamentoDaDispensa).toBeUndefined()
+  })
+})
+
+/**
+ * O processo incorporado (ADR-103 do back-end): aberto antes, no órgão, e
+ * trazido para a plataforma com o número e a data de abertura de lá.
+ */
+describe("processo incorporado", () => {
+  const incorporadoApi = {
+    ...processoApi,
+    externalProtocolNumber: "004521/2025",
+    origin: "IMPORTED" as const,
+    externalOpenedOn: "2025-10-07",
+    importedAt: "2026-12-13T01:30:00Z",
+  }
+
+  const entrada: NovoProcessoInput = {
+    objeto: "Aquisição de material de expediente",
+    numeroNoOrgao: "004521/2025",
+    modalidade: "Pregão Eletrônico",
+    secretaria: DEPARTAMENTO_ID,
+    documentos: ["ETP", "TR"],
+    fases: { retificacao: false },
+  }
+
+  it("lê a origem, a abertura no órgão e quando foi incorporado", async () => {
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(incorporadoApi)))
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    const processo = await obterProcesso(processoApi.id)
+
+    expect(processo.incorporacao).toEqual({ abertoNoOrgaoEm: "2025-10-07", incorporadoEm: "2026-12-13T01:30:00Z" })
+    expect(processo.numeroNoOrgao).toBe("004521/2025")
+  })
+
+  it("o nativo, e o servidor anterior ao campo, não viram incorporado", async () => {
+    const respostas = [
+      { ...processoApi, origin: "NATIVE", externalOpenedOn: null, importedAt: null },
+      processoApi,
+      // Defensivo: sem as duas datas não há o que mostrar como incorporação.
+      { ...incorporadoApi, externalOpenedOn: null },
+      { ...incorporadoApi, importedAt: null },
+    ]
+    let vez = 0
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(respostas[vez++])),
+    )
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    for (let i = 0; i < respostas.length; i++) {
+      expect(await obterProcesso(processoApi.id)).not.toHaveProperty("incorporacao")
+    }
+    expect(vez).toBe(respostas.length)
+  })
+
+  it("ao incorporar, a abertura vai com a origem; no processo novo, nenhuma das duas", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
+        corpos.push(await dadosDo(request))
+        return HttpResponse.json(incorporadoApi)
+      }),
+    )
+    const { criarProcessoReal } = await carregarClienteLimpo()
+
+    await criarProcessoReal({ ...entrada, incorporacao: { abertoNoOrgaoEm: "2025-10-07" } })
+    await criarProcessoReal(entrada)
+
+    expect(corpos[0]).toMatchObject({
+      origin: "IMPORTED",
+      externalOpenedOn: "2025-10-07",
+      externalProtocolNumber: "004521/2025",
+    })
+    expect(corpos[1]).not.toHaveProperty("origin")
+    expect(corpos[1]).not.toHaveProperty("externalOpenedOn")
+  })
+
+  it("a abertura no órgão vai na edição só quando informada", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(incorporadoApi)),
+      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(incorporadoApi)
+      }),
+    )
+    const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
+    const atual = await obterProcesso(processoApi.id)
+
+    await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
+    await atualizarProcessoReal(atual, { abertoNoOrgaoEm: "2025-10-08" })
+
+    // Ausente, o servidor mantém a atual: editar outro campo não a toca.
+    expect(corpos[0]).not.toHaveProperty("externalOpenedOn")
+    expect(corpos[1]?.externalOpenedOn).toBe("2025-10-08")
+    // A origem não se edita: o PATCH nem a leva.
+    expect(corpos[1]).not.toHaveProperty("origin")
+  })
+
+  it("a fachada leva a abertura no órgão da capa ao servidor", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(incorporadoApi)),
+      http.get(`${urlDaApi}/procurement-processes/:id/documents`, () => HttpResponse.json([])),
+      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(incorporadoApi)
+      }),
+    )
+    vi.resetModules()
+    const { atualizarProcesso } = await import("@/lib/api/client")
+
+    await atualizarProcesso({ id: processoApi.id, abertoNoOrgaoEm: "2025-10-09" })
+
+    expect(corpos[0]?.externalOpenedOn).toBe("2025-10-09")
+  })
+
+  it("a trilha mostra a incorporação, e não a criação", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json([
+          {
+            event: "PROCUREMENT_PROCESS_IMPORTED",
+            actorName: "Maria",
+            occurredAt: "2026-12-13T01:30:00Z",
+            reason: null,
+          },
+        ]),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    const trilha = await trilhaDoProcesso(processoApi.id)
+
+    expect(trilha.map((e) => e.evento)).toEqual(["incorporacao"])
+    // O servidor registra a incorporação sem motivo, como registra a criação.
+    expect(trilha[0]).toMatchObject({ autor: "Maria", comentario: null })
+  })
+
+  it("a trilha mostra o documento de fora anexado, com o motivo que o servidor escreveu", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json([
+          {
+            event: "DOCUMENT_EXTERNAL_VERSION_ATTACHED",
+            actorName: "Maria",
+            occurredAt: "2026-12-13T01:30:00Z",
+            reason: "ETP · versão 0 feita fora · revisão 1 · etp.pdf (178 KB)",
+          },
+        ]),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    const trilha = await trilhaDoProcesso(processoApi.id)
+
+    expect(trilha).toEqual([
+      {
+        evento: "documento_externo",
+        autor: "Maria",
+        data: "2026-12-13T01:30:00Z",
+        comentario: "ETP · versão 0 feita fora · revisão 1 · etp.pdf (178 KB)",
+      },
+    ])
+  })
+
+  it("a trilha mostra cada ato das manifestações e dos apontamentos (ADR-111 do back-end)", async () => {
+    const acoes = [
+      ["MANIFESTATION_ATTACHED", "manifestacao_anexada"],
+      ["MANIFESTATION_UPDATED", "manifestacao_corrigida"],
+      ["MANIFESTATION_EXCLUDED", "manifestacao_excluida"],
+      ["FINDING_RECORDED", "apontamento_registrado"],
+      ["FINDING_UPDATED", "apontamento_corrigido"],
+      ["FINDING_RESOLVED", "apontamento_resolvido"],
+      ["FINDING_REOPENED", "apontamento_reaberto"],
+      ["FINDING_EXCLUDED", "apontamento_excluido"],
+    ] as const
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json(
+          acoes.map(([event]) => ({
+            event,
+            actorName: "Maria",
+            occurredAt: "2026-12-16T10:00:00Z",
+            reason: "Parecer jurídico nº 9/2026 · Procuradoria",
+          })),
+        ),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    const trilha = await trilhaDoProcesso(processoApi.id)
+
+    expect(trilha.map((e) => e.evento)).toEqual(acoes.map(([, evento]) => evento))
+    expect(trilha[0]?.comentario).toBe("Parecer jurídico nº 9/2026 · Procuradoria")
+  })
+})
+
+describe("processo novo a partir do antigo (ADR-126)", () => {
+  const antigo = "3f2b1a00-1111-4222-8333-000000000010"
+  const novo = "3f2b1a00-1111-4222-8333-000000000011"
+
+  it("o processo traz o vínculo nos dois sentidos, com o número no órgão só quando há", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, ({ params }) =>
+        HttpResponse.json(
+          params.id === novo
+            ? {
+                ...processoApi,
+                id: novo,
+                restartedFrom: { processId: antigo, processNumber: "PROC-2026-000010", externalProtocolNumber: "004321/2025" },
+                restartedInto: null,
+              }
+            : {
+                ...processoApi,
+                id: antigo,
+                restartedInto: { processId: novo, processNumber: "PROC-2026-000011", externalProtocolNumber: null },
+              },
+        ),
+      ),
+    )
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    const doNovo = await obterProcesso(novo)
+    const doAntigo = await obterProcesso(antigo)
+
+    expect(doNovo.originadoDe).toEqual({ processoId: antigo, numero: "PROC-2026-000010", numeroNoOrgao: "004321/2025" })
+    expect(doNovo).not.toHaveProperty("processoNovo")
+    expect(doAntigo.processoNovo).toEqual({ processoId: novo, numero: "PROC-2026-000011" })
+    expect(doAntigo).not.toHaveProperty("originadoDe")
+  })
+
+  it("a proposta traz os dados do antigo no vocabulário da tela e os candidatos na ordem do servidor", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/${antigo}/restart/proposal`, () =>
+        HttpResponse.json({
+          processId: antigo,
+          processNumber: "PROC-2026-000010",
+          externalProtocolNumber: "004321/2025",
+          data: {
+            objectDescription: "Aquisição de material de expediente",
+            demandObject: "Papel A4",
+            modality: "DIRECT_AWARD_ARTICLE_75",
+            dispensationGround: "VALUE_GENERAL",
+            dispensationForm: "DIRECT",
+            departmentId: DEPARTAMENTO_ID,
+            departmentName: "Secretaria de Administração",
+            legalBasis: "Art. 75, II, Lei 14.133/21",
+            urgency: true,
+            documents: ["TR", "ETP"],
+            objectNature: "GOODS",
+          },
+          candidates: [
+            { key: "D:1:1", source: "Despacho · item 6", summary: "Refazer a pesquisa", text: "Refazer a pesquisa de preços." },
+            { key: "F:abc", source: "Parecer", summary: "Juntar o DFD", text: "Juntar o DFD assinado." },
+          ],
+        }),
+      ),
+    )
+    const { propostaDoProcessoNovo } = await carregarClienteLimpo()
+
+    const proposta = await propostaDoProcessoNovo(antigo)
+
+    expect(proposta).toEqual({
+      processoId: antigo,
+      numero: "PROC-2026-000010",
+      numeroNoOrgao: "004321/2025",
+      dados: {
+        objeto: "Aquisição de material de expediente",
+        objetoDemanda: "Papel A4",
+        modalidade: "Dispensa Art. 75",
+        fundamentoDaDispensa: "VALUE_GENERAL",
+        formaDaDispensa: "DIRECT",
+        naturezaDoObjeto: "GOODS",
+        secretariaId: DEPARTAMENTO_ID,
+        secretariaNome: "Secretaria de Administração",
+        fundamentoLegal: "Art. 75, II, Lei 14.133/21",
+        urgente: true,
+        documentos: ["ETP", "TR"],
+      },
+      candidatos: [
+        { chave: "D:1:1", origem: "Despacho · item 6", resumo: "Refazer a pesquisa", texto: "Refazer a pesquisa de preços." },
+        { chave: "F:abc", origem: "Parecer", resumo: "Juntar o DFD", texto: "Juntar o DFD assinado." },
+      ],
+    })
+  })
+
+  it("a proposta sem os opcionais não os inventa", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/${antigo}/restart/proposal`, () =>
+        HttpResponse.json({
+          processId: antigo,
+          processNumber: "PROC-2026-000010",
+          externalProtocolNumber: null,
+          data: {
+            objectDescription: "Obra",
+            demandObject: null,
+            modality: "ELECTRONIC_AUCTION",
+            dispensationGround: null,
+            dispensationForm: null,
+            departmentId: null,
+            departmentName: "Secretaria de Obras",
+            legalBasis: null,
+            urgency: false,
+            documents: [],
+            objectNature: null,
+          },
+          candidates: [],
+        }),
+      ),
+    )
+    const { propostaDoProcessoNovo } = await carregarClienteLimpo()
+
+    const proposta = await propostaDoProcessoNovo(antigo)
+
+    expect(proposta).toEqual({
+      processoId: antigo,
+      numero: "PROC-2026-000010",
+      dados: {
+        objeto: "Obra",
+        modalidade: "Pregão Eletrônico",
+        secretariaNome: "Secretaria de Obras",
+        urgente: false,
+        documentos: [],
+      },
+      candidatos: [],
+    })
+  })
+
+  it("a proposta com modalidade desconhecida falha alto", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/${antigo}/restart/proposal`, () =>
+        HttpResponse.json({
+          processId: antigo,
+          processNumber: "PROC-2026-000010",
+          data: { objectDescription: "Obra", modality: "LEILAO_X", departmentName: "Obras", urgency: false, documents: [] },
+          candidates: [],
+        }),
+      ),
+    )
+    const { propostaDoProcessoNovo } = await carregarClienteLimpo()
+
+    await expect(propostaDoProcessoNovo(antigo)).rejects.toThrow("A API retornou uma modalidade de processo desconhecida.")
+  })
+
+  it("a abertura manda os dados revisados, aparados, e os pontos na ordem escolhida", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${antigo}/restart`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(
+          { processId: novo, processNumber: "PROC-2026-000011", inheritedPoints: 2 },
+          { status: 201 },
+        )
+      }),
+    )
+    const { abrirProcessoNovo } = await carregarClienteLimpo()
+
+    const aberto = await abrirProcessoNovo(antigo, {
+      objeto: "  Aquisição de material  ",
+      objetoDemanda: " Papel A4 ",
+      modalidade: "Dispensa Art. 75",
+      fundamentoDaDispensa: "VALUE_GENERAL",
+      formaDaDispensa: "DIRECT",
+      naturezaDoObjeto: "GOODS",
+      secretaria: DEPARTAMENTO_ID,
+      valorEstimado: 0,
+      fundamentoLegal: " Art. 75, II ",
+      numeroNoOrgao: " 004322/2026 ",
+      urgente: true,
+      documentos: ["ETP", "TR"],
+      pontos: ["D:1:1", "F:abc"],
+    })
+
+    expect(aberto).toEqual({ processoId: novo, numero: "PROC-2026-000011", pontosHerdados: 2 })
+    expect(corpo).toEqual({
+      objectDescription: "Aquisição de material",
+      demandObject: "Papel A4",
+      modality: "DIRECT_AWARD_ARTICLE_75",
+      dispensationGround: "VALUE_GENERAL",
+      dispensationForm: "DIRECT",
+      objectNature: "GOODS",
+      departmentId: DEPARTAMENTO_ID,
+      estimatedValue: 0,
+      legalBasis: "Art. 75, II",
+      externalProtocolNumber: "004322/2026",
+      urgency: true,
+      documents: ["ETP", "TR"],
+      points: ["D:1:1", "F:abc"],
+    })
+  })
+
+  it("na abertura, o que veio em branco vai nulo, e nenhum ponto é lista vazia", async () => {
+    let corpo: Record<string, unknown> = {}
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${antigo}/restart`, async ({ request }) => {
+        corpo = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          { processId: novo, processNumber: "PROC-2026-000011", inheritedPoints: 0 },
+          { status: 201 },
+        )
+      }),
+    )
+    const { abrirProcessoNovo } = await carregarClienteLimpo()
+
+    await abrirProcessoNovo(antigo, {
+      objeto: "Obra",
+      objetoDemanda: "   ",
+      modalidade: "Pregão Eletrônico",
+      secretaria: DEPARTAMENTO_ID,
+      valorEstimado: 0,
+      fundamentoLegal: "  ",
+      numeroNoOrgao: "   ",
+      urgente: false,
+      documentos: [],
+      pontos: [],
+    })
+
+    expect(corpo).toMatchObject({
+      demandObject: null,
+      dispensationGround: null,
+      dispensationForm: null,
+      objectNature: null,
+      legalBasis: null,
+      externalProtocolNumber: null,
+      points: [],
+    })
   })
 })

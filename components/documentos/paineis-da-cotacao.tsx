@@ -10,6 +10,7 @@ import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/es
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useAtualizarColeta,
   useColetasDoProcesso,
@@ -42,6 +43,7 @@ import {
   parseValorBR,
   SEM_VALOR,
 } from "@/lib/format"
+import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
@@ -164,6 +166,13 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId)
   const [registrando, setRegistrando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
+  // O preço digitado e não gravado volta com o formulário aberto (§150).
+  useAbrirComRascunho(chaveDaColeta(props.processoId), () => setRegistrando(true))
+  useAbrirOQueTemRascunho(
+    coletas.data,
+    (coleta) => chaveDaColeta(props.processoId, coleta.id),
+    (coleta) => setEditando(coleta.id),
+  )
 
   if (coletas.isPending) {
     return (
@@ -269,6 +278,9 @@ export function PainelDasColetas(props: PropsDoPainel) {
     </SectionBlock>
   )
 }
+
+/** Onde o preço por registrar, ou a correção de um registrado, fica na aba (§150). */
+const chaveDaColeta = (processoId: string, coletaId?: string) => `coleta:${processoId}:${coletaId ?? "nova"}`
 
 /** Uma coleta na lista, com a marcação de exame quando ela destoa das demais. */
 function LinhaDaColeta({
@@ -381,7 +393,7 @@ function FormularioDaColeta({
   const atualizar = useAtualizarColeta(processoId)
   const showToast = useToast()
 
-  const [dados, setDados] = useState<DadosDaColeta>(() =>
+  const [inicial] = useState<DadosDaColeta>(() =>
     coleta
       ? { ...coleta }
       : {
@@ -393,6 +405,22 @@ function FormularioDaColeta({
           coletadoEm: paraCampoDataHora(dataHoraBrasiliaISO()),
         },
   )
+  const [dados, setDados] = useState<DadosDaColeta>(inicial)
+  /*
+    O digitado volta depois de atualizar (§150). A hora da coleta só entra no
+    rascunho quando a pessoa a muda: a sugerida é a de agora, e muda a cada
+    abertura, o que faria o rascunho parecer outro sem ninguém ter digitado.
+  */
+  const local = useRascunhoLocal(
+    chaveDaColeta(processoId, coleta?.id),
+    { ...dados, coletadoEm: dados.coletadoEm === inicial.coletadoEm ? "" : dados.coletadoEm },
+    { ...inicial, coletadoEm: "" },
+    (valores) => setDados({ ...valores, coletadoEm: valores.coletadoEm || inicial.coletadoEm }),
+  )
+  const cancelar = () => {
+    local.concluir()
+    onCancelar()
+  }
   const trocar = (campo: keyof DadosDaColeta, valor: string) =>
     setDados((atual) => ({ ...atual, [campo]: valor }))
 
@@ -419,6 +447,7 @@ function FormularioDaColeta({
         { coletaId: coleta.id, dados: corpo },
         {
           onSuccess: () => {
+            local.concluir()
             showToast("Preço corrigido.")
             onPronto()
           },
@@ -429,6 +458,7 @@ function FormularioDaColeta({
     }
     registrar.mutate(corpo, {
       onSuccess: () => {
+        local.concluir()
         showToast("Preço registrado na pesquisa.")
         onPronto()
       },
@@ -438,6 +468,9 @@ function FormularioDaColeta({
 
   return (
     <div className="rounded-lg border border-royal bg-surface p-4">
+      {local.recuperado && (
+        <RascunhoRecuperado className="mb-3.5" recuperado={local.recuperado} onDescartar={local.descartar} />
+      )}
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <FormField label="Item Pesquisado" required>
@@ -551,7 +584,7 @@ function FormularioDaColeta({
         >
           {pendente ? "Gravando..." : coleta ? "Salvar Correção" : "Registrar Preço"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onCancelar}>
+        <Button size="sm" variant="secondary" onClick={cancelar}>
           Cancelar
         </Button>
         <p id={motivo} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>

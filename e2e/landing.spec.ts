@@ -105,9 +105,20 @@ test("quem sai por um botão e volta pelo navegador cai na mesma seção (§131)
   await abrir(page);
   const contato = page.locator("#contato");
   await contato.evaluate((el) => window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top + 60, behavior: "instant" }));
-  const antes = await contato.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  // A referência é onde a seção estava no instante do clique, e não antes dele: com a seção
+  // ainda entrando animada, o Playwright repete o clique rolando o link até a borda da janela.
+  await contato.evaluate((el) =>
+    document.addEventListener("click", () => sessionStorage.setItem("e2e:topo-no-clique", String(Math.round(el.getBoundingClientRect().top))), {
+      capture: true,
+      once: true,
+    }),
+  );
   await page.getByRole("link", { name: "Fale com a GovPro" }).click();
   await expect(page).toHaveURL(/\/onboarding\/?\?origem=contato$/);
+  const noClique = await page.evaluate(() => sessionStorage.getItem("e2e:topo-no-clique"));
+  expect(noClique).toMatch(/^-?\d+$/);
+  const antes = Number(noClique);
+  expect(Math.abs(antes)).toBeLessThan(800);
   // Recarregar o onboarding obriga a página da GovPro a montar do zero na volta: o caso em que o navegador erra.
   await page.reload();
   await page.goBack();

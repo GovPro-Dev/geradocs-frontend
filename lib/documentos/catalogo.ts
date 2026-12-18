@@ -351,6 +351,11 @@ export function anexosDoArquivo(
   return { incluidos, faltando }
 }
 
+/** O artigo do tipo na frase: "a Cotação", "o ETP". */
+export function artigoDo(tipo: TipoDocumento): "a" | "o" {
+  return tipo === "Cotação" ? "a" : "o"
+}
+
 /** Resolve o slug da URL para o tipo. Retorna undefined se o slug não existir. */
 export function porSlug(slug: string): TipoDocumento | undefined {
   return ORDEM_FLUXO.find((tipo) => CATALOGO[tipo].slug === slug)

@@ -49,6 +49,8 @@ import {
   incluirTopicoDoContexto,
   compararVersoes as compararVersoesNaApi,
   concluirDocumento,
+  confirmarRetificacao,
+  type ConfirmacaoDaRetificacao,
   corpoDaVersaoVigente,
   gerarTextoDaSecao,
   excluirSecao,
@@ -57,9 +59,11 @@ import {
   reordenarSecoes,
   renomearSecao,
   salvarSecao,
+  situacaoDaVersaoZero as situacaoDaVersaoZeroNaApi,
   trocarModeloDoDocumento,
   justificarDesvio as justificarDesvioDoDocumento,
   justificarModelo as justificarModeloDoDocumento,
+  manterDianteDoAviso as manterDianteDoAvisoDoDocumento,
   type PreviaDaTroca,
   versoesComTexto,
 } from "@/lib/api/authoring-client"
@@ -227,6 +231,10 @@ export interface AtualizarProcessoInput {
   formaDaDispensa?: FormaDaDispensa
   /** A natureza do objeto (ADR-053); `null` retira a declaração. */
   naturezaDoObjeto?: NaturezaDoObjeto | null
+  /** O número do processo no órgão (ADR-096); em branco retira, menos no incorporado. */
+  numeroNoOrgao?: string
+  /** A abertura no órgão (`AAAA-MM-DD`), só no processo incorporado (ADR-103). */
+  abertoNoOrgaoEm?: string
 }
 
 /**
@@ -266,6 +274,8 @@ export async function atualizarProcesso(input: AtualizarProcessoInput): Promise<
     fundamentoDaDispensa: input.fundamentoDaDispensa,
     formaDaDispensa: input.formaDaDispensa,
     naturezaDoObjeto: input.naturezaDoObjeto,
+    numeroNoOrgao: input.numeroNoOrgao,
+    abertoNoOrgaoEm: input.abertoNoOrgaoEm,
     secretariaId: input.secretariaId,
     responsavelId: input.responsavelId,
     motivo,
@@ -334,6 +344,16 @@ export async function justificarDesvio(
   texto: string,
 ): Promise<DocumentoEmElaboracao> {
   return justificarDesvioDoDocumento(processoId, tipo, secaoId, texto)
+}
+
+/** Mantém a seção como está diante do aviso de norma alterada (ADR-100 do back-end). */
+export async function manterDianteDoAviso(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  avisoId: string,
+): Promise<DocumentoEmElaboracao> {
+  return manterDianteDoAvisoDoDocumento(processoId, tipo, secaoId, avisoId)
 }
 
 export interface AtualizarSecaoInput {
@@ -575,6 +595,11 @@ export async function compararVersoes(
   return compararVersoesNaApi(processoId, tipo, de, para)
 }
 
+/** O que a v1 pode ser diante da versão 0 feita fora (ADR-109 do back-end). */
+export async function situacaoDaVersaoZero(processoId: string, tipo: TipoDocumento) {
+  return situacaoDaVersaoZeroNaApi(processoId, tipo)
+}
+
 export interface GerarDocumentoInput {
   processoId: string
   tipo: TipoDocumento
@@ -588,6 +613,8 @@ export interface GerarDocumentoInput {
   retificacao?: Retificacao
   /** Quem elaborou e o ato normativo (ADR-044); ausentes, vale o padrão do servidor. */
   elaboracao?: Elaboracao
+  /** A v1 incorpora a versão 0 feita fora, com o mesmo texto (ADR-109 do back-end). */
+  incorporacao?: boolean
 }
 
 /**
@@ -605,13 +632,40 @@ export interface GerarDocumentoInput {
  */
 
 export async function gerarDocumento(input: GerarDocumentoInput): Promise<DocumentoGerado> {
-  const concluido = await concluirDocumento(input.processoId, input.tipo, input.retificacao, input.elaboracao)
-  const processo = await obterProcesso(input.processoId)
+  const concluido = await concluirDocumento(
+    input.processoId,
+    input.tipo,
+    input.retificacao,
+    input.elaboracao,
+    input.incorporacao === true,
+  )
+  return arquivosDaVersao(input.processoId, input.tipo, concluido.versao)
+}
+
+export interface ConfirmarRetificacaoExternaInput {
+  processoId: string
+  tipo: TipoDocumento
+  revisao: number
+  confirmacao: ConfirmacaoDaRetificacao
+}
+
+/**
+ * Confirma o documento retificado fora (ADR-117 do back-end): o servidor grava
+ * a versão seguinte, e os arquivos dela saem como os de qualquer versão.
+ */
+export async function confirmarRetificacaoExterna(input: ConfirmarRetificacaoExternaInput): Promise<DocumentoGerado> {
+  const confirmado = await confirmarRetificacao(input.processoId, input.tipo, input.revisao, input.confirmacao)
+  return arquivosDaVersao(input.processoId, input.tipo, confirmado.versao)
+}
+
+/** Imprime os arquivos da versão que acabou de ser congelada e a devolve como o acervo a lê. */
+async function arquivosDaVersao(processoId: string, tipo: TipoDocumento, versao: number): Promise<DocumentoGerado> {
+  const processo = await obterProcesso(processoId)
 
   // O arquivo é impresso pelo servidor, a partir da versão que acabou de ser
   // congelada. Até 23/08/2026 o formato e o tamanho eram constantes por tipo de
   // documento — iguais para todo processo, e sem arquivo nenhum por trás.
-  const geracao = await gerarArquivos(input.processoId, input.tipo)
+  const geracao = await gerarArquivos(processoId, tipo)
   const geradoEm = geracao.arquivos[0]?.geradoEm ?? dataHoraBrasiliaISO()
   const arquivos = geracao.arquivos.map((arquivo) => ({
     id: arquivo.id,
@@ -626,15 +680,15 @@ export async function gerarDocumento(input: GerarDocumentoInput): Promise<Docume
     // ele que se pede o arquivo de volta.
     id: geracao.id,
     entidadeId: processo.entidadeId,
-    processoId: input.processoId,
+    processoId: processoId,
     titulo: tituloComRotuloDeVersao(
-      tituloDoDocumento(input.tipo, processo.objeto),
-      concluido.versao,
+      tituloDoDocumento(tipo, processo.objeto),
+      versao,
     ),
-    tipo: input.tipo,
+    tipo: tipo,
     geradoEm,
     status: "final",
-    versao: concluido.versao,
+    versao: versao,
     arquivos,
   }
 
@@ -651,8 +705,9 @@ export async function baixarJuntadaDoProcesso(
   processoId: string,
   formato: "PDF" | "DOCX",
   ordem: TipoDocumento[],
+  despachos: string[],
 ) {
-  return baixarJuntada(processoId, formato, ordem)
+  return baixarJuntada(processoId, formato, ordem, despachos)
 }
 
 /** Baixa de novo uma juntada exportada: as mesmas peças, na mesma ordem (ADR-049). */

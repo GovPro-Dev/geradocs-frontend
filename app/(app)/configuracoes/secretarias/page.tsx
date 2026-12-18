@@ -4,7 +4,7 @@ import { useState } from "react"
 
 import { Button, SectionBlock, Tag } from "@/components/ui"
 import { IconBuilding, IconPencil, IconPlus, IconTrash } from "@/components/ui/icons"
-import { FormularioDaSecretaria } from "@/components/configuracoes/formulario-da-secretaria"
+import { chaveDaSecretaria, FormularioDaSecretaria } from "@/components/configuracoes/formulario-da-secretaria"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import {
@@ -14,6 +14,7 @@ import {
   useRemoverSecretaria,
   useSessao,
 } from "@/lib/api/hooks"
+import { esquecerRascunho, useAbrirComRascunho, useAbrirOQueTemRascunho } from "@/lib/navegador/rascunho-local"
 import { fichaParaSalvar, nadaMudou, pendenciasDaFicha, type FichaEmEdicao } from "@/lib/secretarias/ficha"
 import type { Secretaria } from "@/lib/types"
 
@@ -129,6 +130,13 @@ export default function Secretarias() {
   const atualizarSecretaria = useAtualizarSecretaria(entidadeId)
   const removerSecretaria = useRemoverSecretaria(entidadeId)
   const [modo, setModo] = useState<Modo>({ tipo: "lista" })
+  // A secretaria que estava sendo digitada volta aberta depois de atualizar (§150).
+  useAbrirComRascunho(entidadeId && tenant.data ? chaveDaSecretaria(entidadeId) : null, () => setModo({ tipo: "nova" }))
+  useAbrirOQueTemRascunho(
+    entidadeId ? tenant.data?.secretarias : null,
+    (s) => chaveDaSecretaria(entidadeId ?? "", s.id),
+    (s) => setModo({ tipo: "editando", id: s.id }),
+  )
 
   if (tenant.isPending) {
     return (
@@ -152,11 +160,16 @@ export default function Secretarias() {
   const voltar = () => setModo({ tipo: "lista" })
   const mensagem = (error: unknown, padrao: string) => (error instanceof Error ? error.message : padrao)
 
+  const esquecer = (secretariaId?: string) => {
+    if (entidadeId) esquecerRascunho(chaveDaSecretaria(entidadeId, secretariaId))
+  }
+
   const cadastrar = (nome: string, ficha: FichaEmEdicao) => {
     criarSecretaria.mutate(
       { nome: nome.trim(), ficha: fichaParaSalvar(ficha) },
       {
         onSuccess: () => {
+          esquecer()
           voltar()
           showToast("Secretaria cadastrada.")
         },
@@ -167,6 +180,7 @@ export default function Secretarias() {
 
   const atualizar = (secretaria: Secretaria, nome: string, ficha: FichaEmEdicao) => {
     if (nadaMudou(secretaria, nome, ficha)) {
+      esquecer(secretaria.id)
       voltar()
       return
     }
@@ -174,6 +188,7 @@ export default function Secretarias() {
       { id: secretaria.id, nome: nome.trim(), ficha: fichaParaSalvar(ficha) },
       {
         onSuccess: () => {
+          esquecer(secretaria.id)
           voltar()
           showToast("Secretaria atualizada.")
         },
@@ -215,6 +230,7 @@ export default function Secretarias() {
         {modo.tipo === "nova" && (
           <div className="mb-4">
             <FormularioDaSecretaria
+              {...(entidadeId ? { chave: chaveDaSecretaria(entidadeId) } : {})}
               outras={secretarias}
               pendente={criarSecretaria.isPending}
               onSalvar={cadastrar}
@@ -235,6 +251,7 @@ export default function Secretarias() {
               modo.tipo === "editando" && modo.id === s.id ? (
                 <div key={s.id}>
                   <FormularioDaSecretaria
+                    {...(entidadeId ? { chave: chaveDaSecretaria(entidadeId, s.id) } : {})}
                     secretaria={s}
                     outras={secretarias.filter((outra) => outra.id !== s.id)}
                     pendente={atualizarSecretaria.isPending}

@@ -13,7 +13,8 @@ import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
  * As juntadas exportadas, com o "baixar de novo" (ADR-049 do back-end).
  *
  * Baixar de novo remonta as mesmas peças, na mesma ordem: os arquivos gerados
- * não mudam, mesmo que o documento tenha ganhado versão nova depois.
+ * não mudam, mesmo que o documento tenha ganhado versão nova depois. Os
+ * despachos de resposta que abriram a juntada aparecem com a versão (ADR-120).
  */
 export function JuntadasExportadas({ juntadas, vazio }: { juntadas: Juntada[]; vazio: string }) {
   const showToast = useToast()
@@ -46,6 +47,11 @@ export function JuntadasExportadas({ juntadas, vazio }: { juntadas: Juntada[]; v
             <span className="block truncate font-mono text-xs text-text-1" title={juntada.nomeDoArquivo}>
               {juntada.nomeDoArquivo}
             </span>
+            {juntada.despachos.map((despacho) => (
+              <span key={despacho.manifestacaoId} className="block text-xs text-text-3">
+                Despacho de Resposta v{despacho.versao} · {despacho.rotulo}
+              </span>
+            ))}
             <span className="block text-xs text-text-muted">
               {formatDataHora(juntada.exportadaEm)} · {juntada.exportadaPor}
             </span>

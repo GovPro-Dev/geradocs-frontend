@@ -187,7 +187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -206,6 +206,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/general-regulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGeneralRegulations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/general-regulations/{code}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["generalRegulationText"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -276,6 +308,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrganizationReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-sizing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrganizationSizing"];
+        put: operations["updateOrganizationSizing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -283,7 +347,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -315,8 +379,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["read_1"];
-        put: operations["define"];
+        get: operations["read_2"];
+        put: operations["define_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -398,6 +462,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["deactivateDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/external-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_1"];
+        put: operations["define"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -804,6 +884,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/archive-suggestion/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftArchiveSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/archive-suggestion/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["archiveSuggestionProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/archive-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listArchiveSuggestions"];
+        put?: never;
+        post: operations["confirmArchiveSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/archive-suggestions/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadArchiveSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/ata-review": {
         parameters: {
             query?: never;
@@ -814,6 +958,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/authority-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuthorityDecisions"];
+        put?: never;
+        post: operations["recordAuthorityDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/authority-decisions/{decisionId}/undoing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoAuthorityDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -836,6 +1012,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/bundle/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["responses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/contracting-contexts": {
         parameters: {
             query?: never;
@@ -844,7 +1036,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["view"];
-        put: operations["confirm"];
+        put: operations["confirm_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -884,6 +1076,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/coherence-notices/{noticeId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeCoherence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/context-topics/{topicCode}": {
         parameters: {
             query?: never;
@@ -900,6 +1108,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post: operations["attach_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["comparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/segmentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["confirm"];
+        post: operations["segmentation_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/piece-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["definePieceNumber"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/segmentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["confirmSegmentation"];
+        post: operations["segmentation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/segmentation/ai/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/segmentation/ai/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggest_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/finalize": {
         parameters: {
             query?: never;
@@ -910,6 +1278,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["finalizeDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentFindings"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1156,6 +1540,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reading-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readingCorrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/regulation-notices/{noticeId}/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["keepRegulationNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/title": {
         parameters: {
             query?: never;
@@ -1204,6 +1620,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/version-zero": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["versionZero"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/versions": {
         parameters: {
             query?: never;
@@ -1227,8 +1659,424 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["comparison"];
+        get: operations["comparison_1"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["warnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/warnings/{key}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/warnings/{key}/finding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["takeToPanel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/external-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateFinding"];
+        post?: never;
+        delete: operations["excludeFinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/findings/{findingId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["resolveFinding"];
+        post?: never;
+        delete: operations["reopenFinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listManifestations"];
+        put?: never;
+        post: operations["attachManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["manifestationDetail"];
+        put: operations["updateManifestation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFindingChecks"];
+        put?: never;
+        post: operations["checkFindings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/check/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewFindingCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["excludeManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["replaceManifestationFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/files/{revision}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadManifestationFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readManifestationImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmManifestationImageReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/image-reading/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewManifestationImageReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readManifestation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmManifestationReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/reading/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewManifestationReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/response/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["responseProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listResponses"];
+        put?: never;
+        post: operations["confirmResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/responses/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadResponse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["manifestationText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/manifestations/{manifestationId}/transcription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transcribeManifestation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1268,6 +2116,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/notice-publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["declareNoticePublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/path-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["view_1"];
+        put?: never;
+        post: operations["assess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/path-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pathBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/path-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["choose"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/pca": {
         parameters: {
             query?: never;
@@ -1294,6 +2206,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["declare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restartProcess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/restart/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProcessRestartProposal"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1619,6 +2563,7 @@ export interface components {
             content: string;
             documentType: string;
             evidence: components["schemas"]["AiDraftEvidence"][];
+            findingIds: string[];
             guidanceWarnings: string[];
             missingFacts: string[];
             /** Format: uuid */
@@ -1649,6 +2594,53 @@ export interface components {
         AnnexVersionResponse: {
             /** @enum {string} */
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            /** Format: int32 */
+            version: number;
+        };
+        ArchiveSuggestionDraftRequest: {
+            acknowledged?: boolean;
+        };
+        ArchiveSuggestionDraftResponse: {
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            openFindings: number;
+            sections: components["schemas"]["ArchiveSuggestionDraftSectionResponse"][];
+            /** Format: int32 */
+            sentFindings: number;
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ArchiveSuggestionDraftSectionResponse: {
+            citations: components["schemas"]["ResponseDispatchCitationResponse"][];
+            drafted: boolean;
+            /** Format: int32 */
+            item: number;
+            reason?: string;
+        };
+        ArchiveSuggestionProposalResponse: {
+            /** Format: int32 */
+            openFindings: number;
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ArchiveSuggestionRequest: {
+            /** Format: int32 */
+            expectedVersion?: number;
+            text?: string;
+        };
+        ArchiveSuggestionResponse: {
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: components["schemas"]["ResponseDispatchFileResponse"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            openFindings: number;
             /** Format: int32 */
             version: number;
         };
@@ -1684,6 +2676,23 @@ export interface components {
             mediaType: string;
             sha256: string;
         };
+        Assessment: {
+            /** Format: date-time */
+            assessedAt: string;
+            assessedBy: string;
+            /** Format: uuid */
+            id: string;
+            notes: components["schemas"]["Note"][];
+            /** Format: int32 */
+            openFindings: number;
+            reasons: components["schemas"]["Reason"][];
+            /** Format: int32 */
+            sentFindings: number;
+            stale: boolean;
+            /** @enum {string} */
+            suggested: "RECTIFY" | "RESPOND" | "RESTART";
+            suggestedLabel: string;
+        };
         AtaFindingView: {
             /** @enum {string} */
             kind: "ITEMS" | "OBJECT" | "OTHER" | "PRICES" | "VALIDITY";
@@ -1713,9 +2722,15 @@ export interface components {
             items: components["schemas"]["DemandItemRequest"][];
             problemDescription?: string;
         };
+        AttachExternalVersionRequest: {
+            externalAuthor?: string;
+            /** Format: date */
+            externalDatedOn?: string;
+            pieceNumber?: string;
+        };
         AuditEntryResponse: {
             /** @enum {string} */
-            action: "AI_BUDGET_DEFINED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_STRUCTURE_CHANGED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
             /** Format: uuid */
             actorId: string;
             actorName: string;
@@ -1752,12 +2767,60 @@ export interface components {
             session: components["schemas"]["SessionResponse"];
             tokenType: string;
         };
+        AuthorityDecisionRequest: {
+            /** Format: uuid */
+            manifestationId?: string;
+            note?: string;
+            /** @enum {string} */
+            outcome?: "ANNULLED" | "ARCHIVED" | "REVOKED" | "SANITATION";
+        };
+        AuthorityDecisionResponse: {
+            active: boolean;
+            closesProcess: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            manifestationId: string;
+            manifestationLabel: string;
+            note?: string;
+            /** @enum {string} */
+            outcome: "ANNULLED" | "ARCHIVED" | "REVOKED" | "SANITATION";
+            outcomeLabel: string;
+            /** Format: date-time */
+            recordedAt: string;
+            recordedBy: string;
+            /** Format: int32 */
+            suggestionVersion: number;
+            undoReason?: string;
+            /** Format: date-time */
+            undoneAt?: string;
+            undoneBy?: string;
+        };
+        AuthorityDecisionSummary: {
+            /** @enum {string} */
+            outcome: "ANNULLED" | "ARCHIVED" | "REVOKED" | "SANITATION";
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        AuthorityDecisionUndoRequest: {
+            reason?: string;
+        };
         AvatarResponse: {
             /** Format: int32 */
             byteSize: number;
             mediaType: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        BlockChoice: {
+            anchorSectionCode?: string;
+            /** Format: int32 */
+            block: number;
+            /** @enum {string} */
+            destination: "NEW_SECTION" | "OUT" | "SECTION" | "STAMP";
+            sectionCode?: string;
+            /** Format: int32 */
+            start?: number;
         };
         BlockView: {
             dispensed: boolean;
@@ -1790,6 +2853,26 @@ export interface components {
             resourceSource: string;
             workProgram: string;
         };
+        BundleResponseOptionResponse: {
+            /** Format: date-time */
+            confirmedAt: string;
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            /** Format: uuid */
+            manifestationId: string;
+            manifestationLabel: string;
+            /** Format: int32 */
+            version: number;
+        };
+        BundledResponse: {
+            /** Format: uuid */
+            manifestationId: string;
+            manifestationLabel: string;
+            /** Format: int32 */
+            responseVersion: number;
+        };
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
@@ -1800,6 +2883,31 @@ export interface components {
         };
         ChangeStructureModelRequest: {
             code: string;
+        };
+        Choice: {
+            /** Format: uuid */
+            assessmentId?: string;
+            /** Format: date-time */
+            chosenAt: string;
+            chosenBy: string;
+            followedSuggestion?: boolean;
+            label: string;
+            note?: string;
+            /** @enum {string} */
+            path: "RECTIFY" | "RESPOND" | "RESTART";
+        };
+        CitedProcessCheck: {
+            cited: string[];
+            expected?: string;
+            matches: boolean;
+            mismatch: boolean;
+        };
+        CitedValue: {
+            amount: number;
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel: string;
+            sectionTitle: string;
         };
         ClauseSuggestionView: {
             clauseId: string;
@@ -1812,6 +2920,34 @@ export interface components {
         };
         CloseProcurementProcessRequest: {
             justification?: string;
+        };
+        Coherence: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            datum: "CRITERION" | "DEPARTMENT" | "ESTIMATED_VALUE" | "ITEM" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "VALUE";
+            datumLabel: string;
+            id: string;
+            newText?: string;
+            oldText: string;
+            sectionCode?: string;
+            sectionTitle?: string;
+            sentence: string;
+            /** @enum {string} */
+            source: "DOCUMENT_VERSION" | "PROCESS_DATA";
+            sourceDocumentLabel?: string;
+            /** @enum {string} */
+            sourceDocumentType?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            /** Format: int32 */
+            sourceVersion?: number;
+        };
+        ComparedSection: {
+            newText?: string;
+            sectionCode: string;
+            /** @enum {string} */
+            status: "CHANGED_BY_FILE" | "DRAFT_CHANGE" | "NEW_SECTION" | "UNCHANGED";
+            title: string;
+            versionText?: string;
         };
         ConditionalClauseView: {
             alternative: boolean;
@@ -1832,6 +2968,43 @@ export interface components {
         };
         ConfirmContextsRequest: {
             codes: string[];
+        };
+        ConfirmExternalRectificationRequest: {
+            acceptDraftChanges?: boolean;
+            choices: components["schemas"]["BlockChoice"][];
+            legalActCitation?: string;
+            /** Format: uuid */
+            legalActRegulationId?: string;
+            preparedByCpf?: string;
+            preparedByName?: string;
+            /** Format: uuid */
+            preparedByUserId?: string;
+            rectificationDetail: string;
+            /** @enum {string} */
+            rectificationKind: "MATERIAL_ERROR" | "SUBSTANTIAL_CHANGE";
+        };
+        ConfirmSegmentationRequest: {
+            choices: components["schemas"]["BlockChoice"][];
+            modelCode?: string;
+            replaceExisting?: boolean;
+        };
+        ConfirmedHomologation: {
+            details?: components["schemas"]["ManifestationDetailsRequest"];
+            /** Format: int32 */
+            start?: number;
+        };
+        ConfirmedImageHomologation: {
+            details?: components["schemas"]["ManifestationDetailsRequest"];
+            opening?: string;
+        };
+        ConfirmedPage: {
+            /** Format: int32 */
+            page?: number;
+            text?: string;
+        };
+        ConfirmedReadingItem: {
+            finding?: components["schemas"]["ManifestationFindingRequest"];
+            inHomologation?: boolean;
         };
         ConsolidatedItemView: {
             byDepartment: components["schemas"]["DepartmentDemandView"][];
@@ -1901,12 +3074,17 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue: number;
+            /** Format: date */
+            externalOpenedOn?: string;
+            externalProtocolNumber?: string;
             legalBasis?: string;
             /** @enum {string} */
             modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
             objectDescription: string;
             /** @enum {string} */
             objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+            /** @enum {string} */
+            origin?: "IMPORTED" | "NATIVE";
             urgency: boolean;
         };
         CreateUserRequest: {
@@ -1934,6 +3112,12 @@ export interface components {
         };
         DefineAiBudgetRequest: {
             limitAmount: number;
+        };
+        DefineExternalStorageRequest: {
+            limitMegabytes: number;
+        };
+        DefinePieceNumberRequest: {
+            pieceNumber?: string;
         };
         DemandConsolidationResponse: {
             incongruences: components["schemas"]["IncongruenceView"][];
@@ -1995,6 +3179,12 @@ export interface components {
             secretaryAppointment?: string;
             secretaryCpf?: string;
             secretaryName?: string;
+        };
+        DestinationSection: {
+            anchor: boolean;
+            code: string;
+            title: string;
+            written: boolean;
         };
         Detail: {
             code: string;
@@ -2073,6 +3263,26 @@ export interface components {
             /** Format: uuid */
             processId: string;
             processNumber: string;
+            responses: components["schemas"]["BundledResponse"][];
+        };
+        DocumentFindingItem: {
+            /** @enum {string} */
+            checkSituation?: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            finding: components["schemas"]["ManifestationFindingResponse"];
+            holdBack?: string;
+            manifestation: string;
+            readingCorrections: components["schemas"]["ReadingCorrectionItem"][];
+        };
+        DocumentFindingsResponse: {
+            findings: components["schemas"]["DocumentFindingItem"][];
+            /** Format: int32 */
+            inheritedOpen: number;
+            rectificationDetail?: string;
+        };
+        DocumentInRecordView: {
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            where: string;
         };
         DocumentResponse: {
             availableModels: components["schemas"]["StructureModelOption"][];
@@ -2131,13 +3341,100 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        DocumentWarningsResponse: {
+            coherence: components["schemas"]["Coherence"][];
+            warnings: components["schemas"]["Warning"][];
+        };
         ErrataEntryView: {
             leiaSe?: string;
             ondeSeLe?: string;
+            /** Format: int32 */
+            originalPage?: number;
             sectionCode: string;
             title: string;
         };
+        ExternalRectificationChoicesRequest: {
+            choices: components["schemas"]["BlockChoice"][];
+        };
+        ExternalRectificationComparisonResponse: {
+            /** Format: int32 */
+            basedOnVersion: number;
+            draftChanges: components["schemas"]["RectificationDraftChange"][];
+            fileChangesSomething: boolean;
+            /** Format: int32 */
+            nextVersion: number;
+            sections: components["schemas"]["ComparedSection"][];
+        };
+        ExternalRectificationResponse: {
+            /** Format: date-time */
+            appliedAt?: string;
+            appliedBy?: string;
+            /** Format: int32 */
+            appliedVersion?: number;
+            /** Format: date-time */
+            attachedAt: string;
+            attachedBy: string;
+            /** Format: int32 */
+            basedOnVersion: number;
+            /** Format: int64 */
+            byteSize: number;
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            fileName: string;
+            mediaType: string;
+            /** Format: int32 */
+            revision: number;
+            sha256: string;
+            textAvailable: boolean;
+        };
+        ExternalSegmentationResponse: {
+            documentSections: components["schemas"]["DestinationSection"][];
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            modelCode?: string;
+            modelVersion?: string;
+            /** Format: int32 */
+            revision: number;
+            sections: components["schemas"]["TargetSection"][];
+            segments: components["schemas"]["ProposedSegment"][];
+            structureTitle: string;
+            text: string;
+            warnings: components["schemas"]["Warning"][];
+        };
+        ExternalStorageResponse: {
+            defined: boolean;
+            /** Format: int64 */
+            limitBytes: number;
+            /** Format: int64 */
+            remainingBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+        };
+        ExternalVersionResponse: {
+            /** Format: date-time */
+            attachedAt: string;
+            attachedBy: string;
+            /** Format: int64 */
+            byteSize: number;
+            current: boolean;
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            externalAuthor?: string;
+            /** Format: date */
+            externalDatedOn?: string;
+            fileName: string;
+            mediaType: string;
+            pieceNumber?: string;
+            /** Format: int32 */
+            revision: number;
+            /** Format: date-time */
+            segmentationConfirmedAt?: string;
+            segmentationConfirmedBy?: string;
+            sha256: string;
+            textAvailable: boolean;
+        };
         FinalizeDocumentRequest: {
+            incorporation?: boolean;
             legalActCitation?: string;
             /** Format: uuid */
             legalActRegulationId?: string;
@@ -2149,6 +3446,66 @@ export interface components {
             rectificationDetail?: string;
             /** @enum {string} */
             rectificationKind?: "MATERIAL_ERROR" | "SUBSTANTIAL_CHANGE";
+        };
+        FindingCheckItem: {
+            facts: components["schemas"]["RecordFactsView"];
+            /** Format: uuid */
+            findingId: string;
+            lastCheck?: components["schemas"]["LastFindingCheck"];
+            /** Format: int32 */
+            position: number;
+            /** @enum {string} */
+            status: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+        };
+        FindingCheckPreviewItem: {
+            detections: string[];
+            excerpt: string;
+            /** Format: uuid */
+            findingId: string;
+            fits: boolean;
+            /** Format: int32 */
+            position: number;
+            regulations: string[];
+            summary: string;
+            withoutRegulation: boolean;
+        };
+        FindingCheckPreviewRequestBody: {
+            excludedFindings?: string[];
+        };
+        FindingCheckPreviewResponse: {
+            /** Format: int32 */
+            calls: number;
+            items: components["schemas"]["FindingCheckPreviewItem"][];
+            /** Format: int32 */
+            maxCalls: number;
+            /** Format: int32 */
+            maxTextLength: number;
+            process: components["schemas"]["ProcessSentView"];
+        };
+        FindingCheckRequestBody: {
+            acknowledged?: boolean;
+            excludedFindings?: string[];
+        };
+        FindingCheckResponse: {
+            /** Format: int32 */
+            calls: number;
+            checked: string[];
+            findings: components["schemas"]["FindingCheckItem"][];
+            notChecked: string[];
+        };
+        FindingLink: {
+            /** Format: uuid */
+            findingId: string;
+            label: string;
+        };
+        FindingResolutionRequest: {
+            /** Format: int32 */
+            attendedVersion?: number;
+            /** @enum {string} */
+            form?: "ACTION_BEFORE_SIGNATURE" | "DOCUMENT_ATTACHMENT" | "DOCUMENT_RECTIFICATION" | "NOT_APPLICABLE_JUSTIFICATION" | "PARTIAL_COMPLIANCE";
+            note?: string;
+            /** Format: int32 */
+            version?: number;
         };
         FindingResponse: {
             code?: string;
@@ -2162,11 +3519,43 @@ export interface components {
             quantity?: number;
             unit?: string;
         };
+        GeneralRegulationResponse: {
+            amendedBy?: string;
+            annotationsOnly: boolean;
+            changedProvisions: string[];
+            /** Format: int32 */
+            characters: number;
+            citation: string;
+            code: string;
+            /** Format: date */
+            compiledOn: string;
+            kind: string;
+            kindLabel: string;
+            number: string;
+            /** Format: date */
+            publishedOn: string;
+            sourceUrl: string;
+            title: string;
+            upcoming?: components["schemas"]["GeneralRegulationUpcomingVersion"];
+            /** Format: date */
+            validFrom?: string;
+            /** Format: int32 */
+            version: number;
+        };
+        GeneralRegulationUpcomingVersion: {
+            amendedBy?: string;
+            changedProvisions: string[];
+            /** Format: date */
+            validFrom: string;
+            /** Format: int32 */
+            version: number;
+        };
         GenerateDocumentRequest: {
             formats: ("DOCX" | "PDF")[];
         };
         GenerateSectionRequest: {
             draft?: string;
+            findingIds?: string[];
             guidance?: string;
             /** @enum {string} */
             mode?: "DRAFT" | "REVIEW";
@@ -2210,6 +3599,11 @@ export interface components {
             requestedAt: string;
             succeeded: boolean;
         };
+        ImageHomologation: {
+            opening: string;
+            /** Format: int32 */
+            page?: number;
+        };
         ImproveTextRequest: {
             text: string;
         };
@@ -2227,6 +3621,25 @@ export interface components {
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             /** Format: int32 */
             documentVersion: number;
+        };
+        LastFindingCheck: {
+            /** Format: date-time */
+            checkedAt: string;
+            checkedBy: string;
+            /** @enum {string} */
+            document?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            explanation: string;
+            findingExcerpt?: string;
+            outdated: boolean;
+            regulationCitation?: string;
+            regulationExcerpt?: string;
+            regulationProvision?: string;
+            /** @enum {string} */
+            regulationScope?: "GENERAL" | "ORGANIZATION";
+            regulationVersions?: string;
+            /** @enum {string} */
+            situation: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            withoutRegulation: boolean;
         };
         LeadReceivedResponse: {
             /** Format: uuid */
@@ -2280,6 +3693,261 @@ export interface components {
             organizationId?: string;
             password: string;
         };
+        ManifestationDetailResponse: {
+            files: components["schemas"]["ManifestationFileResponse"][];
+            findings: components["schemas"]["ManifestationFindingResponse"][];
+            manifestation: components["schemas"]["ManifestationResponse"];
+        };
+        ManifestationDetailsRequest: {
+            /** Format: date */
+            issuedOn?: string;
+            issuer?: string;
+            issuerNumber?: string;
+            /** @enum {string} */
+            kind?: "AUTHORITY_DECISION" | "CHALLENGE" | "CHALLENGE_RESPONSE" | "CLARIFICATION_REQUEST" | "DEPARTMENT_LETTER" | "INTERNAL_CONTROL_NOTE" | "LEGAL_OPINION" | "ORDER" | "OTHER" | "TECHNICAL_OPINION";
+            pieceReference?: string;
+            protocolNumber?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationExclusionRequest: {
+            reason?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationFileResponse: {
+            /** Format: date-time */
+            attachedAt: string;
+            attachedBy: string;
+            /** Format: int64 */
+            byteSize: number;
+            current: boolean;
+            fileName: string;
+            mediaType: string;
+            /** Format: int32 */
+            revision: number;
+            sha256: string;
+            textAvailable: boolean;
+            transcribed: boolean;
+            /** Format: date-time */
+            transcribedAt?: string;
+            transcribedBy?: string;
+            transcribedByAi: boolean;
+        };
+        ManifestationFindingRequest: {
+            conditionsProgress?: boolean;
+            excerpt?: string;
+            /** Format: int32 */
+            page?: number;
+            summary?: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationFindingResponse: {
+            /** Format: int32 */
+            attendedVersion?: number;
+            conditionsProgress: boolean;
+            excerpt: string;
+            id: string;
+            manifestationId: string;
+            /** @enum {string} */
+            origin: "AI" | "MANUAL" | "WARNING";
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            position: number;
+            /** Format: date-time */
+            recordedAt: string;
+            recordedBy: string;
+            /** @enum {string} */
+            resolutionForm?: "ACTION_BEFORE_SIGNATURE" | "DOCUMENT_ATTACHMENT" | "DOCUMENT_RECTIFICATION" | "NOT_APPLICABLE_JUSTIFICATION" | "PARTIAL_COMPLIANCE";
+            resolutionFormLabel?: string;
+            resolutionNote?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            resolvedBy?: string;
+            /** Format: int32 */
+            sourceRevision: number;
+            /** @enum {string} */
+            status: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            statusLabel: string;
+            summary: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            targetSectionTitle?: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ManifestationImageReadRequest: {
+            acknowledged?: boolean;
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationImageReadingConfirmationRequest: {
+            homologation?: components["schemas"]["ConfirmedImageHomologation"];
+            items?: components["schemas"]["ConfirmedReadingItem"][];
+            pages?: components["schemas"]["ConfirmedPage"][];
+            /** Format: int32 */
+            revision?: number;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationImageReadingPreviewResponse: {
+            /** Format: int64 */
+            byteSize: number;
+            /** Format: int32 */
+            calls: number;
+            fileName: string;
+            linkedAlready: boolean;
+            /** Format: int32 */
+            maxFindings: number;
+            /** Format: int32 */
+            maxPages: number;
+            /** Format: int32 */
+            maxPagesPerCall: number;
+            /** Format: int32 */
+            pageCount: number;
+            /** Format: int32 */
+            pageFrom: number;
+            /** Format: int32 */
+            pageTo: number;
+            rangeRequired: boolean;
+            /** Format: int32 */
+            revision: number;
+            /** Format: int64 */
+            sentBytes: number;
+        };
+        ManifestationImageReadingResponse: {
+            /** Format: int32 */
+            calls: number;
+            homologation?: components["schemas"]["ImageHomologation"];
+            linkedAlready: boolean;
+            moreFindings: boolean;
+            /** Format: int32 */
+            pageFrom: number;
+            /** Format: int32 */
+            pageTo: number;
+            pages: components["schemas"]["TranscribedPage"][];
+            processCheck: components["schemas"]["CitedProcessCheck"];
+            proposals: components["schemas"]["ReadingProposal"][];
+            /** Format: int32 */
+            revision: number;
+            /** Format: int64 */
+            sentBytes: number;
+        };
+        ManifestationReadingConfirmationRequest: {
+            homologation?: components["schemas"]["ConfirmedHomologation"];
+            items?: components["schemas"]["ConfirmedReadingItem"][];
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationReadingConfirmationResponse: {
+            findings: components["schemas"]["ManifestationFindingResponse"][];
+            homologation?: components["schemas"]["ManifestationResponse"];
+        };
+        ManifestationReadingPreviewRequest: {
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+        };
+        ManifestationReadingPreviewResponse: {
+            linkedAlready: boolean;
+            /** Format: int32 */
+            maxCallLength: number;
+            /** Format: int32 */
+            maxCalls: number;
+            /** Format: int32 */
+            maxFindings: number;
+            /** Format: int32 */
+            pageCount?: number;
+            paragraphs: components["schemas"]["ReadingParagraph"][];
+            processCheck: components["schemas"]["CitedProcessCheck"];
+            /** Format: int32 */
+            revision: number;
+        };
+        ManifestationReadingRequest: {
+            acknowledged?: boolean;
+            excludedParagraphs?: number[];
+            /** Format: int32 */
+            pageFrom?: number;
+            /** Format: int32 */
+            pageTo?: number;
+            /** Format: int32 */
+            revision?: number;
+        };
+        ManifestationReadingResponse: {
+            /** Format: int32 */
+            calls: number;
+            homologation?: components["schemas"]["ProposedHomologation"];
+            leftOver?: components["schemas"]["ReadingLeftOver"];
+            linkedAlready: boolean;
+            moreFindings: boolean;
+            proposals: components["schemas"]["ReadingProposal"][];
+            /** Format: int32 */
+            revision: number;
+            /** Format: int32 */
+            sentParagraphs: number;
+        };
+        ManifestationResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            currentFile: components["schemas"]["ManifestationFileResponse"];
+            excluded: boolean;
+            /** Format: date-time */
+            excludedAt?: string;
+            excludedBy?: string;
+            exclusionReason?: string;
+            id: string;
+            inherited: boolean;
+            internal: boolean;
+            /** Format: date */
+            issuedOn?: string;
+            issuer: string;
+            issuerNumber?: string;
+            /** @enum {string} */
+            kind: "AUTHORITY_DECISION" | "CHALLENGE" | "CHALLENGE_RESPONSE" | "CLARIFICATION_REQUEST" | "DEPARTMENT_LETTER" | "INTERNAL_CONTROL_NOTE" | "LEGAL_OPINION" | "ORDER" | "OTHER" | "TECHNICAL_OPINION";
+            kindLabel: string;
+            label: string;
+            /** Format: int32 */
+            openConditioningFindings: number;
+            /** Format: int32 */
+            openFindings: number;
+            pieceReference?: string;
+            protocolNumber?: string;
+            sourceManifestationId?: string;
+            /** Format: int32 */
+            sourceRevision?: number;
+            /** Format: int32 */
+            totalFindings: number;
+            /** Format: int32 */
+            version: number;
+        };
+        ManifestationTextResponse: {
+            needsTranscription: boolean;
+            /** Format: int32 */
+            revision: number;
+            source: string;
+            text: string;
+        };
+        ManifestationTranscriptionRequest: {
+            transcription?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        ManifestationVersionRequest: {
+            /** Format: int32 */
+            version?: number;
+        };
         Margins: {
             bottomMm: number;
             leftMm: number;
@@ -2317,6 +3985,13 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
         };
+        ModalityQuestion: {
+            findingId: string;
+            label: string;
+            /** @enum {string} */
+            status: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            summary: string;
+        };
         ModelDeviationView: {
             /** Format: int32 */
             clauses: number;
@@ -2337,12 +4012,41 @@ export interface components {
             title: string;
             version: string;
         };
+        Note: {
+            findings: components["schemas"]["FindingLink"][];
+            /** @enum {string} */
+            path: "RECTIFY" | "RESPOND" | "RESTART";
+            text: string;
+        };
+        NoticePublicationRequest: {
+            /** Format: date */
+            publishedOn?: string;
+        };
         OpeningView: {
             introduction?: string;
             objectSource: string;
             objectText?: string;
             processNumber?: string;
             title: string;
+        };
+        Option: {
+            label: string;
+            /** @enum {string} */
+            path: "RECTIFY" | "RESPOND" | "RESTART";
+            requires: string[];
+        };
+        OrganizationReadinessResponse: {
+            departments: components["schemas"]["ReadinessDepartments"];
+            dispensationLimits: components["schemas"]["ReadinessDispensationLimits"];
+            generalRegulations: components["schemas"]["ReadinessGeneralRegulations"];
+            jurisprudence: components["schemas"]["ReadinessCount"];
+            letterhead: components["schemas"]["ReadinessLetterhead"];
+            organizationModels: components["schemas"]["ReadinessCount"];
+            pca: components["schemas"]["ReadinessPca"];
+            regulatingDecree: components["schemas"]["ReadinessRegulatingDecree"];
+            regulationsWithoutText: components["schemas"]["ReadinessRegulationsWithoutText"];
+            sizing: components["schemas"]["ReadinessItem"];
+            staff: components["schemas"]["ReadinessStaff"];
         };
         OrganizationResponse: {
             /** Format: int64 */
@@ -2364,6 +4068,35 @@ export interface components {
             updatedAt: string;
             /** Format: int64 */
             version: number;
+        };
+        OrganizationSizingRequest: {
+            /**
+             * Format: int32
+             * @description Média de processos de contratação abertos por mês.
+             */
+            monthlyProcesses: number;
+            /**
+             * Format: int32
+             * @description Número de servidores do órgão.
+             */
+            staffCount: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        OrganizationSizingResponse: {
+            /** Format: int32 */
+            monthlyProcesses?: number;
+            /**
+             * Format: int64
+             * @description Processos abertos no mês corrente, no fuso de Brasília.
+             */
+            processesOpenedThisMonth: number;
+            /** Format: int32 */
+            staffCount?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         OrganizationSummary: {
             active: boolean;
@@ -2425,6 +4158,30 @@ export interface components {
             password: string;
             token: string;
         };
+        PathAssessmentRequest: {
+            acknowledged: boolean;
+        };
+        PathAssessmentResponse: {
+            assessment?: components["schemas"]["Assessment"];
+            choice?: components["schemas"]["Choice"];
+            /** Format: int32 */
+            openFindings: number;
+            options: components["schemas"]["Option"][];
+        };
+        PathBoardResponse: {
+            phase: components["schemas"]["Phase"];
+            reach: components["schemas"]["Reach"];
+            rounds: components["schemas"]["Rounds"];
+            timing: components["schemas"]["Timing"];
+            values: components["schemas"]["Values"];
+        };
+        PathChoiceRequest: {
+            /** Format: uuid */
+            assessmentId?: string;
+            note?: string;
+            /** @enum {string} */
+            path: "RECTIFY" | "RESPOND" | "RESTART";
+        };
         PcaPlanResponse: {
             fileStored: boolean;
             /** Format: date-time */
@@ -2444,6 +4201,12 @@ export interface components {
             findings: components["schemas"]["FindingResponse"][];
             foreseen: boolean;
             plan?: components["schemas"]["PcaPlanResponse"];
+        };
+        Phase: {
+            bidders: boolean;
+            /** Format: date */
+            noticePublishedOn?: string;
+            signs: string[];
         };
         PreparedByView: {
             cpf: string;
@@ -2505,6 +4268,50 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
         };
+        ProcessRestartProposalResponse: {
+            candidates: components["schemas"]["RestartCandidate"][];
+            data: components["schemas"]["RestartStartingData"];
+            externalProtocolNumber?: string;
+            /** Format: uuid */
+            processId: string;
+            processNumber: string;
+        };
+        ProcessRestartRequest: {
+            demandObject?: string;
+            /** Format: uuid */
+            departmentId: string;
+            /** @enum {string} */
+            dispensationForm?: "DIRECT" | "DISPUTE";
+            /** @enum {string} */
+            dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
+            documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
+            estimatedValue: number;
+            externalProtocolNumber?: string;
+            legalBasis?: string;
+            /** @enum {string} */
+            modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            objectDescription: string;
+            /** @enum {string} */
+            objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+            points?: string[];
+            urgency: boolean;
+        };
+        ProcessRestartResponse: {
+            /** Format: int32 */
+            inheritedPoints: number;
+            /** Format: uuid */
+            processId: string;
+            processNumber: string;
+        };
+        ProcessSentView: {
+            appropriation: boolean;
+            documents: string[];
+            estimatedValue: string;
+            legalBasis?: string;
+            modality: string;
+            nature?: string;
+            object: string;
+        };
         ProcessStatisticsResponse: {
             /** Format: int64 */
             active: number;
@@ -2532,6 +4339,9 @@ export interface components {
         };
         ProcurementProcessResponse: {
             /** Format: date-time */
+            archiveSuggestedAt?: string;
+            authorityDecision?: components["schemas"]["AuthorityDecisionSummary"];
+            /** Format: date-time */
             closedAt?: string;
             closureNote?: string;
             /** Format: date-time */
@@ -2546,8 +4356,13 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue?: number;
+            /** Format: date */
+            externalOpenedOn?: string;
+            externalProtocolNumber?: string;
             /** Format: uuid */
             id: string;
+            /** Format: date-time */
+            importedAt?: string;
             /** Format: date-time */
             lastActivityAt: string;
             legalBasis?: string;
@@ -2556,8 +4371,14 @@ export interface components {
             objectDescription: string;
             /** @enum {string} */
             objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+            /** Format: int32 */
+            openConditioningFindings: number;
+            /** Format: int32 */
+            openFindings: number;
             /** Format: uuid */
             organizationId: string;
+            /** @enum {string} */
+            origin: "IMPORTED" | "NATIVE";
             /** @enum {string} */
             priceEstimationMethod?: "LOWEST" | "MEAN" | "MEDIAN";
             priceResearchSource?: string;
@@ -2569,6 +4390,8 @@ export interface components {
             /** Format: uuid */
             responsibleUserId?: string;
             responsibleUserName?: string;
+            restartedFrom?: components["schemas"]["RestartLink"];
+            restartedInto?: components["schemas"]["RestartLink"];
             /** @enum {string} */
             stage: "CLOSED" | "DRAFT" | "IN_PROGRESS" | "READY_TO_CLOSE";
             /** @enum {string} */
@@ -2578,6 +4401,29 @@ export interface components {
             urgency: boolean;
             /** Format: int64 */
             version: number;
+        };
+        ProposedHomologation: {
+            opening: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            start: number;
+        };
+        ProposedSegment: {
+            /** Format: int32 */
+            block: number;
+            /** Format: int32 */
+            end: number;
+            heading?: string;
+            /** @enum {string} */
+            kind: "SECTION" | "STAMP" | "UNPLACED";
+            /** @enum {string} */
+            matchedBy?: "LEGAL_BASIS" | "TITLE";
+            /** @enum {string} */
+            reason?: "AMBIGUOUS" | "DIVERGENT" | "NO_SECTION" | "PREAMBLE" | "SECTION_TAKEN";
+            sectionCode?: string;
+            /** Format: int32 */
+            start: number;
         };
         ProvisionalPasswordResponse: {
             provisionalPassword: string;
@@ -2594,6 +4440,173 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
+        };
+        Reach: {
+            /** Format: int32 */
+            conditioning: number;
+            economicTopics: string[];
+            /** Format: int32 */
+            open: number;
+            targets: components["schemas"]["Target"][];
+        };
+        ReadinessActRef: {
+            citation: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description ReadinessItem opcional: só informa quantos o órgão tem. */
+        ReadinessCount: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        /** @description Secretarias ativas e as de ficha incompleta (ADR-044). */
+        ReadinessDepartments: {
+            incomplete: components["schemas"]["ReadinessIncompleteDepartment"][];
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+            /** Format: int32 */
+            total: number;
+        };
+        /** @description Os valores do art. 75, I e II, que a conferência de dispensa usa no exercício corrente. */
+        ReadinessDispensationLimits: {
+            /** Format: int32 */
+            currentYear: number;
+            /** Format: int32 */
+            fiscalYear?: number;
+            legalSource?: string;
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadinessGeneralAct: {
+            citation: string;
+            code: string;
+            /** Format: date */
+            compiledOn: string;
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description A Lei 14.133 e o decreto de valores, que vêm com a plataforma. */
+        ReadinessGeneralRegulations: {
+            regulations: components["schemas"]["ReadinessGeneralAct"][];
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadinessIncompleteDepartment: {
+            /** Format: uuid */
+            id: string;
+            missing: ("ADDRESS" | "INSTITUTIONAL_EMAIL" | "MANAGEMENT_UNIT" | "SECRETARY_APPOINTMENT" | "SECRETARY_NAME")[];
+            name: string;
+        };
+        ReadinessItem: {
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadinessLetterhead: {
+            configured: boolean;
+            hasLogo: boolean;
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadinessPca: {
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+            /** Format: int32 */
+            year: number;
+        };
+        /** @description O decreto do órgão que regulamenta a Lei 14.133: Decreto cujo título, observação ou começo do texto diz que regulamenta a lei. Vigente e com texto, pronto. */
+        ReadinessRegulatingDecree: {
+            decree?: components["schemas"]["ReadinessActRef"];
+            /** @enum {string} */
+            reason: "FOUND" | "NOT_FOUND" | "REVOKED" | "WITHOUT_TEXT";
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        /** @description Normas vigentes digitalizadas, que a IA não lê. */
+        ReadinessRegulationsWithoutText: {
+            regulations: components["schemas"]["ReadinessActRef"][];
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        /** @description Quem usa a plataforma: coordenadores, demais servidores e vagas do limite de usuários. */
+        ReadinessStaff: {
+            /** Format: int64 */
+            activeCoordinators: number;
+            /** Format: int32 */
+            maxUsers: number;
+            /** Format: int64 */
+            occupiedSeats: number;
+            /** Format: int64 */
+            otherStaff: number;
+            /** Format: int64 */
+            pendingCoordinators: number;
+            /** @enum {string} */
+            status: "ATTENTION" | "INFO" | "MISSING" | "READY";
+        };
+        ReadingCorrectionItem: {
+            read: string;
+            where: string;
+        };
+        ReadingCorrectionsRequest: {
+            draft: string;
+            findingIds: string[];
+        };
+        ReadingCorrectionsResponse: {
+            appliedFindingIds: string[];
+            content: string;
+            refused: components["schemas"]["RefusedItem"][];
+        };
+        ReadingLeftOver: {
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            paragraph: number;
+        };
+        ReadingParagraph: {
+            detections: string[];
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            page?: number;
+            text: string;
+        };
+        ReadingProposal: {
+            /** Format: int32 */
+            alreadyRecordedItem?: number;
+            conditionedByHomologation: boolean;
+            conditionsProgress: boolean;
+            excerpt: string;
+            inHomologation: boolean;
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            page?: number;
+            summary: string;
+            /** @enum {string} */
+            targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            targetSectionCode?: string;
+            targetSectionTitle?: string;
+        };
+        Reason: {
+            findings: components["schemas"]["FindingLink"][];
+            text: string;
+        };
+        RecordFactsView: {
+            appropriationInRecord: boolean;
+            requestedInRecord: components["schemas"]["DocumentInRecordView"][];
+            similarAttended: components["schemas"]["SimilarFindingView"][];
+        };
+        RectificationDraftChange: {
+            replacedByFile: boolean;
+            sectionCode: string;
+            title: string;
+        };
+        RefusedItem: {
+            /** Format: uuid */
+            findingId: string;
+            item: string;
+            reason: string;
         };
         RegulationFileResponse: {
             /** Format: int64 */
@@ -2613,13 +4626,29 @@ export interface components {
         RegulationNoteRequest: {
             text?: string;
         };
+        RegulationNoticeView: {
+            after?: string;
+            amendedBy?: string;
+            before?: string;
+            change?: string;
+            /** Format: uuid */
+            id: string;
+            provision?: string;
+            regulationLabel: string;
+            replacedBy?: string;
+            source: string;
+            /** Format: date */
+            validFrom?: string;
+        };
         RegulationRequest: {
             /** @enum {string} */
-            kind?: "DECREE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
+            kind?: "DECREE" | "JURISPRUDENCE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
             notes?: string;
             number?: string;
             /** Format: date */
             publishedOn?: string;
+            /** Format: uuid */
+            replaces?: string;
             title?: string;
             /** Format: int64 */
             version?: number;
@@ -2631,7 +4660,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "DECREE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
+            kind: "DECREE" | "JURISPRUDENCE" | "LAW" | "NORMATIVE_INSTRUCTION" | "ORDINANCE" | "OTHER" | "RESOLUTION";
             kindLabel: string;
             notes?: string;
             number?: string;
@@ -2666,6 +4695,139 @@ export interface components {
         };
         ReorderSectionsRequest: {
             sectionCodesInOrder: string[];
+        };
+        ResponseDispatchBoardRowResponse: {
+            attendance: string;
+            excerpt: string;
+            measure: string;
+            open: boolean;
+            /** Format: int32 */
+            position: number;
+            summary: string;
+        };
+        ResponseDispatchCitationResponse: {
+            origin: string;
+            text: string;
+        };
+        ResponseDispatchDraftItemResponse: {
+            citations: components["schemas"]["ResponseDispatchCitationResponse"][];
+            drafted: boolean;
+            /** Format: uuid */
+            findingId: string;
+            /** Format: int32 */
+            position: number;
+            reason?: string;
+        };
+        ResponseDispatchDraftRequest: {
+            acknowledged?: boolean;
+        };
+        ResponseDispatchDraftResponse: {
+            board: components["schemas"]["ResponseDispatchBoardRowResponse"][];
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            items: components["schemas"]["ResponseDispatchDraftItemResponse"][];
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ResponseDispatchFileResponse: {
+            /** Format: int64 */
+            byteSize: number;
+            fileName: string;
+            format: string;
+            sha256: string;
+            verificationCode: string;
+        };
+        ResponseDispatchProposalResponse: {
+            board: components["schemas"]["ResponseDispatchBoardRowResponse"][];
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ResponseDispatchRequest: {
+            /** Format: int32 */
+            expectedVersion?: number;
+            text?: string;
+        };
+        ResponseDispatchResponse: {
+            board: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: components["schemas"]["ResponseDispatchFileResponse"][];
+            /** Format: int32 */
+            findingsOpen: number;
+            /** Format: int32 */
+            findingsTotal: number;
+            /** Format: uuid */
+            id: string;
+            text: string;
+            /** Format: int32 */
+            version: number;
+        };
+        RestartCandidate: {
+            key: string;
+            source: string;
+            summary: string;
+            text: string;
+        };
+        RestartLink: {
+            externalProtocolNumber?: string;
+            /** Format: uuid */
+            processId: string;
+            processNumber: string;
+        };
+        RestartStartingData: {
+            demandObject?: string;
+            /** Format: uuid */
+            departmentId?: string;
+            departmentName: string;
+            /** @enum {string} */
+            dispensationForm?: "DIRECT" | "DISPUTE";
+            /** @enum {string} */
+            dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
+            documents: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
+            estimatedValue: number;
+            externalProtocolNumber?: string;
+            legalBasis?: string;
+            /** @enum {string} */
+            modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            objectDescription: string;
+            /** @enum {string} */
+            objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+            urgency: boolean;
+        };
+        Returned: {
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel: string;
+            earlierLabel: string;
+            findingId: string;
+            label: string;
+            sectionTitle: string;
+        };
+        Round: {
+            /** Format: date */
+            issuedOn?: string;
+            label: string;
+            manifestationId: string;
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            total: number;
+        };
+        Rounds: {
+            manifestations: components["schemas"]["Round"][];
+            modalityQuestioned: components["schemas"]["ModalityQuestion"][];
+            returned: components["schemas"]["Returned"][];
         };
         SaveSectionRequest: {
             /** Format: uuid */
@@ -2706,6 +4868,7 @@ export interface components {
             parentSectionCode?: string;
             /** Format: int32 */
             position: number;
+            regulationNotices: components["schemas"]["RegulationNoticeView"][];
             required: boolean;
             resolved: boolean;
             sectionCode: string;
@@ -2715,6 +4878,58 @@ export interface components {
         SectionText: {
             code: string;
             text?: string;
+        };
+        SegmentationAiBlock: {
+            /** Format: int32 */
+            block: number;
+            detections: components["schemas"]["SegmentationAiDetection"][];
+            /** Format: int32 */
+            end: number;
+            heading?: string;
+            /** Format: int32 */
+            length: number;
+            /** Format: int32 */
+            start: number;
+        };
+        SegmentationAiDetection: {
+            /** @enum {string} */
+            kind: "CPF" | "EMAIL" | "OAB" | "PHONE";
+            value: string;
+        };
+        SegmentationAiPreviewResponse: {
+            blocks: components["schemas"]["SegmentationAiBlock"][];
+            /** Format: int32 */
+            calls: number;
+            leftOut: number[];
+            /** Format: int32 */
+            maxCallLength: number;
+            /** Format: int32 */
+            maxCalls: number;
+            /** Format: int32 */
+            revision: number;
+        };
+        SegmentationAiRequest: {
+            acknowledged?: boolean;
+            excludedBlocks?: number[];
+            modelCode?: string;
+        };
+        SegmentationAiSuggestion: {
+            /** Format: int32 */
+            block: number;
+            /** @enum {string} */
+            destination: "OUT" | "SECTION";
+            reason: string;
+            sectionCode?: string;
+            /** Format: int32 */
+            start?: number;
+        };
+        SegmentationAiSuggestionsResponse: {
+            leftOut: number[];
+            /** Format: int32 */
+            revision: number;
+            sent: number[];
+            suggestions: components["schemas"]["SegmentationAiSuggestion"][];
+            truncated: number[];
         };
         SessionResponse: {
             activeMembership?: components["schemas"]["MembershipResponse"];
@@ -2738,6 +4953,15 @@ export interface components {
             registrationNumber?: string;
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "PENDING_ACTIVATION";
+        };
+        SimilarFindingView: {
+            /** Format: uuid */
+            findingId: string;
+            manifestation: string;
+            /** Format: uuid */
+            manifestationId: string;
+            /** Format: int32 */
+            position: number;
         };
         SortObject: {
             empty?: boolean;
@@ -2791,6 +5015,24 @@ export interface components {
             title: string;
             version: string;
         };
+        Target: {
+            /** Format: int32 */
+            conditioning: number;
+            /** @enum {string} */
+            document?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            documentLabel?: string;
+            /** Format: int32 */
+            open: number;
+            sectionCode?: string;
+            sectionTitle?: string;
+            topics: string[];
+        };
+        TargetSection: {
+            code: string;
+            found: boolean;
+            legalBasis: string;
+            title: string;
+        };
         TemplateResponse: {
             documentType: string;
             /** Format: uuid */
@@ -2801,6 +5043,13 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Timing: {
+            /** Format: int64 */
+            ageInDays: number;
+            crossedFiscalYear: boolean;
+            /** Format: date */
+            openedOn: string;
+        };
         TopicView: {
             anchorSectionCode: string;
             code: string;
@@ -2808,6 +5057,11 @@ export interface components {
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             legalBasis: string;
             title: string;
+        };
+        TranscribedPage: {
+            /** Format: int32 */
+            page: number;
+            text: string;
         };
         TransferUserOrganizationRequest: {
             confirmed: boolean;
@@ -2860,6 +5114,9 @@ export interface components {
             dispensationGround?: "OTHER" | "VALUE_ENGINEERING" | "VALUE_GENERAL";
             documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
             estimatedValue: number;
+            /** Format: date */
+            externalOpenedOn?: string;
+            externalProtocolNumber?: string;
             legalBasis?: string;
             /** @enum {string} */
             modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
@@ -2926,13 +5183,47 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "PENDING_ACTIVATION";
         };
+        Values: {
+            cited: components["schemas"]["CitedValue"][];
+            diverge: boolean;
+            registered: number;
+        };
         VersionComparisonResponse: {
             errata: components["schemas"]["ErrataEntryView"][];
             /** Format: int32 */
             from: number;
+            originalPieceNumber?: string;
+            /** Format: int32 */
+            originalRevision?: number;
             sections: components["schemas"]["SectionDiffView"][];
             /** Format: int32 */
             to: number;
+        };
+        VersionZeroResponse: {
+            choiceRequired: boolean;
+            differences: string[];
+            errataAvailable: boolean;
+            incorporationBlockedReason?: string;
+            pagesAvailable: boolean;
+            pieceNumber?: string;
+            /** Format: int32 */
+            revision?: number;
+        };
+        Warning: {
+            /** Format: int32 */
+            end: number;
+            findingId?: string;
+            key: string;
+            /** @enum {string} */
+            kind: "CHATBOT_TEXT" | "INTERNAL_PENDING" | "JURISPRUDENCE_OUTSIDE_COLLECTION" | "OTHER_PROCESS_NUMBER" | "REVOKED_FEDERAL_LAW" | "REVOKED_ORGANIZATION_REGULATION" | "UNFILLED_MARKER";
+            kindLabel: string;
+            pending: boolean;
+            sectionCode?: string;
+            sectionTitle?: string;
+            sentence: string;
+            /** Format: int32 */
+            start: number;
+            subject: string;
         };
     };
     responses: never;
@@ -2966,7 +5257,7 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                action?: "AI_BUDGET_DEFINED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_STRUCTURE_CHANGED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
                 actorId?: string;
                 from?: string;
                 page?: number;
@@ -3188,7 +5479,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -3232,6 +5523,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TemplateResponse"];
+                };
+            };
+        };
+    };
+    listGeneralRegulations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GeneralRegulationResponse"][];
+                };
+            };
+        };
+    };
+    generalRegulationText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain;charset=UTF-8": string;
                 };
             };
         };
@@ -3341,7 +5674,71 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    getOrganizationReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrganizationReadinessResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationSizing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrganizationSizingResponse"];
+                };
+            };
+        };
+    };
+    updateOrganizationSizing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationSizingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrganizationSizingResponse"];
+                };
+            };
+        };
+    };
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3435,7 +5832,7 @@ export interface operations {
             };
         };
     };
-    read_1: {
+    read_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3457,7 +5854,7 @@ export interface operations {
             };
         };
     };
-    define: {
+    define_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3637,6 +6034,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DepartmentResponse"];
+                };
+            };
+        };
+    };
+    read_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalStorageResponse"];
+                };
+            };
+        };
+    };
+    define: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefineExternalStorageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalStorageResponse"];
                 };
             };
         };
@@ -4568,6 +7013,127 @@ export interface operations {
             };
         };
     };
+    draftArchiveSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSuggestionDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveSuggestionDraftResponse"];
+                };
+            };
+        };
+    };
+    archiveSuggestionProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveSuggestionProposalResponse"];
+                };
+            };
+        };
+    };
+    listArchiveSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveSuggestionResponse"][];
+                };
+            };
+        };
+    };
+    confirmArchiveSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ArchiveSuggestionResponse"];
+                };
+            };
+        };
+    };
+    downloadArchiveSuggestion: {
+        parameters: {
+            query?: {
+                format?: null | string;
+            };
+            header?: never;
+            path: {
+                processId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -4597,11 +7163,87 @@ export interface operations {
             };
         };
     };
+    listAuthorityDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthorityDecisionResponse"][];
+                };
+            };
+        };
+    };
+    recordAuthorityDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorityDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthorityDecisionResponse"];
+                };
+            };
+        };
+    };
+    undoAuthorityDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorityDecisionUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthorityDecisionResponse"];
+                };
+            };
+        };
+    };
     bundle: {
         parameters: {
             query: {
-                documents: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[];
+                documents?: ("AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR")[] | null;
                 format: "DOCX" | "PDF";
+                responses?: string[] | null;
             };
             header?: never;
             path: {
@@ -4618,6 +7260,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    responses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BundleResponseOptionResponse"][];
                 };
             };
         };
@@ -4644,7 +7308,7 @@ export interface operations {
             };
         };
     };
-    confirm: {
+    confirm_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4719,6 +7383,28 @@ export interface operations {
             };
         };
     };
+    acknowledgeCoherence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                noticeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     addContextTopic: {
         parameters: {
             query?: never;
@@ -4739,6 +7425,354 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalRectificationResponse"][];
+                };
+            };
+        };
+    };
+    attach_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalRectificationResponse"];
+                };
+            };
+        };
+    };
+    comparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalRectificationChoicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalRectificationComparisonResponse"];
+                };
+            };
+        };
+    };
+    download_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmExternalRectificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    segmentation_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalSegmentationResponse"];
+                };
+            };
+        };
+    };
+    attach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["AttachExternalVersionRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalVersionResponse"];
+                };
+            };
+        };
+    };
+    download_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    definePieceNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinePieceNumberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalVersionResponse"];
+                };
+            };
+        };
+    };
+    confirmSegmentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSegmentationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    segmentation: {
+        parameters: {
+            query?: {
+                modelCode?: null | string;
+            };
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalSegmentationResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: {
+                modelCode?: null | string;
+            };
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SegmentationAiPreviewResponse"];
+                };
+            };
+        };
+    };
+    suggest_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SegmentationAiRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SegmentationAiSuggestionsResponse"];
                 };
             };
         };
@@ -4766,6 +7800,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    getDocumentFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentFindingsResponse"];
                 };
             };
         };
@@ -5223,6 +8280,59 @@ export interface operations {
             };
         };
     };
+    readingCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingCorrectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReadingCorrectionsResponse"];
+                };
+            };
+        };
+    };
+    keepRegulationNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                noticeId: string;
+                processId: string;
+                sectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
     renameSection: {
         parameters: {
             query?: never;
@@ -5303,6 +8413,29 @@ export interface operations {
             };
         };
     };
+    versionZero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VersionZeroResponse"];
+                };
+            };
+        };
+    };
     versions: {
         parameters: {
             query?: never;
@@ -5326,7 +8459,7 @@ export interface operations {
             };
         };
     };
-    comparison: {
+    comparison_1: {
         parameters: {
             query: {
                 from: number;
@@ -5348,6 +8481,825 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VersionComparisonResponse"];
+                };
+            };
+        };
+    };
+    warnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentWarningsResponse"];
+                };
+            };
+        };
+    };
+    acknowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                key: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    takeToPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                key: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalVersionResponse"][];
+                };
+            };
+        };
+    };
+    updateFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    excludeFinding: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    reopenFinding: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                findingId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    listManifestations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationResponse"][];
+                };
+            };
+        };
+    };
+    attachManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["ManifestationDetailsRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationResponse"];
+                };
+            };
+        };
+    };
+    manifestationDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    updateManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    getFindingChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FindingCheckResponse"];
+                };
+            };
+        };
+    };
+    checkFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FindingCheckRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FindingCheckResponse"];
+                };
+            };
+        };
+    };
+    previewFindingCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FindingCheckPreviewRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FindingCheckPreviewResponse"];
+                };
+            };
+        };
+    };
+    excludeManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationExclusionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    replaceManifestationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["ManifestationVersionRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    downloadManifestationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    recordFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    readManifestationImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationImageReadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationImageReadingResponse"];
+                };
+            };
+        };
+    };
+    confirmManifestationImageReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationImageReadingConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingConfirmationResponse"];
+                };
+            };
+        };
+    };
+    previewManifestationImageReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationImageReadingPreviewResponse"];
+                };
+            };
+        };
+    };
+    readManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingResponse"];
+                };
+            };
+        };
+    };
+    confirmManifestationReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingConfirmationResponse"];
+                };
+            };
+        };
+    };
+    previewManifestationReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ManifestationReadingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationReadingPreviewResponse"];
+                };
+            };
+        };
+    };
+    draftResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResponseDispatchDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResponseDispatchDraftResponse"];
+                };
+            };
+        };
+    };
+    responseProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResponseDispatchProposalResponse"];
+                };
+            };
+        };
+    };
+    listResponses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResponseDispatchResponse"][];
+                };
+            };
+        };
+    };
+    confirmResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponseDispatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResponseDispatchResponse"];
+                };
+            };
+        };
+    };
+    downloadResponse: {
+        parameters: {
+            query?: {
+                format?: null | string;
+            };
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    manifestationText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationTextResponse"];
+                };
+            };
+        };
+    };
+    transcribeManifestation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestationId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestationTranscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ManifestationDetailResponse"];
                 };
             };
         };
@@ -5448,6 +9400,128 @@ export interface operations {
             };
         };
     };
+    declareNoticePublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticePublicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathBoardResponse"];
+                };
+            };
+        };
+    };
+    view_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathAssessmentResponse"];
+                };
+            };
+        };
+    };
+    assess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathAssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathAssessmentResponse"];
+                };
+            };
+        };
+    };
+    pathBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathBoardResponse"];
+                };
+            };
+        };
+    };
+    choose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PathAssessmentResponse"];
+                };
+            };
+        };
+    };
     verify: {
         parameters: {
             query?: never;
@@ -5492,6 +9566,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PcaVerificationResponse"];
+                };
+            };
+        };
+    };
+    restartProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessRestartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcessRestartResponse"];
+                };
+            };
+        };
+    };
+    getProcessRestartProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcessRestartProposalResponse"];
                 };
             };
         };

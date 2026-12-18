@@ -58,6 +58,20 @@ export const EVENTO_LABEL: Record<EventoProcesso, string> = {
   juntada_exportada: "Juntada Exportada",
   dfd_anexado: "DFD Anexado",
   contextos_confirmados: "Contextos da Contratação",
+  aviso_de_norma_mantido: "Seção Mantida Diante de Norma Alterada",
+  incorporacao: "Incorporação do Processo",
+  documento_externo: "Documento de Fora Anexado",
+  manifestacao_anexada: "Manifestação Anexada",
+  manifestacao_corrigida: "Manifestação Corrigida",
+  manifestacao_excluida: "Manifestação Excluída",
+  apontamento_registrado: "Apontamento Registrado",
+  apontamento_corrigido: "Apontamento Corrigido",
+  apontamento_resolvido: "Atendimento Registrado",
+  apontamento_reaberto: "Apontamento Reaberto",
+  apontamento_excluido: "Apontamento Excluído",
+  apontamentos_conferidos: "Apontamentos Conferidos com IA",
+  aviso_ciente: "Ciência de Aviso do Texto",
+  coerencia_ciente: "Ciência de Aviso de Coerência",
 }
 
 /** A transição que sai de `de` sob `evento`, se existir. */

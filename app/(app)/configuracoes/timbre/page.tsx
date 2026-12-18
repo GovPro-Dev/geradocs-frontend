@@ -6,6 +6,7 @@ import { Button, SectionBlock, Textarea } from "@/components/ui"
 import { IconImage, IconUpload } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { PreviaDoTimbre } from "@/components/configuracoes/previa-do-timbre"
 import {
   useBrasao,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/api/hooks"
 import { FORMATOS_DE_BRASAO, TAMANHO_MAXIMO_DO_BRASAO } from "@/lib/api/access-client"
 import { formatarBytes } from "@/lib/format"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { VARIAVEIS_DO_TIMBRE, erroTextoDoTimbre } from "@/lib/validacao/campos"
 
 /** "{processo} (número do processo), {data} (...)" — a dica diz o que cada uma imprime. */
@@ -53,6 +55,18 @@ export default function Timbre() {
     setCabecalho(timbre.data.cabecalho)
     setRodape(timbre.data.rodape)
   }
+
+  // O cabeçalho e o rodapé digitados e não salvos voltam depois de atualizar (§150).
+  const sincronizado = timbre.data !== undefined && timbreSincronizado === timbre.data.versao
+  const local = useRascunhoLocal(
+    sincronizado && entidadeId ? `timbre:${entidadeId}` : null,
+    { cabecalho, rodape },
+    { cabecalho: timbre.data?.cabecalho ?? "", rodape: timbre.data?.rodape ?? "" },
+    (valores) => {
+      setCabecalho(valores.cabecalho)
+      setRodape(valores.rodape)
+    },
+  )
 
   if (timbre.isPending) {
     return (
@@ -174,6 +188,8 @@ export default function Timbre() {
             )}
           </SectionBlock>
 
+          <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
+
           <SectionBlock
             title="Cabeçalho dos Documentos"
             hint={`Variáveis: ${LISTA_DE_VARIAVEIS}.`}
@@ -201,8 +217,10 @@ export default function Timbre() {
                 salvarTimbre.mutate(
                   { cabecalho, rodape },
                   {
-                    onSuccess: () =>
-                      showToast("Cabeçalho e rodapé salvos. Saem nos próximos documentos."),
+                    onSuccess: () => {
+                      local.concluir()
+                      showToast("Cabeçalho e rodapé salvos. Saem nos próximos documentos.")
+                    },
                     onError: (erro) =>
                       showToast(erro instanceof Error ? erro.message : "Não foi possível salvar."),
                   },

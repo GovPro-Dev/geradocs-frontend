@@ -6,7 +6,7 @@
  * 10 MB só para ouvir que a ementa está vazia.
  */
 
-import type { DadosDaNorma, Norma } from "@/lib/api/regulation-client"
+import type { DadosDaNorma, EspecieNorma, Norma } from "@/lib/api/regulation-client"
 
 /** Os formatos que o servidor aceita, para o seletor de arquivo. */
 export const FORMATOS_DA_NORMA = ".pdf,.docx,.txt"
@@ -20,10 +20,20 @@ export function dataDaNorma(iso: string): string {
   return `${dia}/${mes}/${ano}`
 }
 
-/** "Decreto nº 10.210, de 05/03/2025" — a forma como a norma é citada. */
-export function citacaoDaNorma(norma: Pick<Norma, "rotuloDaEspecie" | "numero" | "publicadaEm">): string {
-  let citacao = norma.rotuloDaEspecie
-  if (norma.numero) citacao += ` nº ${norma.numero}`
+/**
+ * "Decreto nº 10.210, de 05/03/2025": a forma como a norma é citada. A
+ * jurisprudência sai pelo número como o tribunal o escreve ("Acórdão
+ * 1.234/2024-TCU-Plenário") ou, sem ele, pela ementa (ADR-097 do back-end).
+ */
+export function citacaoDaNorma(
+  norma: Pick<Norma, "especie" | "rotuloDaEspecie" | "numero" | "publicadaEm" | "ementa">,
+): string {
+  let citacao: string
+  if (norma.especie === "JURISPRUDENCE") citacao = norma.numero || norma.ementa
+  else {
+    citacao = norma.rotuloDaEspecie
+    if (norma.numero) citacao += ` nº ${norma.numero}`
+  }
   if (norma.publicadaEm) citacao += `, de ${dataDaNorma(norma.publicadaEm)}`
   return citacao
 }
@@ -37,6 +47,11 @@ export function dadosDe(norma: Norma): DadosDaNorma {
     ementa: norma.ementa,
     observacao: norma.observacao ?? "",
   }
+}
+
+/** Acórdão e parecer em consulta orientam, mas não são o ato do órgão que designa ou regulamenta. */
+export function ehAtoDoOrgao(norma: Pick<Norma, "especie">): boolean {
+  return norma.especie !== "JURISPRUDENCE"
 }
 
 export const DADOS_VAZIOS: DadosDaNorma = {
@@ -67,4 +82,14 @@ export function errosDaNorma(
   if (arquivo === null) erros.arquivo = "Anexe o arquivo da norma (PDF, DOCX ou TXT)."
   else if (arquivo && arquivo.size > TAMANHO_MAXIMO_DA_NORMA) erros.arquivo = "O arquivo precisa ter no máximo 10 MB."
   return erros
+}
+
+/**
+ * A lei que o órgão estaria cadastrando de novo. Só o número importa:
+ * "14.133", "14133" e "14.133/2021" são a mesma lei.
+ */
+export function eALeiGeral(especie: EspecieNorma, numero: string): boolean {
+  if (especie !== "LAW") return false
+  const digitos = numero.replace(/[^0-9/]/g, "").split("/")[0]
+  return digitos === "14133"
 }

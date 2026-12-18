@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import Secretarias from "@/app/(app)/configuracoes/secretarias/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -250,6 +250,51 @@ describe("editar secretaria", () => {
     await userEvent.click(screen.getByRole("button", { name: "Salvar Alterações" }))
 
     expect(screen.getByText("CPF inválido.")).toBeInTheDocument()
+  })
+
+  it("a secretaria nova digitada volta aberta depois de atualizar, sem o CPF; cancelar a tira da aba (decisão 150)", async () => {
+    comSecretarias([OBRAS])
+    renderizar(<Secretarias />)
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Secretaria/ }))
+    const form = within(screen.getByRole("form", { name: "Nova secretaria" }))
+    await userEvent.type(form.getByRole("textbox", { name: /Nome da secretaria/ }), "Secretaria de Cultura")
+    await userEvent.type(form.getByRole("textbox", { name: "CPF do secretário" }), "52998224725")
+    const guardado = () =>
+      Object.entries(window.sessionStorage).filter(([chave]) => chave.startsWith("geradocs:rascunho:secretaria:"))
+    await waitFor(() => expect(guardado()).toHaveLength(1))
+    expect(guardado()[0]![1]).not.toContain("52998224725")
+    expect(guardado()[0]![1]).not.toContain("529.982")
+    cleanup()
+
+    renderizar(<Secretarias />)
+    const reaberto = within(await screen.findByRole("form", { name: "Nova secretaria" }))
+    await waitFor(() =>
+      expect(reaberto.getByRole("textbox", { name: /Nome da secretaria/ })).toHaveValue("Secretaria de Cultura"),
+    )
+    expect(reaberto.getByRole("textbox", { name: "CPF do secretário" })).toHaveValue("")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(reaberto.getByRole("button", { name: "Cancelar" }))
+    expect(guardado()).toEqual([])
+  })
+
+  it("a ficha em edição volta aberta na secretaria certa; salvar a tira da aba", async () => {
+    comSecretarias([OBRAS])
+    servidor.use(
+      http.patch(`${urlDaApi}/organizations/:id/departments/:dep`, () => HttpResponse.json({ ...OBRAS, version: 3 })),
+    )
+    renderizar(<Secretarias />)
+    await userEvent.click((await cartao("Secretaria de Obras")).getByRole("button", { name: /Completar Ficha/ }))
+    await userEvent.type(screen.getByRole("textbox", { name: "UG (unidade gestora)" }), "020401")
+    cleanup()
+
+    renderizar(<Secretarias />)
+    const form = within(await screen.findByRole("form", { name: "Editar Secretaria de Obras" }))
+    await waitFor(() => expect(form.getByRole("textbox", { name: "UG (unidade gestora)" })).toHaveValue("020401"))
+    await userEvent.click(form.getByRole("button", { name: "Salvar Alterações" }))
+    expect(await screen.findByRole("article", { name: "Secretaria de Obras" })).toBeInTheDocument()
+    expect(
+      Object.keys(window.sessionStorage).filter((chave) => chave.startsWith("geradocs:rascunho:secretaria:")),
+    ).toEqual([])
   })
 
   it("Cancelar volta ao cartão sem gravar", async () => {
