@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { coletaAntiga, documentoDoFornecedorValido, problemaDaColeta } from "./coleta-de-preco";
+
+const agora = new Date("2026-12-18T13:00:00Z");
+const base = { valor: 5000, coletadoEm: "2026-12-18T12:00:00Z" };
+
+describe("documentoDoFornecedorValido", () => {
+  it.each(["11.222.333/0001-81", "37090234000187", "529.982.247-25", "12.ABC.345/01DE-35"])("aceita %s", (d) => {
+    expect(documentoDoFornecedorValido(d)).toBe(true);
+  });
+  it.each(["12.345.678/0001-00", "abc", "111.111.111-11", "00000000000000", "12.ABC.345/01DE-36"])("recusa %s", (d) => {
+    expect(documentoDoFornecedorValido(d)).toBe(false);
+  });
+});
+
+describe("problemaDaColeta", () => {
+  it("deixa passar a coleta correta", () => {
+    expect(
+      problemaDaColeta({ ...base, documentoDoFornecedor: "11.222.333/0001-81", validaAte: "2027-01-31" }, agora),
+    ).toBeNull();
+  });
+  it("recusa preço acima do teto", () => {
+    expect(problemaDaColeta({ ...base, valor: 987_654_321_000 }, agora)).toMatch(/casas decimais/);
+  });
+  it("recusa coleta no futuro, mas tolera o relógio adiantado em minutos", () => {
+    expect(problemaDaColeta({ ...base, coletadoEm: "2027-06-01T10:00:00Z" }, agora)).toMatch(/futuro/);
+    expect(problemaDaColeta({ ...base, coletadoEm: "2026-12-18T13:05:00Z" }, agora)).toBeNull();
+  });
+  it("recusa documento inválido e validade anterior à coleta", () => {
+    expect(problemaDaColeta({ ...base, documentoDoFornecedor: "12.345.678/0001-00" }, agora)).toMatch(/CNPJ ou CPF/);
+    expect(problemaDaColeta({ ...base, validaAte: "2026-01-01" }, agora)).toMatch(/validade/);
+  });
+});
+
+describe("coletaAntiga", () => {
+  it("marca a coleta com mais de um ano", () => {
+    expect(coletaAntiga("2019-01-01T12:00:00Z", agora)).toBe(true);
+    expect(coletaAntiga("2026-06-01T12:00:00Z", agora)).toBe(false);
+  });
+});

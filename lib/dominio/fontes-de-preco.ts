@@ -15,13 +15,13 @@
 
 export interface FonteDePreco {
   /** O que é gravado e lido de volta da memória de cálculo. */
-  rotulo: string
+  rotulo: string;
   /** O parâmetro legal correspondente, citado literalmente. */
-  fundamento: string
+  fundamento: string;
 }
 
 /** O valor que a tela usa para dizer "não é nenhuma destas". */
-export const OUTRA_FONTE = "__outra__"
+export const OUTRA_FONTE = "__outra__";
 
 export const FONTES_DE_PRECO: FonteDePreco[] = [
   {
@@ -29,12 +29,11 @@ export const FONTES_DE_PRECO: FonteDePreco[] = [
     fundamento: "Art. 23, § 1º, I, Lei 14.133/21",
   },
   {
-    rotulo: "Banco de Preços em Saúde, no Portal Nacional de Contratações Públicas (PNCP)",
+    rotulo: "Banco de Preços em Saúde (BPS), do Ministério da Saúde",
     fundamento: "Art. 23, § 1º, I, Lei 14.133/21",
   },
   {
-    rotulo:
-      "Contratações similares da Administração Pública, em execução ou concluídas no último ano",
+    rotulo: "Contratações similares da Administração Pública, em execução ou concluídas no último ano",
     fundamento: "Art. 23, § 1º, II, Lei 14.133/21",
   },
   {
@@ -53,10 +52,10 @@ export const FONTES_DE_PRECO: FonteDePreco[] = [
     rotulo: "Pesquisa direta com no mínimo três fornecedores, mediante solicitação formal",
     fundamento: "Art. 23, § 1º, IV, Lei 14.133/21",
   },
-]
+];
 
 /** A linha que a memória de cálculo guarda — e de onde a escolha é lida de volta. */
-export const PREFIXO_DA_FONTE = "Fonte de pesquisa de preços:"
+export const PREFIXO_DA_FONTE = "Fonte de pesquisa de preços:";
 
 /**
  * A fonte escolhida, lida da memória de cálculo já gravada.
@@ -70,8 +69,8 @@ export const PREFIXO_DA_FONTE = "Fonte de pesquisa de preços:"
  */
 export function fonteDeclarada(memoria: string): string | null {
   for (const linha of memoria.split("\n")) {
-    const texto = linha.trim()
-    if (!texto.startsWith(PREFIXO_DA_FONTE)) continue
+    const texto = linha.trim();
+    if (!texto.startsWith(PREFIXO_DA_FONTE)) continue;
     const declarada = texto
       .slice(PREFIXO_DA_FONTE.length)
       .trim()
@@ -79,18 +78,34 @@ export function fonteDeclarada(memoria: string): string | null {
       // O fundamento entre parênteses é escrito pela própria plataforma: lê-lo
       // de volta como parte do rótulo faria a fonte da lei parecer uma "outra".
       .replace(/\s*\(Art\..*\)$/, "")
-      .trim()
-    return declarada === "" ? null : declarada
+      .trim();
+    return declarada === "" ? null : declarada;
   }
-  return null
+  return null;
 }
 
 /** Se o rótulo gravado é um dos parâmetros da lei — o que decide entre lista e campo livre. */
 export function ehFonteCanonica(rotulo: string): boolean {
-  return FONTES_DE_PRECO.some((fonte) => fonte.rotulo === rotulo)
+  return FONTES_DE_PRECO.some((fonte) => fonte.rotulo === canonica(rotulo));
+}
+
+/**
+ * Rótulos antigos que já estão gravados em coletas e memórias de cálculo.
+ *
+ * <p>O BPS aparecia como "no PNCP", mas é do Ministério da Saúde (§151). A coleta
+ * gravada com o rótulo antigo continua sendo reconhecida como a mesma fonte.
+ */
+const ROTULOS_ANTIGOS: Record<string, string> = {
+  "Banco de Preços em Saúde, no Portal Nacional de Contratações Públicas (PNCP)":
+    "Banco de Preços em Saúde (BPS), do Ministério da Saúde",
+};
+
+/** O rótulo atual de uma fonte, traduzindo o rótulo antigo quando for o caso. */
+export function canonica(rotulo: string): string {
+  return ROTULOS_ANTIGOS[rotulo] ?? rotulo;
 }
 
 /** O fundamento legal da fonte, quando ela é um dos parâmetros do Art. 23, § 1º. */
 export function fundamentoDaFonte(rotulo: string): string | null {
-  return FONTES_DE_PRECO.find((fonte) => fonte.rotulo === rotulo)?.fundamento ?? null
+  return FONTES_DE_PRECO.find((fonte) => fonte.rotulo === canonica(rotulo))?.fundamento ?? null;
 }
