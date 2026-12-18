@@ -5,7 +5,14 @@ const agora = new Date("2026-12-18T13:00:00Z");
 const base = { valor: 5000, coletadoEm: "2026-12-18T12:00:00Z" };
 
 describe("documentoDoFornecedorValido", () => {
-  it.each(["11.222.333/0001-81", "37090234000187", "529.982.247-25", "12.ABC.345/01DE-35"])("aceita %s", (d) => {
+  it.each([
+    "11.222.333/0001-81",
+    "37090234000187",
+    "529.982.247-25",
+    "12.ABC.345/01DE-35",
+    "10000000108",
+    "10000000000307",
+  ])("aceita %s", (d) => {
     expect(documentoDoFornecedorValido(d)).toBe(true);
   });
   it.each(["12.345.678/0001-00", "abc", "111.111.111-11", "00000000000000", "12.ABC.345/01DE-36"])("recusa %s", (d) => {
