@@ -6,7 +6,7 @@ import { dataBrasiliaISO } from "@/lib/format"
 import { somarDias } from "@/lib/processos/prazo-do-dfd"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -135,6 +135,38 @@ describe("DFDs do processo", () => {
     await userEvent.click(screen.getByRole("button", { name: "Registrar DFD" }))
 
     await waitFor(() => expect(problema).toBe("Fila registrada na unidade."))
+  })
+
+  it("o DFD digitado e não registrado volta com o formulário aberto; cancelar o tira da aba (decisão 150)", async () => {
+    comSecretarias()
+    comDfds([])
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+    await userEvent.click(await screen.findByRole("button", { name: /Registrar DFD/ }))
+    await userEvent.type(screen.getByLabelText("Identificação do DFD"), "DFD 007/2026")
+    await userEvent.type(screen.getByLabelText("Situação-Problema"), "Fila registrada.")
+    cleanup()
+
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+    await waitFor(() => expect(screen.getByLabelText("Identificação do DFD")).toHaveValue("DFD 007/2026"))
+    expect(screen.getByLabelText("Situação-Problema")).toHaveValue("Fila registrada.")
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:dfd-novo:${PROCESSO}`)).toBeNull()
+  })
+
+  it("a situação-problema em edição volta em edição na linha do DFD", async () => {
+    comSecretarias()
+    comDfds([{ ...dfd("d-1", "DFD 003/2026", "Secretaria de Educação", []), problemDescription: "Fila." }])
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }))
+    await userEvent.type(screen.getByLabelText(/Situação-Problema de DFD 003\/2026/), " Longa.")
+    cleanup()
+
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+    await waitFor(() => expect(screen.getByLabelText(/Situação-Problema de DFD 003\/2026/)).toHaveValue("Fila. Longa."))
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.getByLabelText(/Situação-Problema de DFD 003\/2026/)).toHaveValue("Fila.")
+    expect(window.sessionStorage.getItem("geradocs:rascunho:dfd:d-1:problema")).toBeNull()
   })
 
   it("sem secretaria e sem identificação, diz o que falta em vez de só desabilitar", async () => {

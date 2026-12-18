@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import Timbre from "@/app/(app)/configuracoes/timbre/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -74,6 +74,24 @@ describe("timbre do órgão", () => {
     await userEvent.click(screen.getByRole("button", { name: /Salvar Cabeçalho e Rodapé/ }))
 
     await waitFor(() => expect(corpo.headerText).toBe("Novo"))
+    await waitFor(() =>
+      expect(Object.keys(window.sessionStorage).filter((chave) => chave.includes("rascunho:timbre"))).toEqual([]),
+    )
+  })
+
+  it("o cabeçalho digitado e não salvo volta depois de atualizar; descartar volta ao salvo (decisão 150)", async () => {
+    comTimbre({ headerText: "Antigo", footerText: "Rua A", version: 1 })
+    renderizar(<Timbre />)
+    const campo = await screen.findByDisplayValue("Antigo")
+    await userEvent.type(campo, " e revisado")
+    cleanup()
+
+    renderizar(<Timbre />)
+    expect(await screen.findByDisplayValue("Antigo e revisado")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.getByDisplayValue("Antigo")).toBeInTheDocument()
+    expect(Object.keys(window.sessionStorage).filter((chave) => chave.includes("rascunho:timbre"))).toEqual([])
   })
 
   it("o brasão sobe ao servidor em vez de virar data URL na tela", async () => {

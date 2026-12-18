@@ -13,6 +13,7 @@ export {
   ordenar,
   pendencias,
   porSlug,
+  artigoDo,
   regraDe,
   totalSecoes,
 } from "./catalogo"

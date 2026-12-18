@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { EtapaFinal } from "@/components/documentos/etapa-final"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, within } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -100,7 +100,8 @@ describe("etapa final do documento", () => {
     expect((await screen.findByText(/em branco e sem dispensa/)).parentElement).toHaveTextContent(
       "Ficam fora do documento, em branco e sem dispensa: Seção 3. Se não se aplicam, dispense-as com justificativa (Art. 18, § 2º).",
     )
-    expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
+    // O botão espera a situação da versão 0 (ADR-109 do back-end) e então libera.
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
   })
 
   it("obrigatória pendente e dispensável em branco vão num aviso só, junto do botão", async () => {
@@ -149,7 +150,8 @@ describe("etapa final do documento", () => {
   it("com tudo resolvido, não há aviso", async () => {
     renderizarEtapa([secao("1", true, "Completo", "Necessidade."), secao("3", false, "Completo", "", "Não se aplica.")])
 
-    expect(await screen.findByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
+    const botao = await screen.findByRole("button", { name: /Finalizar e Gerar/ })
+    await vi.waitFor(() => expect(botao).toBeEnabled())
     expect(screen.queryByText(/falta preencher|ficam fora|também ficam fora/i)).not.toBeInTheDocument()
   })
 
@@ -186,6 +188,172 @@ describe("etapa final do documento", () => {
       motivo: "alteracao_substancial",
       detalhe: "Prazo de entrega alterado.",
     })
+  })
+
+  it("a natureza e o detalhe voltam depois de atualizar; o CPF não; gerar a versão deixa o rascunho para trás (decisão 150)", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    await userEvent.click(await screen.findByText("Retificação: Alteração substancial"))
+    await userEvent.type(screen.getByLabelText("O que está sendo retificado"), "Prazo de entrega alterado.")
+    await userEvent.click(screen.getByRole("button", { name: /Pessoa Externa/ }))
+    await userEvent.type(screen.getByPlaceholderText("Ex.: José Pereira"), "José Pereira")
+    await userEvent.type(screen.getByRole("textbox", { name: "CPF de quem elaborou" }), "52998224725")
+    const guardado = window.sessionStorage.getItem(`geradocs:rascunho:etapa-final:${PROCESSO}:ETP:2`)
+    expect(guardado).toContain("Prazo de entrega alterado.")
+    expect(guardado).not.toContain("52998224725")
+    cleanup()
+
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    await waitFor(() => expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("Prazo de entrega alterado."))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Ex.: José Pereira")).toHaveValue("José Pereira")
+    expect(screen.getByRole("textbox", { name: "CPF de quem elaborou" })).toHaveValue("")
+    await userEvent.type(screen.getByRole("textbox", { name: "CPF de quem elaborou" }), "52998224725")
+    await userEvent.click(screen.getByRole("button", { name: /Retificar e Gerar v3/ }))
+    expect(gerar).toHaveBeenCalledWith(
+      true,
+      { responsavel: { nome: "José Pereira", cpf: "52998224725" } },
+      { motivo: "alteracao_substancial", detalhe: "Prazo de entrega alterado." },
+    )
+  })
+
+  it("os apontamentos abertos avisam sem travar, e o detalhe da retificação vem pronto (ADR-114)", async () => {
+    const apontamento = (id: string, status: string) => ({
+      finding: {
+        id, manifestationId: "m-1", position: 1, summary: "s", excerpt: "e", sourceRevision: 1, targetDocument: "ETP",
+        conditionsProgress: false, origin: "MANUAL", status, statusLabel: status, version: 0,
+        recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
+      },
+      manifestation: "Parecer",
+      readingCorrections: [],
+    })
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({
+          findings: [apontamento("a-1", "OPEN"), apontamento("a-2", "OPEN"), apontamento("a-3", "ATTENDED")],
+          rectificationDetail: "Atendimento ao Parecer jurídico nº 9/2026, item 3",
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+
+    expect(await screen.findByText(/2 apontamentos das manifestações seguem abertos/)).toBeInTheDocument()
+    expect(screen.getByText(/A geração não espera por eles/)).toBeInTheDocument()
+
+    // Regeração não leva detalhe; a retificação traz o pronto, que o servidor pode mudar.
+    await userEvent.click(screen.getByText("Regeração"))
+    await userEvent.click(screen.getByText("Retificação: Alteração substancial"))
+    const detalhe = screen.getByLabelText("O que está sendo retificado")
+    expect(detalhe).toHaveValue("Atendimento ao Parecer jurídico nº 9/2026, item 3")
+    // Apagado, fica apagado: o pronto não volta a cada tecla.
+    await userEvent.clear(detalhe)
+    expect(detalhe).toHaveValue("")
+    await userEvent.type(detalhe, "Escrito à mão.")
+    await userEvent.click(screen.getByText("Retificação: Erro material"))
+    expect(detalhe).toHaveValue("Escrito à mão.")
+
+    await userEvent.click(screen.getByRole("button", { name: /Retificar e Gerar v3/ }))
+    expect(gerar).toHaveBeenCalledWith(true, {}, { motivo: "erro_material", detalhe: "Escrito à mão." })
+  })
+
+  it("os avisos do texto e os de coerência aparecem sem travar a geração (ADR-115)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({
+          warnings: [
+            {
+              key: "1:INTERNAL_PENDING:a", kind: "INTERNAL_PENDING", kindLabel: "Pendência interna", pending: true,
+              sectionCode: "1", sectionTitle: "Seção 1", start: 0, end: 8, subject: "verificar",
+              sentence: "Verificar com o setor.",
+            },
+          ],
+          coherence: [
+            {
+              id: "c-1", datum: "MODALITY", datumLabel: "modalidade", oldText: "Pregão Eletrônico",
+              newText: "Concorrência", sectionCode: "1", sectionTitle: "Seção 1",
+              sentence: "Adota-se o pregão eletrônico.", source: "PROCESS_DATA", createdAt: "2026-12-16T10:00:00Z",
+            },
+          ],
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+
+    expect(await screen.findByRole("heading", { name: "Avisos do Texto (1)" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeInTheDocument()
+    expect(screen.getByText(/Modalidade mudou nos dados do processo/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("se os avisos não carregam, diz e a geração segue", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({ title: "Erro", status: 500, detail: "Falhou." }, { status: 500 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText(/Não foi possível ler os avisos do texto/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Gerar/ })).toBeEnabled()
+  })
+
+  it("um apontamento aberto só fala no singular; sem detalhe pronto, o campo fica vazio", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({
+          findings: [
+            {
+              finding: {
+                id: "a-1", manifestationId: "m-1", position: 1, summary: "s", excerpt: "e", sourceRevision: 1,
+                targetDocument: "ETP", conditionsProgress: false, origin: "MANUAL", status: "OPEN",
+                statusLabel: "Aberto", version: 0, recordedBy: "Ana", recordedAt: "2026-12-15T13:30:00Z",
+              },
+              manifestation: "Parecer",
+              readingCorrections: [],
+            },
+          ],
+        }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    expect(await screen.findByText(/1 apontamento das manifestações segue aberto/)).toBeInTheDocument()
+    await userEvent.click(screen.getByText("Retificação: Alteração substancial"))
+    expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("")
+  })
+
+  it("os pontos herdados do processo antigo avisam sem travar, também sem apontamento do documento (ADR-126)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 2 }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    const aviso = await screen.findByText("2 pontos de atenção herdados seguem abertos")
+    expect(aviso.tagName).toBe("STRONG")
+    expect(screen.getByText(/nas Orientações herdadas do processo antigo\. A geração não espera por eles/)).toBeInTheDocument()
+    expect(screen.queryByText(/apontamentos? das manifestações/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("um ponto herdado aberto fala no singular", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 1 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText("1 ponto de atenção herdado segue aberto")).toBeInTheDocument()
+  })
+
+  it("sem ponto herdado aberto, nada se diz deles", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/findings`, () =>
+        HttpResponse.json({ findings: [], inheritedOpen: 0 }),
+      ),
+    )
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    await screen.findByRole("button", { name: /Gerar/ })
+    expect(screen.queryByText(/herdad/)).not.toBeInTheDocument()
   })
 
   it("com as seções iguais às da versão gerada, avisa que a nova sairia com o mesmo texto", async () => {
@@ -266,6 +434,109 @@ describe("etapa final do documento", () => {
  * <p>Por padrão é quem conclui; informar outra pessoa exige nome e CPF válidos.
  * No ETP vem a portaria; no Edital, o decreto.
  */
+describe("etapa final: a v1 diante da versão 0 feita fora (ADR-109 do back-end)", () => {
+  const completas = [secao("1", true, "Completo", "Necessidade."), secao("13", true, "Completo", "Posição.")]
+
+  function comVersaoZero(bloqueio: string | null = null) {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({
+          revision: 2,
+          pieceNumber: "17",
+          choiceRequired: true,
+          incorporationBlockedReason: bloqueio,
+          differences: bloqueio ? ["Seção 1"] : [],
+          errataAvailable: true,
+          pagesAvailable: true,
+        }),
+      ),
+    )
+  }
+
+  it("pergunta incorporação ou retificação, e o botão espera a escolha", async () => {
+    comVersaoZero()
+    const { gerar } = renderizarEtapa(completas)
+
+    expect(await screen.findByText("Versão 1 (v1)")).toBeInTheDocument()
+    expect(screen.getByText(/O ETP tem versão 0 feita fora \(revisão 2\)/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Regeração/ })).not.toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Finalizar e Gerar ETP" })
+    expect(botao).toBeDisabled()
+    expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
+      "Diga se a v1 é incorporação ou retificação.",
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: /Incorporação/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Incorporar e Gerar ETP" }))
+
+    expect(gerar).toHaveBeenCalledWith(false, {}, undefined, true)
+  })
+
+  it("a retificação da v1 pede o que foi corrigido e vai sem incorporação", async () => {
+    comVersaoZero()
+    const { gerar } = renderizarEtapa(completas)
+
+    await userEvent.click(await screen.findByRole("button", { name: /Retificação: Erro material/ }))
+    const botao = screen.getByRole("button", { name: "Retificar e Gerar ETP" })
+    expect(botao).toBeDisabled()
+    await userEvent.type(screen.getByLabelText("O que está sendo retificado"), "Prazo corrigido.")
+    await userEvent.click(botao)
+
+    expect(gerar).toHaveBeenCalledWith(false, {}, { motivo: "erro_material", detalhe: "Prazo corrigido." }, false)
+  })
+
+  it("com outro texto, a incorporação fica travada e o motivo do servidor aparece", async () => {
+    comVersaoZero("A v1 não tem o mesmo texto da versão 0 em: Seção 1. Conclua como retificação.")
+    const { gerar } = renderizarEtapa(completas)
+
+    expect(
+      await screen.findByText("A v1 não tem o mesmo texto da versão 0 em: Seção 1. Conclua como retificação."),
+    ).toBeInTheDocument()
+    const incorporacao = screen.getByRole("button", { name: /Incorporação/ })
+    expect(incorporacao).toBeDisabled()
+    await userEvent.click(incorporacao)
+    expect(screen.getByRole("button", { name: "Finalizar e Gerar ETP" })).toBeDisabled()
+    expect(gerar).not.toHaveBeenCalled()
+  })
+
+  it("enquanto a situação da versão 0 não chega, o botão espera", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, async () => {
+        await new Promise(() => undefined)
+        return HttpResponse.json({})
+      }),
+    )
+    renderizarEtapa(completas)
+    expect(await screen.findByRole("button", { name: "Finalizar e Gerar ETP" })).toBeDisabled()
+  })
+
+  it("se a situação falha, gera como antes: quem decide é o servidor", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({ detail: "Falhou." }, { status: 500 }),
+      ),
+    )
+    const { gerar } = renderizarEtapa(completas)
+    const botao = await screen.findByRole("button", { name: "Finalizar e Gerar ETP" })
+    await vi.waitFor(() => expect(botao).toBeEnabled())
+    await userEvent.click(botao)
+    expect(gerar).toHaveBeenCalledWith(false, {})
+  })
+
+  it("depois da v1, não pergunta pela versão 0", async () => {
+    let perguntou = false
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () => {
+        perguntou = true
+        return HttpResponse.json({})
+      }),
+    )
+    renderizarEtapa(completas, true)
+    expect(await screen.findByText("Nova Versão (v3)")).toBeInTheDocument()
+    expect(perguntou).toBe(false)
+  })
+})
+
 describe("etapa final: quem elaborou", () => {
   const prontas = [secao("1", true, "Completo", "Necessidade descrita.")]
 
@@ -347,14 +618,39 @@ describe("etapa final: quem elaborou", () => {
             updatedAt: "2026-10-01T00:00:00Z",
             version: 0,
           },
+          {
+            id: "n-acordao",
+            kind: "JURISPRUDENCE",
+            kindLabel: "Jurisprudência",
+            number: "Acórdão 1.234/2024-TCU-Plenário",
+            publishedOn: "2024-06-19",
+            title: "Pesquisa de preços",
+            status: "IN_FORCE",
+            currentFile: {
+              version: 1,
+              fileName: "a.pdf",
+              mediaType: "application/pdf",
+              byteSize: 1,
+              sha256: "b".repeat(64),
+              textAvailable: true,
+              textCharacters: 1,
+              uploadedAt: "2026-10-01T00:00:00Z",
+              current: true,
+            },
+            updatedAt: "2026-10-01T00:00:00Z",
+            version: 0,
+          },
         ]),
       ),
     )
     const gerar = renderizarDo("Edital")
 
     await userEvent.click(await screen.findByRole("button", { name: "Decreto" }))
+    await screen.findByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" })
+    // Acórdão orienta, mas não é o decreto do órgão (ADR-097 do back-end).
+    expect(screen.queryByRole("option", { name: /Acórdão 1.234\/2024/ })).not.toBeInTheDocument()
     await userEvent.click(
-      await screen.findByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" }),
+      screen.getByRole("option", { name: "Decreto nº 10.210, de 05/03/2025: Regulamenta a Lei 14.133/21" }),
     )
     await userEvent.click(screen.getByRole("button", { name: /Finalizar e Gerar/ }))
 
@@ -434,5 +730,22 @@ describe("etapa final: quem elaborou", () => {
     renderizarDo("TR")
 
     expect(await screen.findByText(/Na versão 2 gerada/)).toHaveTextContent("Na versão 2 gerada: Ana Souza · CPF ***.533.447-**")
+  })
+})
+
+describe("o retificado fora (ADR-117 do back-end)", () => {
+  it("depois da primeira versão, leva à tela que recebe o arquivo retificado fora", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
+    expect(await screen.findByRole("link", { name: "Envie o arquivo" })).toHaveAttribute(
+      "href",
+      `/processos/retificado-fora?id=${PROCESSO}&tipo=etp`,
+    )
+    expect(screen.getByText(/e ele vira a v3 depois da conferência/)).toBeInTheDocument()
+  })
+
+  it("antes da primeira versão, não aparece", async () => {
+    renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    await screen.findByRole("button", { name: /Finalizar e Gerar/ })
+    expect(screen.queryByRole("link", { name: "Envie o arquivo" })).not.toBeInTheDocument()
   })
 })

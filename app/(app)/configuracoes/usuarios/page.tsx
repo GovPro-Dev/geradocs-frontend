@@ -14,6 +14,7 @@ import { useConfigTenant, useCriarUsuario, useSessao, useUsuarios } from "@/lib/
 import { avisoDeLimiteAtingido, limiteDeUsuariosAtingido } from "@/lib/dominio/entidade"
 import { formatCPF } from "@/lib/auth/cpf"
 import { formatDataHora } from "@/lib/format"
+import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import { PERFIL_ACESSO_LABEL } from "@/lib/types"
 
 /**
@@ -41,6 +42,10 @@ export default function Usuarios() {
     senha: string
   } | null>(null)
 
+  // O cadastro digitado e não enviado volta aberto depois de atualizar, sem o CPF (§150).
+  const chaveDoCadastro = entidade ? `servidor-novo:${entidade.id}` : null
+  useAbrirComRascunho(chaveDoCadastro, () => setNovoServidor(true))
+
   const abrirOuFecharCadastro = (aberto: boolean) => {
     // A recusa da tentativa anterior não vale para um painel que reabre vazio.
     criarServidor.reset()
@@ -58,6 +63,7 @@ export default function Usuarios() {
           senha: criado.senhaProvisoria,
         })
         showToast("Servidor cadastrado.")
+        if (chaveDoCadastro) esquecerRascunho(chaveDoCadastro)
         setNovoServidor(false)
       },
       onError: (e) => showToast(e instanceof Error ? e.message : "Não foi possível cadastrar."),
@@ -83,6 +89,7 @@ export default function Usuarios() {
           {/* A mesma ficha de cadastro do administrador, com a entidade travada
               na do coordenador: ele só cadastra na própria. */}
           <CadastroDeServidor
+            {...(chaveDoCadastro ? { chave: chaveDoCadastro } : {})}
             titulo="Adicionar Servidor à Entidade"
             entidade={{
               fixa: {

@@ -5,7 +5,11 @@ import { useContext, useId, useState } from "react"
 import { Button, Input } from "@/components/ui"
 import { IconInfo, IconPencil, IconPlus, IconTrash, IconX } from "@/components/ui/icons"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { inserirTabela, problemaDaTabela, substituirTabela, tabelaEmBranco, tabelasDoTexto } from "@/lib/dominio/tabela"
+import { type RascunhoLocal, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+
+type GradeAberta = { indice: number | null; linhas: string[][] }
 
 /**
  * O editor de tabela da seção (§101).
@@ -18,26 +22,38 @@ import { inserirTabela, problemaDaTabela, substituirTabela, tabelaEmBranco, tabe
  */
 export function TabelasDaSecao({ texto, onChange }: { texto: string; onChange: (texto: string) => void }) {
   const tabelas = tabelasDoTexto(texto)
-  const notas = useContext(OrientacaoDaIaContexto)?.notasDaMinuta ?? []
+  const editor = useContext(OrientacaoDaIaContexto)
+  const notas = editor?.notasDaMinuta ?? []
+  const chave = editor?.chaveDasTabelas ?? null
   const [notasAbertas, setNotasAbertas] = useState(false)
   const notasId = useId()
   // `indice` nulo é a tabela nova, que ainda não está no texto.
-  const [editando, setEditando] = useState<{ indice: number | null; linhas: string[][] } | null>(null)
+  const [editando, setEditando] = useState<GradeAberta | null>(null)
+  // Outra seção é outra grade: a aberta não passa de uma seção para a outra.
+  const [chaveDaGrade, setChaveDaGrade] = useState(chave)
+  if (chaveDaGrade !== chave) {
+    setChaveDaGrade(chave)
+    setEditando(null)
+  }
+  // A grade aberta, com o digitado, volta depois de atualizar; fechá-la a tira da aba (§150).
+  const local = useRascunhoLocal(chave, { editando }, { editando: null }, (valores) => setEditando(valores.editando))
 
   if (editando) {
+    // A tabela que saiu do texto depois de aberta volta como nova, e não some.
+    const indice = editando.indice !== null && editando.indice < tabelas.length ? editando.indice : null
     return (
       <EditorDeTabela
         linhas={editando.linhas}
-        nova={editando.indice === null}
+        onLinhas={(linhas) => setEditando((atual) => (atual ? { ...atual, linhas } : atual))}
+        nova={indice === null}
+        local={local}
         onCancelar={() => setEditando(null)}
         onSalvar={(linhas) => {
-          onChange(
-            editando.indice === null ? inserirTabela(texto, linhas) : substituirTabela(texto, editando.indice, linhas),
-          )
+          onChange(indice === null ? inserirTabela(texto, linhas) : substituirTabela(texto, indice, linhas))
           setEditando(null)
         }}
         onExcluir={() => {
-          if (editando.indice !== null) onChange(substituirTabela(texto, editando.indice, null))
+          if (indice !== null) onChange(substituirTabela(texto, indice, null))
           setEditando(null)
         }}
       />
@@ -104,19 +120,23 @@ export function TabelasDaSecao({ texto, onChange }: { texto: string; onChange: (
 
 /** A grade: cabeçalho e linhas, com acrescentar e tirar linha e coluna. */
 function EditorDeTabela({
-  linhas: iniciais,
+  linhas,
+  onLinhas,
   nova,
+  local,
   onSalvar,
   onCancelar,
   onExcluir,
 }: {
   linhas: string[][]
+  onLinhas: (linhas: string[][]) => void
   nova: boolean
+  local: RascunhoLocal
   onSalvar: (linhas: string[][]) => void
   onCancelar: () => void
   onExcluir: () => void
 }) {
-  const [linhas, setLinhas] = useState(iniciais)
+  const setLinhas = (mudar: (atuais: string[][]) => string[][]) => onLinhas(mudar(linhas))
   const [excluindo, setExcluindo] = useState(false)
   const motivoId = useId()
   const colunas = linhas[0]?.length ?? 0
@@ -132,6 +152,7 @@ function EditorDeTabela({
 
   return (
     <div className="flex flex-col gap-2.5 rounded-lg border border-royal bg-surface p-3">
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <div className="text-sm font-semibold text-text-1">{nova ? "Nova tabela" : "Editar tabela"}</div>
       <div className="overflow-x-auto">
         <table className="border-collapse text-xs">

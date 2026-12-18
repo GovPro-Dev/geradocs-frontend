@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import AdminServidores from "@/app/(app)/admin/servidores/page"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import { PERFIL_ACESSO_LABEL } from "@/lib/types"
 
@@ -87,6 +87,27 @@ describe("cadastro de servidores", () => {
     )
     expect(screen.getByText(porTextoInteiro(SORTEADA))).toBeInTheDocument()
     expect(screen.getByText(/Credenciais de Primeiro Acesso/)).toBeInTheDocument()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:servidor-novo:admin")).toBeNull()
+  })
+
+  it("o cadastro digitado volta aberto depois de atualizar, sem o CPF; fechar pelo botão o tira da aba (decisão 150)", async () => {
+    comCadastro([])
+    renderizar(<AdminServidores />)
+    await screen.findByText(/Nenhum servidor cadastrado/)
+    await preencherCadastro()
+    const guardado = window.sessionStorage.getItem("geradocs:rascunho:servidor-novo:admin")
+    expect(guardado).toContain("Maria Costa Andrade")
+    expect(guardado).not.toContain("111")
+    cleanup()
+
+    renderizar(<AdminServidores />)
+    await waitFor(() => expect(screen.getByLabelText(/Nome Completo/)).toHaveValue("Maria Costa Andrade"))
+    expect(screen.getByLabelText(/^CPF/)).toHaveValue("")
+    expect((screen.getByLabelText(/E-mail/) as HTMLInputElement).value).toMatch(/^maria\.costa@/)
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Novo Servidor/ }))
+    expect(screen.queryByLabelText(/Nome Completo/)).not.toBeInTheDocument()
+    expect(window.sessionStorage.getItem("geradocs:rascunho:servidor-novo:admin")).toBeNull()
   })
 
   it("a chave de acesso vem junto da senha, e não mascarada", async () => {

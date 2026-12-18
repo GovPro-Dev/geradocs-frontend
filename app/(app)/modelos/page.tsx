@@ -7,9 +7,10 @@ import { IconClipboard, IconPlus } from "@/components/ui/icons"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeModelo } from "@/components/modelos/cartao-de-modelo"
-import { EditorDeModelo } from "@/components/modelos/editor-de-modelo"
+import { CHAVE_DO_MODELO_NOVO, chaveDoModelo, EditorDeModelo } from "@/components/modelos/editor-de-modelo"
 import { useModelosDoOrgao, usePerfil } from "@/lib/api/hooks"
 import type { ModeloDoOrgao } from "@/lib/api/modelos-client"
+import { esquecerRascunho, useAbrirComRascunho, useAbrirOQueTemRascunho } from "@/lib/navegador/rascunho-local"
 
 /**
  * Modelos do Órgão (§88; ADR-056 do back-end): a minuta da AGU com o texto que
@@ -23,6 +24,19 @@ export default function ModelosDoOrgao() {
   const showToast = useToast()
   const { modelos, publicar, publicarVersao, desativar } = useModelosDoOrgao()
   const [editando, setEditando] = useState<"novo" | ModeloDoOrgao | null>(null)
+  // O modelo em edição volta aberto, com o digitado, depois de atualizar (§150).
+  useAbrirComRascunho(coordenador ? CHAVE_DO_MODELO_NOVO : null, () => setEditando("novo"))
+  useAbrirOQueTemRascunho(
+    coordenador ? modelos.data?.doOrgao : null,
+    (modelo) => chaveDoModelo(modelo, modelo.codigoDaBase),
+    setEditando,
+  )
+  const publicado = (base: string, mensagem: string) => {
+    esquecerRascunho(CHAVE_DO_MODELO_NOVO)
+    esquecerRascunho(chaveDoModelo(editando === "novo" || editando === null ? undefined : editando, base))
+    setEditando(null)
+    showToast(mensagem)
+  }
 
   const aoFalhar = (erro: unknown) =>
     showToast(erro instanceof Error ? erro.message : "Não foi possível publicar o modelo.")
@@ -54,20 +68,14 @@ export default function ModelosDoOrgao() {
                 ? publicar.mutate(
                     { base, dados },
                     {
-                      onSuccess: () => {
-                        setEditando(null)
-                        showToast("Modelo publicado.")
-                      },
+                      onSuccess: () => publicado(base, "Modelo publicado."),
                       onError: aoFalhar,
                     },
                   )
                 : publicarVersao.mutate(
                     { codigo: base, dados },
                     {
-                      onSuccess: () => {
-                        setEditando(null)
-                        showToast("Nova versão publicada.")
-                      },
+                      onSuccess: () => publicado(base, "Nova versão publicada."),
                       onError: aoFalhar,
                     },
                   )

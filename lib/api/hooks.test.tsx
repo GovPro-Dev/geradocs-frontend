@@ -137,6 +137,12 @@ describe("consultas: cada uma pede ao servidor o que a sua chave promete", () =>
       api.getConsolidacaoDaDemanda,
     ],
     [
+      "useVersaoZero",
+      () => hooks.useVersaoZero(PROCESSO, "ETP"),
+      ["versao-zero", PROCESSO, "ETP"],
+      api.situacaoDaVersaoZero,
+    ],
+    [
       "useComparacaoDeVersoes",
       () => hooks.useComparacaoDeVersoes(PROCESSO, "ETP", 1, 2),
       ["comparacao-versoes", PROCESSO, "ETP", 1, 2],
@@ -178,6 +184,11 @@ describe("consultas que só disparam quando têm o que perguntar", () => {
       api.getConsolidacaoDaDemanda,
     ],
     [
+      "useVersaoZero desligado depois da v1",
+      () => hooks.useVersaoZero(PROCESSO, "ETP", false),
+      api.situacaoDaVersaoZero,
+    ],
+    [
       "useComparacaoDeVersoes sem as duas versões",
       () => hooks.useComparacaoDeVersoes(PROCESSO, "ETP", 1, null),
       api.compararVersoes,
@@ -216,9 +227,10 @@ describe("sessão", () => {
     expect(invalidou).toHaveBeenCalledWith()
   })
 
-  it("sair zera a sessão e limpa o cache inteiro", async () => {
+  it("sair zera a sessão e limpa o cache inteiro, e os rascunhos da aba", async () => {
     const { wrapper, gravou, limpou } = ambiente()
     vi.mocked(api.logout).mockResolvedValue(undefined)
+    window.sessionStorage.setItem("geradocs:rascunho:nota:1", "{}")
 
     const { result } = renderHook(() => hooks.useLogout(), { wrapper })
     result.current.mutate()
@@ -227,6 +239,8 @@ describe("sessão", () => {
     // até a próxima consulta responder.
     await waitFor(() => expect(limpou).toHaveBeenCalled())
     expect(gravou).toHaveBeenCalledWith(chaves.sessao, null)
+    // O texto de um documento público não fica para quem usar a aba depois (decisão 150).
+    expect(window.sessionStorage.getItem("geradocs:rascunho:nota:1")).toBeNull()
   })
 
   it("o perfil sai da sessão, e é indefinido enquanto ela não chega", async () => {
@@ -435,7 +449,12 @@ describe("documento: seções, estrutura e geração", () => {
       ["versoes"],
       ["corpo-documento"],
       ["versoes-com-texto"],
+      ["versao-zero"],
       chaves.processo(PROCESSO),
+      // A geração preenche a versão que atendeu os apontamentos (ADR-114).
+      chaves.apontamentosDosDocumentos(PROCESSO),
+      chaves.manifestacoes(PROCESSO),
+      ["manifestacao", PROCESSO],
     ]) {
       expect(invalidadas(invalidou)).toContain(chave(esperada))
     }

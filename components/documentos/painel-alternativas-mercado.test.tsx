@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 type AlternativaDaApi = {
@@ -40,5 +40,20 @@ describe("PainelAlternativasMercado", () => {
     await userEvent.click(screen.getByText("Solução escolhida pela Administração"))
     await userEvent.click(screen.getByRole("button", { name: "Registrar Alternativa" }))
     await waitFor(() => expect(screen.getByText(/Compra · Solução Escolhida/)).toBeInTheDocument())
+    expect(window.sessionStorage.getItem("geradocs:rascunho:alternativas:processo")).toBeNull()
+  })
+
+  it("a alternativa digitada volta aberta depois de atualizar; descartar a apaga (decisão 150)", async () => {
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])))
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    await userEvent.click(await screen.findByRole("button", { name: "Adicionar Alternativa" }))
+    await userEvent.type(screen.getByRole("textbox", { name: /Nome da alternativa/ }), "Locação")
+    cleanup()
+
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Nome da alternativa/ })).toHaveValue("Locação"))
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
+    expect(screen.getByRole("textbox", { name: /Nome da alternativa/ })).toHaveValue("")
+    expect(window.sessionStorage.getItem("geradocs:rascunho:alternativas:processo")).toBeNull()
   })
 })

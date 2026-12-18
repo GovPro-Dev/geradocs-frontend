@@ -11,7 +11,7 @@ import { secoesPorTipoBase } from "@/lib/documentos"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
 import { processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -183,6 +183,40 @@ describe("preços coletados", () => {
     expect(enviado!.unitPrice).toBe(2490)
     // A hora vai junto: o Art. 5º, III a exige para mídia e sítio eletrônico.
     expect(String(enviado!.collectedAt)).toMatch(/T\d{2}:\d{2}/)
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull()
+  })
+
+  it("o preço digitado volta com o formulário aberto; a hora sugerida não vira rascunho (decisão 150)", async () => {
+    comColetas([])
+    comConsolidacao([])
+    renderizarPainel(PainelDasColetas, "Preços Coletados")
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }))
+    // Aberto e sem nada digitado, nada fica na aba, mesmo com a hora já sugerida.
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull()
+    await userEvent.type(screen.getByLabelText(/Preço Obtido/), "2490")
+    cleanup()
+
+    renderizarPainel(PainelDasColetas, "Preços Coletados")
+    await waitFor(() => expect(screen.getByLabelText(/Preço Obtido/)).toHaveValue("2.490"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull()
+    expect(screen.queryByLabelText(/Preço Obtido/)).not.toBeInTheDocument()
+  })
+
+  it("a correção digitada volta na linha certa", async () => {
+    const papel = coleta("Papel A4", PAINEL, 24)
+    comColetas([coleta("Caneta", PAINEL, 2), papel])
+    renderizarPainel(PainelDasColetas, "Preços Coletados")
+    const corrigir = await screen.findAllByRole("button", { name: "Corrigir" })
+    await userEvent.click(corrigir[1]!)
+    await userEvent.type(screen.getByLabelText("Observação"), "frete incluído")
+    cleanup()
+
+    renderizarPainel(PainelDasColetas, "Preços Coletados")
+    await waitFor(() => expect(screen.getByLabelText("Observação")).toHaveValue("frete incluído"))
+    expect(screen.getByLabelText(/Item Pesquisado/)).toHaveValue("Papel A4")
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:${papel.id}`)).not.toBeNull()
   })
 
   it("retirar um preço pede confirmação", async () => {

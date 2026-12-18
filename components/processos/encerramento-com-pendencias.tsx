@@ -3,11 +3,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 
 import { Button, InfoBanner, Textarea } from "@/components/ui"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const FOCAVEIS = 'button:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Encerrar o processo com documento ainda por gerar.
+ * Encerrar o processo com documento ainda por gerar ou com apontamento de
+ * manifestação ainda aberto (ADR-111 do back-end).
  *
  * <p>Pendência não impede o encerramento: exige justificativa, que vai para a
  * trilha. Até 07/10/2026 isso era um {@code window.prompt} — a caixa do
@@ -19,13 +22,19 @@ const FOCAVEIS = 'button:not([disabled]), textarea:not([disabled]), [href], [tab
  * Esc cancela e, ao fechar, volta para o botão que a abriu.
  */
 export function EncerramentoComPendencias({
+  chave,
   pendentes,
+  apontamentosAbertos = 0,
   pendente,
   onConfirmar,
   onCancelar,
 }: {
+  /** Onde a justificativa digitada fica guardada na aba (§150). */
+  chave?: string
   /** Os títulos dos documentos que faltam, já na ordem do fluxo. */
   pendentes: string[]
+  /** Os apontamentos abertos das manifestações ativas. */
+  apontamentosAbertos?: number
   /** O encerramento está a caminho do servidor. */
   pendente: boolean
   /** Recebe a justificativa já aparada; só é chamada com texto. */
@@ -40,6 +49,9 @@ export function EncerramentoComPendencias({
   const campoId = useId()
   const motivoId = useId()
   const vazia = justificativa.trim() === ""
+  const local = useRascunhoLocal(chave ?? null, { justificativa }, { justificativa: "" }, (valores) =>
+    setJustificativa(valores.justificativa),
+  )
 
   useEffect(() => {
     const quemAbriu = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -48,7 +60,9 @@ export function EncerramentoComPendencias({
   }, [])
 
   const cancelar = () => {
-    if (!pendente) onCancelar()
+    if (pendente) return
+    local.concluir()
+    onCancelar()
   }
 
   const teclado = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -87,15 +101,28 @@ export function EncerramentoComPendencias({
         </h2>
 
         <InfoBanner tone="warning">
-          <div id={descricaoId}>
-            {pendentes.length === 1 ? "Falta gerar 1 documento:" : `Faltam gerar ${pendentes.length} documentos:`}
-            <ul className="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-4">
-              {pendentes.map((titulo) => (
-                <li key={titulo}>{titulo}</li>
-              ))}
-            </ul>
+          <div id={descricaoId} className="flex flex-col gap-1.5">
+            {pendentes.length > 0 && (
+              <div>
+                {pendentes.length === 1 ? "Falta gerar 1 documento:" : `Faltam gerar ${pendentes.length} documentos:`}
+                <ul className="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-4">
+                  {pendentes.map((titulo) => (
+                    <li key={titulo}>{titulo}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {apontamentosAbertos > 0 && (
+              <p className="m-0">
+                {apontamentosAbertos === 1
+                  ? "Há 1 apontamento de manifestação ainda aberto."
+                  : `Há ${apontamentosAbertos} apontamentos de manifestação ainda abertos.`}
+              </p>
+            )}
           </div>
         </InfoBanner>
+
+        {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={campoId} className="text-sm font-semibold text-text-2">
@@ -106,7 +133,13 @@ export function EncerramentoComPendencias({
             id={campoId}
             value={justificativa}
             onChange={(e) => setJustificativa(e.target.value)}
-            placeholder="Explique por que o processo pode ser encerrado sem esses documentos."
+            placeholder={
+              pendentes.length === 0
+                ? "Explique por que o processo pode ser encerrado com apontamentos abertos."
+                : apontamentosAbertos > 0
+                  ? "Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos."
+                  : "Explique por que o processo pode ser encerrado sem esses documentos."
+            }
             rows={4}
           />
           <p id={motivoId} className="m-0 text-xs text-text-muted">

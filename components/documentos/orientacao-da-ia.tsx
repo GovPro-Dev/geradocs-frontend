@@ -38,6 +38,8 @@ export interface OrientacaoDaIa {
   desfazer?: { rotulo: string; ia: boolean; onDesfazer: () => void }
   /** As notas da minuta para a seção aberta, mostradas recolhidas na barra do texto (§114). */
   notasDaMinuta?: string[]
+  /** Onde o editor de tabela guarda na aba a grade aberta e ainda fora do texto (§150). */
+  chaveDasTabelas?: string
 }
 
 export const OrientacaoDaIaContexto = createContext<OrientacaoDaIa | null>(null)

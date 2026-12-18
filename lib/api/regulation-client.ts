@@ -17,6 +17,7 @@ export type EspecieNorma =
   | "ORDINANCE"
   | "NORMATIVE_INSTRUCTION"
   | "RESOLUTION"
+  | "JURISPRUDENCE"
   | "OTHER";
 
 /** Os rótulos na ordem em que o seletor os oferece. */
@@ -26,6 +27,7 @@ export const ESPECIES_DE_NORMA: Record<EspecieNorma, string> = {
   NORMATIVE_INSTRUCTION: "Instrução Normativa",
   LAW: "Lei",
   RESOLUTION: "Resolução",
+  JURISPRUDENCE: "Jurisprudência",
   OTHER: "Outro ato normativo",
 };
 
@@ -152,12 +154,15 @@ export async function listarNormas(): Promise<Norma[]> {
  * <p>Multipart, como o DFD: os dados num JSON e o arquivo ao lado, como veio —
  * é o servidor que decide o tipo pelo conteúdo.
  */
-export async function cadastrarNorma(entrada: { dados: DadosDaNorma; arquivo: File }): Promise<Norma> {
+export async function cadastrarNorma(entrada: {
+  dados: DadosDaNorma;
+  arquivo: File;
+  /** A norma vigente que esta substitui: o servidor a revoga e avisa quem a cita (ADR-100). */
+  substitui?: string;
+}): Promise<Norma> {
   const corpo = new FormData();
-  corpo.append(
-    "dados",
-    new Blob([JSON.stringify(corpoDosDados(entrada.dados))], { type: "application/json" }),
-  );
+  const dados = { ...corpoDosDados(entrada.dados), ...(entrada.substitui ? { replaces: entrada.substitui } : {}) };
+  corpo.append("dados", new Blob([JSON.stringify(dados)], { type: "application/json" }));
   corpo.append("file", entrada.arquivo);
   return mapear(await requisicaoProtegida<NormaApi>("/regulations", { method: "POST", body: corpo }));
 }

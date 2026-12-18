@@ -160,3 +160,43 @@ export const geracaoApi = {
 }
 
 export { secaoApi }
+
+/** As normas gerais da plataforma (ADR-098), como o back as lista. */
+export const normasGeraisApi = [
+  {
+    code: "LEI-14133-2021",
+    kind: "LAW",
+    kindLabel: "Lei",
+    number: "14.133",
+    publishedOn: "2021-04-01",
+    title: "Lei de Licitações e Contratos Administrativos.",
+    citation: "Lei nº 14.133, de 1º de abril de 2021",
+    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm",
+    compiledOn: "2026-12-12",
+    validFrom: null,
+    version: 1,
+    characters: 267_673,
+    amendedBy: null,
+    changedProvisions: [],
+    annotationsOnly: false,
+    upcoming: null,
+  },
+  {
+    code: "DECRETO-12807-2025",
+    kind: "DECREE",
+    kindLabel: "Decreto",
+    number: "12.807",
+    publishedOn: "2025-12-29",
+    title: "Atualiza os valores estabelecidos na Lei nº 14.133, de 1º de abril de 2021.",
+    citation: "Decreto nº 12.807, de 29 de dezembro de 2025",
+    sourceUrl: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12807.htm",
+    compiledOn: "2026-12-12",
+    validFrom: null,
+    version: 1,
+    characters: 1_865,
+    amendedBy: null,
+    changedProvisions: [],
+    annotationsOnly: false,
+    upcoming: null,
+  },
+]

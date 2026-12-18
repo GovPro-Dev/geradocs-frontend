@@ -57,6 +57,32 @@ let refreshEmAndamento: Promise<AuthenticationResponse> | null = null
  */
 let sessaoAtiva = false
 let sessaoExpirou = false
+
+/**
+ * A mesma marca na aba, para sobreviver à atualização da página: a variável
+ * acima volta a `false` a cada carga, e a sessão revogada antes de atualizar a
+ * página levava ao login sem o aviso (achado 23 da auditoria de 17/12/2026).
+ * Fica no `sessionStorage`: some quando a aba fecha, e quem só abriu o sistema
+ * nunca a tem.
+ */
+const CHAVE_DA_SESSAO_NA_ABA = "geradocs:sessao-na-aba"
+
+function marcarSessaoNaAba(tem: boolean): void {
+  try {
+    if (tem) window.sessionStorage.setItem(CHAVE_DA_SESSAO_NA_ABA, "1")
+    else window.sessionStorage.removeItem(CHAVE_DA_SESSAO_NA_ABA)
+  } catch {
+    /* armazenamento bloqueado: vale só a marca em memória */
+  }
+}
+
+function abaTinhaSessao(): boolean {
+  try {
+    return window.sessionStorage.getItem(CHAVE_DA_SESSAO_NA_ABA) === "1"
+  } catch {
+    return false
+  }
+}
 const ouvintesDaExpiracao = new Set<() => void>()
 
 /**
@@ -138,12 +164,14 @@ async function renovarToken(): Promise<AuthenticationResponse> {
       .then((authentication) => {
         accessToken = authentication.accessToken ?? null
         sessaoAtiva = true
+        marcarSessaoNaAba(true)
         return authentication
       })
       .catch((error: unknown) => {
-        if (sessaoAtiva && recusouASessao(error)) {
+        if ((sessaoAtiva || abaTinhaSessao()) && recusouASessao(error)) {
           sessaoAtiva = false
           sessaoExpirou = true
+          marcarSessaoNaAba(false)
           accessToken = null
           for (const ouvinte of ouvintesDaExpiracao) ouvinte()
         }
@@ -350,6 +378,7 @@ export async function autenticar(identifier: string, password: string): Promise<
     accessToken = authentication.accessToken
     sessaoAtiva = true
     sessaoExpirou = false
+    marcarSessaoNaAba(true)
     return mapearSessao(authentication.session)
   } catch (error) {
     // 0 é rede fora do ar e 429 é bloqueio por tentativas: chamar os dois de
@@ -393,6 +422,7 @@ export async function encerrarSessao(): Promise<void> {
   // Quem clicou em "Sair" não perdeu a sessão por prazo: se o logout precisar
   // renovar e a renovação falhar, não é caso de aviso.
   sessaoAtiva = false
+  marcarSessaoNaAba(false)
   try {
     await requisicaoAutenticada<void>("/auth/logout", { method: "POST" })
   } catch (error) {

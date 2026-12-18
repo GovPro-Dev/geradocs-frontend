@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
@@ -15,10 +16,13 @@ import {
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
+import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   corpoDoDocumento,
   pendenciasDaGeracao,
   podeGerar,
+  pontosHerdadosAbertosPorExtenso,
   type Retificacao,
 } from "@/lib/dominio"
 import {
@@ -29,6 +33,10 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
+import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
+import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
+import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -78,23 +86,70 @@ export function EtapaFinal({
   /**
    * `regerar` distingue a primeira geração de uma versão nova;
    * `elaboracao` leva quem elaborou e o ato normativo (ADR-044);
-   * `retificacao` vem quando a versão nova foi declarada retificação.
+   * `retificacao` vem quando a versão nova foi declarada retificação;
+   * `incorporacao`, quando a v1 incorpora a versão 0 feita fora (ADR-109 do back-end).
    */
-  onGerar: (regerar: boolean, elaboracao: Elaboracao, retificacao?: Retificacao) => void
+  onGerar: (regerar: boolean, elaboracao: Elaboracao, retificacao?: Retificacao, incorporacao?: boolean) => void
   /** Leva ao acervo, onde o documento gerado é baixado. */
   onVisualizar: () => void
 }) {
   const [escolha, setEscolha] = useState<EscolhaDaElaboracao>(ESCOLHA_INICIAL)
   const [novaVersao, setNovaVersao] = useState<EscolhaDaNovaVersao>(NOVA_VERSAO_INICIAL)
+  // Os apontamentos das manifestações (ADR-114 do back-end): os abertos avisam sem travar, e os marcados como
+  // atendidos por retificação trazem o detalhe pronto quando o servidor escolhe a natureza.
+  const apontamentos = useApontamentosDoDocumento(processoId, tipo)
+  const abertosDoDocumento = abertos(apontamentos.data?.itens ?? []).length
+  // Os pontos de atenção herdados do processo antigo (ADR-126 do back-end): valem para todo documento.
+  const herdadosAbertos = apontamentos.data?.herdadosAbertos ?? 0
+  // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end). Nunca travam.
+  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
+  const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
+    // Só na troca da natureza: depois disso o campo é de quem escreve, e apagá-lo não o enche de novo.
+    const passouARetificar =
+      escolha.modo !== novaVersao.modo &&
+      escolha.modo !== null &&
+      escolha.modo !== "regeracao" &&
+      escolha.modo !== "incorporacao"
+    const detalhe = passouARetificar
+      ? detalhePreenchido(escolha.detalhe, apontamentos.data?.detalheDaRetificacao)
+      : null
+    setNovaVersao(detalhe === null ? escolha : { ...escolha, detalhe })
+  }
   const [tentou, setTentou] = useState(false)
+  /*
+    O digitado sobrevive à atualização da página (§150). A chave leva a versão
+    vigente: gerada a seguinte, o que ficou para trás não volta. O CPF digitado
+    não é guardado na aba.
+  */
+  const local = useRascunhoLocal(
+    `etapa-final:${processoId}:${tipo}:${versaoAtual}`,
+    { escolha: { ...escolha, cpf: "" }, novaVersao },
+    { escolha: ESCOLHA_INICIAL, novaVersao: NOVA_VERSAO_INICIAL },
+    (valores) => {
+      setEscolha({ ...valores.escolha, cpf: "" })
+      setNovaVersao(valores.novaVersao)
+    },
+  )
   const elaboracaoOk = Object.keys(errosDaElaboracao(escolha)).length === 0
+  // A v1 do documento com versão 0 feita fora diz se é incorporação ou
+  // retificação (ADR-109 do back-end). Enquanto a situação não chega, o botão
+  // espera: concluir sem a escolha seria recusado pelo servidor.
+  const situacao = useVersaoZero(processoId, tipo, !jaGerado && !retificacaoExigida)
+  const daVersaoZero =
+    !jaGerado && !retificacaoExigida && situacao.data?.escolhaExigida && situacao.data.revisao !== undefined
+      ? { revisao: situacao.data.revisao, incorporacaoBloqueada: situacao.data.incorporacaoBloqueada }
+      : undefined
+  const lendoAVersaoZero = !jaGerado && !retificacaoExigida && situacao.isPending
   // Depois da primeira geração, toda versão nova diz como entra no histórico.
   const versaoNova = jaGerado || retificacaoExigida
-  const faltaNaVersao = versaoNova ? faltaNaNovaVersao(novaVersao) : null
+  const pergunta = versaoNova || daVersaoZero !== undefined
+  const faltaNaVersao = pergunta ? faltaNaNovaVersao(novaVersao, daVersaoZero) : null
   const gerar = () => {
     setTentou(true)
-    if (!elaboracaoOk || faltaNaVersao) return
+    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero) return
     if (versaoNova) onGerar(true, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao))
+    else if (daVersaoZero)
+      onGerar(false, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao), novaVersao.modo === "incorporacao")
     else onGerar(false, elaboracaoDe(escolha, tipo))
   }
   const retificando = retificacaoDa(novaVersao) != null
@@ -121,6 +176,23 @@ export function EtapaFinal({
       <>
         <strong>Acrescentadas em branco, também ficam fora:</strong> {titulos(acrescentadasEmBranco)}. Preencha ou
         exclua.
+      </>
+    ),
+    abertosDoDocumento > 0 && (
+      <>
+        <strong>
+          {abertosDoDocumento === 1
+            ? "1 apontamento das manifestações segue aberto"
+            : `${abertosDoDocumento} apontamentos das manifestações seguem abertos`}
+        </strong>{" "}
+        para este documento. A geração não espera por eles: atenda nas seções ou registre como forem resolvidos.
+      </>
+    ),
+    herdadosAbertos > 0 && (
+      <>
+        <strong>{pontosHerdadosAbertosPorExtenso(herdadosAbertos)}</strong> nas Orientações herdadas do processo
+        antigo. A geração não espera por eles: marque cada um como atendido no painel quando o processo novo cuidar
+        dele.
       </>
     ),
   ].filter(Boolean)
@@ -151,6 +223,23 @@ export function EtapaFinal({
         </InfoBanner>
       )}
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      {avisosDoDocumento.data && (
+        <>
+          <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
+          <AvisosDeCoerencia
+            processoId={processoId}
+            tipo={tipo}
+            avisos={avisosDoDocumento.data.coerencia}
+            comSecao
+          />
+        </>
+      )}
+      {avisosDoDocumento.isError && (
+        <InfoBanner tone="warning">
+          Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.
+        </InfoBanner>
+      )}
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <ElaboracaoDoDocumento
         processoId={processoId}
         tipo={tipo}
@@ -158,14 +247,25 @@ export function EtapaFinal({
         onChange={setEscolha}
         mostrarErros={tentou}
       />
-      {versaoNova && (
+      {jaGerado && versaoAtual >= 1 && (
+        // A retificação feita fora da plataforma entra pela própria tela, que divide e compara o arquivo (ADR-117).
+        <InfoBanner tone="info">
+          Retificado fora da plataforma?{" "}
+          <Link href={rotaDoRetificadoFora(processoId, tipo)} className="font-semibold text-royal">
+            Envie o arquivo
+          </Link>{" "}
+          e ele vira a v{versaoAtual + 1} depois da conferência.
+        </InfoBanner>
+      )}
+      {pergunta && (
         <NovaVersaoDoDocumento
           tipo={tipo}
           versaoAtual={versaoAtual}
           alterado={alteradoDesdeAVersao}
           exigeRetificacao={retificacaoExigida}
           escolha={novaVersao}
-          onChange={setNovaVersao}
+          onChange={escolherNovaVersao}
+          daVersaoZero={daVersaoZero}
         />
       )}
 
@@ -218,17 +318,30 @@ export function EtapaFinal({
             </Button>
           </>
         ) : (
-          <Button
-            variant="success"
-            icon={<IconDownload size={14} strokeWidth={2.5} />}
-            disabled={pendente || !pronto}
-            // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
-            // que só existe para quem enxerga a tela.
-            ariaDescribedBy="motivo-da-geracao"
-            onClick={gerar}
-          >
-            {pendente ? `Gerando ${tipo}...` : `Finalizar e Gerar ${tipo}`}
-          </Button>
+          <>
+            {daVersaoZero && faltaNaVersao && (
+              <p id="motivo-da-nova-versao" className="m-0 mr-auto text-xs text-text-muted">
+                {faltaNaVersao}
+              </p>
+            )}
+            <Button
+              variant="success"
+              icon={<IconDownload size={14} strokeWidth={2.5} />}
+              disabled={pendente || !pronto || lendoAVersaoZero || faltaNaVersao != null}
+              // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
+              // que só existe para quem enxerga a tela.
+              ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}
+              onClick={gerar}
+            >
+              {pendente
+                ? `Gerando ${tipo}...`
+                : novaVersao.modo === "incorporacao" && daVersaoZero
+                  ? `Incorporar e Gerar ${tipo}`
+                  : retificando && daVersaoZero
+                    ? `Retificar e Gerar ${tipo}`
+                    : `Finalizar e Gerar ${tipo}`}
+            </Button>
+          </>
         )}
       </div>
 

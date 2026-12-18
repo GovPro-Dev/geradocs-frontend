@@ -8,8 +8,12 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estado
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
 import { FormularioDeNorma } from "@/components/normas/formulario-de-norma"
+import { NormasGerais } from "@/components/normas/normas-gerais"
 import { useNormas, usePerfil } from "@/lib/api/hooks"
+import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import { DADOS_VAZIOS } from "@/lib/normas/norma"
+
+const NORMA_NOVA = "norma-nova"
 
 /**
  * Normas do Órgão: o acervo de regulamentação própria da entidade.
@@ -26,6 +30,8 @@ export default function NormasDoOrgao() {
   const showToast = useToast()
   const { normas, cadastrar } = useNormas()
   const [cadastrando, setCadastrando] = useState(false)
+  // A norma digitada e não cadastrada volta com o formulário aberto (§150).
+  useAbrirComRascunho(coordenador ? NORMA_NOVA : null, () => setCadastrando(true))
 
   const vigentes = (normas.data ?? []).filter((n) => n.vigente).length
 
@@ -48,20 +54,24 @@ export default function NormasDoOrgao() {
         <div className="mb-5 rounded-card border border-border bg-surface p-5">
           <h2 className="m-0 mb-4 font-display text-lg font-bold text-text-1">Nova Norma</h2>
           <FormularioDeNorma
+            chave={NORMA_NOVA}
             modo="cadastro"
             inicial={DADOS_VAZIOS}
             pendente={cadastrar.isPending}
-            onEnviar={(dados, arquivo) => {
+            substituiveis={(normas.data ?? []).filter((n) => n.vigente)}
+            onEnviar={(dados, arquivo, substitui) => {
               if (!arquivo) return
               cadastrar.mutate(
-                { dados, arquivo },
+                { dados, arquivo, ...(substitui ? { substitui } : {}) },
                 {
                   onSuccess: (norma) => {
+                    esquecerRascunho(NORMA_NOVA)
                     setCadastrando(false)
+                    const substituida = substitui ? " A norma substituída foi revogada." : ""
                     showToast(
                       norma.arquivo.textoDisponivel
-                        ? "Norma cadastrada."
-                        : "Norma cadastrada, mas sem texto legível: a IA não vai conseguir lê-la.",
+                        ? `Norma cadastrada.${substituida}`
+                        : `Norma cadastrada, mas sem texto legível: a IA não vai conseguir lê-la.${substituida}`,
                     )
                   },
                   onError: (erro) =>
@@ -105,6 +115,7 @@ export default function NormasDoOrgao() {
         </>
       )}
 
+      <NormasGerais />
     </div>
   )
 }

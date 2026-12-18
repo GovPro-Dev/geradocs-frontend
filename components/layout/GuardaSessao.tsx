@@ -2,13 +2,14 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, type ReactNode } from "react"
 
 import { MarcaCarregando } from "@/components/shared/marca-carregando"
 import { Button } from "@/components/ui"
 import { aoExpirarSessao } from "@/lib/api/client"
 import { chaves, useSessao } from "@/lib/api/hooks"
 import { ROTA_PAINEL, rotaPermitida } from "@/lib/auth/acesso"
+import { entrarNaAba } from "@/lib/navegador/rascunho-local"
 
 import { useRotaAtual } from "./use-rota-atual"
 
@@ -34,6 +35,13 @@ export default function GuardaSessao({ children }: { children: ReactNode }) {
       }),
     [queryClient],
   )
+
+  // Os rascunhos da aba são de quem os digitou (decisão 150). O efeito de layout
+  // roda antes dos efeitos das telas, que são os que recolocam o rascunho.
+  const usuarioId = sessao.data?.usuario.id
+  useLayoutEffect(() => {
+    if (usuarioId) entrarNaAba(usuarioId)
+  }, [usuarioId])
 
   const perfil = sessao.data?.usuario.perfilAcesso
   const semSessao = sessao.isSuccess && sessao.data === null

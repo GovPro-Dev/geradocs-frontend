@@ -129,18 +129,56 @@ export async function baixarArquivo(
  * A juntada dos documentos gerados, na ordem dada, num arquivo só (ADR-048).
  *
  * A ordem dos tipos é a ordem na juntada: vai na consulta, repetindo o
- * parâmetro, e o servidor a respeita.
+ * parâmetro, e o servidor a respeita. Os despachos de resposta, quando
+ * escolhidos, abrem a juntada, antes dos documentos (ADR-120).
  */
 export async function baixarJuntada(
   processoId: string,
   formato: FormatoArquivo,
   ordem: TipoDocumento[],
+  despachos: string[] = [],
 ) {
   const consulta = new URLSearchParams({ format: formato });
+  for (const manifestacaoId of despachos) consulta.append("responses", manifestacaoId);
   for (const tipo of ordem) consulta.append("documents", tipos[tipo]);
   return baixarProtegido(
     `/procurement-processes/${encodeURIComponent(processoId)}/bundle?${consulta.toString()}`,
   );
+}
+
+/** Um despacho de resposta que pode abrir a juntada: o vigente da manifestação (ADR-120). */
+export interface DespachoParaJuntada {
+  manifestacaoId: string;
+  /** "Parecer jurídico nº 471/2025 · Procuradoria", como o marcador do PDF o mostra. */
+  rotulo: string;
+  versao: number;
+  confirmadoEm: string;
+  apontamentos: number;
+  abertos: number;
+}
+
+interface DespachoParaJuntadaApi {
+  manifestationId: string;
+  manifestationLabel: string;
+  version: number;
+  confirmedAt: string;
+  findingsTotal: number;
+  findingsOpen: number;
+}
+
+/** Os despachos vigentes das manifestações ativas do processo, na ordem delas. */
+export async function despachosParaJuntada(processoId: string): Promise<DespachoParaJuntada[]> {
+  const itens = await requisicaoProtegida<DespachoParaJuntadaApi[]>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/bundle/responses`,
+  );
+  return itens.map((item) => ({
+    manifestacaoId: item.manifestationId,
+    rotulo: item.manifestationLabel,
+    versao: item.version,
+    confirmadoEm: item.confirmedAt,
+    apontamentos: item.findingsTotal,
+    abertos: item.findingsOpen,
+  }));
 }
 
 /* ── Acervo do órgão (ADR-025) ─────────────────────────────────────────────── */
@@ -224,6 +262,7 @@ interface JuntadaDaApi {
   fileName: string
   createdAt: string
   createdByName: string
+  responses: { manifestationId: string; manifestationLabel: string; responseVersion: number }[]
   items: { documentType: string; documentVersion: number }[]
 }
 
@@ -236,6 +275,8 @@ export interface Juntada {
   nomeDoArquivo: string
   exportadaEm: string
   exportadaPor: string
+  /** Os despachos de resposta que abriram a juntada, na ordem (ADR-120). */
+  despachos: { manifestacaoId: string; rotulo: string; versao: number }[]
   itens: { tipo: TipoDocumento; versao: number }[]
 }
 
@@ -251,6 +292,11 @@ export async function listarJuntadas(processoId?: string): Promise<Juntada[]> {
     nomeDoArquivo: juntada.fileName,
     exportadaEm: juntada.createdAt,
     exportadaPor: juntada.createdByName,
+    despachos: juntada.responses.map((despacho) => ({
+      manifestacaoId: despacho.manifestationId,
+      rotulo: despacho.manifestationLabel,
+      versao: despacho.responseVersion,
+    })),
     // Tipo que a interface não conhece não vira item sem rótulo.
     itens: juntada.items.flatMap((item) => {
       const tipo = tiposDoServidor[item.documentType]

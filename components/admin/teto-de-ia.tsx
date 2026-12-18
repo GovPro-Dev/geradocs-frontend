@@ -7,6 +7,7 @@ import { IconPencil } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { useDefinirTetoDeIa, useTetoDeIa } from "@/lib/api/hooks"
 import { formatBRL, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 /**
  * O teto mensal de IA de uma entidade (ADR-064 do back-end).
@@ -24,6 +25,17 @@ export function TetoDeIa({ entidadeId, nome }: { entidadeId: string; nome: strin
   const definir = useDefinirTetoDeIa()
   // Texto, e não número: é o que a pessoa digita, com a máscara do campo.
   const [valor, setValor] = useState<string | null>(null)
+  // O teto digitado e não salvo volta com o campo aberto depois de atualizar (§150).
+  const chave = `teto-de-ia:${entidadeId}`
+  const inicial = teto.data?.teto === undefined ? "" : formatNumeroBR(teto.data.teto)
+  const local = useRascunhoLocal(valor !== null && teto.data ? chave : null, { valor: valor ?? "" }, { valor: inicial }, (v) =>
+    setValor(v.valor),
+  )
+  useAbrirComRascunho(teto.data ? chave : null, () => setValor(inicial))
+  const fechar = () => {
+    local.concluir()
+    setValor(null)
+  }
 
   if (teto.isPending) return <span className="text-sm text-text-3">Carregando...</span>
   if (teto.isError) return <span className="text-sm text-text-3">Indisponível</span>
@@ -38,7 +50,7 @@ export function TetoDeIa({ entidadeId, nome }: { entidadeId: string; nome: strin
       {
         onSuccess: () => {
           showToast(`Teto de IA de ${nome} atualizado.`)
-          setValor(null)
+          fechar()
         },
         onError: (e) => showToast(e instanceof Error ? e.message : "Não foi possível definir o teto."),
       },
@@ -55,12 +67,12 @@ export function TetoDeIa({ entidadeId, nome }: { entidadeId: string; nome: strin
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") salvar()
-            if (e.key === "Escape") setValor(null)
+            if (e.key === "Escape") fechar()
           }}
         >
           <MoneyInput value={valor} onChange={setValor} ariaLabel={`Teto mensal de IA de ${nome}`} />
           <p id={`motivo-teto-${entidadeId}`} className="m-0 mt-1 text-xs text-text-3">
-            Por mês. Zero desliga a IA da entidade.
+            {local.recuperado ? "Recuperado, ainda não salvo." : "Por mês. Zero desliga a IA da entidade."}
           </p>
         </div>
         <Button
@@ -71,7 +83,7 @@ export function TetoDeIa({ entidadeId, nome }: { entidadeId: string; nome: strin
         >
           {definir.isPending ? "Salvando..." : "Salvar"}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setValor(null)}>
+        <Button size="sm" variant="secondary" onClick={fechar}>
           Cancelar
         </Button>
       </div>
@@ -96,7 +108,7 @@ export function TetoDeIa({ entidadeId, nome }: { entidadeId: string; nome: strin
         type="button"
         aria-label={`Definir o teto mensal de IA de ${nome}`}
         title="Definir o teto mensal de IA"
-        onClick={() => setValor(atual.teto === undefined ? "" : formatNumeroBR(atual.teto))}
+        onClick={() => setValor(inicial)}
         className="flex size-7 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-text-3 transition-colors hover:bg-ice hover:text-text-1"
       >
         <IconPencil size={13} />

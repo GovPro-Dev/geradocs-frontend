@@ -33,8 +33,10 @@ export function CampoDeUnidade({
   onChange: (unidade: string) => void
   ariaLabel?: string
 }) {
-  const canonica = value === "" || ehUnidadeCanonica(value)
-  const [livre, setLivre] = useState(!canonica)
+  // Unidade fora da lista é campo livre, inclusive a que chega depois da
+  // montagem, como a recuperada da aba (§150), e não só a que estava lá.
+  const [escolheuOutra, setEscolheuOutra] = useState(false)
+  const livre = escolheuOutra || (value !== "" && !ehUnidadeCanonica(value))
 
   const escolhido = livre ? OUTRA_UNIDADE : (siglaDaUnidade(value) ?? "")
 
@@ -45,11 +47,11 @@ export function CampoDeUnidade({
         ariaLabel={ariaLabel}
         onChange={(escolha) => {
           if (escolha === OUTRA_UNIDADE) {
-            setLivre(true)
+            setEscolheuOutra(true)
             onChange("")
             return
           }
-          setLivre(false)
+          setEscolheuOutra(false)
           onChange(escolha)
         }}
         options={[

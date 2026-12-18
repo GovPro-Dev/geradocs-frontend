@@ -48,6 +48,8 @@ beforeAll(() => servidor.listen({ onUnhandledRequest: "error" }))
 afterEach(() => {
   servidor.resetHandlers()
   cleanup()
+  // Os rascunhos da aba (decisão 150) não passam de um teste para o outro.
+  window.sessionStorage.clear()
   vi.restoreAllMocks()
 })
 

@@ -4,6 +4,7 @@ import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import { ordenar } from "@/lib/documentos";
 import { formatNumeroBR, parseValorBR } from "@/lib/format";
 import type {
+  AberturaDoProcessoNovo,
   FichaDaSecretaria,
   FormaDaDispensa,
   FundamentoDaDispensa,
@@ -12,6 +13,9 @@ import type {
   NaturezaDoObjeto,
   NovoProcessoInput,
   Processo,
+  ProcessoNovoAberto,
+  PropostaDoProcessoNovo,
+  VinculoDoProcessoNovo,
   StatusProcesso,
   TipoDocumento,
   EventoDoProcesso,
@@ -36,6 +40,14 @@ const modalidadesDaApi = Object.fromEntries(
 interface ProcessoApi {
   id: string;
   processNumber: string;
+  /** O número do processo no órgão (ADR-096); ausente quando não informado. */
+  externalProtocolNumber?: string | null;
+  /** Nativo ou incorporado (ADR-103); servidor anterior ao campo não o manda, e é nativo. */
+  origin?: "NATIVE" | "IMPORTED";
+  /** A abertura no órgão, só no incorporado (ADR-103). */
+  externalOpenedOn?: string | null;
+  /** Quando foi incorporado, só no incorporado (ADR-103). */
+  importedAt?: string | null;
   organizationId: string;
   departmentId: string;
   departmentName: string;
@@ -65,7 +77,34 @@ interface ProcessoApi {
   updatedAt: string;
   /** O evento mais recente da trilha do processo; ordena a lista. */
   lastActivityAt?: string;
+  /** Os apontamentos abertos das manifestações ativas (ADR-120). */
+  openFindings?: number;
+  /** Desses, os que condicionam o seguimento. */
+  openConditioningFindings?: number;
+  /** Desde quando há despacho de sugestão de arquivamento (ADR-123); nulo sem ele. */
+  archiveSuggestedAt?: string | null;
+  /** O último registro vigente da decisão da autoridade (ADR-125); nulo sem ele. */
+  authorityDecision?: { outcome: "ARCHIVED" | "REVOKED" | "ANNULLED" | "SANITATION"; recordedAt: string } | null;
+  /** O processo antigo de que este nasceu (ADR-126); nulo no processo comum. */
+  restartedFrom?: VinculoApi | null;
+  /** O processo novo aberto a partir deste (ADR-126); nulo sem ele. */
+  restartedInto?: VinculoApi | null;
   version: number;
+}
+
+/** Um lado do vínculo entre o processo antigo e o novo (ADR-126). */
+interface VinculoApi {
+  processId: string;
+  processNumber: string;
+  externalProtocolNumber?: string | null;
+}
+
+function paraVinculo(item: VinculoApi): VinculoDoProcessoNovo {
+  return {
+    processoId: item.processId,
+    numero: item.processNumber,
+    ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
+  };
 }
 
 /** Os tipos do contrato são maiúsculos sem acento; a interface usa o rótulo. */
@@ -90,6 +129,17 @@ interface PaginaApi {
   totalPages: number;
 }
 
+/**
+ * A incorporação do processo, quando o servidor diz que ele é incorporado.
+ *
+ * <p>Só `IMPORTED` com as duas datas conta: a origem ausente (servidor anterior
+ * à ADR-103) ou qualquer outro valor é o processo nativo, como sempre foi.
+ */
+function incorporacaoDe(item: ProcessoApi): Pick<Processo, "incorporacao"> {
+  if (item.origin !== "IMPORTED" || !item.externalOpenedOn || !item.importedAt) return {};
+  return { incorporacao: { abertoNoOrgaoEm: item.externalOpenedOn, incorporadoEm: item.importedAt } };
+}
+
 function mapear(item: ProcessoApi): Processo {
   const modalidade = modalidadesDaApi[item.modality];
   if (!modalidade) {
@@ -99,6 +149,8 @@ function mapear(item: ProcessoApi): Processo {
   return {
     id: item.id,
     numero: item.processNumber,
+    ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
+    ...incorporacaoDe(item),
     entidadeId: item.organizationId,
     objeto: item.objectDescription,
     objetoDemanda: item.demandObject,
@@ -131,6 +183,26 @@ function mapear(item: ProcessoApi): Processo {
     atualizadoEm: item.updatedAt,
     // Servidor anterior ao campo não o manda: a alteração dos dados é o melhor que se sabe.
     ultimaMovimentacaoEm: item.lastActivityAt ?? item.updatedAt,
+    // Servidor anterior à ADR-120 não manda a contagem: sem ela, a tela não afirma zero.
+    ...(item.openFindings === undefined
+      ? {}
+      : {
+          apontamentosAbertos: {
+            total: item.openFindings,
+            condicionantes: item.openConditioningFindings ?? 0,
+          },
+        }),
+    ...(item.archiveSuggestedAt ? { arquivamentoSugeridoEm: item.archiveSuggestedAt } : {}),
+    ...(item.authorityDecision
+      ? {
+          decisaoDaAutoridade: {
+            desfecho: item.authorityDecision.outcome,
+            registradaEm: item.authorityDecision.recordedAt,
+          },
+        }
+      : {}),
+    ...(item.restartedFrom ? { originadoDe: paraVinculo(item.restartedFrom) } : {}),
+    ...(item.restartedInto ? { processoNovo: paraVinculo(item.restartedInto) } : {}),
     etpStatus: "Não iniciado",
     trStatus: "Não iniciado",
     documentos: ordenar(item.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),
@@ -213,6 +285,11 @@ export async function criarProcessoReal(input: NovoProcessoInput): Promise<Proce
       [
         JSON.stringify({
           objectDescription: input.objeto,
+          externalProtocolNumber: input.numeroNoOrgao?.trim() || null,
+          // Só ao incorporar (ADR-103): sem os dois, o servidor abre o nativo.
+          ...(input.incorporacao
+            ? { origin: "IMPORTED", externalOpenedOn: input.incorporacao.abertoNoOrgaoEm }
+            : {}),
           demandObject: input.objetoDemanda,
           modality: modalidades[input.modalidade],
           departmentId: input.secretaria,
@@ -236,6 +313,96 @@ export async function criarProcessoReal(input: NovoProcessoInput): Promise<Proce
     body: corpo,
   });
   return mapear(processo);
+}
+
+interface PropostaApi {
+  processId: string;
+  processNumber: string;
+  externalProtocolNumber?: string | null;
+  data: {
+    objectDescription: string;
+    demandObject?: string | null;
+    modality: string;
+    dispensationGround?: FundamentoDaDispensa | null;
+    dispensationForm?: FormaDaDispensa | null;
+    departmentId?: string | null;
+    departmentName: string;
+    legalBasis?: string | null;
+    urgency: boolean;
+    documents: string[];
+    objectNature?: NaturezaDoObjeto | null;
+  };
+  candidates: { key: string; source: string; summary: string; text: string }[];
+}
+
+function dasRecomecadas(processoId: string, final = ""): string {
+  return `/procurement-processes/${encodeURIComponent(processoId)}/restart${final}`;
+}
+
+/**
+ * A proposta do processo novo a partir do antigo (ADR-126): os dados do antigo
+ * para revisar, com o valor estimado zerado e o número no órgão em branco, e os
+ * candidatos a ponto de atenção.
+ */
+export async function propostaDoProcessoNovo(processoId: string): Promise<PropostaDoProcessoNovo> {
+  const item = await requisicaoProtegida<PropostaApi>(dasRecomecadas(processoId, "/proposal"));
+  const dados = item.data;
+  const modalidade = modalidadesDaApi[dados.modality];
+  if (!modalidade) {
+    throw new Error("A API retornou uma modalidade de processo desconhecida.");
+  }
+  return {
+    processoId: item.processId,
+    numero: item.processNumber,
+    ...(item.externalProtocolNumber ? { numeroNoOrgao: item.externalProtocolNumber } : {}),
+    dados: {
+      objeto: dados.objectDescription,
+      ...(dados.demandObject ? { objetoDemanda: dados.demandObject } : {}),
+      modalidade,
+      ...(dados.dispensationGround ? { fundamentoDaDispensa: dados.dispensationGround } : {}),
+      ...(dados.dispensationForm ? { formaDaDispensa: dados.dispensationForm } : {}),
+      ...(dados.objectNature ? { naturezaDoObjeto: dados.objectNature } : {}),
+      ...(dados.departmentId ? { secretariaId: dados.departmentId } : {}),
+      secretariaNome: dados.departmentName,
+      ...(dados.legalBasis ? { fundamentoLegal: dados.legalBasis } : {}),
+      urgente: dados.urgency,
+      documentos: ordenar(dados.documents.map((tipo) => tiposDaApi[tipo] as TipoDocumento)),
+    },
+    candidatos: item.candidates.map((c) => ({ chave: c.key, origem: c.source, resumo: c.summary, texto: c.text })),
+  };
+}
+
+/** Abre o processo novo a partir do antigo, com os pontos escolhidos; o que veio em branco vai nulo. */
+export async function abrirProcessoNovo(
+  processoId: string,
+  input: AberturaDoProcessoNovo,
+): Promise<ProcessoNovoAberto> {
+  const resposta = await requisicaoProtegida<{ processId: string; processNumber: string; inheritedPoints: number }>(
+    dasRecomecadas(processoId),
+    {
+      method: "POST",
+      body: JSON.stringify({
+        objectDescription: input.objeto.trim(),
+        demandObject: input.objetoDemanda?.trim() || null,
+        modality: modalidades[input.modalidade],
+        dispensationGround: input.fundamentoDaDispensa ?? null,
+        dispensationForm: input.formaDaDispensa ?? null,
+        objectNature: input.naturezaDoObjeto ?? null,
+        departmentId: input.secretaria,
+        estimatedValue: input.valorEstimado,
+        legalBasis: input.fundamentoLegal?.trim() || null,
+        externalProtocolNumber: input.numeroNoOrgao?.trim() || null,
+        urgency: input.urgente,
+        documents: input.documentos.map((tipo) => tipos[tipo]),
+        points: input.pontos,
+      }),
+    },
+  );
+  return {
+    processoId: resposta.processId,
+    numero: resposta.processNumber,
+    pontosHerdados: resposta.inheritedPoints,
+  };
 }
 
 export async function obterProcesso(id: string): Promise<Processo> {
@@ -269,6 +436,10 @@ export async function atualizarProcessoReal(
     formaDaDispensa?: FormaDaDispensa | null;
     /** A natureza do objeto (ADR-053); ausente, reenvia a atual; `null` retira. */
     naturezaDoObjeto?: NaturezaDoObjeto | null;
+    /** O número do processo no órgão (ADR-096); ausente, mantém o atual; em branco, retira. */
+    numeroNoOrgao?: string;
+    /** A abertura no órgão (`AAAA-MM-DD`), só no incorporado (ADR-103); ausente, mantém a atual. */
+    abertoNoOrgaoEm?: string;
     /** Por que mudou; vai literal para a trilha do servidor (ADR-024). */
     motivo?: string;
     /** A secretaria requisitante; ausente, o servidor mantém a atual. */
@@ -286,6 +457,10 @@ export async function atualizarProcessoReal(
       headers: { "If-Match": `"${atual.versao ?? 0}"` },
       body: JSON.stringify({
         objectDescription: mudancas.objeto ?? atual.objeto,
+        // Ausente o servidor mantém o atual, e em branco apaga (ADR-096).
+        ...(mudancas.numeroNoOrgao === undefined ? {} : { externalProtocolNumber: mudancas.numeroNoOrgao.trim() }),
+        // Ausente o servidor mantém a atual; o nativo recusa a data (ADR-103).
+        ...(mudancas.abertoNoOrgaoEm === undefined ? {} : { externalOpenedOn: mudancas.abertoNoOrgaoEm }),
         demandObject: mudancas.objetoDemanda ?? atual.objetoDemanda,
         modality: modalidades[mudancas.modalidade ?? atual.modalidade],
         // Reenviado como o resto: o PATCH troca o recurso inteiro, e omiti-lo
@@ -492,6 +667,20 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   BUNDLE_EXPORTED: "juntada_exportada",
   DFD_ATTACHED: "dfd_anexado",
   CONTRACTING_CONTEXTS_CONFIRMED: "contextos_confirmados",
+  DOCUMENT_REGULATION_NOTICE_KEPT: "aviso_de_norma_mantido",
+  PROCUREMENT_PROCESS_IMPORTED: "incorporacao",
+  DOCUMENT_EXTERNAL_VERSION_ATTACHED: "documento_externo",
+  MANIFESTATION_ATTACHED: "manifestacao_anexada",
+  MANIFESTATION_UPDATED: "manifestacao_corrigida",
+  MANIFESTATION_EXCLUDED: "manifestacao_excluida",
+  FINDING_RECORDED: "apontamento_registrado",
+  FINDING_UPDATED: "apontamento_corrigido",
+  FINDING_RESOLVED: "apontamento_resolvido",
+  FINDING_REOPENED: "apontamento_reaberto",
+  FINDING_EXCLUDED: "apontamento_excluido",
+  FINDING_CHECKED: "apontamentos_conferidos",
+  DOCUMENT_WARNING_ACKNOWLEDGED: "aviso_ciente",
+  DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED: "coerencia_ciente",
 }
 
 interface TrilhaDaApi {
