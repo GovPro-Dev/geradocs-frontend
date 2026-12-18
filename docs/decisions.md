@@ -1837,3 +1837,23 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - O recorte de páginas do PDF: a faixa só vale sobre o arquivo, que não é guardado.
   - O questionário público da GovPri (onboarding): página sem conta, em que sair e trocar de pessoa não apagariam nada; as respostas são o contato de um visitante, e o aviso de dados promete que ficam só com a GovPro. São cliques que se refazem em um minuto.
   - Os campos dos painéis do editor de seção (orientação da IA, dotação, nova versão) já entram no rascunho do editor.
+
+## 151. A coleta de preço é conferida antes de gravar, e o painel da Cotação não cita norma federal (18/12/2026)
+
+- **O que era.** No teste em produção de 18/12/2026 (Cotação do processo de teste PROC-2026-000011, na organização de demonstração), a tela aceitou:
+  - preço de R$ 987.654.321,00;
+  - coleta datada de 01/06/2027;
+  - CNPJ com dígito errado.
+  O painel ainda citava a IN SEGES/ME nº 65/2021, que é federal, para o município ("Art. 6º, § 5º", "Art. 5º, § 1º"). O Banco de Preços em Saúde aparecia como se fosse do PNCP, e o campo do item ficava desabilitado e vazio enquanto os itens carregavam.
+- **Agora.**
+  - **Conferência antes de gravar** (`lib/dominio/coleta-de-preco.ts`), com o motivo ao lado do botão "Registrar Preço":
+    - preço até R$ 999.999.999,99;
+    - coleta que não está no futuro, com 10 minutos de folga;
+    - CNPJ ou CPF com dígitos certos, inclusive o CNPJ alfanumérico;
+    - validade da proposta que não é anterior à coleta.
+    São as mesmas regras do servidor (ADR-137 do back-end).
+  - **Aviso de coleta antiga:** a coleta com mais de um ano ganha a etiqueta "Coletado há mais de um ano". É aviso, não bloqueio.
+  - **Avisos do painel:** citam o Art. 23 da Lei 14.133/21 ou só pedem a justificativa, sem a IN.
+  - **Rótulo do BPS:** passa a ser "Banco de Preços em Saúde (BPS), do Ministério da Saúde". O rótulo antigo, já gravado em coletas, continua reconhecido como a mesma fonte (`canonica`).
+  - **Carregamento:** o campo do item diz "Carregando os itens do processo..." enquanto carrega.
+- **O que fica para depois.** A busca de preços no Compras.gov e no PNCP e a data da compra de origem são da ADR-138 do back-end.
