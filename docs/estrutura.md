@@ -53,9 +53,10 @@ GeraDocs/
 ├── components/                   # INTERFACE REUTILIZÁVEL (sem lógica de negócio, sem fetch)
 │   ├── ui/                       # Design System GovPro/GeraDocs portado para React (primitivos)
 │   │   ├── index.ts              # Barrel — IMPORTE SEMPRE DAQUI: import { Button } from "@/components/ui"
-│   │   ├── actions.tsx           # Button, Toggle
-│   │   ├── forms.tsx             # Input, Textarea, Select, FormField, FileUpload, ChoiceCard, SearchInput,
-│   │   │                         #   FilterTabs, Dropdown, MoneyInput, QuantityInput, CheckMark
+│   │   ├── actions.tsx           # Button, FileButton, Toggle
+│   │   ├── calendario.tsx        # DateInput, DateTimeInput (campo de data com o calendário da plataforma)
+│   │   ├── forms.tsx             # Input, Textarea, FormField, FileUpload, ChoiceCard, SearchInput,
+│   │   │                         #   FilterTabs, Dropdown, Checkbox, MoneyInput, QuantityInput, CheckMark
 │   │   ├── feedback.tsx          # StatusBadge, DocPill, Tag, StatCard, ProgressBar, ValidationMsg, InfoBanner
 │   │   ├── navigation.tsx        # SectionBlock, StepIndicator
 │   │   └── icons.tsx             # Ícones de linha estilo Lucide (zero emoji na interface)
@@ -78,6 +79,8 @@ GeraDocs/
 │   ├── types.ts                  # Modelo de domínio congelado: Processo, SecaoDocumento, AchadoDFD,
 │   │                             #   TransicaoAprovacao, Tenant, papéis, vocabulários de status
 │   ├── format.ts                 # Formatação pt-BR: formatBRL, formatData, formatDataHora
+│   ├── calendario.ts             # Datas do DateInput: máscara dd/mm/aaaa, validação, contas do calendário
+│   ├── arquivos.ts               # Formatos de arquivo legíveis ("PDF, DOCX") a partir do accept
 │   ├── documentos/               # CATÁLOGO DE DOCUMENTOS — fonte única (ver docs/fluxo-contratacao.md)
 │   │   ├── catalogo.ts           # CATALOGO, ORDEM_FLUXO, REGRA_MODALIDADE + helpers (porSlug, ordenar,
 │   │   │                         #   pendencias, totalSecoes). Metadados por tipo vivem SÓ aqui.

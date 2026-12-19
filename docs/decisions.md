@@ -1857,3 +1857,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **Rótulo do BPS:** passa a ser "Banco de Preços em Saúde (BPS), do Ministério da Saúde". O rótulo antigo, já gravado em coletas, continua reconhecido como a mesma fonte (`canonica`).
   - **Carregamento:** o campo do item diz "Carregando os itens do processo..." enquanto carrega.
 - **O que fica para depois.** A busca de preços no Compras.gov e no PNCP e a data da compra de origem são da ADR-138 do back-end.
+
+## 152. Data, lista, caixa de marcar e arquivo com os controles da plataforma (19/12/2026)
+
+- **O que era.** Dez campos de data usavam o `<input type="date">` nativo, que o Chrome, o Safari e o Windows desenham cada um do seu jeito, em inglês em alguns sistemas. Duas listas usavam o `<select>` nativo, dezenove caixas de marcar eram as do sistema, e seis telas montavam à mão o campo de arquivo escondido atrás de um botão.
+- **Agora.**
+  - **`DateInput` / `DateTimeInput`** (`components/ui/calendario.tsx`): campo dd/mm/aaaa com máscara e o calendário da plataforma (dias, meses e anos, todo pelo teclado, Hoje e Limpar). O valor continua o ISO que o servidor grava. Texto pela metade não vira `""`: fica o texto, e a tela diz "Data incompleta" ou "Esta data não existe" (`lib/calendario.ts`), em vez de gravar sem data.
+  - **`Dropdown`** no lugar do `<select>`, com o teclado da lista do sistema (setas, Home, End, busca pelas primeiras letras, Esc, Tab). O `Select` saiu do kit.
+  - **`Checkbox`**: a caixa nativa fica por baixo, invisível, e a desenhada é a da plataforma.
+  - **`FileButton`** para o botão que abre a janela de arquivos, e **`FileUpload`** aceitando arquivo solto. O kit entrega todo arquivo: a recusa de formato é da tela, com a mensagem dela, e do servidor. O brasão, que passou a aceitar arquivo solto, recusa o que não é PNG nem JPEG antes da subida.
+  - **Lint** (`eslint.config.mjs`): fora de `components/ui`, `<select>` e `<input>` de data, hora, caixa de marcar, opção e arquivo dão erro.
+- **Limites.** `min` e `max` do campo de data só travam o calendário; o intervalo do que foi digitado segue com os validadores das telas e com o servidor. Cada tela confere o texto antes de enviar: o registro do DFD não conferia e gravava sem a data prevista; a homologação achou, e ele passou a travar com o motivo, com teste.
