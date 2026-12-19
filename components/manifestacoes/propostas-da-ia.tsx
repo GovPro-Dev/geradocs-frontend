@@ -2,7 +2,7 @@
 
 import { useId } from "react"
 
-import { Button, InfoBanner, Tag } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag } from "@/components/ui"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
 import { CATALOGO } from "@/lib/documentos/catalogo"
@@ -78,12 +78,11 @@ export function HomologacaoNoArquivo({
         <p className="m-0 text-base break-words text-text-1">{abertura}</p>
       </div>
       <label htmlFor={`${id}-homologacao`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-homologacao`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
+        <Checkbox
           checked={registrar}
-          onChange={(e) => onRegistrar(e.target.checked)}
+          onChange={onRegistrar}
+          id={`${id}-homologacao`}
+          className="mt-0.5"
         />
         <span>
           Registrar a homologação como manifestação própria, ligada a este arquivo, sem anexar de novo. Os
@@ -130,14 +129,13 @@ export function ListaDePropostas({
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <label className="flex min-w-0 cursor-pointer items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-royal"
+                <Checkbox
                   checked={p.marcada && !bloqueada}
+                  onChange={(marcou) => onMudar(p.proposta.indice, { marcada: marcou })}
+                  className="mt-0.5"
                   disabled={bloqueada}
-                  aria-describedby={bloqueada ? `${id}-sem-lugar-${numero}` : undefined}
-                  aria-label={`Registrar a proposta ${numero}`}
-                  onChange={(e) => onMudar(p.proposta.indice, { marcada: e.target.checked })}
+                  ariaDescribedBy={bloqueada ? `${id}-sem-lugar-${numero}` : undefined}
+                  ariaLabel={`Registrar a proposta ${numero}`}
                 />
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-semibold break-words text-text-1">

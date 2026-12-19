@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, FormField, InfoBanner, Input, Textarea, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, FormField, InfoBanner, Input, Textarea, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -298,12 +298,11 @@ function PreviaDaImagem({
       </InfoBanner>
 
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-ciencia`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
+        <Checkbox
           checked={ciencia}
-          onChange={(e) => onCiencia(e.target.checked)}
+          onChange={onCiencia}
+          id={`${id}-ciencia`}
+          className="mt-0.5"
         />
         <span>
           Estou ciente de que as páginas escolhidas vão como estão para a IA de um terceiro, com os dados pessoais que

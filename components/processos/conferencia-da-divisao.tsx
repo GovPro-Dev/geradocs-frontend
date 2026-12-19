@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react"
 
-import { Button, Dropdown, InfoBanner, Tag, ValidationMsg, type DropdownOption } from "@/components/ui"
+import { Button, Checkbox, Dropdown, InfoBanner, Tag, type DropdownOption, ValidationMsg } from "@/components/ui"
 import { ApiError } from "@/lib/api/auth-client"
 import { useConfirmarDivisao } from "@/lib/api/hooks"
 import { SugestaoDaIaNaDivisao } from "@/components/processos/sugestao-da-ia-na-divisao"
@@ -371,12 +371,10 @@ export function ConferenciaDaDivisao({
             {substituidas.map((secao) => secao.titulo).join("; ")}. O texto atual não vai para versão nenhuma.
           </span>
           <label htmlFor={`${id}-substituir`} className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
-            <input
-              id={`${id}-substituir`}
-              type="checkbox"
-              className="size-4 accent-royal"
+            <Checkbox
               checked={substituir}
-              onChange={(e) => setSubstituir(e.target.checked)}
+              onChange={setSubstituir}
+              id={`${id}-substituir`}
             />
             Substituir o texto atual
           </label>

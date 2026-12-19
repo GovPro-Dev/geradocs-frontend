@@ -1,9 +1,9 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 
-import { Button, SectionBlock, Textarea } from "@/components/ui"
-import { IconImage, IconUpload } from "@/components/ui/icons"
+import { Button, FileButton, FileUpload, SectionBlock, Textarea } from "@/components/ui"
+import { IconImage } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -41,7 +41,6 @@ export default function Timbre() {
   const enviarBrasaoDoNome = useEnviarBrasao(entidadeId)
   const removerBrasaoDoNome = useRemoverBrasao(entidadeId)
 
-  const seletorDeBrasao = useRef<HTMLInputElement>(null)
   const [cabecalho, setCabecalho] = useState("")
   const [rodape, setRodape] = useState("")
   const erroDoCabecalho = erroTextoDoTimbre(cabecalho, "O cabeçalho")
@@ -93,6 +92,11 @@ export default function Timbre() {
    * com ele.
    */
   const selecionarBrasao = (arquivo: File) => {
+    // A janela de arquivos já filtra; o arquivo solto na área, não.
+    if (!FORMATOS_DE_BRASAO.split(",").includes(arquivo.type)) {
+      showToast("O brasão precisa ser PNG ou JPEG.")
+      return
+    }
     if (arquivo.size > TAMANHO_MAXIMO_DO_BRASAO) {
       showToast(
         `O brasão tem ${formatarBytes(arquivo.size)} e o limite é ${formatarBytes(TAMANHO_MAXIMO_DO_BRASAO)}.`,
@@ -114,20 +118,6 @@ export default function Timbre() {
             title="Logotipo / Brasão da Entidade"
             hint="PNG ou JPEG, até 512 KB."
           >
-            <input
-              ref={seletorDeBrasao}
-              type="file"
-              accept={FORMATOS_DE_BRASAO}
-              className="hidden"
-              aria-label="Escolher o brasão da entidade"
-              onChange={(e) => {
-                const arquivo = e.target.files?.[0]
-                // Zera: escolher o mesmo arquivo duas vezes não dispara
-                // `change`, e a segunda tentativa pareceria travada.
-                e.target.value = ""
-                if (arquivo) selecionarBrasao(arquivo)
-              }}
-            />
             {timbre.data.temBrasao ? (
               <div className="flex items-center gap-4">
                 <div className="flex size-20 items-center justify-center overflow-hidden rounded-xl border border-border bg-border-soft text-text-muted">
@@ -148,14 +138,15 @@ export default function Timbre() {
                     Sai no cabeçalho de todo documento gerado por este órgão.
                   </div>
                   <div className="mt-2.5 flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
+                    <FileButton
+                      accept={FORMATOS_DE_BRASAO}
+                      ariaLabel="Escolher o brasão da entidade"
+                      onArquivo={selecionarBrasao}
+                      icon={null}
                       disabled={enviarBrasaoDoNome.isPending}
-                      onClick={() => seletorDeBrasao.current?.click()}
                     >
                       {enviarBrasaoDoNome.isPending ? "Enviando..." : "Substituir"}
-                    </Button>
+                    </FileButton>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -172,19 +163,14 @@ export default function Timbre() {
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => seletorDeBrasao.current?.click()}
-                className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left"
-              >
-                <div className="rounded-md border-2 border-dashed border-text-faint bg-surface-upload px-5 py-4.5 text-center transition-colors">
-                  <span className="mx-auto mb-2 block w-5 text-text-muted">
-                    <IconUpload size={20} strokeWidth={1.5} />
-                  </span>
-                  <p className="m-0 text-base text-text-3">Clique para selecionar o brasão</p>
-                  <p className="mt-1 mb-0 text-xs text-text-muted">PNG ou JPEG</p>
-                </div>
-              </button>
+              <FileUpload
+                file={null}
+                onChange={() => undefined}
+                onArquivo={(arquivo) => arquivo && selecionarBrasao(arquivo)}
+                accept={`${FORMATOS_DE_BRASAO},.png,.jpg,.jpeg`}
+                placeholder="Clique para selecionar ou arraste o brasão"
+                ariaLabel="Escolher o brasão da entidade"
+              />
             )}
           </SectionBlock>
 

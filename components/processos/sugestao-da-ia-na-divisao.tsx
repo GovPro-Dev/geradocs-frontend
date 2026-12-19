@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useEstadoDaIa, usePreviaDaIaNaDivisao, useSugerirDivisaoComIa } from "@/lib/api/hooks"
@@ -138,12 +138,11 @@ export function SugestaoDaIaNaDivisao({
               return (
                 <li key={bloco.bloco} className="rounded-md border border-border-soft px-3 py-2">
                   <label className="flex cursor-pointer items-start gap-2">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-royal"
+                    <Checkbox
                       checked={marcado}
-                      aria-label={`Enviar ${rotulo}`}
-                      onChange={(e) => alternar(bloco.bloco, e.target.checked)}
+                      onChange={(marcou) => alternar(bloco.bloco, marcou)}
+                      className="mt-0.5"
+                      ariaLabel={`Enviar ${rotulo}`}
                     />
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="text-sm font-semibold break-words text-text-1">{rotulo}</span>
@@ -179,12 +178,11 @@ export function SugestaoDaIaNaDivisao({
           )}
 
           <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-            <input
-              id={`${id}-ciencia`}
-              type="checkbox"
-              className="mt-0.5 size-4 accent-royal"
+            <Checkbox
               checked={ciencia}
-              onChange={(e) => setCiencia(e.target.checked)}
+              onChange={setCiencia}
+              id={`${id}-ciencia`}
+              className="mt-0.5"
             />
             <span>
               Estou ciente de que os trechos marcados vão para a IA de um terceiro. CPF, e-mail, telefone e OAB saem

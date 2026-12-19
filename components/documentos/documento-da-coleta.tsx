@@ -1,13 +1,17 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 
-import { Button, Tag } from "@/components/ui"
+import { Button, FileButton, Tag } from "@/components/ui"
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { useAnexarDocumentoDaColeta } from "@/lib/api/hooks"
 import { baixarDocumentoDaColeta, type ColetaDePreco } from "@/lib/api/procurement-client"
 import { formatarBytes } from "@/lib/format"
+
+/** Comprovante de preço: documento, planilha ou a captura da página. */
+const FORMATOS_DO_SUPORTE =
+  "application/pdf,.pdf,.docx,.xlsx,.xls,.csv,image/png,image/jpeg,.png,.jpg,.jpeg"
 
 /**
  * O documento que dá suporte a um preço coletado.
@@ -31,11 +35,10 @@ export function DocumentoDaColeta({
 }) {
   const anexar = useAnexarDocumentoDaColeta(processoId)
   const showToast = useToast()
-  const campo = useRef<HTMLInputElement>(null)
   const [baixando, setBaixando] = useState(false)
+  const rotuloDoCampo = `Documento de suporte de ${coleta.item} · ${coleta.fonte}`
 
-  const enviar = (arquivo: File | null) => {
-    if (!arquivo) return
+  const enviar = (arquivo: File) => {
     anexar.mutate(
       { coletaId: coleta.id, arquivo },
       {
@@ -68,14 +71,6 @@ export function DocumentoDaColeta({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input
-        ref={campo}
-        type="file"
-        accept="application/pdf,.pdf,.docx,.xlsx,.xls,.csv,image/png,image/jpeg,.png,.jpg,.jpeg"
-        aria-label={`Documento de suporte de ${coleta.item} · ${coleta.fonte}`}
-        onChange={(e) => enviar(e.target.files?.[0] ?? null)}
-        className="sr-only"
-      />
       {coleta.documento ? (
         <>
           <Tag tone="success">Com documento de suporte</Tag>
@@ -91,27 +86,28 @@ export function DocumentoDaColeta({
           >
             {baixando ? "Baixando..." : "Baixar"}
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
+          <FileButton
+            accept={FORMATOS_DO_SUPORTE}
+            ariaLabel={rotuloDoCampo}
+            onArquivo={enviar}
+            icon={null}
             disabled={anexar.isPending}
-            onClick={() => campo.current?.click()}
           >
             {anexar.isPending ? "Anexando..." : "Substituir"}
-          </Button>
+          </FileButton>
         </>
       ) : (
         <>
           <Tag tone="warning">Sem documento de suporte</Tag>
-          <Button
-            size="sm"
-            variant="secondary"
+          <FileButton
+            accept={FORMATOS_DO_SUPORTE}
+            ariaLabel={rotuloDoCampo}
+            onArquivo={enviar}
             icon={<IconUpload size={13} />}
             disabled={anexar.isPending}
-            onClick={() => campo.current?.click()}
           >
             {anexar.isPending ? "Anexando..." : "Anexar comprovante"}
-          </Button>
+          </FileButton>
         </>
       )}
     </div>

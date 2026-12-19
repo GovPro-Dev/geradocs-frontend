@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -249,13 +249,12 @@ export function ClausulasCondicionais({
                       marcada ? "border-tint-royal-border bg-tint-royal-bg" : "border-border-soft bg-surface"
                     }`}
                   >
-                    <input
-                      id={idDaCaixa}
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0 accent-royal"
+                    <Checkbox
                       checked={marcada}
-                      disabled={comAMae || !emDia}
                       onChange={() => alternar(clausula.id)}
+                      id={idDaCaixa}
+                      className="mt-1"
+                      disabled={comAMae || !emDia}
                     />
                     <span className="flex min-w-0 flex-col gap-1">
                       {/* A prévia já começa pela numeração da minuta ("10.2. (Se for o caso) ..."). */}

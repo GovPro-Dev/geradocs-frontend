@@ -79,7 +79,10 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
   await abertura.fill("2099-01-01")
   await expect(page.getByText("A data de abertura no órgão não pode ser futura.")).toBeVisible()
   await expect(continuar).toBeDisabled()
-  await abertura.fill("2025-10-07")
+  // Digitada como se lê: a máscara põe as barras, e o servidor recebe o ISO.
+  await abertura.fill("")
+  await abertura.pressSequentially("07102025")
+  await expect(abertura).toHaveValue("07/10/2025")
   await expect(page.getByText("Abertura no órgão", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText(
     "07/10/2025",
   )
@@ -144,7 +147,7 @@ test("na capa: a etiqueta, as datas, a correção da abertura e a trilha da inco
   const data = page.getByLabel("Data de abertura no órgão")
   const numero = page.getByRole("textbox", { name: "Número do processo no órgão" })
   const salvar = page.getByRole("button", { name: /^Salvar/ })
-  await expect(data).toHaveValue("2025-10-07")
+  await expect(data).toHaveValue("07/10/2025")
   await expect(numero).toHaveValue("004521/2025")
 
   // O incorporado não fica sem número.
@@ -160,7 +163,14 @@ test("na capa: a etiqueta, as datas, a correção da abertura e a trilha da inco
   await data.fill("2099-01-01")
   await expect(page.locator("p:not(.sr-only)", { hasText: "A data de abertura no órgão não pode ser futura." })).toBeVisible()
   await expect(salvar).toBeDisabled()
-  await data.fill("2025-10-08")
+  // Escolhida no calendário da plataforma, e não no do navegador.
+  await data.fill("2025-10-07")
+  await page.getByRole("button", { name: "Abrir calendário" }).click()
+  const calendario = page.getByRole("dialog", { name: "Calendário" })
+  await expect(calendario.getByRole("button", { name: /^Outubro de 2025/ })).toBeVisible()
+  await calendario.getByRole("button", { name: "8 de outubro de 2025", exact: true }).click()
+  await expect(calendario).toHaveCount(0)
+  await expect(data).toHaveValue("08/10/2025")
   await salvar.click()
 
   await expect.poll(() => patches.length).toBe(1)

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -237,13 +237,12 @@ function Previa({
           return (
             <li key={item.apontamentoId} className="rounded-md border border-border-soft px-3 py-2">
               <label className="flex cursor-pointer items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-royal"
+                <Checkbox
                   checked={marcado}
+                  onChange={(marcou) => onAlternar(item.apontamentoId, marcou)}
+                  className="mt-0.5"
                   disabled={atualizando || pendente}
-                  aria-label={`Conferir o item ${item.ordem}`}
-                  onChange={(e) => onAlternar(item.apontamentoId, e.target.checked)}
+                  ariaLabel={`Conferir o item ${item.ordem}`}
                 />
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-medium break-words text-text-1">
@@ -294,12 +293,11 @@ function Previa({
       )}
 
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-ciencia`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
+        <Checkbox
           checked={ciencia}
-          onChange={(e) => onCiencia(e.target.checked)}
+          onChange={onCiencia}
+          id={`${id}-ciencia`}
+          className="mt-0.5"
         />
         <span>
           Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, e-mail, telefone

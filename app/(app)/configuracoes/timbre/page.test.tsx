@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import Timbre from "@/app/(app)/configuracoes/timbre/page"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -130,6 +130,30 @@ describe("timbre do órgão", () => {
     )
 
     await waitFor(() => expect(enviou).toBe(false))
+  })
+
+  it("o brasão solto na área sobe; o que não é PNG nem JPEG é recusado antes da subida", async () => {
+    comTimbre({ hasLogo: false })
+    const enviados: string[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/organizations/:id/letterhead/logo`, async ({ request }) => {
+        const arquivo = (await request.formData()).get("file")
+        enviados.push(arquivo instanceof File ? arquivo.name : "?")
+        return HttpResponse.json({ hasLogo: true, headerText: "", footerText: "", version: 2 })
+      }),
+    )
+    renderizar(<Timbre />)
+    const area = (await screen.findByText("Clique para selecionar ou arraste o brasão")).closest("label")!
+    expect(screen.getByText("PNG, JPG, JPEG")).toBeInTheDocument()
+
+    fireEvent.drop(area, {
+      dataTransfer: { files: [new File(["%PDF"], "brasao.pdf", { type: "application/pdf" })] },
+    })
+    fireEvent.drop(area, {
+      dataTransfer: { files: [new File([new Uint8Array([137, 80])], "brasao.png", { type: "image/png" })] },
+    })
+
+    await waitFor(() => expect(enviados).toEqual(["brasao.png"]))
   })
 
   it("quem já tem brasão pode substituí-lo ou removê-lo", async () => {
