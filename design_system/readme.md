@@ -76,6 +76,7 @@ In the app the fonts are local `woff2` files in `app/fonts/` (Fontsource, OFL): 
 ### Intentional additions
 
 - `ProgressBar`, `SearchInput`, `FilterTabs` — extracted from repeated inline patterns in the source views (ETP progress, header/list search, ProcessList status filter), not inventions.
+- `ProgressoSegmentado` — a barra com um segmento por item, para o progresso que tem itens opcionais (`components/feedback/ProgressoSegmentado.prompt.md`): os obrigatórios em azul contam no percentual; os opcionais em cinza aparecem e não contam.
 - `MoneyInput` / `QuantityInput` — the masked pt-BR money and quantity fields (`components/forms/MoneyInput.prompt.md`). They own the formatting so no screen can forget it.
 - **Login / auth screen** — `components/chrome/Login.prompt.md`. Outside the app shell, navy gradient background, official GeraDocs logo + GovPro credit. `Input` gained `type` (`text`/`password`/`email`), `autoComplete` and `onKeyDown` (backward-compatible) for the credential fields.
 - **Perfil de acesso** — o chip do perfil (`admin_geral`/`coordenador`/`servidor`) usa `Tag` (`warning`/`success`/`neutral`); é distinto do vocabulário de status de processo.

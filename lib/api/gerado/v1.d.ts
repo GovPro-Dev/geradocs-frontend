@@ -4375,6 +4375,10 @@ export interface components {
             openConditioningFindings: number;
             /** Format: int32 */
             openFindings: number;
+            /** Format: int32 */
+            optionalDocuments: number;
+            /** Format: int32 */
+            optionalDocumentsDone: number;
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */

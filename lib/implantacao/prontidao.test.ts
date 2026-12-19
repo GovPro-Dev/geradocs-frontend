@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { mapearProntidao, type Prontidao } from "@/lib/api/implantation-client"
-import { emLista, itensDoPainel, resumoDoPainel, type ItemDoPainel } from "@/lib/implantacao/prontidao"
+import {
+  emLista,
+  itensDoPainel,
+  resumoDoPainel,
+  segmentosDoPainel,
+  type ItemDoPainel,
+} from "@/lib/implantacao/prontidao"
 import { prontidaoCompletaApi, prontidaoRecemCriadaApi } from "@/lib/teste/prontidao"
 
 const completa = () => mapearProntidao(prontidaoCompletaApi as never)
@@ -201,5 +207,26 @@ describe("painel de prontidão: as frases", () => {
     expect(emLista(["UG"])).toBe("UG")
     expect(emLista(["UG", "endereço"])).toBe("UG e endereço")
     expect(emLista(["a", "b", "c"])).toBe("a, b e c")
+  })
+})
+
+describe("painel de prontidão: a barra", () => {
+  it("um segmento por item; o opcional é feito quando o órgão já tem algum", () => {
+    const vazio = segmentosDoPainel(itensDoPainel(recemCriada()))
+    expect(vazio).toHaveLength(11)
+    expect(vazio.filter((s) => !s.obrigatorio)).toEqual([
+      { rotulo: "Modelos do Órgão", obrigatorio: false, feito: false },
+      { rotulo: "Jurisprudência", obrigatorio: false, feito: false },
+    ])
+    expect(vazio.filter((s) => s.obrigatorio && s.feito)).toHaveLength(1)
+
+    const cheio = segmentosDoPainel(itensDoPainel(completa()))
+    expect(cheio.every((s) => s.feito)).toBe(true)
+    expect(cheio.filter((s) => !s.obrigatorio)).toHaveLength(2)
+  })
+
+  it("atenção não é feito", () => {
+    const itens = itensDoPainel(recemCriada()).map((i) => ({ ...i, situacao: "atencao" as const, feito: false }))
+    expect(segmentosDoPainel(itens).some((s) => s.feito)).toBe(false)
   })
 })

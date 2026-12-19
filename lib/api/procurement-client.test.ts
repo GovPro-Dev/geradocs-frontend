@@ -219,6 +219,27 @@ describe("listarProcessos", () => {
     expect(itens[2]).not.toHaveProperty("obrigatorios")
   })
 
+  it("os opcionais da modalidade vêm à parte, e a API anterior não os manda (ADR-139)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(
+          pagina([
+            { ...processoApi, requiredDocuments: 3, optionalDocuments: 2, optionalDocumentsDone: 1 },
+            { ...processoApi, requiredDocuments: 3, optionalDocuments: 2 },
+            { ...processoApi, requiredDocuments: 3 },
+          ]),
+        ),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.opcionais).toEqual({ total: 2, concluidos: 1 })
+    expect(itens[1]?.opcionais).toEqual({ total: 2, concluidos: 0 })
+    expect(itens[2]).not.toHaveProperty("opcionais")
+  })
+
   it("consulta sem filtro de status quando a tela pede todos", async () => {
     let recebida: URL | undefined
     servidor.use(

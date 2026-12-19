@@ -138,6 +138,84 @@ export function ProgressBar({
   )
 }
 
+/** Um item da barra segmentada. */
+export interface SegmentoDoProgresso {
+  /** Nome do item, para a dica do segmento (ex.: "ETP"). */
+  rotulo?: string
+  /** Conta no percentual. O opcional aparece, mas não conta. */
+  obrigatorio: boolean
+  feito: boolean
+}
+
+const COR_DO_SEGMENTO = {
+  obrigatorioFeito: "bg-royal",
+  obrigatorioFalta: "bg-royal/25",
+  opcionalFeito: "bg-slate",
+  opcionalFalta: "bg-border",
+} as const
+
+/**
+ * Barra com um segmento por item. Obrigatórios em azul (forte quando feitos,
+ * claro quando faltam); opcionais em cinza (escuro feitos, claro faltam). O
+ * percentual, o valor da barra e o texto contam só os obrigatórios.
+ */
+export function ProgressoSegmentado({
+  segmentos,
+  rotulo,
+  largura = "w-24",
+}: {
+  segmentos: SegmentoDoProgresso[]
+  /** Nome acessível da barra (ex.: "Documentos do processo"). */
+  rotulo: string
+  /** Largura da trilha, em classe de token (ex.: "w-24", "w-full"). */
+  largura?: string
+}) {
+  const obrigatorios = segmentos.filter((s) => s.obrigatorio)
+  const opcionais = segmentos.filter((s) => !s.obrigatorio)
+  const feitos = obrigatorios.filter((s) => s.feito).length
+  const opcionaisFeitos = opcionais.filter((s) => s.feito).length
+  const percentual = obrigatorios.length === 0 ? 100 : Math.round((feitos / obrigatorios.length) * 100)
+  const resumo =
+    `${feitos} de ${obrigatorios.length} ${obrigatorios.length === 1 ? "obrigatório" : "obrigatórios"}` +
+    (opcionais.length > 0
+      ? `; ${opcionaisFeitos} de ${opcionais.length} ${opcionais.length === 1 ? "opcional" : "opcionais"}, que não contam`
+      : "")
+  // Obrigatórios primeiro, depois os opcionais, cada grupo na ordem recebida.
+  const ordenados = [...obrigatorios, ...opcionais]
+  return (
+    <span
+      role="progressbar"
+      aria-label={rotulo}
+      aria-valuenow={percentual}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuetext={resumo}
+      title={resumo}
+      className={`flex h-1.5 items-stretch gap-0.5 ${largura}`}
+    >
+      {ordenados.map((s, i) => {
+        const cor = s.obrigatorio
+          ? s.feito
+            ? COR_DO_SEGMENTO.obrigatorioFeito
+            : COR_DO_SEGMENTO.obrigatorioFalta
+          : s.feito
+            ? COR_DO_SEGMENTO.opcionalFeito
+            : COR_DO_SEGMENTO.opcionalFalta
+        // Um respiro a mais entre o último obrigatório e o primeiro opcional.
+        const separa = !s.obrigatorio && i > 0 && ordenados[i - 1]?.obrigatorio === true
+        return (
+          <span
+            key={i}
+            data-segmento={`${s.obrigatorio ? "obrigatorio" : "opcional"}-${s.feito ? "feito" : "falta"}`}
+            title={s.rotulo ? `${s.rotulo}: ${s.feito ? "pronto" : "falta"}${s.obrigatorio ? "" : " (opcional)"}` : undefined}
+            className={`block min-w-1 flex-1 rounded-full transition-colors duration-200 ${cor} ${separa ? "ml-1" : ""}`}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
 /** Mensagem de validação inline sob campos. */
 const validationCfg = {
   ok: { classes: "bg-tint-success-bg text-tint-success-fg", icon: "✓" },
