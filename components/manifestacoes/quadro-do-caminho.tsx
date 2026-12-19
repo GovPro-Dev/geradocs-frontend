@@ -2,12 +2,13 @@
 
 import { type ReactNode, useId, useState } from "react"
 
-import { Button, FormField, Input, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
+import { Button, DateInput, FormField, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useDeclararPublicacaoDoEdital, useQuadroDoCaminho } from "@/lib/api/hooks"
-import { formatBRL, formatContagemBR, formatData } from "@/lib/format"
+import { problemaNaDataDigitada } from "@/lib/calendario"
+import { dataBrasiliaISO, formatBRL, formatContagemBR, formatData } from "@/lib/format"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { QuadroDoCaminho as Quadro } from "@/lib/types"
 
@@ -209,7 +210,9 @@ function PublicacaoDoEdital({ processoId, publicadoEm }: { processoId: string; p
   // vira a base do quadro e sai da aba sozinha.
   const local = useRascunhoLocal(`edital:${processoId}`, { data }, { data: publicadoEm ?? "" }, (v) => setData(v.data))
   const problema =
-    data === "" ? "Escolha a data da publicação." : data === publicadoEm ? "Esta já é a data salva." : null
+    data === ""
+      ? "Escolha a data da publicação."
+      : (problemaNaDataDigitada(data) ?? (data === publicadoEm ? "Esta já é a data salva." : null))
 
   const enviar = (valor: string | null) => {
     setErro(null)
@@ -227,7 +230,7 @@ function PublicacaoDoEdital({ processoId, publicadoEm }: { processoId: string; p
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="basis-full" />
       <div className="w-48">
         <FormField label="Edital Publicado em" htmlFor={campoId}>
-          <Input id={campoId} type="date" value={data} onChange={(e) => setData(e.target.value)} />
+          <DateInput id={campoId} value={data} onChange={setData} max={dataBrasiliaISO()} />
         </FormField>
       </div>
       <Button

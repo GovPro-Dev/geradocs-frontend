@@ -79,6 +79,13 @@ describe("a data do documento", () => {
     )
   })
 
+  it("a data pela metade ou que não existe não passa como data", () => {
+    // Sem esta conferência, "07/10" seria comparado como texto e cairia em
+    // "anterior a 01/04/2021", que não é o problema.
+    expect(problemaNaDataDoDocumento("07/10", HOJE)).toBe("Data incompleta. Use dd/mm/aaaa.")
+    expect(problemaNaDataDoDocumento("31/02/2025", HOJE)).toBe("Esta data não existe. Confira o dia e o mês.")
+  })
+
   it("sem o dia informado, compara com hoje em Brasília", () => {
     expect(problemaNaDataDoDocumento("2999-01-01")).toBe("A data do documento não pode ser futura.")
   })

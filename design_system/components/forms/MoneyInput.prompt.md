@@ -1,6 +1,6 @@
 Currency field with a fixed "R$" prefix. `QuantityInput` (same file) is the identical field for quantities, with an optional unit suffix instead of the prefix.
 
-**These components own their formatting — the caller never masks.** Digits are grouped as they are typed and the value is closed to two decimals on blur: typing `500000` shows `500.000` while typing and becomes `500.000,00` on blur. Pasted text is accepted and cleaned (`R$ 485.000,00` → `485.000,00`). Because of that, `onChange` hands back the **already-formatted string**, not the event — the same contract as `Select`/`Dropdown`. Never render a raw number into these fields.
+**These components own their formatting — the caller never masks.** Digits are grouped as they are typed and the value is closed to two decimals on blur: typing `500000` shows `500.000` while typing and becomes `500.000,00` on blur. Pasted text is accepted and cleaned (`R$ 485.000,00` → `485.000,00`). Because of that, `onChange` hands back the **already-formatted string**, not the event — the same contract as `Dropdown`. Never render a raw number into these fields.
 
 Use them for **every** monetary and quantity field. A plain `<Input prefix="R$">` does not mask and must not be used for money.
 

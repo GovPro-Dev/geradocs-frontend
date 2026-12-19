@@ -2,8 +2,10 @@
  * Barrel do Design System GovPro · GeraDocs — importe componentes daqui
  * (regra de aderência: nunca dos módulos internos).
  */
-export { Button, Toggle } from "./actions"
+export { Button, FileButton, Toggle } from "./actions"
+export { DateInput, DateTimeInput } from "./calendario"
 export {
+  Checkbox,
   CheckMark,
   ChoiceCard,
   Dropdown,
@@ -14,7 +16,6 @@ export {
   MoneyInput,
   QuantityInput,
   SearchInput,
-  Select,
   Textarea,
   type DropdownOption,
 } from "./forms"

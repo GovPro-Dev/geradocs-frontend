@@ -1,11 +1,10 @@
-Form text input; `Textarea` and `Select` (same file) share the identical field styling.
+Form text input; `Textarea` (same file) shares the identical field styling. Lists use `Dropdown`, dates `DateInput` (the native `select` and `type="date"` are not used in the app).
 
 ```jsx
 <Input placeholder="Ex: Art. 75, II, Lei 14.133/21" />
 <Input prefix="R$" value="3.233,33" />
 <Input type="password" autoComplete="current-password" />
 <Input value={formatCPF(cpf)} disabled title="O CPF não pode ser alterado." />
-<Select placeholder="Selecione a secretaria..." options={["Secretaria de Educação", "Secretaria de Saúde"]} />
 <Textarea rows={3} placeholder="Descreva a necessidade..." />
 ```
 

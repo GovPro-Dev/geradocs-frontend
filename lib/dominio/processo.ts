@@ -8,6 +8,7 @@
  */
 
 import { ordenar, regraDe } from "@/lib/documentos"
+import { problemaNaDataDigitada } from "@/lib/calendario"
 import { dataBrasiliaISO } from "@/lib/format"
 import type { DocumentoGerado, Processo, TipoDocumento } from "@/lib/types"
 
@@ -97,9 +98,6 @@ export function problemaNoNumeroDoIncorporado(valor: string): string | null {
 /** A publicação da Lei 14.133 (01/04/2021): nenhum processo dela abriu antes. */
 export const LEI_14133_PUBLICADA = "2021-04-01"
 
-/** Data de calendário como o campo `date` a entrega: "AAAA-MM-DD". */
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/
-
 /**
  * O que impede aceitar a data de abertura do processo no órgão, ou `null`
  * quando ela serve. As mesmas regras do servidor (ADR-103 do back-end): não é
@@ -109,7 +107,9 @@ const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/
  * ordem das letras é a ordem do calendário.
  */
 export function problemaNaAberturaNoOrgao(valor: string, hoje: string = dataBrasiliaISO()): string | null {
-  if (!DIA_ISO.test(valor)) return "Informe a data de abertura do processo no órgão."
+  if (valor === "") return "Informe a data de abertura do processo no órgão."
+  const formato = problemaNaDataDigitada(valor)
+  if (formato) return formato
   if (valor > hoje) return "A data de abertura no órgão não pode ser futura."
   if (valor < LEI_14133_PUBLICADA) {
     return "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada."

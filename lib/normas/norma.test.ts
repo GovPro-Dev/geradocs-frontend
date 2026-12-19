@@ -111,6 +111,14 @@ describe("formulário da norma", () => {
     })
   })
 
+  it("aponta a data de publicação pela metade ou que não existe", () => {
+    const dados = { ...dadosDe(norma), publicadaEm: "05/03" }
+    expect(errosDaNorma(dados).publicadaEm).toBe("Data incompleta. Use dd/mm/aaaa.")
+    expect(errosDaNorma({ ...dados, publicadaEm: "30/02/2025" }).publicadaEm).toBe(
+      "Esta data não existe. Confira o dia e o mês.",
+    )
+  })
+
   it("com tudo certo, não há erro — e a correção não pede arquivo", () => {
     const dados = dadosDe(norma)
     expect(errosDaNorma(dados, arquivo(1024))).toEqual({})
