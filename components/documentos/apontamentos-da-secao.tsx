@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -222,13 +222,12 @@ function ItemDaSecao({
     >
       <label className={`flex items-start gap-2 ${aberto ? "cursor-pointer" : ""}`}>
         {aberto && (
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 accent-royal"
+          <Checkbox
             checked={marcado}
+            onChange={onAlternar}
+            className="mt-0.5"
             disabled={bloqueado}
-            aria-label={`Atender com IA: ${rotulo}`}
-            onChange={(e) => onAlternar(e.target.checked)}
+            ariaLabel={`Atender com IA: ${rotulo}`}
           />
         )}
         <span className="flex min-w-0 flex-col gap-1">

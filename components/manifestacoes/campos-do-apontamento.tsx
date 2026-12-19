@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Dropdown, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
+import { Checkbox, Dropdown, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
 import { useSecoes } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
 import { trechoEstaNoTexto } from "@/lib/dominio"
@@ -138,12 +138,11 @@ export function CamposDoApontamento({
         </FormField>
       </div>
       <label htmlFor={`${id}-condiciona`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-condiciona`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
+        <Checkbox
           checked={valor.condicionaSeguimento}
-          onChange={(e) => onChange({ ...valor, condicionaSeguimento: e.target.checked })}
+          onChange={(marcou) => onChange({ ...valor, condicionaSeguimento: marcou })}
+          id={`${id}-condiciona`}
+          className="mt-0.5"
         />
         <span>Condiciona o seguimento do processo (por exemplo, &quot;desde que observadas as diligências&quot;).</span>
       </label>

@@ -4,7 +4,7 @@ import Link from "next/link"
 import { notFound, useRouter, useSearchParams } from "next/navigation"
 import { useId, useState } from "react"
 
-import { Button, ChoiceCard, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, ChoiceCard, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { IconArrowRight, IconDownload } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -567,15 +567,13 @@ function Confirmacao({
                 .
               </span>
               <label htmlFor={`${id}-aceitar`} className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
-                <input
-                  id={`${id}-aceitar`}
-                  type="checkbox"
-                  className="size-4 accent-royal"
+                <Checkbox
                   checked={aceitou}
-                  onChange={(e) => {
+                  onChange={(marcou) => {
                     mudou()
-                    setAceitou(e.target.checked)
+                    setAceitou(marcou)
                   }}
+                  id={`${id}-aceitar`}
                 />
                 Aceito como essas seções ficam na v{comparacao.versaoNova}
               </label>
