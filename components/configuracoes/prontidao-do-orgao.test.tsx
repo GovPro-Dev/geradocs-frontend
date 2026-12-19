@@ -41,6 +41,11 @@ describe("prontidão do órgão", () => {
 
     expect(await screen.findByText(/1 de 9 itens prontos\./)).toBeInTheDocument()
     expect(screen.getByText(/Nada aqui impede abrir processo/)).toBeInTheDocument()
+    // Um segmento por item: 9 que contam e 2 opcionais em cinza, ainda sem nada.
+    const barra = screen.getByRole("progressbar", { name: "Itens da implantação prontos" })
+    expect(barra).toHaveAttribute("aria-valuenow", "11")
+    expect(barra).toHaveAttribute("aria-valuetext", "1 de 9 obrigatórios; 0 de 2 opcionais, que não contam")
+    expect(barra.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(2)
     const decreto = cartao("Decreto que Regulamenta a Lei 14.133")
     expect(within(decreto).getByText("Falta")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
@@ -98,6 +103,11 @@ describe("prontidão do órgão", () => {
     expect(screen.queryByText("Falta")).not.toBeInTheDocument()
     expect(screen.queryByText("Atenção")).not.toBeInTheDocument()
     expect(screen.getAllByText("Pronto")).toHaveLength(9)
+    // Modelos e jurisprudência cadastrados: os opcionais ficam em cinza escuro, sem mudar os 100%.
+    const barra = screen.getByRole("progressbar", { name: "Itens da implantação prontos" })
+    expect(barra).toHaveAttribute("aria-valuenow", "100")
+    expect(barra.querySelectorAll('[data-segmento="obrigatorio-feito"]')).toHaveLength(9)
+    expect(barra.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(2)
     expect(screen.getAllByText("Opcional")).toHaveLength(2)
   })
 

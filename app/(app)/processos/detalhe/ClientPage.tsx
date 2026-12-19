@@ -22,6 +22,7 @@ import {
   useConfirmarContextos,
   useContextosDaContratacao,
   useDocumentos,
+  useDocumentosConcluidos,
   useEncerrarProcesso,
   useManifestacoes,
   useProcesso,
@@ -51,10 +52,12 @@ import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   CATALOGO,
   agruparAnexos,
+  documentosDaBarra,
   documentosDaModalidade,
   ehObrigatorio,
   ordenar,
   pendencias,
+  segmentosDoQuadro,
 } from "@/lib/documentos"
 import {
   rotaDoDocumentoGerado,
@@ -131,6 +134,10 @@ export default function HubProcesso() {
     Aviso: useSecoes(processoId, "Aviso", temDocumento("Aviso")),
     Contrato: useSecoes(processoId, "Contrato", temDocumento("Contrato")),
   }
+
+  // Quais documentos da barra o servidor dá por concluídos: o mesmo critério da
+  // lista (status final), lido do cache das seções que os cartões já pedem.
+  const concluidos = useDocumentosConcluidos(processoId, processo.data ? documentosDaBarra(processo.data) : [])
 
   // O documento feito fora, a versão 0 de cada tipo (ADR-105 do back-end).
   const versoesExternas = useVersoesExternas(processoId)
@@ -412,6 +419,9 @@ export default function HubProcesso() {
   )
   const tiposGerados = docsGerados.map((d) => d.tipo)
   const obrigatoriosDaModalidade = proc.documentos.filter((t) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa))
+  // Um segmento por documento, com o nome (ADR-139 do back-end). Enquanto os
+  // documentos não chegam, ou se divergirem da lista, a barra sai das contagens.
+  const segmentosDosDocumentos = segmentosDoQuadro(proc, concluidos)
   const cartoesDosDocumentos = agruparAnexos(proc.documentos).flatMap((grupo, i) => [
     { tipo: grupo.tipo, numero: `${i + 1}.`, anexo: false },
     ...grupo.anexos.map((anexo, j) => ({ tipo: anexo, numero: `${i + 1}.${j + 1}`, anexo: true })),
@@ -1043,7 +1053,7 @@ export default function HubProcesso() {
             className="mt-1 inline-flex items-start gap-2.5"
             title={`Obrigatórios nesta modalidade: ${obrigatoriosDaModalidade.map((t) => CATALOGO[t].titulo).join(", ")}.`}
           >
-            <ProgressoDosObrigatorios processo={proc} barra />
+            <ProgressoDosObrigatorios processo={proc} barra documentos={segmentosDosDocumentos} />
             {obrigatoriosDaModalidade.length > 0 && (
               <span className="text-xs whitespace-nowrap text-text-muted" aria-hidden="true">
                 <span className="text-royal">*</span> obrigatório nesta modalidade

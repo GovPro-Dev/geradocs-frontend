@@ -198,6 +198,12 @@ export interface Processo {
   estimativa?: { metodo?: MetodoDaEstimativa; fonte?: string }
   /** Os obrigatórios da modalidade e quantos já foram concluídos (ADR-050). */
   obrigatorios?: { total: number; concluidos: number }
+  /**
+   * Os opcionais da modalidade que o processo tem e quantos já foram concluídos
+   * (ADR-139). Documento fora da modalidade vigente não conta. Não entram no
+   * percentual.
+   */
+  opcionais?: { total: number; concluidos: number }
   /** Quando a plataforma deixou de acompanhar o processo. */
   encerradoEm?: string
   /** Por que foi encerrado com documento faltando — responde ao controle depois. */

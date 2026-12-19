@@ -22,10 +22,12 @@ export {
   DocPill,
   InfoBanner,
   ProgressBar,
+  ProgressoSegmentado,
   StatCard,
   StatusBadge,
   Tag,
   ValidationMsg,
+  type SegmentoDoProgresso,
 } from "./feedback"
 export { SectionBlock, StepIndicator } from "./navigation"
 export * from "./icons"

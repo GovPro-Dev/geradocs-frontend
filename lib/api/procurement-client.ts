@@ -68,6 +68,9 @@ interface ProcessoApi {
   stage?: "DRAFT" | "IN_PROGRESS" | "READY_TO_CLOSE" | "CLOSED";
   requiredDocuments?: number;
   requiredDocumentsDone?: number;
+  /** Os opcionais da modalidade que o processo tem (ADR-139); ausentes na API anterior. */
+  optionalDocuments?: number;
+  optionalDocumentsDone?: number;
   /** A estimativa de valor do processo (ADR-051). */
   priceEstimationMethod?: MetodoApi | null;
   priceResearchSource?: string | null;
@@ -161,6 +164,10 @@ function mapear(item: ProcessoApi): Processo {
     ...(item.requiredDocuments === undefined
       ? {}
       : { obrigatorios: { total: item.requiredDocuments, concluidos: item.requiredDocumentsDone ?? 0 } }),
+    // Os opcionais da modalidade que o processo tem (ADR-139); a API anterior não os manda.
+    ...(item.optionalDocuments === undefined
+      ? {}
+      : { opcionais: { total: item.optionalDocuments, concluidos: item.optionalDocumentsDone ?? 0 } }),
     ...(item.priceEstimationMethod || item.priceResearchSource
       ? {
           estimativa: {

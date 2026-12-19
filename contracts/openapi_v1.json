@@ -4830,6 +4830,7 @@
             "type" : "string"
           },
           "unitPrice" : {
+            "maximum" : 9.9999999999E8,
             "minimum" : 0.01,
             "type" : "number"
           }
@@ -5221,6 +5222,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "optionalDocuments" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "optionalDocumentsDone" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "organizationId" : {
             "format" : "uuid",
             "type" : "string"
@@ -5280,7 +5289,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
+        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "optionalDocuments", "optionalDocumentsDone", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
       "ProposedHomologation" : {

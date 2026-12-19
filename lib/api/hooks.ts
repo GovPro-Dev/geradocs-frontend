@@ -1,6 +1,6 @@
 "use client"
 
-import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
@@ -460,6 +460,32 @@ export function useDocumentoEmElaboracao(processoId: string, tipo: TipoDocumento
     queryKey: chaves.secoes(processoId, tipo),
     queryFn: () => api.getDocumento(processoId, tipo),
     enabled: processoId !== "",
+  })
+}
+
+/**
+ * Os documentos que o servidor dá por concluídos, entre os `tipos` pedidos.
+ *
+ * É o mesmo critério das contagens do processo (status FINAL; ADR-050 e
+ * ADR-139 do back-end), e não o acervo: concluir e imprimir são dois passos, e
+ * o documento concluído cuja impressão falhou fica sem arquivo. A chave e a
+ * consulta são as de `useSecoes`, então o quadro, que já pede cada documento,
+ * não faz chamada nova.
+ *
+ * @returns os tipos concluídos, na ordem pedida; `undefined` enquanto algum
+ *          documento não chegou ou não pôde ser lido
+ */
+export function useDocumentosConcluidos(processoId: string, tipos: TipoDocumento[]) {
+  return useQueries({
+    queries: tipos.map((tipo) => ({
+      queryKey: chaves.secoes(processoId, tipo),
+      queryFn: () => api.getDocumento(processoId, tipo),
+      enabled: processoId !== "",
+    })),
+    combine: (resultados) =>
+      resultados.every((r) => r.isSuccess)
+        ? tipos.filter((_, i) => resultados[i]?.data?.concluido === true)
+        : undefined,
   })
 }
 

@@ -19,6 +19,11 @@ export interface ItemDoPainel {
   chave: string
   titulo: string
   situacao: SituacaoDeProntidao
+  /**
+   * Se está feito: o pronto, e o opcional que o órgão já tem (ao menos um modelo
+   * ou um acórdão). O opcional feito aparece na barra em cinza, sem contar.
+   */
+  feito: boolean
   /** Como está, numa frase. */
   frase: string
   /** O que a falta tira; só quando não está pronto. */
@@ -78,6 +83,7 @@ function decreto(p: Prontidao["decreto"]): ItemDoPainel {
     chave: "decreto",
     titulo: "Decreto que Regulamenta a Lei 14.133",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase,
     consequencia,
     detalhes: [],
@@ -91,6 +97,7 @@ function normasSemTexto(p: Prontidao["normasSemTexto"]): ItemDoPainel {
     chave: "normas-sem-texto",
     titulo: "Normas com Texto",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase: vazia
       ? "Todas as normas vigentes têm texto."
       : `${contagem(p.normas.length, "norma vigente digitalizada", "normas vigentes digitalizadas")}, sem texto.`,
@@ -105,6 +112,7 @@ function normasGerais(p: Prontidao["normasGerais"]): ItemDoPainel {
     chave: "normas-gerais",
     titulo: "Lei 14.133 e Decreto de Valores",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase:
       p.normas.length === 0
         ? "As normas gerais não estão disponíveis."
@@ -132,6 +140,7 @@ function valoresDeDispensa(p: Prontidao["valoresDeDispensa"]): ItemDoPainel {
     chave: "valores-de-dispensa",
     titulo: "Valores de Dispensa do Exercício",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase,
     consequencia,
     detalhes: [],
@@ -149,6 +158,7 @@ function timbre(p: Prontidao["timbre"]): ItemDoPainel {
     chave: "timbre",
     titulo: "Timbre com Brasão",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase,
     consequencia,
     detalhes: [],
@@ -172,6 +182,7 @@ function secretarias(p: Prontidao["secretarias"]): ItemDoPainel {
     chave: "secretarias",
     titulo: "Ficha das Secretarias",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase,
     consequencia,
     detalhes: p.incompletas.map((s) => `${s.nome}: falta ${emLista(s.faltam.map((campo) => CAMPOS[campo]))}`),
@@ -185,6 +196,7 @@ function pca(p: Prontidao["pca"]): ItemDoPainel {
     chave: "pca",
     titulo: "PCA do Exercício",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase: pronto ? `PCA de ${p.exercicio} importado.` : `PCA de ${p.exercicio} não importado.`,
     consequencia: pronto ? null : "Sem o PCA do exercício, a plataforma não confere se a contratação está no plano.",
     detalhes: [],
@@ -216,6 +228,7 @@ function pessoas(p: Prontidao["pessoas"]): ItemDoPainel {
     chave: "pessoas",
     titulo: "Coordenador e Servidores",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase,
     consequencia,
     detalhes: [
@@ -231,6 +244,7 @@ function dimensionamento(p: Prontidao["dimensionamento"]): ItemDoPainel {
     chave: "dimensionamento",
     titulo: "Servidores e Processos por Mês",
     situacao: p.situacao,
+    feito: p.situacao === "pronto",
     frase: pronto
       ? "Número de servidores e média de processos por mês informados."
       : "Número de servidores e média de processos por mês não informados.",
@@ -245,6 +259,7 @@ function modelos(p: Prontidao["modelos"]): ItemDoPainel {
     chave: "modelos",
     titulo: "Modelos do Órgão",
     situacao: p.situacao,
+    feito: p.quantidade > 0,
     frase:
       p.quantidade === 0
         ? "Nenhum modelo do órgão. Os documentos seguem as minutas da AGU."
@@ -260,6 +275,7 @@ function jurisprudencia(p: Prontidao["jurisprudencia"]): ItemDoPainel {
     chave: "jurisprudencia",
     titulo: "Jurisprudência",
     situacao: p.situacao,
+    feito: p.quantidade > 0,
     frase:
       p.quantidade === 0
         ? "Nenhum acórdão ou parecer em consulta no acervo."
@@ -294,4 +310,12 @@ export function resumoDoPainel(itens: ItemDoPainel[]): string {
   return prontos === contados.length
     ? "Todos os itens prontos."
     : `${formatContagemBR(prontos)} de ${formatContagemBR(contados.length)} itens prontos.`
+}
+
+/**
+ * Um segmento por item, na ordem do painel: os que contam em azul, os opcionais
+ * em cinza (ADR-139 do back-end, aplicada à implantação).
+ */
+export function segmentosDoPainel(itens: ItemDoPainel[]): { rotulo: string; obrigatorio: boolean; feito: boolean }[] {
+  return itens.map((item) => ({ rotulo: item.titulo, obrigatorio: item.situacao !== "opcional", feito: item.feito }))
 }

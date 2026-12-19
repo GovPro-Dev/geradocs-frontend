@@ -801,3 +801,50 @@ describe("modelo de estrutura (§85)", () => {
     expect(invalidadas(invalidou)).toContain(chave(chaves.trilha(PROCESSO)))
   })
 })
+
+describe("useDocumentosConcluidos: o critério das contagens do processo (ADR-139 do back-end)", () => {
+  const documento = (concluido: boolean) => ({ concluido, secoes: [] })
+
+  it("devolve os concluídos na ordem pedida, da mesma consulta das seções", async () => {
+    const { wrapper, queryClient } = ambiente()
+    mockDaApi(api.getDocumento).mockImplementation(async (_processo: string, tipo: string) => documento(tipo !== "TR"))
+    const { result } = renderHook(() => hooks.useDocumentosConcluidos(PROCESSO, ["ETP", "TR", "Mapa"]), { wrapper })
+    await waitFor(() => expect(result.current).toEqual(["ETP", "Mapa"]))
+    expect(api.getDocumento).toHaveBeenCalledWith(PROCESSO, "TR")
+    expect(queryClient.getQueryData(chaves.secoes(PROCESSO, "ETP"))).toEqual(documento(true))
+  })
+
+  it("enquanto algum documento não chega, não afirma nada", async () => {
+    const { wrapper } = ambiente()
+    mockDaApi(api.getDocumento).mockImplementation((_processo: string, tipo: string) =>
+      tipo === "TR" ? new Promise(() => {}) : Promise.resolve(documento(true)),
+    )
+    const { result } = renderHook(() => hooks.useDocumentosConcluidos(PROCESSO, ["ETP", "TR"]), { wrapper })
+    await waitFor(() => expect(api.getDocumento).toHaveBeenCalledTimes(2))
+    expect(result.current).toBeUndefined()
+  })
+
+  it("se algum documento não pôde ser lido, não afirma nada", async () => {
+    const { wrapper, queryClient } = ambiente()
+    mockDaApi(api.getDocumento).mockImplementation(async (_processo: string, tipo: string) => {
+      if (tipo === "TR") throw new Error("falhou")
+      return documento(true)
+    })
+    const { result } = renderHook(() => hooks.useDocumentosConcluidos(PROCESSO, ["ETP", "TR"]), { wrapper })
+    await waitFor(() => expect(queryClient.getQueryState(chaves.secoes(PROCESSO, "TR"))?.status).toBe("error"))
+    expect(result.current).toBeUndefined()
+  })
+
+  it("sem processo, não pergunta nada", () => {
+    const { wrapper } = ambiente()
+    const { result } = renderHook(() => hooks.useDocumentosConcluidos("", ["ETP"]), { wrapper })
+    expect(result.current).toBeUndefined()
+    expect(api.getDocumento).not.toHaveBeenCalled()
+  })
+
+  it("sem documentos na barra, nenhum concluído", () => {
+    const { wrapper } = ambiente()
+    const { result } = renderHook(() => hooks.useDocumentosConcluidos(PROCESSO, []), { wrapper })
+    expect(result.current).toEqual([])
+  })
+})
