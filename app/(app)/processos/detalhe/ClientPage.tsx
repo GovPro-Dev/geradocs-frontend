@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 
-import { Button, ChoiceCard, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
+import { Button, ChoiceCard, DateInput, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -74,6 +74,7 @@ import {
   houveTroca,
   impactoTrocaModalidade,
   podeAbrirProcessoNovo,
+  LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroDoProcessoNovo,
@@ -81,7 +82,7 @@ import {
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { dataBrasiliaISO, formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
 import { opcoesDeSecretaria } from "@/lib/secretarias/opcoes"
 import {
   esquecerRascunho,
@@ -801,10 +802,11 @@ export default function HubProcesso() {
           {editando && incorporacao && (
             <dl className="m-0">
               <Campo rotulo="Data de Abertura no Órgão" editando>
-                <Input
-                  type="date"
+                <DateInput
                   value={abertoNoOrgaoEm}
-                  onChange={(e) => setAbertoNoOrgaoEm(e.target.value)}
+                  onChange={setAbertoNoOrgaoEm}
+                  min={LEI_14133_PUBLICADA}
+                  max={dataBrasiliaISO()}
                   ariaLabel="Data de abertura no órgão"
                 />
                 <p className="m-0 mt-1 text-xs text-text-3">

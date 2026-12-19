@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 
-import { Button, Dropdown, FileUpload, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
+import { Button, DateInput, Dropdown, FileUpload, FormField, Input, Textarea, ValidationMsg } from "@/components/ui"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { ESPECIES_DE_NORMA, type DadosDaNorma, type EspecieNorma, type Norma } from "@/lib/api/regulation-client"
+import { dataBrasiliaISO } from "@/lib/format"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { FORMATOS_DA_NORMA, citacaoDaNorma, eALeiGeral, errosDaNorma } from "@/lib/normas/norma"
 
@@ -87,10 +88,11 @@ export function FormularioDeNorma({
           )}
         </FormField>
         <FormField label="Data de publicação">
-          <Input
-            type="date"
+          <DateInput
             value={dados.publicadaEm}
-            onChange={(e) => alterar("publicadaEm", e.target.value)}
+            onChange={(valor) => alterar("publicadaEm", valor)}
+            min="1900-01-01"
+            max={dataBrasiliaISO()}
             ariaLabel="Data de publicação"
           />
           {tentou && erros.publicadaEm && <ValidationMsg type="error" msg={erros.publicadaEm} />}

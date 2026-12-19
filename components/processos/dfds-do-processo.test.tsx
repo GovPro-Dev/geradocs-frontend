@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
+import { textoDoCampoDeData } from "@/lib/calendario"
 import { dataBrasiliaISO } from "@/lib/format"
 import { somarDias } from "@/lib/processos/prazo-do-dfd"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
@@ -180,6 +181,7 @@ describe("DFDs do processo", () => {
     expect(salvar).toBeDisabled()
     const descrito = salvar.getAttribute("aria-describedby")
     expect(document.getElementById(descrito as string)).toHaveTextContent(/Escolha a secretaria/)
+    expect(document.getElementById(descrito as string)).not.toHaveClass("sr-only")
   })
 
   it("o motivo vem depois dos botões, para não empurrá-los quando aparece", async () => {
@@ -409,7 +411,7 @@ describe("dfd: data prevista e ficha da secretaria", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Data prevista de conclusão de DFD 003\/2026/ }))
     const campo = screen.getByLabelText("Nova data prevista de DFD 003/2026")
     await userEvent.clear(campo)
-    await userEvent.type(campo, "2027-01-31")
+    await userEvent.type(campo, "31/01/2027")
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
 
     await waitFor(() => expect(enviado.expectedCompletionDate).toBe("2027-01-31"))
@@ -433,13 +435,20 @@ describe("dfd: data prevista e ficha da secretaria", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Data prevista de conclusão de DFD 003\/2026/ }))
     const campo = screen.getByLabelText("Nova data prevista de DFD 003/2026")
     await userEvent.clear(campo)
-    await userEvent.type(campo, "0202-01-31")
+    await userEvent.type(campo, "31010202")
     expect(screen.getByText(/Confira o ano/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
     expect(gravou).toBe(0)
 
+    // A data pela metade também não sai, nem pelo botão nem pelo Enter.
+    await userEvent.clear(campo)
+    await userEvent.type(campo, "3101{Enter}")
+    expect(screen.getByText("Data incompleta. Use dd/mm/aaaa.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
+    expect(gravou).toBe(0)
+
     await userEvent.click(screen.getByRole("button", { name: "+30 dias" }))
-    expect(campo).toHaveValue(somarDias(dataBrasiliaISO(), 30))
+    expect(campo).toHaveValue(textoDoCampoDeData(somarDias(dataBrasiliaISO(), 30)))
     await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
     await waitFor(() => expect(enviado.expectedCompletionDate).toBe(somarDias(dataBrasiliaISO(), 30)))
   })
@@ -479,9 +488,53 @@ describe("dfd: data prevista e ficha da secretaria", () => {
     await userEvent.click(screen.getByRole("button", { name: "Secretaria que formalizou" }))
     await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Educação" }))
     await userEvent.type(screen.getByLabelText("Identificação do DFD"), "DFD 004/2026")
-    await userEvent.type(screen.getByLabelText("Data prevista de conclusão"), "2026-11-30")
+    await userEvent.type(screen.getByLabelText("Data prevista de conclusão"), "30112026")
     await userEvent.click(screen.getAllByRole("button", { name: "Registrar DFD" }).at(-1)!)
 
     await waitFor(() => expect(dados.expectedCompletionDate).toBe("2026-11-30"))
+  })
+
+  it("a data prevista pela metade, que não existe ou fora de 2000 a 2100 trava o registro e diz o motivo", async () => {
+    comSecretarias()
+    comDfds([])
+    const enviados: unknown[] = []
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/dfds`, async ({ request }) => {
+        const corpo = await request.formData()
+        enviados.push(JSON.parse(await (corpo.get("dados") as Blob).text()))
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar DFD" }))
+    await userEvent.click(screen.getByRole("button", { name: "Secretaria que formalizou" }))
+    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Educação" }))
+    await userEvent.type(screen.getByLabelText("Identificação do DFD"), "DFD 004/2026")
+    const data = screen.getByLabelText("Data prevista de conclusão")
+    const registrar = screen.getAllByRole("button", { name: "Registrar DFD" }).at(-1)!
+    const motivo = () => document.getElementById(registrar.getAttribute("aria-describedby") as string)
+
+    for (const [digitado, mensagem] of [
+      ["3011", "Data incompleta. Use dd/mm/aaaa."],
+      ["31022026", "Esta data não existe. Confira o dia e o mês."],
+      ["01011999", "Confira o ano: a data prevista precisa estar entre 2000 e 2100."],
+    ] as const) {
+      await userEvent.clear(data)
+      await userEvent.type(data, digitado)
+      expect(registrar).toBeDisabled()
+      expect(motivo()).toHaveTextContent(mensagem)
+      // Embaixo do campo à vista; ao lado do botão, só para o leitor de tela.
+      expect(motivo()).toHaveClass("sr-only")
+      expect(screen.getAllByText(mensagem)).toHaveLength(2)
+    }
+    await userEvent.click(registrar)
+    expect(enviados).toEqual([])
+
+    await userEvent.clear(data)
+    expect(registrar).toBeEnabled()
+    await userEvent.click(registrar)
+    await waitFor(() => expect(enviados).toHaveLength(1))
+    expect((enviados[0] as Record<string, unknown>).expectedCompletionDate).toBeNull()
   })
 })

@@ -7,6 +7,7 @@
  */
 
 import type { DadosDaNorma, EspecieNorma, Norma } from "@/lib/api/regulation-client"
+import { problemaNaDataDigitada } from "@/lib/calendario"
 
 /** Os formatos que o servidor aceita, para o seletor de arquivo. */
 export const FORMATOS_DA_NORMA = ".pdf,.docx,.txt"
@@ -78,7 +79,9 @@ export function errosDaNorma(
   else if (ementa.length > 500) erros.ementa = "A ementa tem no máximo 500 caracteres."
   if (dados.numero.trim().length > 60) erros.numero = "O número tem no máximo 60 caracteres."
   if (dados.observacao.trim().length > 2000) erros.observacao = "A observação tem no máximo 2.000 caracteres."
-  if (dados.publicadaEm && dados.publicadaEm < "1900-01-01") erros.publicadaEm = "A data de publicação parece errada."
+  const formato = problemaNaDataDigitada(dados.publicadaEm)
+  if (formato) erros.publicadaEm = formato
+  else if (dados.publicadaEm && dados.publicadaEm < "1900-01-01") erros.publicadaEm = "A data de publicação parece errada."
   if (arquivo === null) erros.arquivo = "Anexe o arquivo da norma (PDF, DOCX ou TXT)."
   else if (arquivo && arquivo.size > TAMANHO_MAXIMO_DA_NORMA) erros.arquivo = "O arquivo precisa ter no máximo 10 MB."
   return erros

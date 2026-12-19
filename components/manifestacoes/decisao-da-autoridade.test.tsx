@@ -23,6 +23,14 @@ const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 const ROTA = `${urlDaApi}/procurement-processes/${PROCESSO}`
 const DECISAO_1 = "9b000000-0000-4000-8000-000000000001"
 const DECISAO_2 = "9b000000-0000-4000-8000-000000000002"
+const ROTULO_1 = "Decisão nº 1/2026 · Gabinete do Prefeito"
+const ROTULO_2 = "Decisão nº 2/2026 · Gabinete do Prefeito"
+
+/** Escolhe na lista do formulário: abre pelo botão do campo e clica na opção. */
+async function escolherManifestacao(rotulo: string) {
+  await userEvent.click(await screen.findByLabelText(/Manifestação com a decisão/))
+  await userEvent.click(screen.getByRole("option", { name: rotulo }))
+}
 const PARECER = "9b000000-0000-4000-8000-000000000003"
 const EXCLUIDA = "9b000000-0000-4000-8000-000000000004"
 
@@ -140,9 +148,10 @@ describe("decisão da autoridade", () => {
     expect(screen.getByText("Carregando as manifestações...")).toBeInTheDocument()
 
     const campo = await screen.findByLabelText(/Manifestação com a decisão/)
-    const opcoes = within(campo).getAllByRole("option").map((o) => o.textContent)
+    expect(campo).toHaveTextContent("Escolha a manifestação")
+    await userEvent.click(campo)
+    const opcoes = screen.getAllByRole("option").map((o) => o.textContent)
     expect(opcoes).toEqual([
-      "Escolha a manifestação",
       "Decisão nº 1/2026 · Gabinete do Prefeito",
       "Decisão nº 2/2026 · Gabinete do Prefeito",
     ])
@@ -151,7 +160,7 @@ describe("decisão da autoridade", () => {
     expect(document.getElementById(registrar.getAttribute("aria-describedby") as string)).toHaveTextContent(
       "Escolha a manifestação com a decisão da autoridade.",
     )
-    await userEvent.selectOptions(campo, DECISAO_1)
+    await userEvent.click(screen.getByRole("option", { name: ROTULO_1 }))
     expect(document.getElementById(registrar.getAttribute("aria-describedby") as string)).toHaveTextContent(
       "Escolha o desfecho da decisão da autoridade.",
     )
@@ -179,7 +188,7 @@ describe("decisão da autoridade", () => {
     )
     renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Decisão" }))
-    await userEvent.selectOptions(await screen.findByLabelText(/Manifestação com a decisão/), DECISAO_2)
+    await escolherManifestacao(ROTULO_2)
     await userEvent.click(screen.getByRole("button", { name: /Retorno para saneamento/ }))
     expect(screen.queryByText(/será encerrado/)).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/Observação/), "   ")
@@ -199,7 +208,7 @@ describe("decisão da autoridade", () => {
     servidor.use(http.post(`${ROTA}/authority-decisions`, () => HttpResponse.error()))
     renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Decisão" }))
-    await userEvent.selectOptions(await screen.findByLabelText(/Manifestação com a decisão/), DECISAO_1)
+    await escolherManifestacao(ROTULO_1)
     await userEvent.click(screen.getByRole("button", { name: /Anulado/ }))
     const observacao = screen.getByLabelText(/Observação/)
     await userEvent.click(observacao)
@@ -403,14 +412,14 @@ describe("o digitado e não registrado sobrevive à atualização da página (de
     comManifestacoes()
     const antes = renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Decisão" }))
-    await userEvent.selectOptions(await screen.findByLabelText(/Manifestação com a decisão/), DECISAO_1)
+    await escolherManifestacao(ROTULO_1)
     await userEvent.click(screen.getByRole("button", { name: /Arquivado/ }))
     await userEvent.type(screen.getByLabelText(/Observação/), "Conforme o despacho.")
     antes.unmount()
 
     renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
     await waitFor(() => expect(screen.getByLabelText(/Observação/)).toHaveValue("Conforme o despacho."))
-    expect(screen.getByLabelText(/Manifestação com a decisão/)).toHaveValue(DECISAO_1)
+    expect(screen.getByLabelText(/Manifestação com a decisão/)).toHaveTextContent(ROTULO_1)
     // O desfecho voltou escolhido: o aviso de encerrar só aparece com ele.
     expect(screen.getByText(/será encerrado como arquivado e não poderá ser reaberto/)).toBeInTheDocument()
     expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()

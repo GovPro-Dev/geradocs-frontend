@@ -1,3 +1,4 @@
+import { problemaNaDataDigitada } from "@/lib/calendario"
 import { dataBrasiliaISO } from "@/lib/format"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import type {
@@ -82,6 +83,8 @@ export function problemaNosDadosDaManifestacao(
     return `O número do protocolo precisa ter no máximo ${NUMERO_MAXIMO} caracteres.`
   }
   if (dados.peca.trim().length > PECA_MAXIMA) return `A peça ou as folhas precisam ter no máximo ${PECA_MAXIMA} caracteres.`
+  const formato = problemaNaDataDigitada(dados.emitidaEm)
+  if (formato) return formato
   if (dados.emitidaEm !== "" && dados.emitidaEm < LEI_14133_PUBLICADA) {
     return "A data da manifestação não pode ser anterior a 01/04/2021, quando a Lei 14.133 entrou em vigor."
   }

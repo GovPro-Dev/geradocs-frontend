@@ -8,7 +8,13 @@
  * erro de digitação mais comum num campo de data.
  */
 
+import { problemaNaDataDigitada } from "@/lib/calendario"
+
 const DIA_EM_MS = 86_400_000
+
+/** O intervalo que o servidor aceita, de 2000 a 2100: o calendário não sai dele. */
+export const PRIMEIRO_DIA_DO_PRAZO = "2000-01-01"
+export const ULTIMO_DIA_DO_PRAZO = "2100-12-31"
 
 /** Os atalhos de prazo, em dias a partir de hoje. */
 export const ATALHOS_DE_PRAZO = [30, 60, 90] as const
@@ -41,10 +47,8 @@ export function situacaoDoPrazo(iso: string, hoje: string): SituacaoDoPrazo {
 /** O que impede gravar a data; vazio é aceito (a data é opcional). */
 export function erroDaDataPrevista(iso: string): string | undefined {
   if (iso === "") return undefined
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || Number.isNaN(Date.parse(`${iso}T00:00:00Z`))) {
-    return "Informe uma data válida."
-  }
-  const ano = Number(iso.slice(0, 4))
-  if (ano < 2000 || ano > 2100) return "Confira o ano: a data prevista precisa estar entre 2000 e 2100."
+  const formato = problemaNaDataDigitada(iso)
+  if (formato) return formato
+  if (iso < PRIMEIRO_DIA_DO_PRAZO || iso > ULTIMO_DIA_DO_PRAZO) return "Confira o ano: a data prevista precisa estar entre 2000 e 2100."
   return undefined
 }

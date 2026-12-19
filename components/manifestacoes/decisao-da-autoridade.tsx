@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useId, useState } from "react"
 
-import { Button, ChoiceCard, FormField, InfoBanner, Select, Tag, Textarea } from "@/components/ui"
+import { Button, ChoiceCard, Dropdown, FormField, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -194,14 +194,13 @@ function Registro({
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
       <FormField label="Manifestação com a decisão" required htmlFor={manifestacaoId}>
-        <Select id={manifestacaoId} value={escolhida} onChange={(e) => setEscolhida(e.target.value)}>
-          <option value="">Escolha a manifestação</option>
-          {elegiveis.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.rotulo}
-            </option>
-          ))}
-        </Select>
+        <Dropdown
+          id={manifestacaoId}
+          value={escolhida}
+          onChange={setEscolhida}
+          placeholder="Escolha a manifestação"
+          options={elegiveis.map((m) => ({ value: m.id, label: m.rotulo }))}
+        />
       </FormField>
 
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">

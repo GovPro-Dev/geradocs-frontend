@@ -168,8 +168,9 @@ describe("problemaNaAberturaNoOrgao", () => {
   it("recusa a data ausente ou incompleta, como o campo a entrega", () => {
     const falta = "Informe a data de abertura do processo no órgão."
     expect(problemaNaAberturaNoOrgao("", hoje)).toBe(falta)
-    expect(problemaNaAberturaNoOrgao("2025-10", hoje)).toBe(falta)
-    expect(problemaNaAberturaNoOrgao("07/10/2025", hoje)).toBe(falta)
+    // O campo devolve o texto pela metade, e não vazio: a mensagem diz o que falta.
+    expect(problemaNaAberturaNoOrgao("07/10", hoje)).toBe("Data incompleta. Use dd/mm/aaaa.")
+    expect(problemaNaAberturaNoOrgao("31/02/2025", hoje)).toBe("Esta data não existe. Confira o dia e o mês.")
   })
 
   it("recusa a data futura, a partir de amanhã", () => {

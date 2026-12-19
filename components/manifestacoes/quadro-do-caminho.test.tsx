@@ -166,7 +166,7 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByText("2 itens voltaram ao mesmo ponto")).toBeInTheDocument()
     expect(screen.getByText("1 apontamento aberto, 0 condicionam o seguimento.")).toBeInTheDocument()
     expect(screen.getByText("Cadastro: não informado.")).toBeInTheDocument()
-    expect(screen.getByLabelText("Edital Publicado em")).toHaveValue("2026-10-01")
+    expect(screen.getByLabelText("Edital Publicado em")).toHaveValue("01/10/2026")
   })
 
   it("declara, troca e desfaz a publicação do edital, e mostra a recusa do servidor", async () => {
@@ -196,7 +196,10 @@ describe("QuadroDoCaminho", () => {
     renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
     const campo = await screen.findByLabelText("Edital Publicado em")
 
-    await user.type(campo, "2026-12-10")
+    // A data pela metade não sai: o botão diz o que falta.
+    await user.type(campo, "10/12")
+    expect(screen.getByRole("button", { name: "Salvar" })).toHaveAccessibleDescription("Data incompleta. Use dd/mm/aaaa.")
+    await user.type(campo, "/2026")
     await user.click(screen.getByRole("button", { name: "Salvar" }))
     expect(await screen.findByText("Edital publicado em 10/12/2026.")).toBeInTheDocument()
     expect(avisos).toHaveBeenCalledWith("Publicação do edital salva.")
@@ -204,7 +207,7 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveAccessibleDescription("Esta já é a data salva.")
 
     await user.clear(campo)
-    await user.type(campo, "2030-01-01")
+    await user.type(campo, "01012030")
     await user.click(screen.getByRole("button", { name: "Salvar" }))
     expect(await screen.findByText("A data de publicação do edital não pode ser futura.")).toBeInTheDocument()
     expect(screen.getByText("Edital publicado em 10/12/2026.")).toBeInTheDocument()
@@ -222,12 +225,12 @@ describe("QuadroDoCaminho", () => {
     servidor.use(http.get(`${ROTA}/path-board`, () => HttpResponse.json(quadroVazioApi)))
     const user = userEvent.setup()
     renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
-    await user.type(await screen.findByLabelText("Edital Publicado em"), "2026-12-10")
+    await user.type(await screen.findByLabelText("Edital Publicado em"), "10122026")
     cleanup()
 
     renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
     const campo = await screen.findByLabelText("Edital Publicado em")
-    await waitFor(() => expect(campo).toHaveValue("2026-12-10"))
+    await waitFor(() => expect(campo).toHaveValue("10/12/2026"))
     await user.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
     expect(campo).toHaveValue("")
     expect(window.sessionStorage.getItem(`geradocs:rascunho:edital:${PROCESSO}`)).toBeNull()

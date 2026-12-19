@@ -6,13 +6,15 @@ import { useState } from "react";
 
 import {
   Button,
+  Checkbox,
   ChoiceCard,
+  DateInput,
   Dropdown,
   FileUpload,
   FormField,
   InfoBanner,
-  MoneyInput,
   Input,
+  MoneyInput,
   StepIndicator,
   Tag,
   Textarea,
@@ -60,9 +62,10 @@ import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-ob
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { pontosHerdadosPorExtenso, problemaNoNumeroDoProcessoNovo, rotuloDaModalidade } from "@/lib/dominio";
 import { rotaDaConferenciaDaDivisao, rotaDoProcesso } from "@/lib/documentos/rotas";
-import { formatBRL, formatData, parseValorBR } from "@/lib/format";
+import { dataBrasiliaISO, formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
   problemaDeEspaco,
+  LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
   problemaNoArquivoExterno,
   problemaNoRascunhoExterno,
@@ -884,11 +887,12 @@ export function AssistenteDeAbertura(
                     required
                     hint="O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."
                   >
-                    <Input
+                    <DateInput
                       id="aberto-no-orgao-em"
-                      type="date"
                       value={abertoNoOrgaoEm}
-                      onChange={(e) => setAbertoNoOrgaoEm(e.target.value)}
+                      onChange={setAbertoNoOrgaoEm}
+                      min={LEI_14133_PUBLICADA}
+                      max={dataBrasiliaISO()}
                     />
                     {problemaNaAbertura && (
                       <div className="mt-2">
@@ -1076,12 +1080,11 @@ export function AssistenteDeAbertura(
                               marcado ? "border-2 border-royal bg-ice" : "border border-border bg-surface"
                             }`}
                           >
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={marcado}
-                              aria-label={`Herdar: ${candidato.resumo}`}
                               onChange={() => alternarPonto(candidato.chave)}
-                              className="mt-1 size-4 shrink-0 accent-royal"
+                              ariaLabel={`Herdar: ${candidato.resumo}`}
+                              className="mt-1"
                             />
                             <span className="block min-w-0 flex-1">
                               <span className="block text-xs text-text-muted">{candidato.origem}</span>

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useId, useState } from "react"
 
-import { Button, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
+import { Button, DateInput, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconDownload, IconUpload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -19,7 +19,8 @@ import {
   resumoDoEspaco,
 } from "@/lib/dominio"
 import { rotaDaConferenciaDaDivisao } from "@/lib/documentos/rotas"
-import { formatarBytes, formatData, formatDataHora } from "@/lib/format"
+import { dataBrasiliaISO, formatarBytes, formatData, formatDataHora } from "@/lib/format"
+import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type { EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types"
@@ -86,11 +87,12 @@ export function CamposDoDocumentoExterno({
               {problemaNoAutor && <ValidationMsg type="error" msg={problemaNoAutor} />}
             </FormField>
             <FormField label="Data do Documento" htmlFor={`${id}-data`}>
-              <Input
+              <DateInput
                 id={`${id}-data`}
-                type="date"
                 value={valor.datadoEm}
-                onChange={(e) => onChange({ ...valor, datadoEm: e.target.value })}
+                onChange={(datadoEm) => onChange({ ...valor, datadoEm })}
+                min={LEI_14133_PUBLICADA}
+                max={dataBrasiliaISO()}
               />
               {problemaNaData && <ValidationMsg type="error" msg={problemaNaData} />}
             </FormField>

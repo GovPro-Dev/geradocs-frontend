@@ -1,3 +1,4 @@
+import { problemaNaDataDigitada } from "@/lib/calendario"
 import { dataBrasiliaISO } from "@/lib/format"
 import type { EspacoExterno } from "@/lib/types"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
@@ -48,6 +49,8 @@ export function problemaNoAutorExterno(valor: string): string | null {
  */
 export function problemaNaDataDoDocumento(valor: string, hoje: string = dataBrasiliaISO()): string | null {
   if (valor === "") return null
+  const formato = problemaNaDataDigitada(valor)
+  if (formato) return formato
   if (valor > hoje) return "A data do documento não pode ser futura."
   if (valor < LEI_14133_PUBLICADA) {
     return "A data do documento não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada."
