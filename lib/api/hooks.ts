@@ -26,6 +26,7 @@ import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
 import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
+import { lerDocumento } from "@/lib/api/leitura-client"
 import type { Respostas } from "@/lib/onboarding/respostas"
 import { acompanharIa } from "@/lib/api/acompanhar-ia"
 import { revisarAta } from "@/lib/api/ata-client"
@@ -2641,4 +2642,12 @@ export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })
+}
+
+/**
+ * Lê o arquivo de fora sem guardar (ADR-142 do back-end, §158). Cada arquivo
+ * chama o `mutateAsync` e espera a sua resposta: vários são lidos ao mesmo tempo.
+ */
+export function useLerDocumento() {
+  return useMutation({ mutationFn: (arquivo: File) => lerDocumento(arquivo) })
 }
