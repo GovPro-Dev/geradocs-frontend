@@ -79,6 +79,18 @@ describe("documentosPendentes", () => {
     expect(documentosPorFazerSemCobranca(comMapa, ["ETP", "TR", "Edital"])).toEqual(["Mapa"])
   })
 
+  it("o documento fora da modalidade vigente não é opcional por fazer (§155)", () => {
+    // O Aviso incorporado de uma dispensa que virou pregão.
+    const pregaoComAviso = processo(["Cotação", "ETP", "TR", "Edital", "Aviso", "Contrato"])
+
+    expect(documentosPorFazerSemCobranca(pregaoComAviso, ["ETP", "TR", "Edital"])).toEqual(["Cotação", "Contrato"])
+    expect(documentosPorFazerSemCobranca(pregaoComAviso, ["Cotação", "ETP", "TR", "Edital", "Contrato"])).toEqual([])
+    // Na dispensa com disputa o Aviso é da modalidade: obrigatório, cobrado, e não opcional.
+    const comDisputa = { ...pregaoComAviso, modalidade: "Dispensa Art. 75" as const, formaDaDispensa: "DISPUTE" as const }
+    expect(documentosPendentes(comDisputa, ["TR"])).toEqual(["Aviso"])
+    expect(documentosPorFazerSemCobranca(comDisputa, ["TR"])).toEqual(["Cotação", "ETP", "Contrato"])
+  })
+
   it("cobra o obrigatório que nem está na lista", () => {
     expect(documentosPendentes(processo(["ETP"]), ["ETP"])).toEqual(["TR", "Edital"])
   })
@@ -87,7 +99,8 @@ describe("documentosPendentes", () => {
     const virouDispensa = { ...processo(["ETP", "TR", "Edital"]), modalidade: "Dispensa Art. 75" as const }
 
     expect(documentosPendentes(virouDispensa, ["TR"])).toEqual([])
-    expect(documentosPorFazerSemCobranca(virouDispensa, ["TR"])).toEqual(["ETP", "Edital"])
+    // O Edital ficou da modalidade anterior: é histórico, não opcional por fazer (§155).
+    expect(documentosPorFazerSemCobranca(virouDispensa, ["TR"])).toEqual(["ETP"])
     // A dispensa com disputa cobra o Aviso.
     expect(documentosPendentes({ ...virouDispensa, formaDaDispensa: "DISPUTE" }, ["TR"])).toEqual(["Aviso"])
   })

@@ -7,7 +7,7 @@
  * aqui: **obrigatório pendente não impede o encerramento; exige justificativa**.
  */
 
-import { ordenar, regraDe } from "@/lib/documentos"
+import { documentosDaModalidade, ordenar, regraDe } from "@/lib/documentos"
 import { problemaNaDataDigitada } from "@/lib/calendario"
 import { dataBrasiliaISO } from "@/lib/format"
 import type { DocumentoGerado, Processo, TipoDocumento } from "@/lib/types"
@@ -35,10 +35,22 @@ export function documentosPendentes(
   )
 }
 
-/** Os que estão no processo, não foram gerados e não são cobrados: encerrar sem eles é escolha prevista. */
+/**
+ * Os da modalidade vigente que estão no processo, não foram gerados e não são
+ * cobrados: encerrar sem eles é escolha prevista.
+ *
+ * O de fora da modalidade vigente (o da modalidade anterior, ou o incorporado
+ * de outra) é histórico: não entra, para a frase não dizer que falta gerar o
+ * que o processo não precisa (§155).
+ */
 export function documentosPorFazerSemCobranca(processo: Processo, gerados: TipoDocumento[]): TipoDocumento[] {
   const cobrados = documentosPendentes(processo, gerados)
-  return ordenar(processo.documentos.filter((tipo) => !gerados.includes(tipo) && !cobrados.includes(tipo)))
+  const cabiveis = documentosDaModalidade(processo.modalidade, processo.formaDaDispensa)
+  return ordenar(
+    processo.documentos.filter(
+      (tipo) => cabiveis.includes(tipo) && !gerados.includes(tipo) && !cobrados.includes(tipo),
+    ),
+  )
 }
 
 /**
