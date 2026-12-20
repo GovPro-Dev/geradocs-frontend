@@ -251,6 +251,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             rows={2}
+            ariaLabel="Motivo da revogação"
             placeholder="Opcional. Ex.: revogada pelo Decreto nº 11.002/2026"
           />
           <div className="flex flex-wrap justify-end gap-2">
@@ -274,6 +275,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             rows={2}
+            ariaLabel="Motivo da exclusão"
             placeholder="Por que esta norma está sendo excluída?"
           />
           {tentou && justificativaCurta && (

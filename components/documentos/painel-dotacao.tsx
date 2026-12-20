@@ -123,6 +123,7 @@ export function PainelDotacao({
           value={rascunho}
           onChange={(e) => setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={rascunho} onChange={setRascunho} />

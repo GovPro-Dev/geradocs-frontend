@@ -67,7 +67,9 @@ describe("timbre do órgão", () => {
       }),
     )
     renderizar(<Timbre />)
-    const campo = await screen.findByDisplayValue("Antigo")
+    const campo = await screen.findByRole("textbox", { name: "Cabeçalho dos Documentos" })
+    expect(campo).toHaveValue("Antigo")
+    expect(screen.getByRole("textbox", { name: "Rodapé dos Documentos" })).toHaveValue("")
 
     await userEvent.clear(campo)
     await userEvent.type(campo, "Novo")

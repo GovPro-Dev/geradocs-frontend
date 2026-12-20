@@ -137,9 +137,17 @@ test("a etapa final com avisos do texto e de coerência não tem violação grav
 })
 
 test("o timbre do órgão não tem violação grave", async ({ page }) => {
-  await comSessao(page)
+  // O timbre é do coordenador: com o servidor, a tela levava ao painel e a
+  // varredura passava pelo painel, não pelo timbre.
+  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+  await page.route("**/api/v1/organizations/*/letterhead", (r) =>
+    r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
+  )
   await page.goto(rota("/configuracoes/timbre"))
 
+  // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
+  await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 
@@ -200,7 +208,26 @@ test("as normas do órgão, com as normas gerais, não têm violação grave", a
 
 test("a administração de servidores não tem violação grave", async ({ page }) => {
   await comSessao(page, sessaoAdmin)
+  // Com um servidor na lista: vazia, a tela não tinha a tabela nem a busca.
+  await page.route(
+    (url) => url.pathname.endsWith("/api/v1/users"),
+    (r) =>
+      r.fulfill({
+        json: [
+          {
+            ...sessaoServidor.user,
+            cpf: "***.***.***-35",
+            registrationNumber: "MAT-4471",
+            appointmentDecree: "Decreto 1.234/2026",
+            memberships: [sessaoServidor.activeMembership],
+            version: 1,
+          },
+        ],
+      }),
+  )
   await page.goto(rota("/admin/servidores"))
+  await expect(page.getByRole("row", { name: /Maria Costa Andrade/ })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Buscar por nome ou matrícula" })).toBeVisible()
 
   // Tabela com linha clicável: é onde "abre no clique mas não no teclado"
   // passaria despercebido.

@@ -103,7 +103,9 @@ test("na concorrência, a minuta é escolhida antes e estrutura o Edital", async
 
   // O texto da minuta entra pelo mesmo lugar de todo preenchimento sem IA (§114),
   // sem perguntar, e o rodapé do bloco oferece desfazer.
-  const campo = page.getByPlaceholder("Preencha o conteúdo desta seção...")
+  // O campo tem o nome da seção para o leitor de tela, e não só o exemplo de dentro.
+  const campo = page.getByRole("textbox", { name: "Preâmbulo", exact: true })
+  await expect(campo).toHaveAttribute("placeholder", "Preencha o conteúdo desta seção...")
   await page.getByRole("button", { name: "Preencher com o texto da minuta" }).click()
   await expect(campo).toHaveValue("Torna-se público que o órgão realizará licitação.")
   await page.getByRole("button", { name: "Desfazer" }).click()
@@ -121,7 +123,9 @@ test("na concorrência, a minuta é escolhida antes e estrutura o Edital", async
   await page.getByRole("button", { name: /Do Objeto/ }).first().click()
   await page.getByRole("button", { name: "Preencher com", exact: true }).click()
   await page.getByRole("menuitem", { name: /Modelo anterior: Do Objeto/ }).click()
-  await expect(campo).toHaveValue("Objeto escrito na outra minuta.")
+  await expect(page.getByRole("textbox", { name: "Do Objeto", exact: true })).toHaveValue(
+    "Objeto escrito na outra minuta.",
+  )
   await expect(page.getByText(/Textos de Outro Modelo/)).toHaveCount(0)
 
   // O que não tem seção correspondente fica na etapa final.

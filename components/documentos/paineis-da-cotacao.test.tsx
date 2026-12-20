@@ -412,3 +412,17 @@ describe("metodologia e preço de referência", () => {
     expect(await screen.findByText(/Nenhum preço coletado/)).toBeInTheDocument();
   });
 });
+
+describe("o campo do texto da seção", () => {
+  it.each([
+    ["Fornecedores e Fontes Consultadas", PainelDasFontes],
+    ["Preços Coletados", PainelDasColetas],
+    ["Análise Crítica dos Preços Obtidos", PainelDaAnaliseCritica],
+    ["Metodologia e Preço de Referência", PainelDoPrecoDeReferencia],
+  ] as const)("%s: o campo do texto tem o nome da seção", async (titulo, Painel) => {
+    comColetas([]);
+    renderizarPainel(Painel, titulo, "Texto da seção.");
+
+    expect(await screen.findByRole("textbox", { name: titulo })).toHaveValue("Texto da seção.");
+  });
+});
