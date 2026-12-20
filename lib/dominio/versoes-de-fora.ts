@@ -173,8 +173,11 @@ export interface PendenciaDoEnvio {
   motivo?: string
 }
 
-/** As pendências por tipo, e o DFD à parte. */
-export type PendenciasDoEnvio = Partial<Record<TipoDocumento | "DFD", PendenciaDoEnvio>>
+/** Uma lista do envio da incorporação: os DFDs, as versões de um tipo, ou as outras peças dos autos. */
+export type ChaveDoEnvio = TipoDocumento | "DFD" | "Outras"
+
+/** As pendências por tipo, e o DFD e as outras peças à parte. */
+export type PendenciasDoEnvio = Partial<Record<ChaveDoEnvio, PendenciaDoEnvio>>
 
 /**
  * O que ainda falta enviar, a partir de quantos de cada lista já subiram.
@@ -183,12 +186,12 @@ export type PendenciasDoEnvio = Partial<Record<TipoDocumento | "DFD", PendenciaD
  * @param falhas   a recusa de cada lista que parou
  */
 export function pendenciasDoEnvio(
-  listas: Partial<Record<TipoDocumento | "DFD", Array<{ name: string }>>>,
-  enviados: Partial<Record<TipoDocumento | "DFD", number>>,
-  falhas: Partial<Record<TipoDocumento | "DFD", string>> = {},
+  listas: Partial<Record<ChaveDoEnvio, Array<{ name: string }>>>,
+  enviados: Partial<Record<ChaveDoEnvio, number>>,
+  falhas: Partial<Record<ChaveDoEnvio, string>> = {},
 ): PendenciasDoEnvio {
   const pendencias: PendenciasDoEnvio = {}
-  for (const chave of Object.keys(listas) as Array<TipoDocumento | "DFD">) {
+  for (const chave of Object.keys(listas) as ChaveDoEnvio[]) {
     const nomes = (listas[chave] ?? []).slice(enviados[chave] ?? 0).map((arquivo) => arquivo.name)
     if (nomes.length === 0) continue
     const motivo = falhas[chave]

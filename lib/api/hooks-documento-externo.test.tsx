@@ -97,7 +97,7 @@ describe("documentos de fora", () => {
     expect(cliente.enviarDocumentosDoIncorporado).toHaveBeenCalledWith(PROCESSO, documentos, { TR: 2 })
   })
 
-  it("depois do envio, mesmo com falha, o espaço do órgão, as versões e os DFDs do processo são lidos de novo", async () => {
+  it("depois do envio, mesmo com falha, o espaço do órgão, as versões, os DFDs e as outras peças são lidos de novo", async () => {
     const { wrapper, invalidou } = ambiente()
     vi.mocked(cliente.enviarDocumentosDoIncorporado).mockRejectedValue(new Error("Sem rede"))
     const { result } = renderHook(() => useEnviarDocumentosDoIncorporado(), { wrapper })
@@ -108,6 +108,7 @@ describe("documentos de fora", () => {
       JSON.stringify(["espaco-externo"]),
       JSON.stringify(chaves.versoesExternas(PROCESSO)),
       JSON.stringify(chaves.dfds(PROCESSO)),
+      JSON.stringify(chaves.outrasPecas(PROCESSO)),
     ])
   })
 })

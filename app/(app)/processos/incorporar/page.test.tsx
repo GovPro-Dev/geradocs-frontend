@@ -179,6 +179,33 @@ function servidorDaIncorporacao({
         })
       )
     }),
+    http.post(`${urlDaApi}/procurement-processes/:id/other-pieces`, async ({ request }) => {
+      const corpo = await request.formData()
+      const arquivo = (corpo.get("file") as File).name
+      const dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+      envios.push({ tipo: "OUTRA", arquivo, dados })
+      return (
+        recusa(arquivo) ??
+        HttpResponse.json(
+          {
+            id: `peca-${envios.length}`,
+            kind: dados.kind,
+            kindLabel: "Parecer",
+            name: dados.name,
+            fileName: arquivo,
+            mediaType: "application/pdf",
+            byteSize: 8,
+            sha256: "c".repeat(64),
+            textAvailable: true,
+            attachedBy: "Maria",
+            attachedAt: "2026-12-20T12:00:00Z",
+            version: 0,
+            active: true,
+          },
+          { status: 201 },
+        )
+      )
+    }),
   )
   return { envios, estado }
 }
@@ -790,6 +817,118 @@ describe("incorporar processo: a revisão e o envio", () => {
     expect(estado.listasDeDfd).toBe(1)
     expect(envios.map((envio) => envio.arquivo)).toEqual(["dfd-1.pdf", "dfd-2.pdf", "dfd-3.pdf"])
     expect(toast).toHaveBeenCalledWith("Processo incorporado com 3 arquivos.")
+  })
+})
+
+describe("incorporar processo: as outras peças dos autos (ADR-141 do back-end)", () => {
+  function peca(arquivo: string) {
+    const achada = screen.getAllByRole("listitem").find((item) => item.getAttribute("aria-label") === `Peça: ${arquivo}`)
+    if (!achada) throw new Error(`sem a peça ${arquivo}`)
+    return achada
+  }
+
+  it("cada arquivo é uma peça com o nome do arquivo e a espécie do nome; sobem por último, com os dados", async () => {
+    const { envios } = servidorDaIncorporacao()
+    await irAosDocumentos()
+    expect(screen.getByRole("region", { name: "Outras Peças dos Autos" })).toBeInTheDocument()
+    escolher("Arquivos das outras peças", pdf("Parecer_juridico 31-2025.pdf"), pdf("ata da sessão.pdf"))
+
+    const parecer = peca("Parecer_juridico 31-2025.pdf")
+    expect(within(parecer).getByLabelText(/Nome da Peça/)).toHaveValue("Parecer juridico 31-2025")
+    expect(within(parecer).getByLabelText(/Espécie/)).toHaveTextContent("Parecer")
+    fireEvent.change(within(parecer).getByLabelText("Data da Peça"), { target: { value: "2025-04-02" } })
+    fireEvent.change(within(parecer).getByLabelText("Nº da Peça"), { target: { value: " 000031 " } })
+
+    const ata = peca("ata da sessão.pdf")
+    expect(within(ata).getByLabelText(/Espécie/)).toHaveTextContent("Outra peça")
+    await userEvent.click(within(ata).getByLabelText(/Espécie/))
+    await userEvent.click(await screen.findByRole("option", { name: "Certidão" }))
+    expect(within(ata).getByLabelText(/Espécie/)).toHaveTextContent("Certidão")
+
+    escolher("Arquivos do ETP", pdf("etp.pdf"))
+    await irARevisao()
+    const revisao = within(screen.getByRole("list", { name: "Documentos a incorporar" }))
+    expect(revisao.getByText("Outras Peças dos Autos").parentElement).toHaveTextContent("2 peças")
+    await userEvent.click(incorporarBotao())
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=etp&fila=`))
+    expect(envios).toEqual([
+      { tipo: "ETP", arquivo: "etp.pdf", dados: null },
+      {
+        tipo: "OUTRA",
+        arquivo: "Parecer_juridico 31-2025.pdf",
+        dados: { kind: "OPINION", name: "Parecer juridico 31-2025", datedOn: "2025-04-02", pieceNumber: "000031" },
+      },
+      {
+        tipo: "OUTRA",
+        arquivo: "ata da sessão.pdf",
+        dados: { kind: "CERTIFICATE", name: "ata da sessão", datedOn: null, pieceNumber: null },
+      },
+    ])
+    expect(toast).toHaveBeenCalledWith(
+      "Processo incorporado com 3 arquivos. Confira a divisão em seções da versão vigente de cada documento.",
+    )
+  })
+
+  it("sem nome, com arquivo que não serve ou com data futura não segue; o repetido não entra; tirar libera", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos das outras peças", pdf("despacho.pdf"))
+    expect(continuar()).toBeEnabled()
+
+    fireEvent.change(within(peca("despacho.pdf")).getByLabelText(/Nome da Peça/), { target: { value: "  " } })
+    expect(screen.getByText("Informe o nome da peça.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    fireEvent.change(within(peca("despacho.pdf")).getByLabelText(/Nome da Peça/), { target: { value: "Despacho" } })
+    expect(continuar()).toBeEnabled()
+
+    fireEvent.change(within(peca("despacho.pdf")).getByLabelText("Data da Peça"), { target: { value: "2099-01-01" } })
+    expect(continuar()).toBeDisabled()
+    fireEvent.change(within(peca("despacho.pdf")).getByLabelText("Data da Peça"), { target: { value: "" } })
+    expect(continuar()).toBeEnabled()
+
+    escolher("Arquivos das outras peças", pdf("despacho.pdf"), new File(["x"], "planilha.xlsx"))
+    expect(screen.getByText('"despacho.pdf" já está entre as peças e não entrou de novo.')).toBeInTheDocument()
+    expect(screen.getByText("O documento precisa ser PDF ou DOCX.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "Remover planilha.xlsx" }))
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("as peças somam no espaço do órgão com as versões", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/organizations/:id/external-storage`, () =>
+        HttpResponse.json({ limitBytes: 20 * MB, usedBytes: 0, remainingBytes: 20 * MB, defined: true }),
+      ),
+    )
+    await irAosDocumentos()
+    await screen.findByText(/20 MB livres de 20 MB/)
+    escolher("Arquivos do TR", pdf("tr.pdf", 12 * MB))
+    escolher("Arquivos das outras peças", pdf("parecer.pdf", 9 * MB))
+    expect(screen.getByText(/Os documentos de fora somam 21 MB/)).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+  })
+
+  it("a peça recusada fica na lista do que faltou, com as seguintes; tentar de novo sobe só elas", async () => {
+    const { envios, estado } = servidorDaIncorporacao({ recusar: { "b.pdf": "O documento contém macro." } })
+    await irAosDocumentos()
+    escolher("Arquivos das outras peças", pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf"))
+    await irARevisao()
+    await userEvent.click(incorporarBotao())
+
+    const painel = within(await screen.findByRole("region", { name: "Arquivos que não subiram" }))
+    expect(painel.getByText("Outras Peças dos Autos:").parentElement).toHaveTextContent(
+      "Outras Peças dos Autos: b.pdf, c.pdf",
+    )
+    expect(lerPendencias(PROCESSO_ID)).toEqual({
+      Outras: { nomes: ["b.pdf", "c.pdf"], motivo: "O documento contém macro." },
+    })
+
+    delete estado.recusar["b.pdf"]
+    await userEvent.click(painel.getByRole("button", { name: "Tentar de Novo" }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${PROCESSO_ID}`))
+    expect(estado.criacoes).toBe(1)
+    expect(envios.map((envio) => envio.arquivo)).toEqual(["a.pdf", "b.pdf", "b.pdf", "c.pdf"])
+    expect(lerPendencias(PROCESSO_ID)).toEqual({})
   })
 })
 

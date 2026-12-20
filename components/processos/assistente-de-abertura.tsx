@@ -45,8 +45,10 @@ import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
 import {
   DfdsDoIncorporado,
+  OutrasPecasDaLista,
   VersoesDoTipo,
   type DfdDoAssistente,
+  type PecaDoAssistente,
   type VersaoDoAssistente,
 } from "@/components/processos/documentos-da-incorporacao";
 import {
@@ -75,12 +77,14 @@ import {
   documentosDoIncorporado,
   pendenciasDoEnvio,
   problemaDeEspaco,
+  problemaNaPeca,
   LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
   problemaNasVersoes,
   problemaNoArquivoDoDfd,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
+  tamanhosDasPecas,
   tamanhosDasVersoes,
   tiposComArquivo,
   type PendenciasDoEnvio,
@@ -207,7 +211,8 @@ const CLASSES_SELECAO: Record<
 const TODOS_OS_TIPOS = ordenar(Object.keys(CATALOGO) as TipoDocumento[]);
 
 /** O rótulo de uma lista do envio, para dizer o que faltou. */
-const rotuloDoEnvio = (chave: ChaveDoEnvio) => (chave === "DFD" ? "DFD" : CATALOGO[chave].titulo);
+const rotuloDoEnvio = (chave: ChaveDoEnvio) =>
+  chave === "DFD" ? "DFD" : chave === "Outras" ? "Outras Peças dos Autos" : CATALOGO[chave].titulo;
 
 const headingClasses =
   "m-0 mb-1.5 font-display text-2xl font-extrabold tracking-tight text-text-1";
@@ -315,6 +320,8 @@ export function AssistenteDeAbertura(
   // Ao incorporar: as versões de cada tipo, da mais antiga à vigente, e os DFDs.
   const [versoes, setVersoes] = useState<Partial<Record<TipoDocumento, VersaoDoAssistente[]>>>({});
   const [dfds, setDfds] = useState<DfdDoAssistente[]>([]);
+  // As outras peças dos autos (ADR-141 do back-end): parecer, despacho, certidão, publicação ou outra.
+  const [outras, setOutras] = useState<PecaDoAssistente[]>([]);
   const versoesDe = (tipo: TipoDocumento) => versoes[tipo] ?? [];
   // O processo criado, e até onde o envio dos arquivos chegou; com pendência, a
   // tela fica aqui para tentar de novo, com os arquivos ainda em memória.
@@ -581,13 +588,16 @@ export function AssistenteDeAbertura(
     as versões contam; o arquivo que não passou nas outras regras fica fora,
     porque já tem o aviso dele. Sem o espaço lido, nada barra, e o servidor decide.
   */
-  const problemaDoEspaco = incorporar ? problemaDeEspaco(tamanhosDasVersoes(versoes), espacoExterno.data) : null;
+  const problemaDoEspaco = incorporar
+    ? problemaDeEspaco([...tamanhosDasVersoes(versoes), ...tamanhosDasPecas(outras)], espacoExterno.data)
+    : null;
   const tiposComVersao = tiposComArquivo(versoes);
   // O primeiro problema entre os arquivos escolhidos: cada linha mostra o seu.
   const problemaNosDocumentos =
     [
       ...tiposComVersao.map((tipo) => problemaNasVersoes(versoesDe(tipo))),
       ...dfds.map((dfd) => problemaNoArquivoDoDfd(dfd.arquivo)),
+      ...outras.map((peca) => problemaNaPeca(peca)),
       problemaDoEspaco,
     ].find((problema) => problema !== null) ?? null;
 
@@ -646,10 +656,20 @@ export function AssistenteDeAbertura(
         ),
       ]),
     ),
+    outras: outras.map((peca) => ({
+      arquivo: peca.arquivo,
+      dados: {
+        especie: peca.especie,
+        nome: peca.nome,
+        ...(peca.datadaEm ? { datadaEm: peca.datadaEm } : {}),
+        ...(peca.peca.trim() ? { peca: peca.peca.trim() } : {}),
+      },
+    })),
   };
   const listasDoEnvio: Partial<Record<ChaveDoEnvio, File[]>> = {
     ...(dfds.length > 0 ? { DFD: documentosDoEnvio.dfds } : {}),
     ...Object.fromEntries(tiposComVersao.map((tipo) => [tipo, versoesDe(tipo).map((versao) => versao.arquivo)])),
+    ...(outras.length > 0 ? { Outras: outras.map((peca) => peca.arquivo) } : {}),
   };
   const totalDeArquivos = Object.values(listasDoEnvio).reduce((soma, lista) => soma + lista.length, 0);
 
@@ -1319,6 +1339,22 @@ export function AssistenteDeAbertura(
                   </div>
                 </div>
               )}
+
+              {/*
+                O que fundamenta o processo e não é um dos documentos da
+                plataforma (ADR-141 do back-end): cada arquivo é uma peça, com
+                espécie e nome; a geração passa a consultá-las.
+              */}
+              <section aria-label="Outras Peças dos Autos" className="mt-6 rounded-card border border-border bg-surface p-4">
+                <div className="mb-3">
+                  <span className="font-display text-base font-bold text-text-1">Outras Peças dos Autos</span>
+                  <p className="m-0 mt-1 text-sm text-text-3">
+                    Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. O
+                    nome vem do arquivo e pode ser ajustado; a data e o número da peça são opcionais.
+                  </p>
+                </div>
+                <OutrasPecasDaLista pecas={outras} onChange={setOutras} />
+              </section>
             </div>
           )}
 
@@ -1336,6 +1372,14 @@ export function AssistenteDeAbertura(
                     <span className="flex-1 text-base font-semibold text-text-1">DFD</span>
                     <span className="text-sm text-text-3">
                       {dfds.length === 1 ? "1 arquivo" : `${dfds.length} arquivos, um DFD cada`}
+                    </span>
+                  </li>
+                )}
+                {outras.length > 0 && (
+                  <li className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5">
+                    <span className="flex-1 text-base font-semibold text-text-1">Outras Peças dos Autos</span>
+                    <span className="text-sm text-text-3">
+                      {outras.length === 1 ? "1 peça" : `${outras.length} peças`}
                     </span>
                   </li>
                 )}

@@ -271,6 +271,8 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
   // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
   await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
+  // As outras peças dos autos (ADR-141): o processo de partida não tem nenhuma.
+  await page.route(`${API}/procurement-processes/*/other-pieces`, (rota) => rota.fulfill({ json: [] }))
   // O quadro do caminho (ADR-121): o do processo novo.
   await page.route(`${API}/procurement-processes/*/path-board`, (rota) => rota.fulfill({ json: quadroVazio }))
   // "Avaliar caminho" (ADR-122): os três caminhos, sem avaliação.
