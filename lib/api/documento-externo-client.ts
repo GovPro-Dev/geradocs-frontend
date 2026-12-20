@@ -1,6 +1,8 @@
 import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
+import { listarDfds, registrarDfd } from "@/lib/api/procurement-client";
+import { ordenar } from "@/lib/documentos";
 import type { AnexoExternoInput, EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types";
 
 /**
@@ -41,6 +43,7 @@ function mapear(item: VersaoExternaApi): VersaoExterna {
     ...(item.externalAuthor ? { autor: item.externalAuthor } : {}),
     ...(item.externalDatedOn ? { datadoEm: item.externalDatedOn } : {}),
     ...(item.pieceNumber ? { peca: item.pieceNumber } : {}),
+    ...(item.attachedAsPrevious ? { anexadaComoAnterior: true as const } : {}),
     anexadoPor: item.attachedBy,
     anexadoEm: item.attachedAt,
     ...(item.segmentationConfirmedBy ? { divisaoConferidaPor: item.segmentationConfirmedBy } : {}),
@@ -59,7 +62,8 @@ export async function listarVersoesExternas(processoId: string): Promise<VersaoE
 }
 
 /**
- * Anexa o documento feito fora como a revisão seguinte da versão 0.
+ * Anexa o documento feito fora como a revisão seguinte da versão 0, ou, com
+ * `anterior`, como a versão esquecida, anterior à vigente (ADR-140 do back-end).
  *
  * <p>Os dados opcionais vão na parte `dados`, como JSON com o tipo declarado:
  * sem o `Content-Type` da parte, o servidor recusa a requisição inteira.
@@ -73,7 +77,7 @@ export async function anexarVersaoExterna(
   corpo.append("file", anexo.arquivo);
   const autor = anexo.autor?.trim();
   const peca = anexo.peca?.trim();
-  if (autor || anexo.datadoEm || peca) {
+  if (autor || anexo.datadoEm || peca || anexo.anterior) {
     corpo.append(
       "dados",
       new Blob(
@@ -82,6 +86,7 @@ export async function anexarVersaoExterna(
             externalAuthor: autor || null,
             externalDatedOn: anexo.datadoEm || null,
             pieceNumber: peca || null,
+            ...(anexo.anterior ? { previous: true } : {}),
           }),
         ],
         { type: "application/json" },
@@ -119,37 +124,98 @@ export function baixarVersaoExterna(processoId: string, tipo: TipoDocumento, rev
   return baixarProtegido(`${base(processoId)}/documents/${tipos[tipo]}/external-versions/${revisao}/file`);
 }
 
-/** O resultado de anexar vários documentos de fora, um a um. */
-export interface ResultadoDosAnexos {
-  anexados: TipoDocumento[];
-  falhas: Array<{ tipo: TipoDocumento; mensagem: string }>;
+/** Uma lista do envio da incorporação: os DFDs, ou as versões de um tipo. */
+export type ChaveDoEnvio = TipoDocumento | "DFD";
+
+/** Os documentos escolhidos no assistente da incorporação, enviados depois que o processo existe. */
+export interface DocumentosDoEnvio {
+  /** Cada arquivo vira um DFD do processo, na secretaria dele (ADR-037 do back-end). */
+  dfds: File[];
+  secretariaId: string;
+  /** As versões de cada tipo, da mais antiga à vigente. */
+  versoes: Partial<Record<TipoDocumento, AnexoExternoInput[]>>;
+}
+
+/** Até onde o envio chegou em cada lista. */
+export interface ResultadoDoEnvio {
+  /** Quantos de cada lista já subiram, do começo dela. */
+  enviados: Partial<Record<ChaveDoEnvio, number>>;
+  /** A recusa de cada lista que parou; os arquivos seguintes dela esperam. */
+  falhas: Partial<Record<ChaveDoEnvio, string>>;
+}
+
+/** O identificador do DFD é o nome do arquivo, até onde o servidor aceita. */
+const IDENTIFICACAO_MAXIMA_DO_DFD = 255;
+
+function mensagemDe(erro: unknown): string {
+  return erro instanceof Error ? erro.message : "Não foi possível anexar o documento.";
 }
 
 /**
- * Anexa os documentos de fora um depois do outro, sem parar na primeira falha.
+ * Envia os documentos da incorporação, um depois do outro: os DFDs e, tipo a
+ * tipo na ordem do fluxo, as versões da mais antiga à vigente.
  *
  * <p>Um a um, e não juntos: o teto do órgão é conferido sob trava, e enviar
  * tudo de uma vez só faria os envios esperarem uns pelos outros no servidor.
- * A falha de um não desfaz os outros: o processo já existe, e o que faltou
- * se anexa depois pelo cartão do documento.
+ * Quando um arquivo falha, os seguintes da mesma lista esperam, porque a
+ * última versão enviada vira a vigente; as outras listas seguem. Nada se
+ * desfaz: o processo já existe.
+ *
+ * <p>`jaEnviados` retoma de onde o envio anterior parou. A versão repetida o
+ * servidor devolve sem gravar outra; o DFD não, e por isso, ao retomar uma
+ * lista de DFDs, o que já está no processo com o mesmo nome e tamanho conta
+ * como enviado: a resposta pode ter se perdido depois de gravar.
  */
-export async function anexarVersoesExternas(
+export async function enviarDocumentosDoIncorporado(
   processoId: string,
-  anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput>,
-): Promise<ResultadoDosAnexos> {
-  const resultado: ResultadoDosAnexos = { anexados: [], falhas: [] };
-  for (const anexo of anexos) {
-    try {
-      await anexarVersaoExterna(processoId, anexo.tipo, anexo);
-      resultado.anexados.push(anexo.tipo);
-    } catch (erro) {
-      resultado.falhas.push({
-        tipo: anexo.tipo,
-        mensagem: erro instanceof Error ? erro.message : "Não foi possível anexar o documento.",
-      });
+  documentos: DocumentosDoEnvio,
+  jaEnviados: Partial<Record<ChaveDoEnvio, number>> = {},
+): Promise<ResultadoDoEnvio> {
+  const resultado: ResultadoDoEnvio = { enviados: { ...jaEnviados }, falhas: {} };
+  await enviarDfds(processoId, documentos, jaEnviados.DFD, resultado);
+  for (const tipo of ordenar(Object.keys(documentos.versoes) as TipoDocumento[])) {
+    const versoes = documentos.versoes[tipo] ?? [];
+    let enviados = jaEnviados[tipo] ?? 0;
+    for (const anexo of versoes.slice(enviados)) {
+      try {
+        await anexarVersaoExterna(processoId, tipo, anexo);
+        enviados += 1;
+      } catch (erro) {
+        resultado.falhas[tipo] = mensagemDe(erro);
+        break;
+      }
     }
+    resultado.enviados[tipo] = enviados;
   }
   return resultado;
+}
+
+async function enviarDfds(
+  processoId: string,
+  documentos: DocumentosDoEnvio,
+  inicio: number | undefined,
+  resultado: ResultadoDoEnvio,
+): Promise<void> {
+  let enviados = inicio ?? 0;
+  if (enviados >= documentos.dfds.length) {
+    if (documentos.dfds.length > 0) resultado.enviados.DFD = enviados;
+    return;
+  }
+  try {
+    // Só ao retomar: na primeira vez o processo acabou de nascer, sem DFD.
+    const noProcesso = inicio === undefined ? [] : await listarDfds(processoId);
+    for (const arquivo of documentos.dfds.slice(enviados)) {
+      const identificacao = arquivo.name.slice(0, IDENTIFICACAO_MAXIMA_DO_DFD);
+      const jaGravado = noProcesso.some(
+        (dfd) => dfd.nomeDoArquivo === identificacao && dfd.arquivo?.bytes === arquivo.size,
+      );
+      if (!jaGravado) await registrarDfd(processoId, documentos.secretariaId, identificacao, arquivo);
+      enviados += 1;
+    }
+  } catch (erro) {
+    resultado.falhas.DFD = mensagemDe(erro);
+  }
+  resultado.enviados.DFD = enviados;
 }
 
 type EspacoApi = components["schemas"]["ExternalStorageResponse"];

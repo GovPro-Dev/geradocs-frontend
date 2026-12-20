@@ -516,6 +516,11 @@ export interface VersaoExterna {
   datadoEm?: string
   /** O número da peça, quando informado; a errata o cita (ADR-109 do back-end). */
   peca?: string
+  /**
+   * Anexada depois, como anterior à vigente (ADR-140 do back-end): só
+   * histórico, nunca a vigente. Ausente nas anexadas em ordem.
+   */
+  anexadaComoAnterior?: true
   /** O nome de quem anexou. */
   anexadoPor: string
   anexadoEm: string
@@ -693,6 +698,11 @@ export interface AnexoExternoInput {
   datadoEm?: string
   /** O número da peça no processo físico ou no outro sistema (ADR-109 do back-end). */
   peca?: string
+  /**
+   * A versão esquecida, anterior à vigente (ADR-140 do back-end): entra no
+   * histórico sem tirar a vigente, também depois da v1.
+   */
+  anterior?: boolean
 }
 
 /**

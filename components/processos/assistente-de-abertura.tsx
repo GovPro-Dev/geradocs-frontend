@@ -34,19 +34,21 @@ import {
 } from "@/components/ui/icons";
 import {
   useAbrirProcessoNovo,
-  useAnexarVersoesExternas,
   useConfigTenant,
   useCriarProcesso,
+  useEnviarDocumentosDoIncorporado,
   useEspacoExterno,
   usePerfil,
 } from "@/lib/api/hooks";
+import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { useToast } from "@/components/shared/providers";
+import { EspacoDoOrgao } from "@/components/processos/documento-externo";
 import {
-  CamposDoDocumentoExterno,
-  EspacoDoOrgao,
-  RASCUNHO_EXTERNO_VAZIO,
-  type RascunhoDoDocumentoExterno,
-} from "@/components/processos/documento-externo";
+  DfdsDoIncorporado,
+  VersoesDoTipo,
+  type DfdDoAssistente,
+  type VersaoDoAssistente,
+} from "@/components/processos/documentos-da-incorporacao";
 import {
   CATALOGO,
   REGRA_DA_DISPENSA,
@@ -64,16 +66,23 @@ import { pontosHerdadosPorExtenso, problemaNoNumeroDoProcessoNovo, rotuloDaModal
 import { rotaDaConferenciaDaDivisao, rotaDoProcesso } from "@/lib/documentos/rotas";
 import { dataBrasiliaISO, formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
+  documentosDoIncorporado,
+  pendenciasDoEnvio,
   problemaDeEspaco,
   LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
-  problemaNoArquivoExterno,
-  problemaNoRascunhoExterno,
+  problemaNasVersoes,
+  problemaNoArquivoDoDfd,
   problemaNoNumeroDoIncorporado,
   problemaNoNumeroNoOrgao,
+  tamanhosDasVersoes,
+  tiposComArquivo,
+  type PendenciasDoEnvio,
 } from "@/lib/dominio";
+import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao";
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import {
+  type AnexoExternoInput,
   FORMA_DA_DISPENSA,
   FUNDAMENTO_DA_DISPENSA,
   type NaturezaDoObjeto,
@@ -188,6 +197,12 @@ const CLASSES_SELECAO: Record<
   },
 };
 
+/** Todos os tipos, na ordem do fluxo: ao incorporar, qualquer um pode ter arquivo. */
+const TODOS_OS_TIPOS = ordenar(Object.keys(CATALOGO) as TipoDocumento[]);
+
+/** O rótulo de uma lista do envio, para dizer o que faltou. */
+const rotuloDoEnvio = (chave: ChaveDoEnvio) => (chave === "DFD" ? "DFD" : CATALOGO[chave].titulo);
+
 const headingClasses =
   "m-0 mb-1.5 font-display text-2xl font-extrabold tracking-tight text-text-1";
 const subtextClasses = "m-0 mb-6 text-md text-text-3";
@@ -217,7 +232,7 @@ export function AssistenteDeAbertura(
   const { data: tenant, isSuccess: tenantCarregado } = useConfigTenant();
   const criarProcesso = useCriarProcesso();
   const abrirProcessoNovo = useAbrirProcessoNovo(partida?.processoId ?? "");
-  const anexarDeFora = useAnexarVersoesExternas();
+  const enviarDocumentos = useEnviarDocumentosDoIncorporado();
   // O espaço do órgão para os documentos de fora (ADR-106 do back-end): só
   // quem incorpora anexa, e só então vale a leitura.
   const espacoExterno = useEspacoExterno(incorporar ? (tenant?.id ?? "") : "");
@@ -231,16 +246,20 @@ export function AssistenteDeAbertura(
 
   const [step, setStep] = useState(1);
   /*
-    Ao incorporar, um quarto passo: os documentos que o órgão já produziu, cada
-    um anexado como versão 0 (ADR-105 do back-end). O processo novo não tem
-    documento feito fora, e o passo não existe para ele.
+    Ao incorporar (§154), a modalidade é a vigente, e os documentos vêm antes
+    dos dados: de qualquer tipo, com todas as versões, cada arquivo anexado como
+    versão 0 (ADR-105 do back-end). A revisão fecha, antes de criar. O processo
+    novo não tem documento feito fora.
   */
   const passos = incorporar
-    ? ["Modalidade", "Identificação", "Documentos", "Documentos de Fora"]
+    ? ["Modalidade Vigente", "Documentos do Processo", "Dados do Processo", "Revisão"]
     : partida
       ? ["Modalidade", "Identificação", "Documentos", "Pontos Herdados"]
       : ["Modalidade", "Identificação", "Documentos"];
   const ultimoPasso = passos.length;
+  const passo = passos[step - 1];
+  const naModalidade = passo === "Modalidade" || passo === "Modalidade Vigente";
+  const nosDados = passo === "Identificação" || passo === "Dados do Processo";
 
   // Passo 1 — modalidade
   const [modalidade, setModalidade] = useState(
@@ -287,9 +306,17 @@ export function AssistenteDeAbertura(
   const alternarPonto = (chave: string) =>
     setPontos((atuais) => (atuais.includes(chave) ? atuais.filter((c) => c !== chave) : [...atuais, chave]));
 
-  // Passo 4 — o arquivo de cada documento feito fora, quando houver.
-  const [deFora, setDeFora] = useState<Partial<Record<TipoDocumento, RascunhoDoDocumentoExterno>>>({});
-  const rascunhoDe = (tipo: TipoDocumento) => deFora[tipo] ?? RASCUNHO_EXTERNO_VAZIO;
+  // Ao incorporar: as versões de cada tipo, da mais antiga à vigente, e os DFDs.
+  const [versoes, setVersoes] = useState<Partial<Record<TipoDocumento, VersaoDoAssistente[]>>>({});
+  const [dfds, setDfds] = useState<DfdDoAssistente[]>([]);
+  const versoesDe = (tipo: TipoDocumento) => versoes[tipo] ?? [];
+  // O processo criado, e até onde o envio dos arquivos chegou; com pendência, a
+  // tela fica aqui para tentar de novo, com os arquivos ainda em memória.
+  const [incorporado, setIncorporado] = useState<{
+    processoId: string;
+    resultado: ResultadoDoEnvio;
+    pendencias: PendenciasDoEnvio;
+  } | null>(null);
 
   /*
     O digitado sobrevive à atualização da página (§150). Volta no primeiro
@@ -363,14 +390,26 @@ export function AssistenteDeAbertura(
         fundamentoDaDispensa === "" ? undefined : fundamentoDaDispensa,
       )
     : null;
-  const documentosEscolhidos = regra
-    ? ordenar([
-        ...regra.obrigatorios,
-        ...opcionaisSelecionados.filter(
-          (t) => regra.opcionais.includes(t) && tiposCabiveis.includes(t),
-        ),
-      ])
-    : [];
+  /*
+    Ao incorporar, entra também todo tipo com arquivo, de qualquer modalidade:
+    o processo pode ter mudado de modalidade, e o documento da anterior é parte
+    dos autos (§154).
+  */
+  const documentosEscolhidos = !regra
+    ? []
+    : incorporar
+      ? documentosDoIncorporado({
+          obrigatorios: regra.obrigatorios,
+          opcionaisMarcados: opcionaisSelecionados.filter((t) => regra.opcionais.includes(t)),
+          cabiveis: tiposCabiveis,
+          porTipo: versoes,
+        })
+      : ordenar([
+          ...regra.obrigatorios,
+          ...opcionaisSelecionados.filter(
+            (t) => regra.opcionais.includes(t) && tiposCabiveis.includes(t),
+          ),
+        ]);
 
   /**
    * Trocar a modalidade muda o conjunto cabível — os opcionais voltam aos
@@ -392,6 +431,8 @@ export function AssistenteDeAbertura(
 
   const toggleDoc = (tipo: TipoDocumento) => {
     if (!modalidadeSel || ehObrigatorio(modalidadeSel.valor, tipo, forma)) return;
+    // O documento com arquivo fica: tirar o arquivo é que o tira do processo.
+    if (versoesDe(tipo).length > 0) return;
     setOpcionaisSelecionados((prev) =>
       prev.includes(tipo) ? prev.filter((t) => t !== tipo) : [...prev, tipo],
     );
@@ -475,9 +516,45 @@ export function AssistenteDeAbertura(
     );
   };
 
+  const mudarVersoes = (tipo: TipoDocumento, lista: VersaoDoAssistente[]) =>
+    setVersoes((atuais) => ({ ...atuais, [tipo]: lista }));
+
+  /**
+   * Ao incorporar: o cartão de seleção e, com o documento no processo, as
+   * versões dele. O que tem arquivo fica marcado até os arquivos saírem.
+   */
+  const documentoComVersoes = (tipo: TipoDocumento, numero: string, anexo = false) => {
+    const lista = versoesDe(tipo);
+    const travadoPorArquivo =
+      lista.length > 0 && !(modalidadeSel && ehObrigatorio(modalidadeSel.valor, tipo, forma));
+    return (
+      <div className="flex flex-col gap-2.5">
+        {cartaoDocumento(tipo, numero, anexo)}
+        {documentosEscolhidos.includes(tipo) && (
+          <div className="ml-4 sm:ml-6">
+            {travadoPorArquivo && (
+              <p className="m-0 mb-2 text-sm text-text-3">Remova os arquivos para tirar o documento do processo.</p>
+            )}
+            <VersoesDoTipo
+              tipo={tipo}
+              versoes={lista}
+              porTipo={versoes}
+              onChange={(novas) => mudarVersoes(tipo, novas)}
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Os tipos fora da modalidade vigente, que ao incorporar entram só com arquivo.
+  const outrosTipos = incorporar ? TODOS_OS_TIPOS.filter((tipo) => !tiposCabiveis.includes(tipo)) : [];
+  const obrigatoriosSemArquivo = (regra?.obrigatorios ?? []).filter((tipo) => versoesDe(tipo).length === 0);
+
   // Ao menos um entre DFD e Objeto da Demanda alimenta o ETP — um dos dois é
   // obrigatório. O processo novo nasce sem DFD: o objeto da demanda é a saída.
-  const dfdOuObjeto = dfdFile !== null || objetoDemanda.trim() !== "";
+  const temDfd = incorporar ? dfds.length > 0 : dfdFile !== null;
+  const dfdOuObjeto = temDfd || objetoDemanda.trim() !== "";
 
   // Ao incorporar, o número no órgão é obrigatório: é por ele que o processo é
   // achado no protocolo de lá. No processo novo, nunca o do antigo.
@@ -490,34 +567,46 @@ export function AssistenteDeAbertura(
 
   /*
     Os arquivos somados contra o espaço do órgão, antes de criar o processo:
-    barrar depois deixaria o processo criado com os anexos pela metade. Só
-    entra na soma o arquivo que passou nas outras regras, que já têm o aviso
-    dele; sem o espaço lido, nada barra, e o servidor decide.
+    barrar depois deixaria o processo criado com os anexos pela metade. Todas
+    as versões contam; o arquivo que não passou nas outras regras fica fora,
+    porque já tem o aviso dele. Sem o espaço lido, nada barra, e o servidor decide.
   */
-  const problemaDoEspaco = problemaDeEspaco(
-    documentosEscolhidos.flatMap((tipo) => {
-      const arquivo = rascunhoDe(tipo).arquivo;
-      return arquivo && problemaNoArquivoExterno(arquivo) === null ? [arquivo.size] : [];
-    }),
-    espacoExterno.data,
-  );
+  const problemaDoEspaco = incorporar ? problemaDeEspaco(tamanhosDasVersoes(versoes), espacoExterno.data) : null;
+  const tiposComVersao = tiposComArquivo(versoes);
+  // O primeiro problema entre os arquivos escolhidos: cada linha mostra o seu.
+  const problemaNosDocumentos =
+    [
+      ...tiposComVersao.map((tipo) => problemaNasVersoes(versoesDe(tipo))),
+      ...dfds.map((dfd) => problemaNoArquivoDoDfd(dfd.arquivo)),
+      problemaDoEspaco,
+    ].find((problema) => problema !== null) ?? null;
 
-  const canProceed =
-    (step === 1 &&
-      modalidade !== "" &&
-      (!ehDispensa || formaDaDispensa !== "")) ||
-    (step === 2 &&
-      secretaria !== "" &&
-      objeto.trim() !== "" &&
-      dfdOuObjeto &&
-      problemaNoNumero === null &&
-      problemaNaAbertura === null) ||
-    step === 3 ||
-    (step === 4 &&
-      // O quarto passo do processo novo são os pontos herdados: nenhum é escolha válida.
-      (partida !== undefined ||
-        (documentosEscolhidos.every((tipo) => problemaNoRascunhoExterno(rascunhoDe(tipo)) === null) &&
-          problemaDoEspaco === null)));
+  const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
+  const dadosCompletos =
+    secretaria !== "" &&
+    objeto.trim() !== "" &&
+    dfdOuObjeto &&
+    problemaNoNumero === null &&
+    problemaNaAbertura === null;
+  const podeSeguirDe = (nome: string | undefined): boolean => {
+    switch (nome) {
+      case "Modalidade":
+      case "Modalidade Vigente":
+        return modalidadeDefinida;
+      case "Identificação":
+      case "Dados do Processo":
+        return dadosCompletos;
+      case "Documentos do Processo":
+        return problemaNosDocumentos === null;
+      // A revisão confere tudo de novo: é dela que sai o processo.
+      case "Revisão":
+        return modalidadeDefinida && dadosCompletos && problemaNosDocumentos === null;
+      // Os documentos do processo novo, e os pontos herdados: nenhum é escolha válida.
+      default:
+        return true;
+    }
+  };
+  const canProceed = podeSeguirDe(passo);
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
   // Não antecipamos um número no cliente para evitar colisões entre usuários.
@@ -527,59 +616,64 @@ export function AssistenteDeAbertura(
   const secretariaNome = tenant?.secretarias.find((item) => item.id === secretaria)?.nome ?? "";
 
   /*
-    Só os documentos que ficaram no processo: quem voltou e trocou a
-    modalidade pode ter escolhido arquivo para um documento que já não cabe.
+    O que sobe depois de criar o processo: os DFDs e todas as versões de cada
+    tipo com arquivo, na ordem da lista. Os campos opcionais vazios não vão.
   */
-  const anexosDeFora = incorporar
-    ? documentosEscolhidos.flatMap((tipo) => {
-        const rascunho = rascunhoDe(tipo);
-        return rascunho.arquivo
-          ? [
-              {
-                tipo,
-                arquivo: rascunho.arquivo,
-                ...(rascunho.autor.trim() ? { autor: rascunho.autor.trim() } : {}),
-                ...(rascunho.datadoEm ? { datadoEm: rascunho.datadoEm } : {}),
-                ...(rascunho.peca.trim() ? { peca: rascunho.peca.trim() } : {}),
-              },
-            ]
-          : [];
-      })
-    : [];
+  const documentosDoEnvio: DocumentosDoEnvio = {
+    dfds: dfds.map((dfd) => dfd.arquivo),
+    secretariaId: secretaria,
+    versoes: Object.fromEntries(
+      tiposComVersao.map((tipo) => [
+        tipo,
+        versoesDe(tipo).map(
+          (versao): AnexoExternoInput => ({
+            arquivo: versao.arquivo,
+            ...(versao.autor.trim() ? { autor: versao.autor.trim() } : {}),
+            ...(versao.datadoEm ? { datadoEm: versao.datadoEm } : {}),
+            ...(versao.peca.trim() ? { peca: versao.peca.trim() } : {}),
+          }),
+        ),
+      ]),
+    ),
+  };
+  const listasDoEnvio: Partial<Record<ChaveDoEnvio, File[]>> = {
+    ...(dfds.length > 0 ? { DFD: documentosDoEnvio.dfds } : {}),
+    ...Object.fromEntries(tiposComVersao.map((tipo) => [tipo, versoesDe(tipo).map((versao) => versao.arquivo)])),
+  };
+  const totalDeArquivos = Object.values(listasDoEnvio).reduce((soma, lista) => soma + lista.length, 0);
 
   /*
-    O processo já existe quando os arquivos sobem. Falhou algum, a pessoa vai
-    ao processo, onde o cartão do documento deixa anexar de novo; criar outra
-    vez duplicaria o processo.
+    O processo já existe quando os arquivos sobem. Tudo subiu: a conferência
+    da divisão, um documento por vez (ADR-129 do back-end), só dos tipos da
+    modalidade vigente, que são os que a barra conta. Faltou algum: a tela fica
+    aqui, com o que faltou e "Tentar de Novo", que retoma de onde parou com os
+    arquivos ainda em memória; criar outra vez duplicaria o processo. O que
+    faltou fica também na aba, para o cartão de cada documento mostrar.
   */
-  const anexarDocumentosDeFora = (processoId: string) => {
-    const detalhe = `/processos/detalhe?id=${encodeURIComponent(processoId)}`;
-    anexarDeFora.mutate(
-      { processoId, anexos: anexosDeFora },
+  const enviarOsDocumentos = (processoId: string, jaEnviados?: Partial<Record<ChaveDoEnvio, number>>) => {
+    const concluir = (resultado: ResultadoDoEnvio) => {
+      const pendencias = pendenciasDoEnvio(listasDoEnvio, resultado.enviados, resultado.falhas);
+      guardarPendencias(processoId, pendencias);
+      if (Object.keys(pendencias).length > 0) {
+        setIncorporado({ processoId, resultado, pendencias });
+        return;
+      }
+      const conferir = tiposComVersao.filter((tipo) => tiposCabiveis.includes(tipo));
+      showToast(
+        `Processo incorporado com ${totalDeArquivos === 1 ? "1 arquivo" : `${totalDeArquivos} arquivos`}.${
+          conferir.length > 0 ? " Confira a divisão em seções da versão vigente de cada documento." : ""
+        }`,
+      );
+      const [primeiro, ...resto] = conferir;
+      router.push(primeiro ? rotaDaConferenciaDaDivisao(processoId, primeiro, resto) : rotaDoProcesso(processoId));
+    };
+    enviarDocumentos.mutate(
+      { processoId, documentos: documentosDoEnvio, ...(jaEnviados ? { jaEnviados } : {}) },
       {
-        onSuccess: ({ anexados, falhas }) => {
-          if (falhas.length === 0) {
-            showToast(
-              anexados.length === 1
-                ? "Processo incorporado com 1 documento de fora. Confira a divisão dele em seções."
-                : `Processo incorporado com ${anexados.length} documentos de fora. Confira a divisão de cada um em seções.`,
-            );
-            // A conferência, um documento por vez, é o último passo da incorporação (ADR-129 do back-end).
-            const [primeiro, ...resto] = ordenar(anexados);
-            router.push(primeiro ? rotaDaConferenciaDaDivisao(processoId, primeiro, resto) : detalhe);
-            return;
-          }
-          showToast(
-            `Processo incorporado. Não foi possível anexar: ${falhas
-              .map((f) => `${f.tipo} (${f.mensagem})`)
-              .join("; ")}. Anexe pelo cartão do documento.`,
-          );
-          router.push(detalhe);
-        },
-        onError: () => {
-          showToast("Processo incorporado. Confira os documentos de fora no processo.");
-          router.push(detalhe);
-        },
+        onSuccess: concluir,
+        // Cada arquivo trata a própria falha; chegar aqui é falha fora deles, e
+        // nada do que faltava subiu.
+        onError: () => concluir({ enviados: jaEnviados ?? {}, falhas: {} }),
       },
     );
   };
@@ -639,7 +733,8 @@ export function AssistenteDeAbertura(
         secretaria,
         valorEstimado: valorNumerico,
         fundamentoLegal: fundamento.trim() || undefined,
-        dfdConteudo,
+        // Ao incorporar, os DFDs sobem depois, como os outros arquivos.
+        dfdConteudo: incorporar ? null : dfdConteudo,
         documentos: documentosEscolhidos,
         fases: {
           // Fase de retificação: implementação real fica para a Fase 2 (com
@@ -652,8 +747,8 @@ export function AssistenteDeAbertura(
         onSuccess: (processo) => {
           // O processo existe: refazer a abertura o duplicaria, mesmo se um anexo falhar.
           local.concluir();
-          if (anexosDeFora.length > 0) {
-            anexarDocumentosDeFora(processo.id);
+          if (incorporar && totalDeArquivos > 0) {
+            enviarOsDocumentos(processo.id);
             return;
           }
           // A lista já é integrada e exibe o rascunho persistido.
@@ -677,7 +772,7 @@ export function AssistenteDeAbertura(
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div>
           {/* ── Passo 1 ── */}
-          {step === 1 && (
+          {naModalidade && (
             <div>
               {incorporar && (
                 <InfoBanner className="mb-6">
@@ -699,11 +794,29 @@ export function AssistenteDeAbertura(
                   os DFDs, cotações e documentos do antigo não vêm.
                 </InfoBanner>
               )}
-              <h2 className={headingClasses}>Selecione a Modalidade</h2>
-              <p className={subtextClasses}>
-                Escolha a modalidade de licitação de acordo com o objeto e os
-                valores estimados.
-              </p>
+              {/*
+                Ao incorporar, a modalidade é a vigente, e a tela diz isso: o
+                processo pode ter mudado de modalidade, e os documentos da
+                anterior entram no passo seguinte (§154).
+              */}
+              {incorporar ? (
+                <>
+                  <h2 className={headingClasses}>Modalidade Vigente</h2>
+                  <p className={subtextClasses}>
+                    Em que modalidade o processo está hoje? Escolha a que ele segue agora. Se mudou de
+                    modalidade no caminho, os documentos da anterior entram no próximo passo, em Outros
+                    Documentos.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className={headingClasses}>Selecione a Modalidade</h2>
+                  <p className={subtextClasses}>
+                    Escolha a modalidade de licitação de acordo com o objeto e os
+                    valores estimados.
+                  </p>
+                </>
+              )}
 
               <div className="mb-6 flex flex-col gap-2.5">
                 {modalidades.map((m) => (
@@ -776,10 +889,10 @@ export function AssistenteDeAbertura(
             </div>
           )}
 
-          {/* ── Passo 2 ── */}
-          {step === 2 && (
+          {/* ── Identificação (ao incorporar, Dados do Processo) ── */}
+          {nosDados && (
             <div>
-              <h2 className={headingClasses}>Identificação do Processo</h2>
+              <h2 className={headingClasses}>{incorporar ? "Dados do Processo" : "Identificação do Processo"}</h2>
               <p className={subtextClasses}>
                 Informe os dados básicos. A descrição do processo é obrigatória
                 e identifica-o no painel e nos documentos.
@@ -912,7 +1025,7 @@ export function AssistenteDeAbertura(
                     Os DFDs do processo antigo não vêm: o processo novo nasce sem o quantitativo dele. Anexe o DFD
                     novo no processo, depois da abertura.
                   </InfoBanner>
-                ) : (
+                ) : incorporar ? null : (
                 <div className="rounded-card border border-border bg-surface px-5 py-4.5">
                   <div className="mb-3">
                     <span className="inline-flex items-center gap-2 text-base font-bold text-text-2">
@@ -935,8 +1048,8 @@ export function AssistenteDeAbertura(
 
                 <FormField
                   label="Objeto da Demanda"
-                  required={!dfdFile}
-                  hint={dfdFile ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
+                  required={!temDfd}
+                  hint={temDfd ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
                 >
                   <Textarea
                     value={objetoDemanda}
@@ -951,7 +1064,9 @@ export function AssistenteDeAbertura(
                         msg={
                           partida
                             ? "Preencha o Objeto da Demanda para continuar."
-                            : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
+                            : incorporar
+                              ? "Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."
+                              : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
                         }
                       />
                     </div>
@@ -988,8 +1103,8 @@ export function AssistenteDeAbertura(
             </div>
           )}
 
-          {/* ── Passo 3 ── */}
-          {step === 3 && (
+          {/* ── Documentos do processo novo ── */}
+          {passo === "Documentos" && (
             <div>
               <h2 className={headingClasses}>Configurar Processo</h2>
               <p className={subtextClasses}>
@@ -1034,7 +1149,7 @@ export function AssistenteDeAbertura(
           )}
 
           {/* ── Passo 4 do processo novo: os pontos herdados (ADR-126 do back-end) ── */}
-          {step === 4 && partida && (
+          {passo === "Pontos Herdados" && partida && (
             <div>
               <h2 className={headingClasses}>Pontos de Atenção Herdados</h2>
               <p className={subtextClasses}>
@@ -1107,44 +1222,190 @@ export function AssistenteDeAbertura(
             </div>
           )}
 
-          {/* ── Passo 4, só ao incorporar ── */}
-          {step === 4 && incorporar && (
+          {/* ── Ao incorporar: todos os documentos, com todas as versões (§154) ── */}
+          {passo === "Documentos do Processo" && (
             <div>
-              <h2 className={headingClasses}>Documentos de Fora</h2>
+              <h2 className={headingClasses}>Documentos do Processo</h2>
               <p className={subtextClasses}>
-                Anexe o que o órgão já produziu. O arquivo fica guardado como chegou, como versão 0, e pode
-                ser baixado a qualquer momento. Sem arquivo, o documento é elaborado na plataforma.
+                Anexe tudo o que o processo já tem, de qualquer tipo e com todas as versões. Cada arquivo fica
+                guardado como chegou e serve de base para o que for gerado aqui. Sem arquivo, o documento é
+                elaborado na plataforma.
               </p>
-              <div className="mb-3">
+              <div className="mb-4">
                 <EspacoDoOrgao espaco={espacoExterno.data} problema={problemaDoEspaco} />
               </div>
+
+              <section aria-label="DFD" className="mb-6 rounded-card border border-border bg-surface p-4">
+                <div className="mb-3">
+                  <span className="inline-flex flex-wrap items-center gap-2 font-display text-base font-bold text-text-1">
+                    Documento de Formalização de Demanda (DFD)
+                    <Tag tone="warning">Recomendado</Tag>
+                  </span>
+                  <p className="m-0 mt-1 text-sm text-text-3">
+                    Cada arquivo vira um DFD do processo. Sem DFD, informe o Objeto da Demanda no próximo passo.
+                  </p>
+                </div>
+                <DfdsDoIncorporado dfds={dfds} onChange={setDfds} />
+              </section>
+
+              <span className={`mb-1 block ${labelClasses}`}>Da Modalidade Vigente</span>
+              <p className="m-0 mb-3 text-sm text-text-3">
+                Obrigatórios vêm travados; recomendados entram marcados. Marque o documento para anexar os arquivos dele.
+              </p>
               <div className="flex flex-col gap-3">
-                {documentosEscolhidos.map((tipo) => (
-                  <section
-                    key={tipo}
-                    aria-label={CATALOGO[tipo].titulo}
-                    className="rounded-card border border-border bg-surface p-4"
-                  >
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                      <span className="font-display text-base font-bold text-text-1">
-                        {CATALOGO[tipo].titulo}
-                      </span>
-                      <Tag tone={rascunhoDe(tipo).arquivo ? "info" : "neutral"}>
-                        {rascunhoDe(tipo).arquivo ? "Versão 0 feita fora" : "Elaborar na plataforma"}
-                      </Tag>
-                    </div>
-                    <CamposDoDocumentoExterno
-                      tipo={tipo}
-                      valor={rascunhoDe(tipo)}
-                      onChange={(valor) => setDeFora((atual) => ({ ...atual, [tipo]: valor }))}
-                    />
-                  </section>
+                {agruparAnexos(tiposCabiveis).map((grupo, i) => (
+                  <div key={grupo.tipo} className="flex flex-col gap-3">
+                    {documentoComVersoes(grupo.tipo, `${i + 1}.`)}
+                    {grupo.anexos.map((anexo, j) => (
+                      <div key={anexo} className="ml-4 border-l-2 border-border pl-3 sm:ml-6 sm:pl-4">
+                        {documentoComVersoes(anexo, `${i + 1}.${j + 1}`, true)}
+                      </div>
+                    ))}
+                  </div>
                 ))}
               </div>
+              {orientacao && (
+                <InfoBanner tone="info" className="mt-3">
+                  {orientacao}
+                </InfoBanner>
+              )}
+
+              {/*
+                O que não cabe na modalidade vigente: o processo pode ter mudado
+                de modalidade, e o documento da anterior é parte dos autos. Só
+                entra com arquivo, como histórico, e a barra não o conta (ADR-139).
+              */}
+              {outrosTipos.length > 0 && (
+                <div className="mt-6">
+                  <span className={`mb-1 block ${labelClasses}`}>Outros Documentos</span>
+                  <p className="m-0 mb-3 text-sm text-text-3">
+                    Os de outra modalidade, se o processo mudou no caminho. Entram só com arquivo, como histórico,
+                    e não contam no progresso.
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    {outrosTipos.map((tipo) => (
+                      <section
+                        key={tipo}
+                        aria-label={CATALOGO[tipo].titulo}
+                        className="rounded-card border border-border bg-surface p-4"
+                      >
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          <span className="font-display text-base font-bold text-text-1">
+                            {CATALOGO[tipo].titulo}
+                          </span>
+                          <Tag tone="neutral">Fora da modalidade vigente</Tag>
+                        </div>
+                        <VersoesDoTipo
+                          tipo={tipo}
+                          versoes={versoesDe(tipo)}
+                          porTipo={versoes}
+                          onChange={(lista) => mudarVersoes(tipo, lista)}
+                        />
+                      </section>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Ações */}
+          {/* ── A revisão do que entra, antes de criar ── */}
+          {passo === "Revisão" && (
+            <div>
+              <h2 className={headingClasses}>Revisão</h2>
+              <p className={subtextClasses}>
+                Confira o que entra no processo. Ao incorporar, o processo é criado e os arquivos sobem um a
+                um, na ordem de cada lista.
+              </p>
+              <ul aria-label="Documentos a incorporar" className="m-0 mb-4 flex list-none flex-col gap-2 p-0">
+                {dfds.length > 0 && (
+                  <li className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5">
+                    <span className="flex-1 text-base font-semibold text-text-1">DFD</span>
+                    <span className="text-sm text-text-3">
+                      {dfds.length === 1 ? "1 arquivo" : `${dfds.length} arquivos, um DFD cada`}
+                    </span>
+                  </li>
+                )}
+                {documentosEscolhidos.map((tipo) => {
+                  const quantas = versoesDe(tipo).length;
+                  return (
+                    <li
+                      key={tipo}
+                      className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5"
+                    >
+                      <span className="flex-1 text-base font-semibold text-text-1">{CATALOGO[tipo].titulo}</span>
+                      {!tiposCabiveis.includes(tipo) && <Tag tone="neutral">Fora da modalidade vigente</Tag>}
+                      <span className="text-sm text-text-3">
+                        {quantas === 0
+                          ? "Elaborar na plataforma"
+                          : quantas === 1
+                            ? "1 versão de fora"
+                            : `${quantas} versões de fora; a última é a vigente`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {obrigatoriosSemArquivo.length > 0 && (
+                <InfoBanner tone="info">
+                  Sem arquivo, {obrigatoriosSemArquivo.length === 1 ? "fica" : "ficam"} para elaborar na
+                  plataforma: {obrigatoriosSemArquivo.join(", ")}.
+                </InfoBanner>
+              )}
+            </div>
+          )}
+
+          {/*
+            O processo já existe e faltou arquivo: no lugar das ações, o que
+            faltou e a nova tentativa, que não cria o processo de novo.
+          */}
+          {incorporado ? (
+            <section aria-label="Arquivos que não subiram" className="mt-8 rounded-card border border-border bg-surface p-5">
+              <h3 className="m-0 mb-2 font-display text-md font-bold text-text-1">Processo Incorporado</h3>
+              <InfoBanner tone="warning" className="mb-4">
+                O processo foi criado, mas alguns arquivos não subiram. Tente de novo: o que já subiu não sobe
+                outra vez. Se preferir, vá ao processo e anexe pelo cartão de cada documento.
+              </InfoBanner>
+              <ul className="m-0 mb-5 flex list-none flex-col gap-2 p-0">
+                {(Object.keys(incorporado.pendencias) as ChaveDoEnvio[]).map((chave) => {
+                  const pendencia = incorporado.pendencias[chave];
+                  return (
+                    pendencia && (
+                      <li key={chave} className="text-base text-text-2">
+                        <span className="font-semibold text-text-1">{rotuloDoEnvio(chave)}:</span>{" "}
+                        <span className="break-words">{pendencia.nomes.join(", ")}</span>
+                        {pendencia.motivo && (
+                          <span className="block text-sm text-text-3">Motivo: {pendencia.motivo}</span>
+                        )}
+                      </li>
+                    )
+                  );
+                })}
+              </ul>
+              <p id="motivo-envio" className="sr-only">
+                Os arquivos estão subindo.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  size="lg"
+                  disabled={enviarDocumentos.isPending}
+                  ariaDescribedBy="motivo-envio"
+                  onClick={() => enviarOsDocumentos(incorporado.processoId, incorporado.resultado.enviados)}
+                >
+                  {enviarDocumentos.isPending ? "Enviando os arquivos..." : "Tentar de Novo"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled={enviarDocumentos.isPending}
+                  ariaDescribedBy="motivo-envio"
+                  onClick={() => router.push(rotaDoProcesso(incorporado.processoId))}
+                >
+                  Ir para o Processo
+                </Button>
+              </div>
+            </section>
+          ) : (
           <div className="mt-8 flex flex-wrap gap-3">
             {step > 1 && (
               <Button
@@ -1161,7 +1422,7 @@ export function AssistenteDeAbertura(
             <Button
               size="lg"
               disabled={
-                !canProceed || criarProcesso.isPending || anexarDeFora.isPending || abrirProcessoNovo.isPending
+                !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
               }
               ariaDescribedBy="motivo-avancar"
               onClick={() => {
@@ -1171,8 +1432,8 @@ export function AssistenteDeAbertura(
             >
               {abrirProcessoNovo.isPending
                 ? "Abrindo processo novo..."
-                : anexarDeFora.isPending
-                ? "Anexando documentos de fora..."
+                : enviarDocumentos.isPending
+                ? "Enviando os arquivos..."
                 : criarProcesso.isPending
                 ? incorporar
                   ? "Incorporando processo..."
@@ -1189,6 +1450,7 @@ export function AssistenteDeAbertura(
                   : "Continuar →"}
             </Button>
           </div>
+          )}
         </div>
 
         {/* Resumo do processo — acompanha as escolhas do wizard */}
@@ -1227,7 +1489,7 @@ export function AssistenteDeAbertura(
                   rotulo: "Objeto da demanda",
                   valor:
                     objetoDemanda.trim() ||
-                    (dfdFile ? "Definido pelo DFD anexado" : ""),
+                    (temDfd ? "Definido pelo DFD anexado" : ""),
                 },
                 {
                   rotulo: "Valor de referência",
@@ -1240,8 +1502,17 @@ export function AssistenteDeAbertura(
                 ...(incorporar
                   ? [
                       {
+                        rotulo: "DFDs",
+                        valor: dfds.length === 0 ? "" : dfds.length === 1 ? "1 arquivo" : `${dfds.length} arquivos`,
+                      },
+                      {
                         rotulo: "Documentos de fora",
-                        valor: anexosDeFora.map((a) => a.tipo).join(" · "),
+                        valor: tiposComVersao
+                          .map((tipo) => {
+                            const quantas = versoesDe(tipo).length;
+                            return quantas > 1 ? `${tipo} (${quantas} versões)` : tipo;
+                          })
+                          .join(" · "),
                       },
                     ]
                   : []),

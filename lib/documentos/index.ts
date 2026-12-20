@@ -14,6 +14,7 @@ export {
   pendencias,
   porSlug,
   artigoDo,
+  doTipo,
   regraDe,
   totalSecoes,
 } from "./catalogo"
