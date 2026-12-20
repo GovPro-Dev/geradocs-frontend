@@ -1907,3 +1907,9 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **Histórico:** cada revisão anterior mostra a data do documento quando foi informada ("datado de"), como a vigente.
   - **Cartão:** o documento fora da modalidade vigente leva a mesma etiqueta da incorporação.
 - **Limites.** A conferência da divisão continua só para os tipos da modalidade vigente com versão enviada. A retificação de um DFD entra pelo "Substituir arquivo" do cartão dele.
+
+## 155. Encerrar não chama de opcional o documento fora da modalidade vigente (20/12/2026)
+
+- **O que era.** A frase "Opcionais ainda não gerados", no quadro Encerrar Processo, listava todo documento do processo que não era gerado nem cobrado. O de fora da modalidade vigente entrava também: o Edital de um pregão que virou dispensa, ou o Aviso de uma dispensa anterior incorporado num pregão (§154). A frase dizia que faltava gerar o que o processo não precisa.
+- **Agora.** `documentosPorFazerSemCobranca` (`lib/dominio/processo.ts`) só lista os tipos da modalidade vigente. O de fora continua no processo, com o arquivo, o histórico e a etiqueta "Fora da modalidade vigente" no cartão; só não aparece como opcional por gerar. A regra da cobrança não muda: continua a dos obrigatórios da modalidade vigente (ADR-047 do back-end).
+- **Decisão do usuário** em 20/12/2026, com o caso do Aviso num pregão incorporado.

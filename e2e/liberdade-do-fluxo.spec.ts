@@ -194,4 +194,19 @@ test.describe("liberdade no fluxo do processo", () => {
     await expect(dialogo).toBeHidden()
     expect(enviado).toEqual({ justification: "O TR será feito no sistema da entidade." })
   })
+
+  test("o documento fora da modalidade vigente não aparece como opcional por gerar (§155)", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    // Pregão com o Aviso de uma dispensa anterior, como a incorporação deixa entrar (§154).
+    await page.route(`${API}/procurement-processes/*`, (rota) =>
+      rota.fulfill({ json: { ...processo, documents: ["COTACAO", "ETP", "TR", "EDITAL", "AVISO"] } }),
+    )
+
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    const ajuda = page.locator("#ajuda-encerrar")
+    await expect(ajuda).toContainText("Faltam: Estudo Técnico Preliminar, Termo de Referência, Edital de Licitação.")
+    await expect(ajuda).toContainText("Opcionais ainda não gerados: Cotação de Mercado.")
+    await expect(ajuda).not.toContainText("Aviso")
+  })
 })
