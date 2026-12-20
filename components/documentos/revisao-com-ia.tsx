@@ -39,6 +39,8 @@ type Sugestao = {
   /** No modo "atender apontamentos" (ADR-116 do back-end): a proposta da IA, quando houve, e os itens atendidos. */
   propostaId?: string
   atendidos?: { trocados: string[]; porIa: string[] }
+  /** Os documentos incorporados que a IA consultou para esta sugestão (§159). */
+  consultados?: string[]
 }
 
 type Resultado = {
@@ -135,7 +137,7 @@ export function RevisaoComIa({
       if (parar.current) break
       setAndamento({ indice: indice + 1, total: revisaveis.length, titulo: secao.titulo })
       try {
-        const sugerido = await revisar.mutateAsync({ secaoId: secao.id, texto: secao.conteudo })
+        const { texto: sugerido, consultados } = await revisar.mutateAsync({ secaoId: secao.id, texto: secao.conteudo })
         if (revisaoMudouOTexto(secao.conteudo, sugerido)) {
           // A sugestão vem sem linhas em branco, como o editor grava (§102).
           parcial.sugestoes.push({
@@ -143,6 +145,7 @@ export function RevisaoComIa({
             titulo: secao.titulo,
             atual: secao.conteudo,
             sugerido: semLinhasEmBranco(sugerido),
+            ...(consultados.length > 0 ? { consultados } : {}),
           })
         } else {
           parcial.semMudanca++
@@ -313,6 +316,11 @@ export function RevisaoComIa({
         <article key={sugestao.secaoId} className="flex animate-ia-surgir flex-col gap-2.5 border-t border-border-soft pt-3">
           <h4 className="m-0 text-sm font-semibold text-text-1">{sugestao.titulo}</h4>
           {sugestao.atendidos && <ItensAtendidos atendidos={sugestao.atendidos} itens={atender.itens} />}
+          {sugestao.consultados && (
+            <p className="m-0 text-xs text-text-3">
+              <span className="font-semibold">Consultou:</span> {sugestao.consultados.join("; ")}
+            </p>
+          )}
           {/* A tabela que a IA mexeu é o erro que não pode passar despercebido (§101). */}
           {avisoDasTabelas(sugestao.atual, sugestao.sugerido) && (
             <InfoBanner tone="warning">{avisoDasTabelas(sugestao.atual, sugestao.sugerido)}</InfoBanner>

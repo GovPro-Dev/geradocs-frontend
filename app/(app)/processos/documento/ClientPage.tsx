@@ -41,6 +41,7 @@ import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/document
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
+import { DocumentosIncorporados } from "@/components/documentos/base-documental"
 import {
   ApontamentosDaSecao,
   type AtendimentoPendente,
@@ -926,6 +927,8 @@ export default function EditorDocumento() {
             seção está pronta. Chamar os dois de "Salvar" é que fazia parecer
             o mesmo botão duas vezes.
           */}
+          {/* O que a IA consulta do que veio de fora (§159): só aparece com documento incorporado. */}
+          <DocumentosIncorporados processoId={processoId} />
           {!naEtapaFinal && (
             <div className="flex gap-2">
               <Button

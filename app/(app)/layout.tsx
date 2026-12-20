@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 
 import AppShell from "@/components/layout/AppShell"
 import GuardaSessao from "@/components/layout/GuardaSessao"
+import { CienciaDaBaseDocumental } from "@/components/documentos/base-documental"
 import { PalcoDaIa } from "@/components/mascotes/palco-da-ia"
 import { iconesDaAba } from "@/lib/marca/icones-da-aba"
 
@@ -16,6 +17,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <AppShell>{children}</AppShell>
       {/* O GovBô que acompanha cada ação com IA (§129). */}
       <PalcoDaIa />
+      {/* A ciência dos documentos incorporados, pedida pela redação com IA (§159). */}
+      <CienciaDaBaseDocumental />
     </GuardaSessao>
   )
 }

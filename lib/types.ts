@@ -468,6 +468,7 @@ export type EventoProcesso =
   | "peca_anexada"
   | "peca_corrigida"
   | "peca_retirada"
+  | "base_documental_consultada"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
