@@ -25,16 +25,24 @@ import {
 export function CampoDeFonteDePreco({
   value,
   onChange,
+  onSairDoCampoLivre,
   ariaLabel = "Fonte de pesquisa de preços",
 }: {
   value: string
   onChange: (fonte: string) => void
+  /** A pessoa saiu do campo da fonte digitada: quem grava depois de uma espera grava já. */
+  onSairDoCampoLivre?: () => void
   ariaLabel?: string
 }) {
   // Fonte fora da lista é campo livre — inclusive a que chega depois, gravada
   // no processo (ADR-051 do back-end), e não só a que estava lá na montagem.
+  // Aberto, o campo fica aberto até a pessoa escolher uma fonte da lista:
+  // apagar o texto todo para escrever outro não o fecha (decisão 153).
   const [escolheuOutra, setEscolheuOutra] = useState(false)
-  const livre = escolheuOutra || (value !== "" && !ehFonteCanonica(value))
+  const digitada = value !== "" && !ehFonteCanonica(value)
+  if (digitada && !escolheuOutra) setEscolheuOutra(true)
+  if (ehFonteCanonica(value) && escolheuOutra) setEscolheuOutra(false)
+  const livre = escolheuOutra || digitada
 
   return (
     <div className="flex flex-col gap-2">
@@ -63,6 +71,7 @@ export function CampoDeFonteDePreco({
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onSairDoCampoLivre}
           ariaLabel={`${ariaLabel}: informe qual`}
           placeholder="Ex: cotação obtida junto ao consórcio intermunicipal"
         />

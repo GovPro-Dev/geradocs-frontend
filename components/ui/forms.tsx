@@ -59,6 +59,7 @@ export function Input({
   autoComplete,
   inputMode,
   onKeyDown,
+  onBlur,
   disabled,
   title,
   className = "",
@@ -80,6 +81,8 @@ export function Input({
   /** Teclado do celular: `numeric` para CPF, `email` para e-mail. */
   inputMode?: "text" | "numeric" | "email"
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  /** Saída do campo. Ex.: gravar na hora o que gravaria depois de uma espera. */
+  onBlur?: () => void
   /** Campo somente leitura e não focável (ex.: CPF no perfil). */
   disabled?: boolean
   title?: string
@@ -112,6 +115,7 @@ export function Input({
           value={value}
           onChange={onChange}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
           placeholder={placeholder}
           type={type}
           autoComplete={autoComplete}
@@ -132,6 +136,7 @@ export function Input({
       value={value}
       onChange={onChange}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
       placeholder={placeholder}
       type={type}
       autoComplete={autoComplete}
