@@ -152,6 +152,8 @@ describe("ficha do servidor", () => {
     renderizar(<AdminServidores />)
 
     await userEvent.click(await screen.findByRole("button", { name: /^Maria Costa Andrade/ }))
+    // A busca da listagem tem nome: o placeholder some ao digitar.
+    expect(screen.getByRole("textbox", { name: "Buscar por nome ou matrícula" })).toBeInTheDocument()
 
     expect(await screen.findByText("Decreto 1.234/2026")).toBeInTheDocument()
     expect(screen.getByText("maria.costa@ecoporanga.es.gov.br")).toBeInTheDocument()

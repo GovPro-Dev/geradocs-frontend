@@ -101,6 +101,8 @@ describe("painel de dotação", () => {
     renderizarPainel(tipo, titulo)
 
     expect(await screen.findByText("12.361.0004.2.045")).toBeInTheDocument()
+    // O campo do texto tem o nome da seção, e não só o exemplo de dentro.
+    expect(screen.getByRole("textbox", { name: titulo })).toBeInTheDocument()
     expect(screen.getByText("3.3.90.30.00 - Material de Consumo")).toBeInTheDocument()
   })
 

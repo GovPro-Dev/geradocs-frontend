@@ -193,7 +193,7 @@ export default function AdminServidores() {
             value={buscaServidor}
             onChange={(e) => setBuscaServidor(e.target.value)}
             placeholder="Buscar por nome ou matrícula..."
-            aria-label="Buscar por nome ou matrícula"
+            ariaLabel="Buscar por nome ou matrícula"
             className="h-9.5"
           />
           <Dropdown

@@ -180,7 +180,12 @@ export default function Timbre() {
             title="Cabeçalho dos Documentos"
             hint={`Variáveis: ${LISTA_DE_VARIAVEIS}.`}
           >
-            <Textarea value={cabecalho} onChange={(e) => setCabecalho(e.target.value)} rows={4} />
+            <Textarea
+              value={cabecalho}
+              onChange={(e) => setCabecalho(e.target.value)}
+              rows={4}
+              ariaLabel="Cabeçalho dos Documentos"
+            />
             {erroDoCabecalho && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoCabecalho}</p>}
           </SectionBlock>
 
@@ -188,7 +193,12 @@ export default function Timbre() {
             title="Rodapé dos Documentos"
             hint={`Variáveis: ${LISTA_DE_VARIAVEIS}.`}
           >
-            <Textarea value={rodape} onChange={(e) => setRodape(e.target.value)} rows={3} />
+            <Textarea
+              value={rodape}
+              onChange={(e) => setRodape(e.target.value)}
+              rows={3}
+              ariaLabel="Rodapé dos Documentos"
+            />
             {erroDoRodape && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoRodape}</p>}
           </SectionBlock>
 

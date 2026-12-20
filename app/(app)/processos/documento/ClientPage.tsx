@@ -1108,6 +1108,7 @@ export default function EditorDocumento() {
                     value={rascunho}
                     onChange={(e) => setRascunho(e.target.value)}
                     rows={6}
+                    ariaLabel={active.titulo}
                     placeholder="Preencha o conteúdo desta seção..."
                   />
                   <TabelasDaSecao texto={rascunho} onChange={setRascunho} />

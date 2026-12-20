@@ -153,6 +153,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -282,6 +283,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -686,6 +688,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -798,6 +801,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
