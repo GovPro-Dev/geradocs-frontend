@@ -1833,7 +1833,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O que fica de fora, e por quê.**
   - Senhas (login, redefinição e troca): nunca são guardadas.
   - Buscas e filtros de listagem: refazê-los é um clique e não é trabalho perdido.
-  - A fonte de preço digitada da estimativa: grava sozinha 0,8 s depois de a pessoa parar de digitar.
+  - A fonte de preço digitada da estimativa: grava sozinha 0,8 s depois de a pessoa parar de digitar, ao sair do campo e ao sair da seção; fechar a aba antes disso pede confirmação (§153).
   - O recorte de páginas do PDF: a faixa só vale sobre o arquivo, que não é guardado.
   - O questionário público da GovPri (onboarding): página sem conta, em que sair e trocar de pessoa não apagariam nada; as respostas são o contato de um visitante, e o aviso de dados promete que ficam só com a GovPro. São cliques que se refazem em um minuto.
   - Os campos dos painéis do editor de seção (orientação da IA, dotação, nova versão) já entram no rascunho do editor.
@@ -1868,3 +1868,19 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **`FileButton`** para o botão que abre a janela de arquivos, e **`FileUpload`** aceitando arquivo solto. O kit entrega todo arquivo: a recusa de formato é da tela, com a mensagem dela, e do servidor. O brasão, que passou a aceitar arquivo solto, recusa o que não é PNG nem JPEG antes da subida.
   - **Lint** (`eslint.config.mjs`): fora de `components/ui`, `<select>` e `<input>` de data, hora, caixa de marcar, opção e arquivo dão erro.
 - **Limites.** `min` e `max` do campo de data só travam o calendário; o intervalo do que foi digitado segue com os validadores das telas e com o servidor. Cada tela confere o texto antes de enviar: o registro do DFD não conferia e gravava sem a data prevista; a homologação achou, e ele passou a travar com o motivo, com teste.
+
+## 153. A fonte de preço digitada não se perde, e todo campo de texto tem nome (20/12/2026)
+
+- **O que era.**
+  - A fonte de preço digitada à mão (Estimativa do Processo, no ETP, no TR e na Cotação) só gravava 0,8 s depois de a pessoa parar de digitar. Trocar de seção, recarregar ou fechar a aba nesse intervalo perdia o texto, sem aviso.
+  - Se a resposta de uma gravação chegasse enquanto a pessoa ainda digitava, ela trocava o texto mais novo pelo gravado.
+  - Trocar a forma de cálculo logo depois de digitar a fonte podia mandar ao servidor a fonte antiga, e a última resposta vencia.
+  - Com uma fonte digitada já gravada, apagar o texto todo para escrever outra fechava o campo: a lista voltava a "Selecione a fonte..." e era preciso escolher "Outra (informar)" de novo. A homologação achou.
+  - O campo do texto da seção no editor e nos painéis de dotação e de cotação, o cabeçalho e o rodapé do timbre, os motivos de revogar e de excluir norma e a busca de servidores não tinham nome para o leitor de tela: só o exemplo de dentro, que some ao digitar. A busca passava `aria-label`, que o `Input` do kit não lê.
+- **Agora.**
+  - A fonte digitada grava também ao sair do campo e quando o painel sai da tela. Enquanto não chega ao processo, fechar ou atualizar a aba pede confirmação (`useSegurarSaida`, no mesmo aviso dos rascunhos da §150). Recusada, a tela avisa, o texto fica e a saída continua segura.
+  - O campo só acompanha o processo se a pessoa não mexeu nele desde a última vez: a resposta de uma gravação anterior não apaga o que veio depois, nem o espaço do fim antes da palavra seguinte. A primeira versão comparava o texto aparado e perdia esse espaço; a homologação achou.
+  - Aberto, o campo da fonte digitada fica aberto até a pessoa escolher uma fonte da lista (aqui e na coleta de preços). Vazio não grava: a fonte anterior fica no processo até chegar a nova.
+  - As gravações da estimativa vão uma de cada vez, na ordem (`scope` da mutação), e cada uma parte do que a anterior gravou. A mudança diz só o que muda: campo ausente fica como está, e a forma de cálculo `null` volta à média (padrão).
+  - Os campos ganharam o nome da seção ou do que pedem (`ariaLabel`), com testes que procuram cada um pelo nome.
+
