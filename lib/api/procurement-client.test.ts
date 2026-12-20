@@ -675,7 +675,8 @@ describe("atualizarProcessoReal", () => {
 
   it("o Objeto da Demanda em branco vai nulo, e o preenchido vai aparado (§156)", async () => {
     const corpos: Record<string, unknown>[] = []
-    const { demandObject: _semObjeto, ...semObjeto } = processoApi
+    const semObjeto: Record<string, unknown> = { ...processoApi }
+    delete semObjeto.demandObject
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(semObjeto)),
       http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
