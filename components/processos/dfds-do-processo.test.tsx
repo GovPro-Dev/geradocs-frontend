@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
 import { textoDoCampoDeData } from "@/lib/calendario"
+import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao"
 import { dataBrasiliaISO } from "@/lib/format"
 import { somarDias } from "@/lib/processos/prazo-do-dfd"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
@@ -320,6 +321,18 @@ describe("DFDs do processo", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
 
     expect(screen.queryByText(/Remover o DFD/)).not.toBeInTheDocument()
+  })
+
+  it("o DFD que não subiu na incorporação fica avisado até ser registrado (§154)", async () => {
+    guardarPendencias(PROCESSO, { DFD: { nomes: ["dfd-obras.pdf", "dfd-saude.pdf"], motivo: "Falha de rede." } })
+    comDfds([dfd("d-1", "dfd-obras.pdf", "Secretaria de Educação", [])])
+    renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
+
+    // O que já está entre os DFDs sai do aviso.
+    expect(await screen.findByText("Não subiu na incorporação: dfd-saude.pdf. Motivo: Falha de rede.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Dispensar Aviso" }))
+    expect(screen.queryByText(/na incorporação/)).toBeNull()
+    window.sessionStorage.clear()
   })
 
   it("sem DFD nenhum, diz que este é o primeiro passo", async () => {

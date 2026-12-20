@@ -19,6 +19,7 @@ import { MelhorarRedacao } from "@/components/processos/melhorar-redacao";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
+import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao";
 import {
   useAnexarArquivoAoDfd,
   useAtualizarItensDoDfd,
@@ -90,6 +91,12 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
           </Button>
         )}
       </div>
+
+      <PendenciaDaIncorporacao
+        processoId={processoId}
+        chave="DFD"
+        noProcesso={dfds.data.map((dfd) => dfd.nomeDoArquivo)}
+      />
 
       {registrando && (
         <RegistrarDfd

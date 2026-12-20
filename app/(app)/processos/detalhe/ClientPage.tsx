@@ -40,6 +40,7 @@ import { ContextosDaContratacao } from "@/components/processos/contextos-da-cont
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto"
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
 import { AnexarDocumentoExterno, chaveDoDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
+import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
 import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
@@ -143,7 +144,8 @@ export default function HubProcesso() {
   // O documento feito fora, a versão 0 de cada tipo (ADR-105 do back-end).
   const versoesExternas = useVersoesExternas(processoId)
   // O tipo cujo envio de documento feito fora está aberto no cartão.
-  const [anexandoDeFora, setAnexandoDeFora] = useState<TipoDocumento | null>(null)
+  // O anexo de fora aberto: a revisão nova, ou a versão anterior que ficou de fora (ADR-140 do back-end).
+  const [anexandoDeFora, setAnexandoDeFora] = useState<{ tipo: TipoDocumento; anterior: boolean } | null>(null)
 
   const [editando, setEditando] = useState(false)
   // Os tópicos que cada natureza traz ao ETP, para a dica da escolha, e os
@@ -251,8 +253,13 @@ export default function HubProcesso() {
   )
   // O anexo de fora com autor, data ou peça digitados volta aberto no documento certo (§150).
   useAbrirOQueTemRascunho(
-    processo.data && processo.data.status !== "concluido" ? processo.data.documentos : null,
-    (tipo) => chaveDoDocumentoExterno(processoId, tipo),
+    processo.data && processo.data.status !== "concluido"
+      ? processo.data.documentos.flatMap((tipo) => [
+          { tipo, anterior: false },
+          { tipo, anterior: true },
+        ])
+      : null,
+    (anexo) => chaveDoDocumentoExterno(processoId, anexo.tipo, anexo.anterior),
     setAnexandoDeFora,
   )
 
@@ -452,6 +459,14 @@ export default function HubProcesso() {
     // processo aberto, as mesmas regras do servidor.
     const revisoesDeFora = (versoesExternas.data ?? []).filter((v) => v.tipo === tipo)
     const podeAnexarDeFora = !finalizado && proc.status !== "concluido"
+    // A versão que ficou de fora entra no histórico também depois da v1: não muda a vigente.
+    const podeAnexarAnterior = proc.status !== "concluido" && revisoesDeFora.length > 0
+    const anexoAberto =
+      anexandoDeFora?.tipo === tipo && (anexandoDeFora.anterior ? podeAnexarAnterior : podeAnexarDeFora)
+        ? anexandoDeFora
+        : null
+    // O processo mudou de modalidade: o documento da anterior fica, como peça dos autos, e a barra não o conta.
+    const foraDaModalidade = !documentosDaModalidade(proc.modalidade, proc.formaDaDispensa).includes(tipo)
     // Só as seções indispensáveis liberam a geração (no ETP, Art. 18, § 2º).
     const obrigatoriasOk =
       total > 0 && secoesLista.filter((s) => s.obrigatoria).every((s) => s.status === "Completo")
@@ -511,9 +526,10 @@ export default function HubProcesso() {
               {meta.fundamento}
               {principal && ` · ${principal.fundamento}`}
             </div>
-            {principal && (
-              <div className="mt-1.5">
-                <Tag tone="neutral">Anexo do {principal.tipo}</Tag>
+            {(principal || foraDaModalidade) && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {principal && <Tag tone="neutral">Anexo do {principal.tipo}</Tag>}
+                {foraDaModalidade && <Tag tone="neutral">Fora da modalidade vigente</Tag>}
               </div>
             )}
           </div>
@@ -550,15 +566,22 @@ export default function HubProcesso() {
             podeCorrigirPeca={proc.status !== "concluido"}
           />
         )}
-        {anexandoDeFora === tipo && podeAnexarDeFora && (
+        {anexoAberto && (
           <AnexarDocumentoExterno
+            key={anexoAberto.anterior ? "anterior" : "nova"}
             processoId={processoId}
             entidadeId={proc.entidadeId}
             tipo={tipo}
             jaTemRevisao={revisoesDeFora.length > 0}
+            anterior={anexoAberto.anterior}
             onFechar={() => setAnexandoDeFora(null)}
           />
         )}
+        <PendenciaDaIncorporacao
+          processoId={processoId}
+          chave={tipo}
+          noProcesso={revisoesDeFora.map((revisao) => revisao.nomeDoArquivo)}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {dependePendente && (
@@ -637,9 +660,14 @@ export default function HubProcesso() {
             enquanto ficasse contava como pendência no encerramento para
             sempre. Concluído não sai: virou peça dos autos (§80).
           */}
-          {podeAnexarDeFora && anexandoDeFora !== tipo && (
-            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora(tipo)}>
+          {podeAnexarDeFora && !anexoAberto && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora({ tipo, anterior: false })}>
               {revisoesDeFora.length > 0 ? "Anexar Nova Revisão" : "Anexar Documento Feito Fora"}
+            </Button>
+          )}
+          {podeAnexarAnterior && !anexoAberto && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora({ tipo, anterior: true })}>
+              Anexar Versão Anterior
             </Button>
           )}
           {/*

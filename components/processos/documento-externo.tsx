@@ -18,6 +18,7 @@ import {
   problemaNoRascunhoExterno,
   resumoDoEspaco,
 } from "@/lib/dominio"
+import { doTipo } from "@/lib/documentos"
 import { rotaDaConferenciaDaDivisao } from "@/lib/documentos/rotas"
 import { dataBrasiliaISO, formatarBytes, formatData, formatDataHora } from "@/lib/format"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
@@ -245,6 +246,8 @@ export function VersaoZero({
                 <li key={r.revisao} className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm text-text-2">
                     Revisão {r.revisao} · {r.nomeDoArquivo} · {formatDataHora(r.anexadoEm)}
+                    {r.datadoEm && ` · datado de ${formatData(r.datadoEm)}`}
+                    {r.anexadaComoAnterior && " · anexada depois, como anterior"}
                   </span>
                   <BaixarVersaoExterna processoId={processoId} versao={r} />
                 </li>
@@ -371,19 +374,27 @@ export function EspacoDoOrgao({ espaco, problema }: { espaco: EspacoExterno | un
  * baixável.
  */
 /** Onde ficam na aba o autor, a data e a peça digitados para o documento de fora (§150); o arquivo não. */
-export const chaveDoDocumentoExterno = (processoId: string, tipo: TipoDocumento) => `externo:${processoId}:${tipo}`
+/** A chave do rascunho do anexo de fora; a versão anterior tem a sua, que não se mistura com a da revisão nova. */
+export const chaveDoDocumentoExterno = (processoId: string, tipo: TipoDocumento, anterior = false) =>
+  `externo:${processoId}:${tipo}${anterior ? ":anterior" : ""}`
 
 export function AnexarDocumentoExterno({
   processoId,
   entidadeId,
   tipo,
   jaTemRevisao,
+  anterior = false,
   onFechar,
 }: {
   processoId: string
   entidadeId: string
   tipo: TipoDocumento
   jaTemRevisao: boolean
+  /**
+   * A versão esquecida, anterior à vigente (ADR-140 do back-end): entra no
+   * histórico sem mudar a vigente, a versão do processo nem a divisão conferida.
+   */
+  anterior?: boolean
   onFechar: () => void
 }) {
   const showToast = useToast()
@@ -391,7 +402,7 @@ export function AnexarDocumentoExterno({
   const espaco = useEspacoExterno(entidadeId)
   const [rascunho, setRascunho] = useState<RascunhoDoDocumentoExterno>(RASCUNHO_EXTERNO_VAZIO)
   const local = useRascunhoLocal(
-    chaveDoDocumentoExterno(processoId, tipo),
+    chaveDoDocumentoExterno(processoId, tipo, anterior),
     { autor: rascunho.autor, datadoEm: rascunho.datadoEm, peca: rascunho.peca },
     { autor: "", datadoEm: "", peca: "" },
     (valores) => setRascunho((atual) => ({ ...atual, ...valores })),
@@ -419,21 +430,31 @@ export function AnexarDocumentoExterno({
         ...(rascunho.autor.trim() ? { autor: rascunho.autor.trim() } : {}),
         ...(rascunho.datadoEm ? { datadoEm: rascunho.datadoEm } : {}),
         ...(rascunho.peca.trim() ? { peca: rascunho.peca.trim() } : {}),
+        ...(anterior ? { anterior: true } : {}),
       },
       {
         onSuccess: (versao) => {
-          showToast(`${tipo} anexado como versão 0, revisão ${versao.revisao}.`)
+          showToast(
+            anterior
+              ? `Versão anterior ${doTipo(tipo)} anexada ao histórico, revisão ${versao.revisao}.`
+              : `${tipo} anexado como versão 0, revisão ${versao.revisao}.`,
+          )
           fechar()
         },
       },
     )
   }
   return (
-    <section aria-label={`Anexar ${tipo} feito fora`} className="mt-4 rounded-md border border-border p-3.5">
+    <section
+      aria-label={anterior ? `Anexar versão anterior ${doTipo(tipo)}` : `Anexar ${tipo} feito fora`}
+      className="mt-4 rounded-md border border-border p-3.5"
+    >
       <p className="m-0 mb-3 text-sm text-text-3">
-        {jaTemRevisao
-          ? "O arquivo novo vira a revisão seguinte da versão 0. A anterior continua baixável."
-          : "O arquivo fica guardado como chegou, como versão 0, e pode ser baixado a qualquer momento."}
+        {anterior
+          ? "Para a versão que ficou de fora: o arquivo entra no histórico, antes da vigente. A vigente, a versão do processo e a divisão conferida não mudam."
+          : jaTemRevisao
+            ? "O arquivo novo vira a revisão seguinte da versão 0. A anterior continua baixável."
+            : "O arquivo fica guardado como chegou, como versão 0, e pode ser baixado a qualquer momento."}
       </p>
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
       {local.recuperado && <p className="m-0 mb-3 text-sm text-text-3">O arquivo não fica guardado: escolha-o de novo.</p>}
