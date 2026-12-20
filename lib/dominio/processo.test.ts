@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
 import {
+  DESCRICAO_MAX,
   NUMERO_NO_ORGAO_MAX,
+  OBJETO_DA_DEMANDA_MAX,
+  problemaNaDescricao,
+  problemaNoObjetoDaDemanda,
   problemaNoNumeroNoOrgao,
   problemaNoNumeroDoIncorporado,
   problemaNaAberturaNoOrgao,
@@ -151,6 +155,30 @@ describe("problemaNoNumeroNoOrgao", () => {
     expect(problemaNoNumeroNoOrgao("9".repeat(60))).toBeNull()
     expect(problemaNoNumeroNoOrgao(` ${"9".repeat(60)} `)).toBeNull()
     expect(problemaNoNumeroNoOrgao("9".repeat(61))).toBe("O número do processo no órgão tem até 60 caracteres.")
+  })
+})
+
+describe("problemaNaDescricao", () => {
+  it("é obrigatória, de 3 a 1.000 caracteres aparados, como no servidor (§156)", () => {
+    expect(problemaNaDescricao("")).toBe("Informe a descrição do processo.")
+    expect(problemaNaDescricao("   ")).toBe("Informe a descrição do processo.")
+    expect(problemaNaDescricao(" ab ")).toBe("A descrição do processo precisa de ao menos 3 caracteres.")
+    expect(problemaNaDescricao("abc")).toBeNull()
+    expect(problemaNaDescricao("a".repeat(DESCRICAO_MAX))).toBeNull()
+    expect(problemaNaDescricao("a".repeat(DESCRICAO_MAX + 1))).toBe("A descrição do processo tem até 1.000 caracteres.")
+  })
+})
+
+describe("problemaNoObjetoDaDemanda", () => {
+  it("em branco serve; preenchido, de 3 a 2.000 caracteres aparados (§156)", () => {
+    expect(problemaNoObjetoDaDemanda("")).toBeNull()
+    expect(problemaNoObjetoDaDemanda("   ")).toBeNull()
+    expect(problemaNoObjetoDaDemanda(" ab ")).toBe("O Objeto da Demanda precisa de ao menos 3 caracteres.")
+    expect(problemaNoObjetoDaDemanda("abc")).toBeNull()
+    expect(problemaNoObjetoDaDemanda("a".repeat(OBJETO_DA_DEMANDA_MAX))).toBeNull()
+    expect(problemaNoObjetoDaDemanda("a".repeat(OBJETO_DA_DEMANDA_MAX + 1))).toBe(
+      "O Objeto da Demanda tem até 2.000 caracteres.",
+    )
   })
 })
 

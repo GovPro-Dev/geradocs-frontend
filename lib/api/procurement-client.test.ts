@@ -672,6 +672,29 @@ describe("atualizarProcessoReal", () => {
     // Recurso recém-criado nasce na versão 0; sem o cabeçalho a API responde 428.
     expect(ifMatch).toBe('"0"')
   })
+
+  it("o Objeto da Demanda em branco vai nulo, e o preenchido vai aparado (§156)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    const { demandObject: _semObjeto, ...semObjeto } = processoApi
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(semObjeto)),
+      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(semObjeto)
+      }),
+    )
+    const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
+    const atual = await obterProcesso(processoApi.id)
+
+    // Sem objeto no processo e sem mudança: antes ia "" e o servidor recusava (400).
+    await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
+    await atualizarProcessoReal(atual, { objetoDemanda: "" })
+    await atualizarProcessoReal(atual, { objetoDemanda: "   " })
+    await atualizarProcessoReal(atual, { objetoDemanda: "  Papel A4  " })
+    await atualizarProcessoReal({ ...atual, objetoDemanda: " Caneta " }, {})
+
+    expect(corpos.map((c) => c.demandObject)).toEqual([null, null, null, "Papel A4", "Caneta"])
+  })
 })
 
 describe("encerrarProcessoReal", () => {

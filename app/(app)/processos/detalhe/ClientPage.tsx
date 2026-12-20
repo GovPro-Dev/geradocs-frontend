@@ -4,7 +4,19 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 
-import { Button, ChoiceCard, DateInput, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
+import {
+  Button,
+  ChoiceCard,
+  DateInput,
+  Dropdown,
+  InfoBanner,
+  Input,
+  MoneyInput,
+  ProgressBar,
+  Tag,
+  Textarea,
+  ValidationMsg,
+} from "@/components/ui"
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -77,7 +89,9 @@ import {
   podeAbrirProcessoNovo,
   LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
+  problemaNaDescricao,
   problemaNoNumeroDoIncorporado,
+  problemaNoObjetoDaDemanda,
   problemaNoNumeroDoProcessoNovo,
   ROTULO_DO_DESFECHO,
   rotuloDaModalidade,
@@ -315,7 +329,11 @@ export default function HubProcesso() {
       ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
       : problemaNoNumeroDoProcessoNovo(numeroNoOrgao, proc.originadoDe?.numeroNoOrgao)
   const problemaNaAbertura = editando && incorporacao ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null
-  const problemaNaIdentificacao = problemaNoNumero ?? problemaNaAbertura
+  // Os textos com os limites do servidor (§156): fora deles, o PATCH voltaria 400.
+  const problemaNaDescricaoDaCapa = editando ? problemaNaDescricao(objeto) : null
+  const problemaNoObjetoDaCapa = editando ? problemaNoObjetoDaDemanda(objetoDemanda) : null
+  const problemaNaIdentificacao =
+    problemaNaDescricaoDaCapa ?? problemaNoNumero ?? problemaNaAbertura ?? problemaNoObjetoDaCapa
 
   /**
    * Grava a capa inteira de uma vez: os dados do processo (com a troca de
@@ -804,6 +822,11 @@ export default function HubProcesso() {
                 rows={2}
                 ariaLabel="Descrição do Processo"
               />
+              {problemaNaDescricaoDaCapa && (
+                <div className="mt-2">
+                  <ValidationMsg type="error" msg={problemaNaDescricaoDaCapa} />
+                </div>
+              )}
             </Campo>
           </dl>
           )}
@@ -1006,13 +1029,20 @@ export default function HubProcesso() {
           <dl className="m-0">
 <Campo rotulo="Objeto da Demanda" editando={editando}>
             {editando ? (
-              <Textarea
-                value={objetoDemanda}
-                onChange={(e) => setObjetoDemanda(e.target.value)}
-                rows={3}
-                ariaLabel="Objeto da Demanda"
-                placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
-              />
+              <>
+                <Textarea
+                  value={objetoDemanda}
+                  onChange={(e) => setObjetoDemanda(e.target.value)}
+                  rows={3}
+                  ariaLabel="Objeto da Demanda"
+                  placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
+                />
+                {problemaNoObjetoDaCapa && (
+                  <div className="mt-2">
+                    <ValidationMsg type="error" msg={problemaNoObjetoDaCapa} />
+                  </div>
+                )}
+              </>
             ) : proc.objetoDemanda ? (
               proc.objetoDemanda
             ) : (

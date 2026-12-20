@@ -1913,3 +1913,10 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O que era.** A frase "Opcionais ainda não gerados", no quadro Encerrar Processo, listava todo documento do processo que não era gerado nem cobrado. O de fora da modalidade vigente entrava também: o Edital de um pregão que virou dispensa, ou o Aviso de uma dispensa anterior incorporado num pregão (§154). A frase dizia que faltava gerar o que o processo não precisa.
 - **Agora.** `documentosPorFazerSemCobranca` (`lib/dominio/processo.ts`) só lista os tipos da modalidade vigente. O de fora continua no processo, com o arquivo, o histórico e a etiqueta "Fora da modalidade vigente" no cartão; só não aparece como opcional por gerar. A regra da cobrança não muda: continua a dos obrigatórios da modalidade vigente (ADR-047 do back-end).
 - **Decisão do usuário** em 20/12/2026, com o caso do Aviso num pregão incorporado.
+
+## 156. A capa salva sem Objeto da Demanda, e os textos do processo seguem os limites do servidor (20/12/2026)
+
+- **O que era.** Ao salvar a capa, o Objeto da Demanda em branco ia como `""`. O servidor aceita o campo ausente, mas recusa o texto vazio (de 3 a 2.000 caracteres) com 400. Todo processo sem objeto (aberto só com o DFD, ou incorporado com DFD) não salvava nada na capa: nem o valor, nem a modalidade, nem a secretaria. O defeito vinha de 05/11 e apareceu na homologação do §155.
+- **Agora.** O objeto em branco vai nulo, como na abertura (`atualizarProcessoReal`). A descrição do processo (de 3 a 1.000) e o Objeto da Demanda preenchido (de 3 a 2.000) são conferidos na tela, na capa e no assistente (abertura, incorporação e processo novo), por `problemaNaDescricao` e `problemaNoObjetoDaDemanda` (`lib/dominio/processo.ts`). Fora dos limites, a mensagem aparece sob o campo e o Salvar ou o Continuar ficam desabilitados, com o motivo.
+- Na capa, a descrição apagada não é mais ignorada em silêncio (antes reenviava a antiga): a tela pede a descrição.
+- **Aval do usuário** em 20/12/2026.

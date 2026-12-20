@@ -351,6 +351,43 @@ describe("incorporar processo: os dados", () => {
   })
 })
 
+describe("incorporar processo: os limites dos textos (§156)", () => {
+  it("descrição e objeto com menos de 3 caracteres não seguem e dizem o mínimo; corrigir libera", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd.pdf"))
+    await userEvent.click(continuar())
+    await preencherDados({ objetoDaDemanda: false })
+    const descricao = screen.getByPlaceholderText(/Modernização dos laboratórios/)
+    const objeto = screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/)
+
+    await userEvent.clear(descricao)
+    await userEvent.type(descricao, " ab ")
+    expect(screen.getByText("A descrição do processo precisa de ao menos 3 caracteres.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    await userEvent.type(descricao, "c")
+    expect(screen.queryByText(/descrição do processo precisa/)).not.toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+
+    // Com DFD o objeto é opcional, mas o preenchido precisa caber no servidor.
+    await userEvent.type(objeto, "ab")
+    expect(screen.getByText("O Objeto da Demanda precisa de ao menos 3 caracteres.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    await userEvent.clear(objeto)
+    expect(screen.queryByText(/Objeto da Demanda precisa/)).not.toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("a descrição apagada diz que falta e não segue", async () => {
+    await irAosDocumentos()
+    await userEvent.click(continuar())
+    await preencherDados()
+    await userEvent.clear(screen.getByPlaceholderText(/Modernização dos laboratórios/))
+
+    expect(screen.getByText("Informe a descrição do processo para continuar.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+  })
+})
+
 describe("incorporar processo: os documentos do processo", () => {
   it("mostra os da modalidade vigente com as versões e, à parte, os de fora dela", async () => {
     await irAosDocumentos()

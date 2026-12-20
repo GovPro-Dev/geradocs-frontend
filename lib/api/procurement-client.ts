@@ -468,7 +468,9 @@ export async function atualizarProcessoReal(
         ...(mudancas.numeroNoOrgao === undefined ? {} : { externalProtocolNumber: mudancas.numeroNoOrgao.trim() }),
         // Ausente o servidor mantém a atual; o nativo recusa a data (ADR-103).
         ...(mudancas.abertoNoOrgaoEm === undefined ? {} : { externalOpenedOn: mudancas.abertoNoOrgaoEm }),
-        demandObject: mudancas.objetoDemanda ?? atual.objetoDemanda,
+        // Em branco vai nulo, como na abertura: o servidor recusa o texto vazio
+        // (de 3 a 2.000 caracteres) e aceita o ausente (§156).
+        demandObject: (mudancas.objetoDemanda ?? atual.objetoDemanda ?? "").trim() || null,
         modality: modalidades[mudancas.modalidade ?? atual.modalidade],
         // Reenviado como o resto: o PATCH troca o recurso inteiro, e omiti-lo
         // apagaria o inciso declarado ao salvar qualquer outro campo.
