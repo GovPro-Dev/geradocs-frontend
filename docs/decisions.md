@@ -1884,3 +1884,26 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - As gravações da estimativa vão uma de cada vez, na ordem (`scope` da mutação), e cada uma parte do que a anterior gravou. A mudança diz só o que muda: campo ausente fica como está, e a forma de cálculo `null` volta à média (padrão).
   - Os campos ganharam o nome da seção ou do que pedem (`ariaLabel`), com testes que procuram cada um pelo nome.
 
+
+## 154. A incorporação aceita todos os documentos, com todas as versões (20/12/2026)
+
+- **O que era.**
+  - O primeiro passo pedia "a modalidade", sem dizer qual: o processo que mudou de modalidade no caminho não tinha onde dizer isso.
+  - Só os documentos da modalidade escolhida podiam ser anexados, um arquivo por tipo. As retificações do TR, os documentos da modalidade anterior e os vários DFDs ficavam de fora.
+  - Os dados do processo vinham antes dos documentos, e o DFD era um arquivo só.
+  - Um arquivo recusado levava ao processo com um aviso que sumia, e a pessoa precisava lembrar o que faltou.
+- **Agora.**
+  - **Passos:** Modalidade Vigente, Documentos do Processo, Dados do Processo e Revisão. O primeiro pergunta a modalidade de hoje e diz que os documentos da anterior entram em Outros Documentos.
+  - **Documentos do Processo** (`components/processos/documentos-da-incorporacao.tsx`):
+    - DFD: cada arquivo vira um DFD do processo, na secretaria do processo e com o nome do arquivo. O DFD não ocupa o espaço dos documentos de fora (ADR-106 do back-end).
+    - Da Modalidade Vigente: obrigatórios vêm travados e recomendados, marcados; o opcional (como o ETP na dispensa direta) entra desmarcado e recebe arquivos quando marcado. Cada tipo recebe quantos arquivos a pessoa tiver, da mais antiga à mais nova; a última é a vigente. Setas sobem e descem; se as datas contradizem a ordem, o aviso oferece "Ordenar pela Data", sem travar. Opcional com arquivo não sai sem remover os arquivos.
+    - Outros Documentos: os tipos fora da modalidade vigente, só com arquivo, com a etiqueta "Fora da modalidade vigente". Entram no processo e não contam na barra (ADR-139 do back-end).
+    - Arquivo repetido no mesmo tipo não entra de novo; o mesmo arquivo em outro tipo ganha aviso para conferir.
+  - **Dados do Processo:** o Objeto da Demanda só é exigido sem DFD.
+  - **Revisão:** o que sobe de cada tipo, quantas versões, qual é a vigente e o que fica para elaborar na plataforma.
+  - **Envio** (`enviarDocumentosDoIncorporado`): o processo nasce, depois sobem os DFDs e as versões, na ordem do fluxo e de cada lista. A falha de um arquivo para só a lista dele. A tela fica no assistente com o que não subiu e o motivo; "Tentar de Novo" retoma de onde parou, sem criar outro processo nem reenviar o que já subiu. Ao retomar, o DFD já gravado com o mesmo nome e tamanho conta como enviado.
+  - **Pendências** (`lib/navegador/pendencias-da-incorporacao.ts`): quem sai com arquivo faltando vê, no cartão do documento e nos DFDs, "Não subiu na incorporação" com o motivo. O aviso some quando o arquivo aparece no processo ou quando a pessoa dispensa. Fica na aba, como os rascunhos da §150.
+  - **Versão anterior no cartão** (ADR-140 do back-end): "Anexar Versão Anterior" põe no histórico a versão que ficou de fora, também depois da v1. A vigente, a versão do processo e a divisão conferida não mudam, e o histórico diz "anexada depois, como anterior". O rascunho dela tem chave própria.
+  - **Histórico:** cada revisão anterior mostra a data do documento quando foi informada ("datado de"), como a vigente.
+  - **Cartão:** o documento fora da modalidade vigente leva a mesma etiqueta da incorporação.
+- **Limites.** A conferência da divisão continua só para os tipos da modalidade vigente com versão enviada. A retificação de um DFD entra pelo "Substituir arquivo" do cartão dele.
