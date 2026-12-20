@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Button,
@@ -38,11 +38,14 @@ import {
   useCriarProcesso,
   useEnviarDocumentosDoIncorporado,
   useEspacoExterno,
+  useLerDocumento,
   usePerfil,
 } from "@/lib/api/hooks";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
+import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
+import { SugestoesDoCampo } from "@/components/processos/sugestoes-do-campo";
 import {
   DfdsDoIncorporado,
   OutrasPecasDaLista,
@@ -88,6 +91,17 @@ import {
   tamanhosDasVersoes,
   tiposComArquivo,
   type PendenciasDoEnvio,
+  aplicarSugestoes,
+  arquivoLegivel,
+  comDataLida,
+  comPecaLida,
+  fontesLidas,
+  moverArquivo,
+  sugestoesDosDados,
+  type CampoLido,
+  type DestinoDoArquivo,
+  type EstadoDaLeitura,
+  type ValoresDosCampos,
 } from "@/lib/dominio";
 import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao";
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -323,6 +337,60 @@ export function AssistenteDeAbertura(
   // As outras peças dos autos (ADR-141 do back-end): parecer, despacho, certidão, publicação ou outra.
   const [outras, setOutras] = useState<PecaDoAssistente[]>([]);
   const versoesDe = (tipo: TipoDocumento) => versoes[tipo] ?? [];
+
+  /*
+    A leitura de cada arquivo ao chegar (ADR-142 do back-end, §158): o servidor
+    lê por regras e não guarda nada. O que ela acha vira sugestão, com a origem
+    e o trecho; a data vai para a linha sem data, e a espécie do texto para a
+    peça cuja espécie a pessoa não escolheu.
+  */
+  const lerDocumento = useLerDocumento();
+  const [leituras, setLeituras] = useState<Record<string, EstadoDaLeitura>>({});
+  // As linhas já mandadas para ler: o segundo aviso de mudança, antes do render, não lê de novo.
+  const pedidas = useRef(new Set<string>());
+  const ler = (id: string, arquivo: File) => {
+    pedidas.current.add(id);
+    if (!arquivoLegivel(arquivo)) {
+      setLeituras((atuais) => ({ ...atuais, [id]: { estado: "fora" } }));
+      return;
+    }
+    setLeituras((atuais) => ({ ...atuais, [id]: { estado: "lendo" } }));
+    lerDocumento.mutateAsync(arquivo).then(
+      (leitura) => {
+        setLeituras((atuais) => ({ ...atuais, [id]: { estado: "lido", leitura } }));
+        setVersoes((atuais) => comDataLida(atuais, id, leitura));
+        setOutras((atuais) => comPecaLida(atuais, id, leitura));
+      },
+      (erro: unknown) =>
+        setLeituras((atuais) => ({
+          ...atuais,
+          [id]: { estado: "falhou", mensagem: erro instanceof Error ? erro.message : "o servidor não respondeu." },
+        })),
+    );
+  };
+  const lerOsNovos = (linhas: Array<{ id: string; arquivo: File }>) => {
+    for (const linha of linhas) if (!pedidas.current.has(linha.id)) ler(linha.id, linha.arquivo);
+  };
+  const mudarDfds = (lista: DfdDoAssistente[]) => {
+    setDfds(lista);
+    lerOsNovos(lista);
+  };
+  const mudarOutras = (lista: PecaDoAssistente[]) => {
+    setOutras(lista);
+    lerOsNovos(lista);
+  };
+  /** O arquivo que parece de outro tipo vai para a lista dele, com a mesma leitura. */
+  const mover = (id: string, destino: DestinoDoArquivo) => {
+    const estado = leituras[id];
+    const movidos = moverArquivo({ versoes, dfds, outras }, id, destino, estado?.estado === "lido" ? estado.leitura : undefined);
+    setVersoes(movidos.versoes);
+    setDfds(movidos.dfds);
+    setOutras(movidos.outras);
+  };
+  const lerDeNovo = (id: string) => {
+    const linha = [...Object.values(versoes).flat(), ...dfds, ...outras].find((item) => item.id === id);
+    if (linha) ler(id, linha.arquivo);
+  };
   // O processo criado, e até onde o envio dos arquivos chegou; com pendência, a
   // tela fica aqui para tentar de novo, com os arquivos ainda em memória.
   const [incorporado, setIncorporado] = useState<{
@@ -529,8 +597,10 @@ export function AssistenteDeAbertura(
     );
   };
 
-  const mudarVersoes = (tipo: TipoDocumento, lista: VersaoDoAssistente[]) =>
+  const mudarVersoes = (tipo: TipoDocumento, lista: VersaoDoAssistente[]) => {
     setVersoes((atuais) => ({ ...atuais, [tipo]: lista }));
+    lerOsNovos(lista);
+  };
 
   /**
    * Ao incorporar: o cartão de seleção e, com o documento no processo, as
@@ -553,6 +623,7 @@ export function AssistenteDeAbertura(
               versoes={lista}
               porTipo={versoes}
               onChange={(novas) => mudarVersoes(tipo, novas)}
+              leituras={leiturasDaLista}
             />
           </div>
         )}
@@ -635,6 +706,54 @@ export function AssistenteDeAbertura(
   // a pessoa que usa o sistema, não a máquina que responde.
   const numeroProcesso = "Gerado na criação";
   const secretariaNome = tenant?.secretarias.find((item) => item.id === secretaria)?.nome ?? "";
+
+  // A leitura nas listas do passo dos documentos: os avisos e o mover.
+  const leiturasDaLista: LeiturasDaLista | undefined = incorporar
+    ? { estados: leituras, vigente: modalidadeSel?.valor, onMover: mover, onLerDeNovo: lerDeNovo }
+    : undefined;
+  const lendo = Object.values(leituras).filter((estado) => estado.estado === "lendo").length;
+
+  /*
+    Os Dados do Processo a partir das leituras (§158): vale o TR vigente, depois
+    o ETP, o DFD, os outros tipos e as outras peças. A leitura só escreve no
+    campo vazio ou no que ela mesma escreveu; o que a pessoa digitou fica, com
+    o valor lido embaixo para usar se quiser.
+  */
+  const sugestoes = incorporar ? sugestoesDosDados(fontesLidas(versoes, dfds, outras, leituras)) : {};
+  const [automaticos, setAutomaticos] = useState<Partial<ValoresDosCampos>>({});
+  const definir: Record<CampoLido, (valor: string) => void> = {
+    secretaria: setSecretaria,
+    objeto: setObjeto,
+    objetoDemanda: setObjetoDemanda,
+    numeroNoOrgao: setNumeroNoOrgao,
+    naturezaDoObjeto: (valor) => setNaturezaDoObjeto(valor as NaturezaDoObjeto | ""),
+    valorRef: setValorRef,
+    fundamento: setFundamento,
+  };
+  // O primeiro valor de cada campo: muda quando chega leitura, sai arquivo ou a ordem muda.
+  const melhores = JSON.stringify(Object.entries(sugestoes).map(([campo, opcoes]) => [campo, opcoes[0]?.valor]));
+  const [melhoresAplicados, setMelhoresAplicados] = useState("[]");
+  if (melhores !== melhoresAplicados) {
+    // Ajuste durante o render, e não efeito: o React refaz o render antes de pintar.
+    setMelhoresAplicados(melhores);
+    const aplicado = aplicarSugestoes(
+      { secretaria, objeto, objetoDemanda, numeroNoOrgao, naturezaDoObjeto, valorRef, fundamento },
+      automaticos,
+      sugestoes,
+    );
+    setAutomaticos(aplicado.automaticos);
+    for (const [campo, valor] of Object.entries(aplicado.mudancas) as Array<[CampoLido, string]>) definir[campo](valor);
+  }
+  /** O valor lido que a pessoa escolheu é dela: a leitura não o troca mais. */
+  const usarLido = (campo: CampoLido) => (valor: string) => {
+    definir[campo](valor);
+    setAutomaticos((atuais) => {
+      const resto = { ...atuais };
+      delete resto[campo];
+      return resto;
+    });
+  };
+  const preenchidosPelaLeitura = Object.keys(automaticos).length;
 
   /*
     O que sobe depois de criar o processo: os DFDs e todas as versões de cada
@@ -928,6 +1047,17 @@ export function AssistenteDeAbertura(
                 Informe os dados básicos. A descrição do processo é obrigatória
                 e identifica-o no painel e nos documentos.
               </p>
+              {incorporar && lendo > 0 && (
+                <p role="status" className="m-0 mb-4 text-sm text-text-3">
+                  {lendo === 1 ? "Lendo 1 documento" : `Lendo ${lendo} documentos`}: os campos se preenchem ao terminar.
+                </p>
+              )}
+              {incorporar && preenchidosPelaLeitura > 0 && (
+                <InfoBanner tone="info" className="mb-4">
+                  Os campos marcados com Confira vieram da leitura dos documentos. Confira cada um com a origem e o
+                  trecho; o que não foi achado fica para você preencher.
+                </InfoBanner>
+              )}
 
               <div className="flex flex-col gap-4.5">
                 <FormField label="Secretaria Requisitante" required>
@@ -977,6 +1107,12 @@ export function AssistenteDeAbertura(
                       </div>
                     )
                   )}
+                  <SugestoesDoCampo
+                    campo="Secretaria Requisitante"
+                    atual={secretaria}
+                    opcoes={sugestoes.secretaria}
+                    onUsar={usarLido("secretaria")}
+                  />
                 </FormField>
 
                 <FormField
@@ -994,6 +1130,12 @@ export function AssistenteDeAbertura(
                       <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
                     </div>
                   )}
+                  <SugestoesDoCampo
+                    campo="Descrição do Processo"
+                    atual={objeto}
+                    opcoes={sugestoes.objeto}
+                    onUsar={usarLido("objeto")}
+                  />
                 </FormField>
 
                 <FormField
@@ -1019,6 +1161,12 @@ export function AssistenteDeAbertura(
                       <ValidationMsg type="error" msg={problemaNoNumero} />
                     </div>
                   )}
+                  <SugestoesDoCampo
+                    campo="Número do Processo no Órgão"
+                    atual={numeroNoOrgao}
+                    opcoes={sugestoes.numeroNoOrgao}
+                    onUsar={usarLido("numeroNoOrgao")}
+                  />
                 </FormField>
 
                 {incorporar && (
@@ -1104,6 +1252,12 @@ export function AssistenteDeAbertura(
                       />
                     </div>
                   )}
+                  <SugestoesDoCampo
+                    campo="Objeto da Demanda"
+                    atual={objetoDemanda}
+                    opcoes={sugestoes.objetoDemanda}
+                    onUsar={usarLido("objetoDemanda")}
+                  />
                 </FormField>
 
                 <FormField
@@ -1115,6 +1269,12 @@ export function AssistenteDeAbertura(
                     onChange={setNaturezaDoObjeto}
                     rotuloVazio="Não informar agora"
                   />
+                  <SugestoesDoCampo
+                    campo="Natureza do Objeto"
+                    atual={naturezaDoObjeto}
+                    opcoes={sugestoes.naturezaDoObjeto}
+                    onUsar={usarLido("naturezaDoObjeto")}
+                  />
                 </FormField>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1123,12 +1283,24 @@ export function AssistenteDeAbertura(
                     hint={partida ? "Vem zerado: a base econômica do processo novo é refeita." : undefined}
                   >
                     <MoneyInput value={valorRef} onChange={setValorRef} />
+                    <SugestoesDoCampo
+                      campo="Valor de Referência Estimado"
+                      atual={valorRef}
+                      opcoes={sugestoes.valorRef}
+                      onUsar={usarLido("valorRef")}
+                    />
                   </FormField>
                   <FormField label="Fundamento Legal">
                     <Input
                       value={fundamento}
                       onChange={(e) => setFundamento(e.target.value)}
                       placeholder="Ex: Art. 75, II, Lei 14.133/21"
+                    />
+                    <SugestoesDoCampo
+                      campo="Fundamento Legal"
+                      atual={fundamento}
+                      opcoes={sugestoes.fundamento}
+                      onUsar={usarLido("fundamento")}
                     />
                   </FormField>
                 </div>
@@ -1278,7 +1450,7 @@ export function AssistenteDeAbertura(
                     Cada arquivo vira um DFD do processo. Sem DFD, informe o Objeto da Demanda no próximo passo.
                   </p>
                 </div>
-                <DfdsDoIncorporado dfds={dfds} onChange={setDfds} />
+                <DfdsDoIncorporado dfds={dfds} onChange={mudarDfds} leituras={leiturasDaLista} />
               </section>
 
               <span className={`mb-1 block ${labelClasses}`}>Da Modalidade Vigente</span>
@@ -1333,6 +1505,7 @@ export function AssistenteDeAbertura(
                           versoes={versoesDe(tipo)}
                           porTipo={versoes}
                           onChange={(lista) => mudarVersoes(tipo, lista)}
+                          leituras={leiturasDaLista}
                         />
                       </section>
                     ))}
@@ -1353,7 +1526,7 @@ export function AssistenteDeAbertura(
                     nome vem do arquivo e pode ser ajustado; a data e o número da peça são opcionais.
                   </p>
                 </div>
-                <OutrasPecasDaLista pecas={outras} onChange={setOutras} />
+                <OutrasPecasDaLista pecas={outras} onChange={mudarOutras} leituras={leiturasDaLista} />
               </section>
             </div>
           )}

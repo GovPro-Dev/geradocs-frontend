@@ -80,6 +80,8 @@ export interface PecaNoAssistente<A extends { name: string; size: number } = { n
   /** `AAAA-MM-DD` quando completa; o texto mascarado enquanto se digita. */
   datadaEm: string
   peca: string
+  /** A espécie que a pessoa escolheu: a leitura do texto não a troca mais (§158). */
+  especieDaPessoa?: boolean
 }
 
 /** A peça nova a partir do arquivo: nome e espécie sugeridos, o resto em branco. */

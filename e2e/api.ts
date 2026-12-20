@@ -148,6 +148,10 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/organizations/*/external-storage`, (rota) =>
     rota.fulfill({ json: { limitBytes: 104_857_600, usedBytes: 0, remainingBytes: 104_857_600, defined: false } }),
   )
+  // A leitura do documento de fora (ADR-142): sem nada achado, o assistente segue como antes.
+  await page.route(`${API}/external-readings`, (rota) =>
+    rota.fulfill({ json: { fileName: "arquivo.pdf", format: "PDF", pageCount: 1, textAvailable: true, text: "" } }),
+  )
   // Sem modelo de IA: é o padrão da instalação e o que roda hoje (ADR-029).
   await page.route(`${API}/ai/status`, (rota) => rota.fulfill({ json: { available: false } }))
   // Antes de `/users**`: a rota da foto é mais específica e devolve binário, não

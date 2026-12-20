@@ -1852,6 +1852,19 @@
         },
         "type" : "object"
       },
+      "DepartmentFound" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
       "DepartmentResponse" : {
         "properties" : {
           "acronym" : {
@@ -2422,6 +2435,62 @@
         "required" : [ "sectionCode", "title" ],
         "type" : "object"
       },
+      "ExternalReadingResponse" : {
+        "properties" : {
+          "citedModality" : {
+            "$ref" : "#/components/schemas/FoundProcurementModality"
+          },
+          "demandObject" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "department" : {
+            "$ref" : "#/components/schemas/FoundDepartmentFound"
+          },
+          "description" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "documentDate" : {
+            "$ref" : "#/components/schemas/FoundLocalDate"
+          },
+          "estimatedValue" : {
+            "$ref" : "#/components/schemas/FoundBigDecimal"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "format" : {
+            "type" : "string"
+          },
+          "legalBasis" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "nature" : {
+            "$ref" : "#/components/schemas/FoundObjectNature"
+          },
+          "pageCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pieceKind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "processNumber" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "recognizedType" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "fileName", "format", "text", "textAvailable" ],
+        "type" : "object"
+      },
       "ExternalRectificationChoicesRequest" : {
         "properties" : {
           "choices" : {
@@ -2902,6 +2971,105 @@
           }
         },
         "required" : [ "demand", "foreseen" ],
+        "type" : "object"
+      },
+      "FoundBigDecimal" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundDepartmentFound" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/DepartmentFound"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundLocalDate" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundObjectNature" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "enum" : [ "GOODS", "SERVICES", "SERVICES_WITH_DEDICATED_LABOR", "WORKS_AND_ENGINEERING" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundProcurementModality" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "enum" : [ "ACCREDITATION", "AUCTION", "COMPETITION", "COMPETITIVE_DIALOGUE", "CONTEST", "DIRECT_AWARD_ARTICLE_75", "ELECTRONIC_AUCTION", "SOLE_SOURCE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundString" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
         "type" : "object"
       },
       "GeneralRegulationResponse" : {
@@ -8172,6 +8340,40 @@
           }
         },
         "tags" : [ "document-template-admin-controller" ]
+      }
+    },
+    "/api/v1/external-readings" : {
+      "post" : {
+        "operationId" : "read_3",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalReadingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-reading-controller" ]
       }
     },
     "/api/v1/general-regulations" : {

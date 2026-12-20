@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, DateInput, Dropdown, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconChevronDown, IconX } from "@/components/ui/icons"
+import { LeituraDoArquivo, type LeiturasDaLista } from "@/components/processos/leitura-do-arquivo"
 import {
   arquivoJaNaLista,
   datasContradizemAOrdem,
@@ -82,11 +83,14 @@ export function VersoesDoTipo({
   versoes,
   porTipo,
   onChange,
+  leituras,
 }: {
   tipo: TipoDocumento
   versoes: VersaoDoAssistente[]
   porTipo: VersoesPorTipo
   onChange: (versoes: VersaoDoAssistente[]) => void
+  /** A leitura de cada arquivo (§158), só no assistente de incorporação. */
+  leituras?: LeiturasDaLista
 }) {
   const id = useId()
   const [repetidos, setRepetidos] = useState<string[]>([])
@@ -179,6 +183,7 @@ export function VersoesDoTipo({
                   ) : (
                     <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(versao.arquivo.size)}</p>
                   )}
+                  <LeituraDoArquivo id={versao.id} onde={tipo} leituras={leituras} />
                   {outroTipo && (
                     <ValidationMsg
                       type="warn"
@@ -256,9 +261,11 @@ export function VersoesDoTipo({
 export function DfdsDoIncorporado({
   dfds,
   onChange,
+  leituras,
 }: {
   dfds: DfdDoAssistente[]
   onChange: (dfds: DfdDoAssistente[]) => void
+  leituras?: LeiturasDaLista
 }) {
   const [repetidos, setRepetidos] = useState<string[]>([])
   const acrescentar = (arquivos: File[]) => {
@@ -308,6 +315,7 @@ export function DfdsDoIncorporado({
                 ) : (
                   <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(dfd.arquivo.size)}</p>
                 )}
+                <LeituraDoArquivo id={dfd.id} onde="DFD" leituras={leituras} />
               </li>
             )
           })}
@@ -344,11 +352,14 @@ export function OutrasPecasDaLista({
   pecas,
   onChange,
   desabilitada = false,
+  leituras,
 }: {
   pecas: PecaDoAssistente[]
   onChange: (pecas: PecaDoAssistente[]) => void
   /** Enquanto as peças sobem, nada muda na lista. */
   desabilitada?: boolean
+  /** A leitura de cada arquivo (§158), só no assistente de incorporação. */
+  leituras?: LeiturasDaLista
 }) {
   const id = useId()
   const [repetidos, setRepetidos] = useState<string[]>([])
@@ -407,12 +418,13 @@ export function OutrasPecasDaLista({
                 ) : (
                   <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(peca.arquivo.size)}</p>
                 )}
+                <LeituraDoArquivo id={peca.id} onde="Outras" leituras={leituras} />
                 <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
                   <FormField label="Espécie" htmlFor={`${linha}-especie`} required>
                     <Dropdown
                       id={`${linha}-especie`}
                       value={peca.especie}
-                      onChange={(valor) => mudar(i, { especie: valor as EspecieDaPeca })}
+                      onChange={(valor) => mudar(i, { especie: valor as EspecieDaPeca, especieDaPessoa: true })}
                       options={opcoesDeEspecie}
                     />
                   </FormField>

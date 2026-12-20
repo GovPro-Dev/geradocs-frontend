@@ -42,3 +42,4 @@ export {
 } from "./secoes"
 export { houveTroca, impactoTrocaModalidade, motivoDaTrocaDeModalidade, rotuloDaModalidade } from "./modalidade"
 export type { FormasDaTroca, ImpactoTrocaModalidade } from "./modalidade"
+export * from "@/lib/dominio/leitura-dos-documentos"

@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/external-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["read_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/general-regulations": {
         parameters: {
             query?: never;
@@ -3221,6 +3237,11 @@ export interface components {
             secretaryCpf?: string;
             secretaryName?: string;
         };
+        DepartmentFound: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         DepartmentResponse: {
             acronym?: string;
             active: boolean;
@@ -3418,6 +3439,26 @@ export interface components {
             sectionCode: string;
             title: string;
         };
+        ExternalReadingResponse: {
+            citedModality?: components["schemas"]["FoundProcurementModality"];
+            demandObject?: components["schemas"]["FoundString"];
+            department?: components["schemas"]["FoundDepartmentFound"];
+            description?: components["schemas"]["FoundString"];
+            documentDate?: components["schemas"]["FoundLocalDate"];
+            estimatedValue?: components["schemas"]["FoundBigDecimal"];
+            fileName: string;
+            format: string;
+            legalBasis?: components["schemas"]["FoundString"];
+            nature?: components["schemas"]["FoundObjectNature"];
+            /** Format: int32 */
+            pageCount?: number;
+            /** @enum {string} */
+            pieceKind?: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            processNumber?: components["schemas"]["FoundString"];
+            recognizedType?: string;
+            text: string;
+            textAvailable: boolean;
+        };
         ExternalRectificationChoicesRequest: {
             choices: components["schemas"]["BlockChoice"][];
         };
@@ -3584,6 +3625,45 @@ export interface components {
             kind?: "DECLARED" | "EXACT" | "TERMS" | "WIDENED";
             quantity?: number;
             unit?: string;
+        };
+        FoundBigDecimal: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: number;
+        };
+        FoundDepartmentFound: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: components["schemas"]["DepartmentFound"];
+        };
+        FoundLocalDate: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: date */
+            value: string;
+        };
+        FoundObjectNature: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** @enum {string} */
+            value: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+        };
+        FoundProcurementModality: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** @enum {string} */
+            value: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+        };
+        FoundString: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: string;
         };
         GeneralRegulationResponse: {
             amendedBy?: string;
@@ -5634,6 +5714,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TemplateResponse"];
+                };
+            };
+        };
+    };
+    read_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalReadingResponse"];
                 };
             };
         };
