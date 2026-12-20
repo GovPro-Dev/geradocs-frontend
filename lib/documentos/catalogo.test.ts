@@ -17,6 +17,7 @@ import {
   pendencias,
   porSlug,
   artigoDo,
+  doTipo,
   totalSecoes,
 } from "@/lib/documentos"
 import type { Modalidade, TipoDocumento } from "@/lib/types"
@@ -281,6 +282,8 @@ describe("catálogo como fonte única", () => {
     expect(porSlug("cotacao")).toBe("Cotação")
     expect(artigoDo("Cotação")).toBe("a")
     expect(artigoDo("ETP")).toBe("o")
+    expect(doTipo("Cotação")).toBe("da Cotação")
+    expect(doTipo("TR")).toBe("do TR")
   })
 
   it("devolve undefined para slug inexistente", () => {

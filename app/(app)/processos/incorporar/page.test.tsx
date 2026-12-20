@@ -3,18 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import IncorporarProcesso from "@/app/(app)/processos/incorporar/page"
 import NovoProcesso from "@/app/(app)/processos/novo/page"
+import { lerPendencias } from "@/lib/navegador/pendencias-da-incorporacao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
- * Incorporar um processo aberto antes, no órgão (ADR-103 do back-end).
+ * Incorporar um processo aberto antes, no órgão (ADR-103 do back-end, §154).
  *
- * <p>É o mesmo assistente do processo novo: o que muda é a identificação. O
- * número no órgão passa a ser obrigatório, a data de abertura lá entra, com as
- * regras do servidor (nem futura pelo dia de Brasília, nem anterior à Lei
- * 14.133), e o processo vai ao servidor marcado como incorporado.
+ * <p>Quatro passos: a modalidade vigente, os documentos do processo (de
+ * qualquer tipo, com todas as versões, e os DFDs), os dados e a revisão. O
+ * processo é criado, e os arquivos sobem depois, um a um; o que faltar fica
+ * na tela para tentar de novo, sem criar o processo outra vez.
  */
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
@@ -26,10 +27,13 @@ vi.mock("@/components/shared/providers", async (original) => ({
 
 const ORGANIZACAO = sessaoServidor.organization.id
 const DEPARTAMENTO_ID = "02753761-6201-45f7-a9d9-2a1abf6d4f3c"
+const PROCESSO_ID = "3f2b1a00-1111-4222-8333-444455556666"
+const MB = 1024 * 1024
 
 beforeEach(() => {
   push.mockReset()
   toast.mockReset()
+  window.sessionStorage.clear()
   // 22h30 do dia 12 em Brasília, já dia 13 em UTC: "hoje" é o dia de Brasília.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-13T01:30:00Z") })
   servidor.use(
@@ -53,205 +57,6 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers())
 
-function capturarCriacao(resposta: () => Response = () => HttpResponse.json({}, { status: 500 })) {
-  const capturado: { dados: Record<string, unknown> | null } = { dados: null }
-  servidor.use(
-    http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
-      const corpo = await request.formData()
-      capturado.dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
-      return resposta()
-    }),
-  )
-  return capturado
-}
-
-async function preencherIdentificacao() {
-  await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
-  await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
-  await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
-  await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
-  await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Aquisição de mobiliário escolar")
-  await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Carteiras e mesas")
-}
-
-function informarAbertura(valor: string) {
-  // O campo `date` do jsdom não recebe digitação: o valor chega como o navegador o entrega.
-  fireEvent.change(screen.getByLabelText(/Data de Abertura no Órgão/), { target: { value: valor } })
-}
-
-const continuar = () => screen.getByRole("button", { name: /Continuar/ })
-
-describe("incorporar processo: a identificação", () => {
-  it("explica o que é incorporar antes de tudo", async () => {
-    renderizar(<IncorporarProcesso />)
-    expect(await screen.findByText(/já foi aberto no órgão, fora da plataforma/)).toBeInTheDocument()
-  })
-
-  it("sem o número no órgão não segue: no incorporado ele é obrigatório", async () => {
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    informarAbertura("2025-10-07")
-
-    expect(
-      screen.getByText("Informe o número do processo no órgão: o processo incorporado precisa dele."),
-    ).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "   ")
-    expect(continuar()).toBeDisabled()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
-    expect(continuar()).toBeEnabled()
-  })
-
-  it("o número acima de 60 caracteres diz o limite e não segue", async () => {
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    informarAbertura("2025-10-07")
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "9".repeat(61))
-
-    expect(screen.getByText("O número do processo no órgão tem até 60 caracteres.")).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
-  })
-
-  it("sem a data de abertura no órgão não segue", async () => {
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
-
-    expect(screen.getByText("Informe a data de abertura do processo no órgão.")).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
-    // O resumo não mostra data que não serve.
-    expect(screen.getByText("Abertura no órgão").nextElementSibling).toHaveTextContent("Não definido")
-  })
-
-  it("recusa a data futura pelo dia de Brasília, e aceita hoje", async () => {
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
-
-    informarAbertura("2026-12-13")
-    expect(screen.getByText("A data de abertura no órgão não pode ser futura.")).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
-
-    informarAbertura("2026-12-12")
-    expect(screen.queryByText("A data de abertura no órgão não pode ser futura.")).not.toBeInTheDocument()
-    expect(continuar()).toBeEnabled()
-  })
-
-  it("recusa a data anterior à Lei 14.133, e aceita o dia da publicação", async () => {
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
-
-    informarAbertura("2021-03-31")
-    expect(
-      screen.getByText(
-        "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada.",
-      ),
-    ).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
-
-    informarAbertura("2021-04-01")
-    expect(continuar()).toBeEnabled()
-  })
-})
-
-describe("incorporar processo: o envio", () => {
-  it("vai ao servidor marcado como incorporado, com o número e a abertura no órgão", async () => {
-    const capturado = capturarCriacao(() =>
-      HttpResponse.json({
-        id: "3f2b1a00-1111-4222-8333-444455556666",
-        processNumber: "PROC-2026-000008",
-        externalProtocolNumber: "004521/2025",
-        origin: "IMPORTED",
-        externalOpenedOn: "2025-10-07",
-        importedAt: "2026-12-13T01:30:00Z",
-        organizationId: ORGANIZACAO,
-        departmentId: DEPARTAMENTO_ID,
-        departmentName: "Secretaria de Meio Ambiente",
-        responsibleUserName: "Maria",
-        objectDescription: "Aquisição de mobiliário escolar",
-        modality: "ELECTRONIC_AUCTION",
-        estimatedValue: 0,
-        urgency: false,
-        documents: ["ETP", "TR", "EDITAL"],
-        status: "DRAFT",
-        createdAt: "2026-12-13T01:30:00Z",
-        updatedAt: "2026-12-13T01:30:00Z",
-        version: 0,
-      }),
-    )
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), " 004521/2025 ")
-    informarAbertura("2025-10-07")
-
-    // O resumo acompanha: o número e a data no formato brasileiro.
-    expect(screen.getByText("Número no órgão").nextElementSibling).toHaveTextContent("004521/2025")
-    expect(screen.getByText("Abertura no órgão").nextElementSibling).toHaveTextContent("07/10/2025")
-
-    await userEvent.click(continuar())
-    await userEvent.click(await screen.findByRole("button", { name: /Continuar/ }))
-    await userEvent.click(await screen.findByRole("button", { name: "Incorporar Processo →" }))
-
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/processos"))
-    expect(capturado.dados).toMatchObject({
-      origin: "IMPORTED",
-      externalOpenedOn: "2025-10-07",
-      externalProtocolNumber: "004521/2025",
-      modality: "ELECTRONIC_AUCTION",
-      departmentId: DEPARTAMENTO_ID,
-    })
-  })
-
-  it("enquanto o servidor responde, o botão diz que está incorporando", async () => {
-    let liberar: () => void = () => {}
-    const resposta = new Promise<void>((resolver) => {
-      liberar = resolver
-    })
-    servidor.use(
-      http.post(`${urlDaApi}/procurement-processes`, async () => {
-        await resposta
-        return HttpResponse.json({}, { status: 500 })
-      }),
-    )
-    renderizar(<IncorporarProcesso />)
-    await preencherIdentificacao()
-    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
-    informarAbertura("2025-10-07")
-    await userEvent.click(continuar())
-    await userEvent.click(await screen.findByRole("button", { name: /Continuar/ }))
-    await userEvent.click(await screen.findByRole("button", { name: "Incorporar Processo →" }))
-
-    expect(await screen.findByRole("button", { name: "Incorporando processo..." })).toBeDisabled()
-    liberar()
-    await waitFor(() => expect(screen.getByRole("button", { name: "Incorporar Processo →" })).toBeEnabled())
-    expect(push).not.toHaveBeenCalled()
-  })
-})
-
-describe("processo novo: nada muda", () => {
-  it("não pede a data, mantém o número opcional e não vai como incorporado", async () => {
-    const capturado = capturarCriacao()
-    renderizar(<NovoProcesso />)
-    expect(await screen.findByRole("button", { name: /Pregão Eletrônico/ })).toBeInTheDocument()
-    expect(screen.queryByText(/já foi aberto no órgão, fora da plataforma/)).not.toBeInTheDocument()
-    await preencherIdentificacao()
-
-    expect(screen.queryByLabelText(/Data de Abertura no Órgão/)).not.toBeInTheDocument()
-    expect(screen.queryByText("Abertura no órgão")).not.toBeInTheDocument()
-    expect(continuar()).toBeEnabled()
-    await userEvent.click(continuar())
-    await userEvent.click(await screen.findByRole("button", { name: "Criar Processo →" }))
-
-    await waitFor(() => expect(capturado.dados).not.toBeNull())
-    expect(capturado.dados).not.toHaveProperty("origin")
-    expect(capturado.dados).not.toHaveProperty("externalOpenedOn")
-    expect(capturado.dados?.externalProtocolNumber).toBeNull()
-  })
-})
-
-const PROCESSO_ID = "3f2b1a00-1111-4222-8333-444455556666"
-
 const incorporado = {
   id: PROCESSO_ID,
   processNumber: "PROC-2026-000008",
@@ -274,249 +79,731 @@ const incorporado = {
   version: 0,
 }
 
-/** O que cada envio de documento de fora levou, na ordem em que chegou. */
-interface EnvioDeFora {
+function capturarCriacao(resposta: () => Response = () => HttpResponse.json({}, { status: 500 })) {
+  const capturado: { dados: Record<string, unknown> | null; vezes: number } = { dados: null, vezes: 0 }
+  servidor.use(
+    http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
+      const corpo = await request.formData()
+      capturado.vezes += 1
+      capturado.dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+      return resposta()
+    }),
+  )
+  return capturado
+}
+
+/** O que cada envio levou, na ordem em que chegou: os DFDs e as versões de fora. */
+interface Envio {
   tipo: string
   arquivo: string
   dados: Record<string, unknown> | null
 }
 
-function capturarDocumentosDeFora(recusar: Record<string, string> = {}) {
-  const envios: EnvioDeFora[] = []
+/**
+ * O servidor da incorporação: cria o processo, grava os DFDs e as versões.
+ *
+ * @param recusar o arquivo recusado e o motivo, até `liberar` ser chamado
+ * @param dfdsNoProcesso o que a lista de DFDs devolve, ao retomar
+ */
+function servidorDaIncorporacao({
+  recusar = {},
+  dfdsNoProcesso = [],
+}: {
+  recusar?: Record<string, string>
+  dfdsNoProcesso?: Array<{ fileName: string; byteSize: number }>
+} = {}) {
+  const envios: Envio[] = []
+  const estado = { criacoes: 0, listasDeDfd: 0, recusar: { ...recusar } }
+  const recusa = (nome: string) => {
+    const motivo = estado.recusar[nome]
+    return motivo ? HttpResponse.json({ detail: motivo }, { status: 400 }) : null
+  }
   servidor.use(
-    http.post(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(incorporado)),
-    http.post(
-      `${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions`,
-      async ({ request, params }) => {
-        const corpo = await request.formData()
-        const dados = corpo.get("dados") as Blob | null
-        const tipo = String(params.tipo)
-        envios.push({
-          tipo,
-          arquivo: (corpo.get("file") as File).name,
-          dados: dados ? (JSON.parse(await dados.text()) as Record<string, unknown>) : null,
-        })
-        const motivo = recusar[tipo]
-        if (motivo) return HttpResponse.json({ detail: motivo }, { status: 400 })
-        return HttpResponse.json({
-          documentType: tipo,
+    http.post(`${urlDaApi}/procurement-processes`, () => {
+      estado.criacoes += 1
+      return HttpResponse.json(incorporado)
+    }),
+    http.post(`${urlDaApi}/procurement-processes/:id/dfds`, async ({ request }) => {
+      const corpo = await request.formData()
+      const arquivo = (corpo.get("file") as File).name
+      envios.push({
+        tipo: "DFD",
+        arquivo,
+        dados: JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>,
+      })
+      return recusa(arquivo) ?? HttpResponse.json({}, { status: 201 })
+    }),
+    http.get(`${urlDaApi}/procurement-processes/:id/dfds`, () => {
+      estado.listasDeDfd += 1
+      return HttpResponse.json(
+        dfdsNoProcesso.map((dfd, i) => ({
+          id: `dfd-${i}`,
+          fileName: dfd.fileName,
+          departmentId: DEPARTAMENTO_ID,
+          departmentName: "Secretaria de Meio Ambiente",
+          items: [],
+          file: {
+            fileName: dfd.fileName,
+            mediaType: "application/pdf",
+            byteSize: dfd.byteSize,
+            sha256: "b".repeat(64),
+          },
+          createdAt: "2026-12-13T01:30:00Z",
+          version: 0,
+        })),
+      )
+    }),
+    http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions`, async ({ request, params }) => {
+      const corpo = await request.formData()
+      const dados = corpo.get("dados") as Blob | null
+      const arquivo = (corpo.get("file") as File).name
+      envios.push({
+        tipo: String(params.tipo),
+        arquivo,
+        dados: dados ? (JSON.parse(await dados.text()) as Record<string, unknown>) : null,
+      })
+      return (
+        recusa(arquivo) ??
+        HttpResponse.json({
+          documentType: String(params.tipo),
           revision: 1,
           current: true,
-          fileName: (corpo.get("file") as File).name,
+          fileName: arquivo,
           mediaType: "application/pdf",
           byteSize: 8,
           sha256: "a".repeat(64),
           textAvailable: true,
           attachedBy: "Maria",
           attachedAt: "2026-12-13T01:30:00Z",
+          attachedAsPrevious: false,
         })
-      },
-    ),
+      )
+    }),
   )
-  return envios
+  return { envios, estado }
 }
 
-async function irAosDocumentosDeFora() {
-  await preencherIdentificacao()
+const continuar = () => screen.getByRole("button", { name: /Continuar/ })
+const incorporarBotao = () => screen.getByRole("button", { name: "Incorporar Processo →" })
+const pdf = (nome: string, bytes?: number) => {
+  const arquivo = new File(["%PDF-1.7"], nome, { type: "application/pdf" })
+  if (bytes !== undefined) Object.defineProperty(arquivo, "size", { value: bytes })
+  return arquivo
+}
+
+async function escolherModalidade(nome: RegExp = /Pregão Eletrônico/) {
+  await userEvent.click(await screen.findByRole("button", { name: nome }))
+  await userEvent.click(continuar())
+}
+
+async function irAosDocumentos() {
+  renderizar(<IncorporarProcesso />)
+  await escolherModalidade()
+  expect(await screen.findByRole("heading", { name: "Documentos do Processo" })).toBeInTheDocument()
+}
+
+function informarAbertura(valor: string) {
+  fireEvent.change(screen.getByLabelText(/Data de Abertura no Órgão/), { target: { value: valor } })
+}
+
+async function preencherDados({ objetoDaDemanda = true }: { objetoDaDemanda?: boolean } = {}) {
+  expect(await screen.findByRole("heading", { name: "Dados do Processo" })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
+  await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
+  await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Aquisição de mobiliário escolar")
+  if (objetoDaDemanda) {
+    await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Carteiras e mesas")
+  }
   await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
   informarAbertura("2025-10-07")
+}
+
+/** Dos documentos até a revisão, com os dados preenchidos. */
+async function irARevisao() {
   await userEvent.click(continuar())
-  await userEvent.click(await screen.findByRole("button", { name: /Continuar/ }))
-  expect(await screen.findByRole("heading", { name: "Documentos de Fora" })).toBeInTheDocument()
+  await preencherDados()
+  await userEvent.click(continuar())
+  expect(await screen.findByRole("heading", { name: "Revisão" })).toBeInTheDocument()
 }
 
-function documento(titulo: string) {
-  return screen.getByRole("region", { name: titulo })
+/** Escolhe arquivos na área de um documento, como a janela do sistema os entrega. */
+function escolher(rotulo: string, ...arquivos: File[]) {
+  fireEvent.change(screen.getByLabelText(rotulo), { target: { files: arquivos } })
 }
 
-function escolherArquivo(titulo: string, arquivo: File) {
-  const campo = documento(titulo).querySelector<HTMLInputElement>('input[type="file"]')
-  if (!campo) throw new Error(`sem campo de arquivo em ${titulo}`)
-  fireEvent.change(campo, { target: { files: [arquivo] } })
+/** As linhas das versões de um tipo, na ordem da tela. */
+function versoesNaTela(tipo: string) {
+  return screen
+    .queryAllByRole("listitem")
+    .map((linha) => linha.getAttribute("aria-label") ?? "")
+    .filter((rotulo) => rotulo.startsWith(`${tipo}, versão `))
 }
 
-const pdf = (nome: string) => new File(["%PDF-1.7"], nome, { type: "application/pdf" })
-const incorporarBotao = () => screen.getByRole("button", { name: "Incorporar Processo →" })
+function linha(tipo: string, arquivo: string) {
+  const achada = screen
+    .getAllByRole("listitem")
+    .find((item) => (item.getAttribute("aria-label") ?? "").match(new RegExp(`^${tipo}, versão \\d+ de \\d+: ${arquivo}$`)))
+  if (!achada) throw new Error(`sem a linha de ${arquivo} em ${tipo}`)
+  return achada
+}
 
-describe("incorporar processo: os documentos de fora", () => {
-  it("o quarto passo lista os documentos escolhidos, todos para elaborar até ganharem arquivo", async () => {
+describe("incorporar processo: a modalidade vigente", () => {
+  it("explica o que é incorporar e pergunta a modalidade de hoje, nos quatro passos novos", async () => {
     renderizar(<IncorporarProcesso />)
-    expect(await screen.findByText("Documentos de Fora")).toBeInTheDocument()
-    await irAosDocumentosDeFora()
-
-    for (const titulo of ["Estudo Técnico Preliminar", "Termo de Referência", "Edital de Licitação"]) {
-      expect(within(documento(titulo)).getByText("Elaborar na plataforma")).toBeInTheDocument()
+    expect(await screen.findByText(/já foi aberto no órgão, fora da plataforma/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Modalidade Vigente" })).toBeInTheDocument()
+    expect(screen.getByText(/Em que modalidade o processo está hoje\?/)).toBeInTheDocument()
+    expect(screen.getByText(/os documentos da anterior entram no próximo passo, em Outros Documentos/)).toBeInTheDocument()
+    for (const passo of ["Documentos do Processo", "Dados do Processo", "Revisão"]) {
+      expect(screen.getAllByText(passo).length).toBeGreaterThan(0)
     }
-    expect(screen.getByText("Documentos de fora").nextElementSibling).toHaveTextContent("Não definido")
-    // Sem arquivo, quem elaborou e a data não aparecem: não há documento a descrever.
-    expect(within(documento("Estudo Técnico Preliminar")).queryByLabelText("Quem Elaborou")).toBeNull()
-    expect(incorporarBotao()).toBeEnabled()
+    expect(continuar()).toBeDisabled()
+  })
+})
+
+describe("incorporar processo: os dados", () => {
+  async function irAosDados() {
+    await irAosDocumentos()
+    await userEvent.click(continuar())
+    await preencherDados()
+  }
+
+  it("sem o número no órgão não segue: no incorporado ele é obrigatório", async () => {
+    await irAosDados()
+    await userEvent.clear(screen.getByLabelText(/Número do Processo no Órgão/))
+
+    expect(
+      screen.getByText("Informe o número do processo no órgão: o processo incorporado precisa dele."),
+    ).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "   ")
+    expect(continuar()).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "004521/2025")
+    expect(continuar()).toBeEnabled()
   })
 
-  it("recusa arquivo que não é PDF nem DOCX, vazio ou acima de 20 MB, e tirar o arquivo libera", async () => {
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    const etp = "Estudo Técnico Preliminar"
+  it("o número acima de 60 caracteres diz o limite e não segue", async () => {
+    await irAosDados()
+    await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "9".repeat(61))
 
-    escolherArquivo(etp, new File(["texto"], "etp.txt", { type: "text/plain" }))
-    expect(within(documento(etp)).getByText("O documento precisa ser PDF ou DOCX.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-
-    await userEvent.click(within(documento(etp)).getByRole("button", { name: "Remover arquivo" }))
-    escolherArquivo(etp, new File([], "etp.pdf", { type: "application/pdf" }))
-    expect(within(documento(etp)).getByText("O documento está vazio.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-
-    await userEvent.click(within(documento(etp)).getByRole("button", { name: "Remover arquivo" }))
-    const grande = pdf("etp.pdf")
-    Object.defineProperty(grande, "size", { value: 20 * 1024 * 1024 + 1 })
-    escolherArquivo(etp, grande)
-    expect(within(documento(etp)).getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-
-    await userEvent.click(within(documento(etp)).getByRole("button", { name: "Remover arquivo" }))
-    expect(within(documento(etp)).getByText("Elaborar na plataforma")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeEnabled()
+    expect(screen.getByText("O número do processo no órgão tem até 60 caracteres.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
   })
 
-  it("quem elaborou acima de 200 caracteres e a data fora do intervalo não seguem", async () => {
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    const etp = documento("Estudo Técnico Preliminar")
-    escolherArquivo("Estudo Técnico Preliminar", pdf("etp.pdf"))
-    expect(within(etp).getByText("Versão 0 feita fora")).toBeInTheDocument()
+  it("sem a data de abertura no órgão não segue, e o resumo não mostra a data que não serve", async () => {
+    await irAosDados()
+    informarAbertura("")
 
-    fireEvent.change(within(etp).getByLabelText("Quem Elaborou"), { target: { value: "a".repeat(201) } })
-    expect(within(etp).getByText("Quem elaborou o documento precisa ter no máximo 200 caracteres.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-    fireEvent.change(within(etp).getByLabelText("Quem Elaborou"), { target: { value: "a".repeat(200) } })
-    expect(incorporarBotao()).toBeEnabled()
+    expect(screen.getByText("Informe a data de abertura do processo no órgão.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    expect(screen.getByText("Abertura no órgão").nextElementSibling).toHaveTextContent("Não definido")
+  })
 
-    const data = within(etp).getByLabelText("Data do Documento")
+  it("recusa a data futura pelo dia de Brasília, e aceita hoje", async () => {
+    await irAosDados()
+
+    informarAbertura("2026-12-13")
+    expect(screen.getByText("A data de abertura no órgão não pode ser futura.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+
+    informarAbertura("2026-12-12")
+    expect(screen.queryByText("A data de abertura no órgão não pode ser futura.")).not.toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("recusa a data anterior à Lei 14.133, e aceita o dia da publicação", async () => {
+    await irAosDados()
+
+    informarAbertura("2021-03-31")
+    expect(
+      screen.getByText(
+        "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada.",
+      ),
+    ).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+
+    informarAbertura("2021-04-01")
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("sem DFD, o objeto da demanda é obrigatório e a tela diz onde anexar o DFD", async () => {
+    await irAosDocumentos()
+    await userEvent.click(continuar())
+    await preencherDados({ objetoDaDemanda: false })
+
+    expect(
+      screen.getByText("Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."),
+    ).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    // O upload do DFD não está nos dados: está no passo dos documentos.
+    expect(screen.queryByLabelText("Arquivos do DFD")).not.toBeInTheDocument()
+  })
+
+  it("com DFD, o objeto da demanda deixa de ser obrigatório", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd.pdf"))
+    await userEvent.click(continuar())
+    await preencherDados({ objetoDaDemanda: false })
+
+    expect(screen.queryByText(/preencha o Objeto da Demanda para continuar/)).not.toBeInTheDocument()
+    expect(screen.getByText("Objeto da demanda").nextElementSibling).toHaveTextContent("Definido pelo DFD anexado")
+    expect(continuar()).toBeEnabled()
+  })
+})
+
+describe("incorporar processo: os documentos do processo", () => {
+  it("mostra os da modalidade vigente com as versões e, à parte, os de fora dela", async () => {
+    await irAosDocumentos()
+
+    // Obrigatórios travados, com a área de arquivos aberta.
+    expect(screen.getByRole("button", { name: /Termo de Referência/ })).toHaveAttribute("aria-pressed", "true")
+    for (const rotulo of ["Arquivos do ETP", "Arquivos do TR", "Arquivos do Edital", "Arquivos da Cotação"]) {
+      expect(screen.getByLabelText(rotulo)).toHaveAttribute("multiple")
+    }
+    // No pregão, o aviso da contratação direta é de outra modalidade.
+    const outros = screen.getByRole("region", { name: "Aviso de Contratação Direta" })
+    expect(within(outros).getByText("Fora da modalidade vigente")).toBeInTheDocument()
+    expect(within(outros).getByLabelText("Arquivos do Aviso")).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "DFD" })).toBeInTheDocument()
+    // Sem arquivo nenhum, segue: tudo fica para elaborar na plataforma.
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("aceita várias versões de um tipo, na ordem escolhida; a última é a vigente, e as setas acertam a ordem", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do TR", pdf("tr-v1.pdf"), pdf("tr-v2.pdf"))
+    escolher("Arquivos do TR", pdf("tr-v3.pdf"))
+
+    expect(versoesNaTela("TR")).toEqual([
+      "TR, versão 1 de 3: tr-v1.pdf",
+      "TR, versão 2 de 3: tr-v2.pdf",
+      "TR, versão 3 de 3: tr-v3.pdf",
+    ])
+    expect(within(linha("TR", "tr-v3.pdf")).getByText("Vigente")).toBeInTheDocument()
+    expect(within(linha("TR", "tr-v1.pdf")).queryByText("Vigente")).not.toBeInTheDocument()
+    expect(within(linha("TR", "tr-v1.pdf")).getByRole("button", { name: "Subir tr-v1.pdf" })).toBeDisabled()
+    expect(within(linha("TR", "tr-v3.pdf")).getByRole("button", { name: "Descer tr-v3.pdf" })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Subir tr-v3.pdf" }))
+    expect(versoesNaTela("TR")).toEqual([
+      "TR, versão 1 de 3: tr-v1.pdf",
+      "TR, versão 2 de 3: tr-v3.pdf",
+      "TR, versão 3 de 3: tr-v2.pdf",
+    ])
+    await userEvent.click(screen.getByRole("button", { name: "Descer tr-v1.pdf" }))
+    expect(versoesNaTela("TR")[0]).toBe("TR, versão 1 de 3: tr-v3.pdf")
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover tr-v1.pdf" }))
+    expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: tr-v3.pdf", "TR, versão 2 de 2: tr-v2.pdf"])
+    expect(screen.getByText("Documentos de fora").nextElementSibling).toHaveTextContent("TR (2 versões)")
+  })
+
+  it("o mesmo arquivo duas vezes no tipo não entra de novo; em outro tipo, entra com aviso", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do TR", pdf("termo.pdf"))
+    escolher("Arquivos do TR", pdf("termo.pdf"), pdf("termo-2.pdf"))
+
+    expect(screen.getByText('"termo.pdf" já está na lista do TR e não entrou de novo.')).toBeInTheDocument()
+    expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: termo.pdf", "TR, versão 2 de 2: termo-2.pdf"])
+
+    escolher("Arquivos do ETP", pdf("termo.pdf"))
+    expect(
+      within(linha("ETP", "termo.pdf")).getByText("O mesmo arquivo está também em TR. Confira se é o documento certo."),
+    ).toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("cada versão segue as regras da versão 0, e corrigir libera", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do TR", new File(["texto"], "tr.txt"), new File([], "vazio.pdf"), pdf("grande.pdf", 20 * MB + 1))
+
+    expect(within(linha("TR", "tr.txt")).getByText("O documento precisa ser PDF ou DOCX.")).toBeInTheDocument()
+    expect(within(linha("TR", "vazio.pdf")).getByText("O documento está vazio.")).toBeInTheDocument()
+    expect(within(linha("TR", "grande.pdf")).getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    for (const nome of ["tr.txt", "vazio.pdf", "grande.pdf"]) {
+      await userEvent.click(screen.getByRole("button", { name: `Remover ${nome}` }))
+    }
+    expect(continuar()).toBeEnabled()
+
+    escolher("Arquivos do TR", pdf("tr.pdf"))
+    const tr = linha("TR", "tr.pdf")
+    fireEvent.change(within(tr).getByLabelText("Quem Elaborou"), { target: { value: "a".repeat(201) } })
+    expect(within(tr).getByText("Quem elaborou o documento precisa ter no máximo 200 caracteres.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+    fireEvent.change(within(tr).getByLabelText("Quem Elaborou"), { target: { value: "a".repeat(200) } })
+    expect(continuar()).toBeEnabled()
+
+    const data = within(tr).getByLabelText("Data do Documento")
     // Já é dia 13 em UTC, mas ainda 12 em Brasília: 13/12 é futura.
     fireEvent.change(data, { target: { value: "2026-12-13" } })
-    expect(within(etp).getByText("A data do documento não pode ser futura.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
+    expect(within(tr).getByText("A data do documento não pode ser futura.")).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
     fireEvent.change(data, { target: { value: "2021-03-31" } })
-    expect(within(etp).getByText(/não pode ser anterior a 01\/04\/2021/)).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-    fireEvent.change(data, { target: { value: "2021-04-01" } })
-    expect(incorporarBotao()).toBeEnabled()
+    expect(within(tr).getByText(/não pode ser anterior a 01\/04\/2021/)).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
     fireEvent.change(data, { target: { value: "2026-12-12" } })
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("avisa quando as datas contradizem a ordem, sem travar, e ordena pela data", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do TR", pdf("retificado.pdf"), pdf("original.pdf"))
+    fireEvent.change(within(linha("TR", "retificado.pdf")).getByLabelText("Data do Documento"), {
+      target: { value: "2025-11-10" },
+    })
+    fireEvent.change(within(linha("TR", "original.pdf")).getByLabelText("Data do Documento"), {
+      target: { value: "2025-10-01" },
+    })
+
+    expect(screen.getByText(/As datas informadas não seguem a ordem da lista/)).toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "Ordenar pela Data" }))
+    expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: original.pdf", "TR, versão 2 de 2: retificado.pdf"])
+    expect(screen.queryByText(/As datas informadas não seguem a ordem da lista/)).not.toBeInTheDocument()
+  })
+
+  it("o opcional com arquivo fica no processo até os arquivos saírem", async () => {
+    await irAosDocumentos()
+    const mapa = () => screen.getByRole("button", { name: /Mapa de Riscos/ })
+    expect(mapa()).toHaveAttribute("aria-pressed", "true")
+    escolher("Arquivos do Mapa", pdf("mapa.pdf"))
+    expect(screen.getByText("Remova os arquivos para tirar o documento do processo.")).toBeInTheDocument()
+
+    await userEvent.click(mapa())
+    expect(mapa()).toHaveAttribute("aria-pressed", "true")
+    expect(versoesNaTela("Mapa")).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover mapa.pdf" }))
+    await userEvent.click(mapa())
+    expect(mapa()).toHaveAttribute("aria-pressed", "false")
+    expect(screen.queryByLabelText("Arquivos do Mapa")).not.toBeInTheDocument()
+  })
+
+  it("na dispensa direta, o ETP opcional entra desmarcado e, marcado, recebe as versões", async () => {
+    renderizar(<IncorporarProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: /Dispensa/ }))
+    await userEvent.click(screen.getByRole("button", { name: /^Dispensa Direta/ }))
+    await userEvent.click(continuar())
+    expect(await screen.findByText(/recomendados entram marcados/)).toBeInTheDocument()
+
+    const etp = () => screen.getByRole("button", { name: /Estudo Técnico Preliminar/ })
+    expect(etp()).toHaveAttribute("aria-pressed", "false")
+    expect(screen.queryByLabelText("Arquivos do ETP")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Cotação de Mercado/ })).toHaveAttribute("aria-pressed", "true")
+
+    await userEvent.click(etp())
+    escolher("Arquivos do ETP", pdf("etp-v1.pdf"), pdf("etp-v2.pdf"))
+    expect(versoesNaTela("ETP")).toEqual(["ETP, versão 1 de 2: etp-v1.pdf", "ETP, versão 2 de 2: etp-v2.pdf"])
+    expect(within(screen.getByRole("button", { name: /Estudo Técnico Preliminar/ })).queryByText("Fora da modalidade vigente")).toBeNull()
+  })
+
+  it("o documento de outra modalidade só entra com arquivo, e sai quando o arquivo sai", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do Aviso", pdf("aviso.pdf"))
+    expect(screen.getByText("Documentos").nextElementSibling).toHaveTextContent("Aviso")
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover aviso.pdf" }))
+    expect(screen.getByText("Documentos").nextElementSibling).not.toHaveTextContent("Aviso")
+  })
+
+  it("trocar a modalidade vigente leva o documento com arquivo para Outros Documentos, sem perder as versões", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do Edital", pdf("edital-pregao.pdf"), pdf("edital-retificado.pdf"))
+    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
+    await escolherModalidade(/Dispensa/)
+    expect(continuar()).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: /^Dispensa Direta/ }))
+    await userEvent.click(continuar())
+
+    const edital = await screen.findByRole("region", { name: "Edital de Licitação" })
+    expect(within(edital).getByText("Fora da modalidade vigente")).toBeInTheDocument()
+    expect(versoesNaTela("Edital")).toEqual([
+      "Edital, versão 1 de 2: edital-pregao.pdf",
+      "Edital, versão 2 de 2: edital-retificado.pdf",
+    ])
+  })
+
+  it("aceita vários DFDs de uma vez, recusa o que não serve, e o repetido não entra", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd-1.pdf"), new File(["PK"], "dfd-2.docx"), new File(["texto"], "dfd.txt"))
+    escolher("Arquivos do DFD", pdf("dfd-1.pdf"), pdf("dfd-grande.pdf", 10 * MB + 1))
+
+    const dfds = within(screen.getByRole("region", { name: "DFD" }))
+    expect(dfds.getByRole("listitem", { name: "DFD: dfd.txt" })).toHaveTextContent("O DFD precisa ser PDF, DOCX ou DOC.")
+    expect(dfds.getByRole("listitem", { name: "DFD: dfd-grande.pdf" })).toHaveTextContent(
+      "O DFD precisa ter no máximo 10 MB.",
+    )
+    expect(dfds.getByText('"dfd-1.pdf" já está entre os DFDs e não entrou de novo.')).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover dfd.txt" }))
+    await userEvent.click(screen.getByRole("button", { name: "Remover dfd-grande.pdf" }))
+    expect(dfds.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"))).toEqual([
+      "DFD: dfd-1.pdf",
+      "DFD: dfd-2.docx",
+    ])
+    expect(continuar()).toBeEnabled()
+  })
+})
+
+describe("incorporar processo: a revisão e o envio", () => {
+  it("a revisão lista o que entra e avisa, sem travar, o obrigatório sem arquivo", async () => {
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd-1.pdf"), pdf("dfd-2.pdf"))
+    escolher("Arquivos do TR", pdf("tr-v1.pdf"), pdf("tr-v2.pdf"))
+    escolher("Arquivos do ETP", pdf("etp.pdf"))
+    escolher("Arquivos do Aviso", pdf("aviso.pdf"))
+    await irARevisao()
+
+    const lista = within(screen.getByRole("list", { name: "Documentos a incorporar" }))
+    expect(lista.getByText("2 arquivos, um DFD cada")).toBeInTheDocument()
+    expect(lista.getByText("Termo de Referência").parentElement).toHaveTextContent("2 versões de fora; a última é a vigente")
+    expect(lista.getByText("Estudo Técnico Preliminar").parentElement).toHaveTextContent("1 versão de fora")
+    expect(lista.getByText("Edital de Licitação").parentElement).toHaveTextContent("Elaborar na plataforma")
+    expect(lista.getByText("Aviso de Contratação Direta").parentElement).toHaveTextContent("Fora da modalidade vigente")
+    expect(screen.getByText("Sem arquivo, fica para elaborar na plataforma: Edital.")).toBeInTheDocument()
     expect(incorporarBotao()).toBeEnabled()
   })
 
-  it("cria o processo e anexa cada arquivo, em ordem, com os dados opcionais só quando informados", async () => {
-    const envios = capturarDocumentosDeFora()
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    escolherArquivo("Estudo Técnico Preliminar", pdf("ETP assinado.pdf"))
-    const etp = documento("Estudo Técnico Preliminar")
-    fireEvent.change(within(etp).getByLabelText("Quem Elaborou"), { target: { value: "  Maria da Silva " } })
-    fireEvent.change(within(etp).getByLabelText("Data do Documento"), { target: { value: "2025-10-20" } })
-    fireEvent.change(within(etp).getByLabelText("Nº da Peça"), { target: { value: " 000016 " } })
-    escolherArquivo("Termo de Referência", new File(["PK"], "tr.docx"))
-    expect(screen.getByText("Documentos de fora").nextElementSibling).toHaveTextContent("ETP · TR")
-
+  it("cria o processo e sobe os DFDs e depois cada versão, na ordem, e confere só os da modalidade vigente", async () => {
+    const { envios } = servidorDaIncorporacao()
+    // Depois do servidor da incorporação: este é o que responde à criação.
+    const criacao: { dados: Record<string, unknown> | null; vezes: number; comArquivo: boolean } = {
+      dados: null,
+      vezes: 0,
+      comArquivo: false,
+    }
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
+        const corpo = await request.formData()
+        criacao.vezes += 1
+        criacao.comArquivo = corpo.get("file") !== null
+        criacao.dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+        return HttpResponse.json(incorporado)
+      }),
+    )
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd-secretaria.pdf"), pdf("dfd-retificado.pdf"))
+    escolher("Arquivos do TR", pdf("tr-v1.pdf"), pdf("tr-v2.pdf"))
+    const v1 = linha("TR", "tr-v1.pdf")
+    fireEvent.change(within(v1).getByLabelText("Quem Elaborou"), { target: { value: "  Maria da Silva " } })
+    fireEvent.change(within(v1).getByLabelText("Data do Documento"), { target: { value: "2025-10-20" } })
+    fireEvent.change(within(v1).getByLabelText("Nº da Peça"), { target: { value: " 000016 " } })
+    escolher("Arquivos do ETP", pdf("etp.pdf"))
+    escolher("Arquivos do Aviso", pdf("aviso.pdf"))
+    await irARevisao()
     await userEvent.click(incorporarBotao())
 
-    // A incorporação segue para a conferência da divisão, um documento por vez, na ordem do fluxo.
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=etp&fila=tr`),
     )
+    expect(criacao.vezes).toBe(1)
+    // Ao incorporar, o DFD não vai na criação: sobe depois, como os outros arquivos.
+    expect(criacao.comArquivo).toBe(false)
+    expect(criacao.dados).toMatchObject({
+      origin: "IMPORTED",
+      externalOpenedOn: "2025-10-07",
+      externalProtocolNumber: "004521/2025",
+      modality: "ELECTRONIC_AUCTION",
+      departmentId: DEPARTAMENTO_ID,
+    })
+    // O de outra modalidade entra no processo, como os da vigente.
+    expect(criacao.dados?.documents).toEqual(expect.arrayContaining(["ETP", "TR", "EDITAL", "AVISO"]))
     expect(envios).toEqual([
-      { tipo: "ETP", arquivo: "ETP assinado.pdf", dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20", pieceNumber: "000016" } },
-      { tipo: "TR", arquivo: "tr.docx", dados: null },
+      {
+        tipo: "DFD",
+        arquivo: "dfd-secretaria.pdf",
+        dados: expect.objectContaining({ departmentId: DEPARTAMENTO_ID, fileName: "dfd-secretaria.pdf" }),
+      },
+      {
+        tipo: "DFD",
+        arquivo: "dfd-retificado.pdf",
+        dados: expect.objectContaining({ departmentId: DEPARTAMENTO_ID, fileName: "dfd-retificado.pdf" }),
+      },
+      { tipo: "ETP", arquivo: "etp.pdf", dados: null },
+      {
+        tipo: "TR",
+        arquivo: "tr-v1.pdf",
+        dados: { externalAuthor: "Maria da Silva", externalDatedOn: "2025-10-20", pieceNumber: "000016" },
+      },
+      { tipo: "TR", arquivo: "tr-v2.pdf", dados: null },
+      { tipo: "AVISO", arquivo: "aviso.pdf", dados: null },
     ])
     expect(toast).toHaveBeenCalledWith(
-      "Processo incorporado com 2 documentos de fora. Confira a divisão de cada um em seções.",
+      "Processo incorporado com 6 arquivos. Confira a divisão em seções da versão vigente de cada documento.",
     )
+    expect(lerPendencias(PROCESSO_ID)).toEqual({})
   })
 
-  it("com um documento só, a mensagem fala dele no singular", async () => {
-    const envios = capturarDocumentosDeFora()
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    escolherArquivo("Edital de Licitação", pdf("edital.pdf"))
-    fireEvent.change(within(documento("Edital de Licitação")).getByLabelText("Data do Documento"), {
-      target: { value: "2025-11-03" },
-    })
-    await userEvent.click(incorporarBotao())
-
-    await waitFor(() =>
-      expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=edital&fila=`),
-    )
-    expect(envios).toEqual([{ tipo: "EDITAL", arquivo: "edital.pdf", dados: { externalAuthor: null, externalDatedOn: "2025-11-03", pieceNumber: null } }])
-    expect(toast).toHaveBeenCalledWith(
-      "Processo incorporado com 1 documento de fora. Confira a divisão dele em seções.",
-    )
-  })
-
-  it("se um arquivo é recusado, os outros sobem e a pessoa vai ao processo para anexar de novo", async () => {
-    const envios = capturarDocumentosDeFora({ ETP: "O documento contém macro." })
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    escolherArquivo("Estudo Técnico Preliminar", pdf("etp.pdf"))
-    escolherArquivo("Termo de Referência", pdf("tr.pdf"))
+  it("com um arquivo só de outra modalidade, a mensagem fala no singular e vai ao processo", async () => {
+    const { envios } = servidorDaIncorporacao()
+    await irAosDocumentos()
+    escolher("Arquivos do Aviso", pdf("aviso.pdf"))
+    await irARevisao()
     await userEvent.click(incorporarBotao())
 
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${PROCESSO_ID}`))
-    expect(envios.map((e) => e.tipo)).toEqual(["ETP", "TR"])
-    expect(toast).toHaveBeenCalledWith(
-      "Processo incorporado. Não foi possível anexar: ETP (O documento contém macro.). Anexe pelo cartão do documento.",
-    )
+    expect(envios.map((envio) => envio.arquivo)).toEqual(["aviso.pdf"])
+    expect(toast).toHaveBeenCalledWith("Processo incorporado com 1 arquivo.")
   })
 
-  it("documento que saiu do processo não leva o arquivo escolhido antes", async () => {
-    const envios = capturarDocumentosDeFora()
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    escolherArquivo("Estudo Técnico Preliminar", pdf("etp.pdf"))
-    // Volta à modalidade e troca para a dispensa direta, em que o edital não cabe.
-    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
-    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
-    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
-    await userEvent.click(screen.getByRole("button", { name: /Dispensa/ }))
-    await userEvent.click(screen.getByRole("button", { name: /^Dispensa Direta/ }))
-    await userEvent.click(continuar())
-    await userEvent.click(continuar())
-    await userEvent.click(await screen.findByRole("button", { name: /Continuar/ }))
-    expect(screen.queryByRole("region", { name: "Edital de Licitação" })).toBeNull()
-
+  it("sem arquivo nenhum, incorpora sem enviar e vai à lista, como antes", async () => {
+    const { envios, estado } = servidorDaIncorporacao()
+    await irAosDocumentos()
+    await irARevisao()
     await userEvent.click(incorporarBotao())
-    await waitFor(() => expect(push).toHaveBeenCalled())
-    expect(envios.map((e) => e.tipo)).not.toContain("EDITAL")
-  })
 
-  it("sem arquivo nenhum, incorpora sem anexar e vai à lista como antes", async () => {
-    const envios = capturarDocumentosDeFora()
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
-    await userEvent.click(incorporarBotao())
     await waitFor(() => expect(push).toHaveBeenCalledWith("/processos"))
+    expect(estado.criacoes).toBe(1)
     expect(envios).toEqual([])
     expect(toast).not.toHaveBeenCalled()
   })
-})
 
-describe("processo novo: sem o passo dos documentos de fora", () => {
-  it("o assistente tem três passos", async () => {
-    renderizar(<NovoProcesso />)
-    expect(await screen.findByText("Identificação")).toBeInTheDocument()
-    expect(screen.queryByText("Documentos de Fora")).not.toBeInTheDocument()
-    expect(screen.queryByText("Documentos de fora")).not.toBeInTheDocument()
+  it("enquanto o servidor responde, o botão diz que está incorporando, e a recusa volta ao botão", async () => {
+    let liberar: () => void = () => {}
+    const resposta = new Promise<void>((resolver) => {
+      liberar = resolver
+    })
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, async () => {
+        await resposta
+        return HttpResponse.json({ detail: "Recusado." }, { status: 400 })
+      }),
+    )
+    await irAosDocumentos()
+    await irARevisao()
+    await userEvent.click(incorporarBotao())
+
+    expect(await screen.findByRole("button", { name: "Incorporando processo..." })).toBeDisabled()
+    liberar()
+    await waitFor(() => expect(incorporarBotao()).toBeEnabled())
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it("se um arquivo é recusado, o tipo para nele, os outros sobem, e a tela fica com o que faltou", async () => {
+    const { envios, estado } = servidorDaIncorporacao({ recusar: { "tr-v2.pdf": "O documento contém macro." } })
+    await irAosDocumentos()
+    escolher("Arquivos do TR", pdf("tr-v1.pdf"), pdf("tr-v2.pdf"), pdf("tr-v3.pdf"))
+    escolher("Arquivos do Edital", pdf("edital.pdf"))
+    await irARevisao()
+    await userEvent.click(incorporarBotao())
+
+    const painel = within(await screen.findByRole("region", { name: "Arquivos que não subiram" }))
+    expect(painel.getByText(/O processo foi criado, mas alguns arquivos não subiram/)).toBeInTheDocument()
+    expect(painel.getByText("Termo de Referência:").parentElement).toHaveTextContent(
+      "Termo de Referência: tr-v2.pdf, tr-v3.pdf",
+    )
+    expect(painel.getByText("Motivo: O documento contém macro.")).toBeInTheDocument()
+    expect(envios.map((envio) => envio.arquivo)).toEqual(["tr-v1.pdf", "tr-v2.pdf", "edital.pdf"])
+    expect(push).not.toHaveBeenCalled()
+    // O que faltou fica na aba, para o cartão do documento mostrar.
+    expect(lerPendencias(PROCESSO_ID)).toEqual({
+      TR: { nomes: ["tr-v2.pdf", "tr-v3.pdf"], motivo: "O documento contém macro." },
+    })
+    // As ações dos passos saem: o processo já existe.
+    expect(screen.queryByRole("button", { name: "Voltar" })).not.toBeInTheDocument()
+
+    // Tentar de novo retoma do arquivo recusado, sem criar o processo outra vez.
+    delete estado.recusar["tr-v2.pdf"]
+    await userEvent.click(painel.getByRole("button", { name: "Tentar de Novo" }))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/processos/conferir-divisao?id=${PROCESSO_ID}&tipo=tr&fila=edital`),
+    )
+    expect(estado.criacoes).toBe(1)
+    expect(envios.map((envio) => envio.arquivo)).toEqual([
+      "tr-v1.pdf",
+      "tr-v2.pdf",
+      "edital.pdf",
+      "tr-v2.pdf",
+      "tr-v3.pdf",
+    ])
+    expect(lerPendencias(PROCESSO_ID)).toEqual({})
+  })
+
+  it("com o que faltou, a pessoa pode ir ao processo e anexar pelo cartão", async () => {
+    servidorDaIncorporacao({ recusar: { "etp.pdf": "Falhou." } })
+    await irAosDocumentos()
+    escolher("Arquivos do ETP", pdf("etp.pdf"))
+    await irARevisao()
+    await userEvent.click(incorporarBotao())
+
+    await userEvent.click(await screen.findByRole("button", { name: "Ir para o Processo" }))
+    expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${PROCESSO_ID}`)
+    expect(lerPendencias(PROCESSO_ID)).toEqual({ ETP: { nomes: ["etp.pdf"], motivo: "Falhou." } })
+  })
+
+  it("ao retomar os DFDs, o que já está no processo não é gravado de novo", async () => {
+    const { envios, estado } = servidorDaIncorporacao({
+      recusar: { "dfd-2.pdf": "Sem rede." },
+      // A resposta do dfd-2 se perdeu depois de gravar: na retomada, ele já está lá.
+      dfdsNoProcesso: [{ fileName: "dfd-2.pdf", byteSize: 8 }],
+    })
+    await irAosDocumentos()
+    escolher("Arquivos do DFD", pdf("dfd-1.pdf"), pdf("dfd-2.pdf"), pdf("dfd-3.pdf"))
+    await irARevisao()
+    await userEvent.click(incorporarBotao())
+
+    const painel = within(await screen.findByRole("region", { name: "Arquivos que não subiram" }))
+    expect(painel.getByText("DFD:").parentElement).toHaveTextContent("DFD: dfd-2.pdf, dfd-3.pdf")
+    expect(estado.listasDeDfd).toBe(0)
+
+    await userEvent.click(painel.getByRole("button", { name: "Tentar de Novo" }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${PROCESSO_ID}`))
+    expect(estado.listasDeDfd).toBe(1)
+    expect(envios.map((envio) => envio.arquivo)).toEqual(["dfd-1.pdf", "dfd-2.pdf", "dfd-3.pdf"])
+    expect(toast).toHaveBeenCalledWith("Processo incorporado com 3 arquivos.")
   })
 })
 
-/** O espaço do órgão no quarto passo (ADR-106 do back-end): barra antes de criar o processo. */
-describe("incorporar processo: o espaço do órgão", () => {
-  const MB = 1024 * 1024
-  const pdfDe = (nome: string, bytes: number) => {
-    const arquivo = pdf(nome)
-    Object.defineProperty(arquivo, "size", { value: bytes })
-    return arquivo
+describe("processo novo: nada muda", () => {
+  async function preencherIdentificacaoDoNovo() {
+    await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
+    await userEvent.click(continuar())
+    await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
+    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
+    await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Aquisição de mobiliário escolar")
+    await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Carteiras e mesas")
   }
 
+  it("não pede a data, mantém o número opcional e não vai como incorporado", async () => {
+    const capturado = capturarCriacao()
+    renderizar(<NovoProcesso />)
+    expect(await screen.findByRole("button", { name: /Pregão Eletrônico/ })).toBeInTheDocument()
+    expect(screen.queryByText(/já foi aberto no órgão, fora da plataforma/)).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Selecione a Modalidade" })).toBeInTheDocument()
+    await preencherIdentificacaoDoNovo()
+
+    expect(screen.getByRole("heading", { name: "Identificação do Processo" })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Data de Abertura no Órgão/)).not.toBeInTheDocument()
+    expect(screen.queryByText("Abertura no órgão")).not.toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+    await userEvent.click(continuar())
+    await userEvent.click(await screen.findByRole("button", { name: "Criar Processo →" }))
+
+    await waitFor(() => expect(capturado.dados).not.toBeNull())
+    expect(capturado.dados).not.toHaveProperty("origin")
+    expect(capturado.dados).not.toHaveProperty("externalOpenedOn")
+    expect(capturado.dados?.externalProtocolNumber).toBeNull()
+  })
+
+  it("o assistente tem três passos, sem os documentos de fora", async () => {
+    renderizar(<NovoProcesso />)
+    expect(await screen.findByText("Identificação")).toBeInTheDocument()
+    expect(screen.queryByText("Documentos do Processo")).not.toBeInTheDocument()
+    expect(screen.queryByText("Documentos de fora")).not.toBeInTheDocument()
+  })
+
+  it("o DFD continua um arquivo só, nos dados", async () => {
+    renderizar(<NovoProcesso />)
+    await preencherIdentificacaoDoNovo()
+    expect(screen.getByText("Documento de Formalização de Demanda (DFD)")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Arquivos do DFD")).not.toBeInTheDocument()
+  })
+})
+
+/** O espaço do órgão (ADR-106 do back-end): todas as versões somam, antes de criar o processo. */
+describe("incorporar processo: o espaço do órgão", () => {
   function comEspaco(limitBytes: number, usedBytes: number) {
     const lidas: string[] = []
     servidor.use(
@@ -535,75 +822,60 @@ describe("incorporar processo: o espaço do órgão", () => {
 
   it("mostra o espaço da entidade de quem incorpora", async () => {
     const lidas = comEspaco(100 * MB, 40 * MB)
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
+    await irAosDocumentos()
 
     expect(await screen.findByText("Espaço do órgão para documentos de fora: 60 MB livres de 100 MB.")).toBeInTheDocument()
     expect(new Set(lidas)).toEqual(new Set([ORGANIZACAO]))
   })
 
-  it("os arquivos que, somados, não cabem não criam o processo; tirar um libera", async () => {
+  it("as versões somadas que não cabem não deixam seguir; tirar uma libera; o DFD não conta", async () => {
     comEspaco(20 * MB, 0)
-    const envios = capturarDocumentosDeFora()
-    let criou = false
-    servidor.use(
-      http.post(`${urlDaApi}/procurement-processes`, () => {
-        criou = true
-        return HttpResponse.json(incorporado)
-      }),
-    )
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
+    await irAosDocumentos()
     await screen.findByText(/20 MB livres de 20 MB/)
 
-    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 12 * MB))
-    expect(incorporarBotao()).toBeEnabled()
-    escolherArquivo("Termo de Referência", pdfDe("tr.pdf", 9 * MB))
+    escolher("Arquivos do TR", pdf("tr-v1.pdf", 12 * MB))
+    escolher("Arquivos do DFD", pdf("dfd.pdf", 9 * MB))
+    expect(continuar()).toBeEnabled()
+    escolher("Arquivos do TR", pdf("tr-v2.pdf", 9 * MB))
     expect(
       screen.getByText(
         "Os documentos de fora somam 21 MB, e restam 20 MB de 20 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
       ),
     ).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
-    await userEvent.click(incorporarBotao())
-    expect(criou).toBe(false)
+    expect(continuar()).toBeDisabled()
 
-    await userEvent.click(within(documento("Termo de Referência")).getByRole("button", { name: "Remover arquivo" }))
+    await userEvent.click(screen.getByRole("button", { name: "Remover tr-v2.pdf" }))
     expect(screen.queryByText(/somam/)).not.toBeInTheDocument()
-    await userEvent.click(incorporarBotao())
-    await waitFor(() => expect(envios.map((e) => e.tipo)).toEqual(["ETP"]))
-    expect(criou).toBe(true)
+    expect(continuar()).toBeEnabled()
   })
 
-  it("um arquivo só que não cabe recebe a recusa do servidor; o já recusado por tamanho não soma", async () => {
+  it("um arquivo só que não cabe é barrado; o já recusado por tamanho não soma", async () => {
     comEspaco(20 * MB, 15 * MB)
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
+    await irAosDocumentos()
     await screen.findByText(/5 MB livres de 20 MB/)
 
-    escolherArquivo("Edital de Licitação", pdfDe("edital.pdf", 21 * MB))
+    escolher("Arquivos do Edital", pdf("edital.pdf", 21 * MB))
     expect(screen.getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
     expect(screen.queryByText(/não cabe/)).not.toBeInTheDocument()
 
-    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 6 * MB))
+    escolher("Arquivos do ETP", pdf("etp.pdf", 6 * MB))
     expect(
       screen.getByText(
         "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 5 MB de 20 MB. Fale com o administrador da plataforma para ampliar o limite.",
       ),
     ).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
+    expect(continuar()).toBeDisabled()
   })
 
-  it("com o envio desligado, só incorpora sem arquivo", async () => {
+  it("com o envio desligado, só incorpora sem arquivo de fora", async () => {
     comEspaco(0, 0)
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
+    await irAosDocumentos()
     expect(await screen.findByText("Envio de documentos de fora desligado para o órgão.")).toBeInTheDocument()
-    expect(incorporarBotao()).toBeEnabled()
+    expect(continuar()).toBeEnabled()
 
-    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 1))
+    escolher("Arquivos do ETP", pdf("etp.pdf", 1))
     expect(screen.getByText(/está desligado para o órgão/)).toBeInTheDocument()
-    expect(incorporarBotao()).toBeDisabled()
+    expect(continuar()).toBeDisabled()
   })
 
   it("sem a leitura do espaço, não mostra nem barra: o servidor decide", async () => {
@@ -612,20 +884,20 @@ describe("incorporar processo: o espaço do órgão", () => {
         HttpResponse.json({ detail: "Falhou." }, { status: 500 }),
       ),
     )
-    renderizar(<IncorporarProcesso />)
-    await irAosDocumentosDeFora()
+    await irAosDocumentos()
 
-    escolherArquivo("Estudo Técnico Preliminar", pdfDe("etp.pdf", 20 * MB))
-    escolherArquivo("Termo de Referência", pdfDe("tr.pdf", 20 * MB))
+    escolher("Arquivos do ETP", pdf("etp.pdf", 20 * MB))
+    escolher("Arquivos do TR", pdf("tr.pdf", 20 * MB))
     expect(screen.queryByText(/Espaço do órgão/)).not.toBeInTheDocument()
-    expect(incorporarBotao()).toBeEnabled()
+    expect(continuar()).toBeEnabled()
   })
 
   it("o processo novo não lê o espaço: não tem documento de fora", async () => {
     const lidas = comEspaco(100 * MB, 0)
     renderizar(<NovoProcesso />)
     expect(await screen.findByText("Identificação")).toBeInTheDocument()
-    await preencherIdentificacao()
+    await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
+    await userEvent.click(continuar())
     expect(lidas).toEqual([])
   })
 })

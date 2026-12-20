@@ -356,6 +356,11 @@ export function artigoDo(tipo: TipoDocumento): "a" | "o" {
   return tipo === "Cotação" ? "a" : "o"
 }
 
+/** A preposição com o artigo, antes do tipo: "da Cotação", "do ETP". */
+export function doTipo(tipo: TipoDocumento): string {
+  return `${artigoDo(tipo) === "a" ? "da" : "do"} ${tipo}`
+}
+
 /** Resolve o slug da URL para o tipo. Retorna undefined se o slug não existir. */
 export function porSlug(slug: string): TipoDocumento | undefined {
   return ORDEM_FLUXO.find((tipo) => CATALOGO[tipo].slug === slug)

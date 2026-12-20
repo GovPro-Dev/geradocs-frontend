@@ -2727,6 +2727,7 @@ export interface components {
             /** Format: date */
             externalDatedOn?: string;
             pieceNumber?: string;
+            previous?: boolean;
         };
         AuditEntryResponse: {
             /** @enum {string} */
@@ -3411,6 +3412,7 @@ export interface components {
             usedBytes: number;
         };
         ExternalVersionResponse: {
+            attachedAsPrevious: boolean;
             /** Format: date-time */
             attachedAt: string;
             attachedBy: string;

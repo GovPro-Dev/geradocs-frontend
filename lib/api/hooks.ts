@@ -55,8 +55,10 @@ import {
 } from "@/lib/api/avisos-client"
 import {
   anexarVersaoExterna,
-  anexarVersoesExternas,
+  type ChaveDoEnvio,
+  type DocumentosDoEnvio,
   definirEspacoExterno,
+  enviarDocumentosDoIncorporado,
   definirNumeroDaPeca,
   lerEspacoExterno,
   listarVersoesExternas,
@@ -1472,16 +1474,21 @@ export function useDefinirEspacoExterno() {
 }
 
 /**
- * Os documentos de fora escolhidos no assistente, enviados depois que o
- * processo existe. O processo é novo: do cache, só o espaço do órgão muda.
+ * Os documentos da incorporação, enviados depois que o processo existe: os
+ * DFDs e as versões de cada tipo. Retoma de onde parou com `jaEnviados`.
  */
-export function useAnexarVersoesExternas() {
+export function useEnviarDocumentosDoIncorporado() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
-      anexarVersoesExternas(input.processoId, input.anexos),
-    onSettled: () => {
+    mutationFn: (input: {
+      processoId: string
+      documentos: DocumentosDoEnvio
+      jaEnviados?: Partial<Record<ChaveDoEnvio, number>>
+    }) => enviarDocumentosDoIncorporado(input.processoId, input.documentos, input.jaEnviados),
+    onSettled: (_resultado, _erro, { processoId }) => {
       void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
     },
   })
 }
