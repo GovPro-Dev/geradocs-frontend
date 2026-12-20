@@ -94,7 +94,9 @@ test("sem Objeto da Demanda a capa salva, e o texto curto não salva e diz o mí
   await comProcessoEDocumento(page)
   // O processo aberto só com o DFD, ou incorporado sem objeto: antes, salvar
   // qualquer campo mandava o objeto como "" e o servidor recusava (400).
-  const { demandObject: _semObjeto, ...semObjeto } = processo
+  // Sem o campo na resposta, como o servidor devolve o processo sem objeto.
+  const semObjeto: Record<string, unknown> = { ...processo }
+  delete semObjeto.demandObject
   let patch: Record<string, unknown> | undefined
   let atual: Record<string, unknown> = { ...semObjeto }
   await page.route(`${API}/procurement-processes/*`, async (r) => {
