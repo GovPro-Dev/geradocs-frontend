@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button, Dropdown, FormField, InfoBanner } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
@@ -19,11 +19,21 @@ import {
   resumoDaEstimativa,
 } from "@/lib/dominio/estimativa"
 import { ehFonteCanonica } from "@/lib/dominio/fontes-de-preco"
+import { useSegurarSaida } from "@/lib/navegador/rascunho-local"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
 /** O tempo sem digitar depois do qual a fonte digitada à mão é gravada. */
 const ESPERA_DA_FONTE_LIVRE_MS = 800
+
+/**
+ * A fonte digitada à mão que ainda não está no processo, ou `null`: vazia,
+ * igual à gravada ou da lista (essa grava na hora) não espera nada.
+ */
+function fontePorGravar(digitada: string, gravada: string | undefined, aberto: boolean) {
+  const texto = digitada.trim()
+  return aberto && texto !== "" && texto !== gravada && !ehFonteCanonica(texto) ? texto : null
+}
 
 /**
  * A forma de cálculo e a fonte da estimativa de valor — do **processo**
@@ -56,20 +66,24 @@ export function EstimativaDoProcesso({
   const showToast = useToast()
 
   const estimativa = processo.data?.estimativa
+  const aberto = processo.data != null && processo.data.status !== "concluido"
   const [fonte, setFonte] = useState(estimativa?.fonte ?? "")
   const [fonteSincronizada, setFonteSincronizada] = useState(estimativa?.fonte)
   if (estimativa?.fonte !== fonteSincronizada) {
     setFonteSincronizada(estimativa?.fonte)
-    setFonte(estimativa?.fonte ?? "")
+    // O campo acompanha o processo só se a pessoa não mexeu nele desde a última
+    // vez: a resposta de uma gravação anterior não apaga o que foi digitado
+    // depois, nem o espaço do fim antes da palavra seguinte.
+    if (fonte === (fonteSincronizada ?? "")) setFonte(estimativa?.fonte ?? "")
   }
   /** O método escolhido que espera a confirmação, quando há documento gerado. */
   const [metodoPendente, setMetodoPendente] = useState<MetodoDaEstimativa | null>(null)
 
-  const aberto = processo.data != null && processo.data.status !== "concluido"
+  const porGravar = fontePorGravar(fonte, estimativa?.fonte, aberto)
 
-  const gravar = (mudanca: { metodo?: MetodoDaEstimativa; fonte?: string }) => {
+  const gravar = (mudanca: { metodo?: MetodoDaEstimativa | null; fonte?: string }) => {
     mutate(
-      { processoId, metodo: estimativa?.metodo, fonte: estimativa?.fonte, ...mudanca },
+      { processoId, ...mudanca },
       {
         onError: (erro) =>
           showToast(erro instanceof Error ? erro.message : "Não foi possível gravar a estimativa."),
@@ -77,16 +91,36 @@ export function EstimativaDoProcesso({
     )
   }
 
-  // A fonte digitada à mão grava quando a pessoa para de digitar — gravar a
-  // cada tecla encheria a trilha de fontes pela metade.
+  // A fonte digitada à mão grava quando a pessoa para de digitar (gravar a
+  // cada tecla encheria a trilha de fontes pela metade), quando sai do campo e
+  // quando a tela sai: trocar de seção no meio da espera não a perde mais.
+  const porGravarAgora = useRef<string | null>(null)
   useEffect(() => {
-    const digitada = fonte.trim()
-    if (!aberto || digitada === "" || digitada === estimativa?.fonte || ehFonteCanonica(digitada)) return
-    const espera = setTimeout(() => {
-      mutate({ processoId, metodo: estimativa?.metodo, fonte: digitada })
-    }, ESPERA_DA_FONTE_LIVRE_MS)
+    porGravarAgora.current = porGravar
+  }, [porGravar])
+
+  const gravarFonteDigitada = useCallback(() => {
+    const digitada = porGravarAgora.current
+    if (digitada === null) return
+    mutate(
+      { processoId, fonte: digitada },
+      {
+        onError: (erro) =>
+          showToast(erro instanceof Error ? erro.message : "Não foi possível gravar a fonte de preço."),
+      },
+    )
+  }, [processoId, mutate, showToast])
+
+  useEffect(() => {
+    if (porGravar === null) return
+    const espera = setTimeout(gravarFonteDigitada, ESPERA_DA_FONTE_LIVRE_MS)
     return () => clearTimeout(espera)
-  }, [fonte, aberto, estimativa?.fonte, estimativa?.metodo, processoId, mutate])
+  }, [porGravar, gravarFonteDigitada])
+
+  useEffect(() => () => gravarFonteDigitada(), [gravarFonteDigitada])
+
+  // Fechar ou atualizar a aba antes de a fonte chegar ao processo pede confirmação.
+  useSegurarSaida(`estimativa:${processoId}`, porGravar !== null)
 
   // A escolha antiga, que só existia no texto, vai para o processo uma vez.
   const migrou = useRef(false)
@@ -96,11 +130,7 @@ export function EstimativaDoProcesso({
     const fonteAntiga = estimativa?.fonte ? undefined : (legado?.fonte ?? undefined)
     if (!metodo && !fonteAntiga) return
     migrou.current = true
-    mutate({
-      processoId,
-      metodo: estimativa?.metodo ?? metodo,
-      fonte: estimativa?.fonte ?? fonteAntiga,
-    })
+    mutate({ processoId, metodo, fonte: fonteAntiga })
   }, [aberto, estimativa?.metodo, estimativa?.fonte, legado?.metodo, legado?.fonte, processoId, mutate])
 
   if (processo.isPending || !processo.data) return null
@@ -122,8 +152,8 @@ export function EstimativaDoProcesso({
   }
 
   const escolherMetodo = (escolha: string) => {
-    const metodo = escolha === "" ? undefined : (escolha as MetodoDaEstimativa)
-    if (metodo === estimativa?.metodo) return
+    const metodo = escolha === "" ? null : (escolha as MetodoDaEstimativa)
+    if (metodo === (estimativa?.metodo ?? null)) return
     if (metodo && gerados.length > 0) {
       setMetodoPendente(metodo)
       return
@@ -170,9 +200,10 @@ export function EstimativaDoProcesso({
               value={fonte}
               onChange={(escolhida) => {
                 setFonte(escolhida)
-                // Da lista grava na hora; a digitada espera a pessoa parar.
+                // Da lista grava na hora; a digitada espera a pessoa parar ou sair do campo.
                 if (ehFonteCanonica(escolhida)) gravar({ fonte: escolhida })
               }}
+              onSairDoCampoLivre={gravarFonteDigitada}
             />
           </FormField>
         )}

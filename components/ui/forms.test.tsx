@@ -146,6 +146,28 @@ describe("rótulo do campo", () => {
   })
 })
 
+describe("saída do campo", () => {
+  it.each([
+    ["sem prefixo", undefined],
+    ["com prefixo", "R$"],
+  ])("o Input %s avisa quando a pessoa sai dele", async (_, prefixo) => {
+    const saiu = vi.fn()
+    renderizar(
+      <>
+        <Input value="" onChange={() => {}} ariaLabel="Fonte" prefix={prefixo} onBlur={saiu} />
+        <button type="button">Depois</button>
+      </>,
+    )
+
+    await userEvent.click(screen.getByRole("textbox", { name: "Fonte" }))
+    expect(saiu).not.toHaveBeenCalled()
+    await userEvent.tab()
+
+    expect(screen.getByRole("button", { name: "Depois" })).toHaveFocus()
+    expect(saiu).toHaveBeenCalledTimes(1)
+  })
+})
+
 const ESTADOS = [
   { value: "AC", label: "Acre" },
   { value: "BA", label: "Bahia" },

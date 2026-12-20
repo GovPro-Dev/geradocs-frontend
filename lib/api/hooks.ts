@@ -173,6 +173,7 @@ import type {
   EnvioDaLeitura,
   EnvioDaLeituraDaImagem,
   MetodoDaEstimativa,
+  Processo,
   TipoDocumento,
   Tenant,
 } from "@/lib/types"
@@ -709,12 +710,27 @@ export function useEncerrarProcesso() {
  *
  * <p>Invalida o processo inteiro: a escolha vale para ETP, TR e Cotação, e a
  * versão do processo muda — a capa precisa da nova para editar.
+ *
+ * <p>As gravações vão uma de cada vez, na ordem em que foram pedidas, e cada uma
+ * parte do que a anterior gravou: trocar a forma de cálculo logo depois de
+ * digitar a fonte não devolve a fonte antiga, e vice-versa. O campo ausente na
+ * mudança fica como está; a forma de cálculo `null` volta à média (padrão).
  */
 export function useDeclararEstimativa() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; metodo?: MetodoDaEstimativa; fonte?: string }) =>
-      api.declararEstimativa(input.processoId, { metodo: input.metodo, fonte: input.fonte }),
+    scope: { id: "declarar-estimativa" },
+    mutationFn: (input: {
+      processoId: string
+      metodo?: MetodoDaEstimativa | null
+      fonte?: string
+    }) => {
+      const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
+      return api.declararEstimativa(input.processoId, {
+        metodo: input.metodo === undefined ? gravada?.metodo : (input.metodo ?? undefined),
+        fonte: input.fonte ?? gravada?.fonte,
+      })
+    },
     onSuccess: (processo) => {
       queryClient.setQueryData(chaves.processo(processo.id), processo)
       invalidarProcesso(queryClient, processo.id)

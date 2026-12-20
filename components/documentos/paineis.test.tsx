@@ -8,6 +8,8 @@ import { partesDoTexto } from "@/lib/dominio/tabela"
 import { SEM_VALOR } from "@/lib/format"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
 import { urlDaApi } from "@/lib/teste/handlers"
+import { formulariosComTextoPorSalvar } from "@/lib/navegador/rascunho-local"
+import { processoApi } from "@/lib/teste/fixtures-api"
 import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
@@ -22,6 +24,12 @@ import type { SecaoDocumento } from "@/lib/types"
  * cálculo escrita a partir deles.
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
+
+const toast = vi.fn()
+vi.mock("@/components/shared/providers", async (original) => ({
+  ...(await original<typeof import("@/components/shared/providers")>()),
+  useToast: () => toast,
+}))
 
 const secao = (titulo: string, painel: "necessidade" | "quantidades" | "valor"): SecaoDocumento => ({
   id: "4",
@@ -68,7 +76,7 @@ const TITULOS = {
 function renderizarPainel(qual: "necessidade" | "quantidades" | "valor") {
   const setRascunho = vi.fn()
   const gerar = vi.fn()
-  renderizar(
+  const { unmount } = renderizar(
     <PainelDaSecao
       secao={secao(TITULOS[qual], qual)}
       processoId={PROCESSO}
@@ -78,7 +86,7 @@ function renderizarPainel(qual: "necessidade" | "quantidades" | "valor") {
       onGerarComIa={gerar}
     />,
   )
-  return { setRascunho, gerar }
+  return { setRascunho, gerar, unmount }
 }
 
 describe("painel de quantidades", () => {
@@ -339,6 +347,211 @@ describe("painel de valor", () => {
     await vi.waitFor(() => expect(gravadas).toEqual([{ method: null, source: "Consórcio" }]), {
       timeout: 2000,
     })
+  })
+
+  /** Escolhe "Outra (informar)" e devolve o campo da fonte digitada. */
+  async function campoDaFonteLivre() {
+    await userEvent.click(await screen.findByRole("button", { name: /Fonte de pesquisa de preços/ }))
+    await userEvent.click(await screen.findByRole("option", { name: /Outra/ }))
+    return screen.getByRole("textbox", { name: /informe qual/ })
+  }
+
+  it("a fonte digitada grava ao sair do campo, sem esperar, e uma vez só", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava()
+    renderizarPainel("valor")
+
+    await userEvent.type(await campoDaFonteLivre(), "Consórcio")
+    await userEvent.tab()
+
+    // Antes dos 0,8 s da espera: quem grava é a saída do campo.
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: null, source: "Consórcio" }]), {
+      timeout: 600,
+    })
+    await new Promise((fim) => setTimeout(fim, 1000))
+    expect(gravadas).toHaveLength(1)
+  })
+
+  it("sair da seção no meio da espera grava a fonte digitada", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava()
+    const { unmount } = renderizarPainel("valor")
+
+    await userEvent.type(await campoDaFonteLivre(), "Consórcio")
+    // O editor troca de seção pelo atalho: o campo some sem perder o foco antes.
+    unmount()
+
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: null, source: "Consórcio" }]), {
+      timeout: 600,
+    })
+  })
+
+  it("com a fonte digitada por gravar, fechar a aba pede confirmação", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava()
+    renderizarPainel("valor")
+    expect(formulariosComTextoPorSalvar()).toBe(0)
+
+    await userEvent.type(await campoDaFonteLivre(), "Consórcio")
+    expect(formulariosComTextoPorSalvar()).toBe(1)
+
+    await vi.waitFor(() => expect(gravadas).toHaveLength(1), { timeout: 2000 })
+    await vi.waitFor(() => expect(formulariosComTextoPorSalvar()).toBe(0))
+  })
+
+  it("a resposta de uma gravação não apaga o que foi digitado depois", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas: Array<Record<string, unknown>> = []
+    let estimativa: Record<string, unknown> = {}
+    let liberar: () => void = () => {}
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json({ ...processoApi, ...estimativa })),
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation`, async ({ request }) => {
+        const corpo = (await request.json()) as { method: string | null; source: string | null }
+        gravadas.push(corpo)
+        // A primeira resposta demora: a pessoa continua digitando enquanto isso.
+        if (gravadas.length === 1) await new Promise<void>((fim) => (liberar = fim))
+        estimativa = { priceEstimationMethod: corpo.method, priceResearchSource: corpo.source }
+        return HttpResponse.json({ ...processoApi, ...estimativa })
+      }),
+    )
+    renderizarPainel("valor")
+
+    const campo = await campoDaFonteLivre()
+    await userEvent.type(campo, "Consórcio")
+    await userEvent.tab()
+    await vi.waitFor(() => expect(gravadas).toHaveLength(1))
+    await userEvent.type(campo, " intermunicipal")
+    liberar()
+
+    await vi.waitFor(
+      () =>
+        expect(gravadas).toEqual([
+          { method: null, source: "Consórcio" },
+          { method: null, source: "Consórcio intermunicipal" },
+        ]),
+      { timeout: 2000 },
+    )
+    expect(campo).toHaveValue("Consórcio intermunicipal")
+  })
+
+  it("a resposta que chega logo depois de um espaço no fim não o apaga", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas: Array<Record<string, unknown>> = []
+    let estimativa: Record<string, unknown> = {}
+    let liberar: () => void = () => {}
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json({ ...processoApi, ...estimativa })),
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation`, async ({ request }) => {
+        const corpo = (await request.json()) as { method: string | null; source: string | null }
+        gravadas.push(corpo)
+        if (gravadas.length === 1) await new Promise<void>((fim) => (liberar = fim))
+        estimativa = { priceEstimationMethod: corpo.method, priceResearchSource: corpo.source }
+        return HttpResponse.json({ ...processoApi, ...estimativa })
+      }),
+    )
+    renderizarPainel("valor")
+
+    const campo = await campoDaFonteLivre()
+    await userEvent.type(campo, "Consórcio F")
+    await userEvent.tab()
+    await vi.waitFor(() => expect(gravadas).toHaveLength(1))
+    // Aparado, "Consórcio F " é igual ao gravado: a resposta chega bem aí.
+    await userEvent.type(campo, " ")
+    liberar()
+    await vi.waitFor(() => expect(screen.queryByText(/Salvando/)).not.toBeInTheDocument())
+    await new Promise((fim) => setTimeout(fim, 50))
+    await userEvent.type(campo, "intermunicipal")
+
+    expect(campo).toHaveValue("Consórcio F intermunicipal")
+    await vi.waitFor(() => expect(gravadas.at(-1)).toEqual({ method: null, source: "Consórcio F intermunicipal" }), {
+      timeout: 2000,
+    })
+  })
+
+  it("apagar a fonte digitada e trocar a forma de cálculo mantém a fonte gravada e o campo vazio", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava({ priceResearchSource: "Consórcio intermunicipal" })
+    renderizarPainel("valor")
+
+    const campo = await screen.findByRole("textbox", { name: /informe qual/ })
+    await vi.waitFor(() => expect(campo).toHaveValue("Consórcio intermunicipal"))
+    await userEvent.clear(campo)
+    await userEvent.click(screen.getByRole("button", { name: "Forma de Cálculo" }))
+    await userEvent.click(await screen.findByRole("option", { name: "Mediana dos preços obtidos" }))
+
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: "MEDIAN", source: "Consórcio intermunicipal" }]))
+    expect(screen.getByRole("textbox", { name: /informe qual/ })).toHaveValue("")
+  })
+
+  it("trocar a forma de cálculo logo depois de digitar a fonte não a desfaz", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava()
+    renderizarPainel("valor")
+
+    await userEvent.type(await campoDaFonteLivre(), "Consórcio")
+    await userEvent.click(screen.getByRole("button", { name: "Forma de Cálculo" }))
+    await userEvent.click(await screen.findByRole("option", { name: "Mediana dos preços obtidos" }))
+
+    // Uma de cada vez, e a segunda parte do que a primeira gravou.
+    await vi.waitFor(() =>
+      expect(gravadas).toEqual([
+        { method: null, source: "Consórcio" },
+        { method: "MEDIAN", source: "Consórcio" },
+      ]),
+    )
+    expect(screen.getByRole("textbox", { name: /informe qual/ })).toHaveValue("Consórcio")
+  })
+
+  it("a fonte digitada gravada pode ser apagada e escrita de novo sem escolher Outra outra vez", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava({ priceResearchSource: "Consórcio intermunicipal" })
+    renderizarPainel("valor")
+
+    const campo = await screen.findByRole("textbox", { name: /informe qual/ })
+    await vi.waitFor(() => expect(campo).toHaveValue("Consórcio intermunicipal"))
+    await userEvent.clear(campo)
+    // Vazio não grava: a fonte anterior fica no processo até chegar a nova.
+    expect(screen.getByRole("textbox", { name: /informe qual/ })).toBe(campo)
+    await userEvent.type(campo, "Tabela estadual")
+    await userEvent.tab()
+
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: null, source: "Tabela estadual" }]))
+  })
+
+  it("voltar à média (padrão) apaga só a forma de cálculo, e a fonte fica", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    const gravadas = comEstimativaQueGrava({
+      priceEstimationMethod: "MEDIAN",
+      priceResearchSource: "Base nacional de notas fiscais eletrônicas",
+    })
+    renderizarPainel("valor")
+
+    await userEvent.click(await screen.findByRole("button", { name: "Forma de Cálculo" }))
+    await userEvent.click(await screen.findByRole("option", { name: "Média (padrão)" }))
+
+    await vi.waitFor(() =>
+      expect(gravadas).toEqual([{ method: null, source: "Base nacional de notas fiscais eletrônicas" }]),
+    )
+  })
+
+  it("recusada, a fonte digitada avisa e continua segurando a saída", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papel])])
+    comEstimativaQueGrava()
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation`, () =>
+        HttpResponse.json({ title: "Inválida", status: 400, detail: "A fonte é longa demais." }, { status: 400 }),
+      ),
+    )
+    renderizarPainel("valor")
+
+    const campo = await campoDaFonteLivre()
+    await userEvent.type(campo, "Consórcio")
+    await userEvent.tab()
+
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith("A fonte é longa demais."))
+    expect(campo).toHaveValue("Consórcio")
+    expect(formulariosComTextoPorSalvar()).toBe(1)
   })
 
   it("sem item nenhum, não oferece uma estimativa que não existe", async () => {
