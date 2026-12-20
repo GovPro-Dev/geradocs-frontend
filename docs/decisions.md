@@ -1934,3 +1934,15 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **Na incorporação:** o passo Documentos do Processo ganha a seção "Outras Peças dos Autos", a Revisão conta as peças, e o envio sobe as peças depois das versões. A falha entra no painel de "Tentar de Novo" e vira pendência na capa, como as dos documentos (§154).
 - **Limites.** A geração com IA passa a consultar as peças na etapa 6 do plano da incorporação completa. A versão anterior (ADR-140) não mexe nas peças.
 - **Decisões do usuário** em 20/12/2026: anexar no assistente e no processo; só o nome obrigatório; retirar com motivo; nome e espécie.
+
+## 158. A leitura dos documentos na incorporação: os Dados do Processo vêm lidos, para conferir (20/12/2026)
+
+- **O que era.** Na incorporação, a pessoa anexava os documentos e depois digitava de novo, nos Dados do Processo, o que eles já diziam: descrição, número, secretaria, objeto, natureza, valor e fundamento.
+- **Agora** (ADR-142 do back-end):
+  - **Cada arquivo é lido ao chegar**, em qualquer lista do passo Documentos do Processo (tipos, DFDs, Outros Documentos e Outras Peças dos Autos), por `POST /external-readings`. A leitura é por regras, sem IA, e não grava nada: o processo só existe depois do Incorporar Processo. Enquanto lê, a linha diz "Lendo o documento..."; a falha não trava o passo, diz o motivo e oferece "Ler de Novo".
+  - **Avisos na linha, sem travar:** o PDF sem texto (os dados ficam com a pessoa); o arquivo que parece de outro tipo ("Parece um TR.", com "Mover para TR"); a peça dos autos posta numa lista de tipo ("Mover para Outras Peças"); e a modalidade citada no texto diferente da vigente, que está certa quando o processo mudou de modalidade.
+  - **Data e espécie:** a data do fecho vai para a linha sem data; na peça, a espécie lida no texto entra no lugar da sugerida pelo nome, a menos que a pessoa já a tenha escolhido.
+  - **Dados do Processo:** vale a versão vigente do TR, depois as anteriores, o ETP, os DFDs, os outros tipos e as outras peças (`fontesLidas` e `sugestoesDosDados`, `lib/dominio/leitura-dos-documentos.ts`). Cada campo preenchido leva "Confira", a origem ("Lido do TR vigente, p. 2") e o trecho; os outros valores achados ficam embaixo com "Usar Este". A Data de Abertura no Órgão fica sempre com a pessoa.
+  - **Nunca por cima:** a leitura só escreve no campo vazio ou no que ela mesma escreveu (`aplicarSugestoes`). No campo digitado pela pessoa, o valor lido aparece como "Lido: X", com "Usar". Se o arquivo de onde veio um valor sai, o campo escrito pela leitura é limpo ou passa para a próxima fonte.
+- **Limites.** O que as regras não acham fica em branco; a IA no pré-preenchimento é a etapa 7 do plano da incorporação completa. O arquivo sobe duas vezes (na leitura e no envio), porque nada é guardado antes de o processo existir.
+- **Decisões do usuário** em 20/12/2026: todos os campos, com a taxa medida; a versão vigente do TR vale primeiro, com os outros valores e "Usar Este"; nunca sobrescrever; listas por tipo com o aviso e o "Mover".
