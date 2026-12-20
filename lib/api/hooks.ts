@@ -29,6 +29,12 @@ import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
 import { lerDocumento } from "@/lib/api/leitura-client"
 import type { Respostas } from "@/lib/onboarding/respostas"
 import { acompanharIa } from "@/lib/api/acompanhar-ia"
+import { comCienciaDaBase } from "@/lib/api/ciencia-da-base"
+import {
+  buscarNaBaseDocumental,
+  darCienciaDaBaseDocumental,
+  obterBaseDocumental,
+} from "@/lib/api/base-documental-client"
 import { revisarAta } from "@/lib/api/ata-client"
 import {
   analisarClausulasCondicionais,
@@ -228,6 +234,7 @@ export const chaves = {
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
   outrasPecas: (processoId: string) => ["outras-pecas", processoId] as const,
+  baseDocumental: (processoId: string) => ["base-documental", processoId] as const,
   retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
     ["retificacoes-externas", processoId, tipo] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
@@ -603,8 +610,10 @@ export function useRejeitarPropostaDeIa(processoId: string, tipo: TipoDocumento)
 export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string }) =>
-      acompanharIa(() =>
-        gerarRascunhoDaSecaoComFontes(processoId, tipo, input.secaoId, input.rascunho, input.orientacao),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() =>
+          gerarRascunhoDaSecaoComFontes(processoId, tipo, input.secaoId, input.rascunho, input.orientacao),
+        ),
       ),
   })
 }
@@ -693,7 +702,9 @@ export function useManterDianteDoAviso(processoId: string, tipo: TipoDocumento) 
 export function useRevisarSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; texto: string }) =>
-      acompanharIa(() => api.revisarSecao(processoId, tipo, input.secaoId, input.texto)),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() => api.revisarSecao(processoId, tipo, input.secaoId, input.texto)),
+      ),
   })
 }
 
@@ -2533,8 +2544,10 @@ export function useApontamentosDoDocumento(processoId: string, tipo: TipoDocumen
 export function useAtenderComIa(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
-      acompanharIa(() =>
-        atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() =>
+          atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+        ),
       ),
   })
 }
@@ -2650,4 +2663,31 @@ export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
  */
 export function useLerDocumento() {
   return useMutation({ mutationFn: (arquivo: File) => lerDocumento(arquivo) })
+}
+
+/**
+ * A base documental do processo (ADR-143 do back-end): os documentos incorporados que a IA consulta ao redigir e
+ * revisar a seção, e a situação da ciência. Sempre lida de novo ao abrir: uma peça anexada em outra tela muda a lista.
+ */
+export function useBaseDocumental(processoId: string, ativa = true) {
+  return useQuery({
+    queryKey: chaves.baseDocumental(processoId),
+    queryFn: () => obterBaseDocumental(processoId),
+    enabled: ativa && processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** A busca no texto dos documentos incorporados. */
+export function useBuscarNaBaseDocumental(processoId: string) {
+  return useMutation({ mutationFn: (procurado: string) => buscarNaBaseDocumental(processoId, procurado) })
+}
+
+/** A ciência da lista que a pessoa viu; a resposta já é a base com a ciência. */
+export function useDarCienciaDaBaseDocumental(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (codigo: string) => darCienciaDaBaseDocumental(processoId, codigo),
+    onSuccess: (base) => queryClient.setQueryData(chaves.baseDocumental(processoId), base),
+  })
 }

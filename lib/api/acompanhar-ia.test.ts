@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ApiError } from "./auth-client"
 import { acompanharIa, registrarPalcoDaIa, type PalcoDaIa } from "./acompanhar-ia"
 
 function palcoDeTeste(): PalcoDaIa & { eventos: string[] } {
@@ -77,6 +78,16 @@ describe("acompanharIa", () => {
     const pedido = acompanharIa(() => Promise.reject(new Error("limite")))
     await expect(pedido).rejects.toThrow("limite")
     expect(palco.eventos).toEqual(["entrar", "falhar", "sair"])
+  })
+
+  it("pedido de ciência dos documentos incorporados: o Bô só sai, sem ficar triste (§159)", async () => {
+    const palco = palcoDeTeste()
+    retirar = registrarPalcoDaIa(palco)
+    const pedido = acompanharIa(() =>
+      Promise.reject(new ApiError("Dê ciência.", 409, "DOCUMENTARY_BASE_ACKNOWLEDGEMENT_REQUIRED")),
+    )
+    await expect(pedido).rejects.toMatchObject({ status: 409 })
+    expect(palco.eventos).toEqual(["entrar", "sair"])
   })
 
   it("trabalho que junta as falhas: sem nada que deu certo, não comemora", async () => {

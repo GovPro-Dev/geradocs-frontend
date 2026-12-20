@@ -1681,6 +1681,7 @@ describe("processo incorporado", () => {
       ["OTHER_PIECE_ATTACHED", "peca_anexada"],
       ["OTHER_PIECE_UPDATED", "peca_corrigida"],
       ["OTHER_PIECE_RETIRED", "peca_retirada"],
+      ["AI_DOCUMENTARY_BASE_USED", "base_documental_consultada"],
     ] as const
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>

@@ -704,7 +704,25 @@ export async function gerarTextoDaSecao(
   rascunho?: string,
   modo: "redacao" | "revisao" = "redacao",
 ): Promise<string> {
-  const gerada = await requisicaoProtegida<{ text: string }>(
+  return (await gerarSecaoComConsulta(processoId, tipo, secaoId, rascunho, modo)).texto
+}
+
+/** O texto da seção e os documentos incorporados que a IA consultou para escrevê-lo (ADR-143 do back-end). */
+export interface SecaoGerada {
+  texto: string
+  /** As origens ("TR, revisão 2 (vigente), p. 3"); vazia sem documento incorporado consultado. */
+  consultados: string[]
+}
+
+/** {@link gerarTextoDaSecao} com as origens dos documentos incorporados consultados (§159). */
+export async function gerarSecaoComConsulta(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  rascunho?: string,
+  modo: "redacao" | "revisao" = "redacao",
+): Promise<SecaoGerada> {
+  const gerada = await requisicaoProtegida<{ text: string; consultedDocuments?: string[] }>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/generate`,
     {
       method: "POST",
@@ -716,7 +734,7 @@ export async function gerarTextoDaSecao(
       ),
     },
   );
-  return gerada.text;
+  return { texto: gerada.text, consultados: gerada.consultedDocuments ?? [] };
 }
 
 /** Rascunho transitório da necessidade do ETP; não grava a seção. */

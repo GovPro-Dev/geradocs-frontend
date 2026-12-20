@@ -52,7 +52,8 @@ import {
   confirmarRetificacao,
   type ConfirmacaoDaRetificacao,
   corpoDaVersaoVigente,
-  gerarTextoDaSecao,
+  gerarSecaoComConsulta,
+  type SecaoGerada,
   excluirSecao,
   historicoDeVersoes,
   previaDaTrocaDeModelo,
@@ -390,16 +391,16 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
 /**
  * Pede ao servidor a revisão do texto da seção (§87).
  *
- * Devolve o texto revisado e não grava nada: a sugestão só entra se quem
- * assina aceitar.
+ * Devolve o texto revisado e os documentos incorporados consultados (§159), e
+ * não grava nada: a sugestão só entra se quem assina aceitar.
  */
 export async function revisarSecao(
   processoId: string,
   tipo: TipoDocumento,
   secaoId: string,
   texto: string,
-): Promise<string> {
-  return gerarTextoDaSecao(processoId, tipo, secaoId, texto, "revisao")
+): Promise<SecaoGerada> {
+  return gerarSecaoComConsulta(processoId, tipo, secaoId, texto, "revisao")
 }
 
 /* ── Ciclo do processo ─────────────────────────────────────────────────────── */

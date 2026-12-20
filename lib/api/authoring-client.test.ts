@@ -246,6 +246,26 @@ describe("gerar texto da seção", () => {
     await gerarTextoDaSecao(PROCESSO, "ETP", "1", "Texto a revisar.", "revisao")
     expect(corpo).toEqual({ draft: "Texto a revisar.", mode: "REVIEW" })
   })
+
+  it("a revisão devolve os documentos incorporados consultados, vazia quando o servidor não manda (§159)", async () => {
+    let consultados: string[] | undefined = ["TR, revisão 2 (vigente), p. 3"]
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
+        HttpResponse.json({ text: "Texto revisto.", ...(consultados ? { consultedDocuments: consultados } : {}) }),
+      ),
+    )
+    const { gerarSecaoComConsulta } = await carregarClienteLimpo()
+
+    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
+      texto: "Texto revisto.",
+      consultados: ["TR, revisão 2 (vigente), p. 3"],
+    })
+    consultados = undefined
+    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
+      texto: "Texto revisto.",
+      consultados: [],
+    })
+  })
 })
 
 describe("rascunho com fontes de qualquer seção", () => {
