@@ -9,7 +9,7 @@
 
 import { documentosDaModalidade, ordenar, regraDe } from "@/lib/documentos"
 import { problemaNaDataDigitada } from "@/lib/calendario"
-import { dataBrasiliaISO } from "@/lib/format"
+import { dataBrasiliaISO, formatContagemBR } from "@/lib/format"
 import type { DocumentoGerado, Processo, TipoDocumento } from "@/lib/types"
 
 /** Tipos já gerados para um processo. */
@@ -105,6 +105,41 @@ export function problemaNoNumeroDoIncorporado(valor: string): string | null {
   return valor.trim() === ""
     ? "Informe o número do processo no órgão: o processo incorporado precisa dele."
     : problemaNoNumeroNoOrgao(valor)
+}
+
+/** Os limites do servidor para a descrição do processo (`objectDescription`). */
+export const DESCRICAO_MIN = 3
+export const DESCRICAO_MAX = 1000
+/** Os limites do servidor para o Objeto da Demanda (`demandObject`). */
+export const OBJETO_DA_DEMANDA_MIN = 3
+export const OBJETO_DA_DEMANDA_MAX = 2000
+
+/**
+ * O que impede aceitar a descrição do processo, ou `null` quando ela serve.
+ * Obrigatória, com os limites do servidor (§156): sem conferir aqui, o servidor
+ * recusaria com uma mensagem de campo que a tela não explica.
+ */
+export function problemaNaDescricao(valor: string): string | null {
+  const texto = valor.trim()
+  if (texto === "") return "Informe a descrição do processo."
+  if (texto.length < DESCRICAO_MIN) return `A descrição do processo precisa de ao menos ${DESCRICAO_MIN} caracteres.`
+  if (texto.length > DESCRICAO_MAX) return `A descrição do processo tem até ${formatContagemBR(DESCRICAO_MAX)} caracteres.`
+  return null
+}
+
+/**
+ * O que impede aceitar o Objeto da Demanda, ou `null` quando ele serve. Em
+ * branco serve: vai ausente, e o processo segue com o DFD ou a descrição (§156).
+ * Se a abertura exige um entre DFD e objeto, quem cobra é ela.
+ */
+export function problemaNoObjetoDaDemanda(valor: string): string | null {
+  const texto = valor.trim()
+  if (texto === "") return null
+  if (texto.length < OBJETO_DA_DEMANDA_MIN)
+    return `O Objeto da Demanda precisa de ao menos ${OBJETO_DA_DEMANDA_MIN} caracteres.`
+  if (texto.length > OBJETO_DA_DEMANDA_MAX)
+    return `O Objeto da Demanda tem até ${formatContagemBR(OBJETO_DA_DEMANDA_MAX)} caracteres.`
+  return null
 }
 
 /** A publicação da Lei 14.133 (01/04/2021): nenhum processo dela abriu antes. */

@@ -62,7 +62,13 @@ import {
 } from "@/lib/documentos";
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
-import { pontosHerdadosPorExtenso, problemaNoNumeroDoProcessoNovo, rotuloDaModalidade } from "@/lib/dominio";
+import {
+  pontosHerdadosPorExtenso,
+  problemaNaDescricao,
+  problemaNoNumeroDoProcessoNovo,
+  problemaNoObjetoDaDemanda,
+  rotuloDaModalidade,
+} from "@/lib/dominio";
 import { rotaDaConferenciaDaDivisao, rotaDoProcesso } from "@/lib/documentos/rotas";
 import { dataBrasiliaISO, formatBRL, formatData, parseValorBR } from "@/lib/format";
 import {
@@ -555,6 +561,10 @@ export function AssistenteDeAbertura(
   // obrigatório. O processo novo nasce sem DFD: o objeto da demanda é a saída.
   const temDfd = incorporar ? dfds.length > 0 : dfdFile !== null;
   const dfdOuObjeto = temDfd || objetoDemanda.trim() !== "";
+  // Os textos com os limites do servidor (§156): fora deles, a abertura voltaria 400.
+  const problemaNaDescricaoDoProcesso =
+    objeto.trim() === "" ? "Informe a descrição do processo para continuar." : problemaNaDescricao(objeto);
+  const problemaNoObjeto = problemaNoObjetoDaDemanda(objetoDemanda);
 
   // Ao incorporar, o número no órgão é obrigatório: é por ele que o processo é
   // achado no protocolo de lá. No processo novo, nunca o do antigo.
@@ -584,8 +594,9 @@ export function AssistenteDeAbertura(
   const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
   const dadosCompletos =
     secretaria !== "" &&
-    objeto.trim() !== "" &&
+    problemaNaDescricaoDoProcesso === null &&
     dfdOuObjeto &&
+    problemaNoObjeto === null &&
     problemaNoNumero === null &&
     problemaNaAbertura === null;
   const podeSeguirDe = (nome: string | undefined): boolean => {
@@ -958,12 +969,9 @@ export function AssistenteDeAbertura(
                     placeholder="Ex: Modernização dos laboratórios de informática das escolas municipais"
                     rows={2}
                   />
-                  {objeto.trim() === "" && (
+                  {problemaNaDescricaoDoProcesso && (
                     <div className="mt-2">
-                      <ValidationMsg
-                        type="error"
-                        msg="Informe a descrição do processo para continuar."
-                      />
+                      <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
                     </div>
                   )}
                 </FormField>
@@ -1057,6 +1065,11 @@ export function AssistenteDeAbertura(
                     placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
                     rows={3}
                   />
+                  {problemaNoObjeto && (
+                    <div className="mt-2">
+                      <ValidationMsg type="error" msg={problemaNoObjeto} />
+                    </div>
+                  )}
                   {!dfdOuObjeto && (
                     <div className="mt-2">
                       <ValidationMsg
