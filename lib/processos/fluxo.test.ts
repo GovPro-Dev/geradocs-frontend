@@ -88,6 +88,9 @@ describe("integridade da tabela", () => {
     // "Atendido" estaria errado para o não acolhido: o rótulo diz só que houve o registro.
     expect(EVENTO_LABEL.apontamento_resolvido).toBe("Atendimento Registrado")
     expect(EVENTO_LABEL.apontamento_reaberto).toBe("Apontamento Reaberto")
+    expect(EVENTO_LABEL.peca_anexada).toBe("Peça dos Autos Anexada")
+    expect(EVENTO_LABEL.peca_corrigida).toBe("Peça dos Autos Corrigida")
+    expect(EVENTO_LABEL.peca_retirada).toBe("Peça dos Autos Retirada")
     expect(EVENTO_LABEL.apontamento_excluido).toBe("Apontamento Excluído")
     const comTransicao = new Set(TRANSICOES.map((t) => t.evento))
     expect(comTransicao.has("manifestacao_anexada")).toBe(false)

@@ -464,6 +464,10 @@ export type EventoProcesso =
   // A ciência dos avisos sem IA do texto e de coerência (ADR-115 do back-end).
   | "aviso_ciente"
   | "coerencia_ciente"
+  // As outras peças dos autos (ADR-141 do back-end).
+  | "peca_anexada"
+  | "peca_corrigida"
+  | "peca_retirada"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
@@ -717,6 +721,50 @@ export interface EspacoExterno {
   restante: number
   /** O administrador definiu o teto; falso no padrão. */
   definido: boolean
+}
+
+/**
+ * A espécie da outra peça dos autos (ADR-141 do back-end): o que não é um dos
+ * documentos da plataforma, mas fundamenta o processo.
+ */
+export type EspecieDaPeca = "Parecer" | "Despacho" | "Certidão" | "Publicação" | "Outra"
+
+/**
+ * Uma outra peça dos autos: parecer, despacho, certidão, publicação ou
+ * qualquer documento relevante do processo, guardado como chegou. Cada peça é
+ * independente, sem versões; a retirada fica listada, sem o arquivo.
+ */
+export interface OutraPeca {
+  id: string
+  especie: EspecieDaPeca
+  nome: string
+  /** `AAAA-MM-DD`, quando informada. */
+  datadaEm?: string
+  /** O número da peça no processo físico ou no outro sistema. */
+  peca?: string
+  nomeDoArquivo: string
+  formato: "PDF" | "DOCX"
+  /** Em bytes. */
+  tamanho: number
+  sha256: string
+  /** Falso no PDF digitalizado e na peça retirada. */
+  temTexto: boolean
+  /** O nome de quem anexou. */
+  anexadaPor: string
+  anexadaEm: string
+  /** A versão lida: corrigir e retirar a conferem, para não gravar por cima de outra mudança. */
+  versao: number
+  /** Presente na peça retirada, que não tem mais o arquivo. */
+  retirada?: { por: string; em: string; motivo: string }
+}
+
+/** Os dados de uma outra peça, ao anexar e ao corrigir. Só o nome e a espécie são obrigatórios. */
+export interface DadosDaOutraPeca {
+  especie: EspecieDaPeca
+  nome: string
+  /** `AAAA-MM-DD` */
+  datadaEm?: string
+  peca?: string
 }
 
 /** Um arquivo que o servidor imprimiu, com o que ele mediu. */

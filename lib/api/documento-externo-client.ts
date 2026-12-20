@@ -1,9 +1,11 @@
 import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
+import { anexarOutraPeca } from "@/lib/api/outras-pecas-client";
 import { listarDfds, registrarDfd } from "@/lib/api/procurement-client";
 import { ordenar } from "@/lib/documentos";
-import type { AnexoExternoInput, EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types";
+import type { ChaveDoEnvio } from "@/lib/dominio/versoes-de-fora";
+import type { AnexoExternoInput, DadosDaOutraPeca, EspacoExterno, TipoDocumento, VersaoExterna } from "@/lib/types";
 
 /**
  * O documento feito fora da plataforma: a versão 0, guardada como chegou
@@ -124,8 +126,7 @@ export function baixarVersaoExterna(processoId: string, tipo: TipoDocumento, rev
   return baixarProtegido(`${base(processoId)}/documents/${tipos[tipo]}/external-versions/${revisao}/file`);
 }
 
-/** Uma lista do envio da incorporação: os DFDs, ou as versões de um tipo. */
-export type ChaveDoEnvio = TipoDocumento | "DFD";
+export type { ChaveDoEnvio };
 
 /** Os documentos escolhidos no assistente da incorporação, enviados depois que o processo existe. */
 export interface DocumentosDoEnvio {
@@ -134,6 +135,8 @@ export interface DocumentosDoEnvio {
   secretariaId: string;
   /** As versões de cada tipo, da mais antiga à vigente. */
   versoes: Partial<Record<TipoDocumento, AnexoExternoInput[]>>;
+  /** As outras peças dos autos (ADR-141 do back-end), cada uma com os dados dela. */
+  outras?: Array<{ arquivo: File; dados: DadosDaOutraPeca }>;
 }
 
 /** Até onde o envio chegou em cada lista. */
@@ -152,8 +155,9 @@ function mensagemDe(erro: unknown): string {
 }
 
 /**
- * Envia os documentos da incorporação, um depois do outro: os DFDs e, tipo a
- * tipo na ordem do fluxo, as versões da mais antiga à vigente.
+ * Envia os documentos da incorporação, um depois do outro: os DFDs, tipo a
+ * tipo na ordem do fluxo as versões da mais antiga à vigente, e por fim as
+ * outras peças dos autos.
  *
  * <p>Um a um, e não juntos: o teto do órgão é conferido sob trava, e enviar
  * tudo de uma vez só faria os envios esperarem uns pelos outros no servidor.
@@ -162,7 +166,7 @@ function mensagemDe(erro: unknown): string {
  * desfaz: o processo já existe.
  *
  * <p>`jaEnviados` retoma de onde o envio anterior parou. A versão repetida o
- * servidor devolve sem gravar outra; o DFD não, e por isso, ao retomar uma
+ * servidor devolve sem gravar outra, e a outra peça também; o DFD não, e por isso, ao retomar uma
  * lista de DFDs, o que já está no processo com o mesmo nome e tamanho conta
  * como enviado: a resposta pode ter se perdido depois de gravar.
  */
@@ -187,7 +191,33 @@ export async function enviarDocumentosDoIncorporado(
     }
     resultado.enviados[tipo] = enviados;
   }
+  await enviarOutras(processoId, documentos.outras ?? [], jaEnviados.Outras ?? 0, resultado);
   return resultado;
+}
+
+/**
+ * As outras peças, na ordem da lista. Cada uma é independente: a que falha não
+ * segura as seguintes por ordem, mas elas esperam com ela, para a retomada
+ * seguir a mesma conta de "quantas já subiram".
+ */
+async function enviarOutras(
+  processoId: string,
+  outras: Array<{ arquivo: File; dados: DadosDaOutraPeca }>,
+  inicio: number,
+  resultado: ResultadoDoEnvio,
+): Promise<void> {
+  if (outras.length === 0) return;
+  let enviadas = inicio;
+  for (const outra of outras.slice(inicio)) {
+    try {
+      await anexarOutraPeca(processoId, outra.arquivo, outra.dados);
+      enviadas += 1;
+    } catch (erro) {
+      resultado.falhas.Outras = mensagemDe(erro);
+      break;
+    }
+  }
+  resultado.enviados.Outras = enviadas;
 }
 
 async function enviarDfds(

@@ -72,6 +72,9 @@ export const EVENTO_LABEL: Record<EventoProcesso, string> = {
   apontamentos_conferidos: "Apontamentos Conferidos com IA",
   aviso_ciente: "Ciência de Aviso do Texto",
   coerencia_ciente: "Ciência de Aviso de Coerência",
+  peca_anexada: "Peça dos Autos Anexada",
+  peca_corrigida: "Peça dos Autos Corrigida",
+  peca_retirada: "Peça dos Autos Retirada",
 }
 
 /** A transição que sai de `de` sob `evento`, se existir. */

@@ -1,7 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react"
 
-import type { PendenciaDoEnvio, PendenciasDoEnvio } from "@/lib/dominio/versoes-de-fora"
-import type { TipoDocumento } from "@/lib/types"
+import type { ChaveDoEnvio, PendenciaDoEnvio, PendenciasDoEnvio } from "@/lib/dominio/versoes-de-fora"
 
 /**
  * O que a incorporação não conseguiu enviar, guardado na aba (§154): o
@@ -78,7 +77,7 @@ export function guardarPendencias(processoId: string, pendencias: PendenciasDoEn
 }
 
 /** Tira da lista o que a pessoa dispensou: anexou de outro jeito, ou desistiu do arquivo. */
-export function dispensarPendencia(processoId: string, chave: TipoDocumento | "DFD"): void {
+export function dispensarPendencia(processoId: string, chave: ChaveDoEnvio): void {
   const restantes = { ...lerPendencias(processoId) }
   delete restantes[chave]
   guardarPendencias(processoId, restantes)

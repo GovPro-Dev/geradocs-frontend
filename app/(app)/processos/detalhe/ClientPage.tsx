@@ -56,6 +56,7 @@ import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-in
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
 import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
+import { OutrasPecasDoProcesso } from "@/components/processos/outras-pecas-do-processo"
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
@@ -1195,6 +1196,12 @@ export default function HubProcesso() {
       )}
 
       <ManifestacoesDoProcesso processoId={processoId} />
+
+      {/*
+        As outras peças dos autos (ADR-141 do back-end): o que fundamenta o
+        processo e não é um dos documentos da plataforma, no incorporado e no nativo.
+      */}
+      <OutrasPecasDoProcesso processoId={processoId} entidadeId={proc.entidadeId} encerrado={encerrado} />
 
       {/* Encerramento — a plataforma entrega os documentos; o protocolo é no GPI */}
       {podeEncerrar && (

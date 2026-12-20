@@ -1920,3 +1920,17 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Agora.** O objeto em branco vai nulo, como na abertura (`atualizarProcessoReal`). A descrição do processo (de 3 a 1.000) e o Objeto da Demanda preenchido (de 3 a 2.000) são conferidos na tela, na capa e no assistente (abertura, incorporação e processo novo), por `problemaNaDescricao` e `problemaNoObjetoDaDemanda` (`lib/dominio/processo.ts`). Fora dos limites, a mensagem aparece sob o campo e o Salvar ou o Continuar ficam desabilitados, com o motivo.
 - Na capa, a descrição apagada não é mais ignorada em silêncio (antes reenviava a antiga): a tela pede a descrição.
 - **Aval do usuário** em 20/12/2026.
+
+## 157. Outras peças dos autos: parecer, despacho, certidão, publicação e o que mais fundamentar o processo (20/12/2026)
+
+- **O que era.** Só os tipos do catálogo (DFD, ETP, TR, Edital e os demais) entravam no processo. O parecer jurídico, o despacho, a certidão ou a publicação feitos fora não tinham onde ficar, e a incorporação deixava de fora parte dos autos.
+- **Agora** (ADR-141 do back-end):
+  - **Seção "Outras Peças dos Autos"** na capa do processo (`components/processos/outras-pecas-do-processo.tsx`), em qualquer processo não encerrado, incorporado ou nativo. "Anexar Peças" recebe vários arquivos; cada um vira uma peça independente, sem versões.
+  - **Dados da peça:** espécie (Parecer, Despacho, Certidão, Publicação ou Outra) e nome livre, obrigatórios; data e número da peça, opcionais. O nome vem do arquivo sem a extensão, e a espécie é sugerida pelo nome (`especieSugerida`, `lib/dominio/outras-pecas.ts`). Tudo se corrige depois, com a versão lida: quem corrige por cima de outra mudança recebe a recusa e a lista é relida.
+  - **Mesmas regras dos documentos de fora:** PDF ou DOCX até 20 MB, conta no espaço do órgão (ADR-106), o mesmo arquivo com os mesmos dados devolve a peça já gravada; com outros dados, é recusado com o nome da peça que já o tem.
+  - **Retirar** pede o motivo (até 1.000 caracteres). O arquivo sai e o espaço volta; a peça continua listada, riscada, com quem retirou, quando e por quê.
+  - **Encerrado:** só lista e baixa.
+  - **Trilha:** "Peça dos Autos Anexada", "Peça dos Autos Corrigida" e "Peça dos Autos Retirada", com a espécie, o nome, o arquivo e, na retirada, o motivo.
+  - **Na incorporação:** o passo Documentos do Processo ganha a seção "Outras Peças dos Autos", a Revisão conta as peças, e o envio sobe as peças depois das versões. A falha entra no painel de "Tentar de Novo" e vira pendência na capa, como as dos documentos (§154).
+- **Limites.** A geração com IA passa a consultar as peças na etapa 6 do plano da incorporação completa. A versão anterior (ADR-140) não mexe nas peças.
+- **Decisões do usuário** em 20/12/2026: anexar no assistente e no processo; só o nome obrigatório; retirar com motivo; nome e espécie.

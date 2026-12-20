@@ -64,6 +64,12 @@ import {
   listarVersoesExternas,
 } from "@/lib/api/documento-externo-client"
 import {
+  anexarOutraPeca,
+  corrigirOutraPeca,
+  listarOutrasPecas,
+  retirarOutraPeca,
+} from "@/lib/api/outras-pecas-client"
+import {
   desativarModelo,
   detalheDoModelo,
   listarModelos,
@@ -162,6 +168,7 @@ import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
 import type {
   AberturaDoProcessoNovo,
   AnexoExternoInput,
+  DadosDaOutraPeca,
   Apontamento,
   ApontamentoInput,
   AtendimentoInput,
@@ -219,6 +226,7 @@ export const chaves = {
   despachosDaJuntada: (processoId: string) => ["despachos-da-juntada", processoId] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
+  outrasPecas: (processoId: string) => ["outras-pecas", processoId] as const,
   retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
     ["retificacoes-externas", processoId, tipo] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
@@ -1489,6 +1497,66 @@ export function useEnviarDocumentosDoIncorporado() {
       void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
       void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+    },
+  })
+}
+
+/** As outras peças dos autos do processo (ADR-141 do back-end), as retiradas junto. */
+export function useOutrasPecas(processoId: string) {
+  return useQuery({
+    queryKey: chaves.outrasPecas(processoId),
+    queryFn: () => listarOutrasPecas(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Anexa a outra peça; a lista, a trilha e o espaço do órgão mudam juntos. */
+export function useAnexarOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; dados: DadosDaOutraPeca }) =>
+      anexarOutraPeca(processoId, input.arquivo, input.dados),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * Corrige os dados da peça. Com a versão velha o servidor recusa: a lista é
+ * lida de novo também na recusa, para a pessoa ver o que a outra mudou.
+ */
+export function useCorrigirOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { pecaId: string; versao: number; dados: DadosDaOutraPeca }) =>
+      corrigirOutraPeca(processoId, input.pecaId, input.versao, input.dados),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+    },
+  })
+}
+
+/** Retira a peça com motivo: o arquivo sai, e o espaço do órgão volta. */
+export function useRetirarOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { pecaId: string; versao: number; motivo: string }) =>
+      retirarOutraPeca(processoId, input.pecaId, input.versao, input.motivo),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
     },
   })
 }

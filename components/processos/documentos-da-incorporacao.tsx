@@ -2,19 +2,24 @@
 
 import { useId, useState } from "react"
 
-import { Button, DateInput, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
+import { Button, DateInput, Dropdown, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconChevronDown, IconX } from "@/components/ui/icons"
 import {
   arquivoJaNaLista,
   datasContradizemAOrdem,
+  ESPECIES_DA_PECA,
+  pecaDoArquivo,
   moverVersao,
   ordenarPelaData,
   problemaNaDataDoDocumento,
   problemaNoArquivoDoDfd,
   problemaNoArquivoExterno,
   problemaNoAutorExterno,
+  problemaNoNomeDaPeca,
   problemaNoNumeroDaPeca,
   tipoComOMesmoArquivo,
+  type ChaveDoEnvio,
+  type PecaNoAssistente,
   type VersaoNoAssistente,
   type VersoesPorTipo,
 } from "@/lib/dominio"
@@ -26,7 +31,7 @@ import {
   nomesQueFaltam,
   usePendenciasDaIncorporacao,
 } from "@/lib/navegador/pendencias-da-incorporacao"
-import type { TipoDocumento } from "@/lib/types"
+import type { EspecieDaPeca, TipoDocumento } from "@/lib/types"
 
 /**
  * Os documentos do processo incorporado (§154): cada tipo aceita vários
@@ -36,6 +41,9 @@ import type { TipoDocumento } from "@/lib/types"
 
 /** Uma versão escolhida no assistente, com o arquivo de verdade, que é o que sobe. */
 export type VersaoDoAssistente = VersaoNoAssistente<File>
+
+/** Uma outra peça dos autos escolhida na tela, com o arquivo de verdade. */
+export type PecaDoAssistente = PecaNoAssistente<File>
 
 /** Um DFD escolhido no assistente. */
 export interface DfdDoAssistente {
@@ -322,6 +330,146 @@ export function DfdsDoIncorporado({
   )
 }
 
+const opcoesDeEspecie = ESPECIES_DA_PECA.map((especie) => ({
+  value: especie,
+  label: especie === "Outra" ? "Outra peça" : especie,
+}))
+
+/**
+ * As outras peças dos autos escolhidas (ADR-141 do back-end): cada arquivo é
+ * uma peça independente, sem versões. O nome vem do arquivo e a espécie do
+ * nome; a pessoa confere. A data e o número da peça são opcionais.
+ */
+export function OutrasPecasDaLista({
+  pecas,
+  onChange,
+  desabilitada = false,
+}: {
+  pecas: PecaDoAssistente[]
+  onChange: (pecas: PecaDoAssistente[]) => void
+  /** Enquanto as peças sobem, nada muda na lista. */
+  desabilitada?: boolean
+}) {
+  const id = useId()
+  const [repetidos, setRepetidos] = useState<string[]>([])
+  const acrescentar = (arquivos: File[]) => {
+    const novas = [...pecas]
+    const fora: string[] = []
+    for (const arquivo of arquivos) {
+      // O mesmo arquivo duas vezes seria a mesma peça: o servidor recusaria a segunda.
+      if (arquivoJaNaLista(novas, arquivo)) {
+        fora.push(arquivo.name)
+        continue
+      }
+      novas.push(pecaDoArquivo(novoId(), arquivo))
+    }
+    setRepetidos(fora)
+    onChange(novas)
+  }
+  const mudar = (indice: number, mudanca: Partial<PecaDoAssistente>) =>
+    onChange(pecas.map((peca, i) => (i === indice ? { ...peca, ...mudanca } : peca)))
+  const repetido = avisoDeRepetidos(repetidos, "entre as peças")
+  return (
+    <div className="flex flex-col gap-2.5">
+      {pecas.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {pecas.map((peca, i) => {
+            const linha = `${id}-${peca.id}`
+            const problemaNoArquivo = problemaNoArquivoExterno(peca.arquivo)
+            const problemaNoNome = problemaNoNomeDaPeca(peca.nome)
+            const problemaNaData = problemaNaDataDoDocumento(peca.datadaEm)
+            const problemaNaPeca = problemaNoNumeroDaPeca(peca.peca)
+            return (
+              <li
+                key={peca.id}
+                aria-label={`Peça: ${peca.arquivo.name}`}
+                className="rounded-md border border-border bg-surface px-3.5 py-3"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 text-base font-medium break-words text-text-1">
+                    {peca.arquivo.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remover ${peca.arquivo.name}`}
+                    disabled={desabilitada}
+                    onClick={() => {
+                      setRepetidos([])
+                      onChange(pecas.filter((item) => item.id !== peca.id))
+                    }}
+                    className={classeDoBotaoDaLinha}
+                  >
+                    <IconX size={14} strokeWidth={2.5} />
+                  </button>
+                </div>
+                {problemaNoArquivo ? (
+                  <ValidationMsg type="error" msg={problemaNoArquivo} />
+                ) : (
+                  <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(peca.arquivo.size)}</p>
+                )}
+                <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+                  <FormField label="Espécie" htmlFor={`${linha}-especie`} required>
+                    <Dropdown
+                      id={`${linha}-especie`}
+                      value={peca.especie}
+                      onChange={(valor) => mudar(i, { especie: valor as EspecieDaPeca })}
+                      options={opcoesDeEspecie}
+                    />
+                  </FormField>
+                  <FormField label="Nome da Peça" htmlFor={`${linha}-nome`} required>
+                    <Input
+                      id={`${linha}-nome`}
+                      value={peca.nome}
+                      onChange={(e) => mudar(i, { nome: e.target.value })}
+                      placeholder="Ex.: Parecer jurídico sobre o edital"
+                    />
+                    {problemaNoNome && <ValidationMsg type="error" msg={problemaNoNome} />}
+                  </FormField>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FormField label="Data da Peça" htmlFor={`${linha}-data`}>
+                    <DateInput
+                      id={`${linha}-data`}
+                      value={peca.datadaEm}
+                      onChange={(datadaEm) => mudar(i, { datadaEm })}
+                      min={LEI_14133_PUBLICADA}
+                      max={dataBrasiliaISO()}
+                    />
+                    {problemaNaData && <ValidationMsg type="error" msg={problemaNaData} />}
+                  </FormField>
+                  <FormField label="Nº da Peça" htmlFor={`${linha}-peca`}>
+                    <Input
+                      id={`${linha}-peca`}
+                      value={peca.peca}
+                      onChange={(e) => mudar(i, { peca: e.target.value })}
+                      placeholder="Opcional"
+                    />
+                    {problemaNaPeca && <ValidationMsg type="error" msg={problemaNaPeca} />}
+                  </FormField>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {!desabilitada && (
+        <FileUpload
+          file={null}
+          onChange={() => undefined}
+          onArquivos={acrescentar}
+          ariaLabel="Arquivos das outras peças"
+          placeholder={
+            pecas.length > 0
+              ? "Clique ou arraste para acrescentar outra peça"
+              : "Clique para selecionar as peças, ou arraste os arquivos aqui"
+          }
+        />
+      )}
+      {repetido && <ValidationMsg type="warn" msg={repetido} />}
+    </div>
+  )
+}
+
 /**
  * O aviso do que não subiu na incorporação (§154), no cartão do documento ou
  * nos DFDs, até os arquivos aparecerem no processo ou a pessoa dispensar.
@@ -334,7 +482,7 @@ export function PendenciaDaIncorporacao({
   noProcesso,
 }: {
   processoId: string
-  chave: TipoDocumento | "DFD"
+  chave: ChaveDoEnvio
   noProcesso: string[]
 }) {
   const pendencias = usePendenciasDaIncorporacao(processoId)
@@ -350,7 +498,9 @@ export function PendenciaDaIncorporacao({
       <span className="mt-1 block">
         {chave === "DFD"
           ? "Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso."
-          : "Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso."}
+          : chave === "Outras"
+            ? "Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso."
+            : "Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso."}
       </span>
       <span className="mt-2 block">
         <Button size="sm" variant="secondary" onClick={() => dispensarPendencia(processoId, chave)}>
