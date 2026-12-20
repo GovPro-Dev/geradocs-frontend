@@ -522,6 +522,7 @@ export function FileUpload({
   file,
   onChange,
   onArquivo,
+  onArquivos,
   placeholder = "Clique para selecionar ou arraste o arquivo",
   accept = ".pdf,.docx",
   ariaLabel,
@@ -536,6 +537,12 @@ export function FileUpload({
    * o processo nascia dizendo ter um DFD que ninguém baixava (ADR-035).
    */
   onArquivo?: (arquivo: File | null) => void
+  /**
+   * Vários arquivos de uma vez, como as versões de um mesmo documento: a área
+   * aceita escolher e soltar mais de um, na ordem em que chegam, e continua
+   * aberta depois, para os seguintes. Com ela, `file` e `onChange` não valem.
+   */
+  onArquivos?: (arquivos: File[]) => void
   placeholder?: string
   accept?: string
   /** O nome do campo para o leitor de tela, quando o texto da área não basta. */
@@ -549,13 +556,18 @@ export function FileUpload({
    * o servidor, que lê o conteúdo. Sem tratar o soltar, o navegador abria o
    * arquivo no lugar da página e o que estava preenchido se perdia.
    */
-  const receber = (arquivo: File | undefined) => {
+  const receber = (lista: File[]) => {
+    if (onArquivos) {
+      if (lista.length > 0) onArquivos(lista)
+      return
+    }
+    const arquivo = lista[0]
     if (!arquivo) return
     onChange(arquivo.name)
     onArquivo?.(arquivo)
   }
 
-  if (file) {
+  if (file && !onArquivos) {
     return (
       <div className="flex items-center gap-2.5 rounded-md border border-border bg-ice px-3.5 py-2.5">
         <span className="flex text-royal">
@@ -591,20 +603,22 @@ export function FileUpload({
       onDrop={(e) => {
         e.preventDefault()
         setArrastando(false)
-        receber(e.dataTransfer.files[0])
+        receber(Array.from(e.dataTransfer.files))
       }}
     >
       <input
         type="file"
         accept={accept}
+        multiple={onArquivos !== undefined}
         aria-label={ariaLabel}
         className="peer sr-only"
         onChange={(e) => {
-          const f = e.target.files?.[0]
+          // Copiados antes de zerar: zerar o campo esvazia a lista dele.
+          const escolhidos = Array.from(e.target.files ?? [])
           // Zera: escolher o mesmo arquivo de novo depois de removê-lo não
           // dispararia `change`, e a segunda tentativa pareceria travada.
           e.target.value = ""
-          receber(f)
+          receber(escolhidos)
         }}
       />
       <div

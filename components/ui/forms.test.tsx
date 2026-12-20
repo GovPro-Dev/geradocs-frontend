@@ -508,6 +508,36 @@ describe("FileUpload", () => {
     expect(screen.getByText("dfd.pdf")).toBeInTheDocument()
   })
 
+  it("com vários, entrega todos na ordem, pela janela e ao soltar, e a área continua aberta", async () => {
+    const aoReceber = vi.fn()
+    renderizar(
+      <FileUpload file={null} onChange={() => undefined} onArquivos={aoReceber} ariaLabel="Versões do TR" />,
+    )
+    const campo = screen.getByLabelText<HTMLInputElement>("Versões do TR")
+    expect(campo.multiple).toBe(true)
+    const v1 = new File(["%PDF"], "tr-v1.pdf")
+    const v2 = new File(["%PDF"], "tr-v2.pdf")
+
+    await userEvent.upload(campo, [v1, v2])
+    expect(aoReceber).toHaveBeenLastCalledWith([v1, v2])
+    expect(campo.value).toBe("")
+    expect(screen.queryByRole("button", { name: "Remover arquivo" })).not.toBeInTheDocument()
+
+    const rotulo = screen.getByText("PDF, DOCX").parentElement!.parentElement!
+    fireEvent.drop(rotulo, { dataTransfer: { files: [v2] } })
+    expect(aoReceber).toHaveBeenLastCalledWith([v2])
+
+    // Nada escolhido (a janela cancelada, ou um texto arrastado) não chama.
+    fireEvent.drop(rotulo, { dataTransfer: { files: [] } })
+    expect(aoReceber).toHaveBeenCalledTimes(2)
+  })
+
+  it("com vários, o nome em `file` não vira chip: a lista é da tela", () => {
+    renderizar(<FileUpload file="antigo.pdf" onChange={() => undefined} onArquivos={vi.fn()} ariaLabel="Versões" />)
+    expect(screen.queryByText("antigo.pdf")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Versões")).toBeInTheDocument()
+  })
+
   it("soltar sem arquivo (um texto arrastado) não faz nada", () => {
     const aoReceber = vi.fn()
     renderizar(<Anexo aoReceber={aoReceber} />)
