@@ -122,6 +122,23 @@ test("a incorporação de processo não tem violação grave", async ({ page }) 
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("os documentos da incorporação, com versões, DFDs e avisos, não têm violação grave", async ({ page }) => {
+  await comSessao(page)
+  await page.goto(rota("/processos/incorporar"))
+  await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
+  await page.getByRole("button", { name: /Continuar/ }).click()
+  const pdf = (nome: string) => ({ name: nome, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") })
+  await page.getByLabel("Arquivos do DFD").setInputFiles(pdf("dfd.pdf"))
+  await page.getByLabel("Arquivos do TR").setInputFiles([pdf("tr-v1.pdf"), pdf("tr-v2.pdf")])
+  // As datas fora de ordem trazem o aviso com o botão de ordenar.
+  await page.getByRole("listitem", { name: "TR, versão 1 de 2: tr-v1.pdf" }).getByLabel("Data do Documento").fill("2025-06-01")
+  await page.getByRole("listitem", { name: "TR, versão 2 de 2: tr-v2.pdf" }).getByLabel("Data do Documento").fill("2025-01-01")
+  await expect(page.getByRole("button", { name: "Ordenar pela Data" })).toBeVisible()
+  await page.getByLabel("Arquivos do Aviso").setInputFiles(pdf("aviso.pdf"))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("a conferência da divisão do documento feito fora não tem violação grave", async ({ page }) => {
   await naConferencia(page)
   await page.goto(rota(`/processos/conferir-divisao?id=${processo.id}&tipo=etp`))

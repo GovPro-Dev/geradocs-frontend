@@ -56,33 +56,28 @@ test("no assistente: os arquivos que, somados, não cabem não criam o processo"
   await page.goto(rota("/processos/incorporar"))
   await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
   await page.getByRole("button", { name: /Continuar/ }).click()
-  await page.getByRole("button", { name: /Secretaria requisitante/ }).click()
-  await page.getByRole("option", { name: "Secretaria de Administração" }).click()
-  await page.getByPlaceholder(/Modernização dos laboratórios/).fill("Aquisição de mobiliário escolar")
-  await page.getByPlaceholder(/Aquisição de 150 microcomputadores/).fill("Carteiras e mesas")
-  await page.getByLabel(/Número do Processo no Órgão/).fill("004521/2025")
-  await page.getByLabel(/Data de Abertura no Órgão/).fill("2025-10-07")
-  await page.getByRole("button", { name: /Continuar/ }).click()
-  await page.getByRole("button", { name: /Continuar/ }).click()
 
+  // O espaço aparece no passo dos documentos, antes de qualquer arquivo.
   await expect(page.getByText("Espaço do órgão para documentos de fora: 1 MB livres de 2 MB.")).toBeVisible()
   expect(new Set(lidas)).toEqual(new Set([ORGANIZACAO]))
-  const incorporar = page.getByRole("button", { name: "Incorporar Processo →" })
-  const etp = page.getByRole("region", { name: "Estudo Técnico Preliminar" })
-  const tr = page.getByRole("region", { name: "Termo de Referência" })
-  await etp.locator('input[type="file"]').setInputFiles(PDF("etp.pdf", 600 * 1024))
-  await expect(incorporar).toBeEnabled()
-  await tr.locator('input[type="file"]').setInputFiles(PDF("tr.pdf", 600 * 1024))
+  const continuar = page.getByRole("button", { name: /Continuar/ })
+  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf", 600 * 1024))
+  await expect(continuar).toBeEnabled()
+  // Duas versões do mesmo TR somam como dois arquivos.
+  await page.getByLabel("Arquivos do TR").setInputFiles([PDF("tr-v1.pdf", 300 * 1024), PDF("tr-v2.pdf", 300 * 1024)])
   await expect(
     page.getByText(
       "Os documentos de fora somam 1,2 MB, e restam 1 MB de 2 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
     ),
   ).toBeVisible()
-  await expect(incorporar).toBeDisabled()
+  await expect(continuar).toBeDisabled()
 
-  await tr.getByRole("button", { name: "Remover arquivo" }).click()
+  // O DFD não ocupa o espaço dos documentos de fora (ADR-106 do back-end).
+  await page.getByRole("button", { name: "Remover tr-v2.pdf" }).click()
   await expect(page.getByText(/somam/)).toHaveCount(0)
-  await expect(incorporar).toBeEnabled()
+  await page.getByLabel("Arquivos do DFD").setInputFiles(PDF("dfd.pdf", 600 * 1024))
+  await expect(page.getByText(/somam/)).toHaveCount(0)
+  await expect(continuar).toBeEnabled()
   expect(criou).toBe(false)
 })
 
