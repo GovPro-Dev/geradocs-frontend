@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   AnexarDocumentoExterno,
   BaixarVersaoExterna,
+  chaveDoDocumentoExterno,
   VersaoZero,
 } from "@/components/processos/documento-externo"
 import { urlDaApi } from "@/lib/teste/handlers"
@@ -101,6 +102,44 @@ describe("a versão 0 no cartão", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Ocultar revisões anteriores" }))
     expect(screen.queryByText(/Revisão 2 · etp-r2.pdf/)).toBeNull()
+  })
+
+  it("a revisão anexada depois, como anterior, diz isso no histórico (ADR-140 do back-end)", async () => {
+    renderizar(
+      <VersaoZero
+        processoId={PROCESSO}
+        revisoes={[revisao(3, { anexadaComoAnterior: true }), revisao(2, { vigente: true }), revisao(1)]}
+      />,
+    )
+    // A anexada como anterior não vira a vigente, mesmo sendo a de número maior.
+    expect(screen.getByText("Versão 0 · revisão 2")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ver 2 revisões anteriores" }))
+    expect(screen.getByText(/Revisão 3 · etp-r3.pdf · .* · anexada depois, como anterior/)).toBeInTheDocument()
+    expect(screen.getByText(/Revisão 1 · etp-r1.pdf/).textContent).not.toMatch(/como anterior/)
+  })
+
+  it("a revisão anterior mostra a data do documento quando foi informada", async () => {
+    renderizar(
+      <VersaoZero
+        processoId={PROCESSO}
+        revisoes={[
+          revisao(3, { anexadaComoAnterior: true, datadoEm: "2025-01-05" }),
+          revisao(2, { vigente: true }),
+          revisao(1, { datadoEm: "2025-02-10" }),
+        ]}
+      />,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Ver 2 revisões anteriores" }))
+    expect(screen.getByText(/Revisão 1 · etp-r1.pdf · .*/).textContent).toMatch(/ · datado de 10\/02\/2025$/)
+    expect(screen.getByText(/Revisão 3 · etp-r3.pdf · .*/).textContent).toMatch(
+      / · datado de 05\/01\/2025 · anexada depois, como anterior$/,
+    )
+  })
+
+  it("sem a data do documento, a linha da revisão anterior não fala em data", async () => {
+    renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { vigente: true }), revisao(1)]} />)
+    await userEvent.click(screen.getByRole("button", { name: "Ver 1 revisão anterior" }))
+    expect(screen.getByText(/Revisão 1 · etp-r1.pdf/).textContent).not.toMatch(/datado de/)
   })
 
   it("com uma anterior só, o botão fala no singular", () => {
@@ -449,6 +488,97 @@ describe("anexar pelo cartão", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(fechar).toHaveBeenCalled()
     expect(window.sessionStorage.getItem(`geradocs:rascunho:externo:${PROCESSO}:ETP`)).toBeNull()
+  })
+})
+
+describe("a versão anterior pelo cartão (ADR-140 do back-end)", () => {
+  function respondeAnterior(tipo: string, enviados: unknown[]) {
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/documents/${tipo}/external-versions`, async ({ request }) => {
+        const dados = (await request.formData()).get("dados") as Blob | null
+        enviados.push(dados ? JSON.parse(await dados.text()) : null)
+        return HttpResponse.json(
+          {
+            documentType: tipo,
+            revision: 3,
+            current: false,
+            attachedAsPrevious: true,
+            fileName: "antiga.pdf",
+            mediaType: "application/pdf",
+            byteSize: 8,
+            sha256: "a".repeat(64),
+            textAvailable: true,
+            attachedBy: "Ana Souza",
+            attachedAt: "2026-12-13T01:30:00Z",
+          },
+          { status: 201 },
+        )
+      }),
+    )
+  }
+
+  it("diz que a vigente não muda, envia a marca de anterior e avisa o histórico", async () => {
+    const enviados: unknown[] = []
+    respondeAnterior("TR", enviados)
+    const fechar = vi.fn()
+    renderizar(
+      <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao anterior onFechar={fechar} />,
+    )
+    const regiao = screen.getByRole("region", { name: "Anexar versão anterior do TR" })
+    expect(
+      within(regiao).getByText(/entra no histórico, antes da vigente. A vigente, a versão do processo e a divisão conferida não mudam/),
+    ).toBeInTheDocument()
+    expect(within(regiao).queryByText(/vira a revisão seguinte/)).toBeNull()
+    escolher(new File(["%PDF-1.7"], "antiga.pdf", { type: "application/pdf" }))
+    fireEvent.change(screen.getByLabelText("Data do Documento"), { target: { value: "2025-03-02" } })
+    await userEvent.click(within(regiao).getByRole("button", { name: "Anexar" }))
+
+    await waitFor(() => expect(fechar).toHaveBeenCalled())
+    expect(enviados).toEqual([
+      { externalAuthor: null, externalDatedOn: "2025-03-02", pieceNumber: null, previous: true },
+    ])
+    expect(toast).toHaveBeenCalledWith("Versão anterior do TR anexada ao histórico, revisão 3.")
+  })
+
+  it("sem dados, a marca de anterior vai assim mesmo; a Cotação leva o artigo dela", async () => {
+    const enviados: unknown[] = []
+    respondeAnterior("COTACAO", enviados)
+    renderizar(
+      <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="Cotação" jaTemRevisao anterior onFechar={vi.fn()} />,
+    )
+    expect(screen.getByRole("region", { name: "Anexar versão anterior da Cotação" })).toBeInTheDocument()
+    escolher(new File(["%PDF-1.7"], "antiga.pdf", { type: "application/pdf" }))
+    await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Versão anterior da Cotação anexada ao histórico, revisão 3."))
+    expect(enviados).toEqual([{ externalAuthor: null, externalDatedOn: null, pieceNumber: null, previous: true }])
+  })
+
+  it("o rascunho da anterior tem chave própria e não se mistura com o da revisão nova", async () => {
+    expect(chaveDoDocumentoExterno(PROCESSO, "TR")).toBe(`externo:${PROCESSO}:TR`)
+    expect(chaveDoDocumentoExterno(PROCESSO, "TR", true)).toBe(`externo:${PROCESSO}:TR:anterior`)
+    renderizar(
+      <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao anterior onFechar={vi.fn()} />,
+    )
+    escolher(new File(["%PDF-1.7"], "antiga.pdf", { type: "application/pdf" }))
+    fireEvent.change(screen.getByLabelText("Quem Elaborou"), { target: { value: "Maria" } })
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(`geradocs:rascunho:externo:${PROCESSO}:TR:anterior`)).toContain("Maria"),
+    )
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:externo:${PROCESSO}:TR`)).toBeNull()
+    cleanup()
+    // A revisão nova abre limpa; a anterior volta com o que foi digitado.
+    renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao onFechar={vi.fn()} />)
+    expect(screen.queryByText("O arquivo não fica guardado: escolha-o de novo.")).toBeNull()
+    escolher(new File(["%PDF-1.7"], "nova.pdf", { type: "application/pdf" }))
+    expect(screen.getByLabelText("Quem Elaborou")).toHaveValue("")
+    cleanup()
+    renderizar(
+      <AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao anterior onFechar={vi.fn()} />,
+    )
+    expect(await screen.findByText("O arquivo não fica guardado: escolha-o de novo.")).toBeInTheDocument()
+    escolher(new File(["%PDF-1.7"], "antiga.pdf", { type: "application/pdf" }))
+    expect(screen.getByLabelText("Quem Elaborou")).toHaveValue("Maria")
+    window.sessionStorage.clear()
   })
 })
 
