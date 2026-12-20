@@ -59,8 +59,13 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
   await expect(page.getByRole("banner").getByText("Incorporar Processo")).toBeVisible()
   await expect(page.getByText(/já foi aberto no órgão, fora da plataforma/)).toBeVisible()
 
+  // A modalidade de hoje primeiro; depois os documentos, que podem ficar todos para elaborar.
+  await expect(page.getByRole("heading", { name: "Modalidade Vigente" })).toBeVisible()
   await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
   await page.getByRole("button", { name: /Continuar/ }).click()
+  await expect(page.getByRole("heading", { name: "Documentos do Processo" })).toBeVisible()
+  await page.getByRole("button", { name: /Continuar/ }).click()
+  await expect(page.getByRole("heading", { name: "Dados do Processo" })).toBeVisible()
   await page.getByRole("button", { name: /Secretaria requisitante/ }).click()
   await page.getByRole("option", { name: "Secretaria de Administração" }).click()
   await page.getByPlaceholder(/Modernização dos laboratórios/).fill("Aquisição de mobiliário escolar")
@@ -87,9 +92,9 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
     "07/10/2025",
   )
   await continuar.click()
-  // O quarto passo, dos documentos de fora (ADR-105 do back-end): sem arquivo, todos se elaboram aqui.
-  await page.getByRole("button", { name: /Continuar/ }).click()
-  await expect(page.getByRole("heading", { name: "Documentos de Fora" })).toBeVisible()
+  // Na revisão, sem arquivo, todos se elaboram aqui.
+  await expect(page.getByRole("heading", { name: "Revisão" })).toBeVisible()
+  await expect(page.getByText(/Sem arquivo, ficam para elaborar na plataforma/)).toBeVisible()
   await page.getByRole("button", { name: "Incorporar Processo →" }).click()
 
   await expect(page).toHaveURL(/\/processos\/?$/)
