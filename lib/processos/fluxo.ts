@@ -76,6 +76,7 @@ export const EVENTO_LABEL: Record<EventoProcesso, string> = {
   peca_corrigida: "Peça dos Autos Corrigida",
   peca_retirada: "Peça dos Autos Retirada",
   base_documental_consultada: "Documentos Incorporados Consultados pela IA",
+  ciencia_envio_ia: "Ciência do Envio à IA",
 }
 
 /** A transição que sai de `de` sob `evento`, se existir. */

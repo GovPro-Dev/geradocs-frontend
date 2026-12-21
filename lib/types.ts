@@ -469,6 +469,9 @@ export type EventoProcesso =
   | "peca_corrigida"
   | "peca_retirada"
   | "base_documental_consultada"
+  // A ciência do envio à IA de terceiro: da base documental (ADR-143) e das leituras, despachos e conferências
+  // com IA. O comentário diz qual foi e o que foi.
+  | "ciencia_envio_ia"
 
 /**
  * Um evento da trilha, como o servidor o registrou.

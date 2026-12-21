@@ -694,6 +694,7 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   OTHER_PIECE_UPDATED: "peca_corrigida",
   OTHER_PIECE_RETIRED: "peca_retirada",
   AI_DOCUMENTARY_BASE_USED: "base_documental_consultada",
+  AI_EXTERNAL_PROCESSING_ACKNOWLEDGED: "ciencia_envio_ia",
 }
 
 interface TrilhaDaApi {

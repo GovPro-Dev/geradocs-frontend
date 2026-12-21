@@ -1682,6 +1682,7 @@ describe("processo incorporado", () => {
       ["OTHER_PIECE_UPDATED", "peca_corrigida"],
       ["OTHER_PIECE_RETIRED", "peca_retirada"],
       ["AI_DOCUMENTARY_BASE_USED", "base_documental_consultada"],
+      ["AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "ciencia_envio_ia"],
     ] as const
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
