@@ -68,6 +68,9 @@ interface ProcessoApi {
   stage?: "DRAFT" | "IN_PROGRESS" | "READY_TO_CLOSE" | "CLOSED";
   requiredDocuments?: number;
   requiredDocumentsDone?: number;
+  /** Os opcionais da modalidade que o processo tem (ADR-139); ausentes na API anterior. */
+  optionalDocuments?: number;
+  optionalDocumentsDone?: number;
   /** A estimativa de valor do processo (ADR-051). */
   priceEstimationMethod?: MetodoApi | null;
   priceResearchSource?: string | null;
@@ -161,6 +164,10 @@ function mapear(item: ProcessoApi): Processo {
     ...(item.requiredDocuments === undefined
       ? {}
       : { obrigatorios: { total: item.requiredDocuments, concluidos: item.requiredDocumentsDone ?? 0 } }),
+    // Os opcionais da modalidade que o processo tem (ADR-139); a API anterior não os manda.
+    ...(item.optionalDocuments === undefined
+      ? {}
+      : { opcionais: { total: item.optionalDocuments, concluidos: item.optionalDocumentsDone ?? 0 } }),
     ...(item.priceEstimationMethod || item.priceResearchSource
       ? {
           estimativa: {
@@ -461,7 +468,9 @@ export async function atualizarProcessoReal(
         ...(mudancas.numeroNoOrgao === undefined ? {} : { externalProtocolNumber: mudancas.numeroNoOrgao.trim() }),
         // Ausente o servidor mantém a atual; o nativo recusa a data (ADR-103).
         ...(mudancas.abertoNoOrgaoEm === undefined ? {} : { externalOpenedOn: mudancas.abertoNoOrgaoEm }),
-        demandObject: mudancas.objetoDemanda ?? atual.objetoDemanda,
+        // Em branco vai nulo, como na abertura: o servidor recusa o texto vazio
+        // (de 3 a 2.000 caracteres) e aceita o ausente (§156).
+        demandObject: (mudancas.objetoDemanda ?? atual.objetoDemanda ?? "").trim() || null,
         modality: modalidades[mudancas.modalidade ?? atual.modalidade],
         // Reenviado como o resto: o PATCH troca o recurso inteiro, e omiti-lo
         // apagaria o inciso declarado ao salvar qualquer outro campo.
@@ -681,6 +690,35 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   FINDING_CHECKED: "apontamentos_conferidos",
   DOCUMENT_WARNING_ACKNOWLEDGED: "aviso_ciente",
   DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED: "coerencia_ciente",
+  OTHER_PIECE_ATTACHED: "peca_anexada",
+  OTHER_PIECE_UPDATED: "peca_corrigida",
+  OTHER_PIECE_RETIRED: "peca_retirada",
+  AI_DOCUMENTARY_BASE_USED: "base_documental_consultada",
+  AI_EXTERNAL_PROCESSING_ACKNOWLEDGED: "ciencia_envio_ia",
+  DOCUMENT_STRUCTURE_CHANGED: "modelo_trocado",
+  DOCUMENT_MODEL_JUSTIFIED: "minuta_justificada",
+  DOCUMENT_SEGMENTATION_CONFIRMED: "divisao_conferida",
+  DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED: "numero_da_peca_alterado",
+  DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED: "retificacao_externa_anexada",
+  DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED: "retificacao_externa_aplicada",
+  DFD_UPDATED: "dfd_atualizado",
+  PRICE_QUOTE_RECORDED: "cotacao_registrada",
+  PRICE_QUOTE_UPDATED: "cotacao_alterada",
+  MARKET_ALTERNATIVE_RECORDED: "alternativa_de_mercado",
+  BUDGET_APPROPRIATION_DECLARED: "dotacao_declarada",
+  NOTICE_PUBLICATION_DECLARED: "publicacao_do_edital",
+  PATH_ASSESSED: "caminho_sugerido",
+  PATH_CHOSEN: "caminho_escolhido",
+  RESPONSE_DISPATCH_GENERATED: "despacho_de_resposta",
+  PROCESS_ARCHIVE_SUGGESTED: "arquivamento_sugerido",
+  PROCESS_ARCHIVED: "decisao_da_autoridade",
+  PROCESS_SANITATION_ORDERED: "saneamento_determinado",
+  AUTHORITY_DECISION_UNDONE: "decisao_desfeita",
+  PROCESS_RESTARTED_FROM: "recomeco_do_processo",
+  AI_GUIDANCE_USED: "orientacao_ia_enviada",
+  AI_GUIDANCE_BLOCKED: "orientacao_ia_recusada",
+  AI_PROPOSAL_ACCEPTED: "proposta_ia_aceita",
+  AI_PROPOSAL_REJECTED: "proposta_ia_rejeitada",
 }
 
 interface TrilhaDaApi {

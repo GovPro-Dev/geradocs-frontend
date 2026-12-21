@@ -11,6 +11,7 @@ import {
   formulariosComTextoPorSalvar,
   useAbrirComRascunho,
   useRascunhoLocal,
+  useSegurarSaida,
 } from "@/lib/navegador/rascunho-local"
 
 type Campos = { resumo: string; pagina: string }
@@ -282,3 +283,42 @@ describe("rascunhos de quem está na aba", () => {
     expect(window.sessionStorage.getItem("geradocs:rascunhos-de")).toBe("u2")
   })
 })
+
+describe("useSegurarSaida", () => {
+  it("segura a saída só enquanto há o que gravar, e solta ao desmontar", () => {
+    const campo = renderHook(({ pendente }) => useSegurarSaida("estimativa:p1", pendente), {
+      initialProps: { pendente: false },
+    })
+    expect(formulariosComTextoPorSalvar()).toBe(0)
+    expect(sair()).toBe(false)
+
+    campo.rerender({ pendente: true })
+    expect(formulariosComTextoPorSalvar()).toBe(1)
+    expect(sair()).toBe(true)
+
+    // Gravado, solta: a saída não pergunta mais.
+    campo.rerender({ pendente: false })
+    expect(formulariosComTextoPorSalvar()).toBe(0)
+    expect(sair()).toBe(false)
+
+    campo.rerender({ pendente: true })
+    campo.unmount()
+    expect(formulariosComTextoPorSalvar()).toBe(0)
+    // Nada guardado na aba: o campo grava sozinho, sem rascunho.
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("convive com o rascunho de um formulário aberto", () => {
+    const formulario = renderHook(() => useFormulario("apontamento:m9"))
+    const campo = renderHook(() => useSegurarSaida("estimativa:p1", true))
+    act(() => formulario.result.current.setCampos({ resumo: "Texto", pagina: "" }))
+    expect(formulariosComTextoPorSalvar()).toBe(2)
+
+    campo.unmount()
+    expect(formulariosComTextoPorSalvar()).toBe(1)
+    expect(sair()).toBe(true)
+    formulario.unmount()
+    expect(sair()).toBe(false)
+  })
+})
+

@@ -2,8 +2,9 @@
 
 import { useId } from "react"
 
-import { Dropdown, FormField, Input } from "@/components/ui"
-import { TIPOS_DE_MANIFESTACAO } from "@/lib/dominio"
+import { DateInput, Dropdown, FormField, Input } from "@/components/ui"
+import { LEI_14133_PUBLICADA, TIPOS_DE_MANIFESTACAO } from "@/lib/dominio"
+import { dataBrasiliaISO } from "@/lib/format"
 import type { DadosDaManifestacao, TipoDeManifestacao } from "@/lib/types"
 
 const OPCOES_DE_TIPO = TIPOS_DE_MANIFESTACAO.map((t) => ({ value: t.codigo, label: t.rotulo }))
@@ -64,11 +65,12 @@ export function CamposDaManifestacao({
         />
       </FormField>
       <FormField label="Data" htmlFor={`${id}-data`}>
-        <Input
+        <DateInput
           id={`${id}-data`}
-          type="date"
           value={valor.emitidaEm}
-          onChange={(e) => onChange({ ...valor, emitidaEm: e.target.value })}
+          onChange={(emitidaEm) => onChange({ ...valor, emitidaEm })}
+          min={LEI_14133_PUBLICADA}
+          max={dataBrasiliaISO()}
         />
       </FormField>
       <FormField label="Peça ou Folhas" htmlFor={`${id}-peca`}>

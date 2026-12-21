@@ -7,8 +7,9 @@
  * aqui: **obrigatório pendente não impede o encerramento; exige justificativa**.
  */
 
-import { ordenar, regraDe } from "@/lib/documentos"
-import { dataBrasiliaISO } from "@/lib/format"
+import { documentosDaModalidade, ordenar, regraDe } from "@/lib/documentos"
+import { problemaNaDataDigitada } from "@/lib/calendario"
+import { dataBrasiliaISO, formatContagemBR } from "@/lib/format"
 import type { DocumentoGerado, Processo, TipoDocumento } from "@/lib/types"
 
 /** Tipos já gerados para um processo. */
@@ -34,10 +35,22 @@ export function documentosPendentes(
   )
 }
 
-/** Os que estão no processo, não foram gerados e não são cobrados: encerrar sem eles é escolha prevista. */
+/**
+ * Os da modalidade vigente que estão no processo, não foram gerados e não são
+ * cobrados: encerrar sem eles é escolha prevista.
+ *
+ * O de fora da modalidade vigente (o da modalidade anterior, ou o incorporado
+ * de outra) é histórico: não entra, para a frase não dizer que falta gerar o
+ * que o processo não precisa (§155).
+ */
 export function documentosPorFazerSemCobranca(processo: Processo, gerados: TipoDocumento[]): TipoDocumento[] {
   const cobrados = documentosPendentes(processo, gerados)
-  return ordenar(processo.documentos.filter((tipo) => !gerados.includes(tipo) && !cobrados.includes(tipo)))
+  const cabiveis = documentosDaModalidade(processo.modalidade, processo.formaDaDispensa)
+  return ordenar(
+    processo.documentos.filter(
+      (tipo) => cabiveis.includes(tipo) && !gerados.includes(tipo) && !cobrados.includes(tipo),
+    ),
+  )
 }
 
 /**
@@ -94,11 +107,43 @@ export function problemaNoNumeroDoIncorporado(valor: string): string | null {
     : problemaNoNumeroNoOrgao(valor)
 }
 
+/** Os limites do servidor para a descrição do processo (`objectDescription`). */
+export const DESCRICAO_MIN = 3
+export const DESCRICAO_MAX = 1000
+/** Os limites do servidor para o Objeto da Demanda (`demandObject`). */
+export const OBJETO_DA_DEMANDA_MIN = 3
+export const OBJETO_DA_DEMANDA_MAX = 2000
+
+/**
+ * O que impede aceitar a descrição do processo, ou `null` quando ela serve.
+ * Obrigatória, com os limites do servidor (§156): sem conferir aqui, o servidor
+ * recusaria com uma mensagem de campo que a tela não explica.
+ */
+export function problemaNaDescricao(valor: string): string | null {
+  const texto = valor.trim()
+  if (texto === "") return "Informe a descrição do processo."
+  if (texto.length < DESCRICAO_MIN) return `A descrição do processo precisa de ao menos ${DESCRICAO_MIN} caracteres.`
+  if (texto.length > DESCRICAO_MAX) return `A descrição do processo tem até ${formatContagemBR(DESCRICAO_MAX)} caracteres.`
+  return null
+}
+
+/**
+ * O que impede aceitar o Objeto da Demanda, ou `null` quando ele serve. Em
+ * branco serve: vai ausente, e o processo segue com o DFD ou a descrição (§156).
+ * Se a abertura exige um entre DFD e objeto, quem cobra é ela.
+ */
+export function problemaNoObjetoDaDemanda(valor: string): string | null {
+  const texto = valor.trim()
+  if (texto === "") return null
+  if (texto.length < OBJETO_DA_DEMANDA_MIN)
+    return `O Objeto da Demanda precisa de ao menos ${OBJETO_DA_DEMANDA_MIN} caracteres.`
+  if (texto.length > OBJETO_DA_DEMANDA_MAX)
+    return `O Objeto da Demanda tem até ${formatContagemBR(OBJETO_DA_DEMANDA_MAX)} caracteres.`
+  return null
+}
+
 /** A publicação da Lei 14.133 (01/04/2021): nenhum processo dela abriu antes. */
 export const LEI_14133_PUBLICADA = "2021-04-01"
-
-/** Data de calendário como o campo `date` a entrega: "AAAA-MM-DD". */
-const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * O que impede aceitar a data de abertura do processo no órgão, ou `null`
@@ -109,7 +154,9 @@ const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/
  * ordem das letras é a ordem do calendário.
  */
 export function problemaNaAberturaNoOrgao(valor: string, hoje: string = dataBrasiliaISO()): string | null {
-  if (!DIA_ISO.test(valor)) return "Informe a data de abertura do processo no órgão."
+  if (valor === "") return "Informe a data de abertura do processo no órgão."
+  const formato = problemaNaDataDigitada(valor)
+  if (formato) return formato
   if (valor > hoje) return "A data de abertura no órgão não pode ser futura."
   if (valor < LEI_14133_PUBLICADA) {
     return "A data de abertura no órgão não pode ser anterior a 01/04/2021, quando a Lei 14.133 foi publicada."

@@ -83,6 +83,8 @@ describe("os dados da manifestação", () => {
       "A data da manifestação não pode ser anterior a 01/04/2021, quando a Lei 14.133 entrou em vigor.",
     ],
     ["futura", { emitidaEm: "2026-12-17" }, "A data da manifestação não pode ser futura."],
+    ["data pela metade", { emitidaEm: "07/10" }, "Data incompleta. Use dd/mm/aaaa."],
+    ["data que não existe", { emitidaEm: "31/02/2025" }, "Esta data não existe. Confira o dia e o mês."],
   ])("recusam %s", (_, mudanca, mensagem) => {
     expect(problemaNosDadosDaManifestacao({ ...DADOS, ...mudanca }, HOJE)).toBe(mensagem)
   })

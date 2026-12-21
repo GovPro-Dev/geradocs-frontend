@@ -88,3 +88,49 @@ test("Editar Dados muda modalidade, responsável, natureza e contextos, e um Sal
   await expect(page.getByText("obrigatório nesta modalidade")).toBeVisible()
   await expect(page.getByText("(obrigatório)").first()).toBeAttached()
 })
+
+test("sem Objeto da Demanda a capa salva, e o texto curto não salva e diz o mínimo (§156)", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  // O processo aberto só com o DFD, ou incorporado sem objeto: antes, salvar
+  // qualquer campo mandava o objeto como "" e o servidor recusava (400).
+  // Sem o campo na resposta, como o servidor devolve o processo sem objeto.
+  const semObjeto: Record<string, unknown> = { ...processo }
+  delete semObjeto.demandObject
+  let patch: Record<string, unknown> | undefined
+  let atual: Record<string, unknown> = { ...semObjeto }
+  await page.route(`${API}/procurement-processes/*`, async (r) => {
+    if (r.request().method() === "PATCH") {
+      patch = r.request().postDataJSON() as Record<string, unknown>
+      atual = { ...atual, ...patch, version: 1 }
+    }
+    await r.fulfill({ json: atual })
+  })
+
+  await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+  await page.getByRole("button", { name: "Editar Dados" }).click()
+  const salvar = page.getByRole("button", { name: /^Salvar/ })
+  const objeto = page.getByRole("textbox", { name: "Objeto da Demanda" })
+  await objeto.fill("ab")
+  // Sob o campo, à vista, e no motivo do Salvar desabilitado, para o leitor de tela.
+  const sobOCampo = (texto: string) => page.getByText(texto).and(page.locator(":not(#motivo-salvar-capa)"))
+  await expect(sobOCampo("O Objeto da Demanda precisa de ao menos 3 caracteres.")).toBeVisible()
+  await expect(page.locator("#motivo-salvar-capa")).toHaveText("O Objeto da Demanda precisa de ao menos 3 caracteres.")
+  await expect(salvar).toBeDisabled()
+  await objeto.fill("")
+  const descricao = page.getByRole("textbox", { name: "Descrição do Processo" })
+  await descricao.fill("")
+  await expect(sobOCampo("Informe a descrição do processo.")).toBeVisible()
+  await expect(page.locator("#motivo-salvar-capa")).toHaveText("Informe a descrição do processo.")
+  await expect(salvar).toBeDisabled()
+  await descricao.fill("Aquisição de material de expediente revisada")
+  const valor = page.getByRole("textbox", { name: "Valor estimado" })
+  await valor.fill("")
+  await valor.pressSequentially("2.500,00")
+  await salvar.click()
+
+  await expect.poll(() => patch?.estimatedValue).toBe(2500)
+  expect(patch?.demandObject).toBeNull()
+  expect(patch?.objectDescription).toBe("Aquisição de material de expediente revisada")
+  await expect(page.getByRole("button", { name: "Editar Dados" })).toBeVisible()
+})

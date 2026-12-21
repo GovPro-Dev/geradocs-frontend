@@ -1,6 +1,8 @@
 "use client"
 
-import type { CSSProperties, ReactNode } from "react"
+import { useRef, type CSSProperties, type ReactNode } from "react"
+
+import { IconUpload } from "@/components/ui/icons"
 
 const buttonSizes = {
   sm: "h-8 px-3.5 text-base",
@@ -73,6 +75,71 @@ export function Button({
       {icon}
       {children}
     </button>
+  )
+}
+
+/**
+ * Botão do kit que abre a janela de arquivos do sistema.
+ *
+ * O `<input type="file">` fica escondido: é ele que abre a janela, e o botão
+ * visível é o do kit, igual aos outros da tela. O valor do campo é zerado a
+ * cada escolha; sem isso, escolher o mesmo arquivo de novo não dispararia
+ * `change`, e a segunda tentativa pareceria travada.
+ *
+ * Para a área de soltar arquivo, use `FileUpload`.
+ */
+export function FileButton({
+  accept,
+  onArquivo,
+  ariaLabel,
+  children,
+  variant = "secondary",
+  size = "sm",
+  icon = <IconUpload size={14} />,
+  disabled,
+  ariaDescribedBy,
+  className,
+}: {
+  accept: string
+  onArquivo: (arquivo: File) => void
+  /** O nome do campo de arquivo para o leitor de tela e os testes ("Arquivo do DFD"). */
+  ariaLabel: string
+  children: ReactNode
+  variant?: keyof typeof buttonVariants
+  size?: keyof typeof buttonSizes
+  icon?: ReactNode
+  disabled?: boolean
+  ariaDescribedBy?: string
+  className?: string
+}) {
+  const campo = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <input
+        ref={campo}
+        type="file"
+        accept={accept}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0]
+          e.target.value = ""
+          if (arquivo) onArquivo(arquivo)
+        }}
+      />
+      <Button
+        variant={variant}
+        size={size}
+        icon={icon}
+        disabled={disabled}
+        ariaDescribedBy={ariaDescribedBy}
+        className={className}
+        onClick={() => campo.current?.click()}
+      >
+        {children}
+      </Button>
+    </>
   )
 }
 

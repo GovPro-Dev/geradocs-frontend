@@ -9,7 +9,7 @@ import govproLogo from "@/public/govpro-logo-white.svg"
 import { GovPri, type AcaoDaPri, type Expressao } from "@/components/mascotes/mascotes"
 import { BalaoDaPri, useFalaDaPri, vozDisponivel } from "@/components/onboarding/balao-da-pri"
 import { OpcoesMultiplas, OpcoesUnicas } from "@/components/onboarding/opcoes"
-import { FormField, Input, ValidationMsg } from "@/components/ui"
+import { Checkbox, controleBase, Dropdown, FormField, Input, ValidationMsg } from "@/components/ui"
 import {
   IconArrowRight,
   IconCheck,
@@ -57,6 +57,8 @@ import {
 /** Tempo para a pessoa ver a opção marcada antes de a etapa avançar. */
 const AVANCO_MS = 280
 const CHAVE_DA_VOZ = "govpri-voz"
+/** Os estados na lista do passo do local, pelo nome. */
+const OPCOES_DE_UF = UFS.map((uf) => ({ value: uf.sigla, label: uf.nome }))
 
 type Cena = { fala: string; expressao: Expressao; acao: AcaoDaPri }
 
@@ -580,19 +582,15 @@ function EtapaDoLocal({
     >
       <div className="flex flex-col gap-4">
         <FormField label="Estado" htmlFor={idUf}>
-          <select
+          <Dropdown
             id={idUf}
+            size="lg"
             value={respostas.uf ?? ""}
-            onChange={(e) => responder({ uf: e.target.value || undefined, municipio: "", codigoIbge: undefined })}
-            className="h-12 w-full rounded-md border border-border bg-surface px-3 text-md text-text-1"
-          >
-            <option value="">Escolha o estado</option>
-            {UFS.map((uf) => (
-              <option key={uf.sigla} value={uf.sigla}>
-                {uf.nome}
-              </option>
-            ))}
-          </select>
+            // Escolher de novo o mesmo estado não apaga o município já digitado.
+            onChange={(uf) => uf !== respostas.uf && responder({ uf, municipio: "", codigoIbge: undefined })}
+            placeholder="Escolha o estado"
+            options={OPCOES_DE_UF}
+          />
         </FormField>
 
         {precisaMunicipio && respostas.uf && (
@@ -616,7 +614,7 @@ function EtapaDoLocal({
                   setAberto(true)
                   responder({ municipio: e.target.value, codigoIbge: undefined })
                 }}
-                className="h-12 w-full rounded-md border border-border bg-surface px-3 text-md text-text-1"
+                className={`${controleBase} pr-10`}
               />
               {respostas.codigoIbge && (
                 <span className="absolute top-1/2 right-3 -translate-y-1/2 text-success" aria-label="Município da lista do IBGE">
@@ -768,12 +766,12 @@ function EtapaDoContato({
 
         <div>
           <label htmlFor={ids.consentimento} className="flex cursor-pointer items-start gap-3 text-sm text-text-2">
-            <input
-              id={ids.consentimento}
-              type="checkbox"
+            <Checkbox
               checked={respostas.consentimento}
-              onChange={(e) => responder({ consentimento: e.target.checked })}
-              className="mt-0.5 size-5 shrink-0 accent-royal"
+              onChange={(marcou) => responder({ consentimento: marcou })}
+              id={ids.consentimento}
+              className="mt-0.5"
+              size="md"
             />
             Concordo que a GovPro use estes dados para falar comigo sobre o GeraDocs.
           </label>

@@ -7,10 +7,13 @@
  * progresso — e nunca como fonte de verdade. Ver ADR §27.
  */
 
+export * from "@/lib/dominio/completar-com-ia"
 export * from "@/lib/dominio/conferencia"
 export * from "@/lib/dominio/despacho"
 export * from "@/lib/dominio/divisao"
 export * from "@/lib/dominio/documento-externo"
+export * from "@/lib/dominio/versoes-de-fora"
+export * from "@/lib/dominio/outras-pecas"
 export * from "@/lib/dominio/entidade"
 export * from "@/lib/dominio/identidade"
 export * from "@/lib/dominio/indicadores"
@@ -40,3 +43,4 @@ export {
 } from "./secoes"
 export { houveTroca, impactoTrocaModalidade, motivoDaTrocaDeModalidade, rotuloDaModalidade } from "./modalidade"
 export type { FormasDaTroca, ImpactoTrocaModalidade } from "./modalidade"
+export * from "@/lib/dominio/leitura-dos-documentos"

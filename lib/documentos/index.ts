@@ -14,8 +14,11 @@ export {
   pendencias,
   porSlug,
   artigoDo,
+  doTipo,
   regraDe,
   totalSecoes,
 } from "./catalogo"
 export type { AnexoDoArquivo, GrupoDeDocumentos, MetaDocumento, RegraDocumental } from "./catalogo"
 export { painelDaSecao, painelDoAssunto, secoesPorTipoBase } from "./secoes"
+export { documentosDaBarra, segmentosDoQuadro } from "./progresso"
+export type { SegmentoDoDocumento } from "./progresso"

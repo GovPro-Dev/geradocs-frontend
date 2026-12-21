@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { IconDownload, IconSparkles } from "@/components/ui/icons"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -315,12 +315,11 @@ function RedigirComIa({
         o resto é da plataforma. O texto que voltar substitui o da caixa.
       </p>
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-        <input
-          id={`${id}-ciencia`}
-          type="checkbox"
-          className="mt-0.5 size-4 accent-royal"
+        <Checkbox
           checked={ciencia}
-          onChange={(e) => setCiencia(e.target.checked)}
+          onChange={setCiencia}
+          id={`${id}-ciencia`}
+          className="mt-0.5"
         />
         <span>
           Estou ciente de que os vícios, o quadro, a minha nota e os dados do processo vão para a IA de um terceiro.

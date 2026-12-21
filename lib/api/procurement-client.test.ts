@@ -219,6 +219,27 @@ describe("listarProcessos", () => {
     expect(itens[2]).not.toHaveProperty("obrigatorios")
   })
 
+  it("os opcionais da modalidade vêm à parte, e a API anterior não os manda (ADR-139)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(
+          pagina([
+            { ...processoApi, requiredDocuments: 3, optionalDocuments: 2, optionalDocumentsDone: 1 },
+            { ...processoApi, requiredDocuments: 3, optionalDocuments: 2 },
+            { ...processoApi, requiredDocuments: 3 },
+          ]),
+        ),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+
+    const { itens } = await listarProcessos({})
+
+    expect(itens[0]?.opcionais).toEqual({ total: 2, concluidos: 1 })
+    expect(itens[1]?.opcionais).toEqual({ total: 2, concluidos: 0 })
+    expect(itens[2]).not.toHaveProperty("opcionais")
+  })
+
   it("consulta sem filtro de status quando a tela pede todos", async () => {
     let recebida: URL | undefined
     servidor.use(
@@ -650,6 +671,30 @@ describe("atualizarProcessoReal", () => {
 
     // Recurso recém-criado nasce na versão 0; sem o cabeçalho a API responde 428.
     expect(ifMatch).toBe('"0"')
+  })
+
+  it("o Objeto da Demanda em branco vai nulo, e o preenchido vai aparado (§156)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    const semObjeto: Record<string, unknown> = { ...processoApi }
+    delete semObjeto.demandObject
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json(semObjeto)),
+      http.patch(`${urlDaApi}/procurement-processes/:id`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(semObjeto)
+      }),
+    )
+    const { atualizarProcessoReal, obterProcesso } = await carregarClienteLimpo()
+    const atual = await obterProcesso(processoApi.id)
+
+    // Sem objeto no processo e sem mudança: antes ia "" e o servidor recusava (400).
+    await atualizarProcessoReal(atual, { objeto: "Descrição revisada" })
+    await atualizarProcessoReal(atual, { objetoDemanda: "" })
+    await atualizarProcessoReal(atual, { objetoDemanda: "   " })
+    await atualizarProcessoReal(atual, { objetoDemanda: "  Papel A4  " })
+    await atualizarProcessoReal({ ...atual, objetoDemanda: " Caneta " }, {})
+
+    expect(corpos.map((c) => c.demandObject)).toEqual([null, null, null, "Papel A4", "Caneta"])
   })
 })
 
@@ -1633,6 +1678,35 @@ describe("processo incorporado", () => {
       ["FINDING_RESOLVED", "apontamento_resolvido"],
       ["FINDING_REOPENED", "apontamento_reaberto"],
       ["FINDING_EXCLUDED", "apontamento_excluido"],
+      ["OTHER_PIECE_ATTACHED", "peca_anexada"],
+      ["OTHER_PIECE_UPDATED", "peca_corrigida"],
+      ["OTHER_PIECE_RETIRED", "peca_retirada"],
+      ["AI_DOCUMENTARY_BASE_USED", "base_documental_consultada"],
+      ["AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "ciencia_envio_ia"],
+      ["DOCUMENT_STRUCTURE_CHANGED", "modelo_trocado"],
+      ["DOCUMENT_MODEL_JUSTIFIED", "minuta_justificada"],
+      ["DOCUMENT_SEGMENTATION_CONFIRMED", "divisao_conferida"],
+      ["DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "numero_da_peca_alterado"],
+      ["DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "retificacao_externa_anexada"],
+      ["DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "retificacao_externa_aplicada"],
+      ["DFD_UPDATED", "dfd_atualizado"],
+      ["PRICE_QUOTE_RECORDED", "cotacao_registrada"],
+      ["PRICE_QUOTE_UPDATED", "cotacao_alterada"],
+      ["MARKET_ALTERNATIVE_RECORDED", "alternativa_de_mercado"],
+      ["BUDGET_APPROPRIATION_DECLARED", "dotacao_declarada"],
+      ["NOTICE_PUBLICATION_DECLARED", "publicacao_do_edital"],
+      ["PATH_ASSESSED", "caminho_sugerido"],
+      ["PATH_CHOSEN", "caminho_escolhido"],
+      ["RESPONSE_DISPATCH_GENERATED", "despacho_de_resposta"],
+      ["PROCESS_ARCHIVE_SUGGESTED", "arquivamento_sugerido"],
+      ["PROCESS_ARCHIVED", "decisao_da_autoridade"],
+      ["PROCESS_SANITATION_ORDERED", "saneamento_determinado"],
+      ["AUTHORITY_DECISION_UNDONE", "decisao_desfeita"],
+      ["PROCESS_RESTARTED_FROM", "recomeco_do_processo"],
+      ["AI_GUIDANCE_USED", "orientacao_ia_enviada"],
+      ["AI_GUIDANCE_BLOCKED", "orientacao_ia_recusada"],
+      ["AI_PROPOSAL_ACCEPTED", "proposta_ia_aceita"],
+      ["AI_PROPOSAL_REJECTED", "proposta_ia_rejeitada"],
     ] as const
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>

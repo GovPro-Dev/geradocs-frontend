@@ -122,6 +122,23 @@ test("a incorporação de processo não tem violação grave", async ({ page }) 
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("os documentos da incorporação, com versões, DFDs e avisos, não têm violação grave", async ({ page }) => {
+  await comSessao(page)
+  await page.goto(rota("/processos/incorporar"))
+  await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
+  await page.getByRole("button", { name: /Continuar/ }).click()
+  const pdf = (nome: string) => ({ name: nome, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") })
+  await page.getByLabel("Arquivos do DFD").setInputFiles(pdf("dfd.pdf"))
+  await page.getByLabel("Arquivos do TR").setInputFiles([pdf("tr-v1.pdf"), pdf("tr-v2.pdf")])
+  // As datas fora de ordem trazem o aviso com o botão de ordenar.
+  await page.getByRole("listitem", { name: "TR, versão 1 de 2: tr-v1.pdf" }).getByLabel("Data do Documento").fill("2025-06-01")
+  await page.getByRole("listitem", { name: "TR, versão 2 de 2: tr-v2.pdf" }).getByLabel("Data do Documento").fill("2025-01-01")
+  await expect(page.getByRole("button", { name: "Ordenar pela Data" })).toBeVisible()
+  await page.getByLabel("Arquivos do Aviso").setInputFiles(pdf("aviso.pdf"))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("a conferência da divisão do documento feito fora não tem violação grave", async ({ page }) => {
   await naConferencia(page)
   await page.goto(rota(`/processos/conferir-divisao?id=${processo.id}&tipo=etp`))
@@ -137,9 +154,17 @@ test("a etapa final com avisos do texto e de coerência não tem violação grav
 })
 
 test("o timbre do órgão não tem violação grave", async ({ page }) => {
-  await comSessao(page)
+  // O timbre é do coordenador: com o servidor, a tela levava ao painel e a
+  // varredura passava pelo painel, não pelo timbre.
+  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+  await page.route("**/api/v1/organizations/*/letterhead", (r) =>
+    r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
+  )
   await page.goto(rota("/configuracoes/timbre"))
 
+  // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
+  await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 
@@ -200,7 +225,26 @@ test("as normas do órgão, com as normas gerais, não têm violação grave", a
 
 test("a administração de servidores não tem violação grave", async ({ page }) => {
   await comSessao(page, sessaoAdmin)
+  // Com um servidor na lista: vazia, a tela não tinha a tabela nem a busca.
+  await page.route(
+    (url) => url.pathname.endsWith("/api/v1/users"),
+    (r) =>
+      r.fulfill({
+        json: [
+          {
+            ...sessaoServidor.user,
+            cpf: "***.***.***-35",
+            registrationNumber: "MAT-4471",
+            appointmentDecree: "Decreto 1.234/2026",
+            memberships: [sessaoServidor.activeMembership],
+            version: 1,
+          },
+        ],
+      }),
+  )
   await page.goto(rota("/admin/servidores"))
+  await expect(page.getByRole("row", { name: /Maria Costa Andrade/ })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Buscar por nome ou matrícula" })).toBeVisible()
 
   // Tabela com linha clicável: é onde "abre no clique mas não no teclado"
   // passaria despercebido.

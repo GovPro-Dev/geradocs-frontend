@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import {
   Button,
+  DateInput,
+  DateTimeInput,
   Dropdown,
   FormField,
   InfoBanner,
@@ -44,7 +46,9 @@ import {
   textoDoPrecoDeReferencia,
   type MetodoDeApuracao,
 } from "@/lib/dominio/pesquisa-de-precos";
+import { problemaNaDataDigitada, problemaNaDataHoraDigitada } from "@/lib/calendario";
 import {
+  dataBrasiliaISO,
   dataHoraBrasiliaISO,
   deCampoDataHora,
   formatBRL,
@@ -149,6 +153,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -278,6 +283,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -387,6 +393,15 @@ function LinhaDaColeta({
  * proposta ficam opcionais porque dependem da fonte — o Painel de Preços não tem
  * CNPJ de fornecedor, e exigir de todas obrigaria a inventar dado.
  */
+/**
+ * O valor do campo da hora da coleta. O instante que veio do servidor ("...Z")
+ * aparece na hora de Brasília; o que a pessoa digitou volta como está, mesmo
+ * pela metade, para a validação apontar o que falta.
+ */
+function paraOCampoDaColeta(valor: string): string {
+  return /^\d{4}-\d{2}-\d{2}T/.test(valor) ? paraCampoDataHora(valor) : valor;
+}
+
 function FormularioDaColeta({
   processoId,
   coleta,
@@ -444,12 +459,14 @@ function FormularioDaColeta({
           ? "Informe o preço obtido."
           : dados.coletadoEm.trim() === ""
             ? "Informe a data e a hora da coleta."
-            : problemaDaColeta({
+            : (problemaNaDataHoraDigitada(dados.coletadoEm) ??
+              problemaNaDataDigitada(dados.validaAte ?? "") ??
+              problemaDaColeta({
                 valor: parseValorBR(dados.valorUnitario),
                 coletadoEm: deCampoDataHora(dados.coletadoEm),
                 documentoDoFornecedor: dados.documentoDoFornecedor,
                 validaAte: dados.validaAte,
-              });
+              }));
   const motivo = `motivo-coleta-${coleta?.id ?? "nova"}`;
 
   const gravar = () => {
@@ -532,10 +549,10 @@ function FormularioDaColeta({
         </div>
         <div className="min-w-0">
           <FormField label="Data e Hora da Coleta" required hint="Hora exigida para mídia e sítio eletrônico.">
-            <Input
-              type="datetime-local"
-              value={paraCampoDataHora(dados.coletadoEm)}
-              onChange={(e) => trocar("coletadoEm", e.target.value)}
+            <DateTimeInput
+              value={paraOCampoDaColeta(dados.coletadoEm)}
+              onChange={(valor) => trocar("coletadoEm", valor)}
+              max={dataBrasiliaISO()}
               ariaLabel="Data e Hora da Coleta"
             />
           </FormField>
@@ -562,10 +579,9 @@ function FormularioDaColeta({
         </div>
         <div className="min-w-0">
           <FormField label="Proposta Válida Até" hint="Na pesquisa direta.">
-            <Input
-              type="date"
+            <DateInput
               value={dados.validaAte ?? ""}
-              onChange={(e) => trocar("validaAte", e.target.value)}
+              onChange={(valor) => trocar("validaAte", valor)}
               ariaLabel="Proposta Válida Até"
             />
           </FormField>
@@ -672,6 +688,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
@@ -784,6 +801,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           value={props.rascunho}
           onChange={(e) => props.setRascunho(e.target.value)}
           rows={6}
+          ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
         <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />

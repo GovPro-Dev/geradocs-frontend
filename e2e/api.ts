@@ -148,6 +148,10 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/organizations/*/external-storage`, (rota) =>
     rota.fulfill({ json: { limitBytes: 104_857_600, usedBytes: 0, remainingBytes: 104_857_600, defined: false } }),
   )
+  // A leitura do documento de fora (ADR-142): sem nada achado, o assistente segue como antes.
+  await page.route(`${API}/external-readings`, (rota) =>
+    rota.fulfill({ json: { fileName: "arquivo.pdf", format: "PDF", pageCount: 1, textAvailable: true, text: "" } }),
+  )
   // Sem modelo de IA: é o padrão da instalação e o que roda hoje (ADR-029).
   await page.route(`${API}/ai/status`, (rota) => rota.fulfill({ json: { available: false } }))
   // Antes de `/users**`: a rota da foto é mais específica e devolve binário, não
@@ -271,6 +275,12 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
   // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
   await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
+  // As outras peças dos autos (ADR-141): o processo de partida não tem nenhuma.
+  await page.route(`${API}/procurement-processes/*/other-pieces`, (rota) => rota.fulfill({ json: [] }))
+  // A base documental (ADR-143): sem nada de fora, o editor não mostra o painel e a IA não pede ciência.
+  await page.route(`${API}/procurement-processes/*/documentary-base`, (rota) =>
+    rota.fulfill({ json: { documents: [], token: "vazia", acknowledgementRequired: false } }),
+  )
   // O quadro do caminho (ADR-121): o do processo novo.
   await page.route(`${API}/procurement-processes/*/path-board`, (rota) => rota.fulfill({ json: quadroVazio }))
   // "Avaliar caminho" (ADR-122): os três caminhos, sem avaliação.

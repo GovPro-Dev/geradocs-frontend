@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { Button, Dropdown, FormField, Input, Tag, Textarea, ValidationMsg } from "@/components/ui";
+import { Button, DateInput, Dropdown, FileButton, FormField, Input, Tag, Textarea, ValidationMsg } from "@/components/ui";
 import {
   IconBuilding,
   IconCalendar,
@@ -19,6 +19,7 @@ import { MelhorarRedacao } from "@/components/processos/melhorar-redacao";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
+import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao";
 import {
   useAnexarArquivoAoDfd,
   useAtualizarItensDoDfd,
@@ -34,8 +35,10 @@ import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-
 import {
   ATALHOS_DE_PRAZO,
   erroDaDataPrevista,
+  PRIMEIRO_DIA_DO_PRAZO,
   situacaoDoPrazo,
   somarDias,
+  ULTIMO_DIA_DO_PRAZO,
 } from "@/lib/processos/prazo-do-dfd";
 import { pendenciasDaFicha } from "@/lib/secretarias/ficha";
 
@@ -89,6 +92,12 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
         )}
       </div>
 
+      <PendenciaDaIncorporacao
+        processoId={processoId}
+        chave="DFD"
+        noProcesso={dfds.data.map((dfd) => dfd.nomeDoArquivo)}
+      />
+
       {registrando && (
         <RegistrarDfd
           processoId={processoId}
@@ -117,6 +126,10 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
 /** Onde o DFD por registrar fica na aba (§150); o arquivo não é guardado. */
 const chaveDoDfdNovo = (processoId: string) => `dfd-novo:${processoId}`;
 
+/** O DFD assinado sobe em PDF ou DOCX (ADR-035). */
+const FORMATOS_DO_DFD =
+  "application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 /** Registrar um DFD: quem formalizou, como o processo se refere a ele, e o arquivo. */
 function RegistrarDfd({
   processoId,
@@ -136,7 +149,6 @@ function RegistrarDfd({
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [dataPrevista, setDataPrevista] = useState("");
   const [problema, setProblema] = useState("");
-  const campoDeArquivo = useRef<HTMLInputElement>(null);
   const local = useRascunhoLocal(
     chaveDoDfdNovo(processoId),
     { secretaria, identificacao, dataPrevista, problema },
@@ -150,12 +162,14 @@ function RegistrarDfd({
   );
 
   const secretarias = tenant.data?.secretarias ?? [];
+  // A data é opcional, mas a digitada pela metade não vira "sem data".
+  const problemaNaData = erroDaDataPrevista(dataPrevista) ?? null;
   const impedimento =
     secretaria === ""
       ? "Escolha a secretaria que formalizou este DFD."
       : identificacao.trim() === ""
         ? "Informe o número ou o nome do DFD."
-        : null;
+        : problemaNaData;
 
   return (
     <div className="mb-3 rounded-lg border border-royal bg-surface p-4">
@@ -194,28 +208,18 @@ function RegistrarDfd({
         <div className="min-w-0">
           <FormField label="Arquivo assinado">
             <div className="flex items-center gap-2.5">
-              <input
-                ref={campoDeArquivo}
-                type="file"
-                accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                aria-label="Arquivo do DFD"
-                onChange={(e) => {
-                  const escolhido = e.target.files?.[0] ?? null;
+              <FileButton
+                accept={FORMATOS_DO_DFD}
+                ariaLabel="Arquivo do DFD"
+                onArquivo={(escolhido) => {
                   setArquivo(escolhido);
                   // Com o documento em mãos, o nome dele identifica melhor que
                   // um campo obrigatório em branco.
-                  if (escolhido && identificacao.trim() === "") setIdentificacao(escolhido.name);
+                  if (identificacao.trim() === "") setIdentificacao(escolhido.name);
                 }}
-                className="sr-only"
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<IconUpload size={14} />}
-                onClick={() => campoDeArquivo.current?.click()}
               >
                 Escolher arquivo
-              </Button>
+              </FileButton>
               <span className="min-w-0 flex-1 truncate text-xs text-text-3">
                 {arquivo ? arquivo.name : "Nenhum arquivo."}
               </span>
@@ -224,14 +228,15 @@ function RegistrarDfd({
         </div>
         <div className="min-w-0">
           <FormField label="Data prevista de conclusão">
-            <Input
-              type="date"
+            <DateInput
               value={dataPrevista}
-              onChange={(e) => setDataPrevista(e.target.value)}
+              onChange={setDataPrevista}
+              min={PRIMEIRO_DIA_DO_PRAZO}
+              max={ULTIMO_DIA_DO_PRAZO}
               ariaLabel="Data prevista de conclusão"
             />
             <AtalhosDePrazo onEscolher={setDataPrevista} />
-            {erroDaDataPrevista(dataPrevista) && <ValidationMsg type="error" msg={erroDaDataPrevista(dataPrevista)!} />}
+            {problemaNaData && <ValidationMsg type="error" msg={problemaNaData} />}
           </FormField>
         </div>
       </div>
@@ -282,7 +287,11 @@ function RegistrarDfd({
         >
           Cancelar
         </Button>
-        <p id={`motivo-dfd-${processoId}`} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>
+        {/* O problema da data já aparece embaixo do campo: aqui, só para o leitor de tela. */}
+        <p
+          id={`motivo-dfd-${processoId}`}
+          className={impedimento && impedimento !== problemaNaData ? "m-0 text-xs text-text-muted" : "sr-only"}
+        >
           {impedimento ?? "Tudo certo para registrar."}
         </p>
       </div>
@@ -294,13 +303,11 @@ function RegistrarDfd({
 function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }) {
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
   const [historicoAberto, setHistoricoAberto] = useState(false);
-  const campoDeArquivo = useRef<HTMLInputElement>(null);
   const anexarArquivo = useAnexarArquivoAoDfd(processoId);
   const remover = useRemoverDfd(processoId);
   const showToast = useToast();
 
-  const enviarArquivo = (arquivo: File | null) => {
-    if (!arquivo) return;
+  const enviarArquivo = (arquivo: File) => {
     anexarArquivo.mutate(
       { dfdId: dfd.id, arquivo },
       {
@@ -311,8 +318,6 @@ function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }
         onError: (erro) => showToast(erro instanceof Error ? erro.message : "Não foi possível anexar o arquivo."),
       },
     );
-    // Sem limpar, escolher o mesmo arquivo de novo não dispara `change`.
-    if (campoDeArquivo.current) campoDeArquivo.current.value = "";
   };
 
   return (
@@ -334,23 +339,15 @@ function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }
       <Tag tone={dfd.itens.length === 0 ? "warning" : "neutral"}>
         {dfd.itens.length === 0 ? "Sem itens" : `${dfd.itens.length} ${dfd.itens.length === 1 ? "item" : "itens"}`}
       </Tag>
-      <input
-        ref={campoDeArquivo}
-        type="file"
-        accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        aria-label={`Arquivo de ${dfd.nomeDoArquivo}`}
-        onChange={(e) => enviarArquivo(e.target.files?.[0] ?? null)}
-        className="sr-only"
-      />
-      <Button
-        size="sm"
-        variant="secondary"
+      <FileButton
+        accept={FORMATOS_DO_DFD}
+        ariaLabel={`Arquivo de ${dfd.nomeDoArquivo}`}
+        onArquivo={enviarArquivo}
         icon={<IconUpload size={13} />}
         disabled={anexarArquivo.isPending}
-        onClick={() => campoDeArquivo.current?.click()}
       >
         {anexarArquivo.isPending ? "Enviando..." : dfd.arquivo ? "Substituir" : "Anexar arquivo"}
-      </Button>
+      </FileButton>
       {dfd.arquivo && <BaixarDfd processoId={processoId} dfdId={dfd.id} nomeDoArquivo={dfd.nomeDoArquivo} />}
       {dfd.arquivo && (
         <Button size="sm" variant="secondary" onClick={() => setHistoricoAberto((aberto) => !aberto)}>
@@ -558,10 +555,11 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
       <RotuloDoDetalhe icone={<IconCalendar size={12} />}>Conclusão prevista</RotuloDoDetalhe>
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="w-40">
-          <Input
-            type="date"
+          <DateInput
             value={data}
-            onChange={(e) => setData(e.target.value)}
+            onChange={setData}
+            min={PRIMEIRO_DIA_DO_PRAZO}
+            max={ULTIMO_DIA_DO_PRAZO}
             ariaLabel={`Nova data prevista de ${dfd.nomeDoArquivo}`}
             autoFocus
             onKeyDown={(e) => {

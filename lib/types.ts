@@ -198,6 +198,12 @@ export interface Processo {
   estimativa?: { metodo?: MetodoDaEstimativa; fonte?: string }
   /** Os obrigatórios da modalidade e quantos já foram concluídos (ADR-050). */
   obrigatorios?: { total: number; concluidos: number }
+  /**
+   * Os opcionais da modalidade que o processo tem e quantos já foram concluídos
+   * (ADR-139). Documento fora da modalidade vigente não conta. Não entram no
+   * percentual.
+   */
+  opcionais?: { total: number; concluidos: number }
   /** Quando a plataforma deixou de acompanhar o processo. */
   encerradoEm?: string
   /** Por que foi encerrado com documento faltando — responde ao controle depois. */
@@ -458,6 +464,39 @@ export type EventoProcesso =
   // A ciência dos avisos sem IA do texto e de coerência (ADR-115 do back-end).
   | "aviso_ciente"
   | "coerencia_ciente"
+  // As outras peças dos autos (ADR-141 do back-end).
+  | "peca_anexada"
+  | "peca_corrigida"
+  | "peca_retirada"
+  | "base_documental_consultada"
+  // A ciência do envio à IA de terceiro: da base documental (ADR-143) e das leituras, despachos e conferências
+  // com IA. O comentário diz qual foi e o que foi.
+  | "ciencia_envio_ia"
+  // As demais ações que o servidor grava no processo (decisão do usuário em 20/12/2026: a trilha mostra todas).
+  | "modelo_trocado"
+  | "minuta_justificada"
+  | "divisao_conferida"
+  | "numero_da_peca_alterado"
+  | "retificacao_externa_anexada"
+  | "retificacao_externa_aplicada"
+  | "dfd_atualizado"
+  | "cotacao_registrada"
+  | "cotacao_alterada"
+  | "alternativa_de_mercado"
+  | "dotacao_declarada"
+  | "publicacao_do_edital"
+  | "caminho_sugerido"
+  | "caminho_escolhido"
+  | "despacho_de_resposta"
+  | "arquivamento_sugerido"
+  | "decisao_da_autoridade"
+  | "saneamento_determinado"
+  | "decisao_desfeita"
+  | "recomeco_do_processo"
+  | "orientacao_ia_enviada"
+  | "orientacao_ia_recusada"
+  | "proposta_ia_aceita"
+  | "proposta_ia_rejeitada"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
@@ -510,6 +549,11 @@ export interface VersaoExterna {
   datadoEm?: string
   /** O número da peça, quando informado; a errata o cita (ADR-109 do back-end). */
   peca?: string
+  /**
+   * Anexada depois, como anterior à vigente (ADR-140 do back-end): só
+   * histórico, nunca a vigente. Ausente nas anexadas em ordem.
+   */
+  anexadaComoAnterior?: true
   /** O nome de quem anexou. */
   anexadoPor: string
   anexadoEm: string
@@ -687,6 +731,11 @@ export interface AnexoExternoInput {
   datadoEm?: string
   /** O número da peça no processo físico ou no outro sistema (ADR-109 do back-end). */
   peca?: string
+  /**
+   * A versão esquecida, anterior à vigente (ADR-140 do back-end): entra no
+   * histórico sem tirar a vigente, também depois da v1.
+   */
+  anterior?: boolean
 }
 
 /**
@@ -701,6 +750,50 @@ export interface EspacoExterno {
   restante: number
   /** O administrador definiu o teto; falso no padrão. */
   definido: boolean
+}
+
+/**
+ * A espécie da outra peça dos autos (ADR-141 do back-end): o que não é um dos
+ * documentos da plataforma, mas fundamenta o processo.
+ */
+export type EspecieDaPeca = "Parecer" | "Despacho" | "Certidão" | "Publicação" | "Outra"
+
+/**
+ * Uma outra peça dos autos: parecer, despacho, certidão, publicação ou
+ * qualquer documento relevante do processo, guardado como chegou. Cada peça é
+ * independente, sem versões; a retirada fica listada, sem o arquivo.
+ */
+export interface OutraPeca {
+  id: string
+  especie: EspecieDaPeca
+  nome: string
+  /** `AAAA-MM-DD`, quando informada. */
+  datadaEm?: string
+  /** O número da peça no processo físico ou no outro sistema. */
+  peca?: string
+  nomeDoArquivo: string
+  formato: "PDF" | "DOCX"
+  /** Em bytes. */
+  tamanho: number
+  sha256: string
+  /** Falso no PDF digitalizado e na peça retirada. */
+  temTexto: boolean
+  /** O nome de quem anexou. */
+  anexadaPor: string
+  anexadaEm: string
+  /** A versão lida: corrigir e retirar a conferem, para não gravar por cima de outra mudança. */
+  versao: number
+  /** Presente na peça retirada, que não tem mais o arquivo. */
+  retirada?: { por: string; em: string; motivo: string }
+}
+
+/** Os dados de uma outra peça, ao anexar e ao corrigir. Só o nome e a espécie são obrigatórios. */
+export interface DadosDaOutraPeca {
+  especie: EspecieDaPeca
+  nome: string
+  /** `AAAA-MM-DD` */
+  datadaEm?: string
+  peca?: string
 }
 
 /** Um arquivo que o servidor imprimiu, com o que ele mediu. */

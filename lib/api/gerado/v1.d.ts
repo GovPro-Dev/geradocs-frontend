@@ -187,7 +187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -206,6 +206,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["read_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-readings/ai-completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-readings/ai-completion/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -347,7 +395,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -369,7 +417,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_4"];
+        patch: operations["update_5"];
         trace?: never;
     };
     "/api/v1/organizations/{organizationId}/ai-budget": {
@@ -609,7 +657,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_3"];
+        patch: operations["update_4"];
         trace?: never;
     };
     "/api/v1/procurement-processes/{id}/budget-appropriations": {
@@ -884,6 +932,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/ai-completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/archive-suggestion/draft": {
         parameters: {
             query?: never;
@@ -1060,6 +1124,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documentary-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentaryBase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documentary-base/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeDocumentaryBase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documentary-base/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchDocumentaryBase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}": {
         parameters: {
             query?: never;
@@ -1115,9 +1227,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["attach_1"];
+        post: operations["attach_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1147,7 +1259,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download_2"];
+        get: operations["download_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1181,7 +1293,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["attach"];
+        post: operations["attach_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1195,7 +1307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download_1"];
+        get: operations["download_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1323,7 +1435,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download"];
+        get: operations["download_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1723,7 +1835,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2132,6 +2244,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/other-pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post: operations["attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}/retirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/path-assessment": {
         parameters: {
             query?: never;
@@ -2449,7 +2625,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_2"];
+        patch: operations["update_3"];
         trace?: never;
     };
     "/api/v1/users/{userId}/avatar": {
@@ -2554,6 +2730,39 @@ export interface components {
             period?: string;
             remainingAmount?: number;
             spentAmount: number;
+        };
+        AiCompletionDocument: {
+            /** Format: int32 */
+            characters: number;
+            origin: string;
+            /** @enum {string} */
+            sending: "CUT" | "FULL" | "LEFT_OUT" | "NO_TEXT" | "PREVIOUS";
+        };
+        AiCompletionMasked: {
+            /** Format: int32 */
+            count: number;
+            marker: string;
+        };
+        AiCompletionSource: {
+            current: boolean;
+            /** @enum {string} */
+            kind: "DFD" | "DOCUMENT" | "OTHER_PIECE";
+            name: string;
+            /** @enum {string} */
+            pieceKind?: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            /** Format: int32 */
+            revision?: number;
+            text: string;
+            /** @enum {string} */
+            type?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+        };
+        AiCompletionSuggestion: {
+            display: string;
+            excerpt: string;
+            /** @enum {string} */
+            field: "DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER";
+            origin: string;
+            value: string;
         };
         AiDraftEvidence: {
             fact: string;
@@ -2727,10 +2936,11 @@ export interface components {
             /** Format: date */
             externalDatedOn?: string;
             pieceNumber?: string;
+            previous?: boolean;
         };
         AuditEntryResponse: {
             /** @enum {string} */
-            action: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+            action: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
             /** Format: uuid */
             actorId: string;
             actorName: string;
@@ -3156,6 +3366,11 @@ export interface components {
             secretaryCpf?: string;
             secretaryName?: string;
         };
+        DepartmentFound: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         DepartmentResponse: {
             acronym?: string;
             active: boolean;
@@ -3345,6 +3560,45 @@ export interface components {
             coherence: components["schemas"]["Coherence"][];
             warnings: components["schemas"]["Warning"][];
         };
+        DocumentaryBaseAcknowledgementRequest: {
+            token?: string;
+        };
+        DocumentaryBaseDocumentResponse: {
+            /** Format: int64 */
+            byteSize: number;
+            /** Format: uuid */
+            dfdId?: string;
+            /** Format: int32 */
+            dfdVersion?: number;
+            /** @enum {string} */
+            documentType?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            fileName: string;
+            historical: boolean;
+            key: string;
+            /** @enum {string} */
+            kind: "DFD_FILE" | "EXTERNAL_VERSION" | "OTHER_PIECE";
+            mediaType: string;
+            origin: string;
+            /** Format: uuid */
+            pieceId?: string;
+            /** Format: int32 */
+            revision?: number;
+            textAvailable: boolean;
+        };
+        DocumentaryBaseResponse: {
+            /** Format: date-time */
+            acknowledgedAt?: string;
+            acknowledgedBy?: string;
+            acknowledgementRequired: boolean;
+            documents: components["schemas"]["DocumentaryBaseDocumentResponse"][];
+            token: string;
+        };
+        DocumentaryBaseSearchHitResponse: {
+            document: components["schemas"]["DocumentaryBaseDocumentResponse"];
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+        };
         ErrataEntryView: {
             leiaSe?: string;
             ondeSeLe?: string;
@@ -3352,6 +3606,26 @@ export interface components {
             originalPage?: number;
             sectionCode: string;
             title: string;
+        };
+        ExternalReadingResponse: {
+            citedModality?: components["schemas"]["FoundProcurementModality"];
+            demandObject?: components["schemas"]["FoundString"];
+            department?: components["schemas"]["FoundDepartmentFound"];
+            description?: components["schemas"]["FoundString"];
+            documentDate?: components["schemas"]["FoundLocalDate"];
+            estimatedValue?: components["schemas"]["FoundBigDecimal"];
+            fileName: string;
+            format: string;
+            legalBasis?: components["schemas"]["FoundString"];
+            nature?: components["schemas"]["FoundObjectNature"];
+            /** Format: int32 */
+            pageCount?: number;
+            /** @enum {string} */
+            pieceKind?: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            processNumber?: components["schemas"]["FoundString"];
+            recognizedType?: string;
+            text: string;
+            textAvailable: boolean;
         };
         ExternalRectificationChoicesRequest: {
             choices: components["schemas"]["BlockChoice"][];
@@ -3411,6 +3685,7 @@ export interface components {
             usedBytes: number;
         };
         ExternalVersionResponse: {
+            attachedAsPrevious: boolean;
             /** Format: date-time */
             attachedAt: string;
             attachedBy: string;
@@ -3519,6 +3794,45 @@ export interface components {
             quantity?: number;
             unit?: string;
         };
+        FoundBigDecimal: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: number;
+        };
+        FoundDepartmentFound: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: components["schemas"]["DepartmentFound"];
+        };
+        FoundLocalDate: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: date */
+            value: string;
+        };
+        FoundObjectNature: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** @enum {string} */
+            value: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
+        };
+        FoundProcurementModality: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** @enum {string} */
+            value: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+        };
+        FoundString: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            value: string;
+        };
         GeneralRegulationResponse: {
             amendedBy?: string;
             annotationsOnly: boolean;
@@ -3578,6 +3892,7 @@ export interface components {
             verificationCode?: string;
         };
         GeneratedSectionResponse: {
+            consultedDocuments: string[];
             guidanceWarnings: string[];
             /** Format: uuid */
             proposalId: string;
@@ -3615,6 +3930,28 @@ export interface components {
             /** @enum {string} */
             kind: "CATALOG_CODE" | "DELIVERY_DEADLINE" | "SPECIFICATION" | "UNIT" | "UNIT_PRICE";
             values: components["schemas"]["DivergentValueView"][];
+        };
+        IncorporationAiCompletionRecordRequest: {
+            fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId: string;
+        };
+        IncorporationAiCompletionRequest: {
+            acknowledged: boolean;
+            documents: components["schemas"]["AiCompletionSource"][];
+            fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId?: string;
+        };
+        IncorporationAiCompletionResponse: {
+            /** Format: int32 */
+            characters: number;
+            documents: components["schemas"]["AiCompletionDocument"][];
+            masked: components["schemas"]["AiCompletionMasked"][];
+            missing: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId?: string;
+            suggestions: components["schemas"]["AiCompletionSuggestion"][];
         };
         Item: {
             /** @enum {string} */
@@ -4121,6 +4458,47 @@ export interface components {
             targetSectionCode?: string;
             title: string;
         };
+        OtherPieceRequest: {
+            /** Format: date */
+            datedOn?: string;
+            /** @enum {string} */
+            kind?: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            name?: string;
+            pieceNumber?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        OtherPieceResponse: {
+            active: boolean;
+            /** Format: date-time */
+            attachedAt: string;
+            attachedBy: string;
+            /** Format: int64 */
+            byteSize: number;
+            /** Format: date */
+            datedOn?: string;
+            fileName: string;
+            id: string;
+            /** @enum {string} */
+            kind: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            kindLabel: string;
+            mediaType: string;
+            name: string;
+            pieceNumber?: string;
+            /** Format: date-time */
+            retiredAt?: string;
+            retiredBy?: string;
+            retirementReason?: string;
+            sha256: string;
+            textAvailable: boolean;
+            /** Format: int32 */
+            version: number;
+        };
+        OtherPieceRetirementRequest: {
+            reason?: string;
+            /** Format: int32 */
+            version?: number;
+        };
         PageProcurementProcessResponse: {
             content?: components["schemas"]["ProcurementProcessResponse"][];
             empty?: boolean;
@@ -4375,6 +4753,10 @@ export interface components {
             openConditioningFindings: number;
             /** Format: int32 */
             openFindings: number;
+            /** Format: int32 */
+            optionalDocuments: number;
+            /** Format: int32 */
+            optionalDocumentsDone: number;
             /** Format: uuid */
             organizationId: string;
             /** @enum {string} */
@@ -5257,7 +5639,7 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                action?: "AI_BUDGET_DEFINED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+                action?: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
                 actorId?: string;
                 from?: string;
                 page?: number;
@@ -5479,7 +5861,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -5523,6 +5905,81 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TemplateResponse"];
+                };
+            };
+        };
+    };
+    read_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ExternalReadingResponse"];
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncorporationAiCompletionResponse"];
+                };
+            };
+        };
+    };
+    preview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncorporationAiCompletionResponse"];
                 };
             };
         };
@@ -5738,7 +6195,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -5804,7 +6261,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: {
@@ -6396,7 +6853,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: {
@@ -7013,6 +7470,30 @@ export interface operations {
             };
         };
     };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRecordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     draftArchiveSuggestion: {
         parameters: {
             query?: never;
@@ -7360,6 +7841,78 @@ export interface operations {
             };
         };
     };
+    documentaryBase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentaryBaseResponse"];
+                };
+            };
+        };
+    };
+    acknowledgeDocumentaryBase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentaryBaseAcknowledgementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentaryBaseResponse"];
+                };
+            };
+        };
+    };
+    searchDocumentaryBase: {
+        parameters: {
+            query?: {
+                q?: null | string;
+            };
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentaryBaseSearchHitResponse"][];
+                };
+            };
+        };
+    };
     open: {
         parameters: {
             query?: never;
@@ -7429,7 +7982,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -7452,7 +8005,7 @@ export interface operations {
             };
         };
     };
-    attach_1: {
+    attach_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -7510,7 +8063,7 @@ export interface operations {
             };
         };
     };
-    download_2: {
+    download_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -7586,7 +8139,7 @@ export interface operations {
             };
         };
     };
-    attach: {
+    attach_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -7617,7 +8170,7 @@ export interface operations {
             };
         };
     };
-    download_1: {
+    download_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -7877,7 +8430,7 @@ export interface operations {
             };
         };
     };
-    download: {
+    download_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -8554,7 +9107,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -9426,6 +9979,135 @@ export interface operations {
             };
         };
     };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtherPieceResponse"][];
+                };
+            };
+        };
+    };
+    attach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados?: components["schemas"]["OtherPieceRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtherPieceResponse"];
+                };
+            };
+        };
+    };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pieceId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherPieceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtherPieceResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pieceId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pieceId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherPieceRetirementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtherPieceResponse"];
+                };
+            };
+        };
+    };
     view_1: {
         parameters: {
             query?: never;
@@ -10085,7 +10767,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: {

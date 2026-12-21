@@ -1,8 +1,6 @@
 "use client"
 
-import { useRef } from "react"
-
-import { Button, Tag } from "@/components/ui"
+import { Button, FileButton, Tag } from "@/components/ui"
 import { IconCamera, IconTrash } from "@/components/ui/icons"
 import { FotoDePerfil } from "@/components/shared/foto-de-perfil"
 import { LoadingState } from "@/components/shared/estados"
@@ -35,7 +33,6 @@ export default function MeuPerfil() {
   const foto = useFotoDePerfil(usuario?.id)
   const enviar = useEnviarFotoDePerfil(usuario?.id)
   const remover = useRemoverFotoDePerfil(usuario?.id)
-  const seletor = useRef<HTMLInputElement>(null)
 
   if (sessao.isPending || !usuario) return <LoadingState label="Carregando perfil..." />
 
@@ -62,30 +59,16 @@ export default function MeuPerfil() {
         <div className="flex flex-col items-center rounded-card border border-border bg-surface p-6 text-center">
           <FotoDePerfil usuarioId={usuario.id} iniciais={usuario.iniciais} tamanho={96} className="text-3xl" />
 
-          <input
-            ref={seletor}
-            type="file"
-            accept={FORMATOS_DE_FOTO}
-            className="hidden"
-            aria-label="Escolher foto de perfil"
-            onChange={(e) => {
-              const arquivo = e.target.files?.[0]
-              // Zera o valor: escolher o mesmo arquivo duas vezes seguidas não
-              // dispara `change`, e a segunda tentativa pareceria travada.
-              e.target.value = ""
-              if (arquivo) escolher(arquivo)
-            }}
-          />
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
+            <FileButton
+              accept={FORMATOS_DE_FOTO}
+              ariaLabel="Escolher foto de perfil"
+              onArquivo={escolher}
               icon={<IconCamera size={14} />}
               disabled={enviar.isPending}
-              onClick={() => seletor.current?.click()}
             >
               {enviar.isPending ? "Enviando..." : foto.url ? "Trocar foto" : "Adicionar foto"}
-            </Button>
+            </FileButton>
             {foto.url && (
               <Button
                 size="sm"

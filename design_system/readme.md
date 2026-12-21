@@ -67,7 +67,7 @@ In the app the fonts are local `woff2` files in `app/fonts/` (Fontsource, OFL): 
 - `styles.css` — global entry; imports everything under `tokens/`.
 - `tokens/` — `colors.css`, `typography.css`, `layout.css` (spacing, radii, borders, motion).
 - `assets/` — artes da marca aprovada em SVG e PNG: `geradocs-{mark,logo}[-white]`, `govpro-{mark,logo}[-white]`, `geradocs-endosso-govpro[-white]` e `geradocs-carregando[-white].gif` (ver convenção acima).
-- `components/core/` — Button, StatusBadge, DocPill, Tag, Toggle, Input, Textarea, Select, MoneyInput, QuantityInput, FormField, FileUpload, ChoiceCard, StatCard, SectionBlock, ValidationMsg, StepIndicator, ProgressBar, SearchInput, FilterTabs.
+- `components/core/` — Button, StatusBadge, DocPill, Tag, Toggle, FileButton, Input, Textarea, Dropdown, DateInput, Checkbox, MoneyInput, QuantityInput, FormField, FileUpload, ChoiceCard, StatCard, SectionBlock, ValidationMsg, StepIndicator, ProgressBar, SearchInput, FilterTabs.
 - `components/chrome/` — Sidebar, Header (app shell).
 - `ui_kits/geradocs/` — interactive recreation of the app (Dashboard, Processos, Novo Processo wizard, ETP editor).
 - `guidelines/` — foundation specimen cards shown in the Design System tab.
@@ -76,11 +76,13 @@ In the app the fonts are local `woff2` files in `app/fonts/` (Fontsource, OFL): 
 ### Intentional additions
 
 - `ProgressBar`, `SearchInput`, `FilterTabs` — extracted from repeated inline patterns in the source views (ETP progress, header/list search, ProcessList status filter), not inventions.
+- `ProgressoSegmentado` — a barra com um segmento por item, para o progresso que tem itens opcionais (`components/feedback/ProgressoSegmentado.prompt.md`): os obrigatórios em azul contam no percentual; os opcionais em cinza aparecem e não contam.
+- **Controles de formulário da plataforma** (app `docs/decisions.md` §152): `DateInput`/`DateTimeInput` (calendário próprio, `components/forms/DateInput.prompt.md`), `Dropdown` (`Dropdown.prompt.md`), `Checkbox` (`Checkbox.prompt.md`) e `FileButton` (`components/actions/FileButton.prompt.md`). O `Select` nativo saiu do kit. Fora de `components/ui`, o lint barra `<select>` e `<input>` de data, caixa de marcar, opção e arquivo.
 - `MoneyInput` / `QuantityInput` — the masked pt-BR money and quantity fields (`components/forms/MoneyInput.prompt.md`). They own the formatting so no screen can forget it.
 - **Login / auth screen** — `components/chrome/Login.prompt.md`. Outside the app shell, navy gradient background, official GeraDocs logo + GovPro credit. `Input` gained `type` (`text`/`password`/`email`), `autoComplete` and `onKeyDown` (backward-compatible) for the credential fields.
 - **Perfil de acesso** — o chip do perfil (`admin_geral`/`coordenador`/`servidor`) usa `Tag` (`warning`/`success`/`neutral`); é distinto do vocabulário de status de processo.
 - **AI moments (app `docs/decisions.md` §107, §109):** the one exception to "subtle and functional only" animation, requested by the product: while the AI works, `IaTrabalhando` shows the drawing brand symbol, the tricolor rule and the step in brand colors, inside a card whose border runs the brand colors (`ia-aura`); the returned text is written into the field word by word in 0.7 to 1.6 s (`useRevelacaoDaIa`). All of it turns off under `prefers-reduced-motion`. The plan's AI limit opens `AvisoDeLimiteDaIa`, a modal with the GovPro contact.
-- App-side extensions with no `.prompt.md` here, approved and registered in the app's `docs/decisions.md` §17: `Dropdown` (+ `DropdownOption`), `CheckMark`, `MarcaCarregando` (animated brand symbol for loading states). Conversely, `CardPanel` is specified in `SectionBlock.prompt.md` but is not exported by the app barrel.
+- App-side extensions with no `.prompt.md` here, approved and registered in the app's `docs/decisions.md` §17: `CheckMark`, `MarcaCarregando` (animated brand symbol for loading states). Conversely, `CardPanel` is specified in `SectionBlock.prompt.md` but is not exported by the app barrel.
 
 ### Known gaps
 

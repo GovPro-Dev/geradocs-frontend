@@ -65,6 +65,91 @@
         "required" : [ "available", "defined", "spentAmount" ],
         "type" : "object"
       },
+      "AiCompletionDocument" : {
+        "properties" : {
+          "characters" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "sending" : {
+            "enum" : [ "CUT", "FULL", "LEFT_OUT", "NO_TEXT", "PREVIOUS" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "characters", "origin", "sending" ],
+        "type" : "object"
+      },
+      "AiCompletionMasked" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marker" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "marker" ],
+        "type" : "object"
+      },
+      "AiCompletionSource" : {
+        "properties" : {
+          "current" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "enum" : [ "DFD", "DOCUMENT", "OTHER_PIECE" ],
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "pieceKind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "current", "kind", "name", "text" ],
+        "type" : "object"
+      },
+      "AiCompletionSuggestion" : {
+        "properties" : {
+          "display" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "field" : {
+            "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "display", "excerpt", "field", "origin", "value" ],
+        "type" : "object"
+      },
       "AiDraftEvidence" : {
         "properties" : {
           "fact" : {
@@ -535,6 +620,9 @@
           },
           "pieceNumber" : {
             "type" : "string"
+          },
+          "previous" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -542,7 +630,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_RESTARTED_FROM", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_DOCUMENTARY_BASE_USED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "OTHER_PIECE_ATTACHED", "OTHER_PIECE_RETIRED", "OTHER_PIECE_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_RESTARTED_FROM", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           },
           "actorId" : {
@@ -1849,6 +1937,19 @@
         },
         "type" : "object"
       },
+      "DepartmentFound" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
       "DepartmentResponse" : {
         "properties" : {
           "acronym" : {
@@ -2397,6 +2498,107 @@
         "required" : [ "coherence", "warnings" ],
         "type" : "object"
       },
+      "DocumentaryBaseAcknowledgementRequest" : {
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DocumentaryBaseDocumentResponse" : {
+        "properties" : {
+          "byteSize" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "dfdId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "dfdVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "documentType" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "historical" : {
+            "type" : "boolean"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "DFD_FILE", "EXTERNAL_VERSION", "OTHER_PIECE" ],
+            "type" : "string"
+          },
+          "mediaType" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "pieceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "byteSize", "fileName", "historical", "key", "kind", "mediaType", "origin", "textAvailable" ],
+        "type" : "object"
+      },
+      "DocumentaryBaseResponse" : {
+        "properties" : {
+          "acknowledgedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "acknowledgedBy" : {
+            "type" : "string"
+          },
+          "acknowledgementRequired" : {
+            "type" : "boolean"
+          },
+          "documents" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DocumentaryBaseDocumentResponse"
+            },
+            "type" : "array"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "acknowledgementRequired", "documents", "token" ],
+        "type" : "object"
+      },
+      "DocumentaryBaseSearchHitResponse" : {
+        "properties" : {
+          "document" : {
+            "$ref" : "#/components/schemas/DocumentaryBaseDocumentResponse"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "document", "excerpt" ],
+        "type" : "object"
+      },
       "ErrataEntryView" : {
         "properties" : {
           "leiaSe" : {
@@ -2417,6 +2619,62 @@
           }
         },
         "required" : [ "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "ExternalReadingResponse" : {
+        "properties" : {
+          "citedModality" : {
+            "$ref" : "#/components/schemas/FoundProcurementModality"
+          },
+          "demandObject" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "department" : {
+            "$ref" : "#/components/schemas/FoundDepartmentFound"
+          },
+          "description" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "documentDate" : {
+            "$ref" : "#/components/schemas/FoundLocalDate"
+          },
+          "estimatedValue" : {
+            "$ref" : "#/components/schemas/FoundBigDecimal"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "format" : {
+            "type" : "string"
+          },
+          "legalBasis" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "nature" : {
+            "$ref" : "#/components/schemas/FoundObjectNature"
+          },
+          "pageCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pieceKind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "processNumber" : {
+            "$ref" : "#/components/schemas/FoundString"
+          },
+          "recognizedType" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "fileName", "format", "text", "textAvailable" ],
         "type" : "object"
       },
       "ExternalRectificationChoicesRequest" : {
@@ -2587,6 +2845,9 @@
       },
       "ExternalVersionResponse" : {
         "properties" : {
+          "attachedAsPrevious" : {
+            "type" : "boolean"
+          },
           "attachedAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -2639,7 +2900,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "attachedAt", "attachedBy", "byteSize", "current", "documentType", "fileName", "mediaType", "revision", "sha256", "textAvailable" ],
+        "required" : [ "attachedAsPrevious", "attachedAt", "attachedBy", "byteSize", "current", "documentType", "fileName", "mediaType", "revision", "sha256", "textAvailable" ],
         "type" : "object"
       },
       "FinalizeDocumentRequest" : {
@@ -2898,6 +3159,105 @@
         "required" : [ "demand", "foreseen" ],
         "type" : "object"
       },
+      "FoundBigDecimal" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundDepartmentFound" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/DepartmentFound"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundLocalDate" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundObjectNature" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "enum" : [ "GOODS", "SERVICES", "SERVICES_WITH_DEDICATED_LABOR", "WORKS_AND_ENGINEERING" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundProcurementModality" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "enum" : [ "ACCREDITATION", "AUCTION", "COMPETITION", "COMPETITIVE_DIALOGUE", "CONTEST", "DIRECT_AWARD_ARTICLE_75", "ELECTRONIC_AUCTION", "SOLE_SOURCE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
+      "FoundString" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "value" ],
+        "type" : "object"
+      },
       "GeneralRegulationResponse" : {
         "properties" : {
           "amendedBy" : {
@@ -3066,6 +3426,12 @@
       },
       "GeneratedSectionResponse" : {
         "properties" : {
+          "consultedDocuments" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "guidanceWarnings" : {
             "items" : {
               "type" : "string"
@@ -3080,7 +3446,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "guidanceWarnings", "proposalId", "text" ],
+        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "text" ],
         "type" : "object"
       },
       "GenerationJobResponse" : {
@@ -3177,6 +3543,94 @@
           }
         },
         "required" : [ "itemDescription", "kind", "values" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionRecordRequest" : {
+        "properties" : {
+          "fields" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "maxItems" : 7,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "fields", "readingId" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionRequest" : {
+        "properties" : {
+          "acknowledged" : {
+            "type" : "boolean"
+          },
+          "documents" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionSource"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "fields" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "maxItems" : 7,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "acknowledged", "documents", "fields" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionResponse" : {
+        "properties" : {
+          "characters" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "documents" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionDocument"
+            },
+            "type" : "array"
+          },
+          "masked" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionMasked"
+            },
+            "type" : "array"
+          },
+          "missing" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "suggestions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionSuggestion"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "characters", "documents", "masked", "missing", "suggestions" ],
         "type" : "object"
       },
       "Item" : {
@@ -4516,6 +4970,107 @@
         "required" : [ "content", "sectionCode", "title" ],
         "type" : "object"
       },
+      "OtherPieceRequest" : {
+        "properties" : {
+          "datedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pieceNumber" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "OtherPieceResponse" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "attachedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "attachedBy" : {
+            "type" : "string"
+          },
+          "byteSize" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "datedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "kindLabel" : {
+            "type" : "string"
+          },
+          "mediaType" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pieceNumber" : {
+            "type" : "string"
+          },
+          "retiredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "retiredBy" : {
+            "type" : "string"
+          },
+          "retirementReason" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "textAvailable" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "active", "attachedAt", "attachedBy", "byteSize", "fileName", "id", "kind", "kindLabel", "mediaType", "name", "sha256", "textAvailable", "version" ],
+        "type" : "object"
+      },
+      "OtherPieceRetirementRequest" : {
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageProcurementProcessResponse" : {
         "properties" : {
           "content" : {
@@ -4830,6 +5385,7 @@
             "type" : "string"
           },
           "unitPrice" : {
+            "maximum" : 9.9999999999E8,
             "minimum" : 0.01,
             "type" : "number"
           }
@@ -5221,6 +5777,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "optionalDocuments" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "optionalDocumentsDone" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "organizationId" : {
             "format" : "uuid",
             "type" : "string"
@@ -5280,7 +5844,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
+        "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "optionalDocuments", "optionalDocumentsDone", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
       "ProposedHomologation" : {
@@ -7708,7 +8272,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "AI_BUDGET_DEFINED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_RESTARTED_FROM", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
+            "enum" : [ "AI_BUDGET_DEFINED", "AI_DOCUMENTARY_BASE_USED", "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "AI_GUIDANCE_BLOCKED", "AI_GUIDANCE_USED", "AI_PROPOSAL_ACCEPTED", "AI_PROPOSAL_REJECTED", "AUTHORITY_DECISION_UNDONE", "BUDGET_APPROPRIATION_DECLARED", "BUDGET_APPROPRIATION_REMOVED", "BUDGET_APPROPRIATION_UPDATED", "BUNDLE_EXPORTED", "CONTRACTING_CONTEXTS_CONFIRMED", "DEPARTMENT_CREATED", "DEPARTMENT_DEACTIVATED", "DEPARTMENT_UPDATED", "DFD_ATTACHED", "DFD_REMOVED", "DFD_UPDATED", "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED", "DOCUMENT_DOWNLOADED", "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED", "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED", "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED", "DOCUMENT_EXTERNAL_VERSION_ATTACHED", "DOCUMENT_FINALIZED", "DOCUMENT_GENERATED", "DOCUMENT_MODEL_JUSTIFIED", "DOCUMENT_REGULATION_NOTICE_KEPT", "DOCUMENT_SEGMENTATION_CONFIRMED", "DOCUMENT_STRUCTURE_CHANGED", "DOCUMENT_WARNING_ACKNOWLEDGED", "EXTERNAL_STORAGE_LIMIT_DEFINED", "FINDING_CHECKED", "FINDING_EXCLUDED", "FINDING_RECORDED", "FINDING_REOPENED", "FINDING_RESOLVED", "FINDING_UPDATED", "LOGIN_FAILED", "LOGIN_SUCCEEDED", "MANIFESTATION_ATTACHED", "MANIFESTATION_EXCLUDED", "MANIFESTATION_UPDATED", "MARKET_ALTERNATIVE_RECORDED", "MARKET_ALTERNATIVE_REMOVED", "MARKET_ALTERNATIVE_UPDATED", "NOTICE_PUBLICATION_DECLARED", "ORGANIZATION_CREATED", "ORGANIZATION_DEACTIVATED", "ORGANIZATION_LETTERHEAD_UPDATED", "ORGANIZATION_UPDATED", "OTHER_PIECE_ATTACHED", "OTHER_PIECE_RETIRED", "OTHER_PIECE_UPDATED", "PASSWORD_RESET_COMPLETED", "PASSWORD_RESET_REQUESTED", "PATH_ASSESSED", "PATH_CHOSEN", "PCA_IMPORTED", "PRICE_QUOTE_RECORDED", "PRICE_QUOTE_REMOVED", "PRICE_QUOTE_UPDATED", "PROCESS_ARCHIVED", "PROCESS_ARCHIVE_SUGGESTED", "PROCESS_RESTARTED_FROM", "PROCESS_SANITATION_ORDERED", "PROCUREMENT_PROCESS_CLOSED", "PROCUREMENT_PROCESS_CREATED", "PROCUREMENT_PROCESS_IMPORTED", "PROCUREMENT_PROCESS_REOPENED", "PROCUREMENT_PROCESS_UPDATED", "REGULATION_ADDED", "REGULATION_FILE_REPLACED", "REGULATION_REINSTATED", "REGULATION_REMOVED", "REGULATION_REVOKED", "REGULATION_UPDATED", "RESPONSE_DISPATCH_GENERATED", "SECTION_DISPENSED", "SECTION_WRITTEN", "STRUCTURE_MODEL_DEACTIVATED", "STRUCTURE_MODEL_PUBLISHED", "TEMPLATE_PUBLISHED", "USER_CPF_REVEALED", "USER_CREATED", "USER_DEACTIVATED", "USER_ORGANIZATION_TRANSFERRED", "USER_PASSWORD_RESET", "USER_UPDATED" ],
             "type" : "string"
           }
         }, {
@@ -7993,7 +8557,7 @@
     },
     "/api/v1/document-templates/{documentType}" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -8056,6 +8620,96 @@
           }
         },
         "tags" : [ "document-template-admin-controller" ]
+      }
+    },
+    "/api/v1/external-readings" : {
+      "post" : {
+        "operationId" : "read_3",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalReadingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "external-reading-controller" ]
+      }
+    },
+    "/api/v1/external-readings/ai-completion" : {
+      "post" : {
+        "operationId" : "complete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncorporationAiCompletionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
+      }
+    },
+    "/api/v1/external-readings/ai-completion/preview" : {
+      "post" : {
+        "operationId" : "preview_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncorporationAiCompletionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
       }
     },
     "/api/v1/general-regulations" : {
@@ -8269,7 +8923,7 @@
     },
     "/api/v1/organizations" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "responses" : {
           "200" : {
             "content" : {
@@ -8341,7 +8995,7 @@
         "tags" : [ "organization-controller" ]
       },
       "patch" : {
-        "operationId" : "update_4",
+        "operationId" : "update_5",
         "parameters" : [ {
           "in" : "header",
           "name" : "If-Match",
@@ -9165,7 +9819,7 @@
         "tags" : [ "procurement-process-controller" ]
       },
       "patch" : {
-        "operationId" : "update_3",
+        "operationId" : "update_4",
         "parameters" : [ {
           "in" : "header",
           "name" : "If-Match",
@@ -10073,6 +10727,36 @@
         "tags" : [ "procurement-process-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/ai-completion" : {
+      "post" : {
+        "operationId" : "record",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRecordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/archive-suggestion/draft" : {
       "post" : {
         "operationId" : "draftArchiveSuggestion",
@@ -10585,6 +11269,107 @@
         "tags" : [ "dfd-text-improvement-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/documentary-base" : {
+      "get" : {
+        "operationId" : "documentaryBase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentaryBaseResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "documentary-base-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documentary-base/acknowledgement" : {
+      "post" : {
+        "operationId" : "acknowledgeDocumentaryBase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DocumentaryBaseAcknowledgementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentaryBaseResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "documentary-base-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documentary-base/search" : {
+      "get" : {
+        "operationId" : "searchDocumentaryBase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocumentaryBaseSearchHitResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "documentary-base-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}" : {
       "get" : {
         "operationId" : "open",
@@ -10700,7 +11485,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -10736,7 +11521,7 @@
         "tags" : [ "external-rectification-controller" ]
       },
       "post" : {
-        "operationId" : "attach_1",
+        "operationId" : "attach_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -10840,7 +11625,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-rectifications/{revision}/file" : {
       "get" : {
-        "operationId" : "download_2",
+        "operationId" : "download_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -10978,7 +11763,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions" : {
       "post" : {
-        "operationId" : "attach",
+        "operationId" : "attach_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -11032,7 +11817,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/external-versions/{revision}/file" : {
       "get" : {
-        "operationId" : "download_1",
+        "operationId" : "download_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -11493,7 +12278,7 @@
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/files/{fileId}" : {
       "get" : {
-        "operationId" : "download",
+        "operationId" : "download_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "documentType",
@@ -12689,7 +13474,7 @@
     },
     "/api/v1/procurement-processes/{processId}/external-documents" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "processId",
@@ -14075,6 +14860,206 @@
         "tags" : [ "path-board-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/other-pieces" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/OtherPieceResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "other-piece-controller" ]
+      },
+      "post" : {
+        "operationId" : "attach",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "dados" : {
+                    "$ref" : "#/components/schemas/OtherPieceRequest"
+                  },
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OtherPieceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "other-piece-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}" : {
+      "put" : {
+        "operationId" : "update_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pieceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OtherPieceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OtherPieceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "other-piece-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}/file" : {
+      "get" : {
+        "operationId" : "download",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pieceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "other-piece-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/other-pieces/{pieceId}/retirement" : {
+      "post" : {
+        "operationId" : "retire",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pieceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OtherPieceRetirementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OtherPieceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "other-piece-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/path-assessment" : {
       "get" : {
         "operationId" : "view_1",
@@ -14906,7 +15891,7 @@
         "tags" : [ "user-controller" ]
       },
       "patch" : {
-        "operationId" : "update_2",
+        "operationId" : "update_3",
         "parameters" : [ {
           "in" : "header",
           "name" : "If-Match",

@@ -1,6 +1,6 @@
 "use client"
 
-import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
@@ -26,8 +26,21 @@ import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
 import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
+import { lerDocumento } from "@/lib/api/leitura-client"
+import {
+  completarComIa,
+  previaDoCompletar,
+  registrarCompletarComIa,
+  type PedidoDoCompletar,
+} from "@/lib/api/completar-com-ia-client"
 import type { Respostas } from "@/lib/onboarding/respostas"
 import { acompanharIa } from "@/lib/api/acompanhar-ia"
+import { comCienciaDaBase } from "@/lib/api/ciencia-da-base"
+import {
+  buscarNaBaseDocumental,
+  darCienciaDaBaseDocumental,
+  obterBaseDocumental,
+} from "@/lib/api/base-documental-client"
 import { revisarAta } from "@/lib/api/ata-client"
 import {
   analisarClausulasCondicionais,
@@ -55,12 +68,20 @@ import {
 } from "@/lib/api/avisos-client"
 import {
   anexarVersaoExterna,
-  anexarVersoesExternas,
+  type ChaveDoEnvio,
+  type DocumentosDoEnvio,
   definirEspacoExterno,
+  enviarDocumentosDoIncorporado,
   definirNumeroDaPeca,
   lerEspacoExterno,
   listarVersoesExternas,
 } from "@/lib/api/documento-externo-client"
+import {
+  anexarOutraPeca,
+  corrigirOutraPeca,
+  listarOutrasPecas,
+  retirarOutraPeca,
+} from "@/lib/api/outras-pecas-client"
 import {
   desativarModelo,
   detalheDoModelo,
@@ -155,11 +176,13 @@ import {
   registrarDecisaoDaAutoridade,
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
+import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
 import type {
   AberturaDoProcessoNovo,
   AnexoExternoInput,
+  DadosDaOutraPeca,
   Apontamento,
   ApontamentoInput,
   AtendimentoInput,
@@ -173,6 +196,7 @@ import type {
   EnvioDaLeitura,
   EnvioDaLeituraDaImagem,
   MetodoDaEstimativa,
+  Processo,
   TipoDocumento,
   Tenant,
 } from "@/lib/types"
@@ -216,6 +240,8 @@ export const chaves = {
   despachosDaJuntada: (processoId: string) => ["despachos-da-juntada", processoId] as const,
   geracoes: (processoId: string, tipo: TipoDocumento) => ["geracoes", processoId, tipo] as const,
   versoesExternas: (processoId: string) => ["versoes-externas", processoId] as const,
+  outrasPecas: (processoId: string) => ["outras-pecas", processoId] as const,
+  baseDocumental: (processoId: string) => ["base-documental", processoId] as const,
   retificacoesExternas: (processoId: string, tipo: TipoDocumento) =>
     ["retificacoes-externas", processoId, tipo] as const,
   espacoExterno: (entidadeId: string) => ["espaco-externo", entidadeId] as const,
@@ -463,6 +489,32 @@ export function useDocumentoEmElaboracao(processoId: string, tipo: TipoDocumento
   })
 }
 
+/**
+ * Os documentos que o servidor dá por concluídos, entre os `tipos` pedidos.
+ *
+ * É o mesmo critério das contagens do processo (status FINAL; ADR-050 e
+ * ADR-139 do back-end), e não o acervo: concluir e imprimir são dois passos, e
+ * o documento concluído cuja impressão falhou fica sem arquivo. A chave e a
+ * consulta são as de `useSecoes`, então o quadro, que já pede cada documento,
+ * não faz chamada nova.
+ *
+ * @returns os tipos concluídos, na ordem pedida; `undefined` enquanto algum
+ *          documento não chegou ou não pôde ser lido
+ */
+export function useDocumentosConcluidos(processoId: string, tipos: TipoDocumento[]) {
+  return useQueries({
+    queries: tipos.map((tipo) => ({
+      queryKey: chaves.secoes(processoId, tipo),
+      queryFn: () => api.getDocumento(processoId, tipo),
+      enabled: processoId !== "",
+    })),
+    combine: (resultados) =>
+      resultados.every((r) => r.isSuccess)
+        ? tipos.filter((_, i) => resultados[i]?.data?.concluido === true)
+        : undefined,
+  })
+}
+
 export function useSecoes(processoId: string, tipo: TipoDocumento, disponivel = true) {
   return useQuery({
     queryKey: chaves.secoes(processoId, tipo),
@@ -565,8 +617,10 @@ export function useRejeitarPropostaDeIa(processoId: string, tipo: TipoDocumento)
 export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string }) =>
-      acompanharIa(() =>
-        gerarRascunhoDaSecaoComFontes(processoId, tipo, input.secaoId, input.rascunho, input.orientacao),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() =>
+          gerarRascunhoDaSecaoComFontes(processoId, tipo, input.secaoId, input.rascunho, input.orientacao),
+        ),
       ),
   })
 }
@@ -655,7 +709,9 @@ export function useManterDianteDoAviso(processoId: string, tipo: TipoDocumento) 
 export function useRevisarSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; texto: string }) =>
-      acompanharIa(() => api.revisarSecao(processoId, tipo, input.secaoId, input.texto)),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() => api.revisarSecao(processoId, tipo, input.secaoId, input.texto)),
+      ),
   })
 }
 
@@ -683,12 +739,27 @@ export function useEncerrarProcesso() {
  *
  * <p>Invalida o processo inteiro: a escolha vale para ETP, TR e Cotação, e a
  * versão do processo muda — a capa precisa da nova para editar.
+ *
+ * <p>As gravações vão uma de cada vez, na ordem em que foram pedidas, e cada uma
+ * parte do que a anterior gravou: trocar a forma de cálculo logo depois de
+ * digitar a fonte não devolve a fonte antiga, e vice-versa. O campo ausente na
+ * mudança fica como está; a forma de cálculo `null` volta à média (padrão).
  */
 export function useDeclararEstimativa() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; metodo?: MetodoDaEstimativa; fonte?: string }) =>
-      api.declararEstimativa(input.processoId, { metodo: input.metodo, fonte: input.fonte }),
+    scope: { id: "declarar-estimativa" },
+    mutationFn: (input: {
+      processoId: string
+      metodo?: MetodoDaEstimativa | null
+      fonte?: string
+    }) => {
+      const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
+      return api.declararEstimativa(input.processoId, {
+        metodo: input.metodo === undefined ? gravada?.metodo : (input.metodo ?? undefined),
+        fonte: input.fonte ?? gravada?.fonte,
+      })
+    },
     onSuccess: (processo) => {
       queryClient.setQueryData(chaves.processo(processo.id), processo)
       invalidarProcesso(queryClient, processo.id)
@@ -1430,16 +1501,81 @@ export function useDefinirEspacoExterno() {
 }
 
 /**
- * Os documentos de fora escolhidos no assistente, enviados depois que o
- * processo existe. O processo é novo: do cache, só o espaço do órgão muda.
+ * Os documentos da incorporação, enviados depois que o processo existe: os
+ * DFDs e as versões de cada tipo. Retoma de onde parou com `jaEnviados`.
  */
-export function useAnexarVersoesExternas() {
+export function useEnviarDocumentosDoIncorporado() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { processoId: string; anexos: Array<{ tipo: TipoDocumento } & AnexoExternoInput> }) =>
-      anexarVersoesExternas(input.processoId, input.anexos),
+    mutationFn: (input: {
+      processoId: string
+      documentos: DocumentosDoEnvio
+      jaEnviados?: Partial<Record<ChaveDoEnvio, number>>
+    }) => enviarDocumentosDoIncorporado(input.processoId, input.documentos, input.jaEnviados),
+    onSettled: (_resultado, _erro, { processoId }) => {
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+      void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+    },
+  })
+}
+
+/** As outras peças dos autos do processo (ADR-141 do back-end), as retiradas junto. */
+export function useOutrasPecas(processoId: string) {
+  return useQuery({
+    queryKey: chaves.outrasPecas(processoId),
+    queryFn: () => listarOutrasPecas(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Anexa a outra peça; a lista, a trilha e o espaço do órgão mudam juntos. */
+export function useAnexarOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { arquivo: File; dados: DadosDaOutraPeca }) =>
+      anexarOutraPeca(processoId, input.arquivo, input.dados),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+  })
+}
+
+/**
+ * Corrige os dados da peça. Com a versão velha o servidor recusa: a lista é
+ * lida de novo também na recusa, para a pessoa ver o que a outra mudou.
+ */
+export function useCorrigirOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { pecaId: string; versao: number; dados: DadosDaOutraPeca }) =>
+      corrigirOutraPeca(processoId, input.pecaId, input.versao, input.dados),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
+    },
+  })
+}
+
+/** Retira a peça com motivo: o arquivo sai, e o espaço do órgão volta. */
+export function useRetirarOutraPeca(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { pecaId: string; versao: number; motivo: string }) =>
+      retirarOutraPeca(processoId, input.pecaId, input.versao, input.motivo),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: ["espaco-externo"] })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.outrasPecas(processoId) })
     },
   })
 }
@@ -2415,8 +2551,10 @@ export function useApontamentosDoDocumento(processoId: string, tipo: TipoDocumen
 export function useAtenderComIa(processoId: string, tipo: TipoDocumento) {
   return useMutation({
     mutationFn: (input: { secaoId: string; texto: string; apontamentoIds: string[] }) =>
-      acompanharIa(() =>
-        atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+      comCienciaDaBase(processoId, () =>
+        acompanharIa(() =>
+          atenderApontamentosComIa(processoId, tipo, input.secaoId, input.texto, input.apontamentoIds),
+        ),
       ),
   })
 }
@@ -2523,5 +2661,65 @@ export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
+  })
+}
+
+/**
+ * Lê o arquivo de fora sem guardar (ADR-142 do back-end, §158). Cada arquivo
+ * chama o `mutateAsync` e espera a sua resposta: vários são lidos ao mesmo tempo.
+ */
+export function useLerDocumento() {
+  return useMutation({ mutationFn: (arquivo: File) => lerDocumento(arquivo) })
+}
+
+/** O que o "Completar com IA" mandaria à IA (ADR-144 do back-end): sem IA e sem gravar. */
+export function usePreviaDoCompletarComIa() {
+  return useMutation({ mutationFn: (pedido: PedidoDoCompletar) => previaDoCompletar(pedido) })
+}
+
+/**
+ * O envio à IA dos Dados do Processo da incorporação, com a ciência. Não
+ * invalida nada: o processo ainda não existe, e as sugestões só preenchem o
+ * formulário.
+ */
+export function useCompletarComIa() {
+  return useMutation({
+    mutationFn: (pedido: PedidoDoCompletar & { leitura: string; ciencia: boolean }) =>
+      acompanharIa(() => completarComIa(pedido)),
+  })
+}
+
+/** Registra no processo criado os campos que ficaram com o valor da IA. */
+export function useRegistrarCompletarComIa() {
+  return useMutation({
+    mutationFn: ({ processoId, leitura, campos }: { processoId: string; leitura: string; campos: CampoLido[] }) =>
+      registrarCompletarComIa(processoId, leitura, campos),
+  })
+}
+
+/**
+ * A base documental do processo (ADR-143 do back-end): os documentos incorporados que a IA consulta ao redigir e
+ * revisar a seção, e a situação da ciência. Sempre lida de novo ao abrir: uma peça anexada em outra tela muda a lista.
+ */
+export function useBaseDocumental(processoId: string, ativa = true) {
+  return useQuery({
+    queryKey: chaves.baseDocumental(processoId),
+    queryFn: () => obterBaseDocumental(processoId),
+    enabled: ativa && processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** A busca no texto dos documentos incorporados. */
+export function useBuscarNaBaseDocumental(processoId: string) {
+  return useMutation({ mutationFn: (procurado: string) => buscarNaBaseDocumental(processoId, procurado) })
+}
+
+/** A ciência da lista que a pessoa viu; a resposta já é a base com a ciência. */
+export function useDarCienciaDaBaseDocumental(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (codigo: string) => darCienciaDaBaseDocumental(processoId, codigo),
+    onSuccess: (base) => queryClient.setQueryData(chaves.baseDocumental(processoId), base),
   })
 }

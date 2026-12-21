@@ -249,6 +249,28 @@ export function useAbrirOQueTemRascunho<T>(
   }, [itens])
 }
 
+/**
+ * Segura a saída da aba enquanto há o que gravar sozinho: o campo que grava
+ * depois de uma espera (a fonte de preço digitada) não guarda rascunho, e
+ * fechar ou atualizar a aba no meio da espera perderia o texto sem aviso.
+ *
+ * @param chave o que o campo grava.
+ * @param pendente se ainda há texto que não chegou ao servidor.
+ */
+export function useSegurarSaida(chave: string, pendente: boolean) {
+  useEffect(() => {
+    ouvirSaida()
+  }, [])
+
+  useEffect(() => {
+    if (!pendente) return
+    pendentes.add(chave)
+    return () => {
+      pendentes.delete(chave)
+    }
+  }, [chave, pendente])
+}
+
 /** Para os testes: quantos formulários abertos seguram a saída. */
 export function formulariosComTextoPorSalvar() {
   return pendentes.size

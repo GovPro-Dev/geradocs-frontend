@@ -63,6 +63,11 @@ describe("integridade da tabela", () => {
     }
   })
 
+  it("cada evento tem um rótulo só dele: dois atos diferentes nunca se confundem na trilha", () => {
+    const rotulos = Object.values(EVENTO_LABEL)
+    expect(new Set(rotulos).size).toBe(rotulos.length)
+  })
+
   it("registra eventos que não mudam o status", () => {
     // Trocar a modalidade e retificar um documento entram na trilha sem
     // transição: o processo continua onde estava, mas alguém precisa saber que
@@ -88,6 +93,35 @@ describe("integridade da tabela", () => {
     // "Atendido" estaria errado para o não acolhido: o rótulo diz só que houve o registro.
     expect(EVENTO_LABEL.apontamento_resolvido).toBe("Atendimento Registrado")
     expect(EVENTO_LABEL.apontamento_reaberto).toBe("Apontamento Reaberto")
+    expect(EVENTO_LABEL.peca_anexada).toBe("Peça dos Autos Anexada")
+    expect(EVENTO_LABEL.peca_corrigida).toBe("Peça dos Autos Corrigida")
+    expect(EVENTO_LABEL.peca_retirada).toBe("Peça dos Autos Retirada")
+    expect(EVENTO_LABEL.base_documental_consultada).toBe("Documentos Incorporados Consultados pela IA")
+    expect(EVENTO_LABEL.ciencia_envio_ia).toBe("Ciência do Envio à IA")
+    expect(EVENTO_LABEL.modelo_trocado).toBe("Modelo do Documento Trocado")
+    expect(EVENTO_LABEL.minuta_justificada).toBe("Justificativa de Não Seguir a Minuta")
+    expect(EVENTO_LABEL.divisao_conferida).toBe("Divisão do Documento Conferida")
+    expect(EVENTO_LABEL.numero_da_peca_alterado).toBe("Número da Peça Alterado")
+    expect(EVENTO_LABEL.retificacao_externa_anexada).toBe("Retificação de Fora Anexada")
+    expect(EVENTO_LABEL.retificacao_externa_aplicada).toBe("Retificação Aplicada como Nova Versão")
+    expect(EVENTO_LABEL.dfd_atualizado).toBe("DFD Atualizado")
+    expect(EVENTO_LABEL.cotacao_registrada).toBe("Cotação de Preço Registrada")
+    expect(EVENTO_LABEL.cotacao_alterada).toBe("Cotação de Preço Alterada")
+    expect(EVENTO_LABEL.alternativa_de_mercado).toBe("Alternativa de Mercado Registrada")
+    expect(EVENTO_LABEL.dotacao_declarada).toBe("Dotação Orçamentária Declarada")
+    expect(EVENTO_LABEL.publicacao_do_edital).toBe("Publicação do Edital")
+    expect(EVENTO_LABEL.caminho_sugerido).toBe("Caminho Sugerido pela IA")
+    expect(EVENTO_LABEL.caminho_escolhido).toBe("Caminho Escolhido")
+    expect(EVENTO_LABEL.despacho_de_resposta).toBe("Despacho de Resposta Gerado")
+    expect(EVENTO_LABEL.arquivamento_sugerido).toBe("Arquivamento Sugerido")
+    expect(EVENTO_LABEL.decisao_da_autoridade).toBe("Decisão da Autoridade Registrada")
+    expect(EVENTO_LABEL.saneamento_determinado).toBe("Saneamento Determinado")
+    expect(EVENTO_LABEL.decisao_desfeita).toBe("Decisão da Autoridade Desfeita")
+    expect(EVENTO_LABEL.recomeco_do_processo).toBe("Recomeço do Processo")
+    expect(EVENTO_LABEL.orientacao_ia_enviada).toBe("Orientação Enviada à IA")
+    expect(EVENTO_LABEL.orientacao_ia_recusada).toBe("Orientação à IA Recusada")
+    expect(EVENTO_LABEL.proposta_ia_aceita).toBe("Proposta da IA Aceita")
+    expect(EVENTO_LABEL.proposta_ia_rejeitada).toBe("Proposta da IA Rejeitada")
     expect(EVENTO_LABEL.apontamento_excluido).toBe("Apontamento Excluído")
     const comTransicao = new Set(TRANSICOES.map((t) => t.evento))
     expect(comTransicao.has("manifestacao_anexada")).toBe(false)

@@ -115,12 +115,35 @@ describe("revisão com IA", () => {
     expect(screen.getByText("revisado.", { exact: false, selector: "ins" })).toBeInTheDocument()
     expect(screen.getByText("um.", { exact: false, selector: "del" })).toBeInTheDocument()
     expect(salvos).toEqual([])
+    // Sem documento incorporado, a sugestão não fala em consulta (§159).
+    expect(screen.queryByText("Consultou:")).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Aceitar" }))
 
     await waitFor(() => expect(salvos).toEqual([expect.objectContaining({ content: "Texto um revisado." })]))
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Seção 1" })).not.toBeInTheDocument())
     expect(screen.getByRole("button", { name: "Revisar de Novo" })).toBeInTheDocument()
+  })
+
+  it("a sugestão diz os documentos incorporados que a IA consultou (§159)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/ai/status`, () => HttpResponse.json({ available: true })),
+      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
+        HttpResponse.json({
+          text: "Texto revisto.",
+          consultedDocuments: ["TR, revisão 2 (vigente), p. 3", "Parecer «Parecer 12/2025», p. 1"],
+        }),
+      ),
+    )
+    renderizar(<RevisaoComIa processoId={PROCESSO} tipo="ETP" secoes={[secao("1", "Texto.")]} />)
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Revisar com IA" })).toBeEnabled())
+    await userEvent.click(screen.getByRole("button", { name: "Revisar com IA" }))
+
+    const consulta = await screen.findByText("Consultou:")
+    expect(consulta.parentElement).toHaveTextContent(
+      "Consultou: TR, revisão 2 (vigente), p. 3; Parecer «Parecer 12/2025», p. 1",
+    )
   })
 
   it("descartar tira a sugestão sem gravar", async () => {

@@ -12,14 +12,17 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
-  type SelectHTMLAttributes,
 } from "react"
 
 import { IconCheck, IconChevronDown, IconFile, IconInfo, IconSearch, IconUpload, IconX } from "@/components/ui/icons"
+import { formatosLegiveis } from "@/lib/arquivos"
 import { mascaraValorBR, normalizaValorBR } from "@/lib/format"
 
-/** Base compartilhada dos controles de formulário (input 14px, raio 8, borda). */
-const controleBase = "w-full rounded-md border border-border bg-surface px-3.25 py-2.5 font-body text-md text-text-1"
+/**
+ * Base compartilhada dos controles de formulário (input 14px, raio 8, borda).
+ * Exportada só para os outros módulos do kit (o campo de data); o barrel não a expõe.
+ */
+export const controleBase = "w-full rounded-md border border-border bg-surface px-3.25 py-2.5 font-body text-md text-text-1"
 
 /**
  * O `id` do rótulo do `FormField` que envolve o controle.
@@ -42,7 +45,7 @@ const RotuloDoCampo = createContext<string | undefined>(undefined)
  * visível não dizia — e `aria-labelledby` sobrepõe `aria-label`, então deixar
  * os dois faria o texto escrito à mão ser ignorado em silêncio.
  */
-function useRotuloDoCampo(ariaLabel?: string) {
+export function useRotuloDoCampo(ariaLabel?: string) {
   const rotulo = useContext(RotuloDoCampo)
   return ariaLabel ? undefined : rotulo
 }
@@ -56,6 +59,7 @@ export function Input({
   autoComplete,
   inputMode,
   onKeyDown,
+  onBlur,
   disabled,
   title,
   className = "",
@@ -68,17 +72,17 @@ export function Input({
   placeholder?: string
   prefix?: string
   /**
-   * `date` e `datetime-local` entraram com a pesquisa de preços: o Art. 5º, III
-   * da IN SEGES/ME nº 65/2021 exige a **hora** de acesso quando o preço vem de
-   * mídia ou de sítio eletrônico, e a validade da proposta é uma data. Campo de
-   * texto com máscara própria seria reimplementar calendário — e a máscara
-   * divergiria do que o servidor grava.
+   * Sem `date` e `datetime-local`: data se digita no `DateInput` (ou no
+   * `DateTimeInput`, quando a hora conta), que desenha o calendário da
+   * plataforma em vez do de cada sistema e devolve o mesmo "AAAA-MM-DD".
    */
-  type?: "text" | "password" | "email" | "date" | "datetime-local"
+  type?: "text" | "password" | "email"
   autoComplete?: string
   /** Teclado do celular: `numeric` para CPF, `email` para e-mail. */
   inputMode?: "text" | "numeric" | "email"
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  /** Saída do campo. Ex.: gravar na hora o que gravaria depois de uma espera. */
+  onBlur?: () => void
   /** Campo somente leitura e não focável (ex.: CPF no perfil). */
   disabled?: boolean
   title?: string
@@ -111,6 +115,7 @@ export function Input({
           value={value}
           onChange={onChange}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
           placeholder={placeholder}
           type={type}
           autoComplete={autoComplete}
@@ -131,6 +136,7 @@ export function Input({
       value={value}
       onChange={onChange}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
       placeholder={placeholder}
       type={type}
       autoComplete={autoComplete}
@@ -265,28 +271,25 @@ export function Textarea({
   )
 }
 
-export function Select({
-  className = "",
-  children,
-  ...rest
-}: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
-  const rotulo = useRotuloDoCampo(rest["aria-label"])
-  return (
-    <select aria-labelledby={rotulo} className={`${controleBase} ${className}`} {...rest}>
-      {children}
-    </select>
-  )
-}
-
 export interface DropdownOption {
   value: string
   label: string
 }
 
+/** Letras sem acento e em minúsculas, para a busca por digitação na lista. */
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+}
+
 /**
  * Dropdown padronizado do DS (não usa o `<select>` nativo do SO): botão com o
  * valor selecionado + chevron e um popover de opções estilizado. Fecha ao clicar
- * fora ou com Esc.
+ * fora, com Esc e ao sair com Tab.
+ *
+ * Pelo teclado funciona como a lista do sistema: seta para baixo ou para cima
+ * abre a lista na opção escolhida; as setas, Home e End andam pelas opções;
+ * digitar as primeiras letras pula para a opção que começa com elas ("es" leva
+ * a "Espírito Santo"); Enter escolhe; Esc fecha e devolve o foco ao botão.
  */
 export function Dropdown({
   value,
@@ -294,16 +297,31 @@ export function Dropdown({
   options,
   ariaLabel,
   className = "",
+  id,
+  placeholder = "Selecione...",
+  size = "md",
 }: {
   value: string
   onChange: (v: string) => void
   options: DropdownOption[]
   ariaLabel?: string
   className?: string
+  /** `id` do botão, para o `htmlFor` do `FormField`. */
+  id?: string
+  /** O texto do botão enquanto nada foi escolhido. */
+  placeholder?: string
+  /** `lg` acompanha os campos altos do onboarding. */
+  size?: "md" | "lg"
 }) {
   const rotulo = useRotuloDoCampo(ariaLabel)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const gatilho = useRef<HTMLButtonElement>(null)
+  const lista = useRef<HTMLUListElement>(null)
+  /** Abrir pelo teclado leva o foco à lista; pelo mouse, ele fica no botão. */
+  const focarAoAbrir = useRef(false)
+  const busca = useRef({ texto: "", ate: 0 })
+  const idDaLista = useId()
   const selecionada = options.find((o) => o.value === value)
 
   useEffect(() => {
@@ -315,21 +333,90 @@ export function Dropdown({
     return () => document.removeEventListener("pointerdown", aoClicarFora)
   }, [open])
 
+  const opcoes = () => Array.from(lista.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])
+
+  useEffect(() => {
+    if (!open || !focarAoAbrir.current) return
+    focarAoAbrir.current = false
+    const todas = opcoes()
+    ;(todas.find((o) => o.getAttribute("aria-selected") === "true") ?? todas[0])?.focus()
+  }, [open])
+
+  const abrirPeloTeclado = () => {
+    focarAoAbrir.current = true
+    if (open) {
+      const todas = opcoes()
+      ;(todas.find((o) => o.getAttribute("aria-selected") === "true") ?? todas[0])?.focus()
+      focarAoAbrir.current = false
+      return
+    }
+    setOpen(true)
+  }
+
+  const fechar = () => {
+    setOpen(false)
+    gatilho.current?.focus()
+  }
+
+  const navegar = (e: KeyboardEvent<HTMLUListElement>) => {
+    const todas = opcoes()
+    const atual = todas.indexOf(document.activeElement as HTMLElement)
+    const ir = (indice: number) => {
+      e.preventDefault()
+      todas[Math.max(0, Math.min(todas.length - 1, indice))]?.focus()
+    }
+    if (e.key === "ArrowDown") return ir(atual + 1)
+    if (e.key === "ArrowUp") return ir(atual - 1)
+    if (e.key === "Home") return ir(0)
+    if (e.key === "End") return ir(todas.length - 1)
+    if (e.key === "Escape") {
+      e.preventDefault()
+      e.stopPropagation()
+      return fechar()
+    }
+    if (e.key === "Tab") return setOpen(false)
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== " ") {
+      const agora = e.timeStamp
+      const texto = (agora < busca.current.ate ? busca.current.texto : "") + semAcento(e.key)
+      busca.current = { texto, ate: agora + 700 }
+      const achada = options.findIndex((o) => semAcento(o.label).startsWith(texto))
+      if (achada >= 0) ir(achada)
+    }
+  }
+
   return (
     <div ref={ref} className={`relative ${className}`}>
       <button
+        ref={gatilho}
+        id={id}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? idDaLista : undefined}
         aria-label={ariaLabel}
         aria-labelledby={rotulo}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false)
+        onClick={(e) => {
+          // Clique gerado pelo teclado (Enter, Espaço) não tem contagem de cliques.
+          focarAoAbrir.current = e.detail === 0
+          setOpen((o) => !o)
         }}
-        className="flex h-9.5 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-surface px-3.25 font-body text-md text-text-1"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation()
+            setOpen(false)
+          }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault()
+            abrirPeloTeclado()
+          }
+        }}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-surface px-3.25 font-body text-md text-text-1 ${
+          size === "lg" ? "h-12" : "h-9.5"
+        }`}
       >
-        <span className="truncate">{selecionada?.label ?? "Selecione..."}</span>
+        <span className={`truncate ${selecionada ? "" : "text-text-muted"}`}>
+          {selecionada?.label ?? placeholder}
+        </span>
         <span className={`flex shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`}>
           <IconChevronDown size={16} />
         </span>
@@ -337,22 +424,28 @@ export function Dropdown({
 
       {open && (
         <ul
+          ref={lista}
+          id={idDaLista}
           role="listbox"
+          aria-labelledby={rotulo}
+          aria-label={ariaLabel}
+          onKeyDown={navegar}
           className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-md"
         >
           {options.map((o) => {
             const ativa = o.value === value
             return (
-              <li key={o.value}>
+              <li key={o.value} role="none">
                 <button
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={ativa}
                   onClick={() => {
                     onChange(o.value)
-                    setOpen(false)
+                    fechar()
                   }}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-base transition-colors ${
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-base transition-colors focus-visible:bg-ice ${
                     ativa ? "bg-tint-royal-bg font-semibold text-royal" : "text-text-1 hover:bg-ice"
                   }`}
                 >
@@ -416,13 +509,23 @@ export function FormField({
   )
 }
 
-/** Drop-zone tracejada que vira chip de arquivo após a seleção. */
+/**
+ * Drop-zone tracejada que vira chip de arquivo após a seleção.
+ *
+ * Aceita clicar, soltar o arquivo em cima e, pelo teclado, Tab e Espaço. Soltar
+ * precisa ser tratado aqui: sem isso o navegador abre o arquivo no lugar da
+ * página, e o que a pessoa tinha preenchido se perde. O arquivo solto não passa
+ * pelo filtro da janela do sistema, então o formato é conferido contra o
+ * `accept` antes de seguir.
+ */
 export function FileUpload({
   file,
   onChange,
   onArquivo,
+  onArquivos,
   placeholder = "Clique para selecionar ou arraste o arquivo",
   accept = ".pdf,.docx",
+  ariaLabel,
 }: {
   file: string | null
   onChange: (v: string | null) => void
@@ -434,10 +537,37 @@ export function FileUpload({
    * o processo nascia dizendo ter um DFD que ninguém baixava (ADR-035).
    */
   onArquivo?: (arquivo: File | null) => void
+  /**
+   * Vários arquivos de uma vez, como as versões de um mesmo documento: a área
+   * aceita escolher e soltar mais de um, na ordem em que chegam, e continua
+   * aberta depois, para os seguintes. Com ela, `file` e `onChange` não valem.
+   */
+  onArquivos?: (arquivos: File[]) => void
   placeholder?: string
   accept?: string
+  /** O nome do campo para o leitor de tela, quando o texto da área não basta. */
+  ariaLabel?: string
 }) {
-  if (file) {
+  const [arrastando, setArrastando] = useState(false)
+
+  /**
+   * O arquivo solto chega à tela pelo mesmo caminho do escolhido na janela, e
+   * é a tela que confere o formato, com a mensagem dela; quem decide de vez é
+   * o servidor, que lê o conteúdo. Sem tratar o soltar, o navegador abria o
+   * arquivo no lugar da página e o que estava preenchido se perdia.
+   */
+  const receber = (lista: File[]) => {
+    if (onArquivos) {
+      if (lista.length > 0) onArquivos(lista)
+      return
+    }
+    const arquivo = lista[0]
+    if (!arquivo) return
+    onChange(arquivo.name)
+    onArquivo?.(arquivo)
+  }
+
+  if (file && !onArquivos) {
     return (
       <div className="flex items-center gap-2.5 rounded-md border border-border bg-ice px-3.5 py-2.5">
         <span className="flex text-royal">
@@ -459,29 +589,106 @@ export function FileUpload({
     )
   }
   return (
-    <label className="block cursor-pointer">
+    <label
+      className="block cursor-pointer"
+      onDragOver={(e) => {
+        e.preventDefault()
+        setArrastando(true)
+      }}
+      onDragLeave={(e) => {
+        // Passar sobre o ícone ou o texto da área também dispara `dragleave`;
+        // só sair da área de vez apaga o destaque.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastando(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setArrastando(false)
+        receber(Array.from(e.dataTransfer.files))
+      }}
+    >
       <input
         type="file"
         accept={accept}
-        className="hidden"
+        multiple={onArquivos !== undefined}
+        aria-label={ariaLabel}
+        className="peer sr-only"
         onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) {
-            onChange(f.name)
-            onArquivo?.(f)
-          }
+          // Copiados antes de zerar: zerar o campo esvazia a lista dele.
+          const escolhidos = Array.from(e.target.files ?? [])
+          // Zera: escolher o mesmo arquivo de novo depois de removê-lo não
+          // dispararia `change`, e a segunda tentativa pareceria travada.
+          e.target.value = ""
+          receber(escolhidos)
         }}
       />
-      <div className="rounded-md border-2 border-dashed border-text-faint bg-surface-upload px-5 py-4.5 text-center transition-colors">
+      <div
+        className={`rounded-md border-2 border-dashed px-5 py-4.5 text-center transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-royal ${
+          arrastando ? "border-royal bg-tint-royal-bg" : "border-text-faint bg-surface-upload"
+        }`}
+      >
         <span className="mx-auto mb-2 block w-5 text-text-muted">
           <IconUpload size={20} strokeWidth={1.5} />
         </span>
         <p className="m-0 text-base text-text-3">{placeholder}</p>
-        <p className="mt-1 mb-0 text-xs text-text-muted">
-          {accept.replace(/\./g, "").toUpperCase().replace(/,/g, ", ")}
-        </p>
+        <p className="mt-1 mb-0 text-xs text-text-muted">{formatosLegiveis(accept)}</p>
       </div>
-    </label>
+  </label>
+  )
+}
+
+/**
+ * Caixa de marcação do DS, no lugar da nativa (que cada sistema desenha de um
+ * jeito). O `<input type="checkbox">` continua lá, invisível e por cima da
+ * caixa: é ele que recebe o clique, o Espaço e o foco, e que o leitor de tela
+ * anuncia. Por ser invisível, o anel de foco do `:focus-visible` global não
+ * apareceria; a caixa desenhada o repete.
+ *
+ * Vai dentro do `<label>` com o texto, como a nativa ia.
+ */
+export function Checkbox({
+  checked,
+  onChange,
+  id,
+  disabled,
+  ariaLabel,
+  ariaDescribedBy,
+  size = "sm",
+  className = "",
+}: {
+  checked: boolean
+  onChange: (marcada: boolean) => void
+  id?: string
+  disabled?: boolean
+  /** Nome acessível quando o texto ao lado não basta (listas de itens parecidos). */
+  ariaLabel?: string
+  ariaDescribedBy?: string
+  /** `sm` 16px, `md` 20px (onboarding). */
+  size?: "sm" | "md"
+  /** Margem para alinhar com a primeira linha do texto (`mt-0.5`). */
+  className?: string
+}) {
+  const caixa = size === "md" ? "size-5" : "size-4"
+  return (
+    <span className={`relative inline-flex shrink-0 ${caixa} ${className}`}>
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
+      />
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none flex size-full items-center justify-center rounded-xs border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-royal peer-disabled:opacity-50 ${
+          checked ? "border-royal bg-royal text-surface" : "border-text-muted bg-surface peer-hover:border-royal"
+        }`}
+      >
+        {checked && <IconCheck size={size === "md" ? 13 : 10} strokeWidth={3.5} />}
+      </span>
+    </span>
   )
 }
 

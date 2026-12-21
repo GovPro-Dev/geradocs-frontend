@@ -7,9 +7,9 @@ import * as cliente from "@/lib/api/documento-externo-client"
 import {
   chaves,
   useAnexarVersaoExterna,
-  useAnexarVersoesExternas,
   useDefinirEspacoExterno,
   useDefinirNumeroDaPeca,
+  useEnviarDocumentosDoIncorporado,
   useEspacoExterno,
   useVersoesExternas,
 } from "@/lib/api/hooks"
@@ -18,7 +18,7 @@ import {
 vi.mock("@/lib/api/documento-externo-client", () => ({
   listarVersoesExternas: vi.fn(),
   anexarVersaoExterna: vi.fn(),
-  anexarVersoesExternas: vi.fn(),
+  enviarDocumentosDoIncorporado: vi.fn(),
   baixarVersaoExterna: vi.fn(),
   lerEspacoExterno: vi.fn(),
   definirEspacoExterno: vi.fn(),
@@ -85,25 +85,31 @@ describe("documentos de fora", () => {
     expect(invalidou.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toEqual([JSON.stringify(["espaco-externo"])])
   })
 
-  it("anexar os do assistente passa o processo recém-criado e os anexos", async () => {
+  it("enviar os da incorporação passa o processo recém-criado, os documentos e de onde retomar", async () => {
     const { wrapper } = ambiente()
-    vi.mocked(cliente.anexarVersoesExternas).mockResolvedValue({ anexados: ["ETP"], falhas: [] })
-    const anexos = [{ tipo: "ETP" as const, arquivo: new File(["%PDF"], "etp.pdf") }]
-    const { result } = renderHook(() => useAnexarVersoesExternas(), { wrapper })
-    result.current.mutate({ processoId: PROCESSO, anexos })
+    const resultado = { enviados: { ETP: 1 }, falhas: {} }
+    vi.mocked(cliente.enviarDocumentosDoIncorporado).mockResolvedValue(resultado)
+    const documentos = { dfds: [], secretariaId: "s1", versoes: { ETP: [{ arquivo: new File(["%PDF"], "etp.pdf") }] } }
+    const { result } = renderHook(() => useEnviarDocumentosDoIncorporado(), { wrapper })
+    result.current.mutate({ processoId: PROCESSO, documentos, jaEnviados: { TR: 2 } })
 
-    await waitFor(() => expect(result.current.data).toEqual({ anexados: ["ETP"], falhas: [] }))
-    expect(cliente.anexarVersoesExternas).toHaveBeenCalledWith(PROCESSO, anexos)
+    await waitFor(() => expect(result.current.data).toEqual(resultado))
+    expect(cliente.enviarDocumentosDoIncorporado).toHaveBeenCalledWith(PROCESSO, documentos, { TR: 2 })
   })
 
-  it("depois dos anexos do assistente, o espaço do órgão é lido de novo", async () => {
+  it("depois do envio, mesmo com falha, o espaço do órgão, as versões, os DFDs e as outras peças são lidos de novo", async () => {
     const { wrapper, invalidou } = ambiente()
-    vi.mocked(cliente.anexarVersoesExternas).mockResolvedValue({ anexados: [], falhas: [] })
-    const { result } = renderHook(() => useAnexarVersoesExternas(), { wrapper })
-    result.current.mutate({ processoId: PROCESSO, anexos: [] })
+    vi.mocked(cliente.enviarDocumentosDoIncorporado).mockRejectedValue(new Error("Sem rede"))
+    const { result } = renderHook(() => useEnviarDocumentosDoIncorporado(), { wrapper })
+    result.current.mutate({ processoId: PROCESSO, documentos: { dfds: [], secretariaId: "s1", versoes: {} } })
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(invalidou.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toEqual([JSON.stringify(["espaco-externo"])])
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(invalidou.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))).toEqual([
+      JSON.stringify(["espaco-externo"]),
+      JSON.stringify(chaves.versoesExternas(PROCESSO)),
+      JSON.stringify(chaves.dfds(PROCESSO)),
+      JSON.stringify(chaves.outrasPecas(PROCESSO)),
+    ])
   })
 })
 

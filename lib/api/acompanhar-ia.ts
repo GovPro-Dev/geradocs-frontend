@@ -1,3 +1,5 @@
+import { ehPedidoDeCiencia } from "@/lib/api/ciencia-da-base"
+
 /**
  * O GovBô acompanha cada ação com IA (§129). Este módulo não desenha nada: ele
  * envolve a chamada ao modelo e avisa o palco (components/mascotes/palco-da-ia)
@@ -66,8 +68,9 @@ export async function acompanharIa<T>(
     await esperar(palco.celebracaoMs)
     return resposta
   } catch (erro) {
-    // O erro não espera a animação: a mensagem aparece na hora, e o Bô sai triste.
-    palco.falhar()
+    // O erro não espera a animação: a mensagem aparece na hora, e o Bô sai triste. O pedido de ciência dos documentos
+    // incorporados não é falha: a tela pergunta e refaz (ADR-143 do back-end), e o Bô só sai.
+    if (!ehPedidoDeCiencia(erro)) palco.falhar()
     throw erro
   } finally {
     emAndamento--

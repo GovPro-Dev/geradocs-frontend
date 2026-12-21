@@ -4,7 +4,19 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 
-import { Button, ChoiceCard, Dropdown, InfoBanner, Input, MoneyInput, ProgressBar, Tag, Textarea } from "@/components/ui"
+import {
+  Button,
+  ChoiceCard,
+  DateInput,
+  Dropdown,
+  InfoBanner,
+  Input,
+  MoneyInput,
+  ProgressBar,
+  Tag,
+  Textarea,
+  ValidationMsg,
+} from "@/components/ui"
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -22,6 +34,7 @@ import {
   useConfirmarContextos,
   useContextosDaContratacao,
   useDocumentos,
+  useDocumentosConcluidos,
   useEncerrarProcesso,
   useManifestacoes,
   useProcesso,
@@ -39,9 +52,11 @@ import { ContextosDaContratacao } from "@/components/processos/contextos-da-cont
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto"
 import { DfdsDoProcesso } from "@/components/processos/dfds-do-processo"
 import { AnexarDocumentoExterno, chaveDoDocumentoExterno, VersaoZero } from "@/components/processos/documento-externo"
+import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao"
 import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
 import { ManifestacoesDoProcesso } from "@/components/processos/manifestacoes-do-processo"
+import { OutrasPecasDoProcesso } from "@/components/processos/outras-pecas-do-processo"
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
@@ -51,10 +66,12 @@ import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   CATALOGO,
   agruparAnexos,
+  documentosDaBarra,
   documentosDaModalidade,
   ehObrigatorio,
   ordenar,
   pendencias,
+  segmentosDoQuadro,
 } from "@/lib/documentos"
 import {
   rotaDoDocumentoGerado,
@@ -71,14 +88,17 @@ import {
   houveTroca,
   impactoTrocaModalidade,
   podeAbrirProcessoNovo,
+  LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
+  problemaNaDescricao,
   problemaNoNumeroDoIncorporado,
+  problemaNoObjetoDaDemanda,
   problemaNoNumeroDoProcessoNovo,
   ROTULO_DO_DESFECHO,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { dataBrasiliaISO, formatBRL, formatData, formatDataHora, formatNumeroBR, parseValorBR } from "@/lib/format"
 import { opcoesDeSecretaria } from "@/lib/secretarias/opcoes"
 import {
   esquecerRascunho,
@@ -132,10 +152,15 @@ export default function HubProcesso() {
     Contrato: useSecoes(processoId, "Contrato", temDocumento("Contrato")),
   }
 
+  // Quais documentos da barra o servidor dá por concluídos: o mesmo critério da
+  // lista (status final), lido do cache das seções que os cartões já pedem.
+  const concluidos = useDocumentosConcluidos(processoId, processo.data ? documentosDaBarra(processo.data) : [])
+
   // O documento feito fora, a versão 0 de cada tipo (ADR-105 do back-end).
   const versoesExternas = useVersoesExternas(processoId)
   // O tipo cujo envio de documento feito fora está aberto no cartão.
-  const [anexandoDeFora, setAnexandoDeFora] = useState<TipoDocumento | null>(null)
+  // O anexo de fora aberto: a revisão nova, ou a versão anterior que ficou de fora (ADR-140 do back-end).
+  const [anexandoDeFora, setAnexandoDeFora] = useState<{ tipo: TipoDocumento; anterior: boolean } | null>(null)
 
   const [editando, setEditando] = useState(false)
   // Os tópicos que cada natureza traz ao ETP, para a dica da escolha, e os
@@ -243,8 +268,13 @@ export default function HubProcesso() {
   )
   // O anexo de fora com autor, data ou peça digitados volta aberto no documento certo (§150).
   useAbrirOQueTemRascunho(
-    processo.data && processo.data.status !== "concluido" ? processo.data.documentos : null,
-    (tipo) => chaveDoDocumentoExterno(processoId, tipo),
+    processo.data && processo.data.status !== "concluido"
+      ? processo.data.documentos.flatMap((tipo) => [
+          { tipo, anterior: false },
+          { tipo, anterior: true },
+        ])
+      : null,
+    (anexo) => chaveDoDocumentoExterno(processoId, anexo.tipo, anexo.anterior),
     setAnexandoDeFora,
   )
 
@@ -300,7 +330,11 @@ export default function HubProcesso() {
       ? problemaNoNumeroDoIncorporado(numeroNoOrgao)
       : problemaNoNumeroDoProcessoNovo(numeroNoOrgao, proc.originadoDe?.numeroNoOrgao)
   const problemaNaAbertura = editando && incorporacao ? problemaNaAberturaNoOrgao(abertoNoOrgaoEm) : null
-  const problemaNaIdentificacao = problemaNoNumero ?? problemaNaAbertura
+  // Os textos com os limites do servidor (§156): fora deles, o PATCH voltaria 400.
+  const problemaNaDescricaoDaCapa = editando ? problemaNaDescricao(objeto) : null
+  const problemaNoObjetoDaCapa = editando ? problemaNoObjetoDaDemanda(objetoDemanda) : null
+  const problemaNaIdentificacao =
+    problemaNaDescricaoDaCapa ?? problemaNoNumero ?? problemaNaAbertura ?? problemaNoObjetoDaCapa
 
   /**
    * Grava a capa inteira de uma vez: os dados do processo (com a troca de
@@ -412,6 +446,9 @@ export default function HubProcesso() {
   )
   const tiposGerados = docsGerados.map((d) => d.tipo)
   const obrigatoriosDaModalidade = proc.documentos.filter((t) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa))
+  // Um segmento por documento, com o nome (ADR-139 do back-end). Enquanto os
+  // documentos não chegam, ou se divergirem da lista, a barra sai das contagens.
+  const segmentosDosDocumentos = segmentosDoQuadro(proc, concluidos)
   const cartoesDosDocumentos = agruparAnexos(proc.documentos).flatMap((grupo, i) => [
     { tipo: grupo.tipo, numero: `${i + 1}.`, anexo: false },
     ...grupo.anexos.map((anexo, j) => ({ tipo: anexo, numero: `${i + 1}.${j + 1}`, anexo: true })),
@@ -441,6 +478,14 @@ export default function HubProcesso() {
     // processo aberto, as mesmas regras do servidor.
     const revisoesDeFora = (versoesExternas.data ?? []).filter((v) => v.tipo === tipo)
     const podeAnexarDeFora = !finalizado && proc.status !== "concluido"
+    // A versão que ficou de fora entra no histórico também depois da v1: não muda a vigente.
+    const podeAnexarAnterior = proc.status !== "concluido" && revisoesDeFora.length > 0
+    const anexoAberto =
+      anexandoDeFora?.tipo === tipo && (anexandoDeFora.anterior ? podeAnexarAnterior : podeAnexarDeFora)
+        ? anexandoDeFora
+        : null
+    // O processo mudou de modalidade: o documento da anterior fica, como peça dos autos, e a barra não o conta.
+    const foraDaModalidade = !documentosDaModalidade(proc.modalidade, proc.formaDaDispensa).includes(tipo)
     // Só as seções indispensáveis liberam a geração (no ETP, Art. 18, § 2º).
     const obrigatoriasOk =
       total > 0 && secoesLista.filter((s) => s.obrigatoria).every((s) => s.status === "Completo")
@@ -500,9 +545,10 @@ export default function HubProcesso() {
               {meta.fundamento}
               {principal && ` · ${principal.fundamento}`}
             </div>
-            {principal && (
-              <div className="mt-1.5">
-                <Tag tone="neutral">Anexo do {principal.tipo}</Tag>
+            {(principal || foraDaModalidade) && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {principal && <Tag tone="neutral">Anexo do {principal.tipo}</Tag>}
+                {foraDaModalidade && <Tag tone="neutral">Fora da modalidade vigente</Tag>}
               </div>
             )}
           </div>
@@ -539,15 +585,22 @@ export default function HubProcesso() {
             podeCorrigirPeca={proc.status !== "concluido"}
           />
         )}
-        {anexandoDeFora === tipo && podeAnexarDeFora && (
+        {anexoAberto && (
           <AnexarDocumentoExterno
+            key={anexoAberto.anterior ? "anterior" : "nova"}
             processoId={processoId}
             entidadeId={proc.entidadeId}
             tipo={tipo}
             jaTemRevisao={revisoesDeFora.length > 0}
+            anterior={anexoAberto.anterior}
             onFechar={() => setAnexandoDeFora(null)}
           />
         )}
+        <PendenciaDaIncorporacao
+          processoId={processoId}
+          chave={tipo}
+          noProcesso={revisoesDeFora.map((revisao) => revisao.nomeDoArquivo)}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {dependePendente && (
@@ -626,9 +679,14 @@ export default function HubProcesso() {
             enquanto ficasse contava como pendência no encerramento para
             sempre. Concluído não sai: virou peça dos autos (§80).
           */}
-          {podeAnexarDeFora && anexandoDeFora !== tipo && (
-            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora(tipo)}>
+          {podeAnexarDeFora && !anexoAberto && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora({ tipo, anterior: false })}>
               {revisoesDeFora.length > 0 ? "Anexar Nova Revisão" : "Anexar Documento Feito Fora"}
+            </Button>
+          )}
+          {podeAnexarAnterior && !anexoAberto && (
+            <Button size="sm" variant="ghost" onClick={() => setAnexandoDeFora({ tipo, anterior: true })}>
+              Anexar Versão Anterior
             </Button>
           )}
           {/*
@@ -765,6 +823,11 @@ export default function HubProcesso() {
                 rows={2}
                 ariaLabel="Descrição do Processo"
               />
+              {problemaNaDescricaoDaCapa && (
+                <div className="mt-2">
+                  <ValidationMsg type="error" msg={problemaNaDescricaoDaCapa} />
+                </div>
+              )}
             </Campo>
           </dl>
           )}
@@ -791,10 +854,11 @@ export default function HubProcesso() {
           {editando && incorporacao && (
             <dl className="m-0">
               <Campo rotulo="Data de Abertura no Órgão" editando>
-                <Input
-                  type="date"
+                <DateInput
                   value={abertoNoOrgaoEm}
-                  onChange={(e) => setAbertoNoOrgaoEm(e.target.value)}
+                  onChange={setAbertoNoOrgaoEm}
+                  min={LEI_14133_PUBLICADA}
+                  max={dataBrasiliaISO()}
                   ariaLabel="Data de abertura no órgão"
                 />
                 <p className="m-0 mt-1 text-xs text-text-3">
@@ -966,13 +1030,20 @@ export default function HubProcesso() {
           <dl className="m-0">
 <Campo rotulo="Objeto da Demanda" editando={editando}>
             {editando ? (
-              <Textarea
-                value={objetoDemanda}
-                onChange={(e) => setObjetoDemanda(e.target.value)}
-                rows={3}
-                ariaLabel="Objeto da Demanda"
-                placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
-              />
+              <>
+                <Textarea
+                  value={objetoDemanda}
+                  onChange={(e) => setObjetoDemanda(e.target.value)}
+                  rows={3}
+                  ariaLabel="Objeto da Demanda"
+                  placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
+                />
+                {problemaNoObjetoDaCapa && (
+                  <div className="mt-2">
+                    <ValidationMsg type="error" msg={problemaNoObjetoDaCapa} />
+                  </div>
+                )}
+              </>
             ) : proc.objetoDemanda ? (
               proc.objetoDemanda
             ) : (
@@ -1043,7 +1114,7 @@ export default function HubProcesso() {
             className="mt-1 inline-flex items-start gap-2.5"
             title={`Obrigatórios nesta modalidade: ${obrigatoriosDaModalidade.map((t) => CATALOGO[t].titulo).join(", ")}.`}
           >
-            <ProgressoDosObrigatorios processo={proc} barra />
+            <ProgressoDosObrigatorios processo={proc} barra documentos={segmentosDosDocumentos} />
             {obrigatoriosDaModalidade.length > 0 && (
               <span className="text-xs whitespace-nowrap text-text-muted" aria-hidden="true">
                 <span className="text-royal">*</span> obrigatório nesta modalidade
@@ -1125,6 +1196,12 @@ export default function HubProcesso() {
       )}
 
       <ManifestacoesDoProcesso processoId={processoId} />
+
+      {/*
+        As outras peças dos autos (ADR-141 do back-end): o que fundamenta o
+        processo e não é um dos documentos da plataforma, no incorporado e no nativo.
+      */}
+      <OutrasPecasDoProcesso processoId={processoId} entidadeId={proc.entidadeId} encerrado={encerrado} />
 
       {/* Encerramento — a plataforma entrega os documentos; o protocolo é no GPI */}
       {podeEncerrar && (

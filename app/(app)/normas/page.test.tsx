@@ -270,7 +270,7 @@ describe("normas do órgão", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:norma:${decreto.id}:corrigir`)).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Revogar" }))
-    await userEvent.type(screen.getByPlaceholderText(/revogada pelo Decreto/), "Revogada pelo Decreto 11.002")
+    await userEvent.type(screen.getByRole("textbox", { name: "Motivo da revogação" }), "Revogada pelo Decreto 11.002")
     cleanup()
 
     renderizar(<NormasDoOrgao />)
@@ -288,6 +288,7 @@ describe("normas do órgão", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Excluir" }))
     expect(screen.getByText(/revogue/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Motivo da exclusão" })).toHaveValue("")
     await userEvent.click(screen.getByRole("button", { name: "Excluir Norma" }))
     expect(screen.getByText("Explique o motivo em ao menos 10 caracteres.")).toBeInTheDocument()
   })

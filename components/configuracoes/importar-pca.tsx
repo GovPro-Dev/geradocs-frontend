@@ -2,8 +2,8 @@
 
 import { useId, useState } from "react"
 
-import { Button, Dropdown, FormField, InfoBanner, SectionBlock, Tag } from "@/components/ui"
-import { IconCheck, IconDownload, IconFile, IconUpload } from "@/components/ui/icons"
+import { Button, Dropdown, FileButton, FormField, InfoBanner, SectionBlock, Tag } from "@/components/ui"
+import { IconCheck, IconDownload, IconFile } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { usePlanosPca } from "@/lib/api/hooks"
@@ -60,25 +60,9 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
                 className="w-40"
               />
             </FormField>
-            <label className="cursor-pointer">
-              <input
-                type="file"
-                accept={FORMATOS}
-                className="hidden"
-                aria-label="Planilha do PCA"
-                onChange={(e) => {
-                  const escolhido = e.target.files?.[0]
-                  // Zera: escolher o mesmo arquivo duas vezes não dispara
-                  // `change`, e a segunda tentativa pareceria travada.
-                  e.target.value = ""
-                  if (escolhido) setArquivo(escolhido)
-                }}
-              />
-              <span className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-tint-royal-border bg-tint-royal-bg px-3.5 py-1.5 text-sm font-semibold text-royal">
-                <IconUpload size={14} strokeWidth={2} />
-                {arquivo ? "Trocar planilha" : "Escolher planilha"}
-              </span>
-            </label>
+            <FileButton accept={FORMATOS} ariaLabel="Planilha do PCA" onArquivo={setArquivo}>
+              {arquivo ? "Trocar planilha" : "Escolher planilha"}
+            </FileButton>
             {arquivo && (
               <span className="text-sm text-text-2">
                 {arquivo.name} · {formatarBytes(arquivo.size)}

@@ -1833,7 +1833,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O que fica de fora, e por quê.**
   - Senhas (login, redefinição e troca): nunca são guardadas.
   - Buscas e filtros de listagem: refazê-los é um clique e não é trabalho perdido.
-  - A fonte de preço digitada da estimativa: grava sozinha 0,8 s depois de a pessoa parar de digitar.
+  - A fonte de preço digitada da estimativa: grava sozinha 0,8 s depois de a pessoa parar de digitar, ao sair do campo e ao sair da seção; fechar a aba antes disso pede confirmação (§153).
   - O recorte de páginas do PDF: a faixa só vale sobre o arquivo, que não é guardado.
   - O questionário público da GovPri (onboarding): página sem conta, em que sair e trocar de pessoa não apagariam nada; as respostas são o contato de um visitante, e o aviso de dados promete que ficam só com a GovPro. São cliques que se refazem em um minuto.
   - Os campos dos painéis do editor de seção (orientação da IA, dotação, nova versão) já entram no rascunho do editor.
@@ -1857,3 +1857,126 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **Rótulo do BPS:** passa a ser "Banco de Preços em Saúde (BPS), do Ministério da Saúde". O rótulo antigo, já gravado em coletas, continua reconhecido como a mesma fonte (`canonica`).
   - **Carregamento:** o campo do item diz "Carregando os itens do processo..." enquanto carrega.
 - **O que fica para depois.** A busca de preços no Compras.gov e no PNCP e a data da compra de origem são da ADR-138 do back-end.
+
+## 152. Data, lista, caixa de marcar e arquivo com os controles da plataforma (19/12/2026)
+
+- **O que era.** Dez campos de data usavam o `<input type="date">` nativo, que o Chrome, o Safari e o Windows desenham cada um do seu jeito, em inglês em alguns sistemas. Duas listas usavam o `<select>` nativo, dezenove caixas de marcar eram as do sistema, e seis telas montavam à mão o campo de arquivo escondido atrás de um botão.
+- **Agora.**
+  - **`DateInput` / `DateTimeInput`** (`components/ui/calendario.tsx`): campo dd/mm/aaaa com máscara e o calendário da plataforma (dias, meses e anos, todo pelo teclado, Hoje e Limpar). O valor continua o ISO que o servidor grava. Texto pela metade não vira `""`: fica o texto, e a tela diz "Data incompleta" ou "Esta data não existe" (`lib/calendario.ts`), em vez de gravar sem data.
+  - **`Dropdown`** no lugar do `<select>`, com o teclado da lista do sistema (setas, Home, End, busca pelas primeiras letras, Esc, Tab). O `Select` saiu do kit.
+  - **`Checkbox`**: a caixa nativa fica por baixo, invisível, e a desenhada é a da plataforma.
+  - **`FileButton`** para o botão que abre a janela de arquivos, e **`FileUpload`** aceitando arquivo solto. O kit entrega todo arquivo: a recusa de formato é da tela, com a mensagem dela, e do servidor. O brasão, que passou a aceitar arquivo solto, recusa o que não é PNG nem JPEG antes da subida.
+  - **Lint** (`eslint.config.mjs`): fora de `components/ui`, `<select>` e `<input>` de data, hora, caixa de marcar, opção e arquivo dão erro.
+- **Limites.** `min` e `max` do campo de data só travam o calendário; o intervalo do que foi digitado segue com os validadores das telas e com o servidor. Cada tela confere o texto antes de enviar: o registro do DFD não conferia e gravava sem a data prevista; a homologação achou, e ele passou a travar com o motivo, com teste.
+- **Município do onboarding (21/12/2026).** O campo de busca do município é uma caixa de sugestões (`combobox`) e por isso continua com o `<input>` próprio, mas tinha ficado com a altura e o recuo do `<select>` antigo, diferente do Estado ao lado. Passou a usar a mesma classe dos controles do kit (`controleBase`, exportada pelo barril).
+
+## 153. A fonte de preço digitada não se perde, e todo campo de texto tem nome (20/12/2026)
+
+- **O que era.**
+  - A fonte de preço digitada à mão (Estimativa do Processo, no ETP, no TR e na Cotação) só gravava 0,8 s depois de a pessoa parar de digitar. Trocar de seção, recarregar ou fechar a aba nesse intervalo perdia o texto, sem aviso.
+  - Se a resposta de uma gravação chegasse enquanto a pessoa ainda digitava, ela trocava o texto mais novo pelo gravado.
+  - Trocar a forma de cálculo logo depois de digitar a fonte podia mandar ao servidor a fonte antiga, e a última resposta vencia.
+  - Com uma fonte digitada já gravada, apagar o texto todo para escrever outra fechava o campo: a lista voltava a "Selecione a fonte..." e era preciso escolher "Outra (informar)" de novo. A homologação achou.
+  - O campo do texto da seção no editor e nos painéis de dotação e de cotação, o cabeçalho e o rodapé do timbre, os motivos de revogar e de excluir norma e a busca de servidores não tinham nome para o leitor de tela: só o exemplo de dentro, que some ao digitar. A busca passava `aria-label`, que o `Input` do kit não lê.
+- **Agora.**
+  - A fonte digitada grava também ao sair do campo e quando o painel sai da tela. Enquanto não chega ao processo, fechar ou atualizar a aba pede confirmação (`useSegurarSaida`, no mesmo aviso dos rascunhos da §150). Recusada, a tela avisa, o texto fica e a saída continua segura.
+  - O campo só acompanha o processo se a pessoa não mexeu nele desde a última vez: a resposta de uma gravação anterior não apaga o que veio depois, nem o espaço do fim antes da palavra seguinte. A primeira versão comparava o texto aparado e perdia esse espaço; a homologação achou.
+  - Aberto, o campo da fonte digitada fica aberto até a pessoa escolher uma fonte da lista (aqui e na coleta de preços). Vazio não grava: a fonte anterior fica no processo até chegar a nova.
+  - As gravações da estimativa vão uma de cada vez, na ordem (`scope` da mutação), e cada uma parte do que a anterior gravou. A mudança diz só o que muda: campo ausente fica como está, e a forma de cálculo `null` volta à média (padrão).
+  - Os campos ganharam o nome da seção ou do que pedem (`ariaLabel`), com testes que procuram cada um pelo nome.
+
+
+## 154. A incorporação aceita todos os documentos, com todas as versões (20/12/2026)
+
+- **O que era.**
+  - O primeiro passo pedia "a modalidade", sem dizer qual: o processo que mudou de modalidade no caminho não tinha onde dizer isso.
+  - Só os documentos da modalidade escolhida podiam ser anexados, um arquivo por tipo. As retificações do TR, os documentos da modalidade anterior e os vários DFDs ficavam de fora.
+  - Os dados do processo vinham antes dos documentos, e o DFD era um arquivo só.
+  - Um arquivo recusado levava ao processo com um aviso que sumia, e a pessoa precisava lembrar o que faltou.
+- **Agora.**
+  - **Passos:** Modalidade Vigente, Documentos do Processo, Dados do Processo e Revisão. O primeiro pergunta a modalidade de hoje e diz que os documentos da anterior entram em Outros Documentos.
+  - **Documentos do Processo** (`components/processos/documentos-da-incorporacao.tsx`):
+    - DFD: cada arquivo vira um DFD do processo, na secretaria do processo e com o nome do arquivo. O DFD não ocupa o espaço dos documentos de fora (ADR-106 do back-end).
+    - Da Modalidade Vigente: obrigatórios vêm travados e recomendados, marcados; o opcional (como o ETP na dispensa direta) entra desmarcado e recebe arquivos quando marcado. Cada tipo recebe quantos arquivos a pessoa tiver, da mais antiga à mais nova; a última é a vigente. Setas sobem e descem; se as datas contradizem a ordem, o aviso oferece "Ordenar pela Data", sem travar. Opcional com arquivo não sai sem remover os arquivos.
+    - Outros Documentos: os tipos fora da modalidade vigente, só com arquivo, com a etiqueta "Fora da modalidade vigente". Entram no processo e não contam na barra (ADR-139 do back-end).
+    - Arquivo repetido no mesmo tipo não entra de novo; o mesmo arquivo em outro tipo ganha aviso para conferir.
+  - **Dados do Processo:** o Objeto da Demanda só é exigido sem DFD.
+  - **Revisão:** o que sobe de cada tipo, quantas versões, qual é a vigente e o que fica para elaborar na plataforma.
+  - **Envio** (`enviarDocumentosDoIncorporado`): o processo nasce, depois sobem os DFDs e as versões, na ordem do fluxo e de cada lista. A falha de um arquivo para só a lista dele. A tela fica no assistente com o que não subiu e o motivo; "Tentar de Novo" retoma de onde parou, sem criar outro processo nem reenviar o que já subiu. Ao retomar, o DFD já gravado com o mesmo nome e tamanho conta como enviado.
+  - **Pendências** (`lib/navegador/pendencias-da-incorporacao.ts`): quem sai com arquivo faltando vê, no cartão do documento e nos DFDs, "Não subiu na incorporação" com o motivo. O aviso some quando o arquivo aparece no processo ou quando a pessoa dispensa. Fica na aba, como os rascunhos da §150.
+  - **Versão anterior no cartão** (ADR-140 do back-end): "Anexar Versão Anterior" põe no histórico a versão que ficou de fora, também depois da v1. A vigente, a versão do processo e a divisão conferida não mudam, e o histórico diz "anexada depois, como anterior". O rascunho dela tem chave própria.
+  - **Histórico:** cada revisão anterior mostra a data do documento quando foi informada ("datado de"), como a vigente.
+  - **Cartão:** o documento fora da modalidade vigente leva a mesma etiqueta da incorporação.
+- **Limites.** A conferência da divisão continua só para os tipos da modalidade vigente com versão enviada. A retificação de um DFD entra pelo "Substituir arquivo" do cartão dele.
+
+## 155. Encerrar não chama de opcional o documento fora da modalidade vigente (20/12/2026)
+
+- **O que era.** A frase "Opcionais ainda não gerados", no quadro Encerrar Processo, listava todo documento do processo que não era gerado nem cobrado. O de fora da modalidade vigente entrava também: o Edital de um pregão que virou dispensa, ou o Aviso de uma dispensa anterior incorporado num pregão (§154). A frase dizia que faltava gerar o que o processo não precisa.
+- **Agora.** `documentosPorFazerSemCobranca` (`lib/dominio/processo.ts`) só lista os tipos da modalidade vigente. O de fora continua no processo, com o arquivo, o histórico e a etiqueta "Fora da modalidade vigente" no cartão; só não aparece como opcional por gerar. A regra da cobrança não muda: continua a dos obrigatórios da modalidade vigente (ADR-047 do back-end).
+- **Decisão do usuário** em 20/12/2026, com o caso do Aviso num pregão incorporado.
+
+## 156. A capa salva sem Objeto da Demanda, e os textos do processo seguem os limites do servidor (20/12/2026)
+
+- **O que era.** Ao salvar a capa, o Objeto da Demanda em branco ia como `""`. O servidor aceita o campo ausente, mas recusa o texto vazio (de 3 a 2.000 caracteres) com 400. Todo processo sem objeto (aberto só com o DFD, ou incorporado com DFD) não salvava nada na capa: nem o valor, nem a modalidade, nem a secretaria. O defeito vinha de 05/11 e apareceu na homologação do §155.
+- **Agora.** O objeto em branco vai nulo, como na abertura (`atualizarProcessoReal`). A descrição do processo (de 3 a 1.000) e o Objeto da Demanda preenchido (de 3 a 2.000) são conferidos na tela, na capa e no assistente (abertura, incorporação e processo novo), por `problemaNaDescricao` e `problemaNoObjetoDaDemanda` (`lib/dominio/processo.ts`). Fora dos limites, a mensagem aparece sob o campo e o Salvar ou o Continuar ficam desabilitados, com o motivo.
+- Na capa, a descrição apagada não é mais ignorada em silêncio (antes reenviava a antiga): a tela pede a descrição.
+- **Aval do usuário** em 20/12/2026.
+
+## 157. Outras peças dos autos: parecer, despacho, certidão, publicação e o que mais fundamentar o processo (20/12/2026)
+
+- **O que era.** Só os tipos do catálogo (DFD, ETP, TR, Edital e os demais) entravam no processo. O parecer jurídico, o despacho, a certidão ou a publicação feitos fora não tinham onde ficar, e a incorporação deixava de fora parte dos autos.
+- **Agora** (ADR-141 do back-end):
+  - **Seção "Outras Peças dos Autos"** na capa do processo (`components/processos/outras-pecas-do-processo.tsx`), em qualquer processo não encerrado, incorporado ou nativo. "Anexar Peças" recebe vários arquivos; cada um vira uma peça independente, sem versões.
+  - **Dados da peça:** espécie (Parecer, Despacho, Certidão, Publicação ou Outra) e nome livre, obrigatórios; data e número da peça, opcionais. O nome vem do arquivo sem a extensão, e a espécie é sugerida pelo nome (`especieSugerida`, `lib/dominio/outras-pecas.ts`). Tudo se corrige depois, com a versão lida: quem corrige por cima de outra mudança recebe a recusa e a lista é relida.
+  - **Mesmas regras dos documentos de fora:** PDF ou DOCX até 20 MB, conta no espaço do órgão (ADR-106), o mesmo arquivo com os mesmos dados devolve a peça já gravada; com outros dados, é recusado com o nome da peça que já o tem.
+  - **Retirar** pede o motivo (até 1.000 caracteres). O arquivo sai e o espaço volta; a peça continua listada, riscada, com quem retirou, quando e por quê.
+  - **Encerrado:** só lista e baixa.
+  - **Trilha:** "Peça dos Autos Anexada", "Peça dos Autos Corrigida" e "Peça dos Autos Retirada", com a espécie, o nome, o arquivo e, na retirada, o motivo.
+  - **Na incorporação:** o passo Documentos do Processo ganha a seção "Outras Peças dos Autos", a Revisão conta as peças, e o envio sobe as peças depois das versões. A falha entra no painel de "Tentar de Novo" e vira pendência na capa, como as dos documentos (§154).
+- **Limites.** A geração com IA passa a consultar as peças na etapa 6 do plano da incorporação completa. A versão anterior (ADR-140) não mexe nas peças.
+- **Decisões do usuário** em 20/12/2026: anexar no assistente e no processo; só o nome obrigatório; retirar com motivo; nome e espécie.
+
+## 158. A leitura dos documentos na incorporação: os Dados do Processo vêm lidos, para conferir (20/12/2026)
+
+- **O que era.** Na incorporação, a pessoa anexava os documentos e depois digitava de novo, nos Dados do Processo, o que eles já diziam: descrição, número, secretaria, objeto, natureza, valor e fundamento.
+- **Agora** (ADR-142 do back-end):
+  - **Cada arquivo é lido ao chegar**, em qualquer lista do passo Documentos do Processo (tipos, DFDs, Outros Documentos e Outras Peças dos Autos), por `POST /external-readings`. A leitura é por regras, sem IA, e não grava nada: o processo só existe depois do Incorporar Processo. Enquanto lê, a linha diz "Lendo o documento..."; a falha não trava o passo, diz o motivo e oferece "Ler de Novo".
+  - **Avisos na linha, sem travar:** o PDF sem texto (os dados ficam com a pessoa); o arquivo que parece de outro tipo ("Parece um TR.", com "Mover para TR"); a peça dos autos posta numa lista de tipo ("Mover para Outras Peças"); e a modalidade citada no texto diferente da vigente, que está certa quando o processo mudou de modalidade.
+  - **Data e espécie:** a data do fecho vai para a linha sem data; na peça, a espécie lida no texto entra no lugar da sugerida pelo nome, a menos que a pessoa já a tenha escolhido.
+  - **Dados do Processo:** vale a versão vigente do TR, depois as anteriores, o ETP, os DFDs, os outros tipos e as outras peças (`fontesLidas` e `sugestoesDosDados`, `lib/dominio/leitura-dos-documentos.ts`). Cada campo preenchido leva "Confira", a origem ("Lido do TR vigente, p. 2") e o trecho; os outros valores achados ficam embaixo com "Usar Este". A Data de Abertura no Órgão fica sempre com a pessoa.
+  - **Nunca por cima:** a leitura só escreve no campo vazio ou no que ela mesma escreveu (`aplicarSugestoes`). No campo digitado pela pessoa, o valor lido aparece como "Lido: X", com "Usar". Se o arquivo de onde veio um valor sai, o campo escrito pela leitura é limpo ou passa para a próxima fonte.
+- **Limites.** O que as regras não acham fica em branco; a IA no pré-preenchimento é a etapa 7 do plano da incorporação completa. O arquivo sobe duas vezes (na leitura e no envio), porque nada é guardado antes de o processo existir.
+- **Decisões do usuário** em 20/12/2026: todos os campos, com a taxa medida; a versão vigente do TR vale primeiro, com os outros valores e "Usar Este"; nunca sobrescrever; listas por tipo com o aviso e o "Mover".
+
+## 159. A IA consulta os documentos incorporados ao redigir, com ciência e com a origem à vista (20/12/2026)
+
+- **O que era.** A versão 0 de cada tipo, as revisões, as outras peças e os DFDs do processo incorporado ficavam guardados, mas a IA redigia só com os dados do processo: o que veio de fora não fundamentava o que a plataforma gerava.
+- **Agora** (ADR-143 do back-end):
+  - **O que a IA consulta:** o texto das versões 0 de todos os tipos, inclusive os de fora da modalidade, das revisões, das outras peças dos autos e dos arquivos do DFD do processo incorporado. A vigente vem primeiro; as revisões anteriores entram como histórico. Até 6 trechos e 6.000 caracteres por seção, escolhidos pelo título e pela orientação da seção, com CPF, e-mail, telefone e OAB mascarados. Os 6.000 contam o texto já mascarado, que é o que vai à IA.
+  - **Onde:** Gerar com IA, Revisar a seção (e Revisar Todas) e Atender com IA. Os três passam por `comCienciaDaBase` (`lib/api/ciencia-da-base.ts`).
+  - **Ciência uma vez por processo:** a primeira redação que levaria documentos volta 409 `DOCUMENTARY_BASE_ACKNOWLEDGEMENT_REQUIRED`. O diálogo "Ciência dos Documentos Incorporados" (montado no layout, junto do palco do GovBô) lista os documentos com texto e avisa que o texto vai ao provedor de IA. "Dar Ciência e Redigir" grava a ciência pelo código da lista vista e refaz o pedido uma vez; "Cancelar" para a redação com o motivo. Se a lista mudou no meio (409 `DOCUMENTARY_BASE_CHANGED`), o diálogo avisa, recarrega e pede a confirmação de novo. A ciência vale até entrar documento novo. Pedidos ao mesmo tempo esperam a mesma pergunta; o diálogo que sai da tela com a pergunta aberta responde "sem ciência", para nada ficar esperando.
+  - **O GovBô** sai sem ficar triste no pedido de ciência: não é falha.
+  - **Painel "Documentos Incorporados"** no cabeçalho do editor, só quando há documento: a lista com a origem, "Histórico" e "Sem Texto" (o que a IA não consulta), a situação da ciência (por quem e quando), a busca no texto (de 3 a 100 caracteres, sem diferença de acento) e o download pela rota de cada espécie.
+  - **A seção diz o que consultou:** os itens com fonte "Documento incorporado" saem dos dados de origem e aparecem numa linha "Consultou: ..." na base do rascunho. Na Revisão com IA da etapa final, a resposta traz as origens em `consultedDocuments` e cada sugestão mostra a mesma linha.
+  - **Trilha:** `AI_DOCUMENTARY_BASE_USED` entra como "Documentos Incorporados Consultados pela IA". A ciência (`AI_EXTERNAL_PROCESSING_ACKNOWLEDGED`) entra como "Ciência do Envio à IA", com o motivo gravado pelo servidor como comentário. A mesma ação registra também a ciência da leitura das manifestações, da divisão do documento de fora, da conferência, dos despachos e do Avaliar Caminho, que até aqui não apareciam na trilha da tela e passam a aparecer, cada uma com o seu motivo.
+- **Regressão:** o processo nativo, sem nada de fora, não mostra o painel, não pede ciência e redige exatamente como antes.
+- **Decisões do usuário** em 20/12/2026: ciência uma vez por processo, registrada na trilha e exigida pelo servidor; até 6 trechos e 6.000 caracteres; Redigir e Revisar; nenhuma opção de excluir documento da consulta.
+
+## 160. A trilha do processo mostra tudo o que o servidor registrou (20/12/2026)
+
+- **O que era.** `trilhaDoProcesso` descarta a ação que o mapa `EVENTOS_DA_TRILHA` não conhece. Na conferência da etapa 6, 24 ações que o servidor grava no processo não apareciam na tela, entre elas a retificação de fora, a escolha do caminho, o arquivamento, a decisão da autoridade, a cotação e a dotação.
+- **Agora:** as 24 entram, cada uma com rótulo próprio e o motivo do servidor como comentário. Atos do documento: Modelo do Documento Trocado, Justificativa de Não Seguir a Minuta, Divisão do Documento Conferida, Número da Peça Alterado, Retificação de Fora Anexada, Retificação Aplicada como Nova Versão. Do processo: DFD Atualizado, Cotação de Preço Registrada e Alterada, Alternativa de Mercado Registrada, Dotação Orçamentária Declarada, Publicação do Edital, Caminho Sugerido pela IA, Caminho Escolhido, Despacho de Resposta Gerado, Arquivamento Sugerido, Decisão da Autoridade Registrada, Saneamento Determinado, Decisão da Autoridade Desfeita, Recomeço do Processo. Do uso da IA: Orientação Enviada à IA, Orientação à IA Recusada, Proposta da IA Aceita e Rejeitada.
+- **Nenhum rótulo se repete** (teste em `lib/processos/fluxo.test.ts`). Os eventos só da trilha não mudam o status.
+- **Decisão do usuário** em 20/12/2026: a trilha mostra todas, e não só os atos do processo. Ela já mostra só o último evento até abrir o histórico, então o volume não pesa.
+
+## 161. "Completar com IA" nos Dados do Processo da incorporação (20/12/2026)
+
+- **O que era.** Na incorporação, a leitura por regras (§158) preenche os Dados do Processo com o que acha no texto. O que ela não acha fica para a pessoa digitar, mesmo quando está escrito nos documentos anexados.
+- **Agora:** a seção Dados do Processo da incorporação tem o botão "Completar com IA" (ADR-144 do back-end).
+  - **Prévia sem IA.** Antes de enviar, a tela mostra os campos a completar, cada arquivo na ordem em que vai (TR vigente, ETP vigente, DFD, demais tipos vigentes, outras peças) e o que acontece com ele: vai inteiro, vai até onde cabe, não cabe, é revisão anterior ou não tem texto. Mostra também quantos CPF, e-mail, telefone e OAB a máscara troca.
+  - **Ciência obrigatória.** O envio só sai com a caixa de ciência marcada, e o servidor recusa sem ela. A ciência vai na hora para a trilha do órgão, só com os nomes dos arquivos e as contagens, nunca o texto. Fica registrada mesmo se a pessoa desistir da incorporação.
+  - **Só os campos vazios.** A IA nunca escreve por cima do que a pessoa digitou ou do que a leitura achou. Cada sugestão traz a origem ("Sugerido pela IA · TR, revisão 2 (vigente)") e o trecho que o servidor conferiu no documento. Passa pelos mesmos validadores do campo; o que o campo recusaria não é sugerido.
+  - **Registro no processo.** Criado o processo, a tela informa os campos que ainda estão com o valor da IA. A trilha do processo mostra a "Ciência do Envio à IA" com esses campos, e as chamadas passam para a conta dele. Se o registro falhar, o processo segue criado e um aviso diz o que faltou.
+- **Limites:** uma chamada de até 60.000 caracteres mascarados; revisões anteriores não vão; o limite do plano de IA abre o aviso próprio (ADR 109).
+- **Regressão:** sem usar a IA, a incorporação, a leitura por regras e o aviso "Os campos marcados com Confira vieram da leitura dos documentos" seguem como antes, e nada é registrado.
+- **Decisões do usuário** em 20/12/2026: ciência na trilha do órgão na hora e no processo ao criar; só os campos vazios; até 60 mil caracteres, vigentes primeiro; sem opção de tirar arquivo do envio, só a lista e a ciência.

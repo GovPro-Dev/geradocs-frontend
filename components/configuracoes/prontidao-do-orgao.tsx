@@ -3,10 +3,16 @@
 import Link from "next/link"
 
 import { ErrorState, LoadingState } from "@/components/shared/estados"
-import { Button, Tag } from "@/components/ui"
+import { Button, ProgressoSegmentado, Tag } from "@/components/ui"
 import { usePerfil, useProntidao } from "@/lib/api/hooks"
 import type { SituacaoDeProntidao } from "@/lib/api/implantation-client"
-import { itensDoPainel, resumoDoPainel, ROTULO_DA_SITUACAO, type ItemDoPainel } from "@/lib/implantacao/prontidao"
+import {
+  itensDoPainel,
+  resumoDoPainel,
+  ROTULO_DA_SITUACAO,
+  segmentosDoPainel,
+  type ItemDoPainel,
+} from "@/lib/implantacao/prontidao"
 
 const TOM: Record<SituacaoDeProntidao, "success" | "warning" | "danger" | "neutral"> = {
   pronto: "success",
@@ -41,9 +47,13 @@ export function ProntidaoDoOrgao() {
           {prontidao.isFetching ? "Conferindo..." : "Conferir de Novo"}
         </Button>
       </div>
-      <p className="m-0 mb-4 text-sm text-text-3">
+      <p className="m-0 mb-2.5 text-sm text-text-3">
         O que a plataforma já tem do órgão. Nada aqui impede abrir processo. {resumoDoPainel(itens)}
       </p>
+      {/* Um segmento por item: os opcionais em cinza, que aparecem mas não contam. */}
+      <div className="mb-4">
+        <ProgressoSegmentado segmentos={segmentosDoPainel(itens)} rotulo="Itens da implantação prontos" largura="w-full" />
+      </div>
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {itens.map((item) => (
           <Item key={item.chave} item={item} coordenador={perfil === "coordenador"} />

@@ -31,6 +31,7 @@ const revisaoApi = {
   segmentationConfirmedBy: "Ana Souza",
   segmentationConfirmedAt: "2026-12-14T12:00:00Z",
   pieceNumber: "000016",
+  attachedAsPrevious: false,
 }
 
 describe("a lista das revisões de fora", () => {
@@ -52,6 +53,7 @@ describe("a lista das revisões de fora", () => {
             segmentationConfirmedBy: undefined,
             segmentationConfirmedAt: undefined,
             pieceNumber: null,
+            attachedAsPrevious: true,
           },
         ]),
       ),
@@ -85,6 +87,7 @@ describe("a lista das revisões de fora", () => {
         tamanho: 182_431,
         sha256: SHA,
         temTexto: false,
+        anexadaComoAnterior: true,
         anexadoPor: "Ana Souza",
         anexadoEm: "2026-12-13T01:30:00Z",
       },
@@ -164,6 +167,28 @@ describe("anexar o documento feito fora", () => {
     expect(capturado.dados).toEqual({ externalAuthor: null, externalDatedOn: null, pieceNumber: "000016" })
   })
 
+  it("a versão anterior manda `previous`, com ou sem os outros dados (ADR-140 do back-end)", async () => {
+    const capturado = capturarAnexo()
+    const { anexarVersaoExterna } = await cliente()
+    const arquivo = new File(["%PDF"], "tr-antigo.pdf")
+
+    await anexarVersaoExterna(PROCESSO, "TR", { arquivo, anterior: true })
+    expect(capturado.tipoDosDados).toBe("application/json")
+    expect(capturado.dados).toEqual({ externalAuthor: null, externalDatedOn: null, pieceNumber: null, previous: true })
+
+    await anexarVersaoExterna(PROCESSO, "TR", { arquivo, anterior: true, datadoEm: "2025-01-10", peca: "12" })
+    expect(capturado.dados).toEqual({
+      externalAuthor: null,
+      externalDatedOn: "2025-01-10",
+      pieceNumber: "12",
+      previous: true,
+    })
+
+    // Em ordem, `previous` nem vai: o servidor entende como a revisão seguinte.
+    await anexarVersaoExterna(PROCESSO, "TR", { arquivo, anterior: false, autor: "Ana" })
+    expect(capturado.dados).toEqual({ externalAuthor: "Ana", externalDatedOn: null, pieceNumber: null })
+  })
+
   it("sem dados opcionais, a parte `dados` não vai", async () => {
     const capturado = capturarAnexo()
     const { anexarVersaoExterna } = await cliente()
@@ -226,50 +251,315 @@ describe("corrigir o número da peça (ADR-109 do back-end)", () => {
   })
 })
 
-describe("anexar vários, um a um", () => {
-  it("segue depois de uma falha e diz o que entrou e o que não entrou", async () => {
-    const tipos: string[] = []
-    servidor.use(
-      http.post(
-        `${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions`,
-        ({ params }) => {
-          tipos.push(String(params.tipo))
-          return params.tipo === "TR"
-            ? HttpResponse.json({ detail: "O documento contém macro." }, { status: 400 })
-            : HttpResponse.json({ ...revisaoApi, documentType: params.tipo }, { status: 201 })
-        },
-      ),
-    )
-    const { anexarVersoesExternas } = await cliente()
-    const resultado = await anexarVersoesExternas(PROCESSO, [
-      { tipo: "ETP", arquivo: new File(["%PDF"], "etp.pdf") },
-      { tipo: "TR", arquivo: new File(["PK"], "tr.docx") },
-      { tipo: "Edital", arquivo: new File(["%PDF"], "edital.pdf") },
-    ])
-    expect(tipos).toEqual(["ETP", "TR", "EDITAL"])
-    expect(resultado).toEqual({
-      anexados: ["ETP", "Edital"],
-      falhas: [{ tipo: "TR", mensagem: "O documento contém macro." }],
+const SECRETARIA = "9a1b2c3d-0000-4000-8000-000000000001"
+
+function dfdApi(fileName: string, byteSize: number) {
+  return {
+    id: `dfd-${fileName}`,
+    fileName,
+    departmentName: "Secretaria de Saúde",
+    departmentId: SECRETARIA,
+    submittedAt: "2026-12-20T10:00:00Z",
+    items: [],
+    file: { mediaType: "application/pdf", byteSize, sha256: SHA },
+  }
+}
+
+/** O que chega ao servidor, na ordem: os DFDs e as versões, cada um com o que a tela mandou. */
+function capturarEnvio({
+  recusar = () => null,
+  noProcesso = [],
+  listaFalha = false,
+}: {
+  recusar?: (chave: string, nome: string) => string | null
+  noProcesso?: Array<ReturnType<typeof dfdApi>>
+  listaFalha?: boolean
+} = {}) {
+  const chegou: Array<{ chave: string; nome: string; dados: Record<string, unknown> | null }> = []
+  let listou = 0
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/dfds`, () => {
+      listou += 1
+      return listaFalha
+        ? HttpResponse.json({ detail: "Sem conexão com o servidor." }, { status: 503 })
+        : HttpResponse.json(noProcesso)
+    }),
+    http.post(`${urlDaApi}/procurement-processes/:id/dfds`, async ({ request }) => {
+      const corpo = await request.formData()
+      const nome = (corpo.get("file") as File).name
+      const dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+      chegou.push({ chave: "DFD", nome, dados })
+      const recusa = recusar("DFD", nome)
+      return recusa
+        ? HttpResponse.json({ detail: recusa }, { status: 400 })
+        : HttpResponse.json(dfdApi(nome, 4), { status: 201 })
+    }),
+    http.post(
+      `${urlDaApi}/procurement-processes/:id/documents/:tipo/external-versions`,
+      async ({ params, request }) => {
+        const corpo = await request.formData()
+        const nome = (corpo.get("file") as File).name
+        const dados = corpo.get("dados") as Blob | null
+        chegou.push({
+          chave: String(params.tipo),
+          nome,
+          dados: dados ? (JSON.parse(await dados.text()) as Record<string, unknown>) : null,
+        })
+        const recusa = recusar(String(params.tipo), nome)
+        return recusa
+          ? HttpResponse.json({ detail: recusa }, { status: 400 })
+          : HttpResponse.json({ ...revisaoApi, documentType: params.tipo, fileName: nome }, { status: 201 })
+      },
+    ),
+    http.post(`${urlDaApi}/procurement-processes/:id/other-pieces`, async ({ request }) => {
+      const corpo = await request.formData()
+      const nome = (corpo.get("file") as File).name
+      const dados = JSON.parse(await (corpo.get("dados") as Blob).text()) as Record<string, unknown>
+      chegou.push({ chave: "Outras", nome, dados })
+      const recusa = recusar("Outras", nome)
+      return recusa
+        ? HttpResponse.json({ detail: recusa }, { status: 400 })
+        : HttpResponse.json(
+            {
+              id: "p1",
+              kind: dados.kind,
+              kindLabel: "Parecer",
+              name: dados.name,
+              fileName: nome,
+              mediaType: "application/pdf",
+              byteSize: 4,
+              sha256: SHA,
+              textAvailable: true,
+              attachedBy: "Ana Souza",
+              attachedAt: "2026-12-20T12:00:00Z",
+              version: 0,
+              active: true,
+            },
+            { status: 201 },
+          )
+    }),
+  )
+  return { chegou, listou: () => listou }
+}
+
+const pdf = (nome: string, conteudo = "%PDF") => new File([conteudo], nome, { type: "application/pdf" })
+
+describe("enviar os documentos da incorporação", () => {
+  it("envia os DFDs e depois as versões de cada tipo na ordem do fluxo, da mais antiga à vigente", async () => {
+    const { chegou, listou } = capturarEnvio()
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(PROCESSO, {
+      dfds: [pdf("DFD 000088-2025.pdf"), pdf("DFD 000004-2026.pdf")],
+      secretariaId: SECRETARIA,
+      versoes: {
+        TR: [
+          { arquivo: pdf("TR v1.pdf"), datadoEm: "2025-03-01", peca: "10" },
+          { arquivo: pdf("TR v2.pdf"), autor: "Ana" },
+        ],
+        ETP: [{ arquivo: pdf("ETP.pdf") }],
+      },
     })
+
+    expect(chegou.map(({ chave, nome }) => `${chave}:${nome}`)).toEqual([
+      "DFD:DFD 000088-2025.pdf",
+      "DFD:DFD 000004-2026.pdf",
+      "ETP:ETP.pdf",
+      "TR:TR v1.pdf",
+      "TR:TR v2.pdf",
+    ])
+    // O DFD entra na secretaria do processo, com o nome do arquivo e sem itens.
+    expect(chegou[0]?.dados).toEqual({
+      departmentId: SECRETARIA,
+      fileName: "DFD 000088-2025.pdf",
+      items: [],
+      expectedCompletionDate: null,
+      problemDescription: null,
+    })
+    expect(chegou[3]?.dados).toEqual({ externalAuthor: null, externalDatedOn: "2025-03-01", pieceNumber: "10" })
+    expect(chegou[2]?.dados).toBeNull()
+    // Na primeira vez o processo acabou de nascer: não há DFD a conferir.
+    expect(listou()).toBe(0)
+    expect(resultado).toEqual({ enviados: { DFD: 2, ETP: 1, TR: 2 }, falhas: {} })
   })
 
-  it("falha que não é erro conhecido vira a mensagem genérica", async () => {
-    const { anexarVersoesExternas } = await cliente()
-    const arquivo = new File(["%PDF"], "etp.pdf")
+  it("quando uma versão falha, as seguintes do tipo esperam e os outros tipos seguem", async () => {
+    const { chegou } = capturarEnvio({ recusar: (_chave, nome) => (nome === "TR v2.pdf" ? "O documento contém macro." : null) })
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(PROCESSO, {
+      dfds: [],
+      secretariaId: SECRETARIA,
+      versoes: {
+        TR: [{ arquivo: pdf("TR v1.pdf") }, { arquivo: pdf("TR v2.pdf") }, { arquivo: pdf("TR v3.pdf") }],
+        Edital: [{ arquivo: pdf("Edital.pdf") }],
+      },
+    })
+
+    expect(chegou.map(({ nome }) => nome)).toEqual(["TR v1.pdf", "TR v2.pdf", "Edital.pdf"])
+    expect(resultado).toEqual({ enviados: { TR: 1, Edital: 1 }, falhas: { TR: "O documento contém macro." } })
+  })
+
+  it("quando um DFD falha, os seguintes esperam e as versões seguem", async () => {
+    const { chegou } = capturarEnvio({ recusar: (chave, nome) => (chave === "DFD" && nome === "b.pdf" ? "O DFD precisa ser PDF, DOCX ou DOC." : null) })
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(PROCESSO, {
+      dfds: [pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")],
+      secretariaId: SECRETARIA,
+      versoes: { ETP: [{ arquivo: pdf("ETP.pdf") }] },
+    })
+
+    expect(chegou.map(({ nome }) => nome)).toEqual(["a.pdf", "b.pdf", "ETP.pdf"])
+    expect(resultado).toEqual({ enviados: { DFD: 1, ETP: 1 }, falhas: { DFD: "O DFD precisa ser PDF, DOCX ou DOC." } })
+  })
+
+  it("ao retomar, segue de onde parou e não grava de novo o DFD que já está no processo", async () => {
+    // O "b.pdf" foi gravado, mas a resposta se perdeu: está no processo com o mesmo nome e tamanho.
+    const { chegou, listou } = capturarEnvio({ noProcesso: [dfdApi("a.pdf", 4), dfdApi("b.pdf", 4), dfdApi("c.pdf", 99)] })
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(
+      PROCESSO,
+      {
+        dfds: [pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")],
+        secretariaId: SECRETARIA,
+        versoes: { TR: [{ arquivo: pdf("TR v1.pdf") }, { arquivo: pdf("TR v2.pdf") }], ETP: [{ arquivo: pdf("ETP.pdf") }] },
+      },
+      { DFD: 1, TR: 1, ETP: 1 },
+    )
+
+    expect(listou()).toBe(1)
+    // O "c.pdf" do processo tem outro tamanho: é outro arquivo, e o da tela sobe.
+    expect(chegou.map(({ chave, nome }) => `${chave}:${nome}`)).toEqual(["DFD:c.pdf", "TR:TR v2.pdf"])
+    expect(resultado).toEqual({ enviados: { DFD: 3, TR: 2, ETP: 1 }, falhas: {} })
+  })
+
+  it("ao retomar, se a lista dos DFDs não vem, o DFD fica pendente e as versões seguem", async () => {
+    const { chegou } = capturarEnvio({ listaFalha: true })
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(
+      PROCESSO,
+      { dfds: [pdf("a.pdf"), pdf("b.pdf")], secretariaId: SECRETARIA, versoes: { ETP: [{ arquivo: pdf("ETP.pdf") }] } },
+      { DFD: 1, ETP: 0 },
+    )
+
+    expect(chegou.map(({ nome }) => nome)).toEqual(["ETP.pdf"])
+    expect(resultado).toEqual({ enviados: { DFD: 1, ETP: 1 }, falhas: { DFD: "Sem conexão com o servidor." } })
+  })
+
+  it("o que já subiu inteiro não volta ao servidor, e sem nada a enviar não há chamada", async () => {
+    const { chegou, listou } = capturarEnvio()
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    expect(
+      await enviarDocumentosDoIncorporado(
+        PROCESSO,
+        { dfds: [pdf("a.pdf")], secretariaId: SECRETARIA, versoes: { ETP: [{ arquivo: pdf("ETP.pdf") }], Mapa: undefined } },
+        { DFD: 1, ETP: 1 },
+      ),
+    ).toEqual({ enviados: { DFD: 1, ETP: 1, Mapa: 0 }, falhas: {} })
+    expect(await enviarDocumentosDoIncorporado(PROCESSO, { dfds: [], secretariaId: SECRETARIA, versoes: {} })).toEqual({
+      enviados: {},
+      falhas: {},
+    })
+    expect(chegou).toEqual([])
+    expect(listou()).toBe(0)
+  })
+
+  it("o nome do DFD vai até o limite do servidor, e a falha que não é erro conhecido vira a mensagem genérica", async () => {
+    const { chegou } = capturarEnvio()
+    const { enviarDocumentosDoIncorporado } = await cliente()
+    const longo = `${"x".repeat(300)}.pdf`
+
+    await enviarDocumentosDoIncorporado(PROCESSO, { dfds: [pdf(longo)], secretariaId: SECRETARIA, versoes: {} })
+    expect(chegou[0]?.dados?.fileName).toBe("x".repeat(255))
+
     vi.spyOn(FormData.prototype, "append").mockImplementationOnce(() => {
       throw "falhou"
     })
-    const resultado = await anexarVersoesExternas(PROCESSO, [{ tipo: "ETP", arquivo }])
-    expect(resultado).toEqual({
-      anexados: [],
-      falhas: [{ tipo: "ETP", mensagem: "Não foi possível anexar o documento." }],
+    const resultado = await enviarDocumentosDoIncorporado(PROCESSO, {
+      dfds: [],
+      secretariaId: SECRETARIA,
+      versoes: { ETP: [{ arquivo: pdf("ETP.pdf") }] },
     })
+    expect(resultado).toEqual({ enviados: { ETP: 0 }, falhas: { ETP: "Não foi possível anexar o documento." } })
     vi.restoreAllMocks()
   })
+})
 
-  it("sem nada a anexar, não chama o servidor", async () => {
-    const { anexarVersoesExternas } = await cliente()
-    expect(await anexarVersoesExternas(PROCESSO, [])).toEqual({ anexados: [], falhas: [] })
+describe("enviar as outras peças dos autos na incorporação (ADR-141 do back-end)", () => {
+  const parecer = { especie: "Parecer" as const, nome: "Parecer jurídico", datadaEm: "2025-04-02", peca: "31" }
+
+  it("sobem por último, depois das versões, com a espécie e o nome de cada uma", async () => {
+    const { chegou } = capturarEnvio()
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    const resultado = await enviarDocumentosDoIncorporado(PROCESSO, {
+      dfds: [pdf("DFD.pdf")],
+      secretariaId: SECRETARIA,
+      versoes: { ETP: [{ arquivo: pdf("ETP.pdf") }] },
+      outras: [
+        { arquivo: pdf("parecer.pdf"), dados: parecer },
+        { arquivo: pdf("extrato.pdf"), dados: { especie: "Publicação", nome: "Extrato no DOM" } },
+      ],
+    })
+
+    expect(chegou.map(({ chave, nome }) => `${chave}:${nome}`)).toEqual([
+      "DFD:DFD.pdf",
+      "ETP:ETP.pdf",
+      "Outras:parecer.pdf",
+      "Outras:extrato.pdf",
+    ])
+    expect(chegou[2]?.dados).toEqual({
+      kind: "OPINION",
+      name: "Parecer jurídico",
+      datedOn: "2025-04-02",
+      pieceNumber: "31",
+    })
+    expect(chegou[3]?.dados).toEqual({ kind: "PUBLICATION", name: "Extrato no DOM", datedOn: null, pieceNumber: null })
+    expect(resultado).toEqual({ enviados: { DFD: 1, ETP: 1, Outras: 2 }, falhas: {} })
+  })
+
+  it("quando uma peça falha, as seguintes esperam com ela, e a retomada segue de onde parou", async () => {
+    let recusar = true
+    const { chegou } = capturarEnvio({
+      recusar: (chave, nome) => (recusar && chave === "Outras" && nome === "b.pdf" ? "O documento contém macro." : null),
+    })
+    const { enviarDocumentosDoIncorporado } = await cliente()
+    const documentos = {
+      dfds: [],
+      secretariaId: SECRETARIA,
+      versoes: {},
+      outras: ["a.pdf", "b.pdf", "c.pdf"].map((nome) => ({ arquivo: pdf(nome), dados: parecer })),
+    }
+
+    const primeira = await enviarDocumentosDoIncorporado(PROCESSO, documentos)
+    expect(chegou.map(({ nome }) => nome)).toEqual(["a.pdf", "b.pdf"])
+    expect(primeira).toEqual({ enviados: { Outras: 1 }, falhas: { Outras: "O documento contém macro." } })
+
+    recusar = false
+    const segunda = await enviarDocumentosDoIncorporado(PROCESSO, documentos, primeira.enviados)
+    expect(chegou.map(({ nome }) => nome)).toEqual(["a.pdf", "b.pdf", "b.pdf", "c.pdf"])
+    expect(segunda).toEqual({ enviados: { Outras: 3 }, falhas: {} })
+  })
+
+  it("sem peças, ou com todas já enviadas, nada sobe", async () => {
+    const { chegou } = capturarEnvio()
+    const { enviarDocumentosDoIncorporado } = await cliente()
+
+    expect(
+      await enviarDocumentosDoIncorporado(PROCESSO, { dfds: [], secretariaId: SECRETARIA, versoes: {}, outras: [] }),
+    ).toEqual({ enviados: {}, falhas: {} })
+    expect(
+      await enviarDocumentosDoIncorporado(
+        PROCESSO,
+        { dfds: [], secretariaId: SECRETARIA, versoes: {}, outras: [{ arquivo: pdf("a.pdf"), dados: parecer }] },
+        { Outras: 1 },
+      ),
+    ).toEqual({ enviados: { Outras: 1 }, falhas: {} })
+    expect(chegou).toEqual([])
   })
 })
 

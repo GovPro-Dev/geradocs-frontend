@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
 import {
+  DESCRICAO_MAX,
   NUMERO_NO_ORGAO_MAX,
+  OBJETO_DA_DEMANDA_MAX,
+  problemaNaDescricao,
+  problemaNoObjetoDaDemanda,
   problemaNoNumeroNoOrgao,
   problemaNoNumeroDoIncorporado,
   problemaNaAberturaNoOrgao,
@@ -79,6 +83,18 @@ describe("documentosPendentes", () => {
     expect(documentosPorFazerSemCobranca(comMapa, ["ETP", "TR", "Edital"])).toEqual(["Mapa"])
   })
 
+  it("o documento fora da modalidade vigente não é opcional por fazer (§155)", () => {
+    // O Aviso incorporado de uma dispensa que virou pregão.
+    const pregaoComAviso = processo(["Cotação", "ETP", "TR", "Edital", "Aviso", "Contrato"])
+
+    expect(documentosPorFazerSemCobranca(pregaoComAviso, ["ETP", "TR", "Edital"])).toEqual(["Cotação", "Contrato"])
+    expect(documentosPorFazerSemCobranca(pregaoComAviso, ["Cotação", "ETP", "TR", "Edital", "Contrato"])).toEqual([])
+    // Na dispensa com disputa o Aviso é da modalidade: obrigatório, cobrado, e não opcional.
+    const comDisputa = { ...pregaoComAviso, modalidade: "Dispensa Art. 75" as const, formaDaDispensa: "DISPUTE" as const }
+    expect(documentosPendentes(comDisputa, ["TR"])).toEqual(["Aviso"])
+    expect(documentosPorFazerSemCobranca(comDisputa, ["TR"])).toEqual(["Cotação", "ETP", "Contrato"])
+  })
+
   it("cobra o obrigatório que nem está na lista", () => {
     expect(documentosPendentes(processo(["ETP"]), ["ETP"])).toEqual(["TR", "Edital"])
   })
@@ -87,7 +103,8 @@ describe("documentosPendentes", () => {
     const virouDispensa = { ...processo(["ETP", "TR", "Edital"]), modalidade: "Dispensa Art. 75" as const }
 
     expect(documentosPendentes(virouDispensa, ["TR"])).toEqual([])
-    expect(documentosPorFazerSemCobranca(virouDispensa, ["TR"])).toEqual(["ETP", "Edital"])
+    // O Edital ficou da modalidade anterior: é histórico, não opcional por fazer (§155).
+    expect(documentosPorFazerSemCobranca(virouDispensa, ["TR"])).toEqual(["ETP"])
     // A dispensa com disputa cobra o Aviso.
     expect(documentosPendentes({ ...virouDispensa, formaDaDispensa: "DISPUTE" }, ["TR"])).toEqual(["Aviso"])
   })
@@ -141,6 +158,30 @@ describe("problemaNoNumeroNoOrgao", () => {
   })
 })
 
+describe("problemaNaDescricao", () => {
+  it("é obrigatória, de 3 a 1.000 caracteres aparados, como no servidor (§156)", () => {
+    expect(problemaNaDescricao("")).toBe("Informe a descrição do processo.")
+    expect(problemaNaDescricao("   ")).toBe("Informe a descrição do processo.")
+    expect(problemaNaDescricao(" ab ")).toBe("A descrição do processo precisa de ao menos 3 caracteres.")
+    expect(problemaNaDescricao("abc")).toBeNull()
+    expect(problemaNaDescricao("a".repeat(DESCRICAO_MAX))).toBeNull()
+    expect(problemaNaDescricao("a".repeat(DESCRICAO_MAX + 1))).toBe("A descrição do processo tem até 1.000 caracteres.")
+  })
+})
+
+describe("problemaNoObjetoDaDemanda", () => {
+  it("em branco serve; preenchido, de 3 a 2.000 caracteres aparados (§156)", () => {
+    expect(problemaNoObjetoDaDemanda("")).toBeNull()
+    expect(problemaNoObjetoDaDemanda("   ")).toBeNull()
+    expect(problemaNoObjetoDaDemanda(" ab ")).toBe("O Objeto da Demanda precisa de ao menos 3 caracteres.")
+    expect(problemaNoObjetoDaDemanda("abc")).toBeNull()
+    expect(problemaNoObjetoDaDemanda("a".repeat(OBJETO_DA_DEMANDA_MAX))).toBeNull()
+    expect(problemaNoObjetoDaDemanda("a".repeat(OBJETO_DA_DEMANDA_MAX + 1))).toBe(
+      "O Objeto da Demanda tem até 2.000 caracteres.",
+    )
+  })
+})
+
 describe("problemaNoNumeroDoIncorporado", () => {
   it("no incorporado o número é obrigatório, e em branco não serve", () => {
     const falta = "Informe o número do processo no órgão: o processo incorporado precisa dele."
@@ -168,8 +209,9 @@ describe("problemaNaAberturaNoOrgao", () => {
   it("recusa a data ausente ou incompleta, como o campo a entrega", () => {
     const falta = "Informe a data de abertura do processo no órgão."
     expect(problemaNaAberturaNoOrgao("", hoje)).toBe(falta)
-    expect(problemaNaAberturaNoOrgao("2025-10", hoje)).toBe(falta)
-    expect(problemaNaAberturaNoOrgao("07/10/2025", hoje)).toBe(falta)
+    // O campo devolve o texto pela metade, e não vazio: a mensagem diz o que falta.
+    expect(problemaNaAberturaNoOrgao("07/10", hoje)).toBe("Data incompleta. Use dd/mm/aaaa.")
+    expect(problemaNaAberturaNoOrgao("31/02/2025", hoje)).toBe("Esta data não existe. Confira o dia e o mês.")
   })
 
   it("recusa a data futura, a partir de amanhã", () => {

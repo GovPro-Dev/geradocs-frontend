@@ -383,6 +383,9 @@ function contagem(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
 }
 
+/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
+const DOCUMENTO_INCORPORADO = "Documento incorporado"
+
 /**
  * A base do rascunho da IA, no rodapé do bloco (§112).
  *
@@ -395,8 +398,11 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   const [aberta, setAberta] = useState(false)
   const detalhesId = useId()
   const avisos = separarAvisosDoRascunho(fontes.warnings)
+  // Os documentos incorporados que a IA consultou (§159) vêm entre os dados de origem; a seção os mostra à parte.
+  const consultados = fontes.evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
+  const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
   const partes = [
-    contagem(fontes.evidence.length, "dado de origem", "dados de origem"),
+    contagem(dados.length, "dado de origem", "dados de origem"),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
     ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
   ]
@@ -427,16 +433,18 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
         </button>
         {acao}
       </div>
+      {consultados.length > 0 && (
+        <p className="m-0 text-text-3">
+          <span className="font-semibold">Consultou:</span> {consultados.join("; ")}
+        </p>
+      )}
       {aberta && (
         <div id={detalhesId} className="flex flex-col gap-2 text-text-3">
           <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
           {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
-          {fontes.evidence.length > 0 && (
-            <ListaDaBase
-              titulo="Dados de origem"
-              itens={fontes.evidence.map((item) => `${item.source}: ${item.fact}`)}
-            />
+          {dados.length > 0 && (
+            <ListaDaBase titulo="Dados de origem" itens={dados.map((item) => `${item.source}: ${item.fact}`)} />
           )}
         </div>
       )}

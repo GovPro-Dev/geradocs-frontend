@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 
-import { Button, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
+import { Button, Checkbox, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -332,12 +332,11 @@ function Previa({
               return (
                 <li key={paragrafo.indice} className="rounded-md border border-border-soft px-3 py-2">
                   <label className="flex cursor-pointer items-start gap-2">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-royal"
+                    <Checkbox
                       checked={!tirados.has(paragrafo.indice)}
-                      aria-label={`Enviar o ${rotulo}`}
-                      onChange={(e) => onAlternar(paragrafo.indice, e.target.checked)}
+                      onChange={(marcou) => onAlternar(paragrafo.indice, marcou)}
+                      className="mt-0.5"
+                      ariaLabel={`Enviar o ${rotulo}`}
                     />
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="text-xs text-text-3">
@@ -378,12 +377,11 @@ function Previa({
           )}
 
           <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
-            <input
-              id={`${id}-ciencia`}
-              type="checkbox"
-              className="mt-0.5 size-4 accent-royal"
+            <Checkbox
               checked={ciencia}
-              onChange={(e) => onCiencia(e.target.checked)}
+              onChange={onCiencia}
+              id={`${id}-ciencia`}
+              className="mt-0.5"
             />
             <span>
               Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, e-mail, telefone e OAB saem
