@@ -228,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/external-readings/ai-completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-readings/ai-completion/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/general-regulations": {
         parameters: {
             query?: never;
@@ -894,6 +926,22 @@ export interface paths {
         get: operations["trail"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/ai-completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2683,6 +2731,39 @@ export interface components {
             remainingAmount?: number;
             spentAmount: number;
         };
+        AiCompletionDocument: {
+            /** Format: int32 */
+            characters: number;
+            origin: string;
+            /** @enum {string} */
+            sending: "CUT" | "FULL" | "LEFT_OUT" | "NO_TEXT" | "PREVIOUS";
+        };
+        AiCompletionMasked: {
+            /** Format: int32 */
+            count: number;
+            marker: string;
+        };
+        AiCompletionSource: {
+            current: boolean;
+            /** @enum {string} */
+            kind: "DFD" | "DOCUMENT" | "OTHER_PIECE";
+            name: string;
+            /** @enum {string} */
+            pieceKind?: "CERTIFICATE" | "OPINION" | "ORDER" | "OTHER" | "PUBLICATION";
+            /** Format: int32 */
+            revision?: number;
+            text: string;
+            /** @enum {string} */
+            type?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+        };
+        AiCompletionSuggestion: {
+            display: string;
+            excerpt: string;
+            /** @enum {string} */
+            field: "DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER";
+            origin: string;
+            value: string;
+        };
         AiDraftEvidence: {
             fact: string;
             source: string;
@@ -3849,6 +3930,28 @@ export interface components {
             /** @enum {string} */
             kind: "CATALOG_CODE" | "DELIVERY_DEADLINE" | "SPECIFICATION" | "UNIT" | "UNIT_PRICE";
             values: components["schemas"]["DivergentValueView"][];
+        };
+        IncorporationAiCompletionRecordRequest: {
+            fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId: string;
+        };
+        IncorporationAiCompletionRequest: {
+            acknowledged: boolean;
+            documents: components["schemas"]["AiCompletionSource"][];
+            fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId?: string;
+        };
+        IncorporationAiCompletionResponse: {
+            /** Format: int32 */
+            characters: number;
+            documents: components["schemas"]["AiCompletionDocument"][];
+            masked: components["schemas"]["AiCompletionMasked"][];
+            missing: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** Format: uuid */
+            readingId?: string;
+            suggestions: components["schemas"]["AiCompletionSuggestion"][];
         };
         Item: {
             /** @enum {string} */
@@ -5833,6 +5936,54 @@ export interface operations {
             };
         };
     };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncorporationAiCompletionResponse"];
+                };
+            };
+        };
+    };
+    preview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncorporationAiCompletionResponse"];
+                };
+            };
+        };
+    };
     listGeneralRegulations: {
         parameters: {
             query?: never;
@@ -7316,6 +7467,30 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProcessTrailEntryResponse"][];
                 };
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncorporationAiCompletionRecordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

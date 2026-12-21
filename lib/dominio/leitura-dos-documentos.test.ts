@@ -25,6 +25,7 @@ const EDUCACAO = { id: "s-2", nome: "Secretaria Municipal de Educação" }
 function leitura(parcial: Partial<LeituraDoDocumento> = {}): LeituraDoDocumento {
   return {
     textoDisponivel: true,
+    texto: "",
     tipo: null,
     especie: null,
     data: null,
