@@ -10,6 +10,7 @@ import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 function leitura(parcial: Partial<LeituraDoDocumento> = {}): LeituraDoDocumento {
   return {
     textoDisponivel: true,
+    texto: "",
     tipo: null,
     especie: null,
     data: null,

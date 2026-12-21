@@ -40,12 +40,14 @@ import {
   useEspacoExterno,
   useLerDocumento,
   usePerfil,
+  useRegistrarCompletarComIa,
 } from "@/lib/api/hooks";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
 import { SugestoesDoCampo } from "@/components/processos/sugestoes-do-campo";
+import { CompletarComIa } from "@/components/processos/completar-com-ia";
 import {
   DfdsDoIncorporado,
   OutrasPecasDaLista,
@@ -91,8 +93,16 @@ import {
   tamanhosDasVersoes,
   tiposComArquivo,
   type PendenciasDoEnvio,
+  aplicarDaIa,
   aplicarSugestoes,
   arquivoLegivel,
+  camposQueFicaram,
+  camposVazios,
+  fontesDaIa,
+  juntarSugestoes,
+  opcoesDaIa,
+  type ResultadoDoCompletar,
+  type SugestoesDosDados,
   comDataLida,
   comPecaLida,
   fontesLidas,
@@ -721,6 +731,12 @@ export function AssistenteDeAbertura(
   */
   const sugestoes = incorporar ? sugestoesDosDados(fontesLidas(versoes, dfds, outras, leituras)) : {};
   const [automaticos, setAutomaticos] = useState<Partial<ValoresDosCampos>>({});
+  // O "Completar com IA" (§161): o código da leitura, as sugestões e o que a IA escreveu.
+  const registrarCompletar = useRegistrarCompletarComIa();
+  const [leituraDaIa] = useState(() => crypto.randomUUID());
+  const [daIa, setDaIa] = useState<SugestoesDosDados>({});
+  const [escritosPelaIa, setEscritosPelaIa] = useState<Partial<ValoresDosCampos>>({});
+  const [iaUsada, setIaUsada] = useState(false);
   const definir: Record<CampoLido, (valor: string) => void> = {
     secretaria: setSecretaria,
     objeto: setObjeto,
@@ -747,6 +763,11 @@ export function AssistenteDeAbertura(
   /** O valor lido que a pessoa escolheu é dela: a leitura não o troca mais. */
   const usarLido = (campo: CampoLido) => (valor: string) => {
     definir[campo](valor);
+    // Escolher a sugestão da IA conta como campo da IA no registro do processo.
+    const daIaNoCampo = daIa[campo]?.[0];
+    if (daIaNoCampo && daIaNoCampo.valor === valor) {
+      setEscritosPelaIa((atuais) => ({ ...atuais, [campo]: valor }));
+    }
     setAutomaticos((atuais) => {
       const resto = { ...atuais };
       delete resto[campo];
@@ -754,6 +775,31 @@ export function AssistenteDeAbertura(
     });
   };
   const preenchidosPelaLeitura = Object.keys(automaticos).length;
+
+  /*
+    "Completar com IA" (ADR-144 do back-end, §161): a IA lê o texto dos
+    documentos e sugere só os campos vazios. O código da leitura é um por
+    incorporação: com ele o processo criado registra os campos que ficaram com
+    o valor da IA, e as chamadas passam para a conta dele.
+  */
+  const valoresDosCampos: ValoresDosCampos = {
+    secretaria,
+    objeto,
+    objetoDemanda,
+    numeroNoOrgao,
+    naturezaDoObjeto,
+    valorRef,
+    fundamento,
+  };
+  const sugestoesNaTela = juntarSugestoes(sugestoes, daIa);
+  const receberDaIa = (resultado: ResultadoDoCompletar) => {
+    setIaUsada(true);
+    const opcoes = opcoesDaIa(resultado.sugestoes);
+    setDaIa((atuais) => ({ ...atuais, ...opcoes }));
+    const escritos = aplicarDaIa(valoresDosCampos, opcoes);
+    for (const [campo, valor] of Object.entries(escritos) as Array<[CampoLido, string]>) definir[campo](valor);
+    setEscritosPelaIa((atuais) => ({ ...atuais, ...escritos }));
+  };
 
   /*
     O que sobe depois de criar o processo: os DFDs e todas as versões de cada
@@ -897,6 +943,20 @@ export function AssistenteDeAbertura(
         onSuccess: (processo) => {
           // O processo existe: refazer a abertura o duplicaria, mesmo se um anexo falhar.
           local.concluir();
+          // Os campos que ficaram com o valor da IA vão para a trilha do processo (§161).
+          if (incorporar && iaUsada) {
+            registrarCompletar.mutate(
+              {
+                processoId: processo.id,
+                leitura: leituraDaIa,
+                campos: camposQueFicaram(valoresDosCampos, escritosPelaIa),
+              },
+              {
+                onError: (erro) =>
+                  showToast(`O processo foi criado, mas o registro da IA na trilha dele falhou: ${erro.message}`),
+              },
+            );
+          }
           if (incorporar && totalDeArquivos > 0) {
             enviarOsDocumentos(processo.id);
             return;
@@ -1052,11 +1112,22 @@ export function AssistenteDeAbertura(
                   {lendo === 1 ? "Lendo 1 documento" : `Lendo ${lendo} documentos`}: os campos se preenchem ao terminar.
                 </p>
               )}
-              {incorporar && preenchidosPelaLeitura > 0 && (
+              {incorporar && (preenchidosPelaLeitura > 0 || Object.keys(escritosPelaIa).length > 0) && (
                 <InfoBanner tone="info" className="mb-4">
-                  Os campos marcados com Confira vieram da leitura dos documentos. Confira cada um com a origem e o
-                  trecho; o que não foi achado fica para você preencher.
+                  {Object.keys(escritosPelaIa).length > 0
+                    ? "Os campos marcados com Confira vieram da leitura dos documentos ou da IA."
+                    : "Os campos marcados com Confira vieram da leitura dos documentos."}{" "}
+                  Confira cada um com a origem e o trecho; o que não foi achado fica para você preencher.
                 </InfoBanner>
+              )}
+              {incorporar && !partida && (
+                <CompletarComIa
+                  fontes={fontesDaIa(versoes, dfds, outras, leituras)}
+                  campos={camposVazios(valoresDosCampos)}
+                  leitura={leituraDaIa}
+                  lendo={lendo}
+                  onSugestoes={receberDaIa}
+                />
               )}
 
               <div className="flex flex-col gap-4.5">
@@ -1110,7 +1181,7 @@ export function AssistenteDeAbertura(
                   <SugestoesDoCampo
                     campo="Secretaria Requisitante"
                     atual={secretaria}
-                    opcoes={sugestoes.secretaria}
+                    opcoes={sugestoesNaTela.secretaria}
                     onUsar={usarLido("secretaria")}
                   />
                 </FormField>
@@ -1133,7 +1204,7 @@ export function AssistenteDeAbertura(
                   <SugestoesDoCampo
                     campo="Descrição do Processo"
                     atual={objeto}
-                    opcoes={sugestoes.objeto}
+                    opcoes={sugestoesNaTela.objeto}
                     onUsar={usarLido("objeto")}
                   />
                 </FormField>
@@ -1164,7 +1235,7 @@ export function AssistenteDeAbertura(
                   <SugestoesDoCampo
                     campo="Número do Processo no Órgão"
                     atual={numeroNoOrgao}
-                    opcoes={sugestoes.numeroNoOrgao}
+                    opcoes={sugestoesNaTela.numeroNoOrgao}
                     onUsar={usarLido("numeroNoOrgao")}
                   />
                 </FormField>
@@ -1255,7 +1326,7 @@ export function AssistenteDeAbertura(
                   <SugestoesDoCampo
                     campo="Objeto da Demanda"
                     atual={objetoDemanda}
-                    opcoes={sugestoes.objetoDemanda}
+                    opcoes={sugestoesNaTela.objetoDemanda}
                     onUsar={usarLido("objetoDemanda")}
                   />
                 </FormField>
@@ -1272,7 +1343,7 @@ export function AssistenteDeAbertura(
                   <SugestoesDoCampo
                     campo="Natureza do Objeto"
                     atual={naturezaDoObjeto}
-                    opcoes={sugestoes.naturezaDoObjeto}
+                    opcoes={sugestoesNaTela.naturezaDoObjeto}
                     onUsar={usarLido("naturezaDoObjeto")}
                   />
                 </FormField>
@@ -1286,7 +1357,7 @@ export function AssistenteDeAbertura(
                     <SugestoesDoCampo
                       campo="Valor de Referência Estimado"
                       atual={valorRef}
-                      opcoes={sugestoes.valorRef}
+                      opcoes={sugestoesNaTela.valorRef}
                       onUsar={usarLido("valorRef")}
                     />
                   </FormField>
@@ -1299,7 +1370,7 @@ export function AssistenteDeAbertura(
                     <SugestoesDoCampo
                       campo="Fundamento Legal"
                       atual={fundamento}
-                      opcoes={sugestoes.fundamento}
+                      opcoes={sugestoesNaTela.fundamento}
                       onUsar={usarLido("fundamento")}
                     />
                   </FormField>

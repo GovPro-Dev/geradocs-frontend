@@ -53,6 +53,7 @@ const igual = <T,>(valor: T) => valor;
 export function mapearLeitura(item: LeituraApi): LeituraDoDocumento {
   return {
     textoDisponivel: item.textAvailable,
+    texto: item.textAvailable ? item.text : "",
     // O tipo que esta versão da tela não conhece fica sem sugestão.
     tipo: item.recognizedType ? (tipos[item.recognizedType] ?? null) : null,
     especie: item.pieceKind ? especies[item.pieceKind] : null,

@@ -65,6 +65,91 @@
         "required" : [ "available", "defined", "spentAmount" ],
         "type" : "object"
       },
+      "AiCompletionDocument" : {
+        "properties" : {
+          "characters" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "sending" : {
+            "enum" : [ "CUT", "FULL", "LEFT_OUT", "NO_TEXT", "PREVIOUS" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "characters", "origin", "sending" ],
+        "type" : "object"
+      },
+      "AiCompletionMasked" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marker" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "marker" ],
+        "type" : "object"
+      },
+      "AiCompletionSource" : {
+        "properties" : {
+          "current" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "enum" : [ "DFD", "DOCUMENT", "OTHER_PIECE" ],
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "pieceKind" : {
+            "enum" : [ "CERTIFICATE", "OPINION", "ORDER", "OTHER", "PUBLICATION" ],
+            "type" : "string"
+          },
+          "revision" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "current", "kind", "name", "text" ],
+        "type" : "object"
+      },
+      "AiCompletionSuggestion" : {
+        "properties" : {
+          "display" : {
+            "type" : "string"
+          },
+          "excerpt" : {
+            "type" : "string"
+          },
+          "field" : {
+            "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "display", "excerpt", "field", "origin", "value" ],
+        "type" : "object"
+      },
       "AiDraftEvidence" : {
         "properties" : {
           "fact" : {
@@ -3458,6 +3543,94 @@
           }
         },
         "required" : [ "itemDescription", "kind", "values" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionRecordRequest" : {
+        "properties" : {
+          "fields" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "maxItems" : 7,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "fields", "readingId" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionRequest" : {
+        "properties" : {
+          "acknowledged" : {
+            "type" : "boolean"
+          },
+          "documents" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionSource"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "fields" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "maxItems" : 7,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "acknowledged", "documents", "fields" ],
+        "type" : "object"
+      },
+      "IncorporationAiCompletionResponse" : {
+        "properties" : {
+          "characters" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "documents" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionDocument"
+            },
+            "type" : "array"
+          },
+          "masked" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionMasked"
+            },
+            "type" : "array"
+          },
+          "missing" : {
+            "items" : {
+              "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "readingId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "suggestions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionSuggestion"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "characters", "documents", "masked", "missing", "suggestions" ],
         "type" : "object"
       },
       "Item" : {
@@ -8483,6 +8656,62 @@
         "tags" : [ "external-reading-controller" ]
       }
     },
+    "/api/v1/external-readings/ai-completion" : {
+      "post" : {
+        "operationId" : "complete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncorporationAiCompletionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
+      }
+    },
+    "/api/v1/external-readings/ai-completion/preview" : {
+      "post" : {
+        "operationId" : "preview_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncorporationAiCompletionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
+      }
+    },
     "/api/v1/general-regulations" : {
       "get" : {
         "operationId" : "listGeneralRegulations",
@@ -10496,6 +10725,36 @@
           }
         },
         "tags" : [ "procurement-process-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/ai-completion" : {
+      "post" : {
+        "operationId" : "record",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncorporationAiCompletionRecordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incorporation-ai-completion-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/archive-suggestion/draft" : {

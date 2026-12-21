@@ -37,7 +37,9 @@ export function SugestoesDoCampo({
           className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-ice px-3 py-2 text-sm text-text-3"
         >
           <span className="min-w-0 flex-1 break-words">
-            <span className="font-semibold text-text-2">Lido: {opcao.exibicao}</span>
+            <span className="font-semibold text-text-2">
+              {opcao.ia ? "Sugerido pela IA" : "Lido"}: {opcao.exibicao}
+            </span>
             <span className="block">{opcao.origem}</span>
           </span>
           <Button size="sm" variant="secondary" onClick={() => onUsar(opcao.valor)}>

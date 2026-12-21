@@ -27,6 +27,12 @@ import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
 import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
 import { lerDocumento } from "@/lib/api/leitura-client"
+import {
+  completarComIa,
+  previaDoCompletar,
+  registrarCompletarComIa,
+  type PedidoDoCompletar,
+} from "@/lib/api/completar-com-ia-client"
 import type { Respostas } from "@/lib/onboarding/respostas"
 import { acompanharIa } from "@/lib/api/acompanhar-ia"
 import { comCienciaDaBase } from "@/lib/api/ciencia-da-base"
@@ -170,6 +176,7 @@ import {
   registrarDecisaoDaAutoridade,
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
+import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
 import type {
@@ -2663,6 +2670,31 @@ export function useCienteDaCoerencia(processoId: string, tipo: TipoDocumento) {
  */
 export function useLerDocumento() {
   return useMutation({ mutationFn: (arquivo: File) => lerDocumento(arquivo) })
+}
+
+/** O que o "Completar com IA" mandaria à IA (ADR-144 do back-end): sem IA e sem gravar. */
+export function usePreviaDoCompletarComIa() {
+  return useMutation({ mutationFn: (pedido: PedidoDoCompletar) => previaDoCompletar(pedido) })
+}
+
+/**
+ * O envio à IA dos Dados do Processo da incorporação, com a ciência. Não
+ * invalida nada: o processo ainda não existe, e as sugestões só preenchem o
+ * formulário.
+ */
+export function useCompletarComIa() {
+  return useMutation({
+    mutationFn: (pedido: PedidoDoCompletar & { leitura: string; ciencia: boolean }) =>
+      acompanharIa(() => completarComIa(pedido)),
+  })
+}
+
+/** Registra no processo criado os campos que ficaram com o valor da IA. */
+export function useRegistrarCompletarComIa() {
+  return useMutation({
+    mutationFn: ({ processoId, leitura, campos }: { processoId: string; leitura: string; campos: CampoLido[] }) =>
+      registrarCompletarComIa(processoId, leitura, campos),
+  })
 }
 
 /**

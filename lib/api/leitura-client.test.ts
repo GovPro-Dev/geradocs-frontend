@@ -49,6 +49,7 @@ describe("lerDocumento", () => {
     expect(enviado!.name).toBe("tr.pdf")
     expect(lida).toEqual({
       textoDisponivel: true,
+      texto: "TERMO DE REFERÊNCIA",
       tipo: "TR",
       especie: null,
       data: { valor: "2026-03-23", pagina: 3, trecho: "Teste/ES, 23 de março de 2026" },
@@ -87,7 +88,7 @@ describe("lerDocumento", () => {
     })
     expect(
       mapearLeitura({ fileName: "scan.pdf", format: "PDF", pageCount: 2, textAvailable: false, text: "" }),
-    ).toMatchObject({ textoDisponivel: false, tipo: null, especie: null, secretaria: null, valor: null })
+    ).toMatchObject({ textoDisponivel: false, texto: "", tipo: null, especie: null, secretaria: null, valor: null })
   })
 
   it("cada título e cada espécie do servidor têm o rótulo da tela; o título desconhecido fica sem tipo", async () => {

@@ -34,6 +34,8 @@ export type TipoLido = TipoDocumento | "DFD"
 export interface LeituraDoDocumento {
   /** Falso no PDF digitalizado: nada foi lido, e os campos ficam com a pessoa. */
   textoDisponivel: boolean
+  /** O texto lido, para o "Completar com IA" (§161); vazio sem texto. */
+  texto: string
   tipo: TipoLido | null
   /** A espécie de outra peça, quando o título não é de documento da plataforma. */
   especie: EspecieDaPeca | null
@@ -87,6 +89,8 @@ export interface OpcaoLida {
   exibicao: string
   origem: string
   trecho: string
+  /** Sugerida pela IA (§161), e não achada pela leitura por regras. */
+  ia?: boolean
 }
 
 export type SugestoesDosDados = Partial<Record<CampoLido, OpcaoLida[]>>

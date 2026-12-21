@@ -7,6 +7,7 @@
  * progresso — e nunca como fonte de verdade. Ver ADR §27.
  */
 
+export * from "@/lib/dominio/completar-com-ia"
 export * from "@/lib/dominio/conferencia"
 export * from "@/lib/dominio/despacho"
 export * from "@/lib/dominio/divisao"
