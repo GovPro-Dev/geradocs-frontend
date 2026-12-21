@@ -1868,6 +1868,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **`FileButton`** para o botão que abre a janela de arquivos, e **`FileUpload`** aceitando arquivo solto. O kit entrega todo arquivo: a recusa de formato é da tela, com a mensagem dela, e do servidor. O brasão, que passou a aceitar arquivo solto, recusa o que não é PNG nem JPEG antes da subida.
   - **Lint** (`eslint.config.mjs`): fora de `components/ui`, `<select>` e `<input>` de data, hora, caixa de marcar, opção e arquivo dão erro.
 - **Limites.** `min` e `max` do campo de data só travam o calendário; o intervalo do que foi digitado segue com os validadores das telas e com o servidor. Cada tela confere o texto antes de enviar: o registro do DFD não conferia e gravava sem a data prevista; a homologação achou, e ele passou a travar com o motivo, com teste.
+- **Município do onboarding (21/12/2026).** O campo de busca do município é uma caixa de sugestões (`combobox`) e por isso continua com o `<input>` próprio, mas tinha ficado com a altura e o recuo do `<select>` antigo, diferente do Estado ao lado. Passou a usar a mesma classe dos controles do kit (`controleBase`, exportada pelo barril).
 
 ## 153. A fonte de preço digitada não se perde, e todo campo de texto tem nome (20/12/2026)
 

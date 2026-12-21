@@ -8,6 +8,7 @@ export {
   Checkbox,
   CheckMark,
   ChoiceCard,
+  controleBase,
   Dropdown,
   FileUpload,
   FilterTabs,

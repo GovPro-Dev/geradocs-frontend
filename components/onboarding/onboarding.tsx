@@ -9,7 +9,7 @@ import govproLogo from "@/public/govpro-logo-white.svg"
 import { GovPri, type AcaoDaPri, type Expressao } from "@/components/mascotes/mascotes"
 import { BalaoDaPri, useFalaDaPri, vozDisponivel } from "@/components/onboarding/balao-da-pri"
 import { OpcoesMultiplas, OpcoesUnicas } from "@/components/onboarding/opcoes"
-import { Checkbox, Dropdown, FormField, Input, ValidationMsg } from "@/components/ui"
+import { Checkbox, controleBase, Dropdown, FormField, Input, ValidationMsg } from "@/components/ui"
 import {
   IconArrowRight,
   IconCheck,
@@ -614,7 +614,7 @@ function EtapaDoLocal({
                   setAberto(true)
                   responder({ municipio: e.target.value, codigoIbge: undefined })
                 }}
-                className="h-12 w-full rounded-md border border-border bg-surface px-3 text-md text-text-1"
+                className={`${controleBase} pr-10`}
               />
               {respostas.codigoIbge && (
                 <span className="absolute top-1/2 right-3 -translate-y-1/2 text-success" aria-label="Município da lista do IBGE">
