@@ -472,6 +472,31 @@ export type EventoProcesso =
   // A ciência do envio à IA de terceiro: da base documental (ADR-143) e das leituras, despachos e conferências
   // com IA. O comentário diz qual foi e o que foi.
   | "ciencia_envio_ia"
+  // As demais ações que o servidor grava no processo (decisão do usuário em 20/12/2026: a trilha mostra todas).
+  | "modelo_trocado"
+  | "minuta_justificada"
+  | "divisao_conferida"
+  | "numero_da_peca_alterado"
+  | "retificacao_externa_anexada"
+  | "retificacao_externa_aplicada"
+  | "dfd_atualizado"
+  | "cotacao_registrada"
+  | "cotacao_alterada"
+  | "alternativa_de_mercado"
+  | "dotacao_declarada"
+  | "publicacao_do_edital"
+  | "caminho_sugerido"
+  | "caminho_escolhido"
+  | "despacho_de_resposta"
+  | "arquivamento_sugerido"
+  | "decisao_da_autoridade"
+  | "saneamento_determinado"
+  | "decisao_desfeita"
+  | "recomeco_do_processo"
+  | "orientacao_ia_enviada"
+  | "orientacao_ia_recusada"
+  | "proposta_ia_aceita"
+  | "proposta_ia_rejeitada"
 
 /**
  * Um evento da trilha, como o servidor o registrou.
