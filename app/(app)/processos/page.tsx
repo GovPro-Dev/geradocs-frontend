@@ -153,7 +153,7 @@ export default function Processos() {
                     <td className="px-4 py-3.5">
                       {/* Os obrigatórios da modalidade, e não ETP e TR fixos:
                           Leilão não tem TR, e a Dispensa direta não tem ETP. */}
-                      <ProgressoDosObrigatorios processo={p} barra />
+                      <ProgressoDosObrigatorios processo={p} barra larguraToda />
                     </td>
                     <td className="px-4 py-3.5 text-sm text-text-3">{p.responsavel}</td>
                     <td className="px-4 py-3.5">
