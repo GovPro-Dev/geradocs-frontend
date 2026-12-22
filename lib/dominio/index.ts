@@ -25,6 +25,7 @@ export * from "@/lib/dominio/processo"
 export * from "@/lib/dominio/processo-novo"
 export * from "@/lib/dominio/recorte-do-pdf"
 export * from "@/lib/dominio/secoes"
+export * from "@/lib/dominio/situacao"
 export * from "@/lib/dominio/versionamento"
 export {
   MOTIVO_RETIFICACAO_EXPLICACAO,

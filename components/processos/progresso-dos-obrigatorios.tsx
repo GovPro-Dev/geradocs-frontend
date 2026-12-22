@@ -10,6 +10,9 @@ import type { Processo } from "@/lib/types"
  * opcionais da modalidade em cinza, que aparecem mas não contam no percentual
  * (ADR-139 do back-end).
  *
+ * A barra tem a largura do texto. Na tabela, com `larguraToda`, os dois ocupam
+ * a célula inteira, e a barra fica do mesmo tamanho em todas as linhas.
+ *
  * @param documentos os segmentos com o nome de cada documento, quando a tela
  *                   sabe o estado de cada um (o quadro do processo). Sem eles,
  *                   a barra sai das contagens da API (lista e painel).
@@ -18,10 +21,12 @@ export function ProgressoDosObrigatorios({
   processo,
   barra = false,
   documentos,
+  larguraToda = false,
 }: {
   processo: Processo
   barra?: boolean
   documentos?: SegmentoDoProgresso[]
+  larguraToda?: boolean
 }) {
   const segmentos = documentos ?? segmentosDasContagens(processo)
   const obrigatorios = segmentos.filter((s) => s.obrigatorio)
@@ -30,7 +35,7 @@ export function ProgressoDosObrigatorios({
   const opcionais = segmentos.filter((s) => !s.obrigatorio)
   const opcionaisFeitos = opcionais.filter((s) => s.feito).length
   return (
-    <span className="inline-flex min-w-0 flex-col gap-1">
+    <span className={`${larguraToda ? "flex w-full" : "inline-flex"} min-w-0 flex-col gap-1`}>
       <span className="text-xs whitespace-nowrap text-text-3">
         {feitos} de {obrigatorios.length} {obrigatorios.length === 1 ? "obrigatório" : "obrigatórios"}
         {barra && opcionais.length > 0 && (
@@ -40,7 +45,7 @@ export function ProgressoDosObrigatorios({
           </span>
         )}
       </span>
-      {barra && <ProgressoSegmentado segmentos={segmentos} rotulo="Documentos do processo concluídos" />}
+      {barra && <ProgressoSegmentado segmentos={segmentos} rotulo="Documentos do processo concluídos" largura="w-full" />}
     </span>
   )
 }

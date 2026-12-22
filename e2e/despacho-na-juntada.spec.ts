@@ -29,7 +29,11 @@ test.describe("apontamentos abertos na lista", () => {
     await page.goto(rota("/painel"))
     const recentes = page.getByRole("table")
     await expect(recentes.getByText("Aquisição de material de expediente")).toBeVisible()
-    await expect(recentes.getByText("3 apontamentos abertos · 1 condiciona")).toBeVisible()
+    // No painel, o aviso é texto sem selo, em violeta quando algum condiciona
+    // (§162). Está na coluna Status e na célula do processo; o CSS mostra um.
+    const aviso = recentes.getByText("3 apontamentos abertos, 1 condiciona").filter({ visible: true })
+    await expect(aviso).toBeVisible()
+    await expect(aviso).toHaveClass(/text-tint-violet-fg/)
 
     await page.goto(rota("/processos"))
     await expect(page.getByRole("table").getByText("3 apontamentos abertos · 1 condiciona")).toBeVisible()

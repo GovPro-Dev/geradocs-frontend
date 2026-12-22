@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { StatCard, StatusBadge } from "@/components/ui";
+import { StatCard } from "@/components/ui";
 import {
   IconCheckCircle,
   IconClock,
@@ -13,12 +13,9 @@ import {
   IconPlus,
 } from "@/components/ui/icons";
 import { ErrorState, SkeletonRows } from "@/components/shared/estados";
-import { Th } from "@/components/shared/tabela";
-import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios";
-import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos";
-import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido";
+import { ProcessosRecentes } from "@/components/processos/processos-recentes";
 import { useEstatisticas, useProcessos, useSessao } from "@/lib/api/hooks";
-import { dataPorExtenso, formatBRL, formatData, saudacao } from "@/lib/format";
+import { dataPorExtenso, saudacao } from "@/lib/format";
 import PainelAdmin from "@/app/(app)/admin/PainelAdmin";
 
 export default function Dashboard() {
@@ -118,7 +115,7 @@ export default function Dashboard() {
       {/*
         Processos recentes — o servidor ordena pela última movimentação da
         Trilha do Processo (escrever uma seção, concluir um documento também
-        contam), e a coluna da direita mostra a data desse mesmo evento.
+        contam), e a coluna Movimentação mostra a data desse mesmo evento.
       */}
       <div className="overflow-hidden rounded-card border border-border bg-surface">
         <div className="flex items-center justify-between border-b border-border-soft px-5 py-4.5">
@@ -131,48 +128,10 @@ export default function Dashboard() {
         {processos.isPending && <SkeletonRows rows={5} />}
         {processos.isError && <ErrorState onRetry={() => void processos.refetch()} />}
         {processos.isSuccess && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse">
-              <thead>
-                <tr className="bg-ice">
-                  {["Processo", "Secretaria", "Valor Est.", "Documentos", "Status", "Última Movimentação"].map((h) => (
-                    <Th key={h} className="border-b border-border-soft">
-                      {h}
-                    </Th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {recentes.map((p, i) => (
-                  <tr
-                    key={p.id}
-                    onClick={() => router.push(`/processos/detalhe?id=${encodeURIComponent(p.id)}`)}
-                    className={`cursor-pointer transition-colors hover:bg-ice ${i < recentes.length - 1 ? "border-b border-ice" : ""}`}
-                  >
-                    <td className="px-4 py-3.25">
-                      <div className="max-w-100 text-base font-semibold break-words text-text-1">{p.objeto}</div>
-                      <div className="mt-0.5 font-mono text-xs text-text-muted">{p.numero}</div>
-                    </td>
-                    <td className="px-4 py-3.25 text-sm text-text-3">{p.secretaria}</td>
-                    <td className="px-4 py-3.25 font-mono text-base font-semibold text-petroleum">
-                      {formatBRL(p.valorEstimado)}
-                    </td>
-                    <td className="px-4 py-3.25">
-                      <ProgressoDosObrigatorios processo={p} barra />
-                    </td>
-                    <td className="px-4 py-3.25">
-                      <div className="flex flex-col items-start gap-1">
-                        <StatusBadge status={p.status} size="sm" />
-                        <ApontamentosAbertos processo={p} />
-                        <ArquivamentoSugerido processo={p} />
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.25 text-sm text-text-muted">{formatData(p.ultimaMovimentacaoEm)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-        </div>
+          <ProcessosRecentes
+            processos={recentes}
+            onAbrir={(id) => router.push(`/processos/detalhe?id=${encodeURIComponent(id)}`)}
+          />
         )}
       </div>
     </div>
