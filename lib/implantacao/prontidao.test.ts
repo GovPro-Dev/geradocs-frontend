@@ -5,9 +5,9 @@ import {
   avisosDaPlataforma,
   emLista,
   painelDeProntidao,
-  resumoDosObrigatorios,
+  resumoDoGrupo,
   rotuloDaSituacao,
-  segmentosDosObrigatorios,
+  segmentosDoGrupo,
   type ItemDoPainel,
 } from "@/lib/implantacao/prontidao"
 import { prontidaoCompletaApi, prontidaoRecemCriadaApi } from "@/lib/teste/prontidao"
@@ -71,7 +71,7 @@ describe("painel de prontidão: as frases", () => {
     ])
     expect(avisosDaPlataforma(completa())).toEqual([])
     expect(itens.filter((i) => i.consequencia !== null)).toEqual([])
-    expect(resumoDosObrigatorios(painelDeProntidao(completa()).obrigatorios)).toBe("Tudo pronto.")
+    expect(resumoDoGrupo(painelDeProntidao(completa()).obrigatorios)).toBe("Tudo pronto.")
     expect(item(completa(), "decreto").frase).toBe("Decreto nº 10.210, de 02/01/2025, vigente e com texto.")
     expect(item(completa(), "normas-sem-texto").frase).toBe("Todas as normas vigentes têm texto.")
     expect(item(completa(), "timbre").frase).toBe("Com o brasão do órgão.")
@@ -87,7 +87,7 @@ describe("painel de prontidão: as frases", () => {
 
   it("órgão recém-criado: diz o que falta, o que a falta tira e onde se resolve", () => {
     const p = recemCriada()
-    expect(resumoDosObrigatorios(painelDeProntidao(p).obrigatorios)).toBe("0 de 6 prontos.")
+    expect(resumoDoGrupo(painelDeProntidao(p).obrigatorios)).toBe("0 de 6 prontos.")
     const decreto = item(p, "decreto")
     expect(decreto.frase).toBe("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")
     expect(decreto.consequencia).toContain("a IA não cita a norma do município")
@@ -213,10 +213,20 @@ describe("painel de prontidão: obrigatório ou opcional, e pronto ou pendente",
       "secretarias",
       "pessoas",
     ])
-    expect(resumoDosObrigatorios(obrigatorios)).toBe("5 de 6 prontos.")
-    const segmentos = segmentosDosObrigatorios(obrigatorios)
+    expect(resumoDoGrupo(obrigatorios)).toBe("5 de 6 prontos.")
+    const segmentos = segmentosDoGrupo(obrigatorios)
     expect(segmentos.map((s) => s.feito)).toEqual([true, true, true, true, true, false])
     expect(segmentos.at(-1)).toEqual({ rotulo: "PCA do Exercício", obrigatorio: true, feito: false })
+  })
+
+  it("os opcionais têm a própria barra, que não muda a dos obrigatórios", () => {
+    const { opcionais } = painelDeProntidao({ ...completa(), modelos: { situacao: "opcional", quantidade: 0 } })
+    expect(resumoDoGrupo(opcionais)).toBe("2 de 3 prontos.")
+    expect(segmentosDoGrupo(opcionais)).toEqual([
+      { rotulo: "Jurisprudência", obrigatorio: false, feito: true },
+      { rotulo: "Servidores e Processos por Mês", obrigatorio: false, feito: true },
+      { rotulo: "Modelos do Órgão", obrigatorio: false, feito: false },
+    ])
   })
 })
 

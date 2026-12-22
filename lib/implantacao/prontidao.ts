@@ -292,21 +292,24 @@ export function painelDeProntidao(p: Prontidao): Painel {
   }
 }
 
-/** "5 de 6 prontos." Só dos obrigatórios. */
-export function resumoDosObrigatorios(itens: ItemDoPainel[]): string {
+/** "5 de 6 prontos.", de um dos grupos. */
+export function resumoDoGrupo(itens: ItemDoPainel[]): string {
   const prontos = itens.filter((item) => item.pronto).length
   return prontos === itens.length
     ? "Tudo pronto."
     : `${formatContagemBR(prontos)} de ${formatContagemBR(itens.length)} prontos.`
 }
 
-/** Um segmento por item obrigatório, os prontos à frente, para a barra encher da esquerda para a direita. */
-export function segmentosDosObrigatorios(
+/**
+ * Um segmento por item do grupo, os prontos à frente, para a barra encher da
+ * esquerda para a direita. Os obrigatórios saem em azul e os opcionais em cinza.
+ */
+export function segmentosDoGrupo(
   itens: ItemDoPainel[],
 ): { rotulo: string; obrigatorio: boolean; feito: boolean }[] {
   return [...itens.filter((i) => i.pronto), ...itens.filter((i) => !i.pronto)].map((item) => ({
     rotulo: item.titulo,
-    obrigatorio: true,
+    obrigatorio: item.obrigatorio,
     feito: item.pronto,
   }))
 }

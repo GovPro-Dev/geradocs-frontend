@@ -41,10 +41,13 @@ describe("prontidão do órgão", () => {
 
     expect(await screen.findByText("0 de 6 prontos.")).toBeInTheDocument()
     expect(screen.getByText(/os processos seguem normalmente/)).toBeInTheDocument()
-    // Um segmento por item obrigatório: o opcional não entra na barra.
+    // Um segmento por item: os obrigatórios em azul e os opcionais, na barra deles, em cinza.
     const barra = screen.getByRole("progressbar", { name: "Itens obrigatórios prontos" })
     expect(barra).toHaveAttribute("aria-valuetext", "0 de 6 obrigatórios")
-    expect(barra.querySelectorAll("[data-segmento]")).toHaveLength(6)
+    expect(barra.querySelectorAll('[data-segmento="obrigatorio-falta"]')).toHaveLength(6)
+    const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
+    expect(dosOpcionais).toHaveAttribute("aria-valuetext", "0 de 3 opcionais")
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(3)
     const decreto = cartao("Decreto que Regulamenta a Lei 14.133")
     expect(within(decreto).getByText("Pendente")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
@@ -83,7 +86,7 @@ describe("prontidão do órgão", () => {
 
     comProntidao(prontidaoCompletaApi)
     renderizar(<ProntidaoDoOrgao />)
-    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
     expect(screen.queryByText(/valores de dispensa/i)).not.toBeInTheDocument()
   })
 
@@ -108,7 +111,7 @@ describe("prontidão do órgão", () => {
     const antes = pedidos()
     comProntidao(prontidaoCompletaApi)
     await userEvent.click(screen.getByRole("button", { name: "Conferir de Novo" }))
-    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
     expect(antes).toBe(1)
   })
 
@@ -117,13 +120,15 @@ describe("prontidão do órgão", () => {
     comProntidao(prontidaoCompletaApi)
     renderizar(<ProntidaoDoOrgao />)
 
-    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
     expect(screen.queryByText("Pendente")).not.toBeInTheDocument()
     // Os seis obrigatórios e os três opcionais, que também ficam prontos.
     expect(screen.getAllByText("Pronto")).toHaveLength(9)
     const barra = screen.getByRole("progressbar", { name: "Itens obrigatórios prontos" })
     expect(barra).toHaveAttribute("aria-valuenow", "100")
     expect(barra.querySelectorAll('[data-segmento="obrigatorio-feito"]')).toHaveLength(6)
+    const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(3)
   })
 
   it("erro ao carregar oferece tentar de novo", async () => {
@@ -140,6 +145,6 @@ describe("prontidão do órgão", () => {
     const tentar = await screen.findByRole("button", { name: /Tentar/ })
     falhar = false
     await userEvent.click(tentar)
-    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
   })
 })

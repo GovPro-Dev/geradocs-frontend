@@ -11,9 +11,9 @@ import { usePerfil, useProntidao } from "@/lib/api/hooks"
 import {
   avisosDaPlataforma,
   painelDeProntidao,
-  resumoDosObrigatorios,
+  resumoDoGrupo,
   rotuloDaSituacao,
-  segmentosDosObrigatorios,
+  segmentosDoGrupo,
   type ItemDoPainel,
 } from "@/lib/implantacao/prontidao"
 
@@ -71,14 +71,7 @@ export function ProntidaoDoOrgao() {
             titulo="Obrigatórios"
             descricao="Sem eles, os documentos saem incompletos ou sem conferência."
           >
-            <p className="m-0 mb-2 text-sm text-text-3">{resumoDosObrigatorios(painel.obrigatorios)}</p>
-            <div className="mb-4">
-              <ProgressoSegmentado
-                segmentos={segmentosDosObrigatorios(painel.obrigatorios)}
-                rotulo="Itens obrigatórios prontos"
-                largura="w-full"
-              />
-            </div>
+            <Progresso itens={painel.obrigatorios} rotulo="Itens obrigatórios prontos" />
             <Lista rotulo="Itens obrigatórios">{linhas(painel.obrigatorios)}</Lista>
           </SecaoDaPagina>
           <SecaoDaPagina
@@ -86,10 +79,23 @@ export function ProntidaoDoOrgao() {
             titulo="Opcionais"
             descricao="Use se quiser. Não contam como pendência."
           >
+            <Progresso itens={painel.opcionais} rotulo="Itens opcionais prontos" />
             <Lista rotulo="Itens opcionais">{linhas(painel.opcionais)}</Lista>
           </SecaoDaPagina>
         </div>
       )}
+    </>
+  )
+}
+
+/** Quantos do grupo estão prontos: em azul nos obrigatórios, em cinza nos opcionais. */
+function Progresso({ itens, rotulo }: { itens: ItemDoPainel[]; rotulo: string }) {
+  return (
+    <>
+      <p className="m-0 mb-2 text-sm text-text-3">{resumoDoGrupo(itens)}</p>
+      <div className="mb-4">
+        <ProgressoSegmentado segmentos={segmentosDoGrupo(itens)} rotulo={rotulo} largura="w-full" />
+      </div>
     </>
   )
 }
