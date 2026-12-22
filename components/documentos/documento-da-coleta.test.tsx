@@ -27,6 +27,8 @@ const coleta = (documento: ColetaDePreco["documento"]): ColetaDePreco => ({
   coletadoEm: "2026-08-20T14:30:00Z",
   documento,
   registradaEm: "2026-08-28T12:00:00Z",
+  tipoDaFonte: "sistema-oficial",
+  desconsiderada: null,
 })
 
 describe("documento de suporte da coleta", () => {
@@ -153,5 +155,58 @@ describe("documento de suporte da coleta", () => {
     // O botão volta ao estado de repouso: travado em "Baixando..." deixaria a
     // pessoa esperando por um download que não vem.
     await waitFor(() => expect(screen.getByRole("button", { name: "Baixar" })).toBeEnabled())
+  })
+})
+
+/**
+ * Com o processo encerrado a pesquisa de preços não muda (decisão 166): o
+ * documento de suporte continua à vista e pode ser baixado, e nada mais.
+ */
+describe("documento de suporte em somente leitura", () => {
+  it("sem documento, diz que o preço está sem lastro e não oferece anexar", () => {
+    renderizar(<DocumentoDaColeta processoId={PROCESSO} coleta={coleta(null)} somenteLeitura />)
+
+    expect(screen.getByText("Sem documento de suporte")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Anexar comprovante/ })).not.toBeInTheDocument()
+    // Nem o campo de arquivo escondido fica na tela: não há por onde enviar.
+    expect(screen.queryByLabelText(/Documento de suporte de Papel A4/)).not.toBeInTheDocument()
+  })
+
+  it("com documento, não oferece substituir, e baixar continua entregando o arquivo", async () => {
+    let baixados = 0
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/file`, () => {
+        baixados += 1
+        return HttpResponse.arrayBuffer(new TextEncoder().encode("captura").buffer as ArrayBuffer, {
+          headers: { "Content-Type": "image/png" },
+        })
+      }),
+    )
+    const criar = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:documento")
+    const revogar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+    renderizar(
+      <DocumentoDaColeta
+        processoId={PROCESSO}
+        coleta={coleta({
+          nome: "painel-de-precos.png",
+          tipo: "image/png",
+          bytes: 2048,
+          resumo: "a".repeat(64),
+        })}
+        somenteLeitura
+      />,
+    )
+
+    expect(screen.getByText("Com documento de suporte")).toBeInTheDocument()
+    expect(screen.getByText(/painel-de-precos.png/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Substituir/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Documento de suporte de Papel A4/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Baixar" }))
+
+    await waitFor(() => expect(revogar).toHaveBeenCalledWith("blob:documento"))
+    expect(baixados).toBe(1)
+    criar.mockRestore()
+    revogar.mockRestore()
   })
 })

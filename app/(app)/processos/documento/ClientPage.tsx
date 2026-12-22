@@ -1237,9 +1237,10 @@ export default function EditorDocumento() {
           {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
 
           {/*
-            As seções da Cotação. A pesquisa de preços é uma só — a série
-            coletada —, e as quatro seções leem dela em vez de pedir que alguém
-            redigite o mesmo número quatro vezes (IN SEGES/ME nº 65/2021, Art. 3º).
+            As seções da Cotação. A pesquisa de preços é uma só: fontes, preços
+            coletados e análise crítica leem da série coletada, e o preço de
+            referência vem calculado do servidor da API (§166). Ninguém redigita
+            o mesmo número quatro vezes.
           */}
           {active?.painel === "fontes" && (
             <PainelDasFontes

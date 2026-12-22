@@ -229,7 +229,7 @@ describe("o despacho de resposta", () => {
     expect(screen.getByRole("button", { name: "Redigir Despacho" })).toBeInTheDocument()
   })
 
-  it("as versões vêm da mais nova, com a situação, o código e o texto e o quadro guardados", async () => {
+  it("as versões vêm da mais nova, com a situação e o texto e o quadro guardados", async () => {
     servidor.use(
       http.get(`${ROTA}/responses`, () =>
         HttpResponse.json([despacho(2, { findingsOpen: 0 }), despacho(1, { files: [] })]),
@@ -241,10 +241,9 @@ describe("o despacho de resposta", () => {
     expect(within(v2).getByText("Versão 2")).toBeInTheDocument()
     expect(within(v2).getByText("Mais recente")).toBeInTheDocument()
     expect(within(v2).getByText("Os 2 itens estão resolvidos")).toBeInTheDocument()
-    expect(within(v2).getByText("ABCD-1234-EF00")).toBeInTheDocument()
+    expect(within(v2).getByText("Gerada por Ana Souza em 17/12/2026 às 10:00")).toBeInTheDocument()
     expect(within(v1).queryByText("Mais recente")).not.toBeInTheDocument()
     expect(within(v1).getByText("1 de 2 itens em aberto")).toBeInTheDocument()
-    expect(within(v1).queryByText(/código/)).not.toBeInTheDocument()
 
     await userEvent.click(within(v1).getByRole("button", { name: "Ver texto e quadro" }))
     expect(within(v1).getByText("Texto da versão 1.")).toBeInTheDocument()
@@ -254,6 +253,18 @@ describe("o despacho de resposta", () => {
     await userEvent.click(within(v1).getByRole("button", { name: "Ocultar texto e quadro" }))
     expect(within(v1).queryByRole("table")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Redigir Nova Versão" })).toBeInTheDocument()
+  })
+
+  it("o código de verificação que a API manda não aparece, nem com o texto e o quadro abertos (ADR-146 do back-end)", async () => {
+    servidor.use(http.get(`${ROTA}/responses`, () => HttpResponse.json([despacho(2), despacho(1)])))
+    renderizarDespacho()
+    const lista = await screen.findByRole("list", { name: "Versões do despacho" })
+    for (const versao of within(lista).getAllByRole("listitem")) {
+      await userEvent.click(within(versao).getByRole("button", { name: "Ver texto e quadro" }))
+    }
+    expect(lista).not.toHaveTextContent("ABCD-1234-EF00")
+    expect(lista).not.toHaveTextContent(/código/i)
+    expect(document.body).not.toHaveTextContent("ABCD-1234-EF00")
   })
 
   it("baixar pede o formato da versão e salva com o nome do servidor; sem nome, usa o da lista; a falha avisa", async () => {

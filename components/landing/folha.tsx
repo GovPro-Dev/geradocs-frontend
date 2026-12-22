@@ -133,7 +133,7 @@ const MIOLOS: Record<MioloDaFolha, () => ReactNode> = {
  * A folha impressa, no padrão de todo arquivo que o GeraDocs gera (§125):
  * timbre da entidade, tipo, número do processo, título e objeto, o miolo de quem
  * a usa, e a identificação do GeraDocs: marca d'água ao centro, tarja na margem
- * direita e carimbo com QR Code no pé. Decorativa: o nome vem na legenda.
+ * direita e carimbo de elaboração no pé. Decorativa: o nome vem na legenda.
  */
 function FolhaPadrao({ rotulo, chip, titulo, children }: { rotulo: string; chip: string; titulo: string; children: ReactNode }) {
   return (
@@ -173,19 +173,30 @@ function FolhaPadrao({ rotulo, chip, titulo, children }: { rotulo: string; chip:
 
       <span className="relative mt-3 flex-1">{children}</span>
 
-      {/* Carimbo com o código de verificação e o QR Code. */}
-      <span className="relative mt-2 flex items-center gap-2 rounded-xs border border-border bg-surface p-1.5">
-        <span className="grid size-6 shrink-0 grid-cols-4 gap-px">
-          {Array.from({ length: 16 }, (_, i) => (
-            <span key={i} className={[1, 2, 6, 9, 11, 12].includes(i) ? "bg-surface" : "bg-navy"} />
-          ))}
+      {/* Carimbo de elaboração, como o arquivo o imprime (ADR-146 do back-end): sem QR e sem código. */}
+      <span className="relative mt-2 flex shrink-0 flex-col gap-0.5 overflow-hidden rounded-xs border border-border bg-surface px-1.5 py-1 text-2xs leading-none whitespace-nowrap">
+        <span className="flex gap-2">
+          <CampoDoCarimbo rotulo={documentos.carimbo.processo} />
+          <CampoDoCarimbo rotulo={documentos.carimbo.documento} />
         </span>
-        <span className="flex flex-col">
-          <span className="text-2xs font-semibold text-text-2">Elaborado com GeraDocs</span>
-          <span className="font-mono text-2xs text-text-muted">Código de verificação</span>
+        {/* A versão fica na segunda linha, sob o processo. */}
+        <span className="flex gap-2">
+          <CampoDoCarimbo rotulo={documentos.carimbo.versao} />
+          <span className="flex-1" />
         </span>
+        <span className="text-text-muted">{documentos.carimbo.nota}</span>
       </span>
     </div>
+  )
+}
+
+/** Um campo do carimbo: o rótulo impresso e o valor, desenhado como linha. */
+function CampoDoCarimbo({ rotulo }: { rotulo: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1">
+      <span className="font-semibold text-text-2">{rotulo}</span>
+      <span className="h-1 min-w-0 flex-1 rounded-full bg-border" />
+    </span>
   )
 }
 

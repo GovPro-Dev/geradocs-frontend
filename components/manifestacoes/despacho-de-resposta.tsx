@@ -436,6 +436,7 @@ function QuadroDaProposta({ linhas }: { linhas: LinhaDoQuadro[] }) {
   )
 }
 
+/** Uma versão confirmada: quem, quando, a situação dos itens e os arquivos. O código de verificação não vai à tela (ADR-146 do back-end). */
 function Versao({
   processoId,
   manifestacaoId,
@@ -448,7 +449,6 @@ function Versao({
   vigente: boolean
 }) {
   const [aberta, setAberta] = useState(false)
-  const codigo = despacho.arquivos[0]?.codigo
   return (
     <li>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -462,12 +462,6 @@ function Versao({
           </div>
           <p className="m-0 mt-0.5 text-sm text-text-3">
             Gerada por {despacho.criadoPor} em {formatDataHora(despacho.criadoEm)}
-            {codigo && (
-              <>
-                {" "}
-                · código <span className="font-mono">{codigo}</span>
-              </>
-            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

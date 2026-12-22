@@ -1,6 +1,6 @@
 # Domínio próprio: govpro.com.br (§128)
 
-O QR do carimbo de todo documento gerado abre `https://govpro.com.br/?documento={código}`. Para ele chegar à página da GovPro, o domínio precisa apontar para o GitHub Pages deste repositório. O build já se ajusta sozinho: o prefixo da publicação vem do `configure-pages` (`/geradocs-frontend` em `github.io`, vazio com domínio próprio).
+Os documentos gerados antes da ADR-146 do back-end trazem no carimbo um QR que abre `https://govpro.com.br/?documento={código}`. Os novos saem sem QR e sem código impresso, mas os já baixados continuam circulando. Para o QR deles chegar à página da GovPro, o domínio precisa apontar para o GitHub Pages deste repositório. O build já se ajusta sozinho: o prefixo da publicação vem do `configure-pages` (`/geradocs-frontend` em `github.io`, vazio com domínio próprio).
 
 A ordem importa: configurar o domínio no Pages **antes** do DNS deixa o site fora do ar, porque o `github.io` passa a redirecionar para um domínio que ainda não responde.
 

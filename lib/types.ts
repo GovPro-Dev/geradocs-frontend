@@ -195,7 +195,14 @@ export interface Processo {
    * <p>Uma por processo: ETP, TR e Cotação apuram pela mesma escolha. Ausentes
    * enquanto não declaradas.
    */
-  estimativa?: { metodo?: MetodoDaEstimativa; fonte?: string }
+  estimativa?: {
+    metodo?: MetodoDaEstimativa
+    fonte?: string
+    /** O servidor declarou uma forma que esta versão da tela não sabe nomear; a tela não pede nova escolha. */
+    formaDesconhecida?: true
+    /** O código dessa forma, como o servidor mandou: é ele que volta ao servidor quando só a fonte é gravada. */
+    formaNoServidor?: string
+  }
   /** Os obrigatórios da modalidade e quantos já foram concluídos (ADR-050). */
   obrigatorios?: { total: number; concluidos: number }
   /**
@@ -480,10 +487,16 @@ export type EventoProcesso =
   | "retificacao_externa_anexada"
   | "retificacao_externa_aplicada"
   | "dfd_atualizado"
+  | "dfd_removido"
   | "cotacao_registrada"
   | "cotacao_alterada"
+  | "cotacao_retirada"
   | "alternativa_de_mercado"
+  | "alternativa_de_mercado_alterada"
+  | "alternativa_de_mercado_retirada"
   | "dotacao_declarada"
+  | "dotacao_alterada"
+  | "dotacao_retirada"
   | "publicacao_do_edital"
   | "caminho_sugerido"
   | "caminho_escolhido"
@@ -1177,8 +1190,6 @@ export interface ArquivoDoDespacho {
   nomeDoArquivo: string
   tamanho: number
   sha256: string
-  /** O código impresso no carimbo. */
-  codigo: string
 }
 
 /** Uma versão confirmada do despacho: o texto, o quadro congelado e os arquivos impressos na confirmação. */

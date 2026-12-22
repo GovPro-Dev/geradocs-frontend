@@ -176,7 +176,8 @@ test("a âncora do cabeçalho põe a seção logo abaixo dele, sem sobra da ante
   expect(Math.abs(topo - 64)).toBeLessThanOrEqual(2);
 });
 
-test("o endereço do QR do carimbo (?documento=) abre a página da GovPro (§128)", async ({ page }) => {
+// O arquivo novo não leva QR (ADR-146 do back-end); o endereço segue valendo para os que já foram baixados com ele.
+test("o endereço do QR dos documentos já baixados (?documento=) abre a página da GovPro (§128)", async ({ page }) => {
   await page.goto(rota(ROTA) + "?documento=ABCD-1234-EF56");
   await esperarHidratacao(page);
   await expect(page.getByRole("heading", { level: 1, name: "Inteligência para Gestão Pública" })).toBeVisible();

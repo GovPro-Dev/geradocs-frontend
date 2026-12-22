@@ -1,0 +1,468 @@
+import { HttpResponse, http } from "msw"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import PaginaDoProcesso from "@/app/(app)/processos/detalhe/page"
+import { problema, processoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
+import { urlDaApi } from "@/lib/teste/handlers"
+import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { servidor } from "@/lib/teste/servidor-msw"
+
+/**
+ * A capa do processo e a reabertura.
+ *
+ * A Cotação e as manifestações mandam reabrir o processo encerrado, e a capa só dizia "Processo
+ * encerrado.": a rota de reabrir não tinha tela. O que estes testes cobram é quando a capa
+ * oferece reabrir (encerrado, e sem a decisão da autoridade que arquiva, revoga ou anula) e o que
+ * ela mostra depois: o processo aberto de novo, com o cartão de encerrar e a reabertura na trilha.
+ */
+const push = vi.fn()
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams({ id: processoApi.id }),
+}))
+const toast = vi.fn()
+vi.mock("@/components/shared/providers", async (original) => ({
+  ...(await original<typeof import("@/components/shared/providers")>()),
+  useToast: () => toast,
+}))
+
+beforeEach(() => {
+  push.mockClear()
+  toast.mockClear()
+})
+
+const PROCESSO = processoApi.id
+const BASE = `${urlDaApi}/procurement-processes/${PROCESSO}`
+const MOTIVO = "Corrigir a pesquisa de preços do Papel A4 antes de retificar o Termo de Referência."
+
+/** O processo encerrado pelo servidor da prefeitura, com os documentos por gerar e a justificativa. */
+const encerradoApi = {
+  ...processoApi,
+  status: "CLOSED" as const,
+  closedAt: "2026-12-18T16:20:00-03:00",
+  closureNote: "Os documentos serão feitos no sistema da entidade.",
+  version: 3,
+}
+
+const encerramentoNaTrilha = {
+  event: "PROCUREMENT_PROCESS_CLOSED",
+  occurredAt: "2026-12-18T16:20:00-03:00",
+  actorName: "Maria Costa Andrade",
+  reason: "Os documentos serão feitos no sistema da entidade.",
+}
+
+/** A reabertura que outra pessoa fez enquanto esta capa seguia aberta com o processo encerrado. */
+const reaberturaDaOutraPessoa = {
+  event: "PROCUREMENT_PROCESS_REOPENED",
+  occurredAt: "2026-12-22T09:10:00-03:00",
+  actorName: "João Pereira Lima",
+  reason: "Retificar o Termo de Referência.",
+}
+
+/**
+ * O servidor da API com o processo dado: a capa lê o processo e a trilha, e reabrir muda os dois.
+ * O resto que a capa consulta vem vazio, como no processo que só tem os documentos por elaborar.
+ *
+ * @param recusa a frase com que o servidor recusa reabrir; sem ela, reabre
+ * @param jaReaberto a recusa vem porque outra pessoa reabriu o processo: daí em diante o servidor o
+ *     devolve aberto, com a reabertura dela na trilha
+ * @returns o corpo de cada pedido de reabertura que chegou
+ */
+function comOProcesso(inicial: Record<string, unknown>, recusa?: string, jaReaberto = false) {
+  let processo = inicial
+  let trilha: Array<Record<string, unknown>> = inicial.status === "CLOSED" ? [encerramentoNaTrilha] : []
+  const reaberturas: unknown[] = []
+  servidor.use(
+    http.get(BASE, () => HttpResponse.json(processo)),
+    http.get(`${BASE}/trail`, () => HttpResponse.json(trilha)),
+    http.post(`${BASE}/reopening`, async ({ request }) => {
+      const corpo = (await request.json()) as { reason: string }
+      reaberturas.push(corpo)
+      if (recusa) {
+        if (jaReaberto) {
+          processo = { ...processoApi, version: 4 }
+          trilha = [reaberturaDaOutraPessoa, ...trilha]
+        }
+        return HttpResponse.json(problema(400, recusa, "BUSINESS_RULE_VIOLATION"), { status: 400 })
+      }
+      processo = { ...processoApi, version: 4 }
+      trilha = [
+        {
+          event: "PROCUREMENT_PROCESS_REOPENED",
+          occurredAt: "2026-12-22T09:15:00-03:00",
+          actorName: "Maria Costa Andrade",
+          reason: corpo.reason,
+        },
+        ...trilha,
+      ]
+      return HttpResponse.json(processo)
+    }),
+    http.get(`${urlDaApi}/organizations/:id`, () => HttpResponse.json({ ...sessaoServidor.organization, version: 1 })),
+    http.get(`${urlDaApi}/organizations/:id/departments`, () => HttpResponse.json([])),
+    http.get(`${BASE}/contracting-contexts`, () => HttpResponse.json({ catalogVersion: "2026-11", contexts: [] })),
+    http.get(`${BASE}/demand-consolidation`, () => HttpResponse.json({ items: [], incongruences: [] })),
+    http.get(`${BASE}/dfds`, () => HttpResponse.json([])),
+    http.get(`${BASE}/dispensation-check`, () =>
+      HttpResponse.json({
+        dispensation: false,
+        applicable: false,
+        doubledLimit: false,
+        estimatedValue: 485000,
+        yearTotal: 0,
+        yearTotalExceeds: false,
+        fiscalYear: 2026,
+        exceeds: false,
+        pendingGround: false,
+        pendingLimit: false,
+      }),
+    ),
+    http.get(`${BASE}/budget-appropriations`, () => HttpResponse.json([])),
+    http.get(`${BASE}/external-documents`, () => HttpResponse.json([])),
+    http.get(`${BASE}/manifestations`, () => HttpResponse.json([])),
+    http.get(`${BASE}/other-pieces`, () => HttpResponse.json([])),
+  )
+  return reaberturas
+}
+
+const botaoDeReabrir = () => screen.queryByRole("button", { name: "Reabrir Processo" })
+const botaoDeEncerrar = () => screen.queryByRole("button", { name: "Encerrar Processo" })
+
+describe("a capa do processo: quando oferece reabrir", () => {
+  it("encerrado pelo servidor, oferece reabrir e diz o que acontece; encerrar não aparece", async () => {
+    comOProcesso(encerradoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("button", { name: "Reabrir Processo" })).toBeEnabled()
+    expect(
+      screen.getByText("O processo volta a ser editado, e a reabertura fica na trilha com o motivo."),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Processo encerrado.")).toBeInTheDocument()
+    expect(botaoDeEncerrar()).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("aberto, oferece encerrar, e reabrir não aparece", async () => {
+    comOProcesso(processoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("button", { name: "Encerrar Processo" })).toBeInTheDocument()
+    expect(botaoDeReabrir()).not.toBeInTheDocument()
+    expect(screen.queryByText("Processo encerrado.")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["ARCHIVED", "Processo arquivado por decisão da autoridade."],
+    ["REVOKED", "Processo revogado por decisão da autoridade."],
+    ["ANNULLED", "Processo anulado por decisão da autoridade."],
+  ])(
+    "encerrado pela decisão da autoridade (%s), não oferece reabrir: o caminho é o processo novo",
+    async (desfecho, aviso) => {
+      comOProcesso({
+        ...encerradoApi,
+        closureNote: null,
+        authorityDecision: { outcome: desfecho, recordedAt: "2026-12-18T16:20:00-03:00" },
+      })
+      renderizar(<PaginaDoProcesso />)
+
+      expect(await screen.findByText(aviso)).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Abrir Processo Novo" })).toBeInTheDocument()
+      expect(botaoDeReabrir()).not.toBeInTheDocument()
+      expect(botaoDeEncerrar()).not.toBeInTheDocument()
+    },
+  )
+
+  it("o saneamento não encerra: o processo encerrado depois dele reabre", async () => {
+    comOProcesso({
+      ...encerradoApi,
+      authorityDecision: { outcome: "SANITATION", recordedAt: "2026-12-10T10:00:00-03:00" },
+    })
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("button", { name: "Reabrir Processo" })).toBeInTheDocument()
+    expect(screen.getByText("Processo encerrado.")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Abrir Processo Novo" })).not.toBeInTheDocument()
+  })
+})
+
+describe("a capa do processo: reabrir", () => {
+  async function pedirOMotivo() {
+    renderizar(<PaginaDoProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: "Reabrir Processo" }))
+    return within(screen.getByRole("dialog", { name: "Reabrir Processo" }))
+  }
+
+  it("sem motivo, o botão fica travado, a tela diz o que falta e nada é enviado", async () => {
+    const reaberturas = comOProcesso(encerradoApi)
+    const janela = await pedirOMotivo()
+
+    const confirmar = janela.getByRole("button", { name: "Confirmar Reabertura" })
+    expect(confirmar).toBeDisabled()
+    expect(confirmar).toHaveAccessibleDescription("Informe o motivo da reabertura, com até 500 caracteres.")
+    expect(reaberturas).toEqual([])
+  })
+
+  it("com motivo, manda a reabertura sem os espaços das pontas, avisa e volta a mostrar o processo aberto", async () => {
+    const reaberturas = comOProcesso(encerradoApi)
+    const janela = await pedirOMotivo()
+
+    await userEvent.type(janela.getByRole("textbox", { name: "Motivo da Reabertura" }), `  ${MOTIVO}  `)
+    await userEvent.click(janela.getByRole("button", { name: "Confirmar Reabertura" }))
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Processo reaberto."))
+    expect(reaberturas).toEqual([{ reason: MOTIVO }])
+    // O processo aberto de novo: o cartão de encerrar volta, e o de reabrir e o aviso saem.
+    expect(await screen.findByRole("button", { name: "Encerrar Processo" })).toBeEnabled()
+    expect(botaoDeReabrir()).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.queryByText("Processo encerrado.")).not.toBeInTheDocument()
+    // A reabertura está na trilha, com o motivo: a capa a leu de novo.
+    expect(await screen.findByText("Reabertura")).toBeInTheDocument()
+    expect(screen.getByText(MOTIVO)).toBeInTheDocument()
+  })
+
+  it("a recusa do servidor aparece, o motivo digitado fica e o processo segue encerrado", async () => {
+    const recusa = "Só é possível reabrir um processo encerrado."
+    const reaberturas = comOProcesso(encerradoApi, recusa)
+    const janela = await pedirOMotivo()
+
+    await userEvent.type(janela.getByRole("textbox", { name: "Motivo da Reabertura" }), MOTIVO)
+    await userEvent.click(janela.getByRole("button", { name: "Confirmar Reabertura" }))
+
+    expect(await janela.findByText(recusa)).toBeInTheDocument()
+    expect(reaberturas).toEqual([{ reason: MOTIVO }])
+    expect(janela.getByRole("textbox", { name: "Motivo da Reabertura" })).toHaveValue(MOTIVO)
+    expect(toast).not.toHaveBeenCalledWith("Processo reaberto.")
+    expect(screen.getByText("Processo encerrado.")).toBeInTheDocument()
+    expect(botaoDeEncerrar()).not.toBeInTheDocument()
+  })
+
+  it("recusada porque outra pessoa já reabriu, a capa passa a mostrar o processo aberto", async () => {
+    // Duas pessoas com a mesma capa aberta: a primeira reabre, e a segunda recebe a recusa.
+    const recusa = "Só é possível reabrir um processo encerrado."
+    const reaberturas = comOProcesso(encerradoApi, recusa, true)
+    const janela = await pedirOMotivo()
+
+    await userEvent.type(janela.getByRole("textbox", { name: "Motivo da Reabertura" }), MOTIVO)
+    await userEvent.click(janela.getByRole("button", { name: "Confirmar Reabertura" }))
+
+    // A capa relê o processo: sem isto ela seguia com "Processo encerrado." contra a frase do servidor.
+    expect(await screen.findByRole("button", { name: "Encerrar Processo" })).toBeEnabled()
+    expect(reaberturas).toEqual([{ reason: MOTIVO }])
+    expect(botaoDeReabrir()).not.toBeInTheDocument()
+    expect(screen.queryByText("Processo encerrado.")).not.toBeInTheDocument()
+    expect(toast).not.toHaveBeenCalledWith("Processo reaberto.")
+    // A trilha diz quem reabriu, e com que motivo.
+    expect(await screen.findByText("Reabertura")).toBeInTheDocument()
+    expect(screen.getByText("Retificar o Termo de Referência.")).toBeInTheDocument()
+  })
+
+  it("Cancelar não grava: o processo segue encerrado, com o cartão de reabrir", async () => {
+    const reaberturas = comOProcesso(encerradoApi)
+    const janela = await pedirOMotivo()
+
+    await userEvent.type(janela.getByRole("textbox", { name: "Motivo da Reabertura" }), MOTIVO)
+    await userEvent.click(janela.getByRole("button", { name: "Cancelar" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(reaberturas).toEqual([])
+    expect(toast).not.toHaveBeenCalled()
+    expect(botaoDeReabrir()).toBeInTheDocument()
+    expect(screen.getByText("Processo encerrado.")).toBeInTheDocument()
+  })
+})
+
+describe("a capa do processo: a âncora do cartão de reabrir", () => {
+  /** O jsdom não rola: a função é simulada, e o teste confere em que elemento ela foi chamada e como. */
+  const rolar = vi.fn()
+  const rolagemOriginal = Element.prototype.scrollIntoView
+  const preferenciaOriginal = window.matchMedia
+
+  beforeEach(() => {
+    rolar.mockClear()
+    Element.prototype.scrollIntoView = rolar
+  })
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = rolagemOriginal
+    window.matchMedia = preferenciaOriginal
+    window.history.replaceState(null, "", window.location.pathname)
+  })
+
+  it("com a âncora na URL, rola até o cartão de reabrir depois de o processo carregar", async () => {
+    // É o endereço do link "Abrir o Processo" do aviso da Cotação: o cartão fica perto do fim da capa.
+    window.history.replaceState(null, "", `?id=${PROCESSO}#reabrir-processo`)
+    comOProcesso(encerradoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    const botao = await screen.findByRole("button", { name: "Reabrir Processo" })
+    await waitFor(() => expect(rolar).toHaveBeenCalledTimes(1))
+    const cartao = document.getElementById("reabrir-processo")
+    expect(cartao).toContainElement(botao)
+    expect(rolar.mock.contexts[0]).toBe(cartao)
+    expect(rolar).toHaveBeenCalledWith({ behavior: "smooth", block: "center" })
+  })
+
+  it("com movimento reduzido no sistema, vai ao cartão sem animar", async () => {
+    window.matchMedia = vi.fn((consulta: string) => ({
+      matches: consulta === "(prefers-reduced-motion: reduce)",
+    })) as unknown as typeof window.matchMedia
+    window.history.replaceState(null, "", `?id=${PROCESSO}#reabrir-processo`)
+    comOProcesso(encerradoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    await waitFor(() => expect(rolar).toHaveBeenCalledWith({ behavior: "auto", block: "center" }))
+  })
+
+  /*
+    O cartão aparece antes do que fica acima dele: os valores, a demanda, as manifestações e as outras
+    peças têm consulta própria, e empurram o cartão para baixo quando chegam. O jsdom não tem layout
+    nem `ResizeObserver`: o observador é simulado, e o teste diz onde o cartão está.
+  */
+  describe("quando o resto da capa chega depois do cartão", () => {
+    class Observador {
+      static criados: Observador[] = []
+      observados: Element[] = []
+      desligado = false
+      constructor(private readonly aoMudar: () => void) {
+        Observador.criados.push(this)
+      }
+      observe(elemento: Element) {
+        this.observados.push(elemento)
+      }
+      unobserve() {}
+      disconnect() {
+        this.desligado = true
+      }
+      /** O navegador avisa que a capa mudou de altura. Desligado, o observador não avisa mais. */
+      mudar() {
+        if (!this.desligado) this.aoMudar()
+      }
+    }
+
+    beforeEach(() => {
+      Observador.criados = []
+      vi.stubGlobal("ResizeObserver", Observador)
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    /** A capa aberta pela âncora, já rolada uma vez até o cartão. */
+    async function abrirPelaAncora() {
+      window.history.replaceState(null, "", `?id=${PROCESSO}#reabrir-processo`)
+      comOProcesso(encerradoApi)
+      const { unmount } = renderizar(<PaginaDoProcesso />)
+      await screen.findByRole("button", { name: "Reabrir Processo" })
+      await waitFor(() => expect(rolar).toHaveBeenCalledTimes(1))
+      const cartao = document.getElementById("reabrir-processo")
+      const observador = Observador.criados[0]
+      if (!cartao || !observador) throw new Error("Sem o cartão de reabrir ou sem o observador da capa")
+      /** O que chegou acima do cartão o deixa a esta distância do topo da capa. */
+      const empurrarPara = (topo: number) => {
+        cartao.getBoundingClientRect = () => ({ top: topo }) as DOMRect
+      }
+      return { cartao, observador, empurrarPara, unmount }
+    }
+
+    it("rola de novo até o cartão cada vez que ele muda de lugar na capa", async () => {
+      const { cartao, observador, empurrarPara } = await abrirPelaAncora()
+      // A capa inteira é observada: tudo o que chega acima do cartão muda a altura dela.
+      expect(Observador.criados).toHaveLength(1)
+      expect(observador.observados).toEqual([cartao.parentElement])
+
+      // A capa cresceu abaixo do cartão (a trilha): ele não saiu do lugar, e nada rola.
+      observador.mudar()
+      expect(rolar).toHaveBeenCalledTimes(1)
+
+      empurrarPara(640)
+      observador.mudar()
+      expect(rolar).toHaveBeenCalledTimes(2)
+      empurrarPara(1180)
+      observador.mudar()
+      expect(rolar).toHaveBeenCalledTimes(3)
+      expect(rolar.mock.contexts).toEqual([cartao, cartao, cartao])
+      expect(rolar).toHaveBeenLastCalledWith({ behavior: "smooth", block: "center" })
+
+      // No mesmo lugar, não rola outra vez.
+      observador.mudar()
+      expect(rolar).toHaveBeenCalledTimes(3)
+    })
+
+    it.each(["wheel", "touchstart", "pointerdown", "keydown"])(
+      "depois de a pessoa agir na página (%s), a capa não rola mais sozinha",
+      async (gesto) => {
+        const { observador, empurrarPara } = await abrirPelaAncora()
+
+        window.dispatchEvent(new Event(gesto))
+
+        expect(observador.desligado).toBe(true)
+        empurrarPara(640)
+        observador.mudar()
+        expect(rolar).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it("acompanha o cartão por 4 segundos, e não para sempre", async () => {
+      const temporizador = vi.spyOn(window, "setTimeout")
+      const { observador, empurrarPara } = await abrirPelaAncora()
+      const prazo = temporizador.mock.calls.find(([, espera]) => espera === 4_000)?.[0]
+      if (typeof prazo !== "function") throw new Error("A capa não marcou o prazo de acompanhar o cartão")
+      expect(observador.desligado).toBe(false)
+
+      prazo()
+
+      expect(observador.desligado).toBe(true)
+      empurrarPara(640)
+      observador.mudar()
+      expect(rolar).toHaveBeenCalledTimes(1)
+    })
+
+    it("com movimento reduzido no sistema, volta ao cartão sem animar", async () => {
+      window.matchMedia = vi.fn((consulta: string) => ({
+        matches: consulta === "(prefers-reduced-motion: reduce)",
+      })) as unknown as typeof window.matchMedia
+      const { observador, empurrarPara } = await abrirPelaAncora()
+
+      empurrarPara(640)
+      observador.mudar()
+
+      expect(rolar).toHaveBeenCalledTimes(2)
+      expect(rolar).toHaveBeenLastCalledWith({ behavior: "auto", block: "center" })
+    })
+
+    it("ao sair da capa, para de observar", async () => {
+      const { observador, unmount } = await abrirPelaAncora()
+
+      unmount()
+
+      expect(observador.desligado).toBe(true)
+    })
+
+    it("sem a âncora, não observa a capa", async () => {
+      comOProcesso(encerradoApi)
+      renderizar(<PaginaDoProcesso />)
+
+      expect(await screen.findByRole("button", { name: "Reabrir Processo" })).toBeInTheDocument()
+      expect(Observador.criados).toEqual([])
+      expect(rolar).not.toHaveBeenCalled()
+    })
+  })
+
+  it("sem a âncora, a capa abre no topo, como antes", async () => {
+    comOProcesso(encerradoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("button", { name: "Reabrir Processo" })).toBeInTheDocument()
+    expect(rolar).not.toHaveBeenCalled()
+  })
+
+  it("com a âncora e o processo em andamento, não há cartão de reabrir e nada rola", async () => {
+    window.history.replaceState(null, "", `?id=${PROCESSO}#reabrir-processo`)
+    comOProcesso(processoApi)
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("button", { name: "Encerrar Processo" })).toBeInTheDocument()
+    expect(rolar).not.toHaveBeenCalled()
+  })
+})

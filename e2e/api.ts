@@ -278,6 +278,12 @@ export async function comProcessoEDocumento(page: Page) {
     }),
   )
   await page.route(`${API}/procurement-processes/*`, (rota) => rota.fulfill({ json: processo }))
+  // O preço de referência (§166): sem pesquisa de preços, vem vazio e sem forma de cálculo. Sem esta
+  // rota a consulta caía na listagem e virava erro. O teste que precisa do cálculo registra a própria
+  // depois desta, e a registrada por último vence.
+  await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
+    rota.fulfill({ json: { items: [], total: 0, complete: false } }),
+  )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
   await page.route(`${API}/procurement-processes/*/contracting-contexts`, (rota) =>

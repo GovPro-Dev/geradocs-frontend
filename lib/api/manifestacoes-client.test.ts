@@ -1409,8 +1409,9 @@ describe("o despacho de resposta", () => {
       criadoEm: "2026-12-17T13:00:00Z",
       // O servidor manda em ordem alfabética; a tela mostra o PDF primeiro.
       arquivos: [
-        { formato: "PDF", nomeDoArquivo: "P-DESPACHO-v2.pdf", tamanho: 800, sha256: SHA, codigo: "ABCD-1234-EF00" },
-        { formato: "DOCX", nomeDoArquivo: "P-DESPACHO-v2.docx", tamanho: 900, sha256: SHA, codigo: "ABCD-1234-EF00" },
+        // O código de verificação que a API ainda manda não entra no modelo da tela (ADR-146 do back-end).
+        { formato: "PDF", nomeDoArquivo: "P-DESPACHO-v2.pdf", tamanho: 800, sha256: SHA },
+        { formato: "DOCX", nomeDoArquivo: "P-DESPACHO-v2.docx", tamanho: 900, sha256: SHA },
       ],
     })
     expect(await listarDespachos(PROCESSO, MANIFESTACAO)).toEqual([confirmado])

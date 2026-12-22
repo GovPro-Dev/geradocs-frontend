@@ -47,6 +47,10 @@ function fontePorGravar(digitada: string, gravada: string | undefined, aberto: b
  * <p>Documento já gerado não muda: cada versão é um retrato. Antes de trocar o
  * método com documento gerado, a tela avisa que ele pede retificação.
  *
+ * <p>A forma que esta versão da tela não conhece (servidor da API mais novo) está
+ * declarada: o seletor diz isso e que recarregar a página atualiza, não pede a
+ * escolha de novo e não a troca sozinho. Escolher outra forma segue possível.
+ *
  * @param legado o que as memórias já escritas declaram — gravado no processo na
  *               primeira abertura, para a escolha antiga não se perder
  */
@@ -66,6 +70,8 @@ export function EstimativaDoProcesso({
   const showToast = useToast()
 
   const estimativa = processo.data?.estimativa
+  /** Há forma declarada no processo, e esta versão da tela não sabe o nome dela. */
+  const formaDesconhecida = estimativa?.formaDesconhecida === true
   const aberto = processo.data != null && processo.data.status !== "concluido"
   const [fonte, setFonte] = useState(estimativa?.fonte ?? "")
   const [fonteSincronizada, setFonteSincronizada] = useState(estimativa?.fonte)
@@ -126,12 +132,22 @@ export function EstimativaDoProcesso({
   const migrou = useRef(false)
   useEffect(() => {
     if (migrou.current || !aberto) return
-    const metodo = estimativa?.metodo ? undefined : (legado?.metodo ?? undefined)
+    // A forma declarada que a tela não sabe nomear também é do processo: a do texto não a sobrescreve.
+    const metodo = estimativa?.metodo || formaDesconhecida ? undefined : (legado?.metodo ?? undefined)
     const fonteAntiga = estimativa?.fonte ? undefined : (legado?.fonte ?? undefined)
     if (!metodo && !fonteAntiga) return
     migrou.current = true
     mutate({ processoId, metodo, fonte: fonteAntiga })
-  }, [aberto, estimativa?.metodo, estimativa?.fonte, legado?.metodo, legado?.fonte, processoId, mutate])
+  }, [
+    aberto,
+    estimativa?.metodo,
+    estimativa?.fonte,
+    formaDesconhecida,
+    legado?.metodo,
+    legado?.fonte,
+    processoId,
+    mutate,
+  ])
 
   if (processo.isPending || !processo.data) return null
 
@@ -181,8 +197,13 @@ export function EstimativaDoProcesso({
             value={metodoPendente ?? estimativa?.metodo ?? ""}
             onChange={escolherMetodo}
             ariaLabel="Forma de Cálculo"
+            // Com a forma que a tela não conhece, o campo diz que há declaração, em vez de pedir a escolha.
+            placeholder="Forma declarada no processo"
             options={[
-              { value: "", label: "Média (padrão)" },
+              // Nenhuma forma é assumida (§166): enquanto não há declaração, o campo pede a escolha.
+              ...((metodoPendente ?? estimativa?.metodo) || formaDesconhecida
+                ? []
+                : [{ value: "", label: "Selecione a forma de cálculo..." }]),
               ...(Object.keys(ROTULO_DO_METODO) as MetodoDaEstimativa[]).map((metodo) => ({
                 value: metodo,
                 label: ROTULO_DO_METODO[metodo],
@@ -208,6 +229,13 @@ export function EstimativaDoProcesso({
           </FormField>
         )}
       </div>
+
+      {formaDesconhecida && (
+        <p className="m-0 text-xs text-text-muted">
+          Esta versão da tela não conhece a forma de cálculo declarada no processo. Recarregue a página para
+          atualizar.
+        </p>
+      )}
 
       {metodoPendente && (
         <InfoBanner tone="warning">

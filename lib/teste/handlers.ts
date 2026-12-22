@@ -87,6 +87,10 @@ export const handlers = [
   // Processos e elaboração de documento — o caminho feliz. Cada teste
   // sobrescreve o que precisa com `servidor.use`.
   http.get(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
+  // Sem pesquisa de preços, o preço de referência vem vazio (§166); o teste que precisa dele o troca.
+  http.get(`${API}/procurement-processes/:id/price-reference`, () =>
+    HttpResponse.json({ items: [], total: 0, complete: false }),
+  ),
   http.patch(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   http.get(`${API}/procurement-processes/:id/documents/:tipo`, () => HttpResponse.json(documentoApi)),
   http.put(
