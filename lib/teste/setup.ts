@@ -1,13 +1,13 @@
-import "@testing-library/jest-dom/vitest"
-
 import { Blob as NodeBlob, File as NodeFile } from "node:buffer"
 
-import { cleanup } from "@testing-library/react"
 import { afterAll, afterEach, beforeAll, vi } from "vitest"
 
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
+ * O que vale para todo teste, com ou sem DOM. O que só existe na tela (limpeza da
+ * árvore, matchers do jest-dom, sessionStorage) está em `setup-tela.ts`.
+ *
  * `Blob`, `File` e `FormData` do Node, e não os do jsdom.
  *
  * O `fetch` do ambiente é o do Node (undici), e ele reconhece corpo multipart
@@ -47,9 +47,6 @@ beforeAll(() => servidor.listen({ onUnhandledRequest: "error" }))
 
 afterEach(() => {
   servidor.resetHandlers()
-  cleanup()
-  // Os rascunhos da aba (decisão 150) não passam de um teste para o outro.
-  window.sessionStorage.clear()
   vi.restoreAllMocks()
 })
 

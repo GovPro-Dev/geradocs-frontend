@@ -154,7 +154,9 @@ test("clicar em Entrar antes de a página hidratar não deixa duas marcas na aba
 
   await page.goto(rota("/"), { waitUntil: "commit" })
   await page.getByRole("link", { name: /^Entrar/ }).first().click()
-  await expect(page).toHaveURL(/\/login\/?$/)
+  // O clique não se perde, só demora: com a CPU 6 vezes mais lenta e o runner
+  // dividido entre dois workers, os 5 s do padrão às vezes não bastam.
+  await expect(page).toHaveURL(/\/login\/?$/, { timeout: 15_000 })
   await expect.poll(() => marcaDaAba(page), { timeout: 15_000 }).toBe("geradocs")
   // O login termina de montar sem o React reclamar dos ícones que saíram.
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible()
