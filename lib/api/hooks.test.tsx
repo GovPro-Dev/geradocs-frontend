@@ -8,6 +8,7 @@ import * as api from "@/lib/api/client"
 import * as hooks from "@/lib/api/hooks"
 import { chaves } from "@/lib/api/hooks"
 import * as procurement from "@/lib/api/procurement-client"
+import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 
 /**
  * Os hooks não são invólucro burro do TanStack Query.
@@ -243,6 +244,35 @@ describe("sessão", () => {
     expect(window.sessionStorage.getItem("geradocs:rascunho:nota:1")).toBeNull()
   })
 
+  it("sair grava antes o texto por salvar, com a sessão ainda valendo (§163)", async () => {
+    const { wrapper } = ambiente()
+    const ordem: string[] = []
+    vi.mocked(api.logout).mockImplementation(() => {
+      ordem.push("saiu")
+      return Promise.resolve()
+    })
+    const cancelar = registrarSalvamento(async () => {
+      await Promise.resolve()
+      ordem.push("gravou")
+    })
+
+    const { result } = renderHook(() => hooks.useLogout(), { wrapper })
+    result.current.mutate()
+
+    await waitFor(() => expect(ordem).toEqual(["gravou", "saiu"]))
+    cancelar()
+  })
+
+  it("diz na hora se ainda há sessão, para quem grava ao fechar a tela", () => {
+    const { wrapper, queryClient } = ambiente()
+    const { result } = renderHook(() => hooks.useTemSessao(), { wrapper })
+    expect(result.current()).toBe(false)
+    queryClient.setQueryData(chaves.sessao, { usuario: {} })
+    expect(result.current()).toBe(true)
+    queryClient.setQueryData(chaves.sessao, null)
+    expect(result.current()).toBe(false)
+  })
+
   it("o perfil sai da sessão, e é indefinido enquanto ela não chega", async () => {
     const { wrapper } = ambiente()
     vi.mocked(api.getSessao).mockResolvedValue(undefined as never)
@@ -363,6 +393,24 @@ describe("documento: seções, estrutura e geração", () => {
     await waitFor(() =>
       expect(invalidadas(invalidou)).toContain(chave(chaves.secoes(PROCESSO, "ETP"))),
     )
+  })
+
+  it("a seção salva entra já no cache, sem mexer nas outras: quem volta ao editor vê o que gravou (§163)", async () => {
+    // Sem isto, sair e voltar mostrava o texto de antes, e sair de novo o
+    // gravava por cima do novo.
+    const { wrapper, queryClient } = ambiente()
+    const documento = { versao: 0, secoes: [{ id: "1", conteudo: "antigo" }, { id: "2", conteudo: "outra" }] }
+    queryClient.setQueryDefaults(chaves.secoes(PROCESSO, "ETP"), { gcTime: Infinity })
+    queryClient.setQueryData(chaves.secoes(PROCESSO, "ETP"), documento)
+    vi.mocked(api.atualizarSecao).mockResolvedValue({ id: "1", conteudo: "novo" } as never)
+
+    const { result } = renderHook(() => hooks.useAtualizarSecao(PROCESSO, "ETP"), { wrapper })
+    await result.current.mutateAsync({ secaoId: "1", conteudo: "novo" })
+
+    expect(queryClient.getQueryData(chaves.secoes(PROCESSO, "ETP"))).toEqual({
+      versao: 0,
+      secoes: [{ id: "1", conteudo: "novo" }, { id: "2", conteudo: "outra" }],
+    })
   })
 
   it("gerar o rascunho repassa a orientação e não recarrega o documento", async () => {
