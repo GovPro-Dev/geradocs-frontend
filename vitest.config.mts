@@ -24,11 +24,31 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
   },
   test: {
-    environment: "jsdom",
     globals: true,
-    setupFiles: ["./lib/teste/setup.ts"],
-    include: ["{app,components,lib}/**/*.{test,spec}.{ts,tsx}"],
-    exclude: ["node_modules/**", ".next/**", "out/**", "e2e/**"],
+    // Dois projetos, separados pelo nome do arquivo: `.test.ts` é lógica e roda em
+    // Node; `.test.tsx` precisa de DOM e roda em jsdom. Montar o jsdom custa mais
+    // que a maioria dos testes de lógica, e no CI ele era montado 105 vezes à toa
+    // (decisão 164). Teste novo que use `window` ou `render` leva a extensão `.tsx`.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "logica",
+          environment: "node",
+          setupFiles: ["./lib/teste/setup.ts"],
+          include: ["{app,components,lib}/**/*.{test,spec}.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "tela",
+          environment: "jsdom",
+          setupFiles: ["./lib/teste/setup.ts", "./lib/teste/setup-tela.ts"],
+          include: ["{app,components,lib}/**/*.{test,spec}.tsx"],
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],

@@ -39,6 +39,7 @@ Passo a passo de uma mudança:
 Cuidados:
 
 - Commit enviado para uma branch depois do merge do PR dela não chega a lugar nenhum. Abra um PR novo para `dev` em vez de continuar na branch antiga.
+- O CI roda nos PRs, não no push da `dev` nem da `main`. Um push direto nelas ficaria sem teste: tudo entra por PR. Para rodar à mão: `gh workflow run ci.yml --ref <branch>`.
 - Antes de abrir uma branch, confira com `git branch -r` se não sobrou branch lançada. Se sobrou e todos os commits dela já estão na `main` (`git cherry origin/main origin/<branch>` sem linhas `+`), exclua: `git push origin --delete <branch>`.
 
 <!-- BEGIN:nextjs-agent-rules -->

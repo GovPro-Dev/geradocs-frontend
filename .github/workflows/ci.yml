@@ -1,17 +1,50 @@
 name: CI
 
+# Uma execução por mudança. Tudo chega à `dev` e à `main` por PR (AGENTS.md), e
+# o `pull_request` testa o resultado do merge na base: enquanto a base não anda,
+# é a mesma árvore do push que vem depois. Até 21/12/2026 o `push` na `main` e
+# na `dev` repetia esse teste, e uma mudança lançada sozinha rodava o CI cinco
+# vezes: PR para a `dev`, push na `dev`, PR `dev` → `main`, push na `main` e o
+# push que alinha a `dev` (120 minutos faturados, medidos em 21/12/2026).
+#
+# O deploy nunca esperou por este workflow: o `deploy.yml` dispara sozinho no
+# push da `main` e traz as conferências dele. O que fica sem teste é o push
+# direto na `dev` ou na `main`, que o fluxo proíbe. Para conferir uma branch à
+# mão: `gh workflow run ci.yml --ref <branch>`.
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
+
+# Commit novo no mesmo PR cancela a execução do commit anterior: só o último
+# importa, e cada execução deixada para trás gastava os minutos dela até o fim.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Três jobs em paralelo, de duração parecida. O GitHub arredonda cada um para
+  # cima: o scan de segredos leva 15 s e pagava 1 minuto sozinho, e as conferências
+  # rápidas esperavam os testes no mesmo job (decisão 164).
   verificar:
-    name: Lint · Type-check · Testes · Build
+    name: Segredos · Lint · Type-check · Build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
+      # fetch-depth 0: o gitleaks varre todo o histórico, não só o último commit.
+      # Segredo removido num commit posterior continua no histórico e continua vazado.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar gitleaks
+        run: |
+          VERSAO=8.30.1
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: Detectar segredos versionados
+        run: gitleaks detect --source . --redact --verbose --no-banner
 
       - uses: actions/setup-node@v4
         with:
@@ -54,6 +87,32 @@ jobs:
       - name: Type-check (tsc --noEmit, strict)
         run: npm run typecheck
 
+      - name: Build de produção
+        run: npm run build
+
+      # O app é static export servido pelo GitHub Pages. Sem 404.html, recarregar
+      # qualquer rota que não seja a raiz devolve erro — e isso só apareceria em
+      # produção, depois do deploy.
+      - name: Export estático íntegro
+        run: |
+          test -f out/index.html || { echo "::error::out/index.html ausente"; exit 1; }
+          test -f out/404.html   || { echo "::error::out/404.html ausente — rota recarregada devolveria 404"; exit 1; }
+
+  testes:
+    name: Testes e cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
       # O gate de cobertura é uma catraca: os limiares em vitest.config.mts são a
       # medição do dia, não uma meta. Sobem a cada bloco da ordem de implementação
       # e nunca descem — remover teste reprova aqui.
@@ -68,17 +127,6 @@ jobs:
           path: coverage
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Build de produção
-        run: npm run build
-
-      # O app é static export servido pelo GitHub Pages. Sem 404.html, recarregar
-      # qualquer rota que não seja a raiz devolve erro — e isso só apareceria em
-      # produção, depois do deploy.
-      - name: Export estático íntegro
-        run: |
-          test -f out/index.html || { echo "::error::out/index.html ausente"; exit 1; }
-          test -f out/404.html   || { echo "::error::out/404.html ausente — rota recarregada devolveria 404"; exit 1; }
 
   e2e:
     name: Jornada e acessibilidade
@@ -101,15 +149,19 @@ jobs:
       - name: Instalar o Chromium do Playwright
         run: npx playwright install --with-deps chromium
 
-      # A API é interceptada em e2e/api.ts — nunca a real: o e2e não pode
+      # A jornada roda contra o export estático servido como o GitHub Pages o
+      # serve, sob o prefixo do repositório: é o que vai para produção. O `next
+      # dev` não reproduz a publicação: o login que recarregava a página no
+      # celular (08/10/2026) passava verde nele e só falhava no Pages.
+      #
+      # Até 21/12/2026 as mesmas jornadas rodavam antes também contra o `next
+      # dev`: 8 minutos por execução para repetir, num modo que não vai para
+      # produção, o que este passo já cobre. Nenhum spec é exclusivo do modo de
+      # desenvolvimento (decisão 164). Na máquina de quem desenvolve, `npm run
+      # e2e` segue contra o `next dev`.
+      #
+      # A API é interceptada em e2e/api.ts, nunca a real: o e2e não pode
       # depender de backend no ar nem tocar em dado de gente de verdade.
-      - name: Jornada de ponta a ponta
-        run: npm run e2e
-
-      # A mesma jornada contra o export estático servido como o GitHub Pages o
-      # serve, sob o prefixo do repositório. O `next dev` não reproduz a
-      # publicação: o login que recarregava a página no celular (08/10/2026)
-      # passava verde no passo acima e só falhava no Pages.
       - name: Jornada no site publicado
         env:
           NEXT_PUBLIC_BASE_PATH: /geradocs-frontend
@@ -124,24 +176,3 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-
-  scan-de-segredos:
-    name: Scan de segredos
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      # fetch-depth 0: o gitleaks varre todo o histórico, não só o último commit.
-      # Segredo removido num commit posterior continua no histórico e continua vazado.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Instalar gitleaks
-        run: |
-          VERSAO=8.30.1
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz" \
-            | tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
-
-      - name: Detectar segredos versionados
-        run: gitleaks detect --source . --redact --verbose --no-banner
