@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useToast } from "@/components/shared/providers"
+import { MenuDeAcoes, type AcaoDoMenu } from "@/components/shared/suspenso"
 import { useNormas, useVersoesDaNorma } from "@/lib/api/hooks"
 import type { DadosDaNorma, Norma } from "@/lib/api/regulation-client"
 import { formatData, formatDataHora, formatarBytes } from "@/lib/format"
@@ -22,7 +23,8 @@ const PAINEIS_COM_TEXTO = ["corrigir", "revogar", "excluir"] as const
 const mensagem = (erro: unknown, padrao: string) => (erro instanceof Error ? erro.message : padrao)
 
 /**
- * Uma norma do acervo.
+ * Uma norma do acervo, numa linha da lista (§163): o que é, o arquivo e, à
+ * direita, baixar e as demais ações atrás dos três pontos.
  *
  * <p>Todo servidor vê e baixa. As ações de alterar só aparecem para o
  * coordenador — o servidor também as recusaria, mas botão que leva a "acesso
@@ -109,84 +111,71 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
     )
   }
 
+  const acoes: AcaoDoMenu[] = [
+    { rotulo: "Editar dados", aoEscolher: () => abrir("corrigir") },
+    { rotulo: "Trocar arquivo", aoEscolher: () => abrir("arquivo") },
+    norma.vigente
+      ? { rotulo: "Revogar", aoEscolher: () => abrir("revogar") }
+      : {
+          rotulo: "Desfazer revogação",
+          desligada: restabelecer.isPending,
+          aoEscolher: () =>
+            restabelecer.mutate(norma.id, {
+              onSuccess: () => showToast("Revogação desfeita: a norma voltou a ser vigente."),
+              onError: (erro) => showToast(mensagem(erro, "Não foi possível desfazer a revogação.")),
+            }),
+        },
+    { rotulo: "Excluir", aoEscolher: () => abrir("excluir"), perigo: true },
+  ]
+
   return (
-    <article
-      aria-label={citacaoDaNorma(norma)}
-      className={`rounded-card border border-border p-5 ${norma.vigente ? "bg-surface" : "bg-ice"}`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article aria-label={citacaoDaNorma(norma)}>
+      <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="m-0 font-display text-md font-bold text-text-1">{citacaoDaNorma(norma)}</h3>
+            <h3 className="m-0 text-base font-semibold text-text-1">{citacaoDaNorma(norma)}</h3>
             {norma.vigente ? <Tag tone="success">Vigente</Tag> : <Tag tone="neutral">Revogada</Tag>}
           </div>
-          <p className="m-0 mt-1.5 text-base break-words text-text-2">{norma.ementa}</p>
-          {norma.observacao && <p className="m-0 mt-1.5 text-sm break-words text-text-3">{norma.observacao}</p>}
+          <p className="m-0 mt-0.5 text-sm break-words text-text-2">{norma.ementa}</p>
+          {norma.observacao && <p className="m-0 mt-0.5 text-sm break-words text-text-3">{norma.observacao}</p>}
           {!norma.vigente && (
-            <p className="m-0 mt-1.5 text-sm text-text-3">
+            <p className="m-0 mt-0.5 text-sm text-text-3">
               Revogada em {formatData(norma.revogadaEm ?? norma.atualizadaEm)}
               {norma.observacaoDaRevogacao ? `: ${norma.observacaoDaRevogacao}` : ""}.
             </p>
           )}
+          <p className="m-0 mt-1 text-xs break-words text-text-muted">
+            {norma.arquivo.nomeDoArquivo} · {formatarBytes(norma.arquivo.bytes)} · v{norma.arquivo.versao} · atualizada em{" "}
+            {formatData(norma.atualizadaEm)}
+            {norma.arquivo.versao > 1 && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  aria-expanded={versoesAbertas}
+                  onClick={() => setVersoesAbertas((v) => !v)}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-royal"
+                >
+                  {versoesAbertas ? "Ocultar versões" : `Versões anteriores (${norma.arquivo.versao - 1})`}
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <BaixarNorma normaId={norma.id} versao={norma.arquivo.versao} nomeDoArquivo={norma.arquivo.nomeDoArquivo} />
+          {coordenador && painel === "nenhum" && (
+            <MenuDeAcoes rotulo={`Ações de ${citacaoDaNorma(norma)}`} acoes={acoes} />
+          )}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-md border border-border bg-ice px-3.5 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-2" title={norma.arquivo.nomeDoArquivo}>
-          {norma.arquivo.nomeDoArquivo}
-        </span>
-        <span className="font-mono text-xs text-text-muted">
-          {formatarBytes(norma.arquivo.bytes)} · v{norma.arquivo.versao}
-        </span>
-        <BaixarNorma normaId={norma.id} versao={norma.arquivo.versao} nomeDoArquivo={norma.arquivo.nomeDoArquivo} />
-      </div>
-
       {!norma.arquivo.textoDisponivel && (
-        <InfoBanner tone="warning" className="mt-3">
+        <InfoBanner tone="warning" className="mt-2.5">
           Arquivo sem texto legível (PDF digitalizado?): a IA não consegue lê-lo.
           {coordenador ? " Envie uma versão com texto." : ""}
         </InfoBanner>
       )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {norma.arquivo.versao > 1 && (
-          <Button size="sm" variant="ghost" onClick={() => setVersoesAbertas((v) => !v)}>
-            {versoesAbertas ? "Ocultar versões" : `Versões anteriores (${norma.arquivo.versao - 1})`}
-          </Button>
-        )}
-        {coordenador && painel === "nenhum" && (
-          <>
-            <Button size="sm" variant="ghost" onClick={() => abrir("corrigir")}>
-              Editar dados
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => abrir("arquivo")}>
-              Trocar arquivo
-            </Button>
-            {norma.vigente ? (
-              <Button size="sm" variant="ghost" onClick={() => abrir("revogar")}>
-                Revogar
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={restabelecer.isPending}
-                onClick={() =>
-                  restabelecer.mutate(norma.id, {
-                    onSuccess: () => showToast("Revogação desfeita: a norma voltou a ser vigente."),
-                    onError: (erro) => showToast(mensagem(erro, "Não foi possível desfazer a revogação.")),
-                  })
-                }
-              >
-                Desfazer revogação
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={() => abrir("excluir")}>
-              Excluir
-            </Button>
-          </>
-        )}
-      </div>
 
       {versoesAbertas && (
         <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
@@ -291,8 +280,6 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
           </div>
         </div>
       )}
-
-      <p className="m-0 mt-3 text-xs text-text-muted">Atualizada em {formatDataHora(norma.atualizadaEm)}</p>
     </article>
   )
 }

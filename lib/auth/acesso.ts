@@ -1,21 +1,38 @@
 /**
  * Controle de acesso por perfil (RBAC) — fonte única.
  *
- * `rotaPermitida` gate de rota (usado na guarda do shell); `navPrincipal` /
- * `navSistema` a navegação da sidebar por perfil. Ícones ficam como chaves
- * (a Sidebar mapeia para componentes), mantendo este módulo sem React.
+ * `rotaPermitida` gate de rota (usado na guarda do shell); `navegacao` o menu
+ * lateral por perfil. Ícones ficam como chaves (a Sidebar mapeia para
+ * componentes), mantendo este módulo sem React.
  */
 
 import type { PerfilAcesso } from "@/lib/types"
 
 /**
- * O painel do aplicativo (§126). A raiz `/` é a página da GovPro, pública; quem
- * entra, quem é barrado pelo RBAC e quem clica em Dashboard vem para cá.
+ * O painel do sistema, do administrador geral (§126). A raiz `/` é a página da
+ * GovPro, pública.
  */
 export const ROTA_PAINEL = "/painel"
 
-/** Prefixo de rota → perfis que podem acessá-lo. O painel é liberado a todos. */
+/** A lista de processos: a primeira tela do servidor e do coordenador (§163). */
+export const ROTA_PROCESSOS = "/processos"
+
+/** Timbre, dados do órgão, normas e modelos numa tela só (§163). */
+export const ROTA_PADROES = "/configuracoes/orgao"
+
+/** Secretarias e usuários numa tela só (§163). */
+export const ROTA_EQUIPE = "/configuracoes/equipe"
+
+/** Para onde vai quem entra, e quem é barrado pelo RBAC. */
+export function rotaInicial(perfil: PerfilAcesso): string {
+  return perfil === "admin_geral" ? ROTA_PAINEL : ROTA_PROCESSOS
+}
+
+/** Prefixo de rota → perfis que podem acessá-lo. Rota sem regra é liberada. */
 const ACESSO_ROTA: Array<{ prefixo: string; perfis: PerfilAcesso[] }> = [
+  // O painel é do administrador geral. O dashboard do órgão virou a lista de
+  // processos (§163): quem chega ao endereço antigo é levado para ela.
+  { prefixo: ROTA_PAINEL, perfis: ["admin_geral"] },
   { prefixo: "/admin", perfis: ["admin_geral"] },
   { prefixo: "/configuracoes", perfis: ["coordenador"] },
   // O painel de prontidão é do órgão inteiro (ADR-101): o servidor vê o que
@@ -26,6 +43,7 @@ const ACESSO_ROTA: Array<{ prefixo: string; perfis: PerfilAcesso[] }> = [
   // Normas e modelos são especificação técnica do órgão: quem mantém é o
   // coordenador (§89). O servidor os usa onde eles servem — o ato normativo na
   // etapa final, a minuta na escolha do modelo, os trechos na redação com IA.
+  // Os dois endereços seguem válidos e levam aos Padrões do Órgão (§163).
   { prefixo: "/normas", perfis: ["coordenador"] },
   { prefixo: "/modelos", perfis: ["coordenador"] },
   { prefixo: "/perfil", perfis: ["servidor", "coordenador", "admin_geral"] },
@@ -43,12 +61,9 @@ export type IconeNav =
   | "dashboard"
   | "processos"
   | "documentos"
-  | "normas"
-  | "modelos"
-  | "timbre"
-  | "secretarias"
   | "pca"
-  | "usuarios"
+  | "padroes"
+  | "equipe"
   | "entidades"
   | "servidores"
   | "prontidao"
@@ -59,8 +74,17 @@ export interface ItemNav {
   icone: IconeNav
 }
 
-/** Itens da seção "Principal" da sidebar por perfil. */
-export function navPrincipal(perfil: PerfilAcesso): ItemNav[] {
+/**
+ * O menu lateral por perfil, numa lista só (§163).
+ *
+ * <p>Eram duas seções, "Principal" e "Configurações", com onze entradas para o
+ * coordenador. O dashboard e a lista de processos viraram uma tela; timbre,
+ * dados do órgão, normas e modelos, que são os padrões de cada órgão, viraram
+ * outra; secretarias e usuários, que são as pessoas, uma terceira. Com seis
+ * entradas, a subdivisão deixou de ajudar. Primeiro o trabalho de todo dia,
+ * depois o que o coordenador mantém, e por fim a conferência disso tudo.
+ */
+export function navegacao(perfil: PerfilAcesso): ItemNav[] {
   if (perfil === "admin_geral") {
     return [
       { href: ROTA_PAINEL, label: "Painel do Sistema", icone: "dashboard" },
@@ -68,41 +92,24 @@ export function navPrincipal(perfil: PerfilAcesso): ItemNav[] {
       { href: "/admin/servidores", label: "Servidores", icone: "servidores" },
     ]
   }
-  return [
-    { href: ROTA_PAINEL, label: "Dashboard", icone: "dashboard" },
-    { href: "/processos", label: "Processos", icone: "processos" },
+  // O painel de prontidão (ADR-101) confere o que as telas do coordenador
+  // guardam; o servidor não mantém cadastro nenhum, mas vê o que falta ao órgão.
+  const prontidao: ItemNav = { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" }
+  const trabalho: ItemNav[] = [
+    { href: ROTA_PROCESSOS, label: "Processos", icone: "processos" },
     { href: "/documentos", label: "Documentos", icone: "documentos" },
+  ]
+  if (perfil === "servidor") return [...trabalho, prontidao]
+  return [
+    ...trabalho,
+    { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
+    { href: ROTA_PADROES, label: "Padrões do Órgão", icone: "padroes" },
+    { href: ROTA_EQUIPE, label: "Equipe", icone: "equipe" },
+    prontidao,
   ]
 }
 
-/**
- * Itens da seção "Configurações" da sidebar por perfil.
- *
- * <p>Eram uma entrada só — `/configuracoes`, com cinco abas dentro. Cada aba
- * tratava de um assunto distinto (o timbre que sai no papel, as secretarias que
- * o processo requisita, o plano de contratações, quem entra no sistema), e
- * empilhá-las numa tela obrigava a caçar a aba certa. Agora cada assunto é uma
- * rota, e o menu diz o que existe sem que seja preciso abrir.
- */
-export function navSistema(perfil: PerfilAcesso): ItemNav[] {
-  if (perfil === "coordenador") {
-    return [
-      // Primeiro o que define o conteúdo dos documentos — as normas que a IA
-      // segue e as minutas do órgão —, depois a aparência e o cadastro (§89).
-      { href: "/normas", label: "Normas do Órgão", icone: "normas" },
-      { href: "/modelos", label: "Modelos do Órgão", icone: "modelos" },
-      { href: "/configuracoes/timbre", label: "Timbre", icone: "timbre" },
-      { href: "/configuracoes/secretarias", label: "Secretarias", icone: "secretarias" },
-      { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
-      { href: "/configuracoes/usuarios", label: "Usuários", icone: "usuarios" },
-      { href: "/configuracoes/orgao", label: "Dados do Órgão", icone: "entidades" },
-      // O painel de prontidão (ADR-101) confere o que as telas acima guardam.
-      { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" },
-    ]
-  }
-  // O servidor não mantém cadastro nenhum, mas vê o que falta ao órgão (ADR-101).
-  if (perfil === "servidor") {
-    return [{ href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" }]
-  }
-  return []
+/** O item do menu está ativo nesta rota: a própria, ou uma tela dentro dela. */
+export function itemAtivo(item: Pick<ItemNav, "href">, pathname: string): boolean {
+  return pathname === item.href || pathname.startsWith(`${item.href}/`)
 }

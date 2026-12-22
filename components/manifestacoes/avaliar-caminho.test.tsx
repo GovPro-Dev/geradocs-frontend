@@ -112,7 +112,7 @@ describe("os caminhos", () => {
     expect(screen.queryByRole("region", { name: "Sugestão da IA" })).not.toBeInTheDocument()
     const avaliar = screen.getByRole("button", { name: "Avaliar com IA" })
     expect(avaliar).toBeDisabled()
-    expect(avaliar).toHaveAccessibleDescription("Não há apontamento aberto: não há caminho a avaliar.")
+    expect(avaliar).toHaveAccessibleDescription("Não há apontamento de terceiro aberto: não há caminho a avaliar.")
   })
 
   it("repete a linha igual sem confundir os itens: dois pareceres do mesmo emissor, sem número", async () => {

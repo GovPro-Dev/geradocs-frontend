@@ -45,6 +45,7 @@ import {
 } from "@/lib/api/hooks"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
+import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
 import { ConferenciaDaDispensa } from "@/components/processos/conferencia-da-dispensa"
 import { ConsolidacaoDaDemanda } from "@/components/processos/consolidacao-da-demanda"
@@ -83,8 +84,9 @@ import {
 import {
   documentosPendentes,
   apontamentosAbertosPorExtenso,
+  avisoDosApontamentos,
+  desfechoQueEncerrou,
   documentosPorFazerSemCobranca,
-  encerraOProcesso,
   houveTroca,
   impactoTrocaModalidade,
   podeAbrirProcessoNovo,
@@ -94,7 +96,7 @@ import {
   problemaNoNumeroDoIncorporado,
   problemaNoObjetoDaDemanda,
   problemaNoNumeroDoProcessoNovo,
-  ROTULO_DO_DESFECHO,
+  somaDosApontamentos,
   rotuloDaModalidade,
   rotuloDaVersao,
 } from "@/lib/dominio"
@@ -134,9 +136,8 @@ export default function HubProcesso() {
   const encerrar = useEncerrarProcesso()
   // Apontamento aberto não impede o encerramento: pede justificativa, como o documento que falta (ADR-111 do back-end).
   const manifestacoes = useManifestacoes(processoId)
-  const apontamentosAbertos = (manifestacoes.data ?? [])
-    .filter((m) => !m.excluida)
-    .reduce((soma, m) => soma + m.apontamentosAbertos, 0)
+  const apontamentos = somaDosApontamentos(manifestacoes.data ?? [])
+  const apontamentosAbertos = apontamentos.total
 
   // Seções de cada tipo, para o progresso dos cards. As chamadas são explícitas
   // e em ordem fixa porque hooks não podem ser chamados em laço. Só consultamos
@@ -302,6 +303,12 @@ export default function HubProcesso() {
   }
 
   const proc = processo.data
+  // O mesmo aviso da lista. A contagem é a do cartão Manifestações; até ele carregar, a que veio com o processo.
+  const aviso = avisoDosApontamentos({
+    status: proc.status,
+    apontamentosAbertos: manifestacoes.data ? apontamentos : proc.apontamentosAbertos,
+  })
+  const desfecho = desfechoQueEncerrou(proc)
   const docsGerados = (documentos.data ?? []).filter((d) => d.processoId === processoId)
   const tiposGeradosAgora = docsGerados.map((d) => d.tipo)
 
@@ -719,7 +726,7 @@ export default function HubProcesso() {
       </Link>
 
       {/* Cabeçalho do processo */}
-      <div className="mb-6 rounded-card border border-border bg-surface p-5 lg:p-6">
+      <div className="mb-6 rounded-card border border-border bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             {/*
@@ -871,8 +878,10 @@ export default function HubProcesso() {
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Campo rotulo="Status">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>
+                {/* O encerrado pela autoridade diz como terminou, sem o "Concluído" verde ao lado (§163). */}
+                {!desfecho && <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>}
                 <ArquivamentoSugerido processo={proc} comData />
+                {aviso && <AvisoDaSituacao aviso={aviso} processoId={processoId} />}
               </div>
             </Campo>
             <Campo rotulo="Valor Estimado" editando={editando}>
@@ -1248,10 +1257,8 @@ export default function HubProcesso() {
       )}
 
       {proc.status === "concluido" && (
-        <InfoBanner tone="success" className="mt-6">
-          {proc.decisaoDaAutoridade && encerraOProcesso(proc.decisaoDaAutoridade.desfecho)
-            ? `Processo ${ROTULO_DO_DESFECHO[proc.decisaoDaAutoridade.desfecho].toLowerCase()} por decisão da autoridade.`
-            : "Processo encerrado."}
+        <InfoBanner tone={desfecho ? "info" : "success"} className="mt-6">
+          {desfecho ? `Processo ${desfecho.rotulo.toLowerCase()} por decisão da autoridade.` : "Processo encerrado."}
         </InfoBanner>
       )}
 

@@ -5,11 +5,13 @@ import { notFound, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/components/ui"
-import { IconArrowRight, IconCheckCircle, IconCheck, IconHelp, IconSave } from "@/components/ui/icons"
+import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
@@ -25,6 +27,7 @@ import {
   usePropostaPendente,
   useRejeitarPropostaDeIa,
   useSecoes,
+  useTemSessao,
   useAvisosDoDocumento,
   useVersoesExternas,
 } from "@/lib/api/hooks"
@@ -135,6 +138,7 @@ export default function EditorDocumento() {
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const documentos = useDocumentos()
   const salvar = useAtualizarSecao(processoId, tipo)
+  const temSessao = useTemSessao()
   const gerar = useGerarRascunhoDaSecao(processoId, tipo)
   /*
     O texto da IA entra escrito, e não colado (§107). Enquanto a escrita corre,
@@ -268,11 +272,25 @@ export default function EditorDocumento() {
   const active: SecaoDocumento | undefined = lista.find((s) => s.id === activeSection)
 
   const [secaoSincronizada, setSecaoSincronizada] = useState<string | null>(null)
+  /** O texto do servidor que o campo recebeu por último. */
+  const [textoSincronizado, setTextoSincronizado] = useState("")
   if (secoes.isSuccess && activeSection !== secaoSincronizada) {
     setSecaoSincronizada(activeSection)
     // O editor abre sem as linhas em branco (§102): os tópicos seguem juntos,
     // como saem na prévia e no papel.
     setRascunho(semLinhasEmBranco(active?.conteudo ?? ""))
+    setTextoSincronizado(semLinhasEmBranco(active?.conteudo ?? ""))
+  }
+  /*
+    O texto do servidor pode chegar depois de a seção abrir: quem volta ao
+    editor vê primeiro o que estava no cache. Enquanto a pessoa não mudou nada,
+    o campo acompanha o servidor; senão ficaria com o texto antigo, dado como
+    "por salvar", e sair o gravaria por cima do novo (§163).
+  */
+  const textoDoServidor = semLinhasEmBranco(active?.conteudo ?? "")
+  if (active && activeSection === secaoSincronizada && textoDoServidor !== textoSincronizado) {
+    setTextoSincronizado(textoDoServidor)
+    if (semLinhasEmBranco(rascunho) === textoSincronizado) setRascunho(textoDoServidor)
   }
 
   // O subtópico complementa a seção-mãe (ADR-061 do back-end): não conta no
@@ -458,6 +476,76 @@ export default function EditorDocumento() {
       }
     )
   }
+
+  /*
+    Sem o botão "Salvar Rascunho" (§163), duas coisas guardam o texto sem
+    avançar: Ctrl+S, para quem salva por hábito, e a saída do editor, que grava
+    o que ficou por salvar como a troca de seção faz (§114). Os dois passam por
+    referências, porque os ouvintes nascem uma vez e o texto muda a cada tecla.
+  */
+  const salvarPeloTecladoRef = useRef(() => {})
+  const salvarAoSairRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  useEffect(() => {
+    salvarPeloTecladoRef.current = () => {
+      if (naEtapaFinal || !naoGravado) return
+      handleSave()
+    }
+    salvarAoSairRef.current = async () => {
+      if (naEtapaFinal || !active || !naoGravado) return
+      // Sem sessão não há o que gravar: "Sair da conta" já gravou antes, e na que
+      // caiu por prazo o texto fica na aba para quando a pessoa voltar (§150).
+      if (!temSessao()) return
+      // "Salvar e Avançar" acabou de mandar este mesmo texto.
+      const emCurso = salvar.isPending ? salvar.variables : undefined
+      if (emCurso?.secaoId === active.id && emCurso.conteudo === gravacaoDa(active).conteudo) return
+      const chave = chaveDoRascunho(active.id)
+      const secaoId = active.id
+      const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
+      // A promessa, e não os retornos do `mutate`: estes não rodam depois de a tela sair.
+      await salvar
+        .mutateAsync({ ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) })
+        .then(() => {
+          limparPropostaPendente(secaoId)
+          esquecerRascunho(chave)
+        })
+        // Falhou: o texto segue guardado na aba e volta ao reabrir a seção (§150).
+        .catch(() => {})
+    }
+  })
+  /*
+    O atalho só anota o pedido; quem salva é o efeito, depois de a tela
+    redesenhar. No meio da escrita da IA, Ctrl+S completa o texto antes, como o
+    clique no botão fazia, e o efeito já encontra o texto inteiro para gravar.
+  */
+  const [pedidoDeSalvar, setPedidoDeSalvar] = useState(0)
+  const concluirEscrita = revelacao.concluir
+  useEffect(() => {
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key.toLowerCase() !== "s" || !(evento.ctrlKey || evento.metaKey) || evento.altKey) return
+      // Sem isto, o navegador abre o "Salvar página como".
+      evento.preventDefault()
+      concluirEscrita()
+      setPedidoDeSalvar((pedido) => pedido + 1)
+    }
+    window.addEventListener("keydown", aoTeclar)
+    return () => window.removeEventListener("keydown", aoTeclar)
+  }, [concluirEscrita])
+  // Com uma gravação em curso, o pedido espera por ela em vez de se perder:
+  // o botão de antes ficava desabilitado nessa hora, e o atalho não tem como.
+  const pedidoAtendidoRef = useRef(0)
+  const gravando = salvar.isPending
+  useEffect(() => {
+    if (pedidoDeSalvar === pedidoAtendidoRef.current || gravando) return
+    pedidoAtendidoRef.current = pedidoDeSalvar
+    salvarPeloTecladoRef.current()
+  }, [pedidoDeSalvar, gravando])
+  useEffect(() => {
+    const cancelar = registrarSalvamento(() => salvarAoSairRef.current())
+    return () => {
+      cancelar()
+      void salvarAoSairRef.current()
+    }
+  }, [])
 
   /**
    * O servidor descartou o rascunho: volta o texto salvo e a proposta vai como
@@ -705,6 +793,8 @@ export default function EditorDocumento() {
       data-ia-escrevendo={revelacao.escrevendo || undefined}
       {...revelacao.interceptar}
     >
+      {/* O nome do documento e o da seção estão à vista; o título da tela fica para o leitor de tela (§163). */}
+      <TituloDaPagina titulo={`Editor de Documento: ${meta.titulo}`} oculto />
       {/* Rail de seções */}
       <div className="flex w-full shrink-0 flex-col overflow-hidden border-b border-border bg-surface lg:w-70 lg:min-w-70 lg:border-r lg:border-b-0">
         <div className="border-b border-border-soft px-4.5 pt-4.5 pb-3.5">
@@ -917,38 +1007,22 @@ export default function EditorDocumento() {
             </h2>
           </div>
           {/*
-            Salvar e Orientações são da seção. Na etapa final não há seção a
-            salvar — o que há ali é o documento inteiro, e as ações dele estão
-            no próprio bloco.
-
-            "Salvar Rascunho" não repete "Salvar e Avançar": este declara a
-            seção **Completo** — é o que conta no progresso e o que libera a
-            geração do documento —, aquele guarda o texto sem afirmar que a
-            seção está pronta. Chamar os dois de "Salvar" é que fazia parecer
-            o mesmo botão duas vezes.
+            Sem "Orientações" nem "Salvar Rascunho" (§163). A orientação da
+            seção já está escrita no bloco dela, e o botão só a repetia num
+            aviso. O texto é salvo ao avançar, ao trocar de seção e ao sair do
+            editor; Ctrl+S salva sem avançar. No lugar dos botões fica só o
+            estado do salvamento, que some quando não há o que dizer.
           */}
           {/* O que a IA consulta do que veio de fora (§159): só aparece com documento incorporado. */}
           <DocumentosIncorporados processoId={processoId} />
           {!naEtapaFinal && (
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<IconHelp size={13} />}
-                onClick={() => showToast(active?.hint ?? "Preencha a seção conforme as orientações metodológicas.")}
-              >
-                Orientações
-              </Button>
-              <Button
-                variant={saved ? "success" : "primary"}
-                size="sm"
-                icon={saved ? <IconCheck size={13} strokeWidth={3} /> : <IconSave size={13} />}
-                disabled={salvar.isPending}
-                onClick={() => handleSave()}
-              >
-                {saved ? "Salvo!" : salvar.isPending ? "Salvando..." : "Salvar Rascunho"}
-              </Button>
-            </div>
+            <span
+              role="status"
+              title="O texto é salvo ao avançar, ao trocar de seção e ao sair do editor. Ctrl+S salva sem avançar."
+              className={`text-xs font-medium ${saved ? "text-success" : "text-text-muted"}`}
+            >
+              {salvar.isPending ? "Salvando..." : saved ? "Salvo" : naoGravado ? "Alterações por salvar" : ""}
+            </span>
           )}
         </div>
 

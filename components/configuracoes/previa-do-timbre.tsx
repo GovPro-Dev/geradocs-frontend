@@ -41,13 +41,12 @@ export function PreviaDoTimbre({
   const rodapeResolvido = comExemplos(rodape.includes("{pagina}") ? rodape : `${rodape.trim()} · página {pagina}`)
 
   return (
-    <div className="lg:sticky lg:top-4">
-      <div className="mb-2 text-2xs font-semibold tracking-caps text-text-muted uppercase">
+    <div>
+      <p className="m-0 mb-2 text-center text-2xs font-semibold tracking-caps text-text-muted uppercase">
         Pré-visualização do Documento
-      </div>
-      <div className="rounded-card border border-border bg-ice p-5">
-        {/* Folha A4 estilizada */}
-        <div className="mx-auto flex aspect-[1/1.414] w-full max-w-70 flex-col rounded-sm border border-border bg-surface p-5">
+      </p>
+      {/* Folha A4 estilizada */}
+      <div className="mx-auto flex aspect-[1/1.414] w-full max-w-64 flex-col overflow-hidden rounded-sm border border-border bg-surface p-4">
           {timbrado ? (
             // Como no documento gerado: brasão à esquerda e o texto centralizado
             // no espaço à direita dele, na altura do meio do brasão.
@@ -64,7 +63,7 @@ export function PreviaDoTimbre({
                 {comExemplos(cabecalho).split("\n").map((linha, i) => (
                   <div
                     key={i}
-                    className={`truncate font-display leading-tight text-text-1 ${i === 0 ? "text-2xs font-bold" : "text-2xs font-medium text-text-3"}`}
+                    className={`font-display leading-tight text-balance break-words text-text-1 ${i === 0 ? "text-2xs font-bold" : "text-2xs font-medium text-text-3"}`}
                   >
                     {linha || " "}
                   </div>
@@ -86,16 +85,13 @@ export function PreviaDoTimbre({
 
           {timbrado && rodape.trim() !== "" ? (
             <div className="mt-3 border-t border-text-faint pt-1.5">
-              <div className="truncate text-center text-2xs text-text-muted">{rodapeResolvido}</div>
+              <div className="text-center text-2xs leading-tight text-balance break-words text-text-muted">{rodapeResolvido}</div>
             </div>
           ) : null}
-        </div>
-        <p className="mt-3 mb-0 text-center text-xs text-text-muted">
-          {timbrado
-            ? "Assim o timbre aparecerá nos documentos gerados."
-            : "Timbre desativado: documentos sem brasão."}
-        </p>
       </div>
+      {!timbrado && (
+        <p className="mt-2 mb-0 text-center text-xs text-text-muted">Sem timbre: os documentos saem sem cabeçalho.</p>
+      )}
     </div>
   )
 }

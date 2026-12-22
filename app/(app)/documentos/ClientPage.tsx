@@ -7,7 +7,7 @@ import { Button, DocPill, Dropdown, FilterTabs, Input, StatCard } from "@/compon
 import {
   IconArrowRight,
   IconCalendar,
-  IconDatabase,
+  IconClock,
   IconDownload,
   IconFileText,
   IconPlus,
@@ -16,7 +16,9 @@ import {
 import { BaixarArquivos } from "@/components/documentos/baixar-arquivos"
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { Th } from "@/components/shared/tabela"
 import { useDocumentos, useJuntadas, useResumoDocumentos } from "@/lib/api/hooks"
 import type { Juntada } from "@/lib/api/generation-client"
@@ -28,7 +30,7 @@ import {
   type DocumentosDoProcesso,
 } from "@/lib/documentos/rotas"
 import { foiRetificado, rotuloDaVersao, totalDeBytes } from "@/lib/dominio"
-import { formatarBytes, formatDataHora } from "@/lib/format"
+import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import type { DocumentoGerado } from "@/lib/types"
 
 type Visao = "processo" | "arquivos"
@@ -75,7 +77,7 @@ function ProcessoNoAcervo({
   const tituloId = `processo-${grupo.processoId}`
 
   return (
-    <article aria-labelledby={tituloId} className="rounded-card border border-border bg-surface p-5">
+    <article aria-labelledby={tituloId}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-[1_1_280px]">
           <h2 id={tituloId} className="m-0 font-display text-md font-bold text-text-1">
@@ -213,10 +215,12 @@ export default function Documentos() {
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
+      <TituloDaPagina titulo="Documentos Gerados" />
       <div className="mb-6 grid grid-cols-1 gap-3 xs:grid-cols-3">
-        <StatCard label="Total de Documentos" value={r ? String(r.total) : "..."} icon={IconFileText} tone="royal" />
-        <StatCard label="Gerados este Mês" value={r ? String(r.esteMes) : "..."} icon={IconCalendar} tone="teal" />
-        <StatCard label="Armazenamento Usado" value={r ? `${r.armazenamentoMB} MB` : "..."} icon={IconDatabase} tone="success" />
+        <StatCard label="Total de Documentos" value={r ? formatContagemBR(r.total) : "..."} icon={IconFileText} tone="royal" />
+        <StatCard label="Gerados este Mês" value={r ? formatContagemBR(r.esteMes) : "..."} icon={IconCalendar} tone="teal" />
+        {/* O ritmo da semana, e não o espaço ocupado: esse número só serve à GovPro (§163). */}
+        <StatCard label="Gerados em 7 Dias" value={r ? formatContagemBR(r.ultimosSeteDias) : "..."} icon={IconClock} tone="success" />
       </div>
 
       {/*
@@ -318,7 +322,7 @@ export default function Documentos() {
       )}
 
       {documentos.isSuccess && docs.length > 0 && visao === "processo" && (
-        <div className="flex flex-col gap-3">
+        <Lista como="div">
           {grupos.map((grupo) => (
             <ProcessoNoAcervo
               key={grupo.processoId}
@@ -327,18 +331,23 @@ export default function Documentos() {
               juntadaAberta={juntadaAberta && grupo.processoId === processoFiltrado}
             />
           ))}
-        </div>
+        </Lista>
       )}
 
       {documentos.isSuccess && docs.length > 0 && visao === "arquivos" && (
         <div className="overflow-hidden rounded-card border border-border bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse">
+          <div className="@container">
+            <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-border bg-ice">
-                  {["Processo", "Tipo", "Formato", "Gerado em", "Tamanho", ""].map((h, i) => (
-                    <Th key={h === "" ? `vazio-${i}` : h}>{h}</Th>
-                  ))}
+                  <Th>Processo</Th>
+                  <Th className="hidden @lg:table-cell">Tipo</Th>
+                  <Th className="hidden @4xl:table-cell">Formato</Th>
+                  <Th className="hidden @2xl:table-cell">Gerado em</Th>
+                  <Th className="hidden @4xl:table-cell">Tamanho</Th>
+                  <Th>
+                    <span className="sr-only">Ações</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
@@ -346,7 +355,7 @@ export default function Documentos() {
                   <tr key={doc.id} className={`transition-colors hover:bg-ice ${i < docs.length - 1 ? "border-b border-ice" : ""}`}>
                     <td className="px-4 py-3.25">
                       <div className="text-base font-semibold text-text-1">{doc.processoObjeto}</div>
-                      <div className="mt-0.5 flex items-center gap-2">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-royal">{doc.processoNumero}</span>
                         <span
                           className={`rounded-sm px-1.5 py-0.5 font-mono text-2xs font-semibold ${
@@ -358,19 +367,24 @@ export default function Documentos() {
                           {rotuloDaVersao(doc.versao)}
                         </span>
                       </div>
+                      {/* No cartão estreito, o tipo e a data vêm aqui, no lugar das colunas. */}
+                      <div className="mt-1 text-xs text-text-muted @2xl:hidden">
+                        <span className="@lg:hidden">{CATALOGO[doc.tipo].titulo} · </span>
+                        {`Gerado em ${formatDataHora(doc.geradoEm)}`}
+                      </div>
                     </td>
-                    <td className="px-4 py-3.25">
+                    <td className="hidden px-4 py-3.25 @lg:table-cell">
                       <DocPill status={doc.tipo} classes={CATALOGO[doc.tipo].chip} />
                     </td>
-                    <td className="px-4 py-3.25 text-sm text-text-3">
+                    <td className="hidden px-4 py-3.25 text-sm text-text-3 @4xl:table-cell">
                       {doc.arquivos.map((arquivo) => arquivo.formato).join(" + ") || "Sem arquivo"}
                     </td>
-                    <td className="px-4 py-3.25 text-sm whitespace-nowrap text-text-3">{formatDataHora(doc.geradoEm)}</td>
-                    <td className="px-4 py-3.25 font-mono text-sm text-text-muted">
+                    <td className="hidden px-4 py-3.25 text-sm whitespace-nowrap text-text-3 @2xl:table-cell">{formatDataHora(doc.geradoEm)}</td>
+                    <td className="hidden px-4 py-3.25 font-mono text-sm text-text-muted @4xl:table-cell">
                       {doc.arquivos.length > 0 ? formatarBytes(totalDeBytes(doc.arquivos)) : "Sem arquivo"}
                     </td>
                     <td className="px-4 py-3.25">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 @lg:flex-nowrap">
                         <BaixarArquivos documento={doc} />
                         <button
                           type="button"

@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
-import Secretarias from "@/app/(app)/configuracoes/secretarias/page"
+import { SecretariasDoOrgao as Secretarias } from "@/components/configuracoes/secretarias-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"

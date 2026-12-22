@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { Button } from "@/components/ui"
+import { Lista } from "@/components/shared/lista"
 import { useVersoesComTexto } from "@/lib/api/hooks"
 import { formatDataHora } from "@/lib/format"
 import type { TipoDocumento } from "@/lib/types"
@@ -44,9 +45,9 @@ export function VersoesDoDocumento({
   }
 
   return (
-    <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+    <Lista como="ol" dentro>
       {versoes.data.map((versao) => (
-        <li key={versao.versao} className="rounded-xl border border-border bg-surface p-3.5">
+        <li key={versao.versao}>
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="font-mono text-xs font-semibold text-royal">v{versao.versao}</span>
             <span className="text-sm text-text-2">{versao.nota}</span>
@@ -71,6 +72,6 @@ export function VersoesDoDocumento({
           )}
         </li>
       ))}
-    </ol>
+    </Lista>
   )
 }

@@ -39,18 +39,23 @@ describe("prontidão do órgão", () => {
     comProntidao(prontidaoRecemCriadaApi)
     renderizar(<ProntidaoDoOrgao />)
 
-    expect(await screen.findByText(/1 de 9 itens prontos\./)).toBeInTheDocument()
-    expect(screen.getByText(/Nada aqui impede abrir processo/)).toBeInTheDocument()
-    // Um segmento por item: 9 que contam e 2 opcionais em cinza, ainda sem nada.
-    const barra = screen.getByRole("progressbar", { name: "Itens da implantação prontos" })
-    expect(barra).toHaveAttribute("aria-valuenow", "11")
-    expect(barra).toHaveAttribute("aria-valuetext", "1 de 9 obrigatórios; 0 de 2 opcionais, que não contam")
-    expect(barra.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(2)
+    expect(await screen.findByText("0 de 6 prontos.")).toBeInTheDocument()
+    expect(screen.getByText(/os processos seguem normalmente/)).toBeInTheDocument()
+    // Um segmento por item: os obrigatórios em azul e os opcionais, na barra deles, em cinza.
+    const barra = screen.getByRole("progressbar", { name: "Itens obrigatórios prontos" })
+    expect(barra).toHaveAttribute("aria-valuetext", "0 de 6 obrigatórios")
+    expect(barra.querySelectorAll('[data-segmento="obrigatorio-falta"]')).toHaveLength(6)
+    const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
+    expect(dosOpcionais).toHaveAttribute("aria-valuetext", "0 de 3 opcionais")
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(3)
     const decreto = cartao("Decreto que Regulamenta a Lei 14.133")
-    expect(within(decreto).getByText("Falta")).toBeInTheDocument()
+    expect(within(decreto).getByText("Pendente")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
     expect(within(decreto).getByText(/a IA não cita a norma do município/)).toBeInTheDocument()
-    expect(within(decreto).getByRole("link", { name: "Abrir Normas do Órgão" })).toHaveAttribute("href", "/normas")
+    expect(within(decreto).getByRole("link", { name: "Abrir Normas" })).toHaveAttribute(
+      "href",
+      "/configuracoes/orgao#normas",
+    )
 
     const secretarias = cartao("Ficha das Secretarias")
     expect(
@@ -60,13 +65,29 @@ describe("prontidão do órgão", () => {
     ).toBeInTheDocument()
     expect(within(secretarias).getByRole("link", { name: "Abrir Secretarias" })).toHaveAttribute(
       "href",
-      "/configuracoes/secretarias",
+      "/configuracoes/equipe#secretarias",
     )
-    expect(within(cartao("Normas com Texto")).getByText("Atenção")).toBeInTheDocument()
-    expect(within(cartao("Modelos do Órgão")).getByText("Opcional")).toBeInTheDocument()
-    // O que a própria plataforma mantém não tem atalho.
-    expect(within(cartao("Lei 14.133 e Decreto de Valores")).queryByRole("link")).not.toBeInTheDocument()
-    expect(within(cartao("Lei 14.133 e Decreto de Valores")).getByText("Pronto")).toBeInTheDocument()
+    // O grupo diz se é obrigatório ou opcional; o selo, se está pronto.
+    const opcionais = within(screen.getByRole("region", { name: "Opcionais" }))
+    const modelos = within(opcionais.getByRole("listitem", { name: "Modelos do Órgão" }))
+    expect(modelos.getByText("Sem cadastro")).toBeInTheDocument()
+    expect(opcionais.queryByText("Pendente")).not.toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "Obrigatórios" })).getAllByText("Pendente")).toHaveLength(6)
+  })
+
+  it("a lei e os valores de dispensa não são tarefa do órgão: só viram aviso quando não estão em dia", async () => {
+    comPerfil("COORDENADOR")
+    comProntidao(prontidaoRecemCriadaApi)
+    const { unmount } = renderizar(<ProntidaoDoOrgao />)
+    expect(await screen.findByText(/Os valores de dispensa de 2027 ainda não entraram\./)).toBeInTheDocument()
+    expect(screen.getByText(/O órgão não precisa fazer nada\./)).toBeInTheDocument()
+    expect(screen.queryByRole("listitem", { name: /Lei 14\.133 e|Valores de Dispensa/ })).not.toBeInTheDocument()
+    unmount()
+
+    comProntidao(prontidaoCompletaApi)
+    renderizar(<ProntidaoDoOrgao />)
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
+    expect(screen.queryByText(/valores de dispensa/i)).not.toBeInTheDocument()
   })
 
   it("o servidor vê o mesmo painel, sem atalho, e quem resolve o que falta", async () => {
@@ -74,7 +95,7 @@ describe("prontidão do órgão", () => {
     comProntidao(prontidaoRecemCriadaApi)
     renderizar(<ProntidaoDoOrgao />)
 
-    const timbre = await screen.findByRole("listitem", { name: "Timbre com Brasão" })
+    const timbre = await screen.findByRole("listitem", { name: "Timbre" })
     expect(within(timbre).queryByRole("link")).not.toBeInTheDocument()
     expect(within(timbre).getByText("O coordenador do órgão resolve em Timbre.")).toBeInTheDocument()
     // Item opcional não é pendência: ninguém precisa resolver.
@@ -86,11 +107,11 @@ describe("prontidão do órgão", () => {
     comPerfil("SERVIDOR")
     const pedidos = comProntidao(prontidaoRecemCriadaApi)
     renderizar(<ProntidaoDoOrgao />)
-    await screen.findByText(/1 de 9 itens prontos\./)
+    await screen.findByText("0 de 6 prontos.")
     const antes = pedidos()
     comProntidao(prontidaoCompletaApi)
     await userEvent.click(screen.getByRole("button", { name: "Conferir de Novo" }))
-    expect(await screen.findByText(/Todos os itens prontos\./)).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
     expect(antes).toBe(1)
   })
 
@@ -99,16 +120,15 @@ describe("prontidão do órgão", () => {
     comProntidao(prontidaoCompletaApi)
     renderizar(<ProntidaoDoOrgao />)
 
-    expect(await screen.findByText(/Todos os itens prontos\./)).toBeInTheDocument()
-    expect(screen.queryByText("Falta")).not.toBeInTheDocument()
-    expect(screen.queryByText("Atenção")).not.toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
+    expect(screen.queryByText("Pendente")).not.toBeInTheDocument()
+    // Os seis obrigatórios e os três opcionais, que também ficam prontos.
     expect(screen.getAllByText("Pronto")).toHaveLength(9)
-    // Modelos e jurisprudência cadastrados: os opcionais ficam em cinza escuro, sem mudar os 100%.
-    const barra = screen.getByRole("progressbar", { name: "Itens da implantação prontos" })
+    const barra = screen.getByRole("progressbar", { name: "Itens obrigatórios prontos" })
     expect(barra).toHaveAttribute("aria-valuenow", "100")
-    expect(barra.querySelectorAll('[data-segmento="obrigatorio-feito"]')).toHaveLength(9)
-    expect(barra.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(2)
-    expect(screen.getAllByText("Opcional")).toHaveLength(2)
+    expect(barra.querySelectorAll('[data-segmento="obrigatorio-feito"]')).toHaveLength(6)
+    const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(3)
   })
 
   it("erro ao carregar oferece tentar de novo", async () => {
@@ -125,6 +145,6 @@ describe("prontidão do órgão", () => {
     const tentar = await screen.findByRole("button", { name: /Tentar/ })
     falhar = false
     await userEvent.click(tentar)
-    expect(await screen.findByText(/Todos os itens prontos\./)).toBeInTheDocument()
+    expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
   })
 })

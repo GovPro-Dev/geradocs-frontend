@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api";
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api";
 
 /**
  * A dispensa da seção sobrevive ao salvamento.
@@ -78,16 +78,23 @@ async function dispensar(page: import("@playwright/test").Page, tipo = "etp") {
 }
 
 test.describe("dispensa de seção", () => {
-  test("continua registrada depois de salvar", async ({ page }) => {
+  test("Ctrl+S sem nada por salvar não regrava a seção nem apaga a dispensa", async ({ page }) => {
     await comSessao(page);
     await comProcessoEDocumento(page);
     const secoes = await comDocumentoQueGuarda(page);
     await dispensar(page);
+    let gravacoes = 0;
+    page.on("request", (pedido) => {
+      if (pedido.method() === "PUT" && /\/sections\//.test(pedido.url())) gravacoes++;
+    });
 
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click();
+    // O editor não tem mais "Salvar Rascunho" (§163). O atalho só grava o que
+    // mudou: com a dispensa registrada e o campo em branco, não há o que mandar.
+    await page.keyboard.press("ControlOrMeta+s");
+    await page.waitForTimeout(400);
+
     await expect(page.getByText(/Seção dispensada/)).toBeVisible();
-
-    // No servidor, e não só na tela: recarregar traz a mesma coisa.
+    expect(gravacoes).toBe(0);
     expect(secoes.get("3")?.justification).toBe("Não se aplica a esta contratação.");
   });
 
@@ -104,7 +111,7 @@ test.describe("dispensa de seção", () => {
   });
 
   /*
-    O Contrato entra aqui de propósito. A dispensa, o "Salvar Rascunho", a etapa
+    O Contrato entra aqui de propósito. A dispensa, o salvar, a etapa
     final e a troca de seção moram no editor — que é um só para os seis
     documentos —, mas isso era conclusão de leitura de código, não de teste: toda
     a suíte exercitava o ETP. O Contrato tem três seções dispensáveis (matriz de
@@ -117,8 +124,8 @@ test.describe("dispensa de seção", () => {
     const secoes = await comDocumentoQueGuarda(page);
     await dispensar(page, "contrato");
 
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click();
-    await expect(page.getByText(/Seção dispensada/)).toBeVisible();
+    await page.getByRole("button", { name: /Salvar e Avançar/ }).click();
+    await page.waitForTimeout(400);
 
     expect(secoes.get("3")?.justification).toBe("Não se aplica a esta contratação.");
   });
@@ -131,7 +138,7 @@ test.describe("dispensa de seção", () => {
 
     await page.getByRole("button", { name: /Desfazer dispensa/ }).click();
     await page.getByPlaceholder("Preencha o conteúdo desta seção...").fill("Requisitos técnicos.");
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click();
+    await salvarSemAvancar(page);
     await page.waitForTimeout(400);
 
     expect(secoes.get("3")).toEqual({

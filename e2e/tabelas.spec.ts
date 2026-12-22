@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * A tabela da seção, do editor ao papel (§100 e §101): inserida em grade,
@@ -37,7 +37,7 @@ test("a tabela inserida pelo editor vai ao texto, grava e aparece como tabela na
   await expect(editor).toHaveValue("Necessidade com memória.\nItem | Quantidade\nPapel A4 | 120")
   await expect(page.getByRole("button", { name: "Editar tabela 1" })).toBeVisible()
 
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
   await page.reload()
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue(/Item \| Quantidade\nPapel A4 \| 120/)
 

@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test"
 import { comSessao, rota, sessaoServidor } from "./api"
 
 /**
- * Dados do Órgão (ADR-097 do back-end): o coordenador chega pelo menu de
- * Configurações, declara os dois números e vê o uso real do mês ao lado.
+ * Dados do Órgão (ADR-097 do back-end): o coordenador chega pelos Padrões do
+ * Órgão, declara os dois números e vê o uso real do mês ao lado.
  */
-test("o coordenador declara servidores e processos por mês pelo menu de Configurações", async ({ page }) => {
+test("o coordenador declara servidores e processos por mês nos Padrões do Órgão", async ({ page }) => {
   await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
   const enviados: Record<string, unknown>[] = []
   let atual: Record<string, unknown> = { processesOpenedThisMonth: 4 }
@@ -19,18 +19,24 @@ test("o coordenador declara servidores e processos por mês pelo menu de Configu
     await r.fulfill({ json: atual })
   })
 
-  await page.goto(rota("/painel"))
-  await page.getByRole("link", { name: "Dados do Órgão" }).click()
+  // Os dados do órgão são uma seção dos Padrões do Órgão (§163).
+  await page.goto(rota("/processos"))
+  await page.getByRole("link", { name: "Padrões do Órgão" }).click()
   await expect(page).toHaveURL(/\/configuracoes\/orgao\/?$/)
-  await expect(page.getByText(/Processos abertos neste mês/)).toHaveText("Processos abertos neste mês: 4")
+  await page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link", { name: "Dados do Órgão" }).click()
+  await expect(page).toHaveURL(/\/configuracoes\/orgao\/?#dados-do-orgao$/)
+  // A página tem outros botões de salvar (o do timbre): o dos dados é o da seção.
+  const dados = page.getByRole("region", { name: "Dados do Órgão" })
+  await expect(dados).toBeInViewport()
+  await expect(page.getByText(/Processos abertos neste mês/)).toHaveText("Processos abertos neste mês 4")
 
   await page.getByRole("textbox", { name: "Número de servidores do órgão" }).fill("1.200")
   await page.getByRole("textbox", { name: "Média de processos de contratação por mês" }).fill("6")
-  await page.getByRole("button", { name: "Salvar" }).click()
+  await dados.getByRole("button", { name: "Salvar", exact: true }).click()
 
   await expect.poll(() => enviados).toEqual([{ staffCount: 1200, monthlyProcesses: 6 }])
   await expect(page.getByText(/Processos abertos neste mês/)).toHaveText(
-    "Processos abertos neste mês: 4 (média declarada: 6)",
+    "Processos abertos neste mês 4 média declarada: 6",
   )
-  await expect(page.getByRole("button", { name: "Salvar" })).toBeDisabled()
+  await expect(dados.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled()
 })

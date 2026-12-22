@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * O que foi digitado e não salvo sobrevive à atualização da página (§150): o
@@ -50,8 +50,7 @@ test("salvar apaga a cópia da aba: atualizar não pergunta e mostra o salvo, se
   const editor = await abrirEditor(page)
   await editor.click()
   await page.keyboard.type("Necessidade salva.")
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
-  await expect(page.getByRole("button", { name: /Salvo!/ })).toBeVisible()
+  await salvarSemAvancar(page)
 
   expect(await atualizar(page)).toBe(false)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Necessidade salva.")
@@ -118,7 +117,7 @@ test("o digitado por cima da proposta da IA volta, e salvar ainda aceita a propo
   expect(await atualizar(page)).toBe(true)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Texto da IA. Final.")
 
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
   await expect.poll(() => gravacoes.length).toBe(1)
   expect(gravacoes[0]).toMatchObject({ content: "Texto da IA. Final.", aiProposalId: "proposta-9" })
 })

@@ -11,6 +11,7 @@ import { ConteudoDoDocumento } from "@/components/documentos/conteudo-do-documen
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
 import { ErrataDoDocumento } from "@/components/documentos/errata-do-documento"
 import { VersoesDoDocumento } from "@/components/documentos/versoes-do-documento"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { baixarArquivoGerado } from "@/lib/api/client"
@@ -53,9 +54,9 @@ function Geracoes({ processoId, tipo }: { processoId: string; tipo: TipoDocument
   }
 
   return (
-    <ol className="m-0 flex list-none flex-col gap-2 p-0">
+    <Lista como="ol" dentro>
       {geracoes.data.map((geracao, i) => (
-        <li key={geracao.id} className="rounded-md border border-border-soft px-3 py-2">
+        <li key={geracao.id}>
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="font-mono text-xs font-semibold text-royal">v{geracao.versaoDoDocumento}</span>
             <span className="text-xs text-text-muted">{formatDataHora(geracao.pedidaEm)}</span>
@@ -78,7 +79,7 @@ function Geracoes({ processoId, tipo }: { processoId: string; tipo: TipoDocument
           </div>
         </li>
       ))}
-    </ol>
+    </Lista>
   )
 }
 

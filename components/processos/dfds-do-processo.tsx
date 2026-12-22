@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/icons";
 import { BaixarDfd } from "@/components/processos/baixar-dfd";
 import { MelhorarRedacao } from "@/components/processos/melhorar-redacao";
+import { Lista } from "@/components/shared/lista";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
@@ -113,11 +114,11 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
           </p>
         )
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <Lista dentro>
           {dfds.data.map((dfd) => (
             <LinhaDoDfd key={dfd.id} processoId={processoId} dfd={dfd} />
           ))}
-        </ul>
+        </Lista>
       )}
     </div>
   );
@@ -321,7 +322,7 @@ function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }
   };
 
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-ice px-3.5 py-2.5">
+    <li className="flex flex-wrap items-center gap-3">
       <span className="flex text-text-muted">
         <IconFileText size={16} />
       </span>

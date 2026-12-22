@@ -156,7 +156,7 @@ function Conferencia({
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
       {voltar}
-      <div className="mb-4 rounded-card border border-border bg-surface p-5 lg:p-6">
+      <div className="mb-4 rounded-card border border-border bg-surface p-5">
         <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">Conferir Divisão d{artigo} {tipo}</h1>
         <p className="m-0 mt-1 text-base text-text-3">
           Confira para onde vai cada bloco do original. O texto vai para o rascunho, e a divisão fica registrada.
@@ -170,7 +170,7 @@ function Conferencia({
           </div>
         )}
       </div>
-      <div className="rounded-card border border-border bg-surface p-5 lg:p-6">{conteudo()}</div>
+      <div className="rounded-card border border-border bg-surface p-5">{conteudo()}</div>
       {fila !== undefined && (
         <div className="mt-4">
           <Button variant="ghost" onClick={() => seguir(false)}>

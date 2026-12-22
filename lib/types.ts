@@ -996,8 +996,8 @@ export interface ResumoDocumentos {
   total: number
   /** Documentos gerados no mês vigente. */
   esteMes: number
-  /** Armazenamento usado, em megabytes. */
-  armazenamentoMB: number
+  /** Documentos gerados nos últimos sete dias. */
+  ultimosSeteDias: number
 }
 
 /**

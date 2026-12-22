@@ -1,7 +1,7 @@
 "use client"
 
 import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
 import { useMutation } from "@/lib/api/envio-unico"
@@ -175,10 +175,12 @@ import {
   listarDecisoesDaAutoridade,
   registrarDecisaoDaAutoridade,
 } from "@/lib/api/decisao-da-autoridade-client"
+import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
 import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
+import { salvarPendencias } from "@/lib/navegador/salvar-antes-de-sair"
 import type {
   AberturaDoProcessoNovo,
   AnexoExternoInput,
@@ -292,7 +294,11 @@ export function useLogin() {
 export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.logout(),
+    mutationFn: async () => {
+      // O texto por salvar vai antes: depois do logout não há sessão para gravá-lo (§163).
+      await salvarPendencias()
+      return api.logout()
+    },
     onSuccess: () => {
       apagarRascunhos()
       queryClient.setQueryData(chaves.sessao, null)
@@ -325,6 +331,16 @@ export function useRedefinirSenha() {
   return useMutation({
     mutationFn: (input: { token: string; senha: string }) => api.resetarSenha(input.token, input.senha),
   })
+}
+
+/**
+ * Pergunta, na hora, se ainda há sessão. Para quem grava ao fechar a tela: o
+ * "Sair da conta" e a sessão que caiu também fecham a tela, e aí não há com
+ * quem gravar (§163).
+ */
+export function useTemSessao(): () => boolean {
+  const queryClient = useQueryClient()
+  return useCallback(() => queryClient.getQueryData(chaves.sessao) != null, [queryClient])
 }
 
 /** Perfil de acesso do usuário logado (ou undefined enquanto carrega/deslogado). */
@@ -538,7 +554,15 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
     // 10/12/2026).
-    onSuccess: () => {
+    onSuccess: (secao) => {
+      // O texto salvo entra já no cache: quem saiu do editor e volta em seguida
+      // encontra o que gravou, e não o de antes enquanto a releitura não chega (§163).
+      queryClient.setQueryData<DocumentoEmElaboracao>(chaves.secoes(processoId, tipo), (documento) =>
+        documento && {
+          ...documento,
+          secoes: documento.secoes.map((atual) => (atual.id === secao.id ? secao : atual)),
+        },
+      )
       // Os avisos do texto e os de coerência saem do texto salvo (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
       return queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
@@ -1163,11 +1187,11 @@ export function useCriarEntidade() {
 }
 
 /** O limite de usuários do plano; muda o que a entidade e as telas de cadastro mostram. */
-export function useAtualizarLimiteDeUsuarios() {
+export function useAtualizarEntidade() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, limiteUsuarios }: { id: string; limiteUsuarios: number }) =>
-      api.atualizarLimiteDeUsuarios(id, limiteUsuarios),
+    mutationFn: ({ id, ...mudancas }: { id: string; nome?: string; limiteUsuarios?: number }) =>
+      api.atualizarEntidade(id, mudancas),
     onSuccess: (tenant) => {
       void queryClient.invalidateQueries({ queryKey: chaves.entidades })
       void queryClient.invalidateQueries({ queryKey: chaves.tenant(tenant.id) })

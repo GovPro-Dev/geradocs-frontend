@@ -106,7 +106,7 @@ test("o antigo arquivado abre o processo novo, com os pontos escolhidos e o vín
   await expect(page.getByText(/pontos de atenção que você escolher/)).toBeVisible()
   await page.getByRole("link", { name: "Abrir Processo Novo" }).click()
   await expect(page).toHaveURL(new RegExp(`/processos/processo-novo/?\\?id=${ANTIGO}$`))
-  await expect(page.getByRole("banner").getByText("Processo Novo a Partir do Antigo")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Processo Novo a Partir do Antigo" })).toBeVisible()
   await expect(page.getByText(/Os dados vêm do antigo para revisar/)).toContainText(
     `Processo novo a partir do ${processo.processNumber} (nº ${NUMERO_ANTIGO} no órgão).`,
   )

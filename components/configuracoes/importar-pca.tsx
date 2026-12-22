@@ -2,8 +2,10 @@
 
 import { useId, useState } from "react"
 
-import { Button, Dropdown, FileButton, FormField, InfoBanner, SectionBlock, Tag } from "@/components/ui"
+import { Button, Dropdown, FileButton, FormField, InfoBanner, Tag } from "@/components/ui"
 import { IconCheck, IconDownload, IconFile } from "@/components/ui/icons"
+import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
+import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { usePlanosPca } from "@/lib/api/hooks"
@@ -44,12 +46,9 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
   const substituira = lista.find((p) => p.ano === Number(ano))
 
   return (
-    <div className="flex flex-col gap-5">
-      <SectionBlock
-        title="Importar plano"
-        hint="XLSX ou CSV. Usado no inciso II do ETP."
-      >
-        <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
+      <SecaoDaPagina id="importar" titulo="Importar Plano" descricao="XLSX ou CSV. Usado no inciso II do ETP.">
+        <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5">
           <div className="flex flex-wrap items-end gap-4">
             <FormField label="Exercício">
               <Dropdown
@@ -123,11 +122,8 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
             </Button>
           </div>
         </div>
-      </SectionBlock>
-      <SectionBlock
-        title="Planos anexados"
-        hint="Um plano por exercício."
-      >
+      </SecaoDaPagina>
+      <SecaoDaPagina id="planos" titulo="Planos Anexados" descricao="Um plano por exercício.">
         {planos.isPending ? (
           <InlineSpinner label="Consultando os planos do órgão..." />
         ) : lista.length === 0 ? (
@@ -135,7 +131,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
             Nenhum PCA importado ainda.
           </InfoBanner>
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <Lista como="div">
             {lista.map((plano) => (
               <LinhaDoPlano
                 key={plano.ano}
@@ -143,7 +139,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
                 doExercicioCorrente={plano.ano === exercicioCorrente}
               />
             ))}
-          </div>
+          </Lista>
         )}
 
         {/* O aviso que a tela não dava: ter PCA de 2026 não cobre um processo
@@ -156,7 +152,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
             </InfoBanner>
           </div>
         )}
-      </SectionBlock>
+      </SecaoDaPagina>
 
     </div>
   )
@@ -192,7 +188,7 @@ function LinhaDoPlano({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-ice px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-tint-royal-bg text-royal">
         <IconFile size={18} />
       </span>

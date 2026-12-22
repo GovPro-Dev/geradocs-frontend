@@ -1,5 +1,6 @@
 "use client"
 
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { ImportarPca } from "@/components/configuracoes/importar-pca"
 import { anosDoPca } from "@/lib/dominio/anos-do-pca"
 
@@ -17,10 +18,8 @@ export default function Pca() {
       quem trabalha aqui todo dia.
     */
     <div className="w-full p-4 sm:p-5 lg:p-7">
-      <div className="flex flex-col gap-5">
-        <ImportarPca anos={anosPCA} />
-
-      </div>
+      <TituloDaPagina titulo="Plano de Contratações Anual (PCA)" />
+      <ImportarPca anos={anosPCA} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * Retificar acontece no editor, junto da versão nova (§93).
@@ -112,7 +112,7 @@ test.describe("retificação de documento já gerado", () => {
     const campo = page.locator("textarea").first()
     await expect(campo).toHaveValue(TEXTO_DA_V2)
     await campo.fill("Necessidade de 1.000 resmas de papel A4.")
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+    await salvarSemAvancar(page)
     await expect(page.getByText(/Alterado desde a última geração/)).toBeVisible()
 
     await page.getByRole("button", { name: "Revisão e Geração", exact: true }).click()

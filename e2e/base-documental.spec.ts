@@ -140,6 +140,6 @@ test("o processo sem documento de fora não mostra o painel", async ({ page }) =
   await comSessao(page)
   await comProcessoEDocumento(page)
   await page.goto(rota(`/processos/documento?id=${encodeURIComponent(processo.id)}&tipo=etp`))
-  await expect(page.getByRole("button", { name: "Salvar Rascunho" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /Salvar e Avançar/ })).toBeVisible()
   await expect(page.getByRole("button", { name: /Documentos Incorporados/ })).toHaveCount(0)
 })

@@ -34,48 +34,34 @@ function capturarDownload() {
 
 afterEach(() => vi.restoreAllMocks())
 
+const abrirDica = async () => userEvent.click(await screen.findByRole("button", { name: "Lei 14.133 já incluída" }))
+
 describe("normas gerais", () => {
-  it("lista a lei e o decreto com o selo, a ementa e a data da compilação, sem ação de alterar", async () => {
+  it("fica atrás da dica: fechada não ocupa a tela; aberta lista a lei e o decreto, sem ação de alterar (§163)", async () => {
     renderizar(<NormasGerais />)
+    const dica = await screen.findByRole("button", { name: "Lei 14.133 já incluída" })
+    expect(dica).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByRole("article")).not.toBeInTheDocument()
 
+    await userEvent.click(dica)
     const lei = await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
-    expect(within(lei).getByRole("heading", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeInTheDocument()
-    expect(within(lei).getByText("Norma geral")).toBeInTheDocument()
-    expect(within(lei).getByText("Lei de Licitações e Contratos Administrativos.")).toBeInTheDocument()
-    expect(within(lei).getByText("Texto compilado do Planalto em 12/12/2026, versão 1")).toBeInTheDocument()
-
-    const decreto = screen.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })
-    expect(within(decreto).getByText(/Atualiza os valores/)).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Normas gerais" })).toBeInTheDocument()
-    expect(screen.getByText(/Não precisam ser cadastradas/)).toBeInTheDocument()
+    expect(within(lei).getByText("Texto vigente, lido no Planalto em 12/12/2026.")).toBeInTheDocument()
+    expect(screen.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })).toBeInTheDocument()
+    expect(screen.getByText(/Não precisa cadastrá-las/)).toBeInTheDocument()
     for (const acao of ["Editar dados", "Trocar arquivo", "Revogar", "Excluir"]) {
       expect(screen.queryByRole("button", { name: acao })).not.toBeInTheDocument()
     }
   })
 
-  it("redação nova mostra a versão e desde quando vale", async () => {
-    servidor.use(
-      http.get(`${urlDaApi}/general-regulations`, () =>
-        HttpResponse.json([{ ...normasGeraisApi[0], version: 2, compiledOn: "2027-01-08", validFrom: "2027-01-10" }]),
-      ),
-    )
+  it("sem mudança, a linha não fala de alteração; nunca fala de versão", async () => {
     renderizar(<NormasGerais />)
-
-    expect(
-      await screen.findByText("Texto compilado do Planalto em 08/01/2027, versão 2, vigente desde 10/01/2027"),
-    ).toBeInTheDocument()
-  })
-
-  it("sem atualização, o cartão não fala de alteração nem de versão que vem", async () => {
-    renderizar(<NormasGerais />)
+    await abrirDica()
 
     const lei = await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
-    expect(within(lei).queryByText(/alterada pela/)).not.toBeInTheDocument()
-    expect(within(lei).queryByText(/anotações do Planalto/)).not.toBeInTheDocument()
-    expect(within(lei).queryByText(/entra em vigor/)).not.toBeInTheDocument()
+    expect(within(lei).queryByText(/Mud(ou|a) em|versão/i)).not.toBeInTheDocument()
   })
 
-  it("a versão alterada diz a norma e os dispositivos que mudaram", async () => {
+  it("a norma já alterada diz desde quando, o quê e por qual lei", async () => {
     servidor.use(
       http.get(`${urlDaApi}/general-regulations`, () =>
         HttpResponse.json([
@@ -86,63 +72,50 @@ describe("normas gerais", () => {
             amendedBy: "Lei nº 15.299, de 2026",
             changedProvisions: ["art. 75, II", "art. 90, § 8º"],
           },
+          // Só as anotações mudaram: não muda nada para o órgão.
+          { ...normasGeraisApi[1], version: 3, validFrom: "2027-02-01", annotationsOnly: true },
         ]),
       ),
     )
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     expect(
-      await screen.findByText("Versão 2 alterada pela Lei nº 15.299, de 2026: art. 75, II; art. 90, § 8º."),
+      await screen.findByText("Mudou em 09/01/2027: art. 75, II; art. 90, § 8º, pela Lei nº 15.299, de 2026."),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/entra em vigor/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Mudou em/)).toHaveLength(1)
   })
 
-  it("a versão só de anotações diz isso, sem norma", async () => {
-    servidor.use(
-      http.get(`${urlDaApi}/general-regulations`, () =>
-        HttpResponse.json([{ ...normasGeraisApi[0], version: 3, validFrom: "2027-02-01", annotationsOnly: true }]),
-      ),
-    )
-    renderizar(<NormasGerais />)
-
-    expect(await screen.findByText("Na versão 3, só as anotações do Planalto mudaram.")).toBeInTheDocument()
-    expect(screen.queryByText(/alterada pela/)).not.toBeInTheDocument()
-  })
-
-  it("a versão publicada que ainda não vale aparece com a data, quem alterou e até quando vale a atual", async () => {
+  it("a mudança que ainda vai valer aparece com a data, sem parecer que o sistema está desatualizado", async () => {
     servidor.use(
       http.get(`${urlDaApi}/general-regulations`, () =>
         HttpResponse.json([
           {
             ...normasGeraisApi[0],
             upcoming: {
-              version: 2,
+              version: 7,
               validFrom: "2027-01-09",
               amendedBy: "Lei nº 15.299, de 2026; Lei nº 15.300, de 2026",
               changedProvisions: ["art. 75, II"],
             },
           },
-          // Sem norma nem dispositivos: a versão que vem só tem anotações novas.
           { ...normasGeraisApi[1], upcoming: { version: 2, validFrom: "2027-03-01" } },
         ]),
       ),
     )
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     const lei = await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
+    expect(within(lei).getByText("Texto vigente, lido no Planalto em 12/12/2026.")).toBeInTheDocument()
     expect(
       within(lei).getByText(
-        "A versão 2 entra em vigor em 09/01/2027, alterada pela Lei nº 15.299, de 2026 e Lei nº 15.300, de 2026:" +
-          " art. 75, II. Até lá vale a versão 1.",
+        "Muda em 09/01/2027: art. 75, II, pela Lei nº 15.299, de 2026 e Lei nº 15.300, de 2026." +
+          " O GeraDocs troca o texto nessa data.",
       ),
     ).toBeInTheDocument()
-    expect(within(lei).getByText("Texto compilado do Planalto em 12/12/2026, versão 1")).toBeInTheDocument()
-    const decreto = screen.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })
-    expect(
-      within(decreto).getByText(
-        "A versão 2 entra em vigor em 01/03/2027, só com anotações novas do Planalto. Até lá vale a versão 1.",
-      ),
-    ).toBeInTheDocument()
+    expect(within(lei).queryByText(/versão/i)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Muda em/)).toHaveLength(1)
   })
 
   it("com o back-end anterior, sem os campos da atualização, o cartão segue como antes", async () => {
@@ -160,10 +133,11 @@ describe("normas gerais", () => {
       ),
     )
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     const lei = await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
-    expect(within(lei).getByText("Texto compilado do Planalto em 12/12/2026, versão 1")).toBeInTheDocument()
-    expect(within(lei).queryByText(/alterada pela|anotações do Planalto|entra em vigor/)).not.toBeInTheDocument()
+    expect(within(lei).getByText("Texto vigente, lido no Planalto em 12/12/2026.")).toBeInTheDocument()
+    expect(within(lei).queryByText(/Mud(ou|a) em/)).not.toBeInTheDocument()
   })
 
   it("baixa o texto com o nome que o servidor dá", async () => {
@@ -181,6 +155,7 @@ describe("normas gerais", () => {
     )
     const nomes = capturarDownload()
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Baixar o texto da Lei nº 14.133, de 1º de abril de 2021" }),
@@ -197,6 +172,7 @@ describe("normas gerais", () => {
     )
     const nomes = capturarDownload()
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Baixar o texto da Decreto nº 12.807, de 29 de dezembro de 2025" }),
@@ -212,6 +188,7 @@ describe("normas gerais", () => {
       ),
     )
     renderizarComAvisos()
+    await abrirDica()
 
     const botao = await screen.findByRole("button", {
       name: "Baixar o texto da Lei nº 14.133, de 1º de abril de 2021",
@@ -220,7 +197,7 @@ describe("normas gerais", () => {
 
     expect(await screen.findByText("Norma geral não encontrada.")).toBeInTheDocument()
     expect(botao).toBeEnabled()
-    expect(botao).toHaveTextContent("Baixar texto")
+    expect(botao).toHaveTextContent("Baixar")
   })
 
   it("se a lista falha, diz e deixa tentar de novo", async () => {
@@ -235,6 +212,7 @@ describe("normas gerais", () => {
       }),
     )
     renderizar(<NormasGerais />)
+    await abrirDica()
 
     expect(await screen.findByText("Serviço indisponível.", {}, { timeout: 4000 })).toBeInTheDocument()
     expect(tentativas).toBe(2)
@@ -243,7 +221,7 @@ describe("normas gerais", () => {
     expect(await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeInTheDocument()
   })
 
-  it("com o back-end ainda sem a base geral (404), a seção não aparece nem tenta de novo", async () => {
+  it("com o back-end ainda sem a base geral (404), a dica não aparece nem tenta de novo", async () => {
     let pedidos = 0
     servidor.use(
       http.get(`${urlDaApi}/general-regulations`, () => {
@@ -254,8 +232,6 @@ describe("normas gerais", () => {
     const { container } = renderizar(<NormasGerais />)
 
     await waitFor(() => expect(pedidos).toBe(1))
-    await waitFor(() => expect(screen.queryByText("Carregando normas gerais...")).not.toBeInTheDocument())
-    expect(container).toBeEmptyDOMElement()
-    expect(screen.queryByRole("heading", { name: "Normas gerais" })).not.toBeInTheDocument()
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
 })

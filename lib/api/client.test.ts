@@ -129,7 +129,7 @@ describe("a fachada liga cada chamada no lugar certo", () => {
     ["getPlanosPca", (a) => a.getPlanosPca(), pca.planosDoOrgao, []],
     ["getEntidades", (a) => a.getEntidades(), acesso.listarEntidades, []],
     ["criarEntidade", (a) => a.criarEntidade({ nome: "P", tipo: "prefeitura", limiteUsuarios: 5 }), acesso.criarEntidade, [{ nome: "P", tipo: "prefeitura", limiteUsuarios: 5 }]],
-    ["atualizarLimiteDeUsuarios", (a) => a.atualizarLimiteDeUsuarios(ENTIDADE, 30), acesso.atualizarEntidade, [ENTIDADE, { limiteUsuarios: 30 }]],
+    ["atualizarEntidade", (a) => a.atualizarEntidade(ENTIDADE, { limiteUsuarios: 30 }), acesso.atualizarEntidade, [ENTIDADE, { limiteUsuarios: 30 }]],
     ["removerEntidade", (a) => a.removerEntidade(ENTIDADE), acesso.desativarEntidade, [ENTIDADE]],
     ["getUsuarios", (a) => a.getUsuarios(ENTIDADE, "maria"), acesso.listarUsuarios, [ENTIDADE, "maria"]],
     ["atualizarUsuario", (a) => a.atualizarUsuario({ id: "u1", nome: "Maria" }), acesso.atualizarUsuario, [{ id: "u1", nome: "Maria" }]],
@@ -242,7 +242,7 @@ describe("o painel soma dois assuntos", () => {
     expect(painel.processosProntosParaEncerrar).toBe(1)
   })
 
-  it("o armazenamento é convertido para MB só na apresentação", async () => {
+  it("o resumo traz o total, o mês e os últimos sete dias, sem o espaço ocupado", async () => {
     const api = await fachadaLimpa()
     vi.mocked(impressao.resumoDoAcervo).mockResolvedValue({
       total: 141,
@@ -252,9 +252,8 @@ describe("o painel soma dois assuntos", () => {
       etpsConcluidos: 27,
     })
 
-    // O servidor mede em bytes; fixar MB lá obrigaria a desfazer a conta para
-    // mostrar KB quando for pouco.
-    expect((await api.getResumoDocumentos()).armazenamentoMB).toBe(51)
+    // O espaço ocupado é dado da GovPro; ao órgão interessa quanto produziu (§163).
+    expect(await api.getResumoDocumentos()).toEqual({ total: 141, esteMes: 14, ultimosSeteDias: 3 })
   })
 
   it("a lista de documentos é o acervo do servidor", async () => {

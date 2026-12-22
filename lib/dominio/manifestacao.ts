@@ -6,6 +6,7 @@ import type {
   AtendimentoInput,
   DadosDaManifestacao,
   FormaDeAtendimento,
+  Manifestacao,
   SituacaoDoApontamento,
   TipoDeManifestacao,
 } from "@/lib/types"
@@ -168,9 +169,33 @@ export function problemaNoMotivoDaExclusao(motivo: string): string | null {
     : null
 }
 
-/** "1 apontamento aberto", "3 apontamentos abertos". */
+/** "1 apontamento a responder": diz o que falta fazer, e não só que está aberto (§163). */
 export function apontamentosAbertosPorExtenso(quantos: number): string {
-  return quantos === 1 ? "1 apontamento aberto" : `${quantos} apontamentos abertos`
+  return quantos === 1 ? "1 apontamento a responder" : `${quantos} apontamentos a responder`
+}
+
+/** Dos abertos, os que condicionam o seguimento: "1 é condição para seguir". */
+export function condicionantesPorExtenso(quantos: number): string {
+  return quantos === 1 ? "1 é condição para seguir" : `${quantos} são condição para seguir`
+}
+
+/** A manifestação a abrir para quem vem responder: a que tem condição para seguir ou, sem ela, a primeira com aberto. */
+export function manifestacaoAResponder(
+  manifestacoes: readonly Pick<Manifestacao, "id" | "excluida" | "apontamentosAbertos" | "abertosQueCondicionam">[],
+): string | null {
+  const comAberto = manifestacoes.filter((m) => !m.excluida && m.apontamentosAbertos > 0)
+  return (comAberto.find((m) => m.abertosQueCondicionam > 0) ?? comAberto[0])?.id ?? null
+}
+
+/** Os apontamentos abertos do processo: a soma das manifestações que não foram excluídas. */
+export function somaDosApontamentos(
+  manifestacoes: readonly Pick<Manifestacao, "excluida" | "apontamentosAbertos" | "abertosQueCondicionam">[],
+): { total: number; condicionantes: number } {
+  const ativas = manifestacoes.filter((m) => !m.excluida)
+  return {
+    total: ativas.reduce((soma, m) => soma + m.apontamentosAbertos, 0),
+    condicionantes: ativas.reduce((soma, m) => soma + m.abertosQueCondicionam, 0),
+  }
 }
 
 /** Os pontos de atenção herdados do processo antigo que seguem abertos, por extenso (ADR-126 do back-end). */

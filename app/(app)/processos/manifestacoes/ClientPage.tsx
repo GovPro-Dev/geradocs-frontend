@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, Tag } from "@/components/ui"
 import { IconArrowRight, IconPlus } from "@/components/ui/icons"
@@ -16,10 +16,21 @@ import { AvaliarCaminho } from "@/components/manifestacoes/avaliar-caminho"
 import { SugestaoDeArquivamento } from "@/components/manifestacoes/sugestao-de-arquivamento"
 import { DecisaoDaAutoridade } from "@/components/manifestacoes/decisao-da-autoridade"
 import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
-import { apontamentosAbertosPorExtenso, avisoDoEncerrado } from "@/lib/dominio"
-import { rotaDasManifestacoes, rotaDoProcesso } from "@/lib/documentos/rotas"
+import {
+  apontamentosAbertosPorExtenso,
+  avisoDoEncerrado,
+  condicionantesPorExtenso,
+  manifestacaoAResponder,
+} from "@/lib/dominio"
+import {
+  ANCORA_DOS_APONTAMENTOS,
+  rotaDasManifestacoes,
+  rotaDoProcesso,
+  rotaDosApontamentos,
+} from "@/lib/documentos/rotas"
 import { formatData } from "@/lib/format"
 import { useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
+import { segurarNaSecao } from "@/lib/navegador/segurar-na-secao"
 import type { Manifestacao } from "@/lib/types"
 
 /**
@@ -38,6 +49,24 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
   const router = useRouter()
   const processo = useProcesso(processoId)
   const manifestacoes = useManifestacoes(processoId)
+  // Quem vem do aviso "N apontamentos a responder" chega à manifestação que os tem, aberta e à vista (§163).
+  const gradeRef = useRef<HTMLDivElement>(null)
+  const pronta = processo.isSuccess && manifestacoes.isSuccess
+  const aResponder = manifestacaoAResponder(manifestacoes.data ?? [])
+  useEffect(() => {
+    if (!pronta || window.location.hash !== `#${ANCORA_DOS_APONTAMENTOS}`) return
+    if (aberta === "" && aResponder !== null) {
+      router.replace(rotaDosApontamentos(processoId, aResponder), { scroll: false })
+      return
+    }
+    const area = gradeRef.current?.closest("main")
+    const conteudo = gradeRef.current?.parentElement
+    if (!area || !conteudo) return
+    // Cumprida, a âncora sai do endereço: responder um apontamento não rola a página de novo.
+    return segurarNaSecao(ANCORA_DOS_APONTAMENTOS, area, conteudo, () =>
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search),
+    )
+  }, [pronta, aberta, aResponder, processoId, router])
   const [anexando, setAnexando] = useState(false)
   const [verExcluidas, setVerExcluidas] = useState(false)
   // Os dados da manifestação digitados e não anexados reabrem o formulário (§150).
@@ -148,7 +177,11 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
           </InfoBanner>
         )
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div
+          ref={gradeRef}
+          id={ANCORA_DOS_APONTAMENTOS}
+          className="grid scroll-mt-4 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+        >
           <nav aria-label="Manifestações" className="flex flex-col gap-2">
             {ativas.map((m) => (
               <ItemDaLista key={m.id} manifestacao={m} selecionada={m.id === aberta} onAbrir={() => abrir(m.id)} />
@@ -231,14 +264,10 @@ function ItemDaLista({
         ) : manifestacao.apontamentosAbertos > 0 ? (
           <Tag tone="warning">{apontamentosAbertosPorExtenso(manifestacao.apontamentosAbertos)}</Tag>
         ) : (
-          manifestacao.totalDeApontamentos > 0 && <Tag tone="success">Sem apontamento aberto</Tag>
+          manifestacao.totalDeApontamentos > 0 && <Tag tone="success">Sem apontamento a responder</Tag>
         )}
         {!manifestacao.excluida && manifestacao.abertosQueCondicionam > 0 && (
-          <Tag tone="violet">
-            {manifestacao.abertosQueCondicionam === 1
-              ? "1 condiciona o seguimento"
-              : `${manifestacao.abertosQueCondicionam} condicionam o seguimento`}
-          </Tag>
+          <Tag tone="violet">{condicionantesPorExtenso(manifestacao.abertosQueCondicionam)}</Tag>
         )}
       </span>
     </button>

@@ -169,7 +169,7 @@ function PedirAvaliacao({ processoId, abertos }: { processoId: string; abertos: 
 
   const motivo =
     abertos === 0
-      ? "Não há apontamento aberto: não há caminho a avaliar."
+      ? "Não há apontamento de terceiro aberto: não há caminho a avaliar."
       : estadoDaIa === "verificando"
         ? "Verificando a IA..."
         : estadoDaIa === "sem-modelo"

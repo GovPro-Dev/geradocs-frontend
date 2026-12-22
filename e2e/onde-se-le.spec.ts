@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * "Onde se lê, leia-se" (ADR-116 do back-end): no editor, o item com o par troca o texto literal sem IA, com a diferença
@@ -124,7 +124,7 @@ test("no editor, a troca literal mostra a diferença, aplica, desfaz e salvar of
   await bloco.getByRole("button", { name: "Aplicar Onde se Lê" }).click()
   await bloco.getByRole("button", { name: "Aplicar ao texto" }).click()
   await expect(campo).toHaveValue("Entrega em 60 dias a contar da ordem.")
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
 
   await expect(bloco.getByText(/O texto salvo veio da revisão para atender o item/)).toBeVisible()
   // A troca literal não é proposta de IA (ADR-066): a gravação vai sem ela.
@@ -143,7 +143,7 @@ test("na etapa final, Atender Apontamentos troca o literal da seção apontada e
 
   await page.goto(rota(`/processos/documento?id=${encodeURIComponent(processo.id)}&tipo=etp`))
   await page.getByLabel("Descrição da Necessidade").fill("Entrega em 30 dias a contar da ordem.")
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
   await expect.poll(() => gravacoes.length).toBe(1)
 
   await page.getByRole("button", { name: /Revisão e Geração/ }).click()

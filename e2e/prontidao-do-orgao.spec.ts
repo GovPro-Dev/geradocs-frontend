@@ -27,27 +27,30 @@ test("o coordenador abre a prontidão pelo menu e segue o atalho do timbre", asy
   await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
   await page.route("**/api/v1/organization-readiness", (r) => r.fulfill({ json: recemCriada }))
 
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
   await page.getByRole("link", { name: "Prontidão do Órgão" }).click()
   await expect(page).toHaveURL(/\/configuracoes\/prontidao\/?$/)
-  await expect(page.getByText(/4 de 9 itens prontos\./)).toBeVisible()
-  const timbre = page.getByRole("listitem", { name: "Timbre com Brasão" })
-  await expect(timbre.getByText("Timbre não configurado.")).toBeVisible()
+  await expect(page.getByText("2 de 6 prontos.")).toBeVisible()
+  const timbre = page.getByRole("listitem", { name: "Timbre" })
+  await expect(timbre.getByText("Não configurado.")).toBeVisible()
   await timbre.getByRole("link", { name: "Abrir Timbre" }).click()
-  await expect(page).toHaveURL(/\/configuracoes\/timbre\/?$/)
+  // O timbre é a primeira seção dos Padrões do Órgão (§163).
+  await expect(page).toHaveURL(/\/configuracoes\/orgao\/?#timbre$/)
+  await expect(page.getByRole("heading", { level: 1, name: "Padrões do Órgão" })).toBeVisible()
 })
 
 test("o servidor vê a prontidão pelo menu, sem atalho para as telas do coordenador", async ({ page }) => {
   await comSessao(page, sessaoServidor)
   await page.route("**/api/v1/organization-readiness", (r) => r.fulfill({ json: recemCriada }))
 
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
   await page.getByRole("link", { name: "Prontidão do Órgão" }).click()
   await expect(page).toHaveURL(/\/configuracoes\/prontidao\/?$/)
   const secretarias = page.getByRole("listitem", { name: "Ficha das Secretarias" })
   await expect(secretarias.getByText("Administração: falta endereço")).toBeVisible()
   await expect(secretarias.getByText("O coordenador do órgão resolve em Secretarias.")).toBeVisible()
   await expect(page.getByRole("main").getByRole("link")).toHaveCount(0)
-  // As demais telas de Configurações seguem fechadas para o servidor.
-  await expect(page.getByRole("link", { name: "Timbre" })).toHaveCount(0)
+  // As telas do coordenador seguem fechadas para o servidor.
+  await expect(page.getByRole("link", { name: "Padrões do Órgão" })).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Equipe" })).toHaveCount(0)
 })

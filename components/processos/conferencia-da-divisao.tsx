@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react"
 
 import { Button, Checkbox, Dropdown, InfoBanner, Tag, type DropdownOption, ValidationMsg } from "@/components/ui"
+import { Lista } from "@/components/shared/lista"
 import { ApiError } from "@/lib/api/auth-client"
 import { useConfirmarDivisao } from "@/lib/api/hooks"
 import { SugestaoDaIaNaDivisao } from "@/components/processos/sugestao-da-ia-na-divisao"
@@ -287,7 +288,7 @@ export function ConferenciaDaDivisao({
         </InfoBanner>
       )}
 
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
+      <Lista como="ol" dentro>
         {blocos.map((bloco, indice) => {
           const destino = destinos.get(bloco.chave)
           const parte = bloco.numero === 0 && partes > 1 ? indice + 1 : null
@@ -299,9 +300,7 @@ export function ConferenciaDaDivisao({
             <li
               key={bloco.chave}
               aria-label={rotulo}
-              className={`grid grid-cols-1 gap-3 rounded-card border p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${
-                destino ? "border-border bg-surface" : "border-tint-warning-border bg-surface"
-              }`}
+              className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
             >
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -362,7 +361,7 @@ export function ConferenciaDaDivisao({
             </li>
           )
         })}
-      </ol>
+      </Lista>
 
       {substituidas.length > 0 && (
         <InfoBanner tone="warning">

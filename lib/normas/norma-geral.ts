@@ -1,6 +1,7 @@
 /**
- * Como a tela de Normas diz o que mudou numa versão da norma geral (ADR-099
- * do back-end): quem alterou e os dispositivos com texto novo.
+ * Como a tela diz o que mudou, ou vai mudar, numa norma geral (ADR-099 do
+ * back-end). Sem o número da versão: ele conta as redações guardadas pelo
+ * GeraDocs, não existe na lei e fazia o sistema parecer desatualizado (§163).
  */
 
 /** Quantos dispositivos aparecem antes do "e mais N", como no e-mail de ciência. */
@@ -20,9 +21,13 @@ export function dispositivosQueMudaram(dispositivos: string[]): string {
   return resto > 0 ? `${visiveis} e mais ${resto}` : visiveis
 }
 
-/** "alterada pela Lei nº 15.299, de 2026: art. 75, II", ou nulo sem norma. */
-export function alteracaoDaVersao(alteradaPor: string | null, dispositivos: string[]): string | null {
+/**
+ * "Muda em 09/01/2027: art. 75, II, pela Lei nº 15.299, de 2026". Nulo sem
+ * norma que tenha alterado: só as anotações do Planalto mudaram, e isso não
+ * muda nada para o órgão.
+ */
+export function mudancaDaNorma(quando: string, alteradaPor: string | null, dispositivos: string[]): string | null {
   if (!alteradaPor) return null
-  const normas = `alterada pela ${normasQueAlteraram(alteradaPor)}`
-  return dispositivos.length > 0 ? `${normas}: ${dispositivosQueMudaram(dispositivos)}` : normas
+  const oQue = dispositivos.length > 0 ? `: ${dispositivosQueMudaram(dispositivos)}` : ""
+  return `${quando}${oQue}, pela ${normasQueAlteraram(alteradaPor)}`
 }

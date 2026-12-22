@@ -1,6 +1,5 @@
 "use client"
 
-import { Tag } from "@/components/ui"
 import { useAproveitamentoDaIa } from "@/lib/api/hooks"
 
 /**
@@ -19,8 +18,8 @@ export function AproveitamentoDaIa({ entidadeId }: { entidadeId: string }) {
   const r = resumo.data
   if (r.taxaDeAceite === undefined) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <Tag tone="neutral">Sem decisões</Tag>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm text-text-1">Sem decisões</span>
         <span className="text-xs text-text-3">
           {r.pendentes > 0
             ? `${r.pendentes} ${r.pendentes === 1 ? "rascunho espera" : "rascunhos esperam"} o servidor`

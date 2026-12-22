@@ -1,19 +1,16 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-import { Button, FilterTabs, SearchInput, StatusBadge, Tag } from "@/components/ui"
-import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
-import { rotuloDaModalidade } from "@/lib/dominio"
-import { IconDownload, IconFilter, IconFolder } from "@/components/ui/icons"
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
-import { Th } from "@/components/shared/tabela"
-import { useToast } from "@/components/shared/providers"
-import { ApontamentosAbertos } from "@/components/processos/apontamentos-abertos"
-import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
-import { useProcessos } from "@/lib/api/hooks"
-import { formatBRL } from "@/lib/format"
+import { FilterTabs, SearchInput, StatCard } from "@/components/ui"
+import { IconCheckCircle, IconClock, IconDownload, IconFile, IconFolder, IconPlus } from "@/components/ui/icons"
+import { ErrorState, SkeletonRows } from "@/components/shared/estados"
+import { Paginacao } from "@/components/shared/paginacao"
+import { TabelaDeProcessos } from "@/components/processos/tabela-de-processos"
+import { useEstatisticas, useProcessos, useSessao } from "@/lib/api/hooks"
+import { dataPorExtenso, formatContagemBR, saudacao } from "@/lib/format"
 import { STATUS_PROCESSO_LABEL, type StatusProcesso } from "@/lib/types"
 
 /**
@@ -30,9 +27,20 @@ const statusFilters = [
   })),
 ]
 
+/**
+ * Processos: a primeira tela do servidor e do coordenador (§163).
+ *
+ * Era um dashboard com os cinco processos mais recentes e, em outro menu, a
+ * lista inteira. Agora é uma tela só: a saudação com as duas formas de abrir um
+ * processo, os números do órgão e a lista, com busca, filtro por status e
+ * páginas. A ordem é sempre a da movimentação mais recente, com qualquer busca
+ * ou filtro: é o servidor que ordena, e a coluna Movimentação mostra a data.
+ */
 export default function Processos() {
   const router = useRouter()
-  const showToast = useToast()
+  const { data: sessao } = useSessao()
+  const usuario = sessao?.usuario
+  const estatisticas = useEstatisticas()
   const [activeFilter, setActiveFilter] = useState("todos")
   const [busca, setBusca] = useState("")
   const [pagina, setPagina] = useState(1)
@@ -45,155 +53,136 @@ export default function Processos() {
   })
 
   const itens = processos.data?.itens ?? []
+  const filtrando = busca.trim() !== "" || activeFilter !== "todos"
 
   return (
-    <div className="p-4 sm:p-5 lg:p-7">
-      {/* Filtros */}
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <SearchInput
-          grow
-          placeholder="Buscar por título ou número..."
-          value={busca}
-          onChange={(e) => {
-            setBusca(e.target.value)
-            setPagina(1)
-          }}
-          tone="surface"
-        />
-
-        <FilterTabs
-          options={statusFilters}
-          active={activeFilter}
-          onChange={(key) => {
-            setActiveFilter(key)
-            setPagina(1)
-          }}
-        />
-
-        <div className="ml-auto flex flex-wrap gap-2">
+    <div className="w-full p-4 sm:p-5 lg:p-7">
+      {/* Saudação: data e período do dia no horário de Brasília; nome do servidor logado */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
+        <div>
+          <p className="m-0 mb-1 text-base text-text-3" suppressHydrationWarning>
+            {dataPorExtenso()}
+          </p>
+          <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1" suppressHydrationWarning>
+            {saudacao()}, {usuario?.primeiroNome ?? "..."}
+          </h1>
+          {sessao?.entidade && <p className="m-0 mt-0.5 text-sm text-text-muted">{sessao.entidade.nome}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
           {/* O processo aberto antes, no órgão, entra pelo mesmo assistente (ADR-103 do back-end). */}
-          <Button
-            variant="secondary"
-            icon={<IconFolder size={14} />}
-            onClick={() => router.push("/processos/incorporar")}
+          <Link
+            href="/processos/incorporar"
+            className="flex h-9 items-center gap-1.75 rounded-md border border-border bg-surface px-4 text-base font-semibold text-text-3 no-underline transition-colors hover:bg-ice"
           >
+            <IconFolder size={15} />
             Incorporar Processo
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<IconFilter size={14} />}
-            onClick={() => showToast("Filtros avançados ficarão disponíveis na integração com o backend.")}
+          </Link>
+          <Link
+            href="/processos/novo"
+            className="flex h-9 items-center gap-1.75 rounded-md bg-royal px-4 text-base font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
           >
-            Filtros
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<IconDownload size={14} />}
-            onClick={() => showToast("Exportação da lista disponível na integração com o backend.")}
-          >
-            Exportar
-          </Button>
+            <IconPlus size={15} strokeWidth={2.5} />
+            Novo Processo
+          </Link>
         </div>
       </div>
 
-      {/* Tabela */}
-      <div className="overflow-hidden rounded-card border border-border bg-surface">
+      {estatisticas.isError ? (
+        <div className="mb-6 rounded-card border border-border bg-surface">
+          <ErrorState onRetry={() => void estatisticas.refetch()} />
+        </div>
+      ) : (
+        <div className="mb-5 grid grid-cols-1 gap-3 xs:grid-cols-2 lg:mb-6 lg:grid-cols-4 lg:gap-4">
+          {estatisticas.isPending ? (
+            Array.from({ length: 4 }, (_, i) => (
+              <div key={i} aria-hidden className="h-31 rounded-card border border-border bg-surface" />
+            ))
+          ) : (
+            <>
+              <StatCard
+                label="Processos Ativos"
+                value={formatContagemBR(estatisticas.data.processosAtivos)}
+                icon={IconFile}
+                tone="slate"
+              />
+              <StatCard
+                label="Em Elaboração"
+                value={formatContagemBR(estatisticas.data.processosEmElaboracao)}
+                icon={IconClock}
+                tone="royal"
+              />
+              <StatCard
+                label="Prontos para Encerrar"
+                value={formatContagemBR(estatisticas.data.processosProntosParaEncerrar)}
+                icon={IconCheckCircle}
+                tone="teal"
+              />
+              <StatCard
+                label="Documentos Gerados"
+                value={formatContagemBR(estatisticas.data.documentosGerados)}
+                icon={IconDownload}
+                tone="success"
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {/*
+        A lista inteira, no lugar dos cinco recentes. A busca e o filtro ficam no
+        cabeçalho do cartão, junto do que eles filtram. Sem "Filtros" nem
+        "Exportar": os dois botões só avisavam que ainda não faziam nada.
+      */}
+      <section aria-labelledby="titulo-da-lista" className="overflow-hidden rounded-card border border-border bg-surface">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-soft px-4 py-3.5">
+          <h2 id="titulo-da-lista" className="sr-only">
+            Processos de Contratação
+          </h2>
+          <SearchInput
+            grow
+            placeholder="Buscar por objeto ou número..."
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value)
+              setPagina(1)
+            }}
+          />
+          <FilterTabs
+            options={statusFilters}
+            active={activeFilter}
+            onChange={(key) => {
+              setActiveFilter(key)
+              setPagina(1)
+            }}
+          />
+        </div>
+
         {processos.isPending && <SkeletonRows rows={8} />}
         {processos.isError && <ErrorState onRetry={() => void processos.refetch()} />}
-
-        {processos.isSuccess && itens.length > 0 && (
-          <div className="overflow-x-auto">
-            {/* 780px: a largura mínima caiu com a coluna do ícone e o
-                identificador que saíram. Manter 880 forçaria rolagem horizontal
-                por causa de espaço que já não é ocupado. */}
-            <table className="w-full min-w-[780px] border-collapse">
-              <thead>
-                <tr className="border-b border-border bg-ice">
-                  {["Processo / Objeto", "Secretaria", "Modalidade", "Valor Est.", "Documentos", "Responsável", "Status"].map((h) => (
-                    <Th key={h}>{h}</Th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {itens.map((p, i) => (
-                  <tr
-                    key={p.id}
-                    onClick={() => router.push(`/processos/detalhe?id=${encodeURIComponent(p.id)}`)}
-                    className={`cursor-pointer transition-colors hover:bg-ice ${i < itens.length - 1 ? "border-b border-ice" : ""}`}
-                  >
-                    <td className="px-4 py-3.5">
-                      {/*
-                        A linha inteira abre o processo, e o objeto é um botão de
-                        verdade: sem ele, quem navega por teclado não teria como
-                        chegar aqui — `<tr>` não recebe foco. Sem `onClick`
-                        próprio, porque o clique (inclusive o do Enter) sobe para
-                        a linha, que trata; um handler aqui navegaria duas vezes.
-                      */}
-                      <button
-                        type="button"
-                        className="max-w-65 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-semibold break-words text-text-1"
-                      >
-                        {p.objeto}
-                      </button>
-                      {/* O número do processo administrativo, que é como o
-                          servidor se refere a ele fora da plataforma. */}
-                      <div className="mt-0.75 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-xs text-text-muted">{p.numero}</span>
-                        {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
-                        {p.incorporacao && <Tag tone="neutral">Incorporado</Tag>}
-                      </div>
-                    </td>
-                    <td className="max-w-40 px-4 py-3.5 text-sm text-text-3">{p.secretaria}</td>
-                    <td className="px-4 py-3.5">
-                      <Tag tone="info">{rotuloDaModalidade(p.modalidade, p.formaDaDispensa)}</Tag>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-base font-semibold whitespace-nowrap text-petroleum">
-                      {formatBRL(p.valorEstimado)}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {/* Os obrigatórios da modalidade, e não ETP e TR fixos:
-                          Leilão não tem TR, e a Dispensa direta não tem ETP. */}
-                      <ProgressoDosObrigatorios processo={p} barra larguraToda />
-                    </td>
-                    <td className="px-4 py-3.5 text-sm text-text-3">{p.responsavel}</td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-col items-start gap-1">
-                        <StatusBadge status={p.status} size="sm" />
-                        <ApontamentosAbertos processo={p} />
-                        <ArquivamentoSugerido processo={p} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {processos.isSuccess && itens.length === 0 && <EmptyState message="Nenhum processo encontrado" />}
-
         {processos.isSuccess && (
-          <div className="flex items-center justify-between border-t border-border-soft px-4 py-3">
-            <span className="text-sm text-text-muted">
-              Exibindo {itens.length} de {processos.data.total} processos
-            </span>
-            <div className="flex gap-1.5">
-              {Array.from({ length: processos.data.totalPaginas }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPagina(p)}
-                  className={`size-7.5 cursor-pointer rounded-sm border border-border text-base font-semibold ${
-                    p === pagina ? "bg-navy text-surface" : "bg-surface text-text-3"
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+          // Ao trocar busca, filtro ou página, a lista anterior fica à vista até a
+          // nova chegar: esmaecida, para não passar por resultado do filtro novo.
+          <div
+            aria-busy={processos.isPlaceholderData}
+            className={`transition-opacity ${processos.isPlaceholderData ? "opacity-50" : ""}`}
+          >
+            <TabelaDeProcessos
+              processos={itens}
+              vazio={filtrando ? "Nenhum processo encontrado" : "Nenhum processo aberto ainda"}
+              onAbrir={(id) => router.push(`/processos/detalhe?id=${encodeURIComponent(id)}`)}
+            />
           </div>
         )}
-      </div>
+
+        {processos.isSuccess && processos.data.total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft px-4 py-3">
+            <span className="text-sm text-text-muted">
+              Exibindo {itens.length} de {formatContagemBR(processos.data.total)} processos, os mais recentes primeiro
+            </span>
+            <Paginacao pagina={pagina} totalPaginas={processos.data.totalPaginas} onPagina={setPagina} />
+          </div>
+        )}
+      </section>
     </div>
   )
 }

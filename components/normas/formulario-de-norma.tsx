@@ -83,7 +83,7 @@ export function FormularioDeNorma({
           {tentou && erros.numero && <ValidationMsg type="error" msg={erros.numero} />}
           {eALeiGeral(dados.especie, dados.numero) && (
             <p className="m-0 mt-1 text-xs text-text-3">
-              A Lei nº 14.133/2021 já vem com a plataforma, em Normas gerais: não precisa cadastrá-la.
+              A Lei nº 14.133/2021 já vem com a plataforma: não precisa cadastrá-la.
             </p>
           )}
         </FormField>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { navPrincipal, navSistema, rotaPermitida } from "@/lib/auth/acesso"
+import { itemAtivo, navegacao, rotaInicial, rotaPermitida } from "@/lib/auth/acesso"
 import type { PerfilAcesso } from "@/lib/types"
 
 /**
@@ -13,6 +13,8 @@ const perfis: PerfilAcesso[] = ["admin_geral", "coordenador", "servidor"]
 
 const matriz: Array<{ rota: string; permitidos: PerfilAcesso[] }> = [
   { rota: "/", permitidos: perfis },
+  // O painel é do administrador geral; o do órgão virou a lista de processos (§163).
+  { rota: "/painel", permitidos: ["admin_geral"] },
   { rota: "/admin", permitidos: ["admin_geral"] },
   { rota: "/admin/entidades", permitidos: ["admin_geral"] },
   { rota: "/admin/servidores", permitidos: ["admin_geral"] },
@@ -22,6 +24,7 @@ const matriz: Array<{ rota: string; permitidos: PerfilAcesso[] }> = [
   { rota: "/configuracoes/pca", permitidos: ["coordenador"] },
   { rota: "/configuracoes/usuarios", permitidos: ["coordenador"] },
   { rota: "/configuracoes/orgao", permitidos: ["coordenador"] },
+  { rota: "/configuracoes/equipe", permitidos: ["coordenador"] },
   // O painel de prontidão é do órgão inteiro (ADR-101); o resto de Configurações, não.
   { rota: "/configuracoes/prontidao", permitidos: ["servidor", "coordenador"] },
   { rota: "/configuracoes/prontidao/", permitidos: ["servidor", "coordenador"] },
@@ -66,50 +69,75 @@ describe("resolução do prefixo", () => {
 })
 
 describe("navegação por perfil", () => {
+  const hrefs = (perfil: PerfilAcesso) => navegacao(perfil).map((item) => item.href)
+
   it("o administrador geral não vê processos nem documentos", () => {
-    const hrefs = navPrincipal("admin_geral").map((item) => item.href)
-    expect(hrefs).toEqual(["/painel", "/admin/entidades", "/admin/servidores"])
+    expect(hrefs("admin_geral")).toEqual(["/painel", "/admin/entidades", "/admin/servidores"])
   })
 
-  it("normas e modelos do órgão ficam nas configurações, à frente do resto (§89)", () => {
-    expect(navPrincipal("coordenador").map((item) => item.href)).not.toContain("/normas")
-    expect(navSistema("coordenador").map((item) => item.href).slice(0, 2)).toEqual(["/normas", "/modelos"])
-  })
-
-  it("servidor e coordenador veem o mesmo menu principal", () => {
-    expect(navPrincipal("servidor")).toEqual(navPrincipal("coordenador"))
-  })
-
-  it("o servidor tem só a prontidão do órgão em configurações; o administrador geral, nada", () => {
-    expect(navSistema("servidor")).toEqual([
-      { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" },
+  it("o coordenador tem seis entradas, numa lista só: o trabalho, o que ele mantém e a conferência (§163)", () => {
+    expect(navegacao("coordenador").map((item) => item.label)).toEqual([
+      "Processos",
+      "Documentos",
+      "PCA",
+      "Padrões do Órgão",
+      "Equipe",
+      "Prontidão do Órgão",
     ])
-    expect(navSistema("admin_geral")).toHaveLength(0)
-  })
-
-  it("cada assunto das configurações é uma entrada de menu, e não uma aba escondida", () => {
-    // A tela única de abas obrigava a abrir /configuracoes para descobrir o que
-    // havia dentro; o menu agora nomeia cada assunto — normas e modelos à
-    // frente, porque definem o conteúdo dos documentos (§89).
-    expect(navSistema("coordenador").map((item) => item.href)).toEqual([
-      "/normas",
-      "/modelos",
-      "/configuracoes/timbre",
-      "/configuracoes/secretarias",
+    expect(hrefs("coordenador")).toEqual([
+      "/processos",
+      "/documentos",
       "/configuracoes/pca",
-      "/configuracoes/usuarios",
       "/configuracoes/orgao",
+      "/configuracoes/equipe",
       "/configuracoes/prontidao",
     ])
+  })
+
+  it("o servidor vê o trabalho e a prontidão do órgão, sem o que só o coordenador mantém", () => {
+    expect(hrefs("servidor")).toEqual(["/processos", "/documentos", "/configuracoes/prontidao"])
+  })
+
+  it("o painel do órgão saiu do menu: a primeira tela é a lista de processos (§163)", () => {
+    expect(hrefs("coordenador")).not.toContain("/painel")
+    expect(hrefs("servidor")).not.toContain("/painel")
   })
 
   it("todo item do menu aponta para rota que o perfil pode acessar", () => {
     // Menu que oferece rota bloqueada leva a pessoa a um redirecionamento sem
     // explicação.
     for (const perfil of perfis) {
-      for (const item of [...navPrincipal(perfil), ...navSistema(perfil)]) {
-        expect(rotaPermitida(perfil, item.href), `${perfil} → ${item.href}`).toBe(true)
+      for (const item of navegacao(perfil)) {
+        expect(rotaPermitida(perfil, item.href), `${perfil} em ${item.href}`).toBe(true)
       }
     }
+  })
+})
+
+describe("rota inicial", () => {
+  it("o administrador geral entra no painel do sistema; o órgão, na lista de processos", () => {
+    expect(rotaInicial("admin_geral")).toBe("/painel")
+    expect(rotaInicial("coordenador")).toBe("/processos")
+    expect(rotaInicial("servidor")).toBe("/processos")
+  })
+
+  it("a rota inicial de cada perfil é uma rota que ele pode acessar", () => {
+    // É para onde a guarda manda quem foi barrado: se fosse barrada também, a
+    // pessoa ficaria num laço de redirecionamento.
+    for (const perfil of perfis) {
+      expect(rotaPermitida(perfil, rotaInicial(perfil))).toBe(true)
+    }
+  })
+})
+
+describe("item ativo do menu", () => {
+  it("a própria rota e as telas dentro dela", () => {
+    expect(itemAtivo({ href: "/processos" }, "/processos")).toBe(true)
+    expect(itemAtivo({ href: "/processos" }, "/processos/novo")).toBe(true)
+    expect(itemAtivo({ href: "/processos" }, "/documentos")).toBe(false)
+  })
+
+  it("não acende por rota que só começa com o mesmo texto", () => {
+    expect(itemAtivo({ href: "/configuracoes/orgao" }, "/configuracoes/orgao-antigo")).toBe(false)
   })
 })

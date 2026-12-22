@@ -2,57 +2,61 @@
 
 import { useState } from "react"
 
-import { InfoBanner, Tag } from "@/components/ui"
 import { IconDownload } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { Dica } from "@/components/shared/suspenso"
 import { baixarTextoDaNormaGeral, semBaseGeral, type NormaGeral } from "@/lib/api/general-regulation-client"
 import { useNormasGerais } from "@/lib/api/hooks"
 import { formatData } from "@/lib/format"
-import { alteracaoDaVersao } from "@/lib/normas/norma-geral"
+import { mudancaDaNorma } from "@/lib/normas/norma-geral"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 
 /**
- * As normas gerais que vêm com a plataforma (ADR-098): só leitura.
+ * As normas gerais que vêm com a plataforma (ADR-098), numa dica (§163).
  *
- * <p>Ficam ao lado do acervo para o órgão ver que a lei já está ali e não
- * cadastrá-la de novo, e para saber de quando é o texto que a IA lê, o que
- * mudou na última atualização e o que ainda vai mudar (ADR-099).
+ * <p>Que a Lei 14.133 já está no sistema é o esperado: não ocupa a tela. Quem
+ * for cadastrá-la, ou quiser o texto que a IA lê e o que vai mudar nele
+ * (ADR-099), abre a dica.
  */
 export function NormasGerais() {
   const normas = useNormasGerais()
   if (normas.isError && semBaseGeral(normas.error)) return null
 
   return (
-    <section aria-labelledby="titulo-normas-gerais" className="mt-8">
-      <h2 id="titulo-normas-gerais" className="m-0 font-display text-lg font-bold text-text-1">
-        Normas gerais
-      </h2>
-      <p className="m-0 mt-1 mb-3 max-w-3xl text-sm text-text-3">
-        Vêm com a plataforma, para todos os órgãos, e a IA as lê depois das normas do órgão. Não precisam ser
-        cadastradas.
+    <Dica rotulo="Lei 14.133 já incluída">
+      <p className="m-0 mb-3 text-sm text-text-2">
+        Estas normas já vêm com o GeraDocs e se atualizam sozinhas. Não precisa cadastrá-las.
       </p>
       {normas.isPending ? (
         <LoadingState label="Carregando normas gerais..." />
       ) : normas.isError ? (
-        <div className="rounded-card border border-border bg-surface">
-          <ErrorState message={normas.error?.message} onRetry={() => void normas.refetch()} />
-        </div>
+        <ErrorState message={normas.error?.message} onRetry={() => void normas.refetch()} />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border-soft border-t border-border-soft">
           {normas.data.map((norma) => (
-            <CartaoDeNormaGeral key={norma.codigo} norma={norma} />
+            <LinhaDaNormaGeral key={norma.codigo} norma={norma} />
           ))}
         </div>
       )}
-    </section>
+    </Dica>
   )
 }
 
-function CartaoDeNormaGeral({ norma }: { norma: NormaGeral }) {
+function LinhaDaNormaGeral({ norma }: { norma: NormaGeral }) {
   const showToast = useToast()
   const [baixando, setBaixando] = useState(false)
   const nome = `${norma.codigo}-compilada-v${norma.versao}.txt`
+  const mudou =
+    norma.vigenteDesde &&
+    mudancaDaNorma(`Mudou em ${formatData(norma.vigenteDesde)}`, norma.alteradaPor, norma.dispositivosAlterados)
+  const vaiMudar =
+    norma.proxima &&
+    mudancaDaNorma(
+      `Muda em ${formatData(norma.proxima.vigenteDesde)}`,
+      norma.proxima.alteradaPor,
+      norma.proxima.dispositivosAlterados,
+    )
 
   const baixar = async () => {
     setBaixando(true)
@@ -67,55 +71,27 @@ function CartaoDeNormaGeral({ norma }: { norma: NormaGeral }) {
   }
 
   return (
-    <article aria-label={norma.citacao} className="rounded-card border border-border bg-surface p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 font-display text-md font-bold text-text-1">{norma.citacao}</h3>
-        <Tag tone="info">Norma geral</Tag>
+    <article aria-label={norma.citacao} className="flex items-start gap-3 py-3 last:pb-0">
+      <div className="min-w-0 flex-1">
+        <h3 className="m-0 text-sm font-semibold text-text-1">{norma.citacao}</h3>
+        <p className="m-0 mt-0.5 text-xs text-text-3">Texto vigente, lido no Planalto em {formatData(norma.compiladaEm)}.</p>
+        {mudou && <p className="m-0 mt-0.5 text-xs break-words text-text-3">{mudou}.</p>}
+        {vaiMudar && (
+          <p className="m-0 mt-0.5 text-xs break-words text-text-3">
+            {vaiMudar}. O GeraDocs troca o texto nessa data.
+          </p>
+        )}
       </div>
-      <p className="m-0 mt-1.5 text-base break-words text-text-2">{norma.ementa}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-md border border-border bg-ice px-3.5 py-2.5">
-        <span className="min-w-0 flex-1 text-sm text-text-2">
-          Texto compilado do Planalto em {formatData(norma.compiladaEm)}, versão {norma.versao}
-          {norma.vigenteDesde ? `, vigente desde ${formatData(norma.vigenteDesde)}` : ""}
-        </span>
-        <button
-          type="button"
-          disabled={baixando}
-          aria-label={`Baixar o texto da ${norma.citacao}`}
-          onClick={() => void baixar()}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 text-xs font-semibold text-royal disabled:opacity-60"
-        >
-          <IconDownload size={13} strokeWidth={2.5} />
-          {baixando ? "Baixando..." : "Baixar texto"}
-        </button>
-      </div>
-      <OQueMudou norma={norma} />
-      {norma.proxima && (
-        <InfoBanner className="mt-3">
-          A versão {norma.proxima.versao} entra em vigor em {formatData(norma.proxima.vigenteDesde)},{" "}
-          {alteracaoDaVersao(norma.proxima.alteradaPor, norma.proxima.dispositivosAlterados) ??
-            "só com anotações novas do Planalto"}
-          . Até lá vale a versão {norma.versao}.
-        </InfoBanner>
-      )}
+      <button
+        type="button"
+        disabled={baixando}
+        aria-label={`Baixar o texto da ${norma.citacao}`}
+        onClick={() => void baixar()}
+        className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 text-xs font-semibold text-royal disabled:opacity-60"
+      >
+        <IconDownload size={13} strokeWidth={2.5} />
+        {baixando ? "Baixando..." : "Baixar"}
+      </button>
     </article>
   )
-}
-
-/** A última atualização da versão que vale hoje: quem alterou e o quê, ou só as anotações do Planalto. */
-function OQueMudou({ norma }: { norma: NormaGeral }) {
-  const alteracao = alteracaoDaVersao(norma.alteradaPor, norma.dispositivosAlterados)
-  if (alteracao) {
-    return (
-      <p className="m-0 mt-2 text-sm break-words text-text-2">
-        Versão {norma.versao} {alteracao}.
-      </p>
-    )
-  }
-  if (norma.soAnotacoes) {
-    return (
-      <p className="m-0 mt-2 text-sm text-text-3">Na versão {norma.versao}, só as anotações do Planalto mudaram.</p>
-    )
-  }
-  return null
 }

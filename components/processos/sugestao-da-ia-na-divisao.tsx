@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useEstadoDaIa, usePreviaDaIaNaDivisao, useSugerirDivisaoComIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
@@ -131,12 +132,12 @@ export function SugestaoDaIaNaDivisao({
           <p className="m-0 text-sm text-text-2">
             Vai à IA só o texto sem lugar, com os dados pessoais trocados por marcadores. Tire o que não deve ir.
           </p>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <Lista dentro>
             {aberta.blocos.map((bloco) => {
               const rotulo = bloco.titulo ?? "Texto antes do primeiro título"
               const marcado = !tirados.has(bloco.bloco)
               return (
-                <li key={bloco.bloco} className="rounded-md border border-border-soft px-3 py-2">
+                <li key={bloco.bloco}>
                   <label className="flex cursor-pointer items-start gap-2">
                     <Checkbox
                       checked={marcado}
@@ -166,7 +167,7 @@ export function SugestaoDaIaNaDivisao({
                 </li>
               )
             })}
-          </ul>
+          </Lista>
 
           {aberta.foraDoEnvio.length > 0 && (
             <InfoBanner tone="warning">

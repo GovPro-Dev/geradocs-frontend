@@ -24,6 +24,7 @@ import {
   type VersaoNoAssistente,
   type VersoesPorTipo,
 } from "@/lib/dominio"
+import { Lista } from "@/components/shared/lista"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import { doTipo } from "@/lib/documentos"
 import { dataBrasiliaISO, formatarBytes } from "@/lib/format"
@@ -128,7 +129,7 @@ export function VersoesDoTipo({
               ? "A versão que o processo tem hoje. Outras versões, retificações ou anteriores, entram abaixo."
               : "Da mais antiga à mais nova: a última é a vigente. Use as setas para acertar a ordem."}
           </p>
-          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+          <Lista como="ol" dentro>
             {versoes.map((versao, i) => {
               const linha = `${id}-${versao.id}`
               const vigente = i === versoes.length - 1
@@ -141,7 +142,6 @@ export function VersoesDoTipo({
                 <li
                   key={versao.id}
                   aria-label={`${tipo}, versão ${i + 1} de ${versoes.length}: ${versao.arquivo.name}`}
-                  className="rounded-md border border-border bg-surface px-3.5 py-3"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs text-text-muted">{i + 1}.</span>
@@ -223,7 +223,7 @@ export function VersoesDoTipo({
                 </li>
               )
             })}
-          </ol>
+          </Lista>
           {foraDeOrdem && (
             <InfoBanner tone="warning">
               <span className="block">
@@ -285,14 +285,13 @@ export function DfdsDoIncorporado({
   return (
     <div className="flex flex-col gap-2.5">
       {dfds.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <Lista dentro>
           {dfds.map((dfd) => {
             const problema = problemaNoArquivoDoDfd(dfd.arquivo)
             return (
               <li
                 key={dfd.id}
                 aria-label={`DFD: ${dfd.arquivo.name}`}
-                className="rounded-md border border-border bg-surface px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 text-base font-medium break-words text-text-1">
@@ -319,7 +318,7 @@ export function DfdsDoIncorporado({
               </li>
             )
           })}
-        </ul>
+        </Lista>
       )}
       <FileUpload
         file={null}
@@ -383,7 +382,7 @@ export function OutrasPecasDaLista({
   return (
     <div className="flex flex-col gap-2.5">
       {pecas.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <Lista dentro>
           {pecas.map((peca, i) => {
             const linha = `${id}-${peca.id}`
             const problemaNoArquivo = problemaNoArquivoExterno(peca.arquivo)
@@ -394,7 +393,6 @@ export function OutrasPecasDaLista({
               <li
                 key={peca.id}
                 aria-label={`Peça: ${peca.arquivo.name}`}
-                className="rounded-md border border-border bg-surface px-3.5 py-3"
               >
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 text-base font-medium break-words text-text-1">
@@ -462,7 +460,7 @@ export function OutrasPecasDaLista({
               </li>
             )
           })}
-        </ul>
+        </Lista>
       )}
       {!desabilitada && (
         <FileUpload

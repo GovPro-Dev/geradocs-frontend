@@ -1,5 +1,6 @@
 "use client"
 
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { Button, FileButton, Tag } from "@/components/ui"
 import { IconCamera, IconTrash } from "@/components/ui/icons"
 import { FotoDePerfil } from "@/components/shared/foto-de-perfil"
@@ -54,9 +55,10 @@ export default function MeuPerfil() {
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
+      <TituloDaPagina titulo="Meu Perfil" />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Coluna 1 — identidade e foto */}
-        <div className="flex flex-col items-center rounded-card border border-border bg-surface p-6 text-center">
+        <div className="flex flex-col items-center rounded-card border border-border bg-surface p-5 text-center">
           <FotoDePerfil usuarioId={usuario.id} iniciais={usuario.iniciais} tamanho={96} className="text-3xl" />
 
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -103,9 +105,9 @@ export default function MeuPerfil() {
 
         {/* Coluna 2 — cadastro e senha */}
         <div className="flex flex-col gap-5">
-          <div className="rounded-card border border-border bg-surface p-6 lg:p-7">
+          <div className="rounded-card border border-border bg-surface p-5">
             <h2 className="m-0 mb-1.5 font-display text-md font-bold text-text-1">
-              Dados cadastrais
+              Dados Cadastrais
             </h2>
             <p className="m-0 mb-5 text-sm text-text-3">Alterados pela administração.</p>
 

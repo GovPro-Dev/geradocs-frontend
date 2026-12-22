@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
-import Usuarios from "@/app/(app)/configuracoes/usuarios/page"
+import { UsuariosDoOrgao as Usuarios } from "@/components/configuracoes/usuarios-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"
@@ -71,10 +71,10 @@ describe("usuários da entidade", () => {
     comCoordenador([servidora, { ...servidora, id: "outro", name: "João da Silva", registrationNumber: null }])
     renderizar(<Usuarios />)
 
-    expect(await screen.findByRole("columnheader", { name: "Matrícula" })).toBeInTheDocument()
+    expect(await screen.findByRole("columnheader", { name: "Cargo e Matrícula" })).toBeInTheDocument()
     expect(screen.getByText("MAT-4471")).toBeInTheDocument()
     // Sem matrícula, diz isso, e não uma célula vazia que parece erro de carga.
-    expect(screen.getByText("Não informada", { selector: "td" })).toBeInTheDocument()
+    expect(screen.getByText("Sem matrícula")).toBeInTheDocument()
   })
 
   it("a senha de primeiro acesso aparece depois de cadastrar", async () => {

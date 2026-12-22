@@ -720,21 +720,21 @@ describe("o cartão do processo", () => {
     ])
     renderizar(<ManifestacoesDoProcesso processoId={PROCESSO} />)
     expect(await screen.findByText("2 manifestações.")).toBeInTheDocument()
-    expect(screen.getByText("3 apontamentos abertos")).toBeInTheDocument()
-    expect(screen.getByText("2 condicionam o seguimento")).toBeInTheDocument()
+    expect(screen.getByText("3 apontamentos a responder")).toBeInTheDocument()
+    expect(screen.getByText("2 são condição para seguir")).toBeInTheDocument()
   })
 
   it("uma só, sem aberto, diz que está tudo atendido; um que condiciona fica no singular", async () => {
     comLista([item({})])
     const { unmount } = renderizar(<ManifestacoesDoProcesso processoId={PROCESSO} />)
-    expect(await screen.findByText("1 manifestação, sem apontamento aberto.")).toBeInTheDocument()
-    expect(screen.queryByText(/condiciona/)).not.toBeInTheDocument()
+    expect(await screen.findByText("1 manifestação, sem apontamento a responder.")).toBeInTheDocument()
+    expect(screen.queryByText(/condição para seguir/)).not.toBeInTheDocument()
     unmount()
 
     comLista([item({ openFindings: 1, openConditioningFindings: 1 })])
     renderizar(<ManifestacoesDoProcesso processoId={PROCESSO} />)
-    expect(await screen.findByText("1 condiciona o seguimento")).toBeInTheDocument()
-    expect(screen.getByText("1 apontamento aberto")).toBeInTheDocument()
+    expect(await screen.findByText("1 é condição para seguir")).toBeInTheDocument()
+    expect(screen.getByText("1 apontamento a responder")).toBeInTheDocument()
   })
 
   it("carregando e com erro, diz o estado", async () => {

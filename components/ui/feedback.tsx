@@ -15,8 +15,20 @@ const statusCfg: Record<StatusProcesso, { pill: string; dot: string }> = {
   concluido: { pill: "bg-status-done-bg text-status-done-fg", dot: "bg-status-done-dot" },
 }
 
-export function StatusBadge({ status, size = "md" }: { status: StatusProcesso; size?: "sm" | "md" }) {
-  const c = statusCfg[status]
+export function StatusBadge({
+  status,
+  size = "md",
+  desfecho,
+}: {
+  status: StatusProcesso
+  size?: "sm" | "md"
+  /**
+   * Como terminou o processo encerrado sem contratação ("Revogado", "Anulado",
+   * "Arquivado"): toma o lugar do rótulo, em cinza. O verde fica para o que deu certo.
+   */
+  desfecho?: string
+}) {
+  const c = desfecho ? statusCfg.rascunho : statusCfg[status]
   return (
     <span
       className={`inline-flex items-center gap-1.25 rounded-full font-semibold tracking-badge whitespace-nowrap ${c.pill} ${
@@ -24,7 +36,7 @@ export function StatusBadge({ status, size = "md" }: { status: StatusProcesso; s
       }`}
     >
       <span className={`size-1.25 shrink-0 rounded-full ${c.dot}`} />
-      {STATUS_PROCESSO_LABEL[status]}
+      {desfecho ?? STATUS_PROCESSO_LABEL[status]}
     </span>
   )
 }
@@ -157,7 +169,8 @@ const COR_DO_SEGMENTO = {
 /**
  * Barra com um segmento por item. Obrigatórios em azul (forte quando feitos,
  * claro quando faltam); opcionais em cinza (escuro feitos, claro faltam). O
- * percentual, o valor da barra e o texto contam só os obrigatórios.
+ * percentual, o valor da barra e o texto contam só os obrigatórios. A barra que
+ * só tem opcionais conta os próprios, e segue em cinza.
  */
 export function ProgressoSegmentado({
   segmentos,
@@ -174,12 +187,14 @@ export function ProgressoSegmentado({
   const opcionais = segmentos.filter((s) => !s.obrigatorio)
   const feitos = obrigatorios.filter((s) => s.feito).length
   const opcionaisFeitos = opcionais.filter((s) => s.feito).length
-  const percentual = obrigatorios.length === 0 ? 100 : Math.round((feitos / obrigatorios.length) * 100)
-  const resumo =
-    `${feitos} de ${obrigatorios.length} ${obrigatorios.length === 1 ? "obrigatório" : "obrigatórios"}` +
-    (opcionais.length > 0
-      ? `; ${opcionaisFeitos} de ${opcionais.length} ${opcionais.length === 1 ? "opcional" : "opcionais"}, que não contam`
-      : "")
+  const soOpcionais = obrigatorios.length === 0 && opcionais.length > 0
+  const [contados, total] = soOpcionais ? [opcionaisFeitos, opcionais.length] : [feitos, obrigatorios.length]
+  const percentual = total === 0 ? 100 : Math.round((contados / total) * 100)
+  const textoDosOpcionais = `${opcionaisFeitos} de ${opcionais.length} ${opcionais.length === 1 ? "opcional" : "opcionais"}`
+  const resumo = soOpcionais
+    ? textoDosOpcionais
+    : `${feitos} de ${obrigatorios.length} ${obrigatorios.length === 1 ? "obrigatório" : "obrigatórios"}` +
+      (opcionais.length > 0 ? `; ${textoDosOpcionais}, que não contam` : "")
   // Obrigatórios primeiro, depois os opcionais, cada grupo na ordem recebida.
   const ordenados = [...obrigatorios, ...opcionais]
   return (

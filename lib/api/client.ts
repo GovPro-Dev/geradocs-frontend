@@ -472,8 +472,9 @@ export async function getResumoDocumentos(): Promise<ResumoDocumentos> {
   return {
     total: resumo.total,
     esteMes: resumo.esteMes,
-    // O servidor mede em bytes; converter é decisão de apresentação.
-    armazenamentoMB: Math.round(resumo.bytesArmazenados / 1024 / 1024),
+    // O espaço ocupado interessa à GovPro, e não ao órgão: a tela mostra o
+    // ritmo da semana no lugar dele (§163).
+    ultimosSeteDias: resumo.ultimosSeteDias,
   }
 }
 
@@ -771,12 +772,15 @@ export async function criarEntidade(input: NovaEntidadeInput): Promise<Tenant> {
 }
 
 /**
- * Muda o limite de usuários do plano da entidade. Só o administrador da
+ * Muda o nome e o limite de usuários do plano da entidade. O limite, só o administrador da
  * plataforma — o servidor recusa o resto com 403, e recusa (400) limite abaixo
  * dos usuários ativos.
  */
-export async function atualizarLimiteDeUsuarios(id: string, limiteUsuarios: number): Promise<Tenant> {
-  return atualizarEntidadeNaApi(id, { limiteUsuarios })
+export async function atualizarEntidade(
+  id: string,
+  mudancas: { nome?: string; limiteUsuarios?: number },
+): Promise<Tenant> {
+  return atualizarEntidadeNaApi(id, mudancas)
 }
 
 export async function removerEntidade(id: string): Promise<void> {
