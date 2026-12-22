@@ -176,5 +176,6 @@ test("a revisão que ficou sem decisão volta como diferença, e descartar a rej
 
   await bloco.getByRole("button", { name: "Descartar" }).click()
   await expect(bloco.getByRole("heading", { name: "Revisão da IA para atender" })).toBeHidden()
-  expect(rejeitadas).toEqual(["proposta-2"])
+  // A tela esconde a revisão antes de a recusa chegar ao servidor.
+  await expect.poll(() => rejeitadas).toEqual(["proposta-2"])
 })
