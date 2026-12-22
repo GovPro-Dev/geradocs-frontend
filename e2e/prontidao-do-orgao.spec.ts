@@ -30,9 +30,9 @@ test("o coordenador abre a prontidão pelo menu e segue o atalho do timbre", asy
   await page.goto(rota("/processos"))
   await page.getByRole("link", { name: "Prontidão do Órgão" }).click()
   await expect(page).toHaveURL(/\/configuracoes\/prontidao\/?$/)
-  await expect(page.getByText(/4 de 9 itens prontos\./)).toBeVisible()
-  const timbre = page.getByRole("listitem", { name: "Timbre com Brasão" })
-  await expect(timbre.getByText("Timbre não configurado.")).toBeVisible()
+  await expect(page.getByText("2 de 6 prontos.")).toBeVisible()
+  const timbre = page.getByRole("listitem", { name: "Timbre" })
+  await expect(timbre.getByText("Não configurado.")).toBeVisible()
   await timbre.getByRole("link", { name: "Abrir Timbre" }).click()
   // O timbre é a primeira seção dos Padrões do Órgão (§163).
   await expect(page).toHaveURL(/\/configuracoes\/orgao\/?#timbre$/)
