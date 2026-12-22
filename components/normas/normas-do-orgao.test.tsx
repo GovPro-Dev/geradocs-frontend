@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import NormasDoOrgao from "@/app/(app)/normas/page"
+import { NormasDoOrgao } from "@/components/normas/normas-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
@@ -70,7 +70,7 @@ describe("normas do órgão", () => {
     expect(screen.getByText("Vigente")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Baixar decreto-10210.pdf" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Versões anteriores \(1\)/ })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Cadastrar Norma/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Nova Norma/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Revogar" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Excluir" })).not.toBeInTheDocument()
   })
@@ -83,7 +83,7 @@ describe("normas do órgão", () => {
     expect(await screen.findByRole("button", { name: "Revogar" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Editar dados" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Trocar arquivo" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Cadastrar Norma/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Nova Norma/ })).toBeInTheDocument()
   })
 
   it("aponta o PDF digitalizado, que a IA não vai conseguir ler", async () => {
@@ -120,9 +120,8 @@ describe("normas do órgão", () => {
     comNormas([])
     renderizar(<NormasDoOrgao />)
 
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
-    const enviar = screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)
-    await userEvent.click(enviar!)
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar Norma" }))
 
     expect(screen.getByText("Informe a ementa ou o assunto da norma.")).toBeInTheDocument()
     expect(screen.getByText(/Anexe o arquivo da norma/)).toBeInTheDocument()
@@ -141,7 +140,7 @@ describe("normas do órgão", () => {
     )
     renderizar(<NormasDoOrgao />)
 
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
     await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "11.002")
     await userEvent.type(screen.getByPlaceholderText(/Regulamenta a Lei nº 14.133\/2021 no âmbito/), "Novo regulamento")
     await userEvent.upload(
@@ -155,7 +154,7 @@ describe("normas do órgão", () => {
     expect(
       screen.getByText("Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso."),
     ).toBeInTheDocument()
-    await userEvent.click(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)!)
+    await userEvent.click(screen.getByRole("button", { name: "Cadastrar Norma" }))
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Norma cadastrada. A norma substituída foi revogada."))
     expect(dados).toMatchObject({ number: "11.002", replaces: decreto.id })
@@ -165,7 +164,7 @@ describe("normas do órgão", () => {
     comPerfil("COORDENADOR")
     comNormas([])
     renderizar(<NormasDoOrgao />)
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
     expect(screen.queryByRole("button", { name: "Norma que esta substitui" })).not.toBeInTheDocument()
   })
 
@@ -174,7 +173,7 @@ describe("normas do órgão", () => {
     comNormas([])
     renderizar(<NormasDoOrgao />)
 
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
     expect(screen.queryByText(/Como o tribunal escreve/)).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText("Ex.: 10.210/2025")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
@@ -189,7 +188,7 @@ describe("normas do órgão", () => {
     comNormas([])
     renderizar(<NormasDoOrgao />)
 
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
     await userEvent.type(screen.getByPlaceholderText("Ex.: 10.210/2025"), "14.133/2021")
     expect(screen.queryByText(/já vem com a plataforma/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Espécie da norma" }))
@@ -198,7 +197,7 @@ describe("normas do órgão", () => {
     expect(
       screen.getByText("A Lei nº 14.133/2021 já vem com a plataforma, em Normas gerais: não precisa cadastrá-la."),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: "Cadastrar Norma" }).at(-1)).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Cadastrar Norma" })).toBeEnabled()
   })
 
   it("abaixo do acervo do órgão, as normas gerais da plataforma, só para leitura", async () => {
@@ -227,7 +226,7 @@ describe("normas do órgão", () => {
     comPerfil("COORDENADOR")
     comNormas([])
     renderizar(<NormasDoOrgao />)
-    await userEvent.click(await screen.findByRole("button", { name: /Cadastrar Norma/ }))
+    await userEvent.click(await screen.findByRole("button", { name: /Nova Norma/ }))
     await userEvent.type(screen.getByRole("textbox", { name: /Ementa ou assunto/ }), "Regulamenta a dispensa")
     cleanup()
 

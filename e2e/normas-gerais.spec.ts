@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { comNormasGerais, comSessao, rota, sessaoServidor } from "./api"
 
-// A tela de Normas é do coordenador (lib/auth/acesso.ts).
+// As normas são uma seção dos Padrões do Órgão, do coordenador (lib/auth/acesso.ts, §163).
 const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } }
 
 /**
@@ -25,7 +25,7 @@ test("o coordenador vê as normas gerais e baixa o texto da lei", async ({ page 
     })
   })
 
-  await page.goto(rota("/normas"))
+  await page.goto(rota("/configuracoes/orgao#normas"))
   const lei = page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
   await expect(lei.getByText("Norma geral")).toBeVisible()
   await expect(lei.getByText("Texto compilado do Planalto em 12/12/2026, versão 1")).toBeVisible()
@@ -57,7 +57,7 @@ test("a Lei 14.133 atualizada mostra quem alterou e a versão que ainda vai entr
     },
   })
 
-  await page.goto(rota("/normas"))
+  await page.goto(rota("/configuracoes/orgao#normas"))
   const lei = page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
   await expect(
     lei.getByText("Texto compilado do Planalto em 15/12/2026, versão 2, vigente desde 15/12/2026"),
@@ -76,8 +76,8 @@ test("o coordenador que cadastra a Lei 14.133 é avisado de que ela já vem com 
   await comSessao(page, coordenador)
   await comNormasGerais(page)
 
-  await page.goto(rota("/normas"))
-  await page.getByRole("button", { name: "Cadastrar Norma" }).click()
+  await page.goto(rota("/configuracoes/orgao#normas"))
+  await page.getByRole("button", { name: "Nova Norma" }).click()
   await page.getByRole("button", { name: "Espécie da norma" }).click()
   await page.getByRole("option", { name: "Lei" }).click()
   await page.getByPlaceholder("Ex.: 10.210/2025").fill("14.133")
@@ -96,7 +96,7 @@ test("com o back-end ainda sem a base geral, a tela de Normas segue sem a seçã
     return r.fulfill({ status: 404, json: { detail: "Não encontrado." } })
   })
 
-  await page.goto(rota("/normas"))
+  await page.goto(rota("/configuracoes/orgao#normas"))
   await expect(page.getByText(/Nenhuma norma cadastrada/)).toBeVisible()
   await expect.poll(() => pedidos).toBe(1)
   await expect(page.getByRole("heading", { name: "Normas gerais" })).toHaveCount(0)

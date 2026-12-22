@@ -1,7 +1,5 @@
 import Link from "next/link"
 
-import { ROTA_PAINEL } from "@/lib/auth/acesso"
-
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-ice p-7">
@@ -25,7 +23,7 @@ export default function NotFound() {
       <p className="m-0 max-w-[420px] text-center text-md text-text-3">
         O endereço acessado não existe ou foi movido. Verifique o número do processo ou volte ao início.
       </p>
-      {/* A raiz é a página da GovPro (§126): quem chega pelo site volta a ela; quem usa o sistema vai ao painel. */}
+      {/* A raiz é a página da GovPro (§126): quem chega pelo site volta a ela. Quem usa o sistema passa pelo login, que leva quem já entrou à tela inicial do perfil (§163). */}
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Link
           href="/"
@@ -34,10 +32,10 @@ export default function NotFound() {
           Ir para o Início
         </Link>
         <Link
-          href={ROTA_PAINEL}
+          href="/login"
           className="inline-flex h-10 items-center rounded-md border border-border bg-surface px-5 text-md font-semibold text-text-1 no-underline transition-colors hover:bg-ice"
         >
-          Ir para o Painel
+          Ir para o Sistema
         </Link>
       </div>
     </div>

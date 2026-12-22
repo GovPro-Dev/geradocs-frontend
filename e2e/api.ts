@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 /**
  * Dublê da API para a jornada de ponta a ponta.
@@ -12,6 +12,18 @@ const API = "**/api/v1"
 
 /** Prefixo do app no GitHub Pages. Toda navegação do e2e passa por aqui. */
 export const APP = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
+
+/**
+ * Salva a seção aberta no editor sem avançar, e espera a gravação.
+ *
+ * O editor não tem mais o botão "Salvar Rascunho" (§163): o texto é salvo ao
+ * avançar, ao trocar de seção e ao sair. Para guardar sem declarar a seção
+ * concluída, o atalho é Ctrl+S (Cmd+S no Mac).
+ */
+export async function salvarSemAvancar(page: Page) {
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect(page.getByRole("status").filter({ hasText: /^Salvo$/ })).toBeVisible()
+}
 
 /** Caminho absoluto de uma rota do app — com o prefixo da publicação, se houver. */
 export function rota(caminho = "/") {

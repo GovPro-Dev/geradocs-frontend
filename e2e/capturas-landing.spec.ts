@@ -195,7 +195,7 @@ test("etapa 4: revisar a proposta", async ({ page }) => {
   await page.getByRole("button", { name: "Gerar com IA" }).click()
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue(NECESSIDADE)
   await expect(page.getByText("Rascunho gerado.")).toBeHidden({ timeout: 15_000 })
-  await fotografar(page, "proposta", page.getByRole("button", { name: /Salvar Rascunho/ }))
+  await fotografar(page, "proposta", page.getByRole("button", { name: /Salvar e Avançar/ }))
 })
 
 test("etapa 5: gerar o arquivo", async ({ page }) => {

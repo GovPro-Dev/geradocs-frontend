@@ -53,10 +53,10 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
     await r.fulfill({ json: { content: lista, totalElements: lista.length, number: 0, totalPages: 1 } })
   })
 
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
   await page.getByRole("link", { name: "Incorporar Processo" }).click()
   await expect(page).toHaveURL(/\/processos\/incorporar\/?$/)
-  await expect(page.getByRole("banner").getByText("Incorporar Processo")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Incorporar Processo" })).toBeVisible()
   await expect(page.getByText(/já foi aberto no órgão, fora da plataforma/)).toBeVisible()
 
   // A modalidade de hoje primeiro; depois os documentos, que podem ficar todos para elaborar.

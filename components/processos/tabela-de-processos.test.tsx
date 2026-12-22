@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { ProcessosRecentes } from "@/components/processos/processos-recentes"
+import { TabelaDeProcessos } from "@/components/processos/tabela-de-processos"
 import { renderizar, screen, userEvent, within } from "@/lib/teste/renderizar"
 import type { Processo } from "@/lib/types"
 
@@ -14,6 +14,7 @@ const processo = (extra: Partial<Processo>) =>
     objeto: OBJETO_LONGO,
     secretaria: "Secretaria de Planejamento e Governança",
     status: "em_elaboracao",
+    modalidade: "Pregão Eletrônico",
     valorEstimado: 96318,
     responsavel: "Ana Paula Ribeiro",
     ultimaMovimentacaoEm: "2026-12-14T20:32:00Z",
@@ -24,15 +25,46 @@ const processo = (extra: Partial<Processo>) =>
 
 const cabecalhos = () => screen.getAllByRole("columnheader").map((th) => th.textContent)
 
-describe("ProcessosRecentes", () => {
-  it("cinco colunas, da identidade ao tempo; valor e secretaria não têm coluna", () => {
-    renderizar(<ProcessosRecentes processos={[processo({})]} onAbrir={() => {}} />)
-    expect(cabecalhos()).toEqual(["Processo", "Status", "Documentos", "Responsável", "Movimentação"])
-    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument()
+describe("TabelaDeProcessos", () => {
+  it("seis colunas, da identidade ao tempo; a secretaria não tem coluna", () => {
+    renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />)
+    expect(cabecalhos()).toEqual([
+      "Processo",
+      "Modalidade e Valor",
+      "Status",
+      "Documentos",
+      "Responsável",
+      "Movimentação",
+    ])
+  })
+
+  it("a modalidade e o valor na coluna e, enquanto ela não cabe, na célula do processo", () => {
+    const { container } = renderizar(
+      <TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />,
+    )
+    const coluna = container.querySelectorAll("tbody td")[1] as HTMLElement
+    expect(within(coluna).getByText("R$ 96.318,00")).toHaveClass("font-mono", "whitespace-nowrap")
+    const modalidade = coluna.querySelector("span")?.textContent ?? ""
+    expect(modalidade).not.toBe("")
+
+    const naCelula = container.querySelector('[data-no-lugar-de="modalidade-e-valor"]') as HTMLElement
+    expect(naCelula).toHaveClass("@min-[76rem]:hidden")
+    expect(naCelula).toHaveTextContent(`${modalidade} · R$ 96.318,00`)
+  })
+
+  it("o processo incorporado leva a marca ao lado do número", () => {
+    renderizar(
+      <TabelaDeProcessos
+        vazio="Nenhum processo aberto ainda"
+        processos={[processo({ incorporacao: { abertoNoOrgaoEm: "2026-03-02" } as Processo["incorporacao"] })]}
+        onAbrir={() => {}}
+      />,
+    )
+    expect(screen.getByText("Incorporado")).toBeInTheDocument()
   })
 
   it("o objeto em duas linhas, com o texto inteiro na dica; número e secretaria embaixo", () => {
-    renderizar(<ProcessosRecentes processos={[processo({})]} onAbrir={() => {}} />)
+    renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />)
     const objeto = screen.getByRole("button", { name: OBJETO_LONGO })
     expect(objeto).toHaveAttribute("title", OBJETO_LONGO)
     expect(within(objeto).getByText(OBJETO_LONGO)).toHaveClass("line-clamp-2")
@@ -41,12 +73,12 @@ describe("ProcessosRecentes", () => {
   })
 
   it("sem secretaria, só o número", () => {
-    renderizar(<ProcessosRecentes processos={[processo({ secretaria: "" })]} onAbrir={() => {}} />)
+    renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({ secretaria: "" })]} onAbrir={() => {}} />)
     expect(screen.getByText("PROC-2026-000022").parentElement).toHaveTextContent(/^PROC-2026-000022$/)
   })
 
   it("as colunas entram pela largura do cartão, e o que não tem coluna vem na célula do processo", () => {
-    const { container } = renderizar(<ProcessosRecentes processos={[processo({})]} onAbrir={() => {}} />)
+    const { container } = renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />)
     expect(container.firstElementChild).toHaveClass("@container")
     const classesDo = (nome: string) => screen.getByRole("columnheader", { name: nome })
     expect(classesDo("Processo")).not.toHaveClass("hidden")
@@ -54,11 +86,13 @@ describe("ProcessosRecentes", () => {
     expect(classesDo("Documentos")).toHaveClass("hidden", "@2xl:table-cell")
     expect(classesDo("Responsável")).toHaveClass("hidden", "@4xl:table-cell")
     expect(classesDo("Movimentação")).toHaveClass("hidden", "@min-[60rem]:table-cell")
+    expect(classesDo("Modalidade e Valor")).toHaveClass("hidden", "@min-[76rem]:table-cell")
 
     // As células de cada linha acompanham o cabeçalho.
     const celulas = Array.from(container.querySelectorAll("tbody tr td"))
     expect(celulas.map((td) => td.className.match(/@[\w[\]-]+:table-cell/)?.[0] ?? "sempre")).toEqual([
       "sempre",
+      "@min-[76rem]:table-cell",
       "@lg:table-cell",
       "@2xl:table-cell",
       "@4xl:table-cell",
@@ -76,14 +110,15 @@ describe("ProcessosRecentes", () => {
 
   it("a situação é o selo do status e, embaixo, os avisos em texto, sem selo", () => {
     const { container } = renderizar(
-      <ProcessosRecentes
+      <TabelaDeProcessos
+        vazio="Nenhum processo aberto ainda"
         processos={[
           processo({ apontamentosAbertos: { total: 2, condicionantes: 1 }, arquivamentoSugeridoEm: "2026-12-10T12:00:00Z" }),
         ]}
         onAbrir={() => {}}
       />,
     )
-    const coluna = container.querySelectorAll("tbody td")[1] as HTMLElement
+    const coluna = container.querySelectorAll("tbody td")[2] as HTMLElement
     expect(within(coluna).getByText("Em Elaboração")).toBeInTheDocument()
 
     // O texto não parte no meio: só o complemento pode descer de linha.
@@ -103,7 +138,8 @@ describe("ProcessosRecentes", () => {
 
   it("o processo concluído mostra como terminou, sem os apontamentos que só se respondem reaberto", () => {
     const { container } = renderizar(
-      <ProcessosRecentes
+      <TabelaDeProcessos
+        vazio="Nenhum processo aberto ainda"
         processos={[
           processo({
             status: "concluido",
@@ -114,22 +150,22 @@ describe("ProcessosRecentes", () => {
         onAbrir={() => {}}
       />,
     )
-    const coluna = container.querySelectorAll("tbody td")[1] as HTMLElement
+    const coluna = container.querySelectorAll("tbody td")[2] as HTMLElement
     expect(within(coluna).getByText("Concluído")).toBeInTheDocument()
     expect(within(coluna).getByText("Revogado").parentElement).toHaveClass("font-medium", "text-text-muted")
     expect(screen.queryByText(/apontamento/)).not.toBeInTheDocument()
   })
 
   it("documentos com a barra na largura da célula", () => {
-    const { container } = renderizar(<ProcessosRecentes processos={[processo({})]} onAbrir={() => {}} />)
-    const barras = within(container.querySelectorAll("tbody td")[2] as HTMLElement).getAllByRole("progressbar")
+    const { container } = renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />)
+    const barras = within(container.querySelectorAll("tbody td")[3] as HTMLElement).getAllByRole("progressbar")
     expect(barras).toHaveLength(1)
     expect(barras[0]?.parentElement).toHaveClass("w-full")
     expect(screen.getAllByText(/1 de 3 obrigatórios/)).toHaveLength(2)
   })
 
   it("responsável e a data da movimentação, com a hora na dica", () => {
-    renderizar(<ProcessosRecentes processos={[processo({})]} onAbrir={() => {}} />)
+    renderizar(<TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({})]} onAbrir={() => {}} />)
     expect(screen.getByText("Ana Paula Ribeiro")).toBeInTheDocument()
     const data = screen.getByText("14/12/2026")
     expect(data).toHaveAttribute("title", "14/12/2026 às 17:32")
@@ -139,7 +175,7 @@ describe("ProcessosRecentes", () => {
   it("a linha abre o processo, pelo clique e pelo teclado no objeto", async () => {
     const onAbrir = vi.fn()
     renderizar(
-      <ProcessosRecentes processos={[processo({}), processo({ id: "p2", objeto: "Outro processo" })]} onAbrir={onAbrir} />,
+      <TabelaDeProcessos vazio="Nenhum processo aberto ainda" processos={[processo({}), processo({ id: "p2", objeto: "Outro processo" })]} onAbrir={onAbrir} />,
     )
     // Clicar fora do objeto, numa célula qualquer da linha, também abre.
     const [responsavelDaPrimeira] = screen.getAllByText("Ana Paula Ribeiro")
@@ -152,9 +188,9 @@ describe("ProcessosRecentes", () => {
     expect(onAbrir).toHaveBeenCalledTimes(2)
   })
 
-  it("sem processo, diz que nada se movimentou ainda", () => {
-    renderizar(<ProcessosRecentes processos={[]} onAbrir={() => {}} />)
-    expect(screen.getByText("Nenhum processo movimentado ainda")).toBeInTheDocument()
+  it("sem processo, diz o que a tela mandou dizer", () => {
+    renderizar(<TabelaDeProcessos vazio="Nenhum processo encontrado" processos={[]} onAbrir={() => {}} />)
+    expect(screen.getByText("Nenhum processo encontrado")).toBeInTheDocument()
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
   })
 })

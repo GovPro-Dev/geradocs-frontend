@@ -55,18 +55,18 @@ app/                    # ROTAS (App Router) — cada pasta = um segmento de URL
   not-found.tsx         # 404
   (auth)/               # login e redefinição de senha, sem shell
   (app)/                # shell autenticado (guarda de sessão + RBAC)
-    page.tsx            # Dashboard (ou Painel do Sistema p/ admin)  /
+    painel/             # Painel do Sistema, só do admin geral  /painel
     processos/          # Lista, wizard (novo/), hub (detalhe/), DFD (dfd/) e
                         #   editor de documentos (documento/). O id do processo é
                         #   query param (?id=), não segmento — static export, §22 decisions.md
     documentos/         # Repositório de documentos       /documentos
-    configuracoes/      # Um menu por assunto: timbre/, secretarias/, pca/, usuarios/
-                        #   (/configuracoes redireciona para o primeiro)
+    configuracoes/      # orgao/ (Padrões do Órgão), equipe/, pca/ e prontidao/
+                        #   (/configuracoes e os endereços antigos redirecionam)
     perfil/             # Meu Perfil                      /perfil
     admin/              # Admin geral: entidades e servidores  /admin/*
 components/             # INTERFACE REUTILIZÁVEL
   ui/                   # Design System em TSX — importe SEMPRE de "@/components/ui"
-  layout/               # Moldura: AppShell, Sidebar, Header, GuardaSessao
+  layout/               # Moldura: AppShell, Sidebar, GuardaSessao, TituloDaPagina
   documentos/           # Painéis de domínio do editor (ATA, quantidades, valor)
   shared/               # Apoios: providers (Query+Toast), estados (loading/erro/vazio), tabela
 lib/                    # DADOS E DOMÍNIO (TypeScript puro)

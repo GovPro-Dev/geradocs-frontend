@@ -9,16 +9,18 @@ import {
   prestesALogar,
   processo,
   rota,
+  salvarSemAvancar,
   semSessao,
   sessaoAdmin,
+  sessaoServidor,
 } from "./api"
 
 /**
- * O menu aparece em mais de um lugar no DOM (barra fixa no desktop, gaveta no
- * celular, atalhos no painel). Sem escopo, o seletor encontra três elementos e
- * o teste falha por ambiguidade, não por defeito.
+ * Há mais de uma navegação na página (o menu, o paginador da lista, as seções
+ * de uma tela). Sem escopo, o seletor encontra várias e o teste falha por
+ * ambiguidade, não por defeito.
  */
-const menuLateral = (page: Page) => page.getByRole("navigation").first()
+const menuLateral = (page: Page) => page.getByRole("navigation", { name: "Menu principal" })
 
 test.describe("guarda de sessão", () => {
   test("sem sessão, qualquer rota do app leva ao login", async ({ page }) => {
@@ -44,7 +46,7 @@ test.describe("guarda de sessão", () => {
     await expect(page).toHaveURL(/\/login\/?$/)
   })
 
-  test("com credencial válida, entra e chega ao painel", async ({ page }) => {
+  test("com credencial válida, entra e chega aos processos", async ({ page }) => {
     await prestesALogar(page)
     await page.goto(rota("/login"))
 
@@ -64,21 +66,39 @@ test.describe("guarda de sessão", () => {
   test("backend fora do ar mostra o motivo, não uma tela quebrada", async ({ page }) => {
     await page.route("**/api/v1/**", (rota) => rota.abort("failed"))
 
-    await page.goto(rota("/painel"))
+    await page.goto(rota("/processos"))
 
     await expect(page.getByText(/Servidor Indisponível|CPF/i).first()).toBeVisible()
   })
 })
 
 test.describe("navegação por perfil", () => {
-  test("o servidor vê processos e documentos", async ({ page }) => {
+  test("o servidor vê processos e documentos, numa lista só", async ({ page }) => {
     await comSessao(page)
 
-    await page.goto(rota("/painel"))
+    await page.goto(rota("/processos"))
 
     await expect(menuLateral(page).getByRole("link", { name: "Processos" })).toBeVisible()
     await expect(menuLateral(page).getByRole("link", { name: "Documentos" })).toBeVisible()
     await expect(menuLateral(page).getByRole("link", { name: "Entidades" })).toHaveCount(0)
+    // O dashboard virou a lista de processos, e o menu não tem mais subdivisão (§163).
+    await expect(menuLateral(page).getByRole("link", { name: "Dashboard" })).toHaveCount(0)
+    await expect(menuLateral(page).getByText(/^(Principal|Configurações)$/)).toHaveCount(0)
+  })
+
+  test("o coordenador vê os Padrões do Órgão e a Equipe no lugar dos seis menus de antes", async ({ page }) => {
+    await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+
+    await page.goto(rota("/processos"))
+
+    await expect(menuLateral(page).getByRole("link")).toHaveText([
+      "Processos",
+      "Documentos",
+      "PCA",
+      "Padrões do Órgão",
+      "Equipe",
+      "Prontidão do Órgão",
+    ])
   })
 
   test("o administrador geral vê a área do sistema, não a de processos", async ({ page }) => {
@@ -91,36 +111,52 @@ test.describe("navegação por perfil", () => {
     await expect(menuLateral(page).getByRole("link", { name: "Processos" })).toHaveCount(0)
   })
 
-  test("rota fora do perfil devolve para o painel", async ({ page }) => {
+  test("rota fora do perfil devolve para a primeira tela do perfil", async ({ page }) => {
     await comSessao(page)
 
     await page.goto(rota("/admin/entidades"))
 
     // O RBAC de rota é conveniência de interface — quem barra de verdade é o
     // backend —, mas mostrar a tela e depois falhar seria pior que não mostrar.
+    await expect(page).toHaveURL(new RegExp(`^http://localhost:\\d+${APP}/processos/?$`))
+
+    // O endereço do antigo dashboard do órgão leva à lista de processos (§163).
+    await page.goto(rota("/painel"))
+    await expect(page).toHaveURL(new RegExp(`^http://localhost:\\d+${APP}/processos/?$`))
+  })
+
+  test("o administrador geral que abre a lista de processos volta ao painel do sistema", async ({ page }) => {
+    await comSessao(page, sessaoAdmin)
+
+    await page.goto(rota("/processos"))
+
     await expect(page).toHaveURL(new RegExp(`^http://localhost:\\d+${APP}/painel/?$`))
   })
 
-  test("o título do cabeçalho acompanha a rota", async ({ page }) => {
+  test("não há barra superior: cada página traz o próprio título, e o menu marca a rota", async ({ page }) => {
     await comSessao(page)
-    const titulo = page.locator("header h1")
+    const titulo = page.getByRole("main").getByRole("heading", { level: 1 })
 
-    // O cabeçalho, o menu e o RBAC comparam a rota por igualdade
-    // ("/processos"). Com `trailingSlash` o `usePathname` devolve "/processos/";
-    // sem o `useRotaAtual`, o título cairia no padrão sem ninguém notar.
-    for (const [caminho, esperado] of [
-      ["/processos", "Processos de Contratação"],
-      ["/processos/novo", "Novo Processo"],
-      ["/documentos", "Documentos Gerados"],
+    // O menu e o RBAC comparam a rota por igualdade ("/documentos"). Com
+    // `trailingSlash` o `usePathname` devolve "/documentos/"; sem o
+    // `useRotaAtual`, o item do menu ficaria apagado sem ninguém notar.
+    for (const [caminho, esperado, noMenu] of [
+      ["/processos/novo", "Novo Processo", "Processos"],
+      ["/documentos", "Documentos Gerados", "Documentos"],
+      ["/perfil", "Meu Perfil", null],
     ] as const) {
       await page.goto(rota(caminho))
       await expect(titulo).toHaveText(esperado)
+      await expect(page.getByRole("banner")).toHaveCount(0)
+      await expect(menuLateral(page).locator('[aria-current="page"]')).toHaveText(noMenu ? [noMenu] : [])
     }
 
-    // Voltar ao painel pelo menu é ir para "/painel" (§126), a rota que recarregava a página quando era "/".
+    // Ir aos processos pelo menu é navegar dentro do app, sem recarregar a página.
+    await page.goto(rota("/documentos"))
     await page.evaluate(() => Object.assign(window, { __semRecarregar: true }))
-    await menuLateral(page).getByRole("link", { name: "Dashboard" }).click()
-    await expect(titulo).toHaveText("Dashboard")
+    await menuLateral(page).getByRole("link", { name: "Processos" }).click()
+    await expect(titulo).toContainText("Maria")
+    await expect(page.getByRole("link", { name: "Novo Processo" })).toBeVisible()
     expect(await page.evaluate(() => "__semRecarregar" in window)).toBe(true)
   })
 })
@@ -169,7 +205,7 @@ test.describe("elaboração do ETP", () => {
     const editor = page.getByLabel("Descrição da Necessidade")
     await expect(editor).toBeVisible()
     await editor.fill("Necessidade descrita pela secretaria.")
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+    await salvarSemAvancar(page)
 
     await page.reload()
 
@@ -198,7 +234,7 @@ test.describe("elaboração do ETP", () => {
     // campo está aberto na tela, e escrever nele é o que sempre foi.
     await expect(page.getByRole("button", { name: "Escrever agora" })).toHaveCount(0)
     await page.getByLabel("Descrição da Necessidade").fill("Necessidade descrita pela secretaria.")
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+    await salvarSemAvancar(page)
 
     await expect(page.getByText("Necessidade descrita pela secretaria.")).toBeVisible()
   })
@@ -234,7 +270,7 @@ test.describe("elaboração do ETP", () => {
       /\[justificar a contratação não prevista no Plano de Contratações Anual\]/,
     )
 
-    await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+    await salvarSemAvancar(page)
     await page.reload()
     await page.getByRole("button", { name: /Seção 2 do ETP/ }).first().click()
 
@@ -263,7 +299,7 @@ test.describe("elaboração do ETP", () => {
     await expect(page.getByRole("button", { name: /Finalizar e Gerar/ })).toBeVisible()
 
     // E a etapa não é seção: não tem campo para escrever nem botão de salvar.
-    await expect(page.getByRole("button", { name: /Salvar Rascunho/ })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /Salvar e Avançar/ })).toHaveCount(0)
 
     // Da última seção, avançar leva até ela.
     await page.getByRole("button", { name: /Seção 2 do ETP/ }).first().click()

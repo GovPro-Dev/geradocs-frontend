@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * A IA no editor de seção, no navegador de verdade:
@@ -93,7 +93,7 @@ test("o texto da IA é escrito no campo, e salvar no meio da escrita grava o tex
   await expect(orientacao).toHaveValue("Enfatizar a entrega em lotes.")
 
   // Salvar no meio da escrita: o clique completa o texto antes de gravar.
-  await page.getByRole("button", { name: "Salvar Rascunho" }).click()
+  await salvarSemAvancar(page)
   await expect.poll(() => gravados.length).toBe(1)
   expect(gravados[0]).toBe(TEXTO)
   await expect(campo).toHaveValue(TEXTO)

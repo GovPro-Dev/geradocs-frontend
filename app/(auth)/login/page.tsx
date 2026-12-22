@@ -13,7 +13,7 @@ import { Button, FormField, InfoBanner, Input, ValidationMsg } from "@/component
 import { IconArrowRight, IconCheckCircle } from "@/components/ui/icons";
 import { sessaoTerminouPorPrazo } from "@/lib/api/client";
 import { useLogin, useRecuperarSenha, useSessao } from "@/lib/api/hooks";
-import { ROTA_PAINEL } from "@/lib/auth/acesso";
+import { rotaInicial } from "@/lib/auth/acesso";
 import { IDENTIFICADOR, mensagemCredencialRecusada } from "@/lib/auth/identificador";
 
 export default function Login() {
@@ -32,17 +32,17 @@ export default function Login() {
   const [sessaoExpirada] = useState(sessaoTerminouPorPrazo);
 
   // Já logado → vai direto para o app (efeito, nunca durante o render).
-  const jaLogado = sessao.isSuccess && sessao.data != null;
+  const perfilLogado = sessao.isSuccess ? sessao.data?.usuario.perfilAcesso : undefined;
   useEffect(() => {
-    if (jaLogado) router.replace(ROTA_PAINEL);
-  }, [jaLogado, router]);
+    if (perfilLogado) router.replace(rotaInicial(perfilLogado));
+  }, [perfilLogado, router]);
 
   const entrar = () => {
     setErro("");
     login.mutate(
       { identificador, senha },
       {
-        onSuccess: () => router.replace(ROTA_PAINEL),
+        onSuccess: (entrou) => router.replace(rotaInicial(entrou.usuario.perfilAcesso)),
         onError: (e) =>
           setErro(e instanceof Error ? e.message : mensagemCredencialRecusada()),
       },

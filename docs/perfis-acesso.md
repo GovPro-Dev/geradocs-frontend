@@ -16,19 +16,20 @@ Autenticação, sessão e administração de acesso são **reais**: o frontend u
 
 ## Matriz de rotas × perfil (RBAC)
 
-Fonte única: `lib/auth/acesso.ts` (`rotaPermitida`, `navPrincipal`, `navSistema`). A guarda `components/layout/GuardaSessao.tsx` aplica no shell.
+Fonte única: `lib/auth/acesso.ts` (`rotaPermitida`, `rotaInicial`, `navegacao`). A guarda `components/layout/GuardaSessao.tsx` aplica no shell.
 
 | Rota | admin_geral | coordenador | servidor |
 |---|:---:|:---:|:---:|
-| `/` (dashboard / painel do sistema) | ✅ (painel admin) | ✅ | ✅ |
-| `/processos`, `/documentos` | ❌ | ✅ | ✅ |
-| `/configuracoes/*` (timbre, secretarias, PCA, usuários) | ❌ | ✅ | ❌ |
+| `/painel` (painel do sistema) | ✅ | ❌ | ❌ |
+| `/processos` (primeira tela do órgão), `/documentos` | ❌ | ✅ | ✅ |
+| `/configuracoes/orgao` (Padrões do Órgão), `/configuracoes/equipe`, `/configuracoes/pca` | ❌ | ✅ | ❌ |
+| `/configuracoes/prontidao` | ❌ | ✅ | ✅ |
 | `/admin/entidades`, `/admin/servidores` | ✅ | ❌ | ❌ |
 | `/perfil` (Meu Perfil) | ❌¹ | ✅ | ✅ |
 
 ¹ O admin geral não tem entidade nem perfil editável de servidor; gerencia-se pela área de Administração.
 
-Rota não permitida → redireciona para `/`. Sem sessão → redireciona para `/login`.
+Rota não permitida → redireciona para a primeira tela do perfil (`rotaInicial`): `/painel` para o administrador geral, `/processos` para os demais. Sem sessão → redireciona para `/login`.
 
 ## Modelo multi-entidade
 

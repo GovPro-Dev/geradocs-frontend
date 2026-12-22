@@ -70,8 +70,8 @@ function Formulario({ dados }: { dados: Dimensionamento }) {
   }
 
   return (
-    <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="titulo-dados-do-orgao">
-      <h3 id="titulo-dados-do-orgao" className="m-0 mb-1 font-display text-md font-bold text-text-1">
+    <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="titulo-dimensionamento">
+      <h3 id="titulo-dimensionamento" className="m-0 mb-1 font-display text-md font-bold text-text-1">
         Dimensionamento
       </h3>
       <p className="m-0 mb-4 text-sm text-text-3">

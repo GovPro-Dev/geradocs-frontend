@@ -41,7 +41,7 @@ export function PreviaDoTimbre({
   const rodapeResolvido = comExemplos(rodape.includes("{pagina}") ? rodape : `${rodape.trim()} · página {pagina}`)
 
   return (
-    <div className="lg:sticky lg:top-4">
+    <div className="lg:sticky lg:top-16">
       <div className="mb-2 text-2xs font-semibold tracking-caps text-text-muted uppercase">
         Pré-visualização do Documento
       </div>

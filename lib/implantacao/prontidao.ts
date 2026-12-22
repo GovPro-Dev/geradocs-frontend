@@ -11,7 +11,7 @@ import { formatContagemBR, formatData } from "@/lib/format"
 
 export interface TelaDoAtalho {
   href: string
-  /** O nome da tela, como o menu o mostra. */
+  /** O nome da seção, como a tela que a guarda o mostra. */
   tela: string
 }
 
@@ -40,7 +40,7 @@ export const ROTULO_DA_SITUACAO: Record<SituacaoDeProntidao, string> = {
   opcional: "Opcional",
 }
 
-const NORMAS: TelaDoAtalho = { href: "/normas", tela: "Normas do Órgão" }
+const NORMAS: TelaDoAtalho = { href: "/configuracoes/orgao#normas", tela: "Normas" }
 
 const CAMPOS: Record<CampoDaFicha, string> = {
   email: "e-mail institucional",
@@ -162,7 +162,7 @@ function timbre(p: Prontidao["timbre"]): ItemDoPainel {
     frase,
     consequencia,
     detalhes: [],
-    atalho: { href: "/configuracoes/timbre", tela: "Timbre" },
+    atalho: { href: "/configuracoes/orgao#timbre", tela: "Timbre" },
   }
 }
 
@@ -186,7 +186,7 @@ function secretarias(p: Prontidao["secretarias"]): ItemDoPainel {
     frase,
     consequencia,
     detalhes: p.incompletas.map((s) => `${s.nome}: falta ${emLista(s.faltam.map((campo) => CAMPOS[campo]))}`),
-    atalho: { href: "/configuracoes/secretarias", tela: "Secretarias" },
+    atalho: { href: "/configuracoes/equipe#secretarias", tela: "Secretarias" },
   }
 }
 
@@ -234,7 +234,7 @@ function pessoas(p: Prontidao["pessoas"]): ItemDoPainel {
     detalhes: [
       `${formatContagemBR(p.vagasOcupadas)} de ${formatContagemBR(p.limiteDeUsuarios)} vagas de usuário ocupadas`,
     ],
-    atalho: { href: "/configuracoes/usuarios", tela: "Usuários" },
+    atalho: { href: "/configuracoes/equipe#usuarios", tela: "Usuários" },
   }
 }
 
@@ -250,7 +250,7 @@ function dimensionamento(p: Prontidao["dimensionamento"]): ItemDoPainel {
       : "Número de servidores e média de processos por mês não informados.",
     consequencia: pronto ? null : "É informação do órgão e não muda limite nenhum.",
     detalhes: [],
-    atalho: { href: "/configuracoes/orgao", tela: "Dados do Órgão" },
+    atalho: { href: "/configuracoes/orgao#dados-do-orgao", tela: "Dados do Órgão" },
   }
 }
 
@@ -266,7 +266,7 @@ function modelos(p: Prontidao["modelos"]): ItemDoPainel {
         : `${contagem(p.quantidade, "modelo ativo", "modelos ativos")}.`,
     consequencia: null,
     detalhes: [],
-    atalho: { href: "/modelos", tela: "Modelos do Órgão" },
+    atalho: { href: "/configuracoes/orgao#modelos", tela: "Modelos" },
   }
 }
 
