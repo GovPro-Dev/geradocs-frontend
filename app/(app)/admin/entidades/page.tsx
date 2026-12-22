@@ -172,7 +172,7 @@ export default function AdminEntidades() {
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
         <div>
           <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">Entidades</h1>
           <p className="m-0 mt-1 text-md text-text-3">

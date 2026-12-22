@@ -102,7 +102,8 @@ export function FormularioDaSecretaria({
         if (e.key === "Escape" && !pendente) cancelar()
       }}
       aria-label={secretaria ? `Editar ${secretaria.nome}` : "Nova secretaria"}
-      className="rounded-card border border-royal bg-surface p-5"
+      // Na edição, a moldura é a da linha da lista.
+      className={secretaria ? "" : "rounded-card border border-royal bg-surface p-5"}
       noValidate
     >
       <h4 className="m-0 font-display text-md font-bold text-text-1">

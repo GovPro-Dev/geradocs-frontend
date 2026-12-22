@@ -5,6 +5,7 @@ import { useState } from "react"
 
 import { StatCard, Tag } from "@/components/ui"
 import { IconArrowRight, IconBuilding, IconChevronDown, IconChevronRight, IconUser } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { useEntidades, useSessao, useUsuarios } from "@/lib/api/hooks"
 import { formatDataHora } from "@/lib/format"
@@ -31,11 +32,12 @@ function UsuariosDaEntidade({ usuarios }: { usuarios: Usuario[] }) {
   }
 
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 border-t border-ice bg-ice p-4">
+    <div className="border-t border-ice bg-ice p-4">
+      <Lista dentro>
       {usuarios.map((u) => (
         <li
           key={u.id}
-          className="flex flex-wrap items-center gap-3 rounded-md border border-border-soft bg-surface px-3.5 py-2.5"
+          className="flex flex-wrap items-center gap-3"
         >
           <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-on-dark gradient-user">
             {u.iniciais}
@@ -52,7 +54,8 @@ function UsuariosDaEntidade({ usuarios }: { usuarios: Usuario[] }) {
           </span>
         </li>
       ))}
-    </ul>
+    </Lista>
+    </div>
   )
 }
 
@@ -78,7 +81,7 @@ export default function PainelAdmin() {
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <div className="mb-6">
         <p className="m-0 mb-1 text-base text-text-3">Administração do Sistema · GovPro</p>
-        <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text-1">
+        <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">
           Bem-vindo, {sessao?.usuario.primeiroNome ?? "Administrador"}
         </h1>
       </div>
@@ -123,7 +126,7 @@ export default function PainelAdmin() {
           <EmptyState message="Nenhuma entidade cadastrada" />
         )}
         {entidades.isSuccess && entidadesOrdenadas.length > 0 && (
-          <div className="divide-y divide-ice">
+          <div className="divide-y divide-border-soft">
             {entidadesOrdenadas.map((entidade) => {
               const daEntidade = usuariosDeEntidade.filter((u) => u.entidadeId === entidade.id)
               const aberta = entidadeAberta === entidade.id

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, ChoiceCard, Dropdown, FormField, InfoBanner, Tag, Textarea } from "@/components/ui"
+import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -117,7 +118,7 @@ export function DecisaoDaAutoridade({
       ) : registros.length === 0 ? (
         !registrando && <p className="m-0 text-sm text-text-3">Nenhuma decisão registrada.</p>
       ) : (
-        <ul aria-label="Registros da decisão da autoridade" className="m-0 flex list-none flex-col gap-3 p-0">
+        <Lista dentro rotulo="Registros da decisão da autoridade">
           {registros.map((registro) => (
             <Registrado
               key={registro.id}
@@ -127,7 +128,7 @@ export function DecisaoDaAutoridade({
               processoNovo={processo.processoNovo?.numero}
             />
           ))}
-        </ul>
+        </Lista>
       )}
     </section>
   )
@@ -293,7 +294,7 @@ function Registrado({
   const desfazivel = ultimoVigente && processoNovo === undefined
   useAbrirComRascunho(desfazivel ? `decisao:desfazer:${registro.id}` : null, () => setDesfazendo(true))
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border p-4">
+    <li className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Tag tone={registro.vigente ? (registro.encerra ? "neutral" : "warning") : "info"}>
           {registro.desfechoRotulo}

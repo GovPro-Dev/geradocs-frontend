@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { useConferirComIa, useEstadoDaIa, usePreviaDaConferencia } from "@/lib/api/hooks"
@@ -230,12 +231,12 @@ function Previa({
         />
       </dl>
 
-      <ul aria-label="Itens da conferência" className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <Lista dentro rotulo="Itens da conferência">
         {todos.itens.map((item) => {
           const marcado = !tirados.has(item.apontamentoId)
           const atual = situacao.get(item.apontamentoId)
           return (
-            <li key={item.apontamentoId} className="rounded-md border border-border-soft px-3 py-2">
+            <li key={item.apontamentoId}>
               <label className="flex cursor-pointer items-start gap-2">
                 <Checkbox
                   checked={marcado}
@@ -271,7 +272,7 @@ function Previa({
             </li>
           )
         })}
-      </ul>
+      </Lista>
 
       <p className="m-0 text-sm text-text-3" aria-live="polite">
         {marcados.length === 0

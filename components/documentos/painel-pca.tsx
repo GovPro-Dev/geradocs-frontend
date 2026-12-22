@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea } from "@/components/ui"
+import { Lista } from "@/components/shared/lista"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
@@ -125,12 +126,9 @@ export function PainelPca({
         )}
 
         {dados.achados.length > 0 && (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <Lista dentro>
             {dados.achados.map((achado) => (
-              <li
-                key={achado.demanda}
-                className="rounded-xl border border-border bg-surface px-4 py-3"
-              >
+              <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
                 {informando === achado.demanda ? (
                   <FormularioDaPrevisao
@@ -187,7 +185,7 @@ export function PainelPca({
                 )}
               </li>
             ))}
-          </ul>
+          </Lista>
         )}
 
         {semPrevisao.length > 0 && (

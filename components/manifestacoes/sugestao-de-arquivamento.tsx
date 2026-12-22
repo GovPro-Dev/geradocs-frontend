@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { IconDownload, IconSparkles } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -118,11 +119,11 @@ export function SugestaoDeArquivamento({
       ) : versoes.length === 0 ? (
         !redigindo && !semVicio && <p className="m-0 text-sm text-text-3">Nenhuma versão confirmada.</p>
       ) : (
-        <ul aria-label="Versões do despacho de sugestão" className="m-0 flex list-none flex-col gap-3 p-0">
+        <Lista dentro rotulo="Versões do despacho de sugestão">
           {versoes.map((sugestao, indice) => (
             <Versao key={sugestao.id} processoId={processoId} sugestao={sugestao} vigente={indice === 0} />
           ))}
-        </ul>
+        </Lista>
       )}
     </section>
   )
@@ -351,9 +352,9 @@ function ResultadoDaRedacao({ redacao }: { redacao: SugestaoRedigidaPelaIa }) {
         {plural(redacao.chamadas, "chamada", "chamadas")}. Confira cada citação antes de confirmar.
         {deFora > 0 && ` ${plural(deFora, "vício ficou", "vícios ficaram")} de fora da chamada, pelo limite.`}
       </InfoBanner>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <Lista dentro>
         {redacao.itens.map((item) => (
-          <li key={item.item} className="rounded-md border border-border px-3 py-2 text-sm">
+          <li key={item.item} className="text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-text-1">{TITULO_DO_ITEM[item.item]}</span>
               <Tag tone={item.redigido ? "success" : "warning"}>
@@ -376,7 +377,7 @@ function ResultadoDaRedacao({ redacao }: { redacao: SugestaoRedigidaPelaIa }) {
             )}
           </li>
         ))}
-      </ul>
+      </Lista>
     </section>
   )
 }
@@ -386,7 +387,7 @@ function Versao({ processoId, sugestao, vigente }: { processoId: string; sugesta
   const [aberta, setAberta] = useState(false)
   const codigo = sugestao.arquivos[0]?.codigo
   return (
-    <li className="rounded-md border border-border bg-ice px-3.5 py-3">
+    <li>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

@@ -48,7 +48,7 @@ export function TrocaDeSenha({ provisoria }: { provisoria: boolean }) {
   }
 
   return (
-    <div className="rounded-card border border-border bg-surface p-6 lg:p-7">
+    <div className="rounded-card border border-border bg-surface p-5">
       <h2 className="m-0 font-display text-md font-bold text-text-1">Senha</h2>
       <p className="m-0 mt-1.5 mb-5 text-sm text-text-3">
         {provisoria

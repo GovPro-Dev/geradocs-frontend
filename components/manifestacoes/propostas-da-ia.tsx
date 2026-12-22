@@ -5,6 +5,7 @@ import { useId } from "react"
 import { Button, Checkbox, InfoBanner, Tag } from "@/components/ui"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
+import { Lista } from "@/components/shared/lista"
 import { CATALOGO } from "@/lib/documentos/catalogo"
 import { formatContagemBR } from "@/lib/format"
 import type { ApontamentoInput, DadosDaManifestacao, PropostaDaLeitura, TipoDocumento } from "@/lib/types"
@@ -118,14 +119,14 @@ export function ListaDePropostas({
   return propostas.length === 0 ? (
     <InfoBanner tone="info">{vazio}</InfoBanner>
   ) : (
-    <ol aria-label="Propostas" className="m-0 flex list-none flex-col gap-2 p-0">
+    <Lista como="ol" dentro rotulo="Propostas">
       {propostas.map((p) => {
         const numero = p.proposta.indice + 1
         const bloqueada = semLugar(p)
         return (
           <li
             key={p.proposta.indice}
-            className="flex flex-col gap-2 rounded-md border border-border-soft px-3 py-2.5"
+            className="flex flex-col gap-2"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <label className="flex min-w-0 cursor-pointer items-start gap-2">
@@ -184,6 +185,6 @@ export function ListaDePropostas({
           </li>
         )
       })}
-    </ol>
+    </Lista>
   )
 }

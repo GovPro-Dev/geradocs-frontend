@@ -28,7 +28,7 @@ export function CartaoDeModelo({
   const [confirmando, setConfirmando] = useState(false)
 
   return (
-    <article className="flex flex-col gap-2 px-5 py-3.5">
+    <article className="flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

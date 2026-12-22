@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, ChoiceCard, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { IconArrowRight, IconDownload } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { ConferenciaDaDivisao } from "@/components/processos/conferencia-da-divisao"
@@ -124,7 +125,7 @@ function Retificado({ processoId, tipo }: { processoId: string; tipo: TipoDocume
         </span>
         Voltar ao Processo
       </Link>
-      <div className="mb-4 rounded-card border border-border bg-surface p-5 lg:p-6">
+      <div className="mb-4 rounded-card border border-border bg-surface p-5">
         <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">
           Retificado Fora: {tipo}
         </h1>
@@ -167,7 +168,7 @@ function EnvioDoArquivo({
   }
 
   return (
-    <section aria-label="Arquivo retificado" className="rounded-card border border-border bg-surface p-5 lg:p-6">
+    <section aria-label="Arquivo retificado" className="rounded-card border border-border bg-surface p-5">
       <h2 className="m-0 mb-1 font-display text-md font-bold text-text-1">Arquivo Retificado</h2>
       <p className="m-0 mb-3 text-sm text-text-3">
         PDF ou DOCX de até 20 MB. Fica guardado como chegou, com o SHA-256, e a nota da versão nova o cita.
@@ -203,14 +204,14 @@ function EnvioDoArquivo({
       )}
 
       {revisoes.length > 0 && (
-        <ul aria-label="Revisões enviadas" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+        <Lista dentro rotulo="Revisões enviadas" className="mt-4">
           {revisoes.map((revisao) => {
             const situacao = situacaoDaRevisao(revisao, versao)
             return (
               <li
                 key={revisao.revisao}
                 aria-label={`Revisão ${revisao.revisao}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-soft px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2">
@@ -231,7 +232,7 @@ function EnvioDoArquivo({
               </li>
             )
           })}
-        </ul>
+        </Lista>
       )}
     </section>
   )
@@ -316,7 +317,7 @@ function Conferencia({
     <>
       <section
         aria-label="Conferência da divisão"
-        className="rounded-card border border-border bg-surface p-5 lg:p-6"
+        className="rounded-card border border-border bg-surface p-5"
       >
         <h2 className="m-0 mb-1 font-display text-md font-bold text-text-1">
           Conferir a Divisão da Revisão {revisao.revisao}
@@ -373,7 +374,7 @@ function Texto({ rotulo, texto }: { rotulo: string; texto: string | undefined })
 function SecaoDaComparacao({ secao, vigente, nova }: { secao: SecaoComparada; vigente: number; nova: number }) {
   const rotulo = ROTULO_DA_SITUACAO[secao.situacao]
   return (
-    <li aria-label={secao.titulo} className="flex flex-col gap-2 rounded-card border border-border p-4">
+    <li aria-label={secao.titulo} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-display text-base font-bold break-words text-text-1">{secao.titulo}</span>
         <Tag tone={rotulo.tom}>{rotulo.texto}</Tag>
@@ -470,7 +471,7 @@ function Confirmacao({
 
   return (
     <section aria-label="Comparação e confirmação" className="flex flex-col gap-4">
-      <div className="rounded-card border border-border bg-surface p-5 lg:p-6">
+      <div className="rounded-card border border-border bg-surface p-5">
         <h2 className="m-0 mb-1 font-display text-md font-bold text-text-1">
           Comparação com a v{comparacao.versaoVigente}
         </h2>
@@ -484,7 +485,7 @@ function Confirmacao({
           </InfoBanner>
         )}
         {mudam.length > 0 && (
-          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+          <Lista como="ol" dentro>
             {mudam.map((secao) => (
               <SecaoDaComparacao
                 key={secao.codigo}
@@ -493,13 +494,13 @@ function Confirmacao({
                 nova={comparacao.versaoNova}
               />
             ))}
-          </ol>
+          </Lista>
         )}
       </div>
 
       {comparacao.arquivoMudaAlgo && (
         <>
-          <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 lg:p-6">
+          <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5">
             <div>
               <h2 className="m-0 font-display text-md font-bold text-text-1">Retificação (v{comparacao.versaoNova})</h2>
               <p className="m-0 mt-0.5 text-sm text-text-3">

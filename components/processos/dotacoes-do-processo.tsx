@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { Button, Dropdown, FormField, Input, MoneyInput, Tag } from "@/components/ui"
 import { IconPlus, IconTrash } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
@@ -89,11 +90,13 @@ export function DotacoesDoProcesso({
       </div>
 
       {declarando && (
-        <FormularioDaDotacao
-          processoId={processoId}
-          onPronto={() => setDeclarando(false)}
-          onCancelar={() => setDeclarando(false)}
-        />
+        <div className="mb-3">
+          <FormularioDaDotacao
+            processoId={processoId}
+            onPronto={() => setDeclarando(false)}
+            onCancelar={() => setDeclarando(false)}
+          />
+        </div>
       )}
 
       {dotacoes.data.length === 0 ? (
@@ -104,10 +107,10 @@ export function DotacoesDoProcesso({
         )
       ) : (
         <>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <Lista dentro>
             {dotacoes.data.map((dotacao) =>
               editando === dotacao.id ? (
-                <li key={dotacao.id} className="list-none">
+                <li key={dotacao.id}>
                   <FormularioDaDotacao
                     processoId={processoId}
                     dotacao={dotacao}
@@ -124,7 +127,7 @@ export function DotacoesDoProcesso({
                 />
               ),
             )}
-          </ul>
+          </Lista>
           <Cobertura total={total} valorEstimado={valorEstimado} />
         </>
       )}
@@ -252,7 +255,7 @@ function FormularioDaDotacao({
   }
 
   return (
-    <div className="mb-3 rounded-lg border border-royal bg-surface p-4">
+    <div className={dotacao ? "" : "rounded-lg border border-royal bg-surface p-4"}>
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
       {/*
         Grade de colunas fixas, como o cadastro de DFDs: a dica de um campo não
@@ -376,7 +379,7 @@ function LinhaDaDotacao({
   const showToast = useToast()
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
+    <li className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-petroleum">

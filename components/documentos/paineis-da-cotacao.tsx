@@ -20,6 +20,7 @@ import { IconPlus, IconTrash } from "@/components/ui/icons";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
+import { Lista } from "@/components/shared/lista";
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco";
 import { InlineSpinner } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
@@ -117,11 +118,11 @@ export function PainelDasFontes(props: PropsDoPainel) {
           </InfoBanner>
         ) : (
           <>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            <Lista dentro>
               {fontes.map((fonte) => (
                 <li
                   key={fonte}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm"
+                  className="flex flex-wrap items-center gap-2 text-sm"
                 >
                   <span className="min-w-0 flex-1 text-text-1">{fonte}</span>
                   <Tag tone={PRIORITARIAS.has(canonica(fonte)) ? "success" : "info"}>
@@ -136,7 +137,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
                   </span>
                 </li>
               ))}
-            </ul>
+            </Lista>
             {!usouPrioritaria && (
               <InfoBanner tone="warning">
                 Nenhuma fonte dos incisos I e II do Art. 23, § 1º, Lei 14.133/21 foi usada (sistemas oficiais de preços
@@ -254,7 +255,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
                   <h4 className="m-0 font-display text-sm font-bold text-text-1">{item.item}</h4>
                   {item.serieCurta && <Tag tone="warning">Menos de três preços: justifique</Tag>}
                 </div>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                <Lista dentro>
                   {item.coletas.map((coleta) =>
                     editando === coleta.id ? (
                       <li key={coleta.id}>
@@ -275,7 +276,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
                       />
                     ),
                   )}
-                </ul>
+                </Lista>
               </div>
             ))}
 
@@ -323,7 +324,7 @@ function LinhaDaColeta({
   const showToast = useToast();
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-surface px-3.5 py-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-petroleum">
@@ -498,7 +499,7 @@ function FormularioDaColeta({
   };
 
   return (
-    <div className="rounded-lg border border-royal bg-surface p-4">
+    <div className={coleta ? "" : "rounded-lg border border-royal bg-surface p-4"}>
       {local.recuperado && (
         <RascunhoRecuperado className="mb-3.5" recuperado={local.recuperado} onDescartar={local.descartar} />
       )}
