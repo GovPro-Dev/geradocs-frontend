@@ -160,11 +160,18 @@ export default function Processos() {
         {processos.isPending && <SkeletonRows rows={8} />}
         {processos.isError && <ErrorState onRetry={() => void processos.refetch()} />}
         {processos.isSuccess && (
-          <TabelaDeProcessos
-            processos={itens}
-            vazio={filtrando ? "Nenhum processo encontrado" : "Nenhum processo aberto ainda"}
-            onAbrir={(id) => router.push(`/processos/detalhe?id=${encodeURIComponent(id)}`)}
-          />
+          // Ao trocar busca, filtro ou página, a lista anterior fica à vista até a
+          // nova chegar: esmaecida, para não passar por resultado do filtro novo.
+          <div
+            aria-busy={processos.isPlaceholderData}
+            className={`transition-opacity ${processos.isPlaceholderData ? "opacity-50" : ""}`}
+          >
+            <TabelaDeProcessos
+              processos={itens}
+              vazio={filtrando ? "Nenhum processo encontrado" : "Nenhum processo aberto ainda"}
+              onAbrir={(id) => router.push(`/processos/detalhe?id=${encodeURIComponent(id)}`)}
+            />
+          </div>
         )}
 
         {processos.isSuccess && processos.data.total > 0 && (

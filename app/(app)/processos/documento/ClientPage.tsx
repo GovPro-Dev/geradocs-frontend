@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
@@ -26,6 +27,7 @@ import {
   usePropostaPendente,
   useRejeitarPropostaDeIa,
   useSecoes,
+  useTemSessao,
   useAvisosDoDocumento,
   useVersoesExternas,
 } from "@/lib/api/hooks"
@@ -136,6 +138,7 @@ export default function EditorDocumento() {
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const documentos = useDocumentos()
   const salvar = useAtualizarSecao(processoId, tipo)
+  const temSessao = useTemSessao()
   const gerar = useGerarRascunhoDaSecao(processoId, tipo)
   /*
     O texto da IA entra escrito, e não colado (§107). Enquanto a escrita corre,
@@ -269,11 +272,25 @@ export default function EditorDocumento() {
   const active: SecaoDocumento | undefined = lista.find((s) => s.id === activeSection)
 
   const [secaoSincronizada, setSecaoSincronizada] = useState<string | null>(null)
+  /** O texto do servidor que o campo recebeu por último. */
+  const [textoSincronizado, setTextoSincronizado] = useState("")
   if (secoes.isSuccess && activeSection !== secaoSincronizada) {
     setSecaoSincronizada(activeSection)
     // O editor abre sem as linhas em branco (§102): os tópicos seguem juntos,
     // como saem na prévia e no papel.
     setRascunho(semLinhasEmBranco(active?.conteudo ?? ""))
+    setTextoSincronizado(semLinhasEmBranco(active?.conteudo ?? ""))
+  }
+  /*
+    O texto do servidor pode chegar depois de a seção abrir: quem volta ao
+    editor vê primeiro o que estava no cache. Enquanto a pessoa não mudou nada,
+    o campo acompanha o servidor; senão ficaria com o texto antigo, dado como
+    "por salvar", e sair o gravaria por cima do novo (§163).
+  */
+  const textoDoServidor = semLinhasEmBranco(active?.conteudo ?? "")
+  if (active && activeSection === secaoSincronizada && textoDoServidor !== textoSincronizado) {
+    setTextoSincronizado(textoDoServidor)
+    if (semLinhasEmBranco(rascunho) === textoSincronizado) setRascunho(textoDoServidor)
   }
 
   // O subtópico complementa a seção-mãe (ADR-061 do back-end): não conta no
@@ -467,19 +484,25 @@ export default function EditorDocumento() {
     referências, porque os ouvintes nascem uma vez e o texto muda a cada tecla.
   */
   const salvarPeloTecladoRef = useRef(() => {})
-  const salvarAoSairRef = useRef(() => {})
+  const salvarAoSairRef = useRef<() => Promise<void>>(() => Promise.resolve())
   useEffect(() => {
     salvarPeloTecladoRef.current = () => {
       if (naEtapaFinal || !naoGravado) return
       handleSave()
     }
-    salvarAoSairRef.current = () => {
+    salvarAoSairRef.current = async () => {
       if (naEtapaFinal || !active || !naoGravado) return
+      // Sem sessão não há o que gravar: "Sair da conta" já gravou antes, e na que
+      // caiu por prazo o texto fica na aba para quando a pessoa voltar (§150).
+      if (!temSessao()) return
+      // "Salvar e Avançar" acabou de mandar este mesmo texto.
+      const emCurso = salvar.isPending ? salvar.variables : undefined
+      if (emCurso?.secaoId === active.id && emCurso.conteudo === gravacaoDa(active).conteudo) return
       const chave = chaveDoRascunho(active.id)
       const secaoId = active.id
       const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
       // A promessa, e não os retornos do `mutate`: estes não rodam depois de a tela sair.
-      void salvar
+      await salvar
         .mutateAsync({ ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) })
         .then(() => {
           limparPropostaPendente(secaoId)
@@ -516,7 +539,13 @@ export default function EditorDocumento() {
     pedidoAtendidoRef.current = pedidoDeSalvar
     salvarPeloTecladoRef.current()
   }, [pedidoDeSalvar, gravando])
-  useEffect(() => () => salvarAoSairRef.current(), [])
+  useEffect(() => {
+    const cancelar = registrarSalvamento(() => salvarAoSairRef.current())
+    return () => {
+      cancelar()
+      void salvarAoSairRef.current()
+    }
+  }, [])
 
   /**
    * O servidor descartou o rascunho: volta o texto salvo e a proposta vai como

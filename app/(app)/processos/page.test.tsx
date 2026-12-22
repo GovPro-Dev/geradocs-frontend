@@ -122,6 +122,22 @@ describe("tela de processos", () => {
     await waitFor(() => expect(ultimoPedido()).toEqual({ busca: "x", status: "concluido", pagina: 1, porPagina: 8 }))
   })
 
+  it("enquanto o filtro novo não responde, a lista anterior fica esmaecida e marcada como ocupada", async () => {
+    renderizar(<Processos />)
+    const area = (await screen.findByRole("table")).closest("[aria-busy]") as HTMLElement
+    expect(area).toHaveAttribute("aria-busy", "false")
+
+    let responder: (lista: Paginado<Processo>) => void = () => {}
+    api.getProcessos.mockReturnValueOnce(new Promise((resolve) => (responder = resolve)))
+    await userEvent.click(screen.getByRole("button", { name: "Concluído" }))
+    await waitFor(() => expect(area).toHaveAttribute("aria-busy", "true"))
+    expect(area).toHaveClass("opacity-50")
+
+    responder(pagina([processo({ objeto: "Processo já encerrado" })]))
+    expect(await screen.findByRole("button", { name: "Processo já encerrado" })).toBeInTheDocument()
+    expect(area).toHaveAttribute("aria-busy", "false")
+  })
+
   it("sem processo nenhum, convida a abrir; com busca sem resultado, diz que não achou", async () => {
     api.getProcessos.mockResolvedValue(pagina([]))
     renderizar(<Processos />)
