@@ -7,8 +7,8 @@ const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profile
 
 /**
  * Normas gerais (ADR-098 do back-end): a Lei 14.133 compilada e o decreto de
- * valores aparecem abaixo do acervo do órgão, só para leitura, e o texto se
- * baixa pela requisição autenticada.
+ * valores ficam numa dica ao lado da contagem do acervo (§163), só para leitura,
+ * e o texto se baixa pela requisição autenticada.
  */
 test("o coordenador vê as normas gerais e baixa o texto da lei", async ({ page }) => {
   await comSessao(page, coordenador)
@@ -26,9 +26,10 @@ test("o coordenador vê as normas gerais e baixa o texto da lei", async ({ page 
   })
 
   await page.goto(rota("/configuracoes/orgao#normas"))
+  await expect(page.getByRole("article", { name: /Lei nº 14\.133/ })).toHaveCount(0)
+  await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   const lei = page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
-  await expect(lei.getByText("Norma geral")).toBeVisible()
-  await expect(lei.getByText("Texto compilado do Planalto em 12/12/2026, versão 1")).toBeVisible()
+  await expect(lei.getByText("Texto vigente, lido no Planalto em 12/12/2026.")).toBeVisible()
   await expect(page.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Revogar" })).toHaveCount(0)
 
@@ -38,7 +39,7 @@ test("o coordenador vê as normas gerais e baixa o texto da lei", async ({ page 
   expect(autorizacao).toMatch(/^Bearer /)
 })
 
-test("a Lei 14.133 atualizada mostra quem alterou e a versão que ainda vai entrar em vigor (ADR-099)", async ({
+test("a Lei 14.133 atualizada diz o que mudou e o que ainda vai mudar (ADR-099)", async ({
   page,
 }) => {
   await comSessao(page, coordenador)
@@ -58,18 +59,16 @@ test("a Lei 14.133 atualizada mostra quem alterou e a versão que ainda vai entr
   })
 
   await page.goto(rota("/configuracoes/orgao#normas"))
+  await expect(page.getByRole("article", { name: /Lei nº 14\.133/ })).toHaveCount(0)
+  await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   const lei = page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
+  await expect(lei.getByText("Texto vigente, lido no Planalto em 15/12/2026.")).toBeVisible()
+  await expect(lei.getByText("Mudou em 15/12/2026: art. 75, I, pela Lei nº 15.298, de 2026.")).toBeVisible()
   await expect(
-    lei.getByText("Texto compilado do Planalto em 15/12/2026, versão 2, vigente desde 15/12/2026"),
-  ).toBeVisible()
-  await expect(lei.getByText("Versão 2 alterada pela Lei nº 15.298, de 2026: art. 75, I.")).toBeVisible()
-  await expect(
-    lei.getByText(
-      "A versão 3 entra em vigor em 09/01/2027, alterada pela Lei nº 15.299, de 2026: art. 75, II. Até lá vale a versão 2.",
-    ),
+    lei.getByText("Muda em 09/01/2027: art. 75, II, pela Lei nº 15.299, de 2026. O GeraDocs troca o texto nessa data."),
   ).toBeVisible()
   const decreto = page.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })
-  await expect(decreto.getByText(/entra em vigor|alterada pela/)).toHaveCount(0)
+  await expect(decreto.getByText(/Mud(ou|a) em/)).toHaveCount(0)
 })
 
 test("o coordenador que cadastra a Lei 14.133 é avisado de que ela já vem com a plataforma", async ({ page }) => {
@@ -99,6 +98,6 @@ test("com o back-end ainda sem a base geral, a tela de Normas segue sem a seçã
   await page.goto(rota("/configuracoes/orgao#normas"))
   await expect(page.getByText(/Nenhuma norma cadastrada/)).toBeVisible()
   await expect.poll(() => pedidos).toBe(1)
-  await expect(page.getByRole("heading", { name: "Normas gerais" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Lei 14.133 já incluída" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: /tentar novamente/i })).toHaveCount(0)
 })

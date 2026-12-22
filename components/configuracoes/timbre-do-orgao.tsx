@@ -1,12 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useState } from "react"
 
-import { Button, FileButton, FileUpload, SectionBlock, Textarea } from "@/components/ui"
+import { Button, FileButton, FileUpload, Textarea } from "@/components/ui"
 import { IconImage } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { Dica } from "@/components/shared/suspenso"
+import { CartaoComLateral } from "@/components/configuracoes/cartao-com-lateral"
 import { PreviaDoTimbre } from "@/components/configuracoes/previa-do-timbre"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import {
@@ -22,22 +24,16 @@ import { formatarBytes } from "@/lib/format"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { VARIAVEIS_DO_TIMBRE, erroTextoDoTimbre } from "@/lib/validacao/campos"
 
-/** "{processo} (número do processo), {data} (...)" — a dica diz o que cada uma imprime. */
-const LISTA_DE_VARIAVEIS = VARIAVEIS_DO_TIMBRE.map((v) => `${v.nome} (${v.descricao})`).join(", ")
-
 const ID_DA_SECAO = "timbre"
 const DESCRICAO = "O brasão, o cabeçalho e o rodapé que saem em todo documento do órgão."
+const LIMITES_DO_BRASAO = "PNG ou JPEG, até 512 KB"
 
 /**
  * Timbragem do órgão: brasão, cabeçalho e rodapé (ADR-026).
  *
- * As três coisas saem na mesma folha, e a prévia ao lado mostra a folha inteira
- * — por isso vivem numa tela só, e não em abas que obrigavam a alternar para ver
- * o efeito do que se acabou de digitar.
- *
- * É a primeira seção dos Padrões do Órgão (§163). O cabeçalho e o rodapé
- * dividem um bloco, com o salvar no alto dele: no fim da tela, ficava abaixo de
- * dois campos e fora da vista.
+ * As três coisas saem na mesma folha: dividem um cartão, com a prévia da folha
+ * na outra coluna. É a primeira seção dos Padrões do Órgão (§163). O salvar fica
+ * logo abaixo dos campos dele; o brasão vai para o servidor ao ser escolhido.
  */
 export function TimbreDoOrgao() {
   const showToast = useToast()
@@ -118,86 +114,69 @@ export function TimbreDoOrgao() {
     })
   }
 
-  const salvar = (
-    <>
-      <p id="motivo-salvar-timbre" className="sr-only">
-        Cabeçalho e rodapé só aceitam as variáveis listadas e não podem ter caracteres de controle.
-      </p>
-      <Button
-        size="sm"
-        disabled={salvarTimbre.isPending || erroDoCabecalho !== undefined || erroDoRodape !== undefined}
-        ariaDescribedBy="motivo-salvar-timbre"
-        onClick={() =>
-          salvarTimbre.mutate(
-            { cabecalho, rodape },
-            {
-              onSuccess: () => {
-                local.concluir()
-                showToast("Cabeçalho e rodapé salvos. Saem nos próximos documentos.")
-              },
-              onError: (erro) => showToast(erro instanceof Error ? erro.message : "Não foi possível salvar."),
-            },
-          )
-        }
-      >
-        {salvarTimbre.isPending ? "Salvando..." : "Salvar Cabeçalho e Rodapé"}
-      </Button>
-    </>
-  )
+  const mudou = cabecalho !== timbre.data.cabecalho || rodape !== timbre.data.rodape
+  const temErro = erroDoCabecalho !== undefined || erroDoRodape !== undefined
+
+  const salvar = () =>
+    salvarTimbre.mutate(
+      { cabecalho, rodape },
+      {
+        onSuccess: () => {
+          local.concluir()
+          showToast("Cabeçalho e rodapé salvos. Saem nos próximos documentos.")
+        },
+        onError: (erro) => showToast(erro instanceof Error ? erro.message : "Não foi possível salvar."),
+      },
+    )
 
   return (
     <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO}>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-5">
-          <SectionBlock
-            title="Logotipo / Brasão da Entidade"
-            hint="PNG ou JPEG, até 512 KB."
-          >
-            {timbre.data.temBrasao ? (
-              <div className="flex items-center gap-4">
-                <div className="flex size-20 items-center justify-center overflow-hidden rounded-xl border border-border bg-border-soft text-text-muted">
-                  {brasaoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- object URL de rota autenticada
-                    <img
-                      src={brasaoUrl}
-                      alt="Brasão da entidade"
-                      className="size-full object-contain"
-                    />
-                  ) : (
-                    <IconImage size={32} strokeWidth={1.5} />
-                  )}
-                </div>
-                <div>
-                  <div className="text-base font-semibold text-text-1">Brasão cadastrado</div>
-                  <div className="mt-0.5 text-sm text-text-muted">
-                    Sai no cabeçalho de todo documento gerado por este órgão.
-                  </div>
-                  <div className="mt-2.5 flex gap-2">
-                    <FileButton
-                      accept={FORMATOS_DE_BRASAO}
-                      ariaLabel="Escolher o brasão da entidade"
-                      onArquivo={selecionarBrasao}
-                      icon={null}
-                      disabled={enviarBrasaoDoNome.isPending}
-                    >
-                      {enviarBrasaoDoNome.isPending ? "Enviando..." : "Substituir"}
-                    </FileButton>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={removerBrasaoDoNome.isPending}
-                      onClick={() =>
-                        removerBrasaoDoNome.mutate(undefined, {
-                          onSuccess: () => showToast("Brasão removido."),
-                        })
-                      }
-                    >
-                      Remover
-                    </Button>
-                  </div>
-                </div>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
+      <CartaoComLateral lateral={<PreviaDoTimbre logoUrl={brasaoUrl} cabecalho={cabecalho} rodape={rodape} />}>
+        <div className="flex flex-col gap-4">
+          {timbre.data.temBrasao ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border text-text-muted">
+                {brasaoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- object URL de rota autenticada
+                  <img src={brasaoUrl} alt="Brasão da entidade" className="size-full object-contain" />
+                ) : (
+                  <IconImage size={24} strokeWidth={1.5} />
+                )}
               </div>
-            ) : (
+              <div className="min-w-40 flex-1">
+                <p className="m-0 text-base font-semibold text-text-2">Brasão</p>
+                <p className="m-0 mt-0.5 text-sm text-text-muted">{LIMITES_DO_BRASAO}</p>
+              </div>
+              <div className="flex gap-1">
+                <FileButton
+                  accept={FORMATOS_DE_BRASAO}
+                  ariaLabel="Escolher o brasão da entidade"
+                  onArquivo={selecionarBrasao}
+                  icon={null}
+                  disabled={enviarBrasaoDoNome.isPending}
+                >
+                  {enviarBrasaoDoNome.isPending ? "Enviando..." : "Substituir"}
+                </FileButton>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={removerBrasaoDoNome.isPending}
+                  onClick={() =>
+                    removerBrasaoDoNome.mutate(undefined, {
+                      onSuccess: () => showToast("Brasão removido."),
+                    })
+                  }
+                >
+                  Remover
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p className="m-0 mb-1.5 text-base font-semibold text-text-2">
+                Brasão <span className="font-normal text-text-muted">({LIMITES_DO_BRASAO})</span>
+              </p>
               <FileUpload
                 file={null}
                 onChange={() => undefined}
@@ -206,43 +185,57 @@ export function TimbreDoOrgao() {
                 placeholder="Clique para selecionar ou arraste o brasão"
                 ariaLabel="Escolher o brasão da entidade"
               />
-            )}
-          </SectionBlock>
-
-          <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />
-
-          <SectionBlock
-            title="Cabeçalho e Rodapé dos Documentos"
-            hint={`Variáveis: ${LISTA_DE_VARIAVEIS}.`}
-            action={salvar}
-          >
-            <div className="flex flex-col gap-4">
-              <div>
-                <p className="m-0 mb-1.5 text-base font-semibold text-text-2">Cabeçalho</p>
-                <Textarea
-                  value={cabecalho}
-                  onChange={(e) => setCabecalho(e.target.value)}
-                  rows={4}
-                  ariaLabel="Cabeçalho dos Documentos"
-                />
-                {erroDoCabecalho && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoCabecalho}</p>}
-              </div>
-              <div>
-                <p className="m-0 mb-1.5 text-base font-semibold text-text-2">Rodapé</p>
-                <Textarea
-                  value={rodape}
-                  onChange={(e) => setRodape(e.target.value)}
-                  rows={3}
-                  ariaLabel="Rodapé dos Documentos"
-                />
-                {erroDoRodape && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoRodape}</p>}
-              </div>
             </div>
-          </SectionBlock>
-        </div>
+          )}
 
-        <PreviaDoTimbre logoUrl={brasaoUrl} cabecalho={cabecalho} rodape={rodape} />
-      </div>
+          <div>
+            <p className="m-0 mb-1.5 text-base font-semibold text-text-2">Cabeçalho</p>
+            <Textarea
+              value={cabecalho}
+              onChange={(e) => setCabecalho(e.target.value)}
+              rows={4}
+              ariaLabel="Cabeçalho dos Documentos"
+            />
+            {erroDoCabecalho && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoCabecalho}</p>}
+          </div>
+          <div>
+            <p className="m-0 mb-1.5 text-base font-semibold text-text-2">Rodapé</p>
+            <Textarea
+              value={rodape}
+              onChange={(e) => setRodape(e.target.value)}
+              rows={3}
+              ariaLabel="Rodapé dos Documentos"
+            />
+            {erroDoRodape && <p className="m-0 mt-1.5 text-xs text-danger">{erroDoRodape}</p>}
+          </div>
+
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <Dica rotulo="Variáveis">
+              <p className="m-0 mb-2 text-sm text-text-2">
+                Escreva no cabeçalho ou no rodapé, e cada documento sai com o valor dele.
+              </p>
+              <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                {VARIAVEIS_DO_TIMBRE.map((v) => (
+                  <Fragment key={v.nome}>
+                    <dt className="font-mono text-text-1">{v.nome}</dt>
+                    <dd className="m-0 text-text-3">{v.descricao}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </Dica>
+            <p id="motivo-salvar-timbre" className="sr-only">
+              {temErro ? "Corrija o cabeçalho ou o rodapé para salvar." : "Nada mudou desde o último salvamento."}
+            </p>
+            <Button
+              disabled={salvarTimbre.isPending || temErro || !mudou}
+              ariaDescribedBy={temErro || !mudou ? "motivo-salvar-timbre" : undefined}
+              onClick={salvar}
+            >
+              {salvarTimbre.isPending ? "Salvando..." : "Salvar Cabeçalho e Rodapé"}
+            </Button>
+          </div>
+        </div>
+      </CartaoComLateral>
     </SecaoDaPagina>
   )
 }

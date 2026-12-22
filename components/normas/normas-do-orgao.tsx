@@ -11,7 +11,7 @@ import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
 import { FormularioDeNorma } from "@/components/normas/formulario-de-norma"
 import { NormasGerais } from "@/components/normas/normas-gerais"
 import { useNormas, usePerfil } from "@/lib/api/hooks"
-import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
+import { esquecerRascunho, useAbrirComRascunho, useAbrirOQueTemRascunho } from "@/lib/navegador/rascunho-local"
 import { DADOS_VAZIOS } from "@/lib/normas/norma"
 
 const NORMA_NOVA = "norma-nova"
@@ -36,7 +36,17 @@ export function NormasDoOrgao() {
   // A norma digitada e não cadastrada volta com o formulário aberto (§150).
   useAbrirComRascunho(coordenador ? NORMA_NOVA : null, () => setCadastrando(true))
 
-  const vigentes = (normas.data ?? []).filter((n) => n.vigente).length
+  const acervo = normas.data ?? []
+  const emVigor = acervo.filter((n) => n.vigente)
+  const revogadas = acervo.filter((n) => !n.vigente)
+  // As revogadas são histórico: ficam atrás de um clique, para a lista ser a do que vale (§163).
+  const [mostrarRevogadas, setMostrarRevogadas] = useState(false)
+  // Com texto não salvo numa delas, a lista já volta aberta (§150).
+  useAbrirOQueTemRascunho(
+    coordenador && normas.data ? revogadas.flatMap((n) => [`norma:${n.id}:corrigir`, `norma:${n.id}:excluir`]) : null,
+    (chave) => chave,
+    () => setMostrarRevogadas(true),
+  )
 
   return (
     <SecaoDaPagina
@@ -52,6 +62,15 @@ export function NormasDoOrgao() {
         )
       }
     >
+      <div className="relative mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {acervo.length > 0 && (
+          <p className="m-0 text-sm text-text-3">
+            {acervo.length} {acervo.length === 1 ? "norma" : "normas"} · {emVigor.length}{" "}
+            {emVigor.length === 1 ? "vigente" : "vigentes"}
+          </p>
+        )}
+        <NormasGerais />
+      </div>
 
       {cadastrando && (
         <div className="mb-5 rounded-card border border-border bg-surface p-5">
@@ -105,20 +124,25 @@ export function NormasDoOrgao() {
           />
         </div>
       ) : (
-        <>
-          <p className="m-0 mb-3 text-sm text-text-3">
-            {normas.data.length} {normas.data.length === 1 ? "norma" : "normas"} · {vigentes}{" "}
-            {vigentes === 1 ? "vigente" : "vigentes"}
-          </p>
-          <div className="flex flex-col gap-3">
-            {normas.data.map((norma) => (
-              <CartaoDeNorma key={norma.id} norma={norma} coordenador={coordenador} />
-            ))}
-          </div>
-        </>
+        <div className="divide-y divide-border-soft rounded-card border border-border bg-surface">
+          {emVigor.map((norma) => (
+            <CartaoDeNorma key={norma.id} norma={norma} coordenador={coordenador} />
+          ))}
+          {emVigor.length > 0 && revogadas.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={mostrarRevogadas}
+              onClick={() => setMostrarRevogadas(!mostrarRevogadas)}
+              className="block w-full cursor-pointer bg-transparent px-5 py-3 text-left text-sm font-semibold text-royal"
+            >
+              {mostrarRevogadas ? "Ocultar" : "Mostrar"}{" "}
+              {revogadas.length === 1 ? "1 revogada" : `${revogadas.length} revogadas`}
+            </button>
+          )}
+          {(mostrarRevogadas || emVigor.length === 0) &&
+            revogadas.map((norma) => <CartaoDeNorma key={norma.id} norma={norma} coordenador={coordenador} />)}
+        </div>
       )}
-
-      <NormasGerais />
     </SecaoDaPagina>
   )
 }

@@ -28,7 +28,7 @@ test("o coordenador declara servidores e processos por mês nos Padrões do Órg
   // A página tem outros botões de salvar (o do timbre): o dos dados é o da seção.
   const dados = page.getByRole("region", { name: "Dados do Órgão" })
   await expect(dados).toBeInViewport()
-  await expect(page.getByText(/Processos abertos neste mês/)).toHaveText("Processos abertos neste mês: 4")
+  await expect(page.getByText(/Processos abertos neste mês/)).toHaveText("Processos abertos neste mês 4")
 
   await page.getByRole("textbox", { name: "Número de servidores do órgão" }).fill("1.200")
   await page.getByRole("textbox", { name: "Média de processos de contratação por mês" }).fill("6")
@@ -36,7 +36,7 @@ test("o coordenador declara servidores e processos por mês nos Padrões do Órg
 
   await expect.poll(() => enviados).toEqual([{ staffCount: 1200, monthlyProcesses: 6 }])
   await expect(page.getByText(/Processos abertos neste mês/)).toHaveText(
-    "Processos abertos neste mês: 4 (média declarada: 6)",
+    "Processos abertos neste mês 4 média declarada: 6",
   )
   await expect(dados.getByRole("button", { name: "Salvar", exact: true })).toBeDisabled()
 })

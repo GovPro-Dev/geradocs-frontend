@@ -1,9 +1,8 @@
 "use client"
 
-import { NavegacaoDaPagina } from "@/components/configuracoes/navegacao-da-pagina"
+import { CabecalhoComSecoes } from "@/components/configuracoes/cabecalho-com-secoes"
 import { SecretariasDoOrgao } from "@/components/configuracoes/secretarias-do-orgao"
 import { UsuariosDoOrgao } from "@/components/configuracoes/usuarios-do-orgao"
-import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 
 const SECOES = [
   { id: "secretarias", rotulo: "Secretarias" },
@@ -20,9 +19,12 @@ const SECOES = [
 export default function Equipe() {
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
-      <TituloDaPagina titulo="Equipe" descricao="As secretarias do órgão e as pessoas que usam a plataforma." />
-      <NavegacaoDaPagina secoes={SECOES} />
-      <div className="flex flex-col gap-10">
+      <CabecalhoComSecoes
+        titulo="Equipe"
+        descricao="As secretarias do órgão e as pessoas que usam a plataforma."
+        secoes={SECOES}
+      />
+      <div className="flex flex-col gap-8">
         <SecretariasDoOrgao />
         <UsuariosDoOrgao />
       </div>

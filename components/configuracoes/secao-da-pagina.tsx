@@ -22,8 +22,8 @@ export function SecaoDaPagina({
   const tituloId = `titulo-${id}`
   return (
     // A margem de rolagem deixa o título abaixo da navegação fixa da página.
-    <section id={id} aria-labelledby={tituloId} className="scroll-mt-16">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <section id={id} aria-labelledby={tituloId} className="scroll-mt-20">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={tituloId} className="m-0 font-display text-xl font-bold tracking-heading text-text-1">
             {titulo}

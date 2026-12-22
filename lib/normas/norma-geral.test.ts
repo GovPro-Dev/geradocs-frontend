@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { alteracaoDaVersao, dispositivosQueMudaram, normasQueAlteraram } from "@/lib/normas/norma-geral"
+import { dispositivosQueMudaram, mudancaDaNorma, normasQueAlteraram } from "@/lib/normas/norma-geral"
 
 describe("o que mudou numa versão da norma geral", () => {
   it("junta as normas que alteraram como se escreve", () => {
@@ -22,11 +22,13 @@ describe("o que mudou numa versão da norma geral", () => {
     )
   })
 
-  it("diz quem alterou e o quê, e nada sem norma", () => {
-    expect(alteracaoDaVersao("Lei nº 15.299, de 2026", ["art. 75, II", "art. 90, § 8º"])).toBe(
-      "alterada pela Lei nº 15.299, de 2026: art. 75, II; art. 90, § 8º",
+  it("diz quando, o quê e por qual norma, sem número de versão, e nada quando só as anotações mudaram", () => {
+    expect(mudancaDaNorma("Muda em 09/01/2027", "Lei nº 15.299, de 2026", ["art. 75, II", "art. 90, § 8º"])).toBe(
+      "Muda em 09/01/2027: art. 75, II; art. 90, § 8º, pela Lei nº 15.299, de 2026",
     )
-    expect(alteracaoDaVersao("Lei nº 15.299, de 2026", [])).toBe("alterada pela Lei nº 15.299, de 2026")
-    expect(alteracaoDaVersao(null, [])).toBeNull()
+    expect(mudancaDaNorma("Mudou em 09/01/2027", "Lei nº 15.299, de 2026", [])).toBe(
+      "Mudou em 09/01/2027, pela Lei nº 15.299, de 2026",
+    )
+    expect(mudancaDaNorma("Muda em 09/01/2027", null, [])).toBeNull()
   })
 })

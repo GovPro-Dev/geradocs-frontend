@@ -176,6 +176,7 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
   await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
   await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
+  await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
   // As quatro seções, na ordem pedida: o timbre, os dados, as normas e os modelos.
   await expect(page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link")).toHaveText([
@@ -187,16 +188,27 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   expect(await violacoesGraves(page)).toEqual([])
 })
 
-test("no timbre, salvar o cabeçalho e o rodapé fica no alto do cartão, antes dos campos", async ({ page }) => {
+test("no alto das páginas com seções, as linhas coincidem com as do menu lateral, parada e rolada (§163)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
   await comSessao(page, coordenador)
-  await page.route("**/api/v1/organizations/*/letterhead", (r) =>
-    r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
-  )
-  await page.goto(rota("/configuracoes/orgao"))
+  await comNormasGerais(page)
+  const fim = async (seletor: string) => {
+    const caixa = await page.locator(seletor).boundingBox()
+    return caixa ? caixa.y + caixa.height : NaN
+  }
+  for (const [caminho, secao] of [["/configuracoes/orgao", "Timbre"], ["/configuracoes/equipe", "Secretarias"]] as const) {
+    await page.goto(rota(caminho))
+    await expect(page.getByRole("heading", { level: 2, name: secao, exact: true })).toBeVisible()
+    expect(await fim("main nav")).toBeCloseTo(await fim("aside > div:nth-child(2)"), 0)
+  }
 
-  const salvar = await page.getByRole("button", { name: "Salvar Cabeçalho e Rodapé" }).boundingBox()
-  const cabecalho = await page.getByRole("textbox", { name: "Cabeçalho dos Documentos" }).boundingBox()
-  expect(salvar?.y ?? Infinity).toBeLessThan(cabecalho?.y ?? 0)
+  // Rolada, a navegação fica na altura do logo.
+  await page.goto(rota("/configuracoes/orgao"))
+  await expect(page.getByRole("button", { name: "Salvar Cabeçalho e Rodapé" })).toBeVisible()
+  await page.locator("main").evaluate((area) => area.scrollTo(0, 400))
+  await expect.poll(() => fim("main nav")).toBeCloseTo(await fim("aside > div:nth-child(1)"), 0)
 })
 
 test("a equipe não tem violação grave: secretarias e usuários", async ({ page }) => {

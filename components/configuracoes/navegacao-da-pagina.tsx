@@ -9,7 +9,7 @@ export interface SecaoNavegavel {
 }
 
 /** Quanto do alto da área de rolagem a navegação fixa ocupa, com folga. */
-const FOLGA_DO_TOPO = 80
+const FOLGA_DO_TOPO = 88
 
 /** A seção que está no alto da área de rolagem: a última cujo título já passou. */
 function secaoNoTopo(area: HTMLElement, ids: string[]): string | undefined {
@@ -101,7 +101,7 @@ export function NavegacaoDaPagina({ secoes }: { secoes: SecaoNavegavel[] }) {
     <nav
       ref={navRef}
       aria-label="Seções desta página"
-      className="sticky top-0 z-20 -mx-4 mb-6 flex gap-1.5 overflow-x-auto border-b border-border bg-ice px-4 py-2.5 sm:-mx-5 sm:px-5 lg:-mx-7 lg:px-7"
+      className="sticky top-0 z-20 -mx-4 mb-6 flex items-center gap-1.5 overflow-x-auto border-b border-border bg-ice px-4 py-2.5 sm:-mx-5 sm:px-5 lg:-mx-7 lg:h-15 lg:px-7"
     >
       {secoes.map((secao) => {
         const ativa = secao.id === atual
