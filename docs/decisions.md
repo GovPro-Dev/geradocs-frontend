@@ -1980,3 +1980,17 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Limites:** uma chamada de até 60.000 caracteres mascarados; revisões anteriores não vão; o limite do plano de IA abre o aviso próprio (ADR 109).
 - **Regressão:** sem usar a IA, a incorporação, a leitura por regras e o aviso "Os campos marcados com Confira vieram da leitura dos documentos" seguem como antes, e nada é registrado.
 - **Decisões do usuário** em 20/12/2026: ciência na trilha do órgão na hora e no processo ao criar; só os campos vazios; até 60 mil caracteres, vigentes primeiro; sem opção de tirar arquivo do envio, só a lista e a ciência.
+
+## 162. Processos Recentes do painel: cinco colunas pela largura do cartão (21/12/2026)
+
+- **O que era.** Seis colunas (Processo, Secretaria, Valor Est., Documentos, Status, Última Movimentação) com largura mínima de 928px. Abaixo de uns 1.225px de janela com o menu lateral, a tabela rolava na horizontal; a 1280px o objeto ficava com 158px e uma linha chegava a 609px de altura. A barra de documentos tinha 96px fixos, mais curta que o texto.
+- **Agora:** o painel serve para retomar o trabalho, e a API devolve os processos da entidade toda.
+  - **Colunas:** Processo, Status, Documentos, Responsável e Movimentação. O status vem antes dos documentos: ele diz a fase, os documentos dizem quanto falta dela.
+  - **Processo:** objeto em até duas linhas, com o texto inteiro na dica; embaixo, número e secretaria (`PROC-2026-000011 · Secretaria de Saúde`).
+  - **Documentos:** texto e barra na largura da célula, iguais em todas as linhas (também na lista de processos).
+  - **Status:** o selo do status e, embaixo, em texto pequeno e sem selo, o que pede atenção: apontamentos abertos (violeta quando algum condiciona), arquivamento sugerido em vermelho, retorno para saneamento, e a decisão que encerrou em cinza. No processo concluído, os apontamentos ficam de fora, porque só se respondem depois de reaberto. Antes eram até três selos empilhados com o mesmo peso. A regra está em `avisosDaSituacao` (`lib/dominio/situacao.ts`); a lista de processos e a capa seguem com os selos.
+  - **Movimentação:** a data, com a hora na dica.
+  - **Sem rolagem:** cada coluna entra pela largura do cartão (container query), quando o objeto ainda fica com uns 330px: Status a partir de 512px, Documentos de 672px, Responsável de 896px e Movimentação de 960px. Enquanto não têm coluna, status e documentos vêm na célula do processo.
+  - **Sem processo:** "Nenhum processo movimentado ainda", em vez do cabeçalho sozinho.
+- **Saíram do painel:** Valor Est. e a coluna Secretaria. O valor segue na lista de processos e na capa.
+- **Decisão do usuário** em 21/12/2026: aplicar as cinco colunas, analisar a UX/UI de cada uma e enxugar a coluna Status como na simulação aprovada. Os opcionais em cinza seguem como antes: aparecem quando o processo escolheu algum (ADR-139 do back-end).
