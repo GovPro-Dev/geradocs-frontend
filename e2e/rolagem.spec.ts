@@ -126,6 +126,9 @@ test.describe("largura do conteúdo", () => {
       await page.setViewportSize({ width: 1900, height: 900 })
       await comSessao(page)
       await page.goto(rota(caminho))
+      // Rede parada não é tela pronta: com a máquina ocupada, a sessão ainda está
+      // sendo restaurada e o conteúdo não existe.
+      await expect(page.locator("main")).toBeVisible()
       await page.waitForLoadState("networkidle")
 
       const { main, pagina } = await larguraDoConteudo(page)
@@ -171,6 +174,9 @@ test.describe("a rolagem termina no conteúdo", () => {
       await comSessao(page)
       await comProcessoEDocumento(page)
       await page.goto(rota(caminho))
+      // Rede parada não é tela pronta: com a máquina ocupada, a sessão ainda está
+      // sendo restaurada e o conteúdo não existe.
+      await expect(page.locator("main")).toBeVisible()
       await page.waitForLoadState("networkidle")
 
       const medida = await page.evaluate(() => {
