@@ -1,6 +1,6 @@
 "use client";
 
-import { coletaAntiga, problemaDaColeta } from "@/lib/dominio/coleta-de-preco";
+import { coletaAntiga, dataQueConta, problemaDaColeta } from "@/lib/dominio/coleta-de-preco";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -37,7 +37,13 @@ import {
   useRemoverColeta,
   useProcesso,
 } from "@/lib/api/hooks";
-import type { ColetaDePreco, DadosDaColeta, PrecoDeReferencia, TipoDaFonte } from "@/lib/api/procurement-client";
+import type {
+  ColetaDePreco,
+  DadosDaColeta,
+  OrigemDaColeta,
+  PrecoDeReferencia,
+  TipoDaFonte,
+} from "@/lib/api/procurement-client";
 import {
   ajusteDaUnidade,
   avisoDoAjusteDaUnidade,
@@ -380,6 +386,45 @@ export function PainelDasColetas(props: PropsDoPainel) {
   );
 }
 
+const NOME_DA_BASE: Readonly<Record<string, string>> = { COMPRAS_GOV_PRICE_SEARCH: "Compras.gov.br" };
+
+/**
+ * De onde veio o preço importado de base pública (§169): a base, o órgão comprador, a data do resultado, o
+ * link da compra e o estado da conferência que o servidor da API fez.
+ */
+function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
+  const base = Object.hasOwn(NOME_DA_BASE, origem.base) ? NOME_DA_BASE[origem.base] : "Base pública";
+  const orgao = origem.orgao ? `${origem.orgao}${origem.uf ? ` (${origem.uf})` : ""}` : null;
+  return (
+    <p className="m-0 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-3">
+      <span>
+        {base}
+        {orgao ? ` · ${orgao}` : ""}
+        {` · resultado em ${formatData(origem.dataDoResultado)}`}
+      </span>
+      {origem.link && (
+        <a
+          className="font-semibold underline"
+          href={origem.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Ver a compra (abre em outra aba)"
+        >
+          Ver a compra
+        </a>
+      )}
+      {origem.conferencia === "CANCELLED" ? (
+        <Tag tone="warning">Resultado cancelado na fonte</Tag>
+      ) : origem.conferida ? (
+        <Tag tone="info">Conferida</Tag>
+      ) : (
+        <Tag tone="neutral">Não conferida</Tag>
+      )}
+      {!origem.precoConfere && <Tag tone="warning">Preço alterado depois da importação</Tag>}
+    </p>
+  );
+}
+
 /** Onde o preço por registrar, ou a correção de um registrado, fica na aba (§150). */
 const chaveDaColeta = (processoId: string, coletaId?: string) => `coleta:${processoId}:${coletaId ?? "nova"}`;
 
@@ -452,7 +497,9 @@ function LinhaDaColeta({
             <span className="text-sm text-text-1">{coleta.fonte}</span>
             {fora && <Tag tone="neutral">Desconsiderado no cálculo</Tag>}
             {!fora && paraExame && <Tag tone="warning">Destoa da mediana, examine</Tag>}
-            {coletaAntiga(coleta.coletadoEm) && <Tag tone="warning">Coletado há mais de um ano</Tag>}
+            {coletaAntiga(dataQueConta(coleta)) && (
+              <Tag tone="warning">{coleta.origem ? "Resultado há mais de um ano" : "Coletado há mais de um ano"}</Tag>
+            )}
           </div>
           <p className="m-0 mt-0.5 text-xs text-text-3">
             {formatData(coleta.coletadoEm)}
@@ -460,6 +507,7 @@ function LinhaDaColeta({
             {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
             {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
           </p>
+          {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
           {fora && <p className="m-0 mt-1 text-xs text-text-3">Motivo: {fora.motivo}</p>}
           {/*
             O lastro do preço: a IN exige os "documentos que lhe dão suporte", e o
@@ -494,9 +542,12 @@ function LinhaDaColeta({
               </>
             ) : (
               <>
-                <Button size="sm" variant="secondary" onClick={onEditar}>
-                  Corrigir
-                </Button>
+                {/* O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido. */}
+                {!coleta.origem && (
+                  <Button size="sm" variant="secondary" onClick={onEditar}>
+                    Corrigir
+                  </Button>
+                )}
                 {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}
                 <span ref={botaoDoMotivo} className="contents">
                   {fora ? (

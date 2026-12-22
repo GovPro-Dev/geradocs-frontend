@@ -87,6 +87,14 @@ export function coletaAntiga(coletadoEm: string, agora: Date = new Date()): bool
   return agora.getTime() - new Date(coletadoEm).getTime() > UM_ANO_MS;
 }
 
+/**
+ * A data que conta para o prazo de um ano (§169): no preço importado de base pública é a do resultado da
+ * compra, e não a hora em que a plataforma consultou a base; nos demais é a da coleta.
+ */
+export function dataQueConta(coleta: { coletadoEm: string; origem?: { dataDoResultado: string } }): string {
+  return coleta.origem ? coleta.origem.dataDoResultado : coleta.coletadoEm;
+}
+
 function diaEmBrasilia(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
 }

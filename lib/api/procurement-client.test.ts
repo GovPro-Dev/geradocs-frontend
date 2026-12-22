@@ -1604,6 +1604,144 @@ describe("coletas de preço", () => {
     },
   )
 
+  const origemDaApi = {
+    base: "COMPRAS_GOV_PRICE_SEARCH",
+    recordId: "9869147",
+    purchaseId: "93020805900262025",
+    itemNumber: 30,
+    catalogKind: "MATERIAL",
+    catalogCode: "461819",
+    buyerName: "CAMARA MUNICIPAL DE POA - SP",
+    buyerCode: "930208",
+    buyerUf: "SP",
+    buyerCity: "POÁ",
+    purchaseDate: "2025-10-20",
+    resultDate: "2025-10-20",
+    sourcePrice: 21.445,
+    discountPercent: 10,
+    sourceUnit: "EMB/500/FL",
+    unitEquivalenceDeclared: true,
+    marks: ["HIGHEST_DISCOUNT", "UNIT_DIFFERS_FROM_ITEM"],
+    pncpControlNumber: "49910813000108-1-000010/2025",
+    publicLink: "https://pncp.gov.br/app/editais/49910813000108/2025/10",
+    checkStatus: "CONFIRMED",
+    verified: true,
+    checkedAt: "2026-12-22T22:00:00Z",
+    resultStatus: "Informado",
+    priceMatchesOrigin: true,
+    recordSha256: "a".repeat(64),
+    recordBytes: 1900,
+    queryUrl: "https://dadosabertos.compras.gov.br/modulo-pesquisa-preco/1_consultarMaterial?pagina=1",
+    queriedAt: "2026-12-22T21:59:00Z",
+  }
+
+  it("o preço importado de base pública traz a origem; o digitado não tem", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          { ...daApi, id: "importada", origin: origemDaApi },
+          { ...daApi, id: "digitada", origin: null },
+          { ...daApi, id: "de-servidor-antigo" },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas[0]?.origem).toEqual({
+      base: "COMPRAS_GOV_PRICE_SEARCH",
+      registro: "9869147",
+      compra: "93020805900262025",
+      orgao: "CAMARA MUNICIPAL DE POA - SP",
+      uf: "SP",
+      municipio: "POÁ",
+      dataDaCompra: "2025-10-20",
+      dataDoResultado: "2025-10-20",
+      unidadeDaFonte: "EMB/500/FL",
+      link: "https://pncp.gov.br/app/editais/49910813000108/2025/10",
+      conferencia: "CONFIRMED",
+      conferida: true,
+      precoConfere: true,
+    })
+    // Sem origem a coleta não ganha o campo: a tela decide por ele se mostra "Corrigir".
+    expect(coletas[1]).not.toHaveProperty("origem")
+    expect(coletas[2]).not.toHaveProperty("origem")
+  })
+
+  it("a origem sem órgão, sem unidade e não conferida volta com os campos nulos, e não com 'undefined'", async () => {
+    const semOrgao: Record<string, unknown> = { ...origemDaApi }
+    for (const campo of ["buyerName", "buyerUf", "purchaseDate"]) delete semOrgao[campo]
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          {
+            ...daApi,
+            origin: {
+              ...semOrgao,
+              buyerCity: null,
+              sourceUnit: null,
+              checkStatus: "CANCELLED",
+              verified: false,
+              priceMatchesOrigin: false,
+            },
+          },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coleta?.origem).toMatchObject({
+      orgao: null,
+      uf: null,
+      municipio: null,
+      dataDaCompra: null,
+      unidadeDaFonte: null,
+      conferencia: "CANCELLED",
+      conferida: false,
+      precoConfere: false,
+    })
+  })
+
+  /*
+    Servidor mais novo que a tela: o estado de conferência que ela não conhece é lido como o da fonte
+    que não respondeu, e nada é afirmado. O segundo caso é um nome que todo objeto herda.
+  */
+  it.each(["PARTIALLY_CONFIRMED", "constructor"])(
+    "a conferência %s, que a tela não conhece, é lida como não feita",
+    async (checkStatus) => {
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+          HttpResponse.json([{ ...daApi, origin: { ...origemDaApi, checkStatus, verified: false } }]),
+        ),
+      )
+      const { listarColetas } = await carregarClienteLimpo()
+
+      const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+      expect(coleta?.origem?.conferencia).toBe("UNAVAILABLE")
+      expect(coleta?.origem?.conferida).toBe(false)
+    },
+  )
+
+  it("o link da compra que não é https não chega à tela", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          { ...daApi, id: "a", origin: { ...origemDaApi, publicLink: "javascript:alert(1)" } },
+          { ...daApi, id: "b", origin: { ...origemDaApi, publicLink: "http://pncp.gov.br/app/editais/1" } },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas.map((c) => c.origem?.link)).toEqual([null, null])
+  })
+
   it("o preço desconsiderado traz o motivo e quando saiu do cálculo; o considerado, nada", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>

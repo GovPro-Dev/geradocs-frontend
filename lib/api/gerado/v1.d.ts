@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchCatalogItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/document-bundles": {
         parameters: {
             query?: never;
@@ -1908,6 +1924,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPublicPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importPublicPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/manifestations": {
         parameters: {
             query?: never;
@@ -2414,6 +2462,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["declare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-quotes/{quoteId}/origin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["recheckPriceOrigin"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3118,6 +3182,33 @@ export interface components {
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
+        };
+        CatalogItemView: {
+            active: boolean;
+            code: string;
+            description: string;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            /** Format: int32 */
+            matched: number;
+            /** Format: int32 */
+            matchedInName: number;
+            name: string;
+            /** Format: int32 */
+            pdmCode?: number;
+        };
+        CatalogItemsResponse: {
+            items: components["schemas"]["CatalogItemView"][];
+            mirror: components["schemas"]["CatalogMirrorView"][];
+            terms: string[];
+        };
+        CatalogMirrorView: {
+            /** Format: int64 */
+            items: number;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            /** Format: date-time */
+            loadedAt?: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -4630,6 +4721,45 @@ export interface components {
         PriceQuoteDisregardRequest: {
             reason: string;
         };
+        PriceQuoteOriginResponse: {
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH";
+            buyerCity?: string;
+            buyerCode?: string;
+            buyerName?: string;
+            buyerUf?: string;
+            catalogCode: string;
+            /** @enum {string} */
+            catalogKind: "MATERIAL" | "SERVICE";
+            /** @enum {string} */
+            checkStatus: "CANCELLED" | "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            discountPercent?: number;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: string[];
+            pncpControlNumber?: string;
+            priceMatchesOrigin: boolean;
+            publicLink: string;
+            /** Format: date */
+            purchaseDate?: string;
+            purchaseId: string;
+            /** Format: date-time */
+            queriedAt?: string;
+            queryUrl?: string;
+            /** Format: int32 */
+            recordBytes?: number;
+            recordId: string;
+            recordSha256?: string;
+            /** Format: date */
+            resultDate: string;
+            resultStatus?: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            unitEquivalenceDeclared?: boolean;
+            verified: boolean;
+        };
         PriceQuoteRequest: {
             /** Format: date-time */
             collectedAt: string;
@@ -4660,6 +4790,7 @@ export interface components {
             /** Format: uuid */
             itemId: string;
             note?: string;
+            origin?: components["schemas"]["PriceQuoteOriginResponse"];
             /** Format: date */
             proposalValidUntil?: string;
             /** Format: date-time */
@@ -4885,6 +5016,118 @@ export interface components {
         };
         ProvisionalPasswordResponse: {
             provisionalPassword: string;
+        };
+        PublicPriceCandidateView: {
+            alreadyImported: boolean;
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH";
+            blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
+            brand?: string;
+            buyerCity?: string;
+            buyerCode?: string;
+            buyerName?: string;
+            buyerUf?: string;
+            description?: string;
+            detailedDescription?: string;
+            discountPercent?: number;
+            importable: boolean;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: ("HIGHEST_DISCOUNT" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            /** Format: date */
+            purchaseDate?: string;
+            purchaseId: string;
+            purchaseObject?: string;
+            quantity?: number;
+            recordId: string;
+            /** Format: date */
+            resultDate: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            sphere?: string;
+            supplierDocument?: string;
+            supplierName?: string;
+            unitPrice: number;
+        };
+        PublicPriceCatalogView: {
+            active?: boolean;
+            code: string;
+            fromItem: boolean;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            known: boolean;
+            name?: string;
+        };
+        PublicPriceDiscardView: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            reason: "CODE_MISMATCH" | "NO_DATE" | "NO_IDENTIFIER" | "NO_PRICE";
+        };
+        PublicPriceImportItem: {
+            recordId: string;
+            unitEquivalenceDeclared: boolean;
+        };
+        PublicPriceImportRequest: {
+            candidates: components["schemas"]["PublicPriceImportItem"][];
+            /** Format: uuid */
+            queryId: string;
+        };
+        PublicPriceImportResponse: {
+            imported: components["schemas"]["PriceQuoteResponse"][];
+            refused: components["schemas"]["PublicPriceRefusalView"][];
+        };
+        PublicPriceItemView: {
+            description: string;
+            /** Format: uuid */
+            id: string;
+            unit?: string;
+        };
+        PublicPriceRefusalView: {
+            message: string;
+            /** @enum {string} */
+            reason: "ALREADY_IMPORTED" | "ITEM_LIMIT" | "NOT_IMPORTABLE" | "NOT_IN_QUERY" | "PROCESS_LIMIT" | "RESULT_CANCELLED" | "UNIT_EQUIVALENCE_REQUIRED";
+            recordId: string;
+        };
+        PublicPriceSearchResponse: {
+            candidates: components["schemas"]["PublicPriceCandidateView"][];
+            catalog: components["schemas"]["PublicPriceCatalogView"];
+            /** Format: date */
+            from: string;
+            item: components["schemas"]["PublicPriceItemView"];
+            /** Format: int32 */
+            page: number;
+            /** Format: uuid */
+            queryId?: string;
+            /** Format: int32 */
+            size: number;
+            sources: components["schemas"]["PublicPriceSourceView"][];
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            totalCandidates: number;
+            uf?: string;
+        };
+        PublicPriceSourceView: {
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH";
+            /** Format: int32 */
+            candidates: number;
+            discarded: components["schemas"]["PublicPriceDiscardView"][];
+            /** Format: int32 */
+            duplicates: number;
+            /** Format: date-time */
+            fetchedAt?: string;
+            fromCopy: boolean;
+            message?: string;
+            /** Format: int32 */
+            read: number;
+            /** @enum {string} */
+            reason?: "BUSY" | "CAPPED" | "CONTRACT_CHANGED" | "HTTP_ERROR" | "NETWORK" | "TIMEOUT" | "TOO_LARGE" | "UNREADABLE";
+            /** @enum {string} */
+            state: "ANSWERED" | "PARTIAL" | "UNAVAILABLE";
+            /** Format: int32 */
+            totalAtSource: number;
         };
         PublishTemplateRequest: {
             bodySizePt: number;
@@ -5889,6 +6132,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AuthenticationResponse"];
+                };
+            };
+        };
+    };
+    searchCatalogItems: {
+        parameters: {
+            query?: {
+                code?: null | string;
+                includeInactive?: boolean;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                limit?: number | null;
+                query?: null | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogItemsResponse"];
                 };
             };
         };
@@ -9379,6 +9648,64 @@ export interface operations {
             };
         };
     };
+    searchPublicPrices: {
+        parameters: {
+            query?: {
+                catalogCode?: null | string;
+                catalogKind?: "MATERIAL" | "SERVICE" | null;
+                from?: null | string;
+                page?: number | null;
+                size?: number | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceSearchResponse"];
+                };
+            };
+        };
+    };
+    importPublicPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicPriceImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceImportResponse"];
+                };
+            };
+        };
+    };
     listManifestations: {
         parameters: {
             query?: never;
@@ -10396,6 +10723,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PcaVerificationResponse"];
+                };
+            };
+        };
+    };
+    recheckPriceOrigin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
                 };
             };
         };

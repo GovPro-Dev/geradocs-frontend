@@ -1022,6 +1022,82 @@
         "required" : [ "agu", "organization" ],
         "type" : "object"
       },
+      "CatalogItemView" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "matched" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchedInName" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pdmCode" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "active", "code", "description", "kind", "matched", "matchedInName", "name" ],
+        "type" : "object"
+      },
+      "CatalogItemsResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogItemView"
+            },
+            "type" : "array"
+          },
+          "mirror" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogMirrorView"
+            },
+            "type" : "array"
+          },
+          "terms" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items", "mirror", "terms" ],
+        "type" : "object"
+      },
+      "CatalogMirrorView" : {
+        "properties" : {
+          "items" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "loadedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "kind" ],
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -5352,6 +5428,108 @@
         "required" : [ "reason" ],
         "type" : "object"
       },
+      "PriceQuoteOriginResponse" : {
+        "properties" : {
+          "base" : {
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "type" : "string"
+          },
+          "buyerCity" : {
+            "type" : "string"
+          },
+          "buyerCode" : {
+            "type" : "string"
+          },
+          "buyerName" : {
+            "type" : "string"
+          },
+          "buyerUf" : {
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "catalogKind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "checkStatus" : {
+            "enum" : [ "CANCELLED", "CONFIRMED", "NOT_FOUND", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "number"
+          },
+          "itemNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marks" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "pncpControlNumber" : {
+            "type" : "string"
+          },
+          "priceMatchesOrigin" : {
+            "type" : "boolean"
+          },
+          "publicLink" : {
+            "type" : "string"
+          },
+          "purchaseDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "purchaseId" : {
+            "type" : "string"
+          },
+          "queriedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "queryUrl" : {
+            "type" : "string"
+          },
+          "recordBytes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "recordId" : {
+            "type" : "string"
+          },
+          "recordSha256" : {
+            "type" : "string"
+          },
+          "resultDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "resultStatus" : {
+            "type" : "string"
+          },
+          "sourcePrice" : {
+            "type" : "number"
+          },
+          "sourceUnit" : {
+            "type" : "string"
+          },
+          "unitEquivalenceDeclared" : {
+            "type" : "boolean"
+          },
+          "verified" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "base", "catalogCode", "catalogKind", "checkStatus", "checkedAt", "itemNumber", "marks", "priceMatchesOrigin", "publicLink", "purchaseId", "recordId", "resultDate", "sourcePrice", "verified" ],
+        "type" : "object"
+      },
       "PriceQuoteRequest" : {
         "properties" : {
           "collectedAt" : {
@@ -5438,6 +5616,9 @@
           },
           "note" : {
             "type" : "string"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/PriceQuoteOriginResponse"
           },
           "proposalValidUntil" : {
             "format" : "date",
@@ -6031,6 +6212,324 @@
           }
         },
         "required" : [ "provisionalPassword" ],
+        "type" : "object"
+      },
+      "PublicPriceCandidateView" : {
+        "properties" : {
+          "alreadyImported" : {
+            "type" : "boolean"
+          },
+          "base" : {
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "type" : "string"
+          },
+          "blockers" : {
+            "items" : {
+              "enum" : [ "INVALID_DISCOUNT", "PRICE_ABOVE_LIMIT", "PRICE_BELOW_ONE_CENT" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "brand" : {
+            "type" : "string"
+          },
+          "buyerCity" : {
+            "type" : "string"
+          },
+          "buyerCode" : {
+            "type" : "string"
+          },
+          "buyerName" : {
+            "type" : "string"
+          },
+          "buyerUf" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "detailedDescription" : {
+            "type" : "string"
+          },
+          "discountPercent" : {
+            "type" : "number"
+          },
+          "importable" : {
+            "type" : "boolean"
+          },
+          "itemNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marks" : {
+            "items" : {
+              "enum" : [ "HIGHEST_DISCOUNT", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "purchaseDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "purchaseId" : {
+            "type" : "string"
+          },
+          "purchaseObject" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "recordId" : {
+            "type" : "string"
+          },
+          "resultDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "sourcePrice" : {
+            "type" : "number"
+          },
+          "sourceUnit" : {
+            "type" : "string"
+          },
+          "sphere" : {
+            "type" : "string"
+          },
+          "supplierDocument" : {
+            "type" : "string"
+          },
+          "supplierName" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "alreadyImported", "base", "blockers", "importable", "itemNumber", "marks", "purchaseId", "recordId", "resultDate", "sourcePrice", "unitPrice" ],
+        "type" : "object"
+      },
+      "PublicPriceCatalogView" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "fromItem" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "known" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "fromItem", "kind", "known" ],
+        "type" : "object"
+      },
+      "PublicPriceDiscardView" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "enum" : [ "CODE_MISMATCH", "NO_DATE", "NO_IDENTIFIER", "NO_PRICE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "reason" ],
+        "type" : "object"
+      },
+      "PublicPriceImportItem" : {
+        "properties" : {
+          "recordId" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "unitEquivalenceDeclared" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "recordId", "unitEquivalenceDeclared" ],
+        "type" : "object"
+      },
+      "PublicPriceImportRequest" : {
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceImportItem"
+            },
+            "maxItems" : 10,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "queryId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "candidates", "queryId" ],
+        "type" : "object"
+      },
+      "PublicPriceImportResponse" : {
+        "properties" : {
+          "imported" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PriceQuoteResponse"
+            },
+            "type" : "array"
+          },
+          "refused" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceRefusalView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "imported", "refused" ],
+        "type" : "object"
+      },
+      "PublicPriceItemView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "id" ],
+        "type" : "object"
+      },
+      "PublicPriceRefusalView" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [ "ALREADY_IMPORTED", "ITEM_LIMIT", "NOT_IMPORTABLE", "NOT_IN_QUERY", "PROCESS_LIMIT", "RESULT_CANCELLED", "UNIT_EQUIVALENCE_REQUIRED" ],
+            "type" : "string"
+          },
+          "recordId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "reason", "recordId" ],
+        "type" : "object"
+      },
+      "PublicPriceSearchResponse" : {
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceCandidateView"
+            },
+            "type" : "array"
+          },
+          "catalog" : {
+            "$ref" : "#/components/schemas/PublicPriceCatalogView"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "item" : {
+            "$ref" : "#/components/schemas/PublicPriceItemView"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "queryId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sources" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceSourceView"
+            },
+            "type" : "array"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "totalCandidates" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "candidates", "catalog", "from", "item", "page", "size", "sources", "to", "totalCandidates" ],
+        "type" : "object"
+      },
+      "PublicPriceSourceView" : {
+        "properties" : {
+          "base" : {
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "type" : "string"
+          },
+          "candidates" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "discarded" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceDiscardView"
+            },
+            "type" : "array"
+          },
+          "duplicates" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "fetchedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "fromCopy" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "read" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "enum" : [ "BUSY", "CAPPED", "CONTRACT_CHANGED", "HTTP_ERROR", "NETWORK", "TIMEOUT", "TOO_LARGE", "UNREADABLE" ],
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "ANSWERED", "PARTIAL", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "totalAtSource" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "base", "candidates", "discarded", "duplicates", "fromCopy", "read", "state", "totalAtSource" ],
         "type" : "object"
       },
       "PublishTemplateRequest" : {
@@ -8619,6 +9118,63 @@
           }
         },
         "tags" : [ "authentication-controller" ]
+      }
+    },
+    "/api/v1/catalog-items" : {
+      "get" : {
+        "operationId" : "searchCatalogItems",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeInactive",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CatalogItemsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "catalog-controller" ]
       }
     },
     "/api/v1/document-bundles" : {
@@ -13896,6 +14452,140 @@
         "tags" : [ "manifestation-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices" : {
+      "get" : {
+        "operationId" : "searchPublicPrices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "catalogCode",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "catalogKind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicPriceSearchResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-price-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices/import" : {
+      "post" : {
+        "operationId" : "importPublicPrices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublicPriceImportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicPriceImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-price-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/manifestations" : {
       "get" : {
         "operationId" : "listManifestations",
@@ -15477,6 +16167,41 @@
           }
         },
         "tags" : [ "pca-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-quotes/{quoteId}/origin-check" : {
+      "put" : {
+        "operationId" : "recheckPriceOrigin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "quoteId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-price-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/restart" : {

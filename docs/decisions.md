@@ -2139,3 +2139,17 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Agora** (ADR-151 do back-end): o aviso diz "Seu cadastro não tem CPF. Escolha Pessoa Externa e informe seu nome e CPF." (`components/documentos/elaboracao-do-documento.tsx`). A opção já existia no mesmo bloco, com os campos de nome e CPF. Nenhuma rota nova: a conferência no servidor mostrou que o CPF só falta na conta ainda não ativada, e é o próprio servidor que o informa ao ativar.
 - **Regressão:** com CPF no cadastro, o bloco mostra o nome e o CPF mascarado, sem aviso, como antes. As três opções (Eu Mesmo, Servidor do Órgão e Pessoa Externa) não mudam.
 - **Decisão do usuário** em 20/12/2026: nada manda o servidor esperar outra pessoa.
+
+## 169. O preço importado de base pública mostra a origem e não é corrigido (22/12/2026)
+
+- **O que muda.** O servidor da API passa a importar preço do Compras.gov.br para a pesquisa, com a cópia do registro e a conferência do resultado da compra (ADR-153 do back-end, etapa 1 do plano da cotação). A coleta importada chega com `origin`; a digitada, sem.
+- **A linha do preço importado** (`components/documentos/paineis-da-cotacao.tsx`, em "Preços Coletados"):
+  - **Origem:** a base, o órgão comprador com a UF, "resultado em" com a data e o link "Ver a compra", que abre a página pública em outra aba.
+  - **Conferência**, como o servidor mandou: "Conferida", "Não conferida" (a fonte não respondeu ou não tem a compra) ou "Resultado cancelado na fonte". A tela não confere nada por conta própria.
+  - **"Preço alterado depois da importação"** quando o preço gravado deixou de ser o do registro copiado.
+  - **Sem "Corrigir".** O preço é o do registro: sai do cálculo em "Desconsiderar", com o motivo, ou da pesquisa em "Retirar". O servidor recusa a correção com 400.
+- **Prazo de um ano.** No preço importado conta a data do resultado da compra, e a etiqueta diz "Resultado há mais de um ano". A data da coleta é a hora em que a plataforma consultou a base, e diria que todo preço importado é novo (`dataQueConta`, em `lib/dominio/coleta-de-preco.ts`). No preço digitado nada muda.
+- **Cliente** (`lib/api/procurement-client.ts`): `ColetaDePreco` ganha `origem`, ausente no preço digitado. O estado de conferência e a base que a tela não conhece não quebram a linha: o estado é lido como não conferida, e a base aparece como "Base pública". O link que não é `https` não vira link.
+- **Fora desta etapa:** o botão de buscar preços, a lista de candidatos, a importação pela tela e o botão de conferir de novo são da etapa 2. Hoje a importação só acontece pela API.
+- **Regressão:** a linha do preço digitado segue igual, com "Corrigir", "Desconsiderar" e "Retirar"; com o processo encerrado nenhuma linha tem botão de alterar, e a origem continua à vista.
+- **Decisão do plano** (20/12/2026): preço de base pública entra com a prova de origem; o que a tela mostra nesta etapa foi fixado no desenho da etapa 1, de 22/12/2026.
