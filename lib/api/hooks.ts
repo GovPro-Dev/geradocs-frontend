@@ -1187,11 +1187,11 @@ export function useCriarEntidade() {
 }
 
 /** O limite de usuários do plano; muda o que a entidade e as telas de cadastro mostram. */
-export function useAtualizarLimiteDeUsuarios() {
+export function useAtualizarEntidade() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, limiteUsuarios }: { id: string; limiteUsuarios: number }) =>
-      api.atualizarLimiteDeUsuarios(id, limiteUsuarios),
+    mutationFn: ({ id, ...mudancas }: { id: string; nome?: string; limiteUsuarios?: number }) =>
+      api.atualizarEntidade(id, mudancas),
     onSuccess: (tenant) => {
       void queryClient.invalidateQueries({ queryKey: chaves.entidades })
       void queryClient.invalidateQueries({ queryKey: chaves.tenant(tenant.id) })

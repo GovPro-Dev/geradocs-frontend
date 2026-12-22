@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import AdminEntidades from "@/app/(app)/admin/entidades/page"
 import { sessaoAdmin } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 // O toast vive no provider do layout, fora destas telas: confere-se o que foi
@@ -134,27 +134,71 @@ describe("desativar entidade", () => {
     version: 1,
   }
 
-  it("entidade com servidor vinculado não pode ser desativada", async () => {
+  const abrirDesativar = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: `Ações de ${ENTIDADE.name}` }))
+    await userEvent.click(screen.getByRole("button", { name: "Desativar" }))
+  }
+
+  it("entidade com servidor vinculado não é desativada: diz quantos há e leva a Servidores", async () => {
     comEntidades()
     servidor.use(http.get(`${urlDaApi}/users`, () => HttpResponse.json([servidora])))
     renderizar(<AdminEntidades />)
+    await abrirDesativar()
 
     // Desativá-la deixava os servidores apontando para uma entidade fora da
     // listagem, e os processos daquele órgão sem dono.
-    const botao = await screen.findByRole("button", {
-      name: /tem 1 servidor\(es\) vinculado\(s\)/,
-    })
-    expect(botao).toBeDisabled()
+    expect(await screen.findByText(/Há 1 servidor vinculado\. Desative-os antes/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Abrir Servidores" })).toHaveAttribute("href", "/admin/servidores")
+    expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
+    expect(screen.queryByText(/servidor vinculado/)).not.toBeInTheDocument()
   })
 
-  it("entidade sem ninguém vinculado pode ser desativada", async () => {
+  it("com mais de um vinculado, conta no plural", async () => {
     comEntidades()
+    servidor.use(http.get(`${urlDaApi}/users`, () => HttpResponse.json([servidora, { ...servidora, id: "outra" }])))
+    renderizar(<AdminEntidades />)
+    await abrirDesativar()
+
+    expect(await screen.findByText(/Há 2 servidores vinculados\./)).toBeInTheDocument()
+  })
+
+  it("entidade sem ninguém vinculado só é desativada depois de confirmar", async () => {
+    comEntidades()
+    const desativadas: string[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/organizations/:id`, () => HttpResponse.json(ENTIDADE)),
+      http.post(`${urlDaApi}/organizations/:id/deactivate`, ({ params }) => {
+        desativadas.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
     renderizar(<AdminEntidades />)
 
-    const botao = await screen.findByRole("button", { name: /Desativar Prefeitura Municipal/ })
-    expect(botao).toBeEnabled()
-    // Escrito, e não uma lixeira: desativar não apaga a entidade.
-    expect(botao).toHaveTextContent(/^Desativar$/)
+    await abrirDesativar()
+    await userEvent.click(screen.getByRole("button", { name: "Manter" }))
+    expect(desativadas).toEqual([])
+
+    await abrirDesativar()
+    await userEvent.click(screen.getByRole("button", { name: "Desativar" }))
+    await waitFor(() => expect(desativadas).toEqual([ENTIDADE.id]))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Prefeitura Municipal de Ecoporanga desativada."))
+  })
+
+  it("a recusa do servidor ao desativar aparece para quem tentou", async () => {
+    comEntidades()
+    servidor.use(
+      http.get(`${urlDaApi}/organizations/:id`, () => HttpResponse.json(ENTIDADE)),
+      http.post(`${urlDaApi}/organizations/:id/deactivate`, () =>
+        HttpResponse.json({ detail: "A entidade tem usuários ativos." }, { status: 409 }),
+      ),
+    )
+    renderizar(<AdminEntidades />)
+    await abrirDesativar()
+    await userEvent.click(screen.getByRole("button", { name: "Desativar" }))
+
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("A entidade tem usuários ativos."))
   })
 
   it("só autarquia e fundação podem ser qualificadas como agência executiva", async () => {
@@ -211,85 +255,31 @@ describe("limite de usuários da entidade", () => {
     expect(cadastrar).toBeEnabled()
   })
 
-  it("a listagem mostra quantos usuários ocupam vaga e o limite do plano", async () => {
+  it("cada entidade mostra quantos usuários ocupam vaga e o limite do plano", async () => {
     comEntidades([ENTIDADE, { ...ENTIDADE, id: "lotada", name: "Câmara Lotada", maxUsers: 3, activeUsers: 3 }])
     renderizar(<AdminEntidades />)
 
-    expect(await screen.findByRole("columnheader", { name: "Usuários do Plano" })).toBeInTheDocument()
-    expect(screen.getByText("3 de 10")).toBeInTheDocument()
+    expect(await screen.findByText("2 entidades")).toBeInTheDocument()
+    const ficha = within(screen.getByRole("article", { name: ENTIDADE.name }))
+    for (const dado of ["Usuários do plano", "Teto mensal de IA", "Aproveitamento da IA", "Documentos de fora"]) {
+      expect(ficha.getByText(dado)).toBeInTheDocument()
+    }
+    expect(ficha.getByText("3 de 10")).toBeInTheDocument()
     expect(screen.getByText("3 de 3")).toBeInTheDocument()
     // Só a lotada leva a marca.
     expect(screen.getAllByText("Limite atingido")).toHaveLength(1)
   })
 
-  it("o administrador altera o limite pela listagem", async () => {
-    comEntidades()
-    let corpo: Record<string, unknown> | undefined
-    servidor.use(
-      http.get(`${urlDaApi}/organizations/:id`, () => HttpResponse.json(ENTIDADE)),
-      http.patch(`${urlDaApi}/organizations/:id`, async ({ request }) => {
-        corpo = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ENTIDADE, maxUsers: 20, version: 2 })
-      }),
-    )
-    renderizar(<AdminEntidades />)
-
-    await userEvent.click(await screen.findByRole("button", { name: /Alterar o limite de usuários de Prefeitura/ }))
-    const campo = screen.getByLabelText(/Limite de usuários de Prefeitura/)
-    expect(campo).toHaveValue("10")
-    // Abre selecionado: digitar substitui o valor, em vez de anexar a ele.
-    await waitFor(() => expect(campo).toHaveFocus())
-    expect([(campo as HTMLInputElement).selectionStart, (campo as HTMLInputElement).selectionEnd]).toEqual([0, 2])
-    await userEvent.keyboard("15")
-    expect(campo).toHaveValue("15")
-    await userEvent.clear(campo)
-    expect(screen.getByText("Informe o limite de usuários.")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled()
-    await userEvent.type(campo, "20")
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }))
-
-    await waitFor(() => expect(corpo?.maxUsers).toBe(20))
-    // O resto da entidade vai como está: o PATCH troca o recurso inteiro.
-    expect(corpo).toMatchObject({ name: ENTIDADE.name, entityType: "PREFEITURA" })
-    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Limite de Prefeitura Municipal de Ecoporanga atualizado."))
-    expect(screen.queryByLabelText(/Limite de usuários de Prefeitura/)).not.toBeInTheDocument()
-  })
-
-  it("a recusa do servidor ao reduzir abaixo dos ativos aparece para quem tentou", async () => {
-    comEntidades()
-    servidor.use(
-      http.get(`${urlDaApi}/organizations/:id`, () => HttpResponse.json(ENTIDADE)),
-      http.patch(`${urlDaApi}/organizations/:id`, () =>
-        HttpResponse.json(
-          {
-            code: "BUSINESS_RULE_VIOLATION",
-            detail: "A entidade tem 3 usuários ativos; o limite não pode ficar abaixo disso. Desative usuários antes de reduzi-lo.",
-          },
-          { status: 400, headers: { "content-type": "application/problem+json" } },
-        ),
-      ),
-    )
-    renderizar(<AdminEntidades />)
-
-    await userEvent.click(await screen.findByRole("button", { name: /Alterar o limite de usuários de Prefeitura/ }))
-    const campo = screen.getByLabelText(/Limite de usuários de Prefeitura/)
-    await userEvent.clear(campo)
-    await userEvent.type(campo, "2{Enter}")
-
-    await waitFor(() => expect(avisos).toHaveBeenCalledWith(expect.stringContaining("tem 3 usuários ativos")))
-    // O campo continua aberto, com o valor, para a pessoa decidir o que fazer.
-    expect(screen.getByLabelText(/Limite de usuários de Prefeitura/)).toHaveValue("2")
-  })
-
-  it("cancelar a edição devolve a leitura do limite", async () => {
+  it("Editar abre a ficha no lugar da linha, e Cancelar a devolve", async () => {
     comEntidades()
     renderizar(<AdminEntidades />)
 
-    await userEvent.click(await screen.findByRole("button", { name: /Alterar o limite de usuários de Prefeitura/ }))
-    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }))
+    expect(await screen.findByRole("form", { name: `Editar ${ENTIDADE.name}` })).toBeInTheDocument()
+    expect(screen.queryByRole("article")).not.toBeInTheDocument()
 
-    expect(screen.queryByLabelText(/Limite de usuários de Prefeitura/)).not.toBeInTheDocument()
-    expect(screen.getByText("3 de 10")).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }))
+    expect(screen.getByRole("article", { name: ENTIDADE.name })).toBeInTheDocument()
   })
 
   it("a entidade digitada volta aberta depois de atualizar; fechar pelo botão a tira da aba (decisão 150)", async () => {
@@ -311,17 +301,19 @@ describe("limite de usuários da entidade", () => {
     expect(window.sessionStorage.getItem("geradocs:rascunho:entidade-nova")).toBeNull()
   })
 
-  it("o limite em edição volta aberto com o digitado; cancelar o tira da aba", async () => {
+  it("a edição digitada volta aberta depois de atualizar; cancelar a tira da aba", async () => {
     comEntidades()
     renderizar(<AdminEntidades />)
-    await userEvent.click(await screen.findByRole("button", { name: /Alterar o limite de usuários de Prefeitura/ }))
-    await userEvent.keyboard("25")
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }))
+    const limite = await screen.findByLabelText(/Limite de Usuários/)
+    await userEvent.clear(limite)
+    await userEvent.type(limite, "25")
     cleanup()
 
     renderizar(<AdminEntidades />)
-    await waitFor(() => expect(screen.getByLabelText(/Limite de usuários de Prefeitura/)).toHaveValue("25"))
+    await waitFor(() => expect(screen.getByLabelText(/Limite de Usuários/)).toHaveValue("25"))
+    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
-    expect(window.sessionStorage.getItem(`geradocs:rascunho:limite-de-usuarios:${ENTIDADE.id}`)).toBeNull()
+    expect(window.sessionStorage.getItem(`geradocs:rascunho:entidade:${ENTIDADE.id}`)).toBeNull()
   })
 })
-
