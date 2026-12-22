@@ -16,6 +16,7 @@ npm-debug.log*
 
 # cobertura de testes
 /coverage
+.vitest-reports
 
 # Playwright
 /test-results

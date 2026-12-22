@@ -22,9 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Três jobs em paralelo, de duração parecida. O GitHub arredonda cada um para
-  # cima: o scan de segredos leva 15 s e pagava 1 minuto sozinho, e as conferências
-  # rápidas esperavam os testes no mesmo job (decisão 164).
+  # Tudo em paralelo, para o PR esperar o mínimo: as conferências rápidas num job, e
+  # os testes e a jornada divididos em quatro partes cada (decisão 165).
   verificar:
     name: Segredos · Lint · Type-check · Build
     runs-on: ubuntu-latest
@@ -99,9 +98,14 @@ jobs:
           test -f out/404.html   || { echo "::error::out/404.html ausente — rota recarregada devolveria 404"; exit 1; }
 
   testes:
-    name: Testes e cobertura
+    name: Testes (${{ matrix.parte }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      # Uma parte vermelha não esconde o resultado das outras.
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -113,11 +117,55 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      # Uma parte sozinha nunca cobre a `lib` inteira: aqui os limiares ficam em
+      # zero, e quem cobra os 100% é o job "Cobertura", com as quatro partes juntas.
+      - name: Testes
+        run: >-
+          npx vitest run --shard=${{ matrix.parte }}/4 --reporter=default --reporter=blob
+          --coverage --coverage.reporter=json-summary
+          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+
+      - name: Guardar o resultado da parte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-${{ matrix.parte }}
+          path: .vitest-reports
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  cobertura:
+    name: Cobertura
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-*
+          path: .vitest-reports
+          merge-multiple: true
+
       # O gate de cobertura é uma catraca: os limiares em vitest.config.mts são a
       # medição do dia, não uma meta. Sobem a cada bloco da ordem de implementação
       # e nunca descem — remover teste reprova aqui.
-      - name: Testes e gate de cobertura
-        run: npm run coverage
+      - name: Gate de cobertura
+        run: |
+          test "$(ls .vitest-reports/blob-*-4.json | wc -l)" -eq 4 \
+            || { echo "::error::Falta o resultado de alguma parte dos testes"; exit 1; }
+          npx vitest run --merge-reports --coverage
 
       - name: Publicar relatório de cobertura
         if: always()
@@ -129,9 +177,13 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: Jornada e acessibilidade
+    name: Jornada e acessibilidade (${{ matrix.parte }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -146,8 +198,12 @@ jobs:
       # baixa aqui é o mesmo revisão que roda nas máquinas de desenvolvimento.
       # Navegador que se atualiza sozinho transforma verde em vermelho de
       # madrugada, sem ninguém ter mudado nada.
+      #
+      # Só o Chromium sem janela, que é o que os testes usam, e sem `--with-deps`: o
+      # runner do GitHub já traz as bibliotecas (tem o Chrome instalado), e o `apt`
+      # levava 15 s num dia bom e quase 6 minutos num dia ruim (22/12/2026).
       - name: Instalar o Chromium do Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium
 
       # A jornada roda contra o export estático servido como o GitHub Pages o
       # serve, sob o prefixo do repositório: é o que vai para produção. O `next
@@ -168,11 +224,11 @@ jobs:
           E2E_PUBLICADO: "1"
         run: |
           npm run build
-          npm run e2e
+          npm run e2e -- --shard=${{ matrix.parte }}/4
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.parte }}
           path: playwright-report
           retention-days: 7

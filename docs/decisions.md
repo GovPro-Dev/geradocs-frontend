@@ -2007,3 +2007,11 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O que o `next dev` pegava e o publicado não.** O React publicado troca o texto do erro de hidratação por um código (`Minified React error #418`). O teste de `e2e/marca.spec.ts` procurava a palavra "hydrat" e passaria em silêncio; agora reconhece também os códigos.
 - **O que não mudou:** gate de 100% de cobertura, auditoria de dependências, scan de segredos no histórico inteiro, tipos em dia com o contrato e build.
 - **Ficou de fora:** cache do Chromium (o passo leva 26 s, 15 deles de `apt`, que não se guarda) e shards (cada job a mais repete a instalação e arredonda os minutos para cima). Dois workers no Vitest também: num contêiner de 2 CPUs ganhavam 27%, mas no runner do GitHub nada (418 s contra 391 s).
+
+## 165. CI em partes paralelas (22/12/2026)
+
+- **Pedido do usuário:** o CI segura o desenvolvimento; reduzir a espera ao mínimo, sem perder nenhuma conferência.
+- **Testes em quatro partes** (`vitest --shard`), cada uma no seu runner. A parte guarda resultado e cobertura num blob, e o job "Cobertura" junta as quatro e cobra os 100%. Conferido antes de adotar: a soma dá os mesmos 245 arquivos, 2.944 testes e 4.416 instruções; reprova se faltar uma parte e se houver arquivo da `lib` sem teste.
+- **Jornada em quatro partes** (`playwright --shard`).
+- **Chromium sem `apt`:** o runner já traz as bibliotecas. O passo passou de 26 s a 346 s num mesmo dia por causa do espelho do Ubuntu.
+- **Custo:** cada job arredonda os minutos para cima e repete a instalação. Em troca, o PR espera menos da metade. Substitui a escolha da decisão 164 de não dividir.
