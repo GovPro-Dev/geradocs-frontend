@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os"
+
 import { defineConfig, devices } from "@playwright/test"
 
 /**
@@ -23,7 +25,8 @@ const PUBLICADO = process.env.E2E_PUBLICADO === "1"
 const ORIGEM = PUBLICADO ? "http://localhost:4400" : "http://localhost:3000"
 
 /**
- * E2E sobe o servidor de desenvolvimento e intercepta a API (`e2e/api.ts`).
+ * E2E sobe o servidor de desenvolvimento e intercepta a API (`e2e/api.ts`). No
+ * CI roda só o modo publicado (`E2E_PUBLICADO=1`), que é o que vai para produção.
  *
  * Interceptar é deliberado: a jornada não pode depender de o backend estar no ar
  * nem de que dados existem nele. O que se verifica aqui é a aplicação — guarda de
@@ -39,6 +42,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // O padrão do Playwright é metade das CPUs. No runner de 2 vCPU (repositório
+  // privado desde 19/12/2026) isso dá 1 worker, e as jornadas rodavam em fila
+  // com uma CPU parada: o passo passou de 2 para 5 minutos. No CI o piso é 2.
+  workers: process.env.CI ? Math.max(2, Math.floor(availableParallelism() / 2)) : undefined,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: ORIGEM,

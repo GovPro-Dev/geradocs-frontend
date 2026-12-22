@@ -159,5 +159,10 @@ test("clicar em Entrar antes de a página hidratar não deixa duas marcas na aba
   // O login termina de montar sem o React reclamar dos ícones que saíram.
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible()
   await expect.poll(() => marcaDaAba(page)).toBe("geradocs")
-  expect(erros.filter((e) => /removeChild|hydrat|NotFoundError/i.test(e))).toEqual([])
+  // No site publicado o React troca o texto do erro de hidratação por um código
+  // ("Minified React error #418"), e a palavra "hydrat" só existe no `next dev`.
+  // Os quatro códigos são os de hidratação: 418 (o HTML não bate), 419, 422 e 423
+  // (o React desistiu de hidratar e renderizou de novo no cliente).
+  const deHidratacao = /removeChild|hydrat|NotFoundError|React error #(418|419|422|423)\b/i
+  expect(erros.filter((e) => deHidratacao.test(e))).toEqual([])
 })

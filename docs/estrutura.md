@@ -122,7 +122,7 @@ GeraDocs/
 │   └── decisions.md              # Registro de decisões de arquitetura (ADR curto)
 │
 ├── .agents/skills/               # Skills instaladas para agentes de IA (não é código do app)
-├── .github/workflows/ci.yml     # CI: lint + lint de aderência + type-check + build
+├── .github/workflows/ci.yml     # CI dos PRs: lint, tipos, testes, build, jornada e segredos
 ├── eslint.config.mjs             # ESLint (config Next) + regras de aderência ao DS (hex/px proibidos)
 ├── .oxlintrc.json                # Lint de aderência derivado do DS (imports só via barrel)
 └── AGENTS.md / CLAUDE.md         # Instruções para agentes de IA que trabalham no repo
