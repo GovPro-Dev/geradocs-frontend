@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coletaAntiga, documentoDoFornecedorValido, problemaDaColeta } from "./coleta-de-preco";
+import { coletaAntiga, dataQueConta, documentoDoFornecedorValido, problemaDaColeta } from "./coleta-de-preco";
 
 const agora = new Date("2026-12-18T13:00:00Z");
 const base = { valor: 5000, coletadoEm: "2026-12-18T12:00:00Z" };
@@ -43,5 +43,27 @@ describe("coletaAntiga", () => {
   it("marca a coleta com mais de um ano", () => {
     expect(coletaAntiga("2019-01-01T12:00:00Z", agora)).toBe(true);
     expect(coletaAntiga("2026-06-01T12:00:00Z", agora)).toBe(false);
+  });
+});
+
+describe("dataQueConta", () => {
+  it("no preço digitado é a data da coleta", () => {
+    expect(dataQueConta({ coletadoEm: "2026-06-01T12:00:00Z" })).toBe("2026-06-01T12:00:00Z");
+  });
+
+  it("no preço importado de base pública é a data do resultado, e não a hora da consulta", () => {
+    const importada = { coletadoEm: "2026-12-18T12:00:00Z", origem: { dataDoResultado: "2025-11-10" } };
+
+    expect(dataQueConta(importada)).toBe("2025-11-10");
+  });
+
+  it("importado hoje com resultado de 13 meses é antigo; com resultado de 11 meses, não", () => {
+    const de13Meses = { coletadoEm: "2026-12-18T12:00:00Z", origem: { dataDoResultado: "2025-11-18" } };
+    const de11Meses = { coletadoEm: "2026-12-18T12:00:00Z", origem: { dataDoResultado: "2026-01-18" } };
+
+    expect(coletaAntiga(dataQueConta(de13Meses), agora)).toBe(true);
+    expect(coletaAntiga(dataQueConta(de11Meses), agora)).toBe(false);
+    // A data da coleta, sozinha, diria que os dois são novos.
+    expect(coletaAntiga(de13Meses.coletadoEm, agora)).toBe(false);
   });
 });

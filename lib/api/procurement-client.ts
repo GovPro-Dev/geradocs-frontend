@@ -1240,7 +1240,45 @@ export interface ColetaDePreco {
   tipoDaFonte: TipoDaFonte;
   /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
   desconsiderada: { motivo: string; em: string } | null;
+  /** Só no preço importado de base pública (§169): de onde ele veio. O preço digitado não tem. */
+  origem?: OrigemDaColeta;
 }
+
+/**
+ * De onde veio o preço importado de base pública (§169; ADR-153 do back-end).
+ *
+ * <p>O servidor da API guarda a cópia do registro com o hash e confere o resultado da compra. A tela só
+ * mostra: não recalcula o preço nem decide se a origem está conferida.
+ */
+export interface OrigemDaColeta {
+  base: string;
+  registro: string;
+  compra: string;
+  orgao: string | null;
+  uf: string | null;
+  municipio: string | null;
+  /** Data AAAA-MM-DD. */
+  dataDaCompra: string | null;
+  /** Data AAAA-MM-DD do resultado: é a que conta para o prazo de um ano. */
+  dataDoResultado: string;
+  unidadeDaFonte: string | null;
+  /** A página pública da compra. Nulo quando o endereço não é `https`: a tela não o abre. */
+  link: string | null;
+  conferencia: ConferenciaDaOrigem;
+  /** O servidor confirmou o resultado da compra na fonte. */
+  conferida: boolean;
+  /** Falso quando o preço gravado deixou de ser o do registro copiado. */
+  precoConfere: boolean;
+}
+
+export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
+
+const CONFERENCIA: Record<ConferenciaDaOrigem, ConferenciaDaOrigem> = {
+  CONFIRMED: "CONFIRMED",
+  NOT_FOUND: "NOT_FOUND",
+  UNAVAILABLE: "UNAVAILABLE",
+  CANCELLED: "CANCELLED",
+};
 
 /** Os parâmetros do Art. 23, § 1º, Lei 14.133/21, na ordem dos incisos; `outra` é o que não é nenhum deles. */
 export type TipoDaFonte =
@@ -1274,7 +1312,7 @@ const TIPO_DA_FONTE: Record<NonNullable<ColetaDaApi["sourceKind"]>, TipoDaFonte>
 /** Os campos que o registro e a correção enviam — é a mesma coleta. */
 export type DadosDaColeta = Omit<
   ColetaDePreco,
-  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "desconsiderada"
+  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "desconsiderada" | "origem"
 >;
 
 interface ColetaDaApi {
@@ -1302,6 +1340,42 @@ interface ColetaDaApi {
     | null;
   disregardedAt?: string | null;
   disregardedReason?: string | null;
+  origin?: OrigemDaApi | null;
+}
+
+interface OrigemDaApi {
+  base: string;
+  recordId: string;
+  purchaseId: string;
+  buyerName?: string | null;
+  buyerUf?: string | null;
+  buyerCity?: string | null;
+  purchaseDate?: string | null;
+  resultDate: string;
+  sourceUnit?: string | null;
+  publicLink: string;
+  checkStatus: string;
+  verified: boolean;
+  priceMatchesOrigin: boolean;
+}
+
+function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
+  return {
+    base: origem.base,
+    registro: origem.recordId,
+    compra: origem.purchaseId,
+    orgao: origem.buyerName ?? null,
+    uf: origem.buyerUf ?? null,
+    municipio: origem.buyerCity ?? null,
+    dataDaCompra: origem.purchaseDate ?? null,
+    dataDoResultado: origem.resultDate,
+    unidadeDaFonte: origem.sourceUnit ?? null,
+    link: origem.publicLink.startsWith("https://") ? origem.publicLink : null,
+    // O estado que a tela não conhece é lido como o da fonte que não respondeu: nada é afirmado.
+    conferencia: valorConhecido(CONFERENCIA, origem.checkStatus) ?? "UNAVAILABLE",
+    conferida: origem.verified,
+    precoConfere: origem.priceMatchesOrigin,
+  };
 }
 
 function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
@@ -1332,6 +1406,7 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
       coleta.disregardedAt && coleta.disregardedReason
         ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
         : null,
+    ...(coleta.origin ? { origem: origemDaApi(coleta.origin) } : {}),
   };
 }
 

@@ -1007,6 +1007,184 @@ describe("desconsiderar um preço no cálculo", () => {
   });
 });
 
+/** A origem que o servidor da API manda no preço importado de base pública (ADR-153 do back-end). */
+const origem = (extras: Record<string, unknown> = {}) => ({
+  origin: {
+    base: "COMPRAS_GOV_PRICE_SEARCH",
+    recordId: "9869147",
+    purchaseId: "93020805900262025",
+    buyerName: "CAMARA MUNICIPAL DE POA - SP",
+    buyerUf: "SP",
+    buyerCity: "POÁ",
+    purchaseDate: "2026-10-20",
+    resultDate: "2026-10-21",
+    sourceUnit: "EMB/500/FL",
+    publicLink: "https://pncp.gov.br/app/editais/49910813000108/2025/10",
+    checkStatus: "CONFIRMED",
+    verified: true,
+    priceMatchesOrigin: true,
+    ...extras,
+  },
+});
+
+/** Uma data AAAA-MM-DD a tantos meses de hoje: o prazo de um ano conta do dia em que o teste roda. */
+function mesesAtras(meses: number) {
+  const dia = new Date();
+  dia.setMonth(dia.getMonth() - meses);
+  return dia.toISOString().slice(0, 10);
+}
+
+describe("preço importado de base pública", () => {
+  const IMPORTADO = "Painel de Preços do Governo Federal (Compras.gov.br) - CATMAT 461819 - compra 93020805900262025, item 30";
+
+  it("a linha mostra a base, o órgão, a data do resultado, o link da compra e que foi conferida", async () => {
+    comColetas([coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem() })]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(
+      linha.getByText("Compras.gov.br · CAMARA MUNICIPAL DE POA - SP (SP) · resultado em 21/10/2026"),
+    ).toBeInTheDocument();
+    const link = linha.getByRole("link", { name: "Ver a compra (abre em outra aba)" });
+    expect(link).toHaveAttribute("href", "https://pncp.gov.br/app/editais/49910813000108/2025/10");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(linha.getByText("Conferida")).toBeInTheDocument();
+    expect(linha.queryByText("Não conferida")).not.toBeInTheDocument();
+    expect(linha.queryByText("Preço alterado depois da importação")).not.toBeInTheDocument();
+  });
+
+  it("não é corrigido: a linha tem Desconsiderar e Retirar, e a do preço digitado segue com Corrigir", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem() }),
+      coleta("Papel A4", MIDIA, 25),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const importada = await linhaDe("R$ 19,30");
+    expect(importada.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
+    expect(importada.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+    expect(importada.getByRole("button", { name: /Retirar/ })).toBeInTheDocument();
+
+    const digitada = await linhaDe("R$ 25,00");
+    expect(digitada.getByRole("button", { name: "Corrigir" })).toBeInTheDocument();
+    expect(digitada.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+    expect(digitada.getByRole("button", { name: /Retirar/ })).toBeInTheDocument();
+    expect(digitada.queryByText(/resultado em/)).not.toBeInTheDocument();
+    expect(digitada.queryByRole("link", { name: /Ver a compra/ })).not.toBeInTheDocument();
+    expect(digitada.queryByText("Conferida")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["UNAVAILABLE", "Não conferida"],
+    ["NOT_FOUND", "Não conferida"],
+    ["CANCELLED", "Resultado cancelado na fonte"],
+  ])("com a conferência %s, a etiqueta é '%s'", async (checkStatus, etiqueta) => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ checkStatus, verified: false }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText(etiqueta)).toBeInTheDocument();
+    expect(linha.queryByText("Conferida")).not.toBeInTheDocument();
+  });
+
+  it("avisa quando o preço gravado deixou de ser o do registro copiado", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 18, { sourceKind: "OFFICIAL_SYSTEM", ...origem({ priceMatchesOrigin: false }) }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect((await linhaDe("R$ 18,00")).getByText("Preço alterado depois da importação")).toBeInTheDocument();
+  });
+
+  it("sem órgão e sem link que a tela possa abrir, mostra a base e a data, sem link", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ buyerName: null, buyerUf: null, publicLink: "javascript:alert(1)" }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("Compras.gov.br · resultado em 21/10/2026")).toBeInTheDocument();
+    expect(linha.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("a base que a tela ainda não conhece aparece como 'Base pública'", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem({ base: "PNCP_CONTRACTS" }) }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(
+      (await linhaDe("R$ 19,30")).getByText("Base pública · CAMARA MUNICIPAL DE POA - SP (SP) · resultado em 21/10/2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("o prazo de um ano conta da data do resultado, e não do dia da importação", async () => {
+    const hoje = new Date().toISOString();
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        collectedAt: hoje,
+        ...origem({ resultDate: mesesAtras(13) }),
+      }),
+      coleta("Papel A4", IMPORTADO, 21.5, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        collectedAt: hoje,
+        ...origem({ recordId: "13537192", resultDate: mesesAtras(11) }),
+      }),
+      coleta("Papel A4", MIDIA, 25, { collectedAt: `${mesesAtras(13)}T12:00:00Z` }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect((await linhaDe("R$ 19,30")).getByText("Resultado há mais de um ano")).toBeInTheDocument();
+    const recente = await linhaDe("R$ 21,50");
+    expect(recente.queryByText("Resultado há mais de um ano")).not.toBeInTheDocument();
+    expect(recente.queryByText("Coletado há mais de um ano")).not.toBeInTheDocument();
+    // O preço digitado segue com a data da coleta e a frase de antes.
+    expect((await linhaDe("R$ 25,00")).getByText("Coletado há mais de um ano")).toBeInTheDocument();
+  });
+
+  it("desconsiderado, sai do cálculo com o motivo e a origem continua na linha", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem(),
+        ...desconsiderado("Compra de outro porte."),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("Desconsiderado no cálculo")).toBeInTheDocument();
+    expect(linha.getByText("Motivo: Compra de outro porte.")).toBeInTheDocument();
+    expect(linha.getByText("Conferida")).toBeInTheDocument();
+    expect(linha.getByRole("link", { name: /Ver a compra/ })).toBeInTheDocument();
+    expect(linha.getByRole("button", { name: "Reconsiderar" })).toBeInTheDocument();
+    expect(linha.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
+  });
+
+  it("com o processo encerrado a origem segue à vista, sem botão de alterar", async () => {
+    comProcessoEncerrado();
+    comColetas([coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem() })]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("Conferida")).toBeInTheDocument();
+    expect(linha.getByRole("link", { name: /Ver a compra/ })).toBeInTheDocument();
+    for (const botao of ["Corrigir", "Desconsiderar", "Reconsiderar", /Retirar/]) {
+      expect(linha.queryByRole("button", { name: botao })).not.toBeInTheDocument();
+    }
+  });
+});
+
 describe("preços coletados com o processo encerrado", () => {
   it("a pesquisa só é lida: somem os botões de alterar, e baixar o documento continua", async () => {
     comProcessoEncerrado();
