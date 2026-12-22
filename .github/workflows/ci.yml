@@ -1,9 +1,25 @@
 name: CI
 
+# Uma execução por mudança. Tudo chega à `dev` e à `main` por PR (AGENTS.md), e
+# o `pull_request` testa o resultado do merge na base: enquanto a base não anda,
+# é a mesma árvore do push que vem depois. Até 21/12/2026 o `push` na `main` e
+# na `dev` repetia esse teste, e uma mudança lançada sozinha rodava o CI cinco
+# vezes: PR para a `dev`, push na `dev`, PR `dev` → `main`, push na `main` e o
+# push que alinha a `dev` (120 minutos faturados, medidos em 21/12/2026).
+#
+# O deploy nunca esperou por este workflow: o `deploy.yml` dispara sozinho no
+# push da `main` e traz as conferências dele. O que fica sem teste é o push
+# direto na `dev` ou na `main`, que o fluxo proíbe. Para conferir uma branch à
+# mão: `gh workflow run ci.yml --ref <branch>`.
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
+
+# Commit novo no mesmo PR cancela a execução do commit anterior: só o último
+# importa, e cada execução deixada para trás gastava os minutos dela até o fim.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verificar:
@@ -101,15 +117,19 @@ jobs:
       - name: Instalar o Chromium do Playwright
         run: npx playwright install --with-deps chromium
 
-      # A API é interceptada em e2e/api.ts — nunca a real: o e2e não pode
+      # A jornada roda contra o export estático servido como o GitHub Pages o
+      # serve, sob o prefixo do repositório: é o que vai para produção. O `next
+      # dev` não reproduz a publicação: o login que recarregava a página no
+      # celular (08/10/2026) passava verde nele e só falhava no Pages.
+      #
+      # Até 21/12/2026 as mesmas jornadas rodavam antes também contra o `next
+      # dev`: 8 minutos por execução para repetir, num modo que não vai para
+      # produção, o que este passo já cobre. Nenhum spec é exclusivo do modo de
+      # desenvolvimento (decisão 164). Na máquina de quem desenvolve, `npm run
+      # e2e` segue contra o `next dev`.
+      #
+      # A API é interceptada em e2e/api.ts, nunca a real: o e2e não pode
       # depender de backend no ar nem tocar em dado de gente de verdade.
-      - name: Jornada de ponta a ponta
-        run: npm run e2e
-
-      # A mesma jornada contra o export estático servido como o GitHub Pages o
-      # serve, sob o prefixo do repositório. O `next dev` não reproduz a
-      # publicação: o login que recarregava a página no celular (08/10/2026)
-      # passava verde no passo acima e só falhava no Pages.
       - name: Jornada no site publicado
         env:
           NEXT_PUBLIC_BASE_PATH: /geradocs-frontend

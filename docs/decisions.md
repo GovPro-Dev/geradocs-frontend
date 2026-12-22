@@ -1994,3 +1994,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - **Sem processo:** "Nenhum processo movimentado ainda", em vez do cabeçalho sozinho.
 - **Saíram do painel:** Valor Est. e a coluna Secretaria. O valor segue na lista de processos e na capa.
 - **Decisão do usuário** em 21/12/2026: aplicar as cinco colunas, analisar a UX/UI de cada uma e enxugar a coluna Status como na simulação aprovada. Os opcionais em cinza seguem como antes: aparecem quando o processo escolheu algum (ADR-139 do back-end).
+
+## 164. CI mais curto: uma execução por PR, jornada só no site publicado e 2 workers (22/12/2026)
+
+- **O que era.** O repositório ficou privado em 19/12/2026 e o runner caiu de 4 para 2 vCPU. O Vitest reserva uma CPU e o Playwright usa metade delas: os dois passaram a rodar com 1 worker, e o CI foi de 6 para 15 minutos. Além disso, `push` na `dev` e na `main` repetia o teste do PR: uma mudança lançada sozinha rodava o CI cinco vezes, 120 minutos faturados dos 3.000 do mês.
+- **Agora:**
+  - **Gatilho:** só `pull_request`, que testa o resultado do merge na base, e `workflow_dispatch` para rodar à mão. Commit novo no PR cancela a execução anterior. O `deploy.yml` não muda: ele nunca esperou pelo CI e segue disparando no push da `main`.
+  - **Jornada:** só contra o export estático, que é o que vai para produção. As mesmas jornadas rodavam antes também contra o `next dev`, e nenhum spec é exclusivo dele. Para desenvolver, `npm run e2e` segue contra o `next dev`.
+  - **Workers:** piso de 2 no Vitest e, no CI, no Playwright. Medido num contêiner de 2 CPUs: testes de 524 para 385 s, jornadas de 215 para 128 s.
+- **O que o `next dev` pegava e o publicado não.** O React publicado troca o texto do erro de hidratação por um código (`Minified React error #418`). O teste de `e2e/marca.spec.ts` procurava a palavra "hydrat" e passaria em silêncio; agora reconhece também os códigos.
+- **O que não mudou:** gate de 100% de cobertura, auditoria de dependências, scan de segredos no histórico inteiro, tipos em dia com o contrato e build.
+- **Ficou de fora:** cache do Chromium (o passo leva 26 s, 15 deles de `apt`, que não se guarda) e shards (cada job a mais repete a instalação e arredonda os minutos para cima).

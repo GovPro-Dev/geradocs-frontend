@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os"
 import { fileURLToPath } from "node:url"
 
 import { defineConfig } from "vitest/config"
@@ -29,6 +30,11 @@ export default defineConfig({
     setupFiles: ["./lib/teste/setup.ts"],
     include: ["{app,components,lib}/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**", "out/**", "e2e/**"],
+    // O padrão do Vitest reserva uma CPU (CPUs - 1). No runner de 2 vCPU do CI
+    // (repositório privado desde 19/12/2026) isso dá 1 worker, e os 245 arquivos
+    // rodavam em fila com uma CPU parada: a suíte passou de 2 para 6,5 minutos.
+    // O piso de 2 só muda máquina de 2 CPUs; nas demais vale o padrão.
+    maxWorkers: Math.max(2, availableParallelism() - 1),
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],
