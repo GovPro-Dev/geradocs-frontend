@@ -5,6 +5,7 @@ import { useId, useState } from "react"
 import { Button, Checkbox, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { InlineSpinner } from "@/components/shared/estados"
+import { Lista } from "@/components/shared/lista"
 import type { PedidoDoCompletar } from "@/lib/api/completar-com-ia-client"
 import { useCompletarComIa, useEstadoDaIa, usePreviaDoCompletarComIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
@@ -169,11 +170,11 @@ export function CompletarComIa({
               </Tag>
             ))}
           </div>
-          <ul aria-label="Documentos do envio" className="m-0 flex list-none flex-col gap-1.5 p-0">
+          <Lista dentro rotulo="Documentos do envio">
             {aberta.previa.arquivos.map((arquivo, indice) => (
               <li
                 key={`${arquivo.origem}-${indice}`}
-                className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-border-soft px-3 py-2 text-sm"
+                className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
               >
                 <span className={`min-w-0 break-words ${arquivo.envio === "inteiro" || arquivo.envio === "cortado" ? "font-semibold text-text-1" : "text-text-3"}`}>
                   {arquivo.origem}
@@ -181,7 +182,7 @@ export function CompletarComIa({
                 <span className="text-xs text-text-3">{situacao(arquivo.envio, arquivo.caracteres)}</span>
               </li>
             ))}
-          </ul>
+          </Lista>
           <p className="m-0 text-sm text-text-3">
             {caracteres(aberta.previa.caracteres)} no envio.{" "}
             {aberta.previa.mascarados.length === 0

@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import {
@@ -326,11 +327,11 @@ function Previa({
             {previa.paginas !== undefined ? `O arquivo tem ${plural(previa.paginas, "página", "páginas")}. ` : ""}
             Vão à IA os parágrafos marcados, com os dados pessoais trocados por marcadores. Tire o que não deve ir.
           </p>
-          <ul aria-label="Parágrafos" className="m-0 flex max-h-96 list-none flex-col gap-1.5 overflow-y-auto p-0">
+          <Lista dentro rotulo="Parágrafos" className="max-h-96 overflow-y-auto">
             {previa.paragrafos.map((paragrafo) => {
               const rotulo = `parágrafo ${paragrafo.indice + 1}`
               return (
-                <li key={paragrafo.indice} className="rounded-md border border-border-soft px-3 py-2">
+                <li key={paragrafo.indice}>
                   <label className="flex cursor-pointer items-start gap-2">
                     <Checkbox
                       checked={!tirados.has(paragrafo.indice)}
@@ -361,7 +362,7 @@ function Previa({
                 </li>
               )
             })}
-          </ul>
+          </Lista>
 
           <p className="m-0 text-sm text-text-3">
             {vao.length === 0

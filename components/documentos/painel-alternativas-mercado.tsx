@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { Button, ChoiceCard, FormField, Input, Textarea } from "@/components/ui"
 import { IconPlus, IconTrash } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -59,9 +60,9 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
           Nenhuma alternativa cadastrada. A IA indicará essa lacuna em vez de inventar pesquisa de mercado.
         </p>
       ) : (
-        <div className="mt-4 flex flex-col gap-2">
+        <Lista como="div" dentro className="mt-4">
           {alternativas.map((item) => (
-            <div key={item.id} className="flex items-start gap-3 rounded-lg border border-border p-3">
+            <div key={item.id} className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-text-1">
                   {item.nome}{item.selecionada ? " · Solução Escolhida" : ""}
@@ -80,7 +81,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
               </Button>
             </div>
           ))}
-        </div>
+        </Lista>
       )}
 
       {aberto && (

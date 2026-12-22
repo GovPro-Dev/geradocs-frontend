@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { IconDownload } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { baixarJuntadaExportada } from "@/lib/api/client"
 import type { Juntada } from "@/lib/api/generation-client"
@@ -37,11 +38,11 @@ export function JuntadasExportadas({ juntadas, vazio }: { juntadas: Juntada[]; v
   }
 
   return (
-    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+    <Lista dentro>
       {juntadas.map((juntada) => (
         <li
           key={juntada.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-soft px-3 py-2"
+          className="flex flex-wrap items-center justify-between gap-2"
         >
           <span className="min-w-0">
             <span className="block truncate font-mono text-xs text-text-1" title={juntada.nomeDoArquivo}>
@@ -68,6 +69,6 @@ export function JuntadasExportadas({ juntadas, vazio }: { juntadas: Juntada[]; v
           </button>
         </li>
       ))}
-    </ul>
+    </Lista>
   )
 }

@@ -5,6 +5,7 @@ import { useId, useState } from "react"
 
 import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@/components/ui"
 import { IconPlus } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
@@ -175,7 +176,7 @@ export function ApontamentosDaManifestacao({
           {podeAcrescentar && " Registre cada pedido da manifestação, com o trecho copiado dela."}
         </p>
       ) : (
-        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+        <Lista como="ol">
           {apontamentos.map((apontamento) => (
             <ItemDoApontamento
               key={apontamento.id}
@@ -188,7 +189,7 @@ export function ApontamentosDaManifestacao({
               conferencia={porItem.get(apontamento.id)}
             />
           ))}
-        </ol>
+        </Lista>
       )}
     </div>
   )
@@ -225,7 +226,7 @@ function ItemDoApontamento({
   )
 
   return (
-    <li className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4">
+    <li className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm font-bold text-text-2">Item {apontamento.ordem}</span>
         <Tag tone={TOM_DA_SITUACAO[apontamento.situacao]}>{apontamento.situacaoRotulo}</Tag>

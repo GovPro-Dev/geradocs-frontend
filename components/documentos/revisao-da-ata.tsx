@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import type {
   AssuntoDoAchado,
@@ -122,9 +123,9 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
           </dl>
 
           {atual.achados.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            <Lista dentro>
               {atual.achados.map((achado, indice) => (
-                <li key={indice} className="rounded-md border border-border-soft px-3 py-2">
+                <li key={indice}>
                   <div className="mb-1 flex items-center gap-2">
                     <Tag tone="neutral">{ROTULO_DO_ASSUNTO[achado.assunto]}</Tag>
                     <span className="text-sm text-text-1">{achado.texto}</span>
@@ -132,7 +133,7 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
                   <blockquote className="m-0 border-l-2 border-border pl-2.5 text-sm text-text-3">{achado.trecho}</blockquote>
                 </li>
               ))}
-            </ul>
+            </Lista>
           )}
 
           {atual.textoCortado && (

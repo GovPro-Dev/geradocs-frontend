@@ -2,7 +2,9 @@
 
 import Link from "next/link"
 
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { Lista } from "@/components/shared/lista"
 import { Button, ProgressoSegmentado, Tag } from "@/components/ui"
 import { usePerfil, useProntidao } from "@/lib/api/hooks"
 import type { SituacaoDeProntidao } from "@/lib/api/implantation-client"
@@ -31,67 +33,78 @@ const TOM: Record<SituacaoDeProntidao, "success" | "warning" | "danger" | "neutr
 export function ProntidaoDoOrgao() {
   const prontidao = useProntidao()
   const perfil = usePerfil()
-  if (prontidao.isPending) return <LoadingState label="Conferindo a prontidão do órgão..." />
-  if (prontidao.isError) {
-    return <ErrorState message={prontidao.error?.message} onRetry={() => void prontidao.refetch()} />
-  }
-  const itens = itensDoPainel(prontidao.data)
+  const itens = prontidao.data ? itensDoPainel(prontidao.data) : []
   return (
-    <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="titulo-prontidao">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="titulo-prontidao" className="m-0 font-display text-md font-bold text-text-1">
-          Itens da Implantação
-        </h3>
+    <>
+      <TituloDaPagina
+        titulo="Prontidão do Órgão"
+        descricao="O que a plataforma já tem do órgão. Nada aqui impede abrir processo."
+      >
         {/* Relê o painel depois que o coordenador resolve um item em outra aba. */}
-        <Button variant="secondary" size="sm" onClick={() => void prontidao.refetch()} disabled={prontidao.isFetching}>
-          {prontidao.isFetching ? "Conferindo..." : "Conferir de Novo"}
-        </Button>
-      </div>
-      <p className="m-0 mb-2.5 text-sm text-text-3">
-        O que a plataforma já tem do órgão. Nada aqui impede abrir processo. {resumoDoPainel(itens)}
-      </p>
-      {/* Um segmento por item: os opcionais em cinza, que aparecem mas não contam. */}
-      <div className="mb-4">
-        <ProgressoSegmentado segmentos={segmentosDoPainel(itens)} rotulo="Itens da implantação prontos" largura="w-full" />
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-        {itens.map((item) => (
-          <Item key={item.chave} item={item} coordenador={perfil === "coordenador"} />
-        ))}
-      </ul>
-    </section>
+        {prontidao.data && (
+          <Button variant="secondary" onClick={() => void prontidao.refetch()} disabled={prontidao.isFetching}>
+            {prontidao.isFetching ? "Conferindo..." : "Conferir de Novo"}
+          </Button>
+        )}
+      </TituloDaPagina>
+      {prontidao.isPending ? (
+        <LoadingState label="Conferindo a prontidão do órgão..." />
+      ) : prontidao.isError ? (
+        <div className="rounded-card border border-border bg-surface">
+          <ErrorState message={prontidao.error?.message} onRetry={() => void prontidao.refetch()} />
+        </div>
+      ) : (
+        <>
+          <p className="m-0 mb-2 text-sm text-text-3">{resumoDoPainel(itens)}</p>
+          {/* Um segmento por item: os opcionais em cinza, que aparecem mas não contam. */}
+          <div className="mb-4">
+            <ProgressoSegmentado
+              segmentos={segmentosDoPainel(itens)}
+              rotulo="Itens da implantação prontos"
+              largura="w-full"
+            />
+          </div>
+          <Lista rotulo="Itens da implantação">
+            {itens.map((item) => (
+              <Item key={item.chave} item={item} coordenador={perfil === "coordenador"} />
+            ))}
+          </Lista>
+        </>
+      )}
+    </>
   )
 }
 
 function Item({ item, coordenador }: { item: ItemDoPainel; coordenador: boolean }) {
   const pendente = item.situacao === "atencao" || item.situacao === "falta"
   return (
-    <li className="rounded-lg border border-border px-3.5 py-3" aria-label={item.titulo}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="min-w-0 flex-1 basis-64 text-sm font-bold text-text-1">{item.titulo}</span>
-        <Tag tone={TOM[item.situacao]}>{ROTULO_DA_SITUACAO[item.situacao]}</Tag>
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2" aria-label={item.titulo}>
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="m-0 text-base font-semibold text-text-1">{item.titulo}</h2>
+          <Tag tone={TOM[item.situacao]}>{ROTULO_DA_SITUACAO[item.situacao]}</Tag>
+        </div>
+        <p className="m-0 mt-0.5 text-sm text-text-2">{item.frase}</p>
+        {item.detalhes.length > 0 && (
+          <ul className="m-0 mt-1 list-disc pl-5 text-sm text-text-2">
+            {item.detalhes.map((detalhe) => (
+              <li key={detalhe}>{detalhe}</li>
+            ))}
+          </ul>
+        )}
+        {item.consequencia && <p className="m-0 mt-1 text-sm text-text-3">{item.consequencia}</p>}
+        {item.atalho && !coordenador && pendente && (
+          <p className="m-0 mt-1 text-sm text-text-3">O coordenador do órgão resolve em {item.atalho.tela}.</p>
+        )}
       </div>
-      <p className="m-0 mt-1 text-sm text-text-2">{item.frase}</p>
-      {item.detalhes.length > 0 && (
-        <ul className="m-0 mt-1 list-disc pl-5 text-sm text-text-2">
-          {item.detalhes.map((detalhe) => (
-            <li key={detalhe}>{detalhe}</li>
-          ))}
-        </ul>
+      {item.atalho && coordenador && (
+        <Link
+          href={item.atalho.href}
+          className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-surface px-3 text-sm font-semibold text-royal no-underline transition-colors hover:bg-ice"
+        >
+          Abrir {item.atalho.tela}
+        </Link>
       )}
-      {item.consequencia && <p className="m-0 mt-1 text-sm text-text-3">{item.consequencia}</p>}
-      {item.atalho &&
-        (coordenador ? (
-          <Link href={item.atalho.href} className="mt-1.5 inline-block text-sm font-semibold text-royal hover:underline">
-            Abrir {item.atalho.tela}
-          </Link>
-        ) : (
-          pendente && (
-            <p className="m-0 mt-1.5 text-sm text-text-3">
-              O coordenador do órgão resolve em {item.atalho.tela}.
-            </p>
-          )
-        ))}
     </li>
   )
 }

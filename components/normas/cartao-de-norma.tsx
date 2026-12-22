@@ -129,7 +129,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
   ]
 
   return (
-    <article aria-label={citacaoDaNorma(norma)} className="px-5 py-3.5">
+    <article aria-label={citacaoDaNorma(norma)}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, typ
 
 import { Button, InfoBanner, Input, Tag } from "@/components/ui"
 import { IconDownload, IconFileText, IconX } from "@/components/ui/icons"
+import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { ApiError } from "@/lib/api/auth-client"
 import { baixarDocumentoIncorporado, type DocumentoIncorporado } from "@/lib/api/base-documental-client"
@@ -142,7 +143,7 @@ function BaixarDocumento({ processoId, documento }: { processoId: string; docume
 
 function LinhaDoDocumento({ processoId, documento }: { processoId: string; documento: DocumentoIncorporado }) {
   return (
-    <li className="flex items-center gap-3 rounded-md border border-border-soft bg-ice px-3 py-2">
+    <li className="flex items-center gap-3">
       <span className="flex text-text-muted">
         <IconFileText size={15} />
       </span>
@@ -222,9 +223,9 @@ function BuscaNosDocumentos({ processoId }: { processoId: string }) {
         (buscar.data.length === 0 ? (
           <p className="m-0 text-xs text-text-muted">Nada encontrado nos documentos com texto.</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Achados da busca">
+          <Lista dentro rotulo="Achados da busca">
             {buscar.data.map((achado, i) => (
-              <li key={`${achado.documento.chave}-${i}`} className="rounded-md border border-border-soft px-3 py-2">
+              <li key={`${achado.documento.chave}-${i}`}>
                 <div className="text-xs font-semibold text-text-2">
                   {achado.documento.origem}
                   {achado.pagina ? `, p. ${achado.pagina}` : ""}
@@ -232,7 +233,7 @@ function BuscaNosDocumentos({ processoId }: { processoId: string }) {
                 <p className="m-0 mt-0.5 text-sm text-text-3">{achado.trecho}</p>
               </li>
             ))}
-          </ul>
+          </Lista>
         ))}
     </form>
   )
@@ -273,11 +274,11 @@ export function DocumentosIncorporados({ processoId }: { processoId: string }) {
                 : `${semTexto} documentos sem texto (digitalizados ou planilhas) não são consultados pela IA.`}
             </InfoBanner>
           )}
-          <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Documentos incorporados">
+          <Lista dentro rotulo="Documentos incorporados">
             {documentos.map((documento) => (
               <LinhaDoDocumento key={documento.chave} processoId={processoId} documento={documento} />
             ))}
-          </ul>
+          </Lista>
           <BuscaNosDocumentos processoId={processoId} />
         </Janela>
       )}

@@ -19,10 +19,7 @@ export default function Pca() {
     */
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <TituloDaPagina titulo="Plano de Contratações Anual (PCA)" />
-      <div className="flex flex-col gap-5">
-        <ImportarPca anos={anosPCA} />
-
-      </div>
+      <ImportarPca anos={anosPCA} />
     </div>
   )
 }

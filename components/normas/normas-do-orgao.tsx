@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui"
 import { IconPlus, IconScale } from "@/components/ui/icons"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
@@ -124,7 +125,7 @@ export function NormasDoOrgao() {
           />
         </div>
       ) : (
-        <div className="divide-y divide-border-soft rounded-card border border-border bg-surface">
+        <Lista como="div">
           {emVigor.map((norma) => (
             <CartaoDeNorma key={norma.id} norma={norma} coordenador={coordenador} />
           ))}
@@ -133,7 +134,7 @@ export function NormasDoOrgao() {
               type="button"
               aria-expanded={mostrarRevogadas}
               onClick={() => setMostrarRevogadas(!mostrarRevogadas)}
-              className="block w-full cursor-pointer bg-transparent px-5 py-3 text-left text-sm font-semibold text-royal"
+              className="block w-full cursor-pointer bg-transparent text-left text-sm font-semibold text-royal"
             >
               {mostrarRevogadas ? "Ocultar" : "Mostrar"}{" "}
               {revogadas.length === 1 ? "1 revogada" : `${revogadas.length} revogadas`}
@@ -141,7 +142,7 @@ export function NormasDoOrgao() {
           )}
           {(mostrarRevogadas || emVigor.length === 0) &&
             revogadas.map((norma) => <CartaoDeNorma key={norma.id} norma={norma} coordenador={coordenador} />)}
-        </div>
+        </Lista>
       )}
     </SecaoDaPagina>
   )

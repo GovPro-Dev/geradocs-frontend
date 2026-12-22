@@ -6,6 +6,7 @@ import { Button, Tag } from "@/components/ui"
 import { IconBuilding, IconPencil, IconPlus, IconTrash } from "@/components/ui/icons"
 import { chaveDaSecretaria, FormularioDaSecretaria } from "@/components/configuracoes/formulario-da-secretaria"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import {
@@ -58,7 +59,7 @@ function CartaoDaSecretaria({
     : null
 
   return (
-    <article aria-labelledby={tituloId} className="rounded-card border border-border bg-surface p-4">
+    <article aria-labelledby={tituloId}>
       <header className="flex flex-wrap items-start gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-tint-royal-bg text-royal">
           <IconBuilding size={15} />
@@ -253,7 +254,7 @@ export function SecretariasDoOrgao() {
             </div>
           )
         ) : (
-          <div className="flex flex-col gap-3">
+          <Lista como="div">
             {secretarias.map((s) =>
               modo.tipo === "editando" && modo.id === s.id ? (
                 <div key={s.id}>
@@ -276,7 +277,7 @@ export function SecretariasDoOrgao() {
                 />
               ),
             )}
-          </div>
+          </Lista>
         )}
       </div>
     </SecaoDaPagina>

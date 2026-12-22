@@ -16,6 +16,7 @@ import {
 import { BaixarArquivos } from "@/components/documentos/baixar-arquivos"
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { Th } from "@/components/shared/tabela"
@@ -76,7 +77,7 @@ function ProcessoNoAcervo({
   const tituloId = `processo-${grupo.processoId}`
 
   return (
-    <article aria-labelledby={tituloId} className="rounded-card border border-border bg-surface p-5">
+    <article aria-labelledby={tituloId}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-[1_1_280px]">
           <h2 id={tituloId} className="m-0 font-display text-md font-bold text-text-1">
@@ -321,7 +322,7 @@ export default function Documentos() {
       )}
 
       {documentos.isSuccess && docs.length > 0 && visao === "processo" && (
-        <div className="flex flex-col gap-3">
+        <Lista como="div">
           {grupos.map((grupo) => (
             <ProcessoNoAcervo
               key={grupo.processoId}
@@ -330,7 +331,7 @@ export default function Documentos() {
               juntadaAberta={juntadaAberta && grupo.processoId === processoFiltrado}
             />
           ))}
-        </div>
+        </Lista>
       )}
 
       {documentos.isSuccess && docs.length > 0 && visao === "arquivos" && (

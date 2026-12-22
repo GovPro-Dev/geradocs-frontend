@@ -10,6 +10,7 @@ import {
   PendenciaDaIncorporacao,
   type PecaDoAssistente,
 } from "@/components/processos/documentos-da-incorporacao"
+import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { baixarOutraPeca } from "@/lib/api/outras-pecas-client"
@@ -107,11 +108,11 @@ export function OutrasPecasDoProcesso({
           </p>
         )
       ) : (
-        <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+        <Lista dentro className="mt-3">
           {pecas.data.map((peca) => (
             <LinhaDaPeca key={peca.id} processoId={processoId} peca={peca} encerrado={encerrado} />
           ))}
-        </ul>
+        </Lista>
       )}
     </section>
   )
@@ -232,7 +233,6 @@ function LinhaDaPeca({ processoId, peca, encerrado }: { processoId: string; peca
   return (
     <li
       aria-label={`${peca.especie === "Outra" ? "Peça" : peca.especie}: ${peca.nome}`}
-      className="rounded-md border border-border bg-surface px-3.5 py-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Tag tone={peca.retirada ? "neutral" : "info"}>{peca.especie === "Outra" ? "Outra peça" : peca.especie}</Tag>

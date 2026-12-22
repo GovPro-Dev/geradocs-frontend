@@ -58,12 +58,12 @@ export default function Processos() {
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
       {/* Saudação: data e período do dia no horário de Brasília; nome do servidor logado */}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-7">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
         <div>
           <p className="m-0 mb-1 text-base text-text-3" suppressHydrationWarning>
             {dataPorExtenso()}
           </p>
-          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text-1" suppressHydrationWarning>
+          <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1" suppressHydrationWarning>
             {saudacao()}, {usuario?.primeiroNome ?? "..."}
           </h1>
           {sessao?.entidade && <p className="m-0 mt-0.5 text-sm text-text-muted">{sessao.entidade.nome}</p>}
@@ -72,14 +72,14 @@ export default function Processos() {
           {/* O processo aberto antes, no órgão, entra pelo mesmo assistente (ADR-103 do back-end). */}
           <Link
             href="/processos/incorporar"
-            className="flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-2.75 text-md font-semibold text-text-2 no-underline transition-colors hover:bg-ice"
+            className="flex h-9 items-center gap-1.75 rounded-md border border-border bg-surface px-4 text-base font-semibold text-text-3 no-underline transition-colors hover:bg-ice"
           >
             <IconFolder size={15} />
             Incorporar Processo
           </Link>
           <Link
             href="/processos/novo"
-            className="flex items-center gap-2 rounded-xl bg-royal px-5 py-2.75 text-md font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
+            className="flex h-9 items-center gap-1.75 rounded-md bg-royal px-4 text-base font-semibold text-surface no-underline transition-colors hover:bg-royal-hover"
           >
             <IconPlus size={15} strokeWidth={2.5} />
             Novo Processo

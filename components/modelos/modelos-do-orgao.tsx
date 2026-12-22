@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui"
 import { IconClipboard, IconPlus } from "@/components/ui/icons"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
+import { Lista } from "@/components/shared/lista"
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeModelo } from "@/components/modelos/cartao-de-modelo"
@@ -108,7 +109,7 @@ export function ModelosDoOrgao() {
           />
         </div>
       ) : (
-        <div className="divide-y divide-border-soft rounded-card border border-border bg-surface">
+        <Lista como="div">
           {modelos.data.doOrgao.map((modelo) => (
             <CartaoDeModelo
               key={modelo.codigo}
@@ -126,7 +127,7 @@ export function ModelosDoOrgao() {
               }
             />
           ))}
-        </div>
+        </Lista>
       )}
     </SecaoDaPagina>
   )

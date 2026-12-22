@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { TextoComTabelas } from "@/components/documentos/texto-com-tabelas"
 import { Button, Dropdown, InfoBanner } from "@/components/ui"
+import { Lista } from "@/components/shared/lista"
 import { useComparacaoDeVersoes, useVersaoZero, useVersoesComTexto } from "@/lib/api/hooks"
 import type { TipoDocumento } from "@/lib/types"
 
@@ -99,9 +100,9 @@ export function ErrataDoDocumento({
       )}
 
       {comparacao.isSuccess && comparacao.data.errata.length > 0 && (
-        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+        <Lista como="ol" dentro>
           {comparacao.data.errata.map((entrada) => (
-            <li key={entrada.id} className="rounded-xl border border-border bg-surface p-4">
+            <li key={entrada.id}>
               <div className="text-base font-semibold text-text-1">
                 <span className="mr-1.5 font-mono text-xs text-text-muted">{entrada.id}.</span>
                 {entrada.titulo}
@@ -131,7 +132,7 @@ export function ErrataDoDocumento({
               </dl>
             </li>
           ))}
-        </ol>
+        </Lista>
       )}
 
       {comparacao.isError && (

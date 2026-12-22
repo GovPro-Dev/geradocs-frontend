@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/hooks";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
+import { Lista } from "@/components/shared/lista";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
@@ -1616,9 +1617,9 @@ export function AssistenteDeAbertura(
                 Confira o que entra no processo. Ao incorporar, o processo é criado e os arquivos sobem um a
                 um, na ordem de cada lista.
               </p>
-              <ul aria-label="Documentos a incorporar" className="m-0 mb-4 flex list-none flex-col gap-2 p-0">
+              <Lista rotulo="Documentos a incorporar" className="mb-4">
                 {dfds.length > 0 && (
-                  <li className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5">
+                  <li className="flex flex-wrap items-center gap-2">
                     <span className="flex-1 text-base font-semibold text-text-1">DFD</span>
                     <span className="text-sm text-text-3">
                       {dfds.length === 1 ? "1 arquivo" : `${dfds.length} arquivos, um DFD cada`}
@@ -1626,7 +1627,7 @@ export function AssistenteDeAbertura(
                   </li>
                 )}
                 {outras.length > 0 && (
-                  <li className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5">
+                  <li className="flex flex-wrap items-center gap-2">
                     <span className="flex-1 text-base font-semibold text-text-1">Outras Peças dos Autos</span>
                     <span className="text-sm text-text-3">
                       {outras.length === 1 ? "1 peça" : `${outras.length} peças`}
@@ -1638,7 +1639,7 @@ export function AssistenteDeAbertura(
                   return (
                     <li
                       key={tipo}
-                      className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5"
+                      className="flex flex-wrap items-center gap-2"
                     >
                       <span className="flex-1 text-base font-semibold text-text-1">{CATALOGO[tipo].titulo}</span>
                       {!tiposCabiveis.includes(tipo) && <Tag tone="neutral">Fora da modalidade vigente</Tag>}
@@ -1652,7 +1653,7 @@ export function AssistenteDeAbertura(
                     </li>
                   );
                 })}
-              </ul>
+              </Lista>
               {obrigatoriosSemArquivo.length > 0 && (
                 <InfoBanner tone="info">
                   Sem arquivo, {obrigatoriosSemArquivo.length === 1 ? "fica" : "ficam"} para elaborar na
