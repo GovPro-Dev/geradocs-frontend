@@ -5,27 +5,24 @@ import Link from "next/link"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { Lista } from "@/components/shared/lista"
-import { Button, ProgressoSegmentado, Tag } from "@/components/ui"
+import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
+import { Button, InfoBanner, ProgressoSegmentado, Tag } from "@/components/ui"
 import { usePerfil, useProntidao } from "@/lib/api/hooks"
-import type { SituacaoDeProntidao } from "@/lib/api/implantation-client"
 import {
-  itensDoPainel,
-  resumoDoPainel,
-  ROTULO_DA_SITUACAO,
-  segmentosDoPainel,
+  avisosDaPlataforma,
+  painelDeProntidao,
+  resumoDosObrigatorios,
+  rotuloDaSituacao,
+  segmentosDosObrigatorios,
   type ItemDoPainel,
 } from "@/lib/implantacao/prontidao"
 
-const TOM: Record<SituacaoDeProntidao, "success" | "warning" | "danger" | "neutral"> = {
-  pronto: "success",
-  atencao: "warning",
-  falta: "danger",
-  opcional: "neutral",
-}
+const TOM = { Pronto: "success", Pendente: "warning", "Sem cadastro": "neutral" } as const
 
 /**
- * O painel de prontidão do órgão (ADR-101 do back-end): item a item, o que a
- * plataforma já tem do órgão e o que falta, com a tela onde se resolve.
+ * O painel de prontidão do órgão (ADR-101 do back-end): o que o GeraDocs precisa
+ * do órgão, item a item, com a tela onde se resolve. O grupo diz se o item é
+ * obrigatório ou opcional; o selo, se está pronto (§163).
  *
  * <p>Orienta, não trava. O coordenador recebe o atalho; o servidor, que não
  * abre as telas de cadastro, vê quem resolve e onde.
@@ -33,12 +30,15 @@ const TOM: Record<SituacaoDeProntidao, "success" | "warning" | "danger" | "neutr
 export function ProntidaoDoOrgao() {
   const prontidao = useProntidao()
   const perfil = usePerfil()
-  const itens = prontidao.data ? itensDoPainel(prontidao.data) : []
+  const painel = prontidao.data ? painelDeProntidao(prontidao.data) : { obrigatorios: [], opcionais: [] }
+  const avisos = prontidao.data ? avisosDaPlataforma(prontidao.data) : []
+  const linhas = (itens: ItemDoPainel[]) =>
+    itens.map((item) => <Item key={item.chave} item={item} coordenador={perfil === "coordenador"} />)
   return (
     <>
       <TituloDaPagina
         titulo="Prontidão do Órgão"
-        descricao="O que a plataforma já tem do órgão. Nada aqui impede abrir processo."
+        descricao="O que o GeraDocs precisa do órgão. Com pendência, os processos seguem normalmente."
       >
         {/* Relê o painel depois que o coordenador resolve um item em outra aba. */}
         {prontidao.data && (
@@ -54,35 +54,54 @@ export function ProntidaoDoOrgao() {
           <ErrorState message={prontidao.error?.message} onRetry={() => void prontidao.refetch()} />
         </div>
       ) : (
-        <>
-          <p className="m-0 mb-2 text-sm text-text-3">{resumoDoPainel(itens)}</p>
-          {/* Um segmento por item: os opcionais em cinza, que aparecem mas não contam. */}
-          <div className="mb-4">
-            <ProgressoSegmentado
-              segmentos={segmentosDoPainel(itens)}
-              rotulo="Itens da implantação prontos"
-              largura="w-full"
-            />
-          </div>
-          <Lista rotulo="Itens da implantação">
-            {itens.map((item) => (
-              <Item key={item.chave} item={item} coordenador={perfil === "coordenador"} />
-            ))}
-          </Lista>
-        </>
+        <div className="flex flex-col gap-7">
+          {/* O que é da plataforma só aparece quando muda a conferência: o órgão não tem o que fazer. */}
+          {avisos.length > 0 && (
+            <InfoBanner>
+              {avisos.map((aviso) => (
+                <p key={aviso} className="m-0">
+                  {aviso}
+                </p>
+              ))}
+              <p className="m-0">Quem atualiza é o GeraDocs. O órgão não precisa fazer nada.</p>
+            </InfoBanner>
+          )}
+          <SecaoDaPagina
+            id="obrigatorios"
+            titulo="Obrigatórios"
+            descricao="Sem eles, os documentos saem incompletos ou sem conferência."
+          >
+            <p className="m-0 mb-2 text-sm text-text-3">{resumoDosObrigatorios(painel.obrigatorios)}</p>
+            <div className="mb-4">
+              <ProgressoSegmentado
+                segmentos={segmentosDosObrigatorios(painel.obrigatorios)}
+                rotulo="Itens obrigatórios prontos"
+                largura="w-full"
+              />
+            </div>
+            <Lista rotulo="Itens obrigatórios">{linhas(painel.obrigatorios)}</Lista>
+          </SecaoDaPagina>
+          <SecaoDaPagina
+            id="opcionais"
+            titulo="Opcionais"
+            descricao="Use se quiser. Não contam como pendência."
+          >
+            <Lista rotulo="Itens opcionais">{linhas(painel.opcionais)}</Lista>
+          </SecaoDaPagina>
+        </div>
       )}
     </>
   )
 }
 
 function Item({ item, coordenador }: { item: ItemDoPainel; coordenador: boolean }) {
-  const pendente = item.situacao === "atencao" || item.situacao === "falta"
+  const situacao = rotuloDaSituacao(item)
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2" aria-label={item.titulo}>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="m-0 text-base font-semibold text-text-1">{item.titulo}</h2>
-          <Tag tone={TOM[item.situacao]}>{ROTULO_DA_SITUACAO[item.situacao]}</Tag>
+          <h3 className="m-0 text-base font-semibold text-text-1">{item.titulo}</h3>
+          <Tag tone={TOM[situacao]}>{situacao}</Tag>
         </div>
         <p className="m-0 mt-0.5 text-sm text-text-2">{item.frase}</p>
         {item.detalhes.length > 0 && (
@@ -93,11 +112,11 @@ function Item({ item, coordenador }: { item: ItemDoPainel; coordenador: boolean 
           </ul>
         )}
         {item.consequencia && <p className="m-0 mt-1 text-sm text-text-3">{item.consequencia}</p>}
-        {item.atalho && !coordenador && pendente && (
+        {!coordenador && situacao === "Pendente" && (
           <p className="m-0 mt-1 text-sm text-text-3">O coordenador do órgão resolve em {item.atalho.tela}.</p>
         )}
       </div>
-      {item.atalho && coordenador && (
+      {coordenador && (
         <Link
           href={item.atalho.href}
           className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-surface px-3 text-sm font-semibold text-royal no-underline transition-colors hover:bg-ice"

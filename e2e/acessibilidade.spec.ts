@@ -232,7 +232,7 @@ test("a prontidão do órgão não tem violação grave, com itens em cada situa
           status: "READY",
           regulations: [{ code: "LEI-14133-2021", citation: "Lei nº 14.133/2021", version: 3, compiledOn: "2026-12-07" }],
         },
-        dispensationLimits: { status: "READY", currentYear: 2026, fiscalYear: 2026, legalSource: "Decreto nº 12.807/2025" },
+        dispensationLimits: { status: "ATTENTION", currentYear: 2027, fiscalYear: 2026, legalSource: "Decreto nº 12.807/2025" },
         letterhead: { status: "MISSING", configured: false, hasLogo: false },
         departments: { status: "READY", total: 2, incomplete: [] },
         pca: { status: "MISSING", year: 2026 },
@@ -244,7 +244,7 @@ test("a prontidão do órgão não tem violação grave, com itens em cada situa
     }),
   )
   await page.goto(rota("/configuracoes/prontidao"))
-  await expect(page.getByText(/itens prontos/)).toBeVisible()
+  await expect(page.getByText(/de 6 prontos/)).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })

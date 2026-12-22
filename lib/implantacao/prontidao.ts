@@ -7,7 +7,7 @@
  */
 
 import type { CampoDaFicha, Prontidao, SituacaoDeProntidao } from "@/lib/api/implantation-client"
-import { formatContagemBR, formatData } from "@/lib/format"
+import { formatContagemBR } from "@/lib/format"
 
 export interface TelaDoAtalho {
   href: string
@@ -18,27 +18,30 @@ export interface TelaDoAtalho {
 export interface ItemDoPainel {
   chave: string
   titulo: string
-  situacao: SituacaoDeProntidao
-  /**
-   * Se está feito: o pronto, e o opcional que o órgão já tem (ao menos um modelo
-   * ou um acórdão). O opcional feito aparece na barra em cinza, sem contar.
-   */
-  feito: boolean
+  /** Se o órgão precisa dele. O opcional fica em outro grupo e não conta. */
+  obrigatorio: boolean
+  /** Se está pronto. É outra pergunta: o opcional também pode estar. */
+  pronto: boolean
   /** Como está, numa frase. */
   frase: string
   /** O que a falta tira; só quando não está pronto. */
   consequencia: string | null
   detalhes: string[]
-  /** Onde se resolve; nulo quando é a própria plataforma que mantém. */
-  atalho: TelaDoAtalho | null
+  /** Onde se resolve. */
+  atalho: TelaDoAtalho
 }
 
-export const ROTULO_DA_SITUACAO: Record<SituacaoDeProntidao, string> = {
-  pronto: "Pronto",
-  atencao: "Atenção",
-  falta: "Falta",
-  opcional: "Opcional",
+/**
+ * A situação do item numa palavra. Atenção e falta, no servidor, pedem a mesma
+ * coisa do órgão, e a frase diz o motivo: as duas são "Pendente". O opcional que
+ * o órgão não usa não é pendência.
+ */
+export function rotuloDaSituacao(item: ItemDoPainel): "Pronto" | "Pendente" | "Sem cadastro" {
+  if (item.pronto) return "Pronto"
+  return item.obrigatorio ? "Pendente" : "Sem cadastro"
 }
+
+const estaPronto = (situacao: SituacaoDeProntidao) => situacao === "pronto"
 
 const NORMAS: TelaDoAtalho = { href: "/configuracoes/orgao#normas", tela: "Normas" }
 
@@ -82,8 +85,8 @@ function decreto(p: Prontidao["decreto"]): ItemDoPainel {
   return {
     chave: "decreto",
     titulo: "Decreto que Regulamenta a Lei 14.133",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
     frase,
     consequencia,
     detalhes: [],
@@ -96,8 +99,8 @@ function normasSemTexto(p: Prontidao["normasSemTexto"]): ItemDoPainel {
   return {
     chave: "normas-sem-texto",
     titulo: "Normas com Texto",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
     frase: vazia
       ? "Todas as normas vigentes têm texto."
       : `${contagem(p.normas.length, "norma vigente digitalizada", "normas vigentes digitalizadas")}, sem texto.`,
@@ -107,58 +110,37 @@ function normasSemTexto(p: Prontidao["normasSemTexto"]): ItemDoPainel {
   }
 }
 
-function normasGerais(p: Prontidao["normasGerais"]): ItemDoPainel {
-  return {
-    chave: "normas-gerais",
-    titulo: "Lei 14.133 e Decreto de Valores",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
-    frase:
-      p.normas.length === 0
-        ? "As normas gerais não estão disponíveis."
-        : "Vêm com a plataforma e se atualizam sozinhas.",
-    consequencia: null,
-    detalhes: p.normas.map((n) => `${n.citacao}, redação ${n.redacao}, compilada em ${formatData(n.compiladaEm)}`),
-    atalho: null,
+/**
+ * O que é da plataforma e não está em dia: a Lei 14.133, o decreto de valores e
+ * os valores de dispensa do exercício. O GeraDocs os mantém e o órgão não tem o
+ * que fazer; por isso não são itens, e só aparecem quando mudam a conferência.
+ */
+export function avisosDaPlataforma({ normasGerais, valoresDeDispensa: valores }: Prontidao): string[] {
+  const avisos: string[] = []
+  if (normasGerais.normas.length === 0) avisos.push("A Lei 14.133 e o decreto de valores não estão disponíveis agora.")
+  if (valores.exercicioDosValores === null) {
+    avisos.push("Faltam os valores de dispensa: a conferência não compara o valor do processo.")
+  } else if (valores.exercicioDosValores !== valores.exercicio) {
+    const fonte = valores.fonte ? ` (${valores.fonte})` : ""
+    avisos.push(
+      `Os valores de dispensa de ${valores.exercicio} ainda não entraram. ` +
+        `Até lá, a conferência usa os de ${valores.exercicioDosValores}${fonte}, com a ressalva.`,
+    )
   }
-}
-
-function valoresDeDispensa(p: Prontidao["valoresDeDispensa"]): ItemDoPainel {
-  const fonte = p.fonte ? ` (${p.fonte})` : ""
-  let frase: string
-  let consequencia: string | null = null
-  if (p.exercicioDosValores === null) {
-    frase = "A plataforma não tem os valores de dispensa."
-    consequencia = "Sem os valores, a conferência de dispensa não compara o valor do processo."
-  } else if (p.exercicioDosValores === p.exercicio) {
-    frase = `Valores de ${p.exercicio}${fonte}.`
-  } else {
-    frase = `A plataforma ainda não tem os valores de ${p.exercicio}.`
-    consequencia = `A conferência de dispensa usa os de ${p.exercicioDosValores}${fonte}, com a ressalva.`
-  }
-  return {
-    chave: "valores-de-dispensa",
-    titulo: "Valores de Dispensa do Exercício",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
-    frase,
-    consequencia,
-    detalhes: [],
-    atalho: null,
-  }
+  return avisos
 }
 
 function timbre(p: Prontidao["timbre"]): ItemDoPainel {
   const [frase, consequencia] = p.comBrasao
-    ? ["Timbre com brasão.", null]
+    ? ["Com o brasão do órgão.", null]
     : p.configurado
-      ? ["Timbre sem brasão.", "Os documentos saem sem o brasão do órgão."]
-      : ["Timbre não configurado.", "Os documentos saem sem o brasão, o cabeçalho e o rodapé do órgão."]
+      ? ["Configurado, mas sem brasão.", "Os documentos saem sem o brasão do órgão."]
+      : ["Não configurado.", "Os documentos saem sem o brasão, o cabeçalho e o rodapé do órgão."]
   return {
     chave: "timbre",
-    titulo: "Timbre com Brasão",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    titulo: "Timbre",
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
     frase,
     consequencia,
     detalhes: [],
@@ -181,8 +163,8 @@ function secretarias(p: Prontidao["secretarias"]): ItemDoPainel {
   return {
     chave: "secretarias",
     titulo: "Ficha das Secretarias",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
     frase,
     consequencia,
     detalhes: p.incompletas.map((s) => `${s.nome}: falta ${emLista(s.faltam.map((campo) => CAMPOS[campo]))}`),
@@ -191,12 +173,12 @@ function secretarias(p: Prontidao["secretarias"]): ItemDoPainel {
 }
 
 function pca(p: Prontidao["pca"]): ItemDoPainel {
-  const pronto = p.situacao === "pronto"
+  const pronto = estaPronto(p.situacao)
   return {
     chave: "pca",
     titulo: "PCA do Exercício",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
     frase: pronto ? `PCA de ${p.exercicio} importado.` : `PCA de ${p.exercicio} não importado.`,
     consequencia: pronto ? null : "Sem o PCA do exercício, a plataforma não confere se a contratação está no plano.",
     detalhes: [],
@@ -227,28 +209,26 @@ function pessoas(p: Prontidao["pessoas"]): ItemDoPainel {
   return {
     chave: "pessoas",
     titulo: "Coordenador e Servidores",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
-    frase,
+    obrigatorio: true,
+    pronto: estaPronto(p.situacao),
+    frase: `${frase} ${formatContagemBR(p.vagasOcupadas)} de ${formatContagemBR(p.limiteDeUsuarios)} vagas ocupadas.`,
     consequencia,
-    detalhes: [
-      `${formatContagemBR(p.vagasOcupadas)} de ${formatContagemBR(p.limiteDeUsuarios)} vagas de usuário ocupadas`,
-    ],
+    detalhes: [],
     atalho: { href: "/configuracoes/equipe#usuarios", tela: "Usuários" },
   }
 }
 
 function dimensionamento(p: Prontidao["dimensionamento"]): ItemDoPainel {
-  const pronto = p.situacao === "pronto"
+  const pronto = estaPronto(p.situacao)
   return {
     chave: "dimensionamento",
     titulo: "Servidores e Processos por Mês",
-    situacao: p.situacao,
-    feito: p.situacao === "pronto",
+    obrigatorio: false,
+    pronto: estaPronto(p.situacao),
     frase: pronto
       ? "Número de servidores e média de processos por mês informados."
       : "Número de servidores e média de processos por mês não informados.",
-    consequencia: pronto ? null : "É informação do órgão e não muda limite nenhum.",
+    consequencia: null,
     detalhes: [],
     atalho: { href: "/configuracoes/orgao#dados-do-orgao", tela: "Dados do Órgão" },
   }
@@ -258,8 +238,8 @@ function modelos(p: Prontidao["modelos"]): ItemDoPainel {
   return {
     chave: "modelos",
     titulo: "Modelos do Órgão",
-    situacao: p.situacao,
-    feito: p.quantidade > 0,
+    obrigatorio: false,
+    pronto: p.quantidade > 0,
     frase:
       p.quantidade === 0
         ? "Nenhum modelo do órgão. Os documentos seguem as minutas da AGU."
@@ -274,8 +254,8 @@ function jurisprudencia(p: Prontidao["jurisprudencia"]): ItemDoPainel {
   return {
     chave: "jurisprudencia",
     titulo: "Jurisprudência",
-    situacao: p.situacao,
-    feito: p.quantidade > 0,
+    obrigatorio: false,
+    pronto: p.quantidade > 0,
     frase:
       p.quantidade === 0
         ? "Nenhum acórdão ou parecer em consulta no acervo."
@@ -286,36 +266,47 @@ function jurisprudencia(p: Prontidao["jurisprudencia"]): ItemDoPainel {
   }
 }
 
-/** Os itens na ordem do painel: o que define o conteúdo, depois o cadastro, por fim os opcionais. */
-export function itensDoPainel(p: Prontidao): ItemDoPainel[] {
-  return [
-    decreto(p.decreto),
-    normasSemTexto(p.normasSemTexto),
-    normasGerais(p.normasGerais),
-    valoresDeDispensa(p.valoresDeDispensa),
-    timbre(p.timbre),
-    secretarias(p.secretarias),
-    pca(p.pca),
-    pessoas(p.pessoas),
-    dimensionamento(p.dimensionamento),
-    modelos(p.modelos),
-    jurisprudencia(p.jurisprudencia),
-  ]
+export interface Painel {
+  obrigatorios: ItemDoPainel[]
+  opcionais: ItemDoPainel[]
 }
 
-/** "8 de 9 itens prontos": os opcionais não contam. */
-export function resumoDoPainel(itens: ItemDoPainel[]): string {
-  const contados = itens.filter((item) => item.situacao !== "opcional")
-  const prontos = contados.filter((item) => item.situacao === "pronto").length
-  return prontos === contados.length
-    ? "Todos os itens prontos."
-    : `${formatContagemBR(prontos)} de ${formatContagemBR(contados.length)} itens prontos.`
-}
+const pendentesPrimeiro = (itens: ItemDoPainel[]) => [...itens.filter((i) => !i.pronto), ...itens.filter((i) => i.pronto)]
 
 /**
- * Um segmento por item, na ordem do painel: os que contam em azul, os opcionais
- * em cinza (ADR-139 do back-end, aplicada à implantação).
+ * Os itens do órgão em dois grupos, com o que falta no alto. Dentro de cada
+ * parte vale a ordem de sempre: o que define o conteúdo, depois o cadastro.
  */
-export function segmentosDoPainel(itens: ItemDoPainel[]): { rotulo: string; obrigatorio: boolean; feito: boolean }[] {
-  return itens.map((item) => ({ rotulo: item.titulo, obrigatorio: item.situacao !== "opcional", feito: item.feito }))
+export function painelDeProntidao(p: Prontidao): Painel {
+  return {
+    obrigatorios: pendentesPrimeiro([
+      decreto(p.decreto),
+      normasSemTexto(p.normasSemTexto),
+      timbre(p.timbre),
+      secretarias(p.secretarias),
+      pca(p.pca),
+      pessoas(p.pessoas),
+    ]),
+    // O tamanho do órgão é informação: não informar não tira nada dos documentos.
+    opcionais: [modelos(p.modelos), jurisprudencia(p.jurisprudencia), dimensionamento(p.dimensionamento)],
+  }
+}
+
+/** "5 de 6 prontos." Só dos obrigatórios. */
+export function resumoDosObrigatorios(itens: ItemDoPainel[]): string {
+  const prontos = itens.filter((item) => item.pronto).length
+  return prontos === itens.length
+    ? "Tudo pronto."
+    : `${formatContagemBR(prontos)} de ${formatContagemBR(itens.length)} prontos.`
+}
+
+/** Um segmento por item obrigatório, os prontos à frente, para a barra encher da esquerda para a direita. */
+export function segmentosDosObrigatorios(
+  itens: ItemDoPainel[],
+): { rotulo: string; obrigatorio: boolean; feito: boolean }[] {
+  return [...itens.filter((i) => i.pronto), ...itens.filter((i) => !i.pronto)].map((item) => ({
+    rotulo: item.titulo,
+    obrigatorio: true,
+    feito: item.pronto,
+  }))
 }
