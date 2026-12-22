@@ -71,8 +71,17 @@ describe("timbre do órgão", () => {
     expect(campo).toHaveValue("Antigo")
     expect(screen.getByRole("textbox", { name: "Rodapé dos Documentos" })).toHaveValue("")
 
+    // Sem mudança, não há o que salvar, e o botão diz isso (§163).
+    const salvar = screen.getByRole("button", { name: /Salvar Cabeçalho e Rodapé/ })
+    expect(salvar).toBeDisabled()
+    expect(salvar).toHaveAccessibleDescription("Nada mudou desde o último salvamento.")
+
+    await userEvent.clear(campo)
+    await userEvent.type(campo, "{{{{processso}")
+    expect(salvar).toHaveAccessibleDescription("Corrija o cabeçalho ou o rodapé para salvar.")
     await userEvent.clear(campo)
     await userEvent.type(campo, "Novo")
+    expect(salvar).toBeEnabled()
     await userEvent.click(screen.getByRole("button", { name: /Salvar Cabeçalho e Rodapé/ }))
 
     await waitFor(() => expect(corpo.headerText).toBe("Novo"))
@@ -162,7 +171,7 @@ describe("timbre do órgão", () => {
     comTimbre({ hasLogo: true })
     renderizar(<Timbre />)
 
-    expect(await screen.findByText("Brasão cadastrado")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Substituir" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Substituir" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument()
   })
@@ -171,7 +180,7 @@ describe("timbre do órgão", () => {
     comTimbre({ hasLogo: true, headerText: "ENTIDADE" })
     renderizar(<Timbre />)
 
-    await screen.findByText("Brasão cadastrado")
+    await screen.findByRole("button", { name: "Substituir" })
 
     // Órgão sem timbre gera documento sem timbre: um interruptor que não
     // desligava nada era ele próprio configuração inventada.
@@ -183,9 +192,20 @@ describe("timbre do órgão", () => {
     renderizar(<Timbre />)
 
     // Brasão, cabeçalho, rodapé e prévia convivem na mesma rota.
-    expect(await screen.findByText("Brasão cadastrado")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Substituir" })).toBeInTheDocument()
     expect(screen.getByDisplayValue("PREFEITURA DE ECOPORANGA")).toBeInTheDocument()
     expect(screen.getByText("Pré-visualização do Documento")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Cabeçalho e Rodapé" })).not.toBeInTheDocument()
+  })
+
+  it("a prévia mostra o cabeçalho inteiro, e as variáveis ficam na dica (§163)", async () => {
+    comTimbre({ headerText: "PREFEITURA MUNICIPAL DE {secretaria}", footerText: "" })
+    renderizar(<Timbre />)
+
+    expect(await screen.findByText("PREFEITURA MUNICIPAL DE Secretaria de Administração")).not.toHaveClass("truncate")
+    expect(screen.queryByText("secretaria requisitante")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Variáveis" }))
+    expect(screen.getByText("{secretaria}")).toBeInTheDocument()
+    expect(screen.getByText("secretaria requisitante")).toBeInTheDocument()
   })
 })

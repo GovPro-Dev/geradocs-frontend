@@ -146,8 +146,9 @@ export default function Sidebar({
         <FaixaDaMarca className="absolute inset-x-5 bottom-0" />
       </div>
 
-      {/* Entidade atual — a da sessão; para o admin geral, o contexto GovPro */}
-      <div className="border-b border-on-dark-border px-5 py-3.5">
+      {/* Entidade atual: a da sessão; para o admin geral, o contexto GovPro. A altura é a que
+          o cabeçalho das páginas com seções acompanha (`CabecalhoComSecoes`). */}
+      <div className="flex h-21 shrink-0 flex-col justify-center border-b border-on-dark-border px-5">
         <div className="mb-1.5 text-2xs font-semibold tracking-caps-wide text-on-dark-35 uppercase">
           {perfil === "admin_geral" ? "Contexto" : "Entidade Atual"}
         </div>

@@ -108,7 +108,7 @@ export function ModelosDoOrgao() {
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="divide-y divide-border-soft rounded-card border border-border bg-surface">
           {modelos.data.doOrgao.map((modelo) => (
             <CartaoDeModelo
               key={modelo.codigo}

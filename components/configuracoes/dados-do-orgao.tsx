@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react"
 
+import { CartaoComLateral } from "@/components/configuracoes/cartao-com-lateral"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -70,55 +71,60 @@ function Formulario({ dados }: { dados: Dimensionamento }) {
   }
 
   return (
-    <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="titulo-dimensionamento">
-      <h3 id="titulo-dimensionamento" className="m-0 mb-1 font-display text-md font-bold text-text-1">
-        Dimensionamento
-      </h3>
-      <p className="m-0 mb-4 text-sm text-text-3">
-        Informação do próprio órgão. Não muda limite de usuários nem de armazenamento.
-      </p>
-      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-4" />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <FormField label="Número de servidores do órgão" required>
-          <Input
-            value={servidores}
-            onChange={(e) => setServidores(e.target.value)}
-            ariaLabel="Número de servidores do órgão"
-            placeholder="Ex.: 120"
-          />
-          {tentou && erros.servidores && <ValidationMsg type="error" msg={erros.servidores} />}
-        </FormField>
-        <FormField label="Média de processos de contratação por mês" required>
-          <Input
-            value={processosPorMes}
-            onChange={(e) => setProcessosPorMes(e.target.value)}
-            ariaLabel="Média de processos de contratação por mês"
-            placeholder="Ex.: 6"
-          />
-          {tentou && erros.processosPorMes && <ValidationMsg type="error" msg={erros.processosPorMes} />}
-        </FormField>
-      </div>
-
-      <p className="m-0 mt-4 text-sm text-text-2">
-        Processos abertos neste mês: <strong>{formatContagemBR(dados.processosAbertosNoMes)}</strong>
-        {dados.processosPorMes !== null && <> (média declarada: {formatContagemBR(dados.processosPorMes)})</>}
-      </p>
-
-      <div className="mt-4 flex items-center justify-end gap-3">
-        {!mudou && (
-          <p id={motivoId} className="sr-only">
-            Nada mudou desde o último salvamento.
+    <>
+      <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
+      <CartaoComLateral
+        lateral={
+          <p className="m-0 text-center text-sm text-text-3">
+            Processos abertos neste mês{" "}
+            <strong className="my-1 block font-display text-2xl font-extrabold text-text-1">
+              {formatContagemBR(dados.processosAbertosNoMes)}
+            </strong>
+            {dados.processosPorMes !== null && <> média declarada: {formatContagemBR(dados.processosPorMes)}</>}
           </p>
-        )}
-        <Button
-          onClick={salvar}
-          disabled={!mudou || declarar.isPending}
-          ariaDescribedBy={!mudou ? motivoId : undefined}
-        >
-          {declarar.isPending ? "Salvando..." : "Salvar"}
-        </Button>
-      </div>
-    </section>
+        }
+      >
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-56 flex-1">
+            <FormField label="Número de servidores do órgão" required>
+              <Input
+                value={servidores}
+                onChange={(e) => setServidores(e.target.value)}
+                ariaLabel="Número de servidores do órgão"
+                placeholder="Ex.: 120"
+              />
+              {tentou && erros.servidores && <ValidationMsg type="error" msg={erros.servidores} />}
+            </FormField>
+          </div>
+          <div className="min-w-56 flex-1">
+            <FormField label="Média de processos por mês" required>
+              <Input
+                value={processosPorMes}
+                onChange={(e) => setProcessosPorMes(e.target.value)}
+                ariaLabel="Média de processos de contratação por mês"
+                placeholder="Ex.: 6"
+              />
+              {tentou && erros.processosPorMes && <ValidationMsg type="error" msg={erros.processosPorMes} />}
+            </FormField>
+          </div>
+          {/* Na linha dos campos: a margem é a altura do rótulo deles. */}
+          <div className="sm:mt-7">
+            {!mudou && (
+              <p id={motivoId} className="sr-only">
+                Nada mudou desde o último salvamento.
+              </p>
+            )}
+            <Button
+              size="lg"
+              onClick={salvar}
+              disabled={!mudou || declarar.isPending}
+              ariaDescribedBy={!mudou ? motivoId : undefined}
+            >
+              {declarar.isPending ? "Salvando..." : "Salvar"}
+            </Button>
+          </div>
+        </div>
+      </CartaoComLateral>
+    </>
   )
 }

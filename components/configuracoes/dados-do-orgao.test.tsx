@@ -51,7 +51,7 @@ describe("dados do órgão", () => {
     comDimensionamento({ processesOpenedThisMonth: 3 })
     renderizar(<DadosDoOrgao />)
 
-    expect(await screen.findByText(/Processos abertos neste mês/)).toHaveTextContent("Processos abertos neste mês: 3")
+    expect(await screen.findByText(/Processos abertos neste mês/)).toHaveTextContent("Processos abertos neste mês 3")
     expect(screen.queryByText(/média declarada/)).not.toBeInTheDocument()
     expect(campoServidores()).toHaveValue("")
     expect(campoProcessos()).toHaveValue("")
@@ -122,7 +122,7 @@ describe("dados do órgão", () => {
     await waitFor(() => expect(campoServidores()).toHaveValue("10"))
     expect(salvar).toBeDisabled()
     expect(salvar).toHaveAccessibleDescription("Nada mudou desde o último salvamento.")
-    expect(screen.getByText(/Processos abertos neste mês/)).toHaveTextContent("5 (média declarada: 2)")
+    expect(screen.getByText(/Processos abertos neste mês/)).toHaveTextContent("5 média declarada: 2")
   })
 
   it("quando outra aba salvou antes, mostra a recusa do servidor", async () => {

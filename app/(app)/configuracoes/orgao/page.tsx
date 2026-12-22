@@ -1,10 +1,9 @@
 "use client"
 
+import { CabecalhoComSecoes } from "@/components/configuracoes/cabecalho-com-secoes"
 import { DadosDoOrgao } from "@/components/configuracoes/dados-do-orgao"
-import { NavegacaoDaPagina } from "@/components/configuracoes/navegacao-da-pagina"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import { TimbreDoOrgao } from "@/components/configuracoes/timbre-do-orgao"
-import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { ModelosDoOrgao } from "@/components/modelos/modelos-do-orgao"
 import { NormasDoOrgao } from "@/components/normas/normas-do-orgao"
 
@@ -28,17 +27,17 @@ const SECOES = [
 export default function PadroesDoOrgao() {
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
-      <TituloDaPagina
+      <CabecalhoComSecoes
         titulo="Padrões do Órgão"
         descricao="O timbre, os dados, as normas e os modelos que valem para todos os documentos do órgão."
+        secoes={SECOES}
       />
-      <NavegacaoDaPagina secoes={SECOES} />
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-8">
         <TimbreDoOrgao />
         <SecaoDaPagina
           id="dados-do-orgao"
           titulo="Dados do Órgão"
-          descricao="O tamanho do órgão, declarado por ele, ao lado do uso real do mês."
+          descricao="O porte do órgão. É só informativo: não muda limite de usuários nem de armazenamento."
         >
           <DadosDoOrgao />
         </SecaoDaPagina>

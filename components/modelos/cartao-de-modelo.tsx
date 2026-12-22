@@ -28,18 +28,30 @@ export function CartaoDeModelo({
   const [confirmando, setConfirmando] = useState(false)
 
   return (
-    <article className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="m-0 font-display text-md font-bold text-text-1">{modelo.titulo}</h3>
-          <p className="m-0 mt-0.5 text-sm text-text-3">
+    <article className="flex flex-col gap-2 px-5 py-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="m-0 text-base font-semibold text-text-1">{modelo.titulo}</h3>
+            <Tag tone={modelo.ativo ? "success" : "neutral"}>{modelo.ativo ? "Ativo" : "Desativado"}</Tag>
+          </div>
+          {modelo.descricao && <p className="m-0 mt-0.5 text-sm text-text-2">{modelo.descricao}</p>}
+          <p className="m-0 mt-1 text-xs text-text-muted">
             {modelo.tipo} · sobre {base ? base.titulo : modelo.codigoDaBase} ({modelo.versaoDaBase}) · versão{" "}
-            <span className="font-mono">{modelo.versao}</span> · {modelo.publicadoEm} · {modelo.publicadoPor}
+            {modelo.versao} · {modelo.publicadoEm} · {modelo.publicadoPor}
           </p>
         </div>
-        <Tag tone={modelo.ativo ? "success" : "neutral"}>{modelo.ativo ? "Ativo" : "Desativado"}</Tag>
+        {coordenador && modelo.ativo && !confirmando && (
+          <span className="flex shrink-0 items-center gap-1">
+            <Button size="sm" variant="secondary" onClick={onNovaVersao}>
+              Nova Versão
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(true)}>
+              Desativar
+            </Button>
+          </span>
+        )}
       </div>
-      {modelo.descricao && <p className="m-0 text-sm text-text-2">{modelo.descricao}</p>}
       <details className="text-sm text-text-3">
         <summary className="cursor-pointer font-semibold text-text-2">Justificativa (Art. 19, § 2º, Lei 14.133/21)</summary>
         <p className="m-0 mt-2 whitespace-pre-line">{modelo.justificativa}</p>
@@ -49,16 +61,6 @@ export function CartaoDeModelo({
           A AGU publicou a versão {modelo.baseMaisNova.publicadoEm} desta minuta. Este modelo segue a de{" "}
           {modelo.versaoDaBase}.
         </InfoBanner>
-      )}
-      {coordenador && modelo.ativo && !confirmando && (
-        <span className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={onNovaVersao}>
-            Nova Versão
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmando(true)}>
-            Desativar
-          </Button>
-        </span>
       )}
       {confirmando && (
         <InfoBanner tone="warning">

@@ -9,3 +9,6 @@ afterEach(() => {
   // Os rascunhos da aba (decisão 150) não passam de um teste para o outro.
   window.sessionStorage.clear()
 })
+
+// O jsdom não calcula layout nem rola: quem pede para trazer um trecho à vista não tem o que fazer aqui.
+Element.prototype.scrollIntoView ??= () => {}
