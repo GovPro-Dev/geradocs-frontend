@@ -43,11 +43,25 @@ describe("ProgressoSegmentado", () => {
     expect(barra.querySelector("[data-segmento]")).not.toHaveAttribute("title")
   })
 
-  it("só opcionais: o percentual fica cheio, e o primeiro não ganha respiro", () => {
-    renderizar(<ProgressoSegmentado rotulo="Opcionais" segmentos={[{ rotulo: "Mapa", obrigatorio: false, feito: true }]} />)
+  it("só opcionais: a barra conta os próprios, em cinza, e o primeiro não ganha respiro", () => {
+    renderizar(
+      <ProgressoSegmentado
+        rotulo="Opcionais"
+        segmentos={[
+          { rotulo: "Mapa", obrigatorio: false, feito: true },
+          { rotulo: "Cotação", obrigatorio: false, feito: false },
+        ]}
+      />,
+    )
     const barra = screen.getByRole("progressbar", { name: "Opcionais" })
-    expect(barra).toHaveAttribute("aria-valuenow", "100")
-    expect(barra).toHaveAttribute("aria-valuetext", "0 de 0 obrigatórios; 1 de 1 opcional, que não contam")
+    expect(barra).toHaveAttribute("aria-valuenow", "50")
+    expect(barra).toHaveAttribute("aria-valuetext", "1 de 2 opcionais")
+    expect(segmentosDe(barra)).toEqual(["opcional-feito", "opcional-falta"])
     expect(barra.querySelector("[data-segmento]")).not.toHaveClass("ml-1")
+  })
+
+  it("sem item nenhum, não há o que fazer: cheia", () => {
+    renderizar(<ProgressoSegmentado rotulo="Vazia" segmentos={[]} />)
+    expect(screen.getByRole("progressbar", { name: "Vazia" })).toHaveAttribute("aria-valuenow", "100")
   })
 })
