@@ -27,6 +27,19 @@ describe("ProgressoDosObrigatorios", () => {
     ])
   })
 
+  it("a barra acompanha o texto; na tabela, os dois ocupam a célula", () => {
+    const comContagens = processo({ obrigatorios: { total: 3, concluidos: 3 }, opcionais: { total: 3, concluidos: 1 } })
+    const { rerender } = renderizar(<ProgressoDosObrigatorios processo={comContagens} barra />)
+    const barra = () => screen.getByRole("progressbar", { name: "Documentos do processo concluídos" })
+    expect(barra()).toHaveClass("w-full")
+    expect(barra().parentElement).toHaveClass("inline-flex")
+    expect(barra().parentElement).not.toHaveClass("w-full")
+    rerender(<ProgressoDosObrigatorios processo={comContagens} barra larguraToda />)
+    expect(barra()).toHaveClass("w-full")
+    expect(barra().parentElement).toHaveClass("flex", "w-full")
+    expect(barra().parentElement).not.toHaveClass("inline-flex")
+  })
+
   it("quadro do processo: os segmentos com o nome de cada documento", () => {
     renderizar(
       <ProgressoDosObrigatorios
