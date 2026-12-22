@@ -1,8 +1,9 @@
 import { StatusBadge, Tag } from "@/components/ui"
 import { EmptyState } from "@/components/shared/estados"
 import { Th } from "@/components/shared/tabela"
+import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
-import { avisosDaSituacao, rotuloDaModalidade, type TomDoAviso } from "@/lib/dominio"
+import { avisosDaSituacao, desfechoQueEncerrou, rotuloDaModalidade } from "@/lib/dominio"
 import { formatBRL, formatData, formatDataHora } from "@/lib/format"
 import type { Processo } from "@/lib/types"
 
@@ -26,28 +27,19 @@ const COLUNA = {
   modalidadeEValor: "hidden @min-[76rem]:table-cell",
 } as const
 
-/** As cores dos selos de mesmo nome, no texto: o que pede ação em negrito. */
-const COR_DO_AVISO: Record<TomDoAviso, string> = {
-  apontamento: "font-semibold text-tint-warning-fg",
-  condiciona: "font-semibold text-tint-violet-fg",
-  sugerido: "font-semibold text-tint-danger-fg",
-  saneamento: "font-semibold text-tint-warning-fg",
-  encerrado: "font-medium text-text-muted",
-}
-
 /**
- * A fase do processo no selo e, em texto pequeno e sem selo, o que pede
- * atenção nele: o status se destaca, e o resto não pesa como ele.
+ * A fase do processo no selo e, embaixo, o que pede atenção nele. O encerrado
+ * pela autoridade diz como terminou no próprio selo, em cinza.
  */
 function Situacao({ processo }: { processo: Processo }) {
+  const desfecho = desfechoQueEncerrou(processo)
   return (
     <>
-      <StatusBadge status={processo.status} size="sm" />
+      <span title={desfecho?.dica} className="inline-flex">
+        <StatusBadge status={processo.status} size="sm" desfecho={desfecho?.rotulo} />
+      </span>
       {avisosDaSituacao(processo).map((aviso) => (
-        <span key={aviso.tom} title={aviso.dica} className={`text-xs ${COR_DO_AVISO[aviso.tom]}`}>
-          <span className="whitespace-nowrap">{aviso.texto}</span>
-          {aviso.complemento && <> <span className="whitespace-nowrap">{aviso.complemento}</span></>}
-        </span>
+        <AvisoDaSituacao key={aviso.tom} aviso={aviso} processoId={processo.id} />
       ))}
     </>
   )

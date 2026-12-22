@@ -139,6 +139,35 @@ describe("a página das manifestações", () => {
     expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
   })
 
+  it("quem vem do aviso da lista chega à manifestação que tem o que responder, aberta e à vista (§163)", async () => {
+    const rolar = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {})
+    window.history.replaceState(null, "", `/processos/manifestacoes?id=${PROCESSO}#apontamentos`)
+    const lista = [manifestacao("m-1", { totalFindings: 1 }), manifestacao("m-2", { openFindings: 2, totalFindings: 2 })]
+    abrir({ id: PROCESSO }, lista)
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=m-2#apontamentos`, {
+        scroll: false,
+      }),
+    )
+    expect(rolar).not.toHaveBeenCalled()
+    cleanup()
+
+    // Com ela aberta, a página rola até a lista; no primeiro gesto, a âncora sai do endereço.
+    window.history.replaceState(null, "", `/processos/manifestacoes?id=${PROCESSO}&m=m-2#apontamentos`)
+    consulta = new URLSearchParams({ id: PROCESSO, m: "m-2" })
+    renderizar(
+      <main>
+        <ManifestacoesPage />
+      </main>,
+    )
+    await waitFor(() => expect(rolar).toHaveBeenCalled())
+    expect(rolar.mock.contexts[0]).toBe(document.getElementById("apontamentos"))
+    await userEvent.click(screen.getByRole("heading", { name: "Manifestações do Processo" }))
+    expect(window.location.hash).toBe("")
+    expect(window.location.search).toContain("m=m-2")
+    rolar.mockRestore()
+  })
+
   it("lista as ativas com os abertos, recolhe as excluídas e abre a escolhida", async () => {
     abrir({ id: PROCESSO }, [
       manifestacao("m-1", { openFindings: 2, openConditioningFindings: 2, totalFindings: 3 }),
@@ -148,20 +177,20 @@ describe("a página das manifestações", () => {
     ])
     const lista = await screen.findByRole("navigation", { name: "Manifestações" })
     const primeira = within(lista).getByRole("button", { name: /Parecer m-1/ })
-    expect(within(primeira).getByText("2 apontamentos abertos")).toBeInTheDocument()
-    expect(within(primeira).getByText("2 condicionam o seguimento")).toBeInTheDocument()
+    expect(within(primeira).getByText("2 apontamentos a responder")).toBeInTheDocument()
+    expect(within(primeira).getByText("2 são condição para seguir")).toBeInTheDocument()
     expect(within(primeira).getByText("01/12/2025 · 3 apontamentos")).toBeInTheDocument()
     const segunda = within(lista).getByRole("button", { name: /Parecer m-2/ })
-    expect(within(segunda).getByText("Sem apontamento aberto")).toBeInTheDocument()
+    expect(within(segunda).getByText("Sem apontamento a responder")).toBeInTheDocument()
     expect(within(segunda).getByText("1 apontamento")).toBeInTheDocument()
-    expect(within(within(lista).getByRole("button", { name: /Parecer m-3/ })).queryByText(/Sem apontamento aberto/)).toBeNull()
+    expect(within(within(lista).getByRole("button", { name: /Parecer m-3/ })).queryByText(/Sem apontamento a responder/)).toBeNull()
     expect(within(lista).queryByRole("button", { name: /Parecer m-4/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Escolha uma manifestação/)).toBeInTheDocument()
 
     await userEvent.click(within(lista).getByRole("button", { name: "Excluídas (1)" }))
     const excluida = within(lista).getByRole("button", { name: /Parecer m-4/ })
     expect(within(excluida).getByText("Excluída")).toBeInTheDocument()
-    expect(within(excluida).queryByText(/condiciona/)).not.toBeInTheDocument()
+    expect(within(excluida).queryByText(/condição para seguir/)).not.toBeInTheDocument()
     await userEvent.click(excluida)
     expect(replace).toHaveBeenCalledWith(`/processos/manifestacoes?id=${PROCESSO}&m=m-4`, { scroll: false })
     await userEvent.click(within(lista).getByRole("button", { name: "Ocultar excluídas" }))
