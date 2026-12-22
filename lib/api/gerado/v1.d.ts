@@ -884,6 +884,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/disregard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["disregardQuote"];
+        post?: never;
+        delete: operations["reconsiderQuote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/file": {
         parameters: {
             query?: never;
@@ -893,6 +909,22 @@ export interface paths {
         };
         get: operations["quoteFile"];
         put: operations["attachQuoteFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/price-reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["priceReference"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4595,6 +4627,9 @@ export interface components {
             method?: "LOWEST" | "MEAN" | "MEDIAN";
             source?: string;
         };
+        PriceQuoteDisregardRequest: {
+            reason: string;
+        };
         PriceQuoteRequest: {
             /** Format: date-time */
             collectedAt: string;
@@ -4605,6 +4640,8 @@ export interface components {
             /** Format: date */
             proposalValidUntil?: string;
             source: string;
+            /** @enum {string} */
+            sourceKind?: "DIRECT_SUPPLIER" | "INVOICE_BASE" | "OFFICIAL_SYSTEM" | "OTHER" | "PUBLISHED_REFERENCE" | "SIMILAR_CONTRACT";
             supplier?: string;
             supplierDocument?: string;
             unit?: string;
@@ -4613,6 +4650,9 @@ export interface components {
         PriceQuoteResponse: {
             /** Format: date-time */
             collectedAt: string;
+            /** Format: date-time */
+            disregardedAt?: string;
+            disregardedReason?: string;
             file?: components["schemas"]["ArquivoDoPreco"];
             /** Format: uuid */
             id: string;
@@ -4625,10 +4665,46 @@ export interface components {
             /** Format: date-time */
             registeredAt: string;
             source: string;
+            /** @enum {string} */
+            sourceKind: "DIRECT_SUPPLIER" | "INVOICE_BASE" | "OFFICIAL_SYSTEM" | "OTHER" | "PUBLISHED_REFERENCE" | "SIMILAR_CONTRACT";
             supplier?: string;
             supplierDocument?: string;
             unit?: string;
             unitPrice: number;
+        };
+        PriceReferenceItem: {
+            /** Format: int32 */
+            considered: number;
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            /** @enum {string} */
+            pending?: "NOT_IN_DEMAND" | "NOT_SUMMABLE" | "NO_METHOD" | "NO_PRICES" | "UNIT_MISMATCH";
+            quantity?: number;
+            /** Format: int32 */
+            quotes: number;
+            series?: components["schemas"]["PriceSeries"];
+            subtotal?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        PriceReferenceResponse: {
+            complete: boolean;
+            items: components["schemas"]["PriceReferenceItem"][];
+            /** @enum {string} */
+            method?: "LOWEST" | "MEAN" | "MEDIAN";
+            total: number;
+        };
+        PriceSeries: {
+            /** Format: int32 */
+            count: number;
+            deviatingQuoteIds: string[];
+            highest: number;
+            lowest: number;
+            mean: number;
+            median: number;
+            shortSeries: boolean;
+            variationPercent: number;
         };
         ProcessDfdResponse: {
             department: components["schemas"]["DepartmentView"];
@@ -7369,6 +7445,56 @@ export interface operations {
             };
         };
     };
+    disregardQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceQuoteDisregardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    reconsiderQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
     quoteFile: {
         parameters: {
             query?: never;
@@ -7418,6 +7544,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    priceReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceReferenceResponse"];
                 };
             };
         };

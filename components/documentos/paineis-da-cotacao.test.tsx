@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,11 +8,30 @@ import {
   PainelDasFontes,
   PainelDoPrecoDeReferencia,
 } from "@/components/documentos/paineis-da-cotacao";
+import { Providers } from "@/components/shared/providers";
+import { chaves } from "@/lib/api/hooks";
+import { consultarPrecoDeReferencia } from "@/lib/api/procurement-client";
 import { secoesPorTipoBase } from "@/lib/documentos";
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa";
-import { processoApi } from "@/lib/teste/fixtures-api";
+import { problema, processoApi } from "@/lib/teste/fixtures-api";
 import { urlDaApi } from "@/lib/teste/handlers";
-import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar";
+import {
+  comPrecoDeReferencia,
+  itemDaReferenciaApi,
+  referenciaApi,
+  referenciaSemMetodoApi,
+} from "@/lib/teste/preco-de-referencia";
+import {
+  cleanup,
+  clienteDeConsultas,
+  render,
+  renderizar,
+  renderizarCom,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@/lib/teste/renderizar";
 import { servidor } from "@/lib/teste/servidor-msw";
 
 /**
@@ -21,22 +41,80 @@ import { servidor } from "@/lib/teste/servidor-msw";
  * cobra aqui é isso e a fronteira do Art. 6º, § 3º: a plataforma aponta o preço
  * que destoa e <b>não o descarta</b>, porque o critério precisa ser fundamentado
  * e descrito por quem responde pelos autos.
+ *
+ * <p>Desde a decisão 166, o tipo da fonte, o preço desconsiderado e o preço de
+ * referência vêm do servidor da API: a tela mostra o que ele mandou, sem deduzir
+ * o inciso do texto da fonte e sem refazer a conta do total.
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666";
 
 const PAINEL = "Painel de Preços do Governo Federal (Compras.gov.br)";
+const SIMILARES = "Contratações similares da Administração Pública, em execução ou concluídas no último ano";
+const MIDIA = "Pesquisa publicada em mídia especializada ou em sítio eletrônico especializado";
+const FORNECEDORES = "Pesquisa direta com no mínimo três fornecedores, mediante solicitação formal";
+const NOTAS = "Base nacional de notas fiscais eletrônicas";
 
-const coleta = (item: string, fonte: string, preco: number, extras = {}) => ({
+/** O tipo que o servidor da API dá a cada fonte (ADR-145 do back-end); a que ele não reconhece é OTHER. */
+const TIPO_NO_SERVIDOR: Record<string, string> = {
+  [PAINEL]: "OFFICIAL_SYSTEM",
+  [SIMILARES]: "SIMILAR_CONTRACT",
+  [MIDIA]: "PUBLISHED_REFERENCE",
+  [FORNECEDORES]: "DIRECT_SUPPLIER",
+  [NOTAS]: "INVOICE_BASE",
+};
+
+/**
+ * A frase do servidor da API para toda alteração de preço em processo encerrado. É também a da
+ * tela quando o processo reabre.
+ */
+const PROCESSO_ENCERRADO = "O processo está encerrado. Reabra-o para alterar a pesquisa de preços.";
+
+/** O link do aviso do encerrado, só quando o processo reabre: leva aonde fica "Reabrir Processo". */
+const ABRIR_O_PROCESSO = "Abrir o Processo";
+
+/** As duas etiquetas do total: completo e parcial, pelo completo que o servidor da API mandou. */
+const VALOR_COMPLETO = "É este valor que embasa a estimativa do ETP e do TR";
+const VALOR_PARCIAL = "Parcial: há item da demanda sem preço de referência";
+
+/** A frase da demanda sem itens, a mesma dos painéis de quantidades e de valor. */
+const SEM_ITENS_NA_DEMANDA = "Nenhum item nos DFDs. Cadastre na Demanda Consolidada.";
+
+const FONTES_CONSULTADAS = "Fornecedores e Fontes Consultadas";
+const PRECOS_COLETADOS = "Preços Coletados";
+const ANALISE_CRITICA = "Análise Crítica dos Preços Obtidos";
+const PRECO_DE_REFERENCIA = "Metodologia e Preço de Referência";
+
+type ColetaApi = Record<string, unknown> & { id: string };
+
+const coleta = (item: string, fonte: string, preco: number, extras: Record<string, unknown> = {}): ColetaApi => ({
   id: `${item}-${fonte}-${preco}`,
   itemId: `item-${item.toLowerCase().replaceAll(" ", "-")}`,
   item,
   unit: "RESMA",
   source: fonte,
+  sourceKind: TIPO_NO_SERVIDOR[fonte] ?? "OTHER",
   unitPrice: preco,
   collectedAt: "2026-08-20T14:30:00Z",
   registeredAt: "2026-08-28T12:00:00Z",
+  disregardedAt: null,
+  disregardedReason: null,
   ...extras,
 });
+
+/** O preço que o servidor tirou do cálculo, com o motivo. */
+const desconsiderado = (motivo: string) => ({
+  disregardedAt: "2026-12-18T13:00:00Z",
+  disregardedReason: motivo,
+});
+
+const PAPEL_NA_DEMANDA = {
+  id: "item-papel-a4",
+  description: "Papel A4",
+  unit: "RESMA",
+  total: 100,
+  summable: true,
+  byDepartment: [],
+};
 
 function comColetas(coletas: unknown[]) {
   servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json(coletas)));
@@ -50,14 +128,126 @@ function comConsolidacao(itens: unknown[]) {
   );
 }
 
+/**
+ * A série do Papel A4 como o servidor da API a devolve (decisão 166): a tela mostra estes números e
+ * estas marcas, sem refazer a conta. O padrão são três preços, R$ 24,00, R$ 25,00 e R$ 26,00.
+ */
+const serieApi = (extras: Record<string, unknown> = {}) => ({
+  count: 3,
+  lowest: 24,
+  highest: 26,
+  mean: 25,
+  median: 25,
+  variationPercent: 8.3,
+  shortSeries: false,
+  deviatingQuoteIds: [],
+  ...extras,
+});
+
+/** O preço de referência só com o Papel A4 e a série que o teste diz; `null` é o item sem preço considerado. */
+const referenciaDoPapel = (serie: Record<string, unknown> | null, extras: Record<string, unknown> = {}) =>
+  referenciaApi({ items: [itemDaReferenciaApi({ series: serie === null ? null : serieApi(serie), ...extras })] });
+
+/** Uma consulta que só responde quando o teste libera. */
+function presa(rota: string, resposta: object) {
+  let liberar: () => void = () => {};
+  const porta = new Promise<void>((fim) => (liberar = fim));
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/${rota}`, async () => {
+      await porta;
+      return HttpResponse.json(resposta);
+    }),
+  );
+  return () => liberar();
+}
+
+/** Uma consulta do processo que responde erro, com a mensagem do servidor. */
+function comErroEm(rota: string, mensagem = "Erro interno.") {
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/${rota}`, () =>
+      HttpResponse.json(problema(500, mensagem), { status: 500 }),
+    ),
+  );
+}
+
+/**
+ * A pesquisa que guarda o que foi desconsiderado: a leitura seguinte devolve o
+ * preço fora do cálculo, ou de volta a ele.
+ *
+ * @returns os pedidos de desconsiderar e de reconsiderar, na ordem
+ */
+function comPesquisaQueDesconsidera(coletas: ColetaApi[]) {
+  let atuais = coletas;
+  const pedidos: Array<{ metodo: "PUT" | "DELETE"; coletaId: string; corpo: unknown }> = [];
+  const trocar = (coletaId: string, mudanca: Record<string, unknown>) => {
+    atuais = atuais.map((c) => (c.id === coletaId ? { ...c, ...mudanca } : c));
+    return HttpResponse.json(atuais.find((c) => c.id === coletaId));
+  };
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json(atuais)),
+    http.put(
+      `${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/disregard`,
+      async ({ params, request }) => {
+        const corpo = (await request.json()) as { reason: string };
+        pedidos.push({ metodo: "PUT", coletaId: String(params.coletaId), corpo });
+        return trocar(String(params.coletaId), desconsiderado(corpo.reason));
+      },
+    ),
+    http.delete(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/disregard`, ({ params }) => {
+      pedidos.push({ metodo: "DELETE", coletaId: String(params.coletaId), corpo: null });
+      return trocar(String(params.coletaId), { disregardedAt: null, disregardedReason: null });
+    }),
+  );
+  return pedidos;
+}
+
+/**
+ * O processo encerrado, como o servidor da API o devolve. Sem `extras` é o encerrado pelo servidor
+ * da prefeitura, que reabre; com a decisão da autoridade que encerra, ele não reabre.
+ */
+function comProcessoEncerrado(extras: Record<string, unknown> = {}) {
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id`, () =>
+      HttpResponse.json({
+        ...processoApi,
+        status: "CLOSED",
+        closedAt: "2026-12-18T18:00:00-03:00",
+        closureNote: "Contratação concluída.",
+        ...extras,
+      }),
+    ),
+  );
+}
+
+/** O registro vigente da decisão da autoridade, como o servidor da API o manda no processo. */
+const decisaoDaAutoridade = (outcome: "ARCHIVED" | "REVOKED" | "ANNULLED" | "SANITATION") => ({
+  authorityDecision: { outcome, recordedAt: "2026-12-18T17:30:00Z" },
+});
+
+/** O processo novo aberto a partir do encerrado (ADR-126 do back-end). */
+const PROCESSO_NOVO = {
+  restartedInto: {
+    processId: "3f2b1a00-1111-4222-8333-000000000011",
+    processNumber: "PROC-2026-000011",
+    externalProtocolNumber: null,
+  },
+};
+
 const secao = (titulo: string) => {
   const encontrada = secoesPorTipoBase["Cotação"].find((s) => s.titulo === titulo);
   if (!encontrada) throw new Error(`Cotação não tem a seção ${titulo}`);
   return encontrada;
 };
 
-function renderizarPainel(Painel: typeof PainelDasFontes, titulo: string, rascunho = "", setRascunho = vi.fn()) {
-  renderizar(
+/** @param queryClient o cliente com o cache que o teste semeou; sem ele, um cliente novo */
+function renderizarPainel(
+  Painel: typeof PainelDasFontes,
+  titulo: string,
+  rascunho = "",
+  setRascunho = vi.fn(),
+  queryClient?: QueryClient,
+) {
+  const painel = (
     <Painel
       secao={secao(titulo)}
       processoId={PROCESSO}
@@ -65,78 +255,288 @@ function renderizarPainel(Painel: typeof PainelDasFontes, titulo: string, rascun
       setRascunho={setRascunho}
       gerando={false}
       onGerarComIa={vi.fn()}
-    />,
+    />
   );
+  if (queryClient) renderizarCom(queryClient, painel);
+  else renderizar(painel);
   return setRascunho;
+}
+
+/** Com o provedor real da aplicação, para o aviso de sucesso e o de recusa aparecerem na tela. */
+function renderizarComAvisos(Painel: typeof PainelDasFontes, titulo: string) {
+  render(
+    <Providers>
+      <Painel
+        secao={secao(titulo)}
+        processoId={PROCESSO}
+        rascunho=""
+        setRascunho={vi.fn()}
+        gerando={false}
+        onGerarComIa={vi.fn()}
+      />
+    </Providers>,
+  );
+}
+
+/** A linha da lista em que um texto aparece: a de uma fonte ou a de um preço coletado. */
+async function linhaDe(texto: string) {
+  const linha = (await screen.findByText(texto)).closest("li");
+  if (!linha) throw new Error(`"${texto}" não está em nenhuma linha da lista`);
+  return within(linha);
+}
+
+/** O texto de cada célula da linha de um item, na ordem das colunas. */
+async function celulasDaLinha(item: RegExp) {
+  const linha = await screen.findByRole("row", { name: item });
+  return within(linha)
+    .getAllByRole("cell")
+    .map((celula) => celula.textContent);
 }
 
 describe("fornecedores e fontes consultadas", () => {
   it("lista as fontes efetivamente usadas, com quantos preços vieram de cada", async () => {
-    comColetas([
-      coleta("Papel A4", PAINEL, 24),
-      coleta("Papel A4", PAINEL, 25),
-      coleta("Caneta", "Base nacional de notas fiscais eletrônicas", 1.8),
-    ]);
-    renderizarPainel(PainelDasFontes, "Fornecedores e Fontes Consultadas");
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", PAINEL, 25), coleta("Caneta", NOTAS, 1.8)]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     expect(await screen.findByText(PAINEL)).toBeInTheDocument();
     expect(screen.getByText("2 preço(s)")).toBeInTheDocument();
-    expect(screen.getAllByText("Parâmetro prioritário")).toHaveLength(1);
+    expect(screen.getAllByText(/Parâmetro prioritário/)).toHaveLength(1);
   });
 
-  it("sem parâmetro prioritário, pede a justificativa citando o Art. 23, § 1º, da Lei", async () => {
-    comColetas([coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 24)]);
-    renderizarPainel(PainelDasFontes, "Fornecedores e Fontes Consultadas");
+  it("com as cinco espécies de fonte, só as dos incisos I e II são parâmetro prioritário", async () => {
+    // Regressão: a tela procurava "§ 1º, I" no fundamento da fonte, o que casava também com
+    // os incisos II, III e IV, e quase toda fonte da lista saía como prioritária.
+    comColetas([
+      coleta("Papel A4", PAINEL, 24.1),
+      coleta("Papel A4", SIMILARES, 24.5),
+      coleta("Papel A4", MIDIA, 25.9),
+      coleta("Papel A4", FORNECEDORES, 26.4),
+      coleta("Papel A4", NOTAS, 23.8),
+    ]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect((await linhaDe(PAINEL)).getByText("Parâmetro prioritário · Art. 23, § 1º, I")).toBeInTheDocument();
+    expect((await linhaDe(SIMILARES)).getByText("Parâmetro prioritário · Art. 23, § 1º, II")).toBeInTheDocument();
+    expect((await linhaDe(MIDIA)).getByText("Art. 23, § 1º, III")).toBeInTheDocument();
+    expect((await linhaDe(FORNECEDORES)).getByText("Art. 23, § 1º, IV")).toBeInTheDocument();
+    expect((await linhaDe(NOTAS)).getByText("Art. 23, § 1º, V")).toBeInTheDocument();
+    expect(screen.getAllByText(/Parâmetro prioritário/)).toHaveLength(2);
+    expect(screen.queryByText("Outra fonte")).not.toBeInTheDocument();
+  });
+
+  it("a fonte com o código do catálogo no nome é prioritária pelo tipo, e não 'Outra fonte'", async () => {
+    // O rótulo não é o da lista da lei: quem diz o inciso é o tipo que o servidor classificou.
+    const comCatmat = "Painel de Preços / Compras.gov.br - CATMAT 641052";
+    comColetas([coleta("Papel A4", comCatmat, 24.1, { sourceKind: "OFFICIAL_SYSTEM" })]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect((await linhaDe(comCatmat)).getByText("Parâmetro prioritário · Art. 23, § 1º, I")).toBeInTheDocument();
+    expect(screen.queryByText("Outra fonte")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma fonte dos incisos I e II/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["ausente, como no servidor anterior", undefined],
+    ["nulo", null],
+  ])("com o tipo %s, a fonte é 'Outra fonte': a tela não deduz o inciso do texto", async (_caso, sourceKind) => {
+    comColetas([coleta("Papel A4", PAINEL, 24.1, { sourceKind })]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect((await linhaDe(PAINEL)).getByText("Outra fonte")).toBeInTheDocument();
+    expect(screen.queryByText(/Parâmetro prioritário/)).not.toBeInTheDocument();
+  });
+
+  it("a fonte que não é nenhum dos parâmetros da lei é 'Outra fonte'", async () => {
+    const livre = "Consulta ao catálogo do fabricante";
+    comColetas([coleta("Papel A4", livre, 24.1), coleta("Papel A4", PAINEL, 24.5)]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect((await linhaDe(livre)).getByText("Outra fonte")).toBeInTheDocument();
+    expect(screen.getAllByText(/Parâmetro prioritário/)).toHaveLength(1);
+  });
+
+  it("só com fornecedor e mídia, pede a justificativa citando o Art. 23, § 1º, da Lei", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     expect(
       await screen.findByText(/Nenhuma fonte dos incisos I e II do Art\. 23, § 1º, Lei 14\.133\/21/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Parâmetro prioritário/)).not.toBeInTheDocument();
     expect(screen.queryByText(/IN SEGES/)).not.toBeInTheDocument();
+  });
+
+  it("com uma fonte prioritária na pesquisa, o aviso da justificativa não aparece", async () => {
+    comColetas([
+      coleta("Papel A4", FORNECEDORES, 24),
+      coleta("Papel A4", MIDIA, 25),
+      coleta("Papel A4", SIMILARES, 24.5),
+    ]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect(await screen.findByText(SIMILARES)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma fonte dos incisos I e II/)).not.toBeInTheDocument();
   });
 
   it("sem coleta, manda registrar em vez de pedir uma lista digitada à parte", async () => {
     comColetas([]);
-    renderizarPainel(PainelDasFontes, "Fornecedores e Fontes Consultadas");
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     expect(await screen.findByText(/Nenhum preço coletado/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
   });
 
+  it("com a consulta dos preços em erro, diz o erro e não afirma que não há preço coletado", async () => {
+    comErroEm("price-quotes", "O banco de dados não respondeu.");
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS, "Texto já escrito.");
+
+    expect(
+      await screen.findByText("Não foi possível listar os preços coletados. O banco de dados não respondeu."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço coletado/)).not.toBeInTheDocument();
+    // O texto da seção e o caminho da IA seguem na tela; só o preenchimento com os preços sai.
+    expect(screen.getByRole("textbox", { name: FONTES_CONSULTADAS })).toHaveValue("Texto já escrito.");
+    expect(screen.getByRole("button", { name: "Gerar com IA" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
   it("o rascunho cita o artigo e as fontes", async () => {
     comColetas([coleta("Papel A4", PAINEL, 24, { supplier: "Papelaria Central" })]);
-    const setRascunho = renderizarPainel(PainelDasFontes, "Fornecedores e Fontes Consultadas");
+    const setRascunho = renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
 
     const texto = setRascunho.mock.calls[0]?.[0] as string;
     expect(texto).toContain("Art. 23, § 1º");
     expect(texto).toContain(PAINEL);
+    // Com fonte prioritária, o texto não pede a justificativa de não tê-la usado.
+    expect(texto).not.toContain("justificar por que não foram utilizados");
+  });
+
+  it("sem fonte prioritária, o rascunho deixa a justificativa entre colchetes", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
+    const setRascunho = renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain(FORNECEDORES);
+    expect(texto).toContain("justificar por que não foram utilizados.]");
   });
 });
 
 describe("preços coletados", () => {
-  it("agrupa por item e marca a série curta", async () => {
-    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", "Mídia", 25)]);
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+  it("agrupa por item e marca a série curta que o servidor apontou", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25)]);
+    comPrecoDeReferencia(
+      referenciaDoPapel(
+        { count: 2, highest: 25, mean: 24.5, median: 24.5, variationPercent: 4.2, shortSeries: true },
+        { quotes: 2, considered: 2 },
+      ),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     expect(await screen.findByText("Papel A4")).toBeInTheDocument();
-    expect(screen.getByText("Menos de três preços: justifique")).toBeInTheDocument();
+    expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
   });
 
-  it("marca o preço que destoa da mediana, sem tirá-lo da série", async () => {
-    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", "Mídia", 25), coleta("Papel A4", "Fornecedor", 90)]);
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+  it("marca o preço que o servidor apontou como destoante, sem tirá-lo da série", async () => {
+    comColetas([
+      coleta("Papel A4", PAINEL, 24),
+      coleta("Papel A4", MIDIA, 25),
+      coleta("Papel A4", FORNECEDORES, 90, { id: "caro" }),
+    ]);
+    comPrecoDeReferencia(
+      referenciaDoPapel({ highest: 90, mean: 46.33, variationPercent: 275, deviatingQuoteIds: ["caro"] }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    expect(await screen.findByText("Destoa da mediana, examine")).toBeInTheDocument();
-    // Continua na lista: descartar exige critério descrito (Art. 6º, § 3º).
-    expect(screen.getByText("R$ 90,00")).toBeInTheDocument();
+    expect(await (await linhaDe("R$ 90,00")).findByText("Destoa da mediana, examine")).toBeInTheDocument();
+    // Só o apontado é marcado, e ele continua na lista: descartar exige critério descrito (Art. 6º, § 3º).
+    expect(screen.getAllByText("Destoa da mediana, examine")).toHaveLength(1);
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+  });
+
+  it("em 25% exatos da mediana o servidor não aponta destoante, e a tela não marca", async () => {
+    // Regressão: a tela fazia a conta em ponto flutuante, e (1,50 - 1,20) / 1,20 dava 0,25000000000000006,
+    // acima do limite. O servidor, em decimal exato, não marca.
+    comColetas([
+      coleta("Papel A4", PAINEL, 1.2),
+      coleta("Papel A4", MIDIA, 1.2),
+      coleta("Papel A4", FORNECEDORES, 1.5),
+      coleta("Caneta", PAINEL, 2),
+    ]);
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            series: serieApi({ lowest: 1.2, highest: 1.5, mean: 1.3, median: 1.2, variationPercent: 25 }),
+          }),
+          itemDaReferenciaApi({
+            itemId: "item-caneta",
+            description: "Caneta",
+            quotes: 1,
+            considered: 1,
+            series: serieApi({ count: 1, lowest: 2, highest: 2, mean: 2, median: 2, variationPercent: 0, shortSeries: true }),
+          }),
+        ],
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    // A série curta da caneta prova que o cálculo do servidor já chegou à tela.
+    expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
+    expect(screen.getByText("R$ 1,50")).toBeInTheDocument();
+    expect(screen.queryByText("Destoa da mediana, examine")).not.toBeInTheDocument();
+  });
+
+  it("enquanto o cálculo carrega, a lista aparece sem as marcas de série curta e de destoante", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", FORNECEDORES, 90, { id: "caro" })]);
+    const liberar = presa(
+      "price-reference",
+      referenciaDoPapel(
+        { count: 2, highest: 90, mean: 57, median: 57, variationPercent: 275, shortSeries: true, deviatingQuoteIds: ["caro"] },
+        { quotes: 2, considered: 2 },
+      ),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText("R$ 90,00")).toBeInTheDocument();
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+    expect(screen.queryByText("Destoa da mediana, examine")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Não foi possível conferir/)).not.toBeInTheDocument();
+
+    liberar();
+    expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
+    expect(screen.getByText("Destoa da mediana, examine")).toBeInTheDocument();
+  });
+
+  it("com o cálculo em erro, diz que não pôde conferir a série curta e os destoantes", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comErroEm("price-reference");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(
+      await screen.findByText("Não foi possível conferir a série curta e os preços destoantes. Erro interno."),
+    ).toBeInTheDocument();
+    // A pesquisa segue na tela e segue alterável: só as marcas faltam.
+    expect(screen.getByText("R$ 24,00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Registrar Preço" })).toBeEnabled();
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+  });
+
+  it("sem preço coletado, o erro do cálculo não aparece: não há marca a conferir", async () => {
+    comColetas([]);
+    comErroEm("price-reference");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText("Nenhum preço coletado.")).toBeInTheDocument();
+    expect(screen.queryByText(/Não foi possível conferir/)).not.toBeInTheDocument();
   });
 
   it("registra um preço com fonte, data e hora", async () => {
     comColetas([]);
-    comConsolidacao([
-      { id: "item-papel-a4", description: "Papel A4", unit: "RESMA", total: 100, summable: true, byDepartment: [] },
-    ]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
     let enviado: Record<string, unknown> | null = null;
     servidor.use(
       http.post(`${urlDaApi}/procurement-processes/:id/price-quotes`, async ({ request }) => {
@@ -144,7 +544,7 @@ describe("preços coletados", () => {
         return HttpResponse.json(coleta("Papel A4", PAINEL, 24), { status: 201 });
       }),
     );
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
 
@@ -167,17 +567,30 @@ describe("preços coletados", () => {
     expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull();
   });
 
+  it("o campo do CNPJ ou CPF orienta a pesquisa direta, sem afirmar exigência que a tela não cobra", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    expect(await screen.findByText("Informe na pesquisa direta com fornecedores.")).toBeInTheDocument();
+    // O campo é opcional na tela, e a exigência é de norma federal que o município pode não seguir.
+    expect(screen.queryByText(/Exigido/)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "CNPJ ou CPF" })).not.toBeRequired();
+  });
+
   it("o preço digitado volta com o formulário aberto; a hora sugerida não vira rascunho (decisão 150)", async () => {
     comColetas([]);
-    comConsolidacao([]);
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
     // Aberto e sem nada digitado, nada fica na aba, mesmo com a hora já sugerida.
     expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull();
     await userEvent.type(screen.getByLabelText(/Preço Obtido/), "2490");
     cleanup();
 
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
     await waitFor(() => expect(screen.getByLabelText(/Preço Obtido/)).toHaveValue("2.490"));
     expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -188,13 +601,13 @@ describe("preços coletados", () => {
   it("a correção digitada volta na linha certa", async () => {
     const papel = coleta("Papel A4", PAINEL, 24);
     comColetas([coleta("Caneta", PAINEL, 2), papel]);
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
     const corrigir = await screen.findAllByRole("button", { name: "Corrigir" });
     await userEvent.click(corrigir[1]!);
     await userEvent.type(screen.getByLabelText("Observação"), "frete incluído");
     cleanup();
 
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
     await waitFor(() => expect(screen.getByLabelText("Observação")).toHaveValue("frete incluído"));
     expect(screen.getByLabelText(/Item Pesquisado/)).toHaveValue("Papel A4");
     expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:${papel.id}`)).not.toBeNull();
@@ -209,7 +622,7 @@ describe("preços coletados", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     await userEvent.click(await screen.findByRole("button", { name: /Retirar/ }));
     expect(screen.getByText("Retirar da pesquisa?")).toBeInTheDocument();
@@ -230,7 +643,7 @@ describe("preços coletados", () => {
         return HttpResponse.json(coleta("Papel A4", PAINEL, 25));
       }),
     );
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
     // Correção usa campo livre para o item: a coleta já existe e o texto dela é
@@ -243,90 +656,1328 @@ describe("preços coletados", () => {
     expect(corpo!.item).toBe("Papel A4");
   });
 
+  it("a dica da data e hora da coleta não afirma exigência que a tela não cobra", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    expect(await screen.findByText("A hora importa para mídia e sítio eletrônico.")).toBeInTheDocument();
+    expect(screen.queryByText(/Hora exigida/)).not.toBeInTheDocument();
+  });
+
   it("quando a consulta falha, a seção diz isso", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
         HttpResponse.json({ detail: "erro" }, { status: 500 }),
       ),
     );
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     expect(await screen.findByText("Não foi possível listar os preços coletados.")).toBeInTheDocument();
   });
 
   it("sem coleta, explica de onde saem as outras seções", async () => {
     comColetas([]);
-    renderizarPainel(PainelDasColetas, "Preços Coletados");
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     expect(await screen.findByText(/Nenhum preço coletado\./)).toBeInTheDocument();
   });
 });
 
+describe("corrigir o preço sem unidade ou em unidade diferente da do item", () => {
+  /** A correção que o servidor recebe: o corpo do PUT, para conferir a unidade enviada. */
+  function comCorrecaoQueGrava() {
+    const corpos: Array<Record<string, unknown>> = [];
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(coleta("Papel A4", PAINEL, 24));
+      }),
+    );
+    return corpos;
+  }
+
+  async function abrirACorrecao() {
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+  }
+
+  it("preço em outra unidade: avisa a troca, e salvar manda a unidade vazia, para o servidor gravar a do item", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 240, { unit: "CX" })]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    const corpos = comCorrecaoQueGrava();
+    await abrirACorrecao();
+
+    expect(
+      await screen.findByText(
+        "Este preço foi registrado por CX. O item está em RESMA. Ao salvar, o preço passa a valer por RESMA: confira o valor.",
+      ),
+    ).toBeInTheDocument();
+    // Nada é convertido sozinho: o valor fica como estava, para a pessoa conferir.
+    expect(screen.getByLabelText(/Preço Obtido/)).toHaveValue("240,00");
+    // Nada trava: a correção segue disponível.
+    expect(screen.getByRole("button", { name: "Salvar Correção" })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+
+    await waitFor(() => expect(corpos).toHaveLength(1));
+    expect(corpos[0]!.unit).toBe("");
+    expect(corpos[0]!.unitPrice).toBe(240);
+    expect(corpos[0]!.itemId).toBe("item-papel-a4");
+  });
+
+  it("preço sem unidade registrada, caso da coleta antiga: avisa, e salvar manda a unidade vazia", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24, { unit: null })]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    const corpos = comCorrecaoQueGrava();
+    await abrirACorrecao();
+
+    expect(
+      await screen.findByText(
+        "Este preço não tem unidade registrada. Ao salvar, passa a valer por RESMA: confira o valor.",
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+
+    await waitFor(() => expect(corpos).toHaveLength(1));
+    expect(corpos[0]!.unit).toBe("");
+  });
+
+  it("preço na unidade do item: sem aviso, e a correção reenvia a unidade que o preço tem", async () => {
+    // A comparação é a do servidor: caixa e espaço não fazem outra unidade.
+    comColetas([coleta("Papel A4", PAINEL, 24, { unit: "resma" })]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    const corpos = comCorrecaoQueGrava();
+    await abrirACorrecao();
+
+    // Com a demanda lida, o campo do item já não diz que está carregando.
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Item Pesquisado/)).not.toHaveAttribute("placeholder", expect.stringMatching(/Carregando/)),
+    );
+    expect(screen.queryByText(/passa a valer por/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+
+    await waitFor(() => expect(corpos).toHaveLength(1));
+    expect(corpos[0]!.unit).toBe("resma");
+  });
+
+  /** As secretarias pediram o papel em unidades diferentes: a quantidade não soma, e o item do processo fica sem unidade. */
+  const PAPEL_NAO_SOMAVEL = { ...PAPEL_NA_DEMANDA, unit: "CX", summable: false };
+
+  it.each([
+    ["em outra unidade", "UN", "UN"],
+    ["sem unidade registrada", null, ""],
+  ])(
+    "item não somável na demanda, preço %s: sem aviso, e a correção reenvia a unidade que o preço tem",
+    async (_caso, unidadeDoPreco, enviada) => {
+      // Regressão: a tela avisava "passa a valer por CX" e mandava a unidade vazia. O item do processo não
+      // tem unidade nesse caso, e o servidor gravava o preço sem unidade, apagando a que ele tinha.
+      comColetas([coleta("Papel A4", PAINEL, 24, { unit: unidadeDoPreco })]);
+      comConsolidacao([PAPEL_NAO_SOMAVEL]);
+      const corpos = comCorrecaoQueGrava();
+      await abrirACorrecao();
+
+      await waitFor(() =>
+        expect(screen.getByLabelText(/Item Pesquisado/)).not.toHaveAttribute(
+          "placeholder",
+          expect.stringMatching(/Carregando/),
+        ),
+      );
+      expect(screen.queryByText(/passa a valer por/)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+
+      await waitFor(() => expect(corpos).toHaveLength(1));
+      expect(corpos[0]!.unit).toBe(enviada);
+    },
+  );
+
+  it("preço de item fora da demanda: sem aviso, e a correção reenvia a unidade que o preço tem", async () => {
+    comColetas([coleta("Grampeador", PAINEL, 35, { unit: "CX" })]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    const corpos = comCorrecaoQueGrava();
+    await abrirACorrecao();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Item Pesquisado/)).not.toHaveAttribute("placeholder", expect.stringMatching(/Carregando/)),
+    );
+    expect(screen.queryByText(/passa a valer por/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+
+    await waitFor(() => expect(corpos).toHaveLength(1));
+    expect(corpos[0]!.unit).toBe("CX");
+  });
+});
+
+describe("desconsiderar um preço no cálculo", () => {
+  const BARATO = "5d1f7a10-0000-4000-8000-000000000024";
+  const MEDIO = "5d1f7a10-0000-4000-8000-000000000025";
+  const CARO = "5d1f7a10-0000-4000-8000-000000000090";
+  const MOTIVO = "Preço muito acima dos demais, de fornecedor sem estoque.";
+
+  /** Três preços de papel; o de R$ 90,00 destoa dos outros dois. */
+  const serie = () => [
+    coleta("Papel A4", PAINEL, 24, { id: BARATO }),
+    coleta("Papel A4", MIDIA, 25, { id: MEDIO }),
+    coleta("Papel A4", FORNECEDORES, 90, { id: CARO }),
+  ];
+
+  it("abre o campo do motivo, e sem motivo o botão fica travado dizendo o que falta", async () => {
+    const pedidos = comPesquisaQueDesconsidera(serie());
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+
+    const motivo = linha.getByRole("textbox", { name: "Motivo de Desconsiderar" });
+    const gravar = linha.getByRole("button", { name: "Desconsiderar Preço" });
+    expect(gravar).toBeDisabled();
+    expect(gravar).toHaveAccessibleDescription("Informe o motivo de desconsiderar o preço.");
+    // O que falta fica escrito na tela, e não só para o leitor de tela.
+    expect(linha.getByText("Informe o motivo de desconsiderar o preço.")).not.toHaveClass("sr-only");
+
+    // Só espaços não é motivo.
+    await userEvent.type(motivo, "   ");
+    expect(gravar).toBeDisabled();
+
+    await userEvent.type(motivo, "Preço inexequível.");
+    expect(gravar).toBeEnabled();
+    expect(gravar).toHaveAccessibleDescription("Tudo certo para gravar.");
+    expect(linha.queryByText("Informe o motivo de desconsiderar o preço.")).not.toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
+  it("com o motivo, grava sem os espaços das pontas, avisa e fecha o campo", async () => {
+    const pedidos = comPesquisaQueDesconsidera(serie());
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), `  ${MOTIVO}  `);
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar Preço" }));
+
+    await waitFor(() => expect(pedidos).toEqual([{ metodo: "PUT", coletaId: CARO, corpo: { reason: MOTIVO } }]));
+    expect(await screen.findByText("Preço desconsiderado no cálculo.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Motivo de Desconsiderar" })).not.toBeInTheDocument(),
+    );
+    // O preço continua na pesquisa, riscado, marcado e com o motivo.
+    expect(await linha.findByText("Desconsiderado no cálculo")).toBeInTheDocument();
+    expect(linha.getByText("R$ 90,00")).toHaveClass("line-through");
+    expect(linha.getByText(`Motivo: ${MOTIVO}`)).toBeInTheDocument();
+    expect(screen.getByText("3 preço(s) obtido(s) em 1 item(ns).")).toBeInTheDocument();
+  });
+
+  it("o motivo para em 1.000 caracteres, o limite do servidor", async () => {
+    comColetas(serie());
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    const longo = "Preço inexequível, muito abaixo dos demais e sem comprovação de custo. ".repeat(16);
+    expect(longo.length).toBeGreaterThan(1000);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    const motivo = linha.getByRole("textbox", { name: "Motivo de Desconsiderar" });
+    await userEvent.click(motivo);
+    await userEvent.paste(longo);
+
+    expect(motivo).toHaveValue(longo.slice(0, 1000));
+  });
+
+  it("a recusa do servidor aparece para a pessoa, e o motivo digitado não se perde", async () => {
+    comColetas(serie());
+    // O processo foi encerrado por outra pessoa com esta tela aberta: o servidor recusa com 400, como as
+    // demais recusas de processo encerrado.
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/disregard`, () =>
+        HttpResponse.json(problema(400, PROCESSO_ENCERRADO, "BUSINESS_RULE_VIOLATION"), { status: 400 }),
+      ),
+    );
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar Preço" }));
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+    expect(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" })).toHaveValue(MOTIVO);
+    expect(linha.queryByText("Desconsiderado no cálculo")).not.toBeInTheDocument();
+  });
+
+  it("cancelar fecha o campo sem gravar", async () => {
+    const pedidos = comPesquisaQueDesconsidera(serie());
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
+    await userEvent.click(linha.getByRole("button", { name: "Cancelar" }));
+
+    expect(linha.queryByRole("textbox", { name: "Motivo de Desconsiderar" })).not.toBeInTheDocument();
+    expect(linha.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+    expect(linha.queryByText("Desconsiderado no cálculo")).not.toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
+  it("pelo teclado, o foco vai ao campo do motivo ao abrir e volta ao botão da linha ao cancelar", async () => {
+    // Regressão: abrir o motivo desmontava o botão focado, e o foco caía no corpo da página.
+    comColetas(serie());
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    linha.getByRole("button", { name: "Desconsiderar" }).focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" })).toHaveFocus();
+
+    // Do campo, a tabulação passa por "Desconsiderar Preço", travado sem motivo, e chega a "Cancelar".
+    await userEvent.tab();
+    expect(linha.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(linha.getByRole("button", { name: "Desconsiderar" })).toHaveFocus();
+  });
+
+  it("depois de gravar o motivo, o foco volta ao botão que fica no lugar: Reconsiderar", async () => {
+    comPesquisaQueDesconsidera(serie());
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(linha.getByRole("button", { name: "Reconsiderar" })).toHaveFocus());
+  });
+
+  it("o preço desconsiderado mostra o motivo, sai do exame e pode voltar ao cálculo", async () => {
+    const pedidos = comPesquisaQueDesconsidera([
+      ...serie().slice(0, 2),
+      coleta("Papel A4", SIMILARES, 26),
+      coleta("Papel A4", FORNECEDORES, 90, { id: CARO, ...desconsiderado(MOTIVO) }),
+    ]);
+    // Fora do cálculo, o servidor conta três preços e não aponta destoante; de volta, conta quatro e aponta.
+    comPrecoDeReferencia(() =>
+      pedidos.length === 0
+        ? referenciaDoPapel({}, { quotes: 4 })
+        : referenciaDoPapel(
+            { count: 4, highest: 90, mean: 41.25, median: 25.5, variationPercent: 275, deviatingQuoteIds: [CARO] },
+            { quotes: 4, considered: 4 },
+          ),
+    );
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 90,00");
+    expect(linha.getByText("Desconsiderado no cálculo")).toBeInTheDocument();
+    expect(linha.getByText(`Motivo: ${MOTIVO}`)).toBeInTheDocument();
+    // R$ 90,00 destoaria de 24, 25 e 26: fora do cálculo, não é apontado para exame.
+    expect(screen.queryByText("Destoa da mediana, examine")).not.toBeInTheDocument();
+    expect(linha.queryByRole("button", { name: "Desconsiderar" })).not.toBeInTheDocument();
+    // A série conta os três considerados, e a pesquisa, os quatro coletados.
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+    expect(screen.getByText("4 preço(s) obtido(s) em 1 item(ns).")).toBeInTheDocument();
+
+    await userEvent.click(linha.getByRole("button", { name: "Reconsiderar" }));
+
+    await waitFor(() => expect(pedidos).toEqual([{ metodo: "DELETE", coletaId: CARO, corpo: null }]));
+    expect(await screen.findByText("Preço de volta ao cálculo.")).toBeInTheDocument();
+    // De volta ao cálculo, o preço volta a ser apontado para exame.
+    expect(await linha.findByText("Destoa da mediana, examine")).toBeInTheDocument();
+    expect(linha.queryByText("Desconsiderado no cálculo")).not.toBeInTheDocument();
+    expect(linha.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+  });
+
+  it("o preço desconsiderado não conta para os três preços da série", async () => {
+    comColetas([...serie().slice(0, 2), coleta("Papel A4", FORNECEDORES, 90, { id: CARO, ...desconsiderado(MOTIVO) })]);
+    comPrecoDeReferencia(
+      referenciaDoPapel(
+        { count: 2, highest: 25, mean: 24.5, median: 24.5, variationPercent: 4.2, shortSeries: true },
+        { considered: 2 },
+      ),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
+  });
+});
+
+describe("preços coletados com o processo encerrado", () => {
+  it("a pesquisa só é lida: somem os botões de alterar, e baixar o documento continua", async () => {
+    comProcessoEncerrado();
+    comColetas([
+      coleta("Papel A4", PAINEL, 24, {
+        file: { fileName: "painel-de-precos.png", mediaType: "image/png", byteSize: 2048, sha256: "a".repeat(64) },
+      }),
+      coleta("Papel A4", MIDIA, 25),
+      coleta("Papel A4", FORNECEDORES, 90, desconsiderado("Preço muito acima dos demais.")),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+    const comDocumento = await linhaDe("R$ 24,00");
+    expect(comDocumento.getByRole("button", { name: "Baixar" })).toBeEnabled();
+    // O que foi registrado continua à vista, com o motivo do preço desconsiderado.
+    expect(screen.getAllByText("Sem documento de suporte")).toHaveLength(2);
+    expect(screen.getByText("Motivo: Preço muito acima dos demais.")).toBeInTheDocument();
+
+    for (const botao of [
+      "Registrar Preço",
+      "Corrigir",
+      "Desconsiderar",
+      "Reconsiderar",
+      /Retirar/,
+      /Anexar comprovante/,
+      /Substituir/,
+    ]) {
+      expect(screen.queryByRole("button", { name: botao })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByLabelText(/Documento de suporte de/)).not.toBeInTheDocument();
+  });
+
+  it("o preço digitado e não gravado não reabre o formulário", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await userEvent.type(screen.getByLabelText(/Preço Obtido/), "2490");
+    cleanup();
+
+    comProcessoEncerrado();
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Preço Obtido/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+    // Sem o formulário na tela, o vazio é dito: o rascunho na aba não o esconde.
+    expect(screen.getByText("Nenhum preço coletado.")).toBeInTheDocument();
+  });
+});
+
+describe("o aviso do processo encerrado na pesquisa de preços", () => {
+  const DESFAZER_O_REGISTRO = "Se o registro foi engano, desfaça-o em Decisão da Autoridade.";
+
+  it("encerrado sem decisão da autoridade, manda reabrir e leva à página do processo, onde se reabre", async () => {
+    comProcessoEncerrado();
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+    // A âncora vem depois da consulta: a capa rola até o cartão "Reabrir Processo", que fica perto do fim.
+    expect(screen.getByRole("link", { name: ABRIR_O_PROCESSO })).toHaveAttribute(
+      "href",
+      `/processos/detalhe?id=${PROCESSO}#reabrir-processo`,
+    );
+  });
+
+  it("o retorno para saneamento não encerra: encerrado depois dele, o processo reabre", async () => {
+    comProcessoEncerrado(decisaoDaAutoridade("SANITATION"));
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: ABRIR_O_PROCESSO })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ARCHIVED", "arquivado"],
+    ["REVOKED", "revogado"],
+    ["ANNULLED", "anulado"],
+  ] as const)(
+    "encerrado por decisão da autoridade (%s), não manda reabrir: o processo não reabre",
+    async (desfecho, rotulo) => {
+      // Regressão: o aviso dizia sempre "Reabra-o", e o processo decidido pela autoridade não é reaberto.
+      comProcessoEncerrado(decisaoDaAutoridade(desfecho));
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+      expect(
+        await screen.findByText(
+          `O processo foi ${rotulo} por decisão da autoridade e não é reaberto. ${DESFAZER_O_REGISTRO}`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Reabra-o/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: ABRIR_O_PROCESSO })).not.toBeInTheDocument();
+      // A pesquisa segue só para leitura.
+      expect(screen.getByText("R$ 24,00")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("decidido pela autoridade e com processo novo aberto a partir dele, aponta o processo novo", async () => {
+    comProcessoEncerrado({ ...decisaoDaAutoridade("ARCHIVED"), ...PROCESSO_NOVO });
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(
+      await screen.findByText(
+        "O processo foi arquivado por decisão da autoridade e não é reaberto."
+          + " O processo novo PROC-2026-000011 segue a partir dele.",
+      ),
+    ).toBeInTheDocument();
+    // Com o processo novo aberto o registro não se desfaz mais: o aviso não oferece esse caminho.
+    expect(screen.queryByText(new RegExp(DESFAZER_O_REGISTRO))).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reabra-o/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: ABRIR_O_PROCESSO })).not.toBeInTheDocument();
+  });
+
+  it("com o processo em andamento, não há aviso nem link", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByRole("button", { name: "Registrar Preço" })).toBeInTheDocument();
+    expect(screen.queryByText(/O processo está encerrado/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: ABRIR_O_PROCESSO })).not.toBeInTheDocument();
+  });
+});
+
+describe("registrar preço sem item na demanda consolidada", () => {
+  it("o formulário diz onde cadastrar os itens e leva ao processo, em vez de um campo morto", async () => {
+    comColetas([]);
+    comConsolidacao([]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    expect(await screen.findByText(/O processo ainda não tem itens\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir a Demanda Consolidada" })).toHaveAttribute(
+      "href",
+      `/processos/detalhe?id=${PROCESSO}`,
+    );
+    expect(screen.queryByLabelText(/Item Pesquisado/)).not.toBeInTheDocument();
+    const registrar = screen.getByRole("button", { name: "Registrar Preço" });
+    expect(registrar).toBeDisabled();
+    expect(registrar).toHaveAccessibleDescription("O processo ainda não tem itens na Demanda Consolidada.");
+  });
+
+  it("com item na demanda, o aviso não aparece e o item é escolhido da lista", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    expect(await screen.findByRole("button", { name: "Item Pesquisado" })).toBeInTheDocument();
+    expect(screen.queryByText(/O processo ainda não tem itens/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir a Demanda Consolidada" })).not.toBeInTheDocument();
+  });
+
+  it("quando a consulta dos itens falha, a tela não afirma que o processo está sem itens", async () => {
+    comColetas([]);
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
+        HttpResponse.json(problema(500, "Erro interno."), { status: 500 }),
+      ),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    expect(await screen.findByPlaceholderText("Não foi possível carregar os itens do processo.")).toBeDisabled();
+    expect(screen.queryByText(/O processo ainda não tem itens/)).not.toBeInTheDocument();
+    // O botão travado diz a causa real, e não pede uma escolha que o campo desabilitado não deixa fazer.
+    const registrar = screen.getByRole("button", { name: "Registrar Preço" });
+    expect(registrar).toBeDisabled();
+    expect(registrar).toHaveAccessibleDescription(
+      "Não foi possível carregar os itens do processo. Recarregue a página.",
+    );
+    expect(screen.queryByText("Informe a que item este preço se refere.")).not.toBeInTheDocument();
+  });
+
+  it("enquanto os itens carregam, o botão travado diz que está carregando", async () => {
+    comColetas([]);
+    const liberar = presa("demand-consolidation", { items: [PAPEL_NA_DEMANDA], incongruences: [] });
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+
+    const registrar = screen.getByRole("button", { name: "Registrar Preço" });
+    expect(registrar).toBeDisabled();
+    expect(registrar).toHaveAccessibleDescription("Carregando os itens do processo...");
+
+    liberar();
+    // Com os itens lidos, o que falta é a escolha.
+    await waitFor(() => expect(registrar).toHaveAccessibleDescription("Informe a que item este preço se refere."));
+  });
+});
+
 describe("análise crítica", () => {
   it("mostra menor, média, mediana e maior por item", async () => {
-    comColetas([coleta("Papel A4", PAINEL, 20), coleta("Papel A4", "Mídia", 30), coleta("Papel A4", "Fornecedor", 40)]);
-    renderizarPainel(PainelDaAnaliseCritica, "Análise Crítica dos Preços Obtidos");
+    comColetas([
+      coleta("Papel A4", PAINEL, 20),
+      coleta("Papel A4", MIDIA, 30),
+      coleta("Papel A4", FORNECEDORES, 40),
+    ]);
+    comPrecoDeReferencia(referenciaApi());
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
     expect(await screen.findByText("R$ 20,00")).toBeInTheDocument();
     expect(screen.getAllByText("R$ 30,00")).toHaveLength(2);
     expect(screen.getByText("R$ 40,00")).toBeInTheDocument();
   });
 
-  it("diz que não descarta preço sozinha", async () => {
-    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", "Mídia", 25), coleta("Papel A4", "Fornecedor", 90)]);
-    renderizarPainel(PainelDaAnaliseCritica, "Análise Crítica dos Preços Obtidos");
+  it("diz que não descarta preço sozinha: manter ou desconsiderar é de quem responde pelos autos", async () => {
+    comColetas([
+      coleta("Papel A4", PAINEL, 24),
+      coleta("Papel A4", MIDIA, 25),
+      coleta("Papel A4", FORNECEDORES, 90, { id: "caro" }),
+    ]);
+    comPrecoDeReferencia(
+      referenciaDoPapel({ highest: 90, mean: 46.33, variationPercent: 275, deviatingQuoteIds: ["caro"] }),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
-    expect(await screen.findByText(/Mantenha-os ou desconsidere-os/)).toBeInTheDocument();
+    const aviso = await screen.findByText(/Há preços que destoam da mediana/);
+    expect(aviso).toHaveTextContent(
+      "Mantenha-os, justificando nesta seção, ou desconsidere-os com o motivo em Preços Coletados.",
+    );
+  });
+
+  it("o preço desconsiderado sai da estatística e é contado à parte", async () => {
+    comColetas([
+      coleta("Papel A4", PAINEL, 28),
+      coleta("Papel A4", MIDIA, 30),
+      coleta("Papel A4", SIMILARES, 32),
+      coleta("Papel A4", FORNECEDORES, 300, desconsiderado("Proposta para a caixa com dez resmas.")),
+    ]);
+    comPrecoDeReferencia(
+      referenciaDoPapel({ lowest: 28, highest: 32, mean: 30, median: 30, variationPercent: 14.3 }, { quotes: 4 }),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    const celulas = await celulasDaLinha(/Papel A4/);
+    // Considerados, menor, média, mediana e maior: os R$ 300,00 não entram em nenhum.
+    expect(celulas.slice(1)).toEqual(["3", "R$ 28,00", "R$ 30,00", "R$ 30,00", "R$ 32,00"]);
+    expect(screen.getByText("1 desconsiderado(s)")).toBeInTheDocument();
+    expect(screen.queryByText(/Há preços que destoam da mediana/)).not.toBeInTheDocument();
+  });
+
+  it("item com todos os preços desconsiderados fica sem estatística, e não com zeros", async () => {
+    comColetas([coleta("Caneta", FORNECEDORES, 2, desconsiderado("Proposta vencida."))]);
+    // Sem preço considerado o servidor não manda série.
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            itemId: "item-caneta",
+            description: "Caneta",
+            quotes: 1,
+            considered: 0,
+            series: null,
+            unitPrice: null,
+            subtotal: null,
+            pending: "NO_PRICES",
+          }),
+        ],
+        total: 0,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    expect((await celulasDaLinha(/Caneta/)).slice(1)).toEqual(["0", "-", "-", "-", "-"]);
+    expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
+    // Nenhum preço considerado também é menos de três.
+    expect(screen.getByText(/Item com menos de três preços/)).toBeInTheDocument();
   });
 
   it("avisa da série curta e escreve a análise", async () => {
     comColetas([coleta("Papel A4", PAINEL, 24)]);
-    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, "Análise Crítica dos Preços Obtidos");
+    comPrecoDeReferencia(
+      referenciaDoPapel(
+        { count: 1, highest: 24, mean: 24, median: 24, variationPercent: 0, shortSeries: true },
+        { quotes: 1, considered: 1 },
+      ),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
     expect(await screen.findByText(/Item com menos de três preços/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
-    expect(setRascunho.mock.calls[0]?.[0]).toContain("na forma do Art. 23 da Lei nº 14.133/2021");
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain("na forma do Art. 23 da Lei nº 14.133/2021");
+    expect(texto).toContain("Papel A4 | 1 | R$ 24,00 | R$ 24,00 | R$ 24,00 | R$ 24,00 | 0,0%");
+    expect(texto).toContain("Papel A4: [Justificar a apuração sobre conjunto de menos de três preços");
+  });
+
+  it("a média é a do servidor: R$ 10,00 e R$ 10,01 dão R$ 10,01 na análise, no texto e na seção 5", async () => {
+    // Regressão: a tela somava em ponto flutuante, (10 + 10,01) / 2 dava 10,004999..., e a análise dizia
+    // R$ 10,00 onde a seção 5, o ETP, o TR e a capa diziam R$ 10,01.
+    comColetas([coleta("Papel A4", PAINEL, 10), coleta("Papel A4", MIDIA, 10.01)]);
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            quotes: 2,
+            considered: 2,
+            series: serieApi({
+              count: 2,
+              lowest: 10,
+              highest: 10.01,
+              mean: 10.01,
+              median: 10.01,
+              variationPercent: 0.1,
+              shortSeries: true,
+            }),
+            unitPrice: 10.01,
+            subtotal: 1001,
+          }),
+        ],
+        total: 1001,
+      }),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    // Considerados, menor, média, mediana e maior.
+    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["2", "R$ 10,00", "R$ 10,01", "R$ 10,01", "R$ 10,01"]);
+    await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
+    expect(setRascunho.mock.calls[0]?.[0]).toContain(
+      "Papel A4 | 2 | R$ 10,00 | R$ 10,01 | R$ 10,01 | R$ 10,01 | 0,1%",
+    );
+    cleanup();
+
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    // Item, preço apurado, quantidade e total: o mesmo R$ 10,01.
+    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["R$ 10,01", "100,00", "R$ 1.001,00"]);
+  });
+
+  it("a variação é a do servidor: de R$ 20,00 a R$ 20,15 são 0,8%, e não os 0,7% da conta da tela", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 20), coleta("Papel A4", MIDIA, 20.15), coleta("Papel A4", NOTAS, 20.1)]);
+    comPrecoDeReferencia(
+      referenciaDoPapel({ lowest: 20, highest: 20.15, mean: 20.08, median: 20.1, variationPercent: 0.8 }),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+    expect(setRascunho.mock.calls[0]?.[0]).toContain(
+      "Papel A4 | 3 | R$ 20,00 | R$ 20,15 | R$ 20,08 | R$ 20,10 | 0,8%",
+    );
+  });
+
+  it("em 25% exatos da mediana não há destoante: nem o aviso, nem a lacuna de critério no texto", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 1.2), coleta("Papel A4", MIDIA, 1.2), coleta("Papel A4", FORNECEDORES, 1.5)]);
+    comPrecoDeReferencia(
+      referenciaDoPapel({ lowest: 1.2, highest: 1.5, mean: 1.3, median: 1.2, variationPercent: 25 }),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["3", "R$ 1,20", "R$ 1,30", "R$ 1,20", "R$ 1,50"]);
+    expect(screen.queryByText(/Há preços que destoam da mediana/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
+    expect(setRascunho.mock.calls[0]?.[0]).not.toContain("destoam da mediana");
+  });
+
+  it("o item que saiu da demanda também tem a série do servidor", async () => {
+    comColetas([coleta("Grampeador", PAINEL, 30), coleta("Grampeador", MIDIA, 34), coleta("Grampeador", NOTAS, 38)]);
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            itemId: "item-grampeador",
+            description: "Grampeador",
+            quantity: null,
+            series: serieApi({ lowest: 30, highest: 38, mean: 34, median: 34, variationPercent: 26.7 }),
+            unitPrice: null,
+            subtotal: null,
+            pending: "NOT_IN_DEMAND",
+          }),
+        ],
+        total: 0,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    expect((await celulasDaLinha(/Grampeador/)).slice(1)).toEqual(["3", "R$ 30,00", "R$ 34,00", "R$ 34,00", "R$ 38,00"]);
+  });
+
+  it("enquanto o cálculo carrega, não mostra número nem oferece escrever a análise", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    const liberar = presa("price-reference", referenciaApi());
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA, "Texto já escrito.");
+
+    expect(await screen.findByText("Calculando o preço de referência...")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: ANALISE_CRITICA })).toHaveValue("Texto já escrito.");
+
+    liberar();
+    expect(await screen.findByRole("button", { name: "Preencher com dados do processo" })).toBeInTheDocument();
+    expect(screen.getByText("R$ 20,00")).toBeInTheDocument();
+  });
+
+  it("com o cálculo em erro, diz o erro no lugar da tabela, e o texto e a IA seguem", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comErroEm("price-reference", "O cálculo do preço de referência falhou.");
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA, "Texto já escrito.");
+
+    expect(
+      await screen.findByText("Não foi possível calcular o preço de referência. O cálculo do preço de referência falhou."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Item com menos de três preços/)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: ANALISE_CRITICA })).toHaveValue("Texto já escrito.");
+    expect(screen.getByRole("button", { name: "Gerar com IA" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
+  it("com a consulta dos preços em erro, diz o erro e não afirma que não há preço coletado", async () => {
+    comErroEm("price-quotes", "O banco de dados não respondeu.");
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA, "Texto já escrito.");
+
+    expect(
+      await screen.findByText("Não foi possível listar os preços coletados. O banco de dados não respondeu."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço coletado/)).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: ANALISE_CRITICA })).toHaveValue("Texto já escrito.");
+    expect(screen.getByRole("button", { name: "Gerar com IA" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
+  it("com o cálculo em cache e a releitura em voo, não oferece escrever a análise com os números antigos", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 20), coleta("Papel A4", MIDIA, 30), coleta("Papel A4", FORNECEDORES, 40)]);
+    // O que ficou da visita anterior: menor R$ 20,00, média R$ 30,00, maior R$ 40,00.
+    comPrecoDeReferencia(referenciaApi());
+    const queryClient = clienteDeConsultas();
+    queryClient.setQueryData(chaves.precoDeReferencia(PROCESSO), await consultarPrecoDeReferencia(PROCESSO));
+    // Depois disso o preço de R$ 40,00 foi corrigido para R$ 36,00.
+    const liberar = presa(
+      "price-reference",
+      referenciaDoPapel({ lowest: 20, highest: 36, mean: 28.67, median: 30, variationPercent: 80 }),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA, "", vi.fn(), queryClient);
+
+    expect(await screen.findByText("R$ 40,00")).toBeInTheDocument();
+    await new Promise((fim) => setTimeout(fim, 50));
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+
+    liberar();
+    expect(await screen.findByText("R$ 36,00")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain("R$ 28,67");
+    expect(texto).not.toContain("R$ 40,00");
   });
 
   it("sem coleta, manda registrar", async () => {
     comColetas([]);
-    renderizarPainel(PainelDaAnaliseCritica, "Análise Crítica dos Preços Obtidos");
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
     expect(await screen.findByText(/Nenhum preço coletado/)).toBeInTheDocument();
   });
 });
 
 describe("metodologia e preço de referência", () => {
-  const serie = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", "Mídia", 30), coleta("Papel A4", "Fornecedor", 40)];
-  const consolidado = [{ description: "Papel A4", unit: "RESMA", total: 100, summable: true, byDepartment: [] }];
+  /**
+   * Três preços (46,00, 49,90 e 51,00): a média é 48,9666..., que o servidor arredonda para
+   * 48,97 antes de multiplicar. A conta sem arredondar daria R$ 97.933,33.
+   */
+  const CANETA = itemDaReferenciaApi({
+    itemId: "item-caneta",
+    description: "Caneta esferográfica azul, caixa com 50",
+    unit: "CX",
+    quantity: 2000,
+    series: {
+      count: 3,
+      lowest: 46,
+      highest: 51,
+      mean: 48.97,
+      median: 49.9,
+      variationPercent: 10.9,
+      shortSeries: false,
+      deviatingQuoteIds: [],
+    },
+    unitPrice: 48.97,
+    subtotal: 97940,
+  });
 
-  it("apura pela forma de cálculo do processo, e trocá-la aqui grava no processo", async () => {
-    comColetas(serie);
-    comConsolidacao(consolidado);
+  /**
+   * 12,5 m³ a R$ 131,45 são R$ 1.643,125: o servidor arredonda o meio centavo para cima, e a
+   * mesma multiplicação em ponto flutuante na tela daria R$ 1.643,12.
+   */
+  const AREIA = itemDaReferenciaApi({
+    itemId: "item-areia",
+    description: "Areia média lavada",
+    unit: "M3",
+    quantity: 12.5,
+    series: {
+      count: 3,
+      lowest: 128,
+      highest: 135.9,
+      mean: 131.45,
+      median: 130.45,
+      variationPercent: 6.2,
+      shortSeries: false,
+      deviatingQuoteIds: [],
+    },
+    unitPrice: 131.45,
+    subtotal: 1643.13,
+  });
+
+  it("com a forma declarada, mostra o preço, a quantidade, o subtotal e o total que o servidor calculou", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(referenciaApi({ items: [CANETA, AREIA], total: 99583.13 }));
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await celulasDaLinha(/Caneta esferográfica azul/)).toEqual([
+      "Caneta esferográfica azul, caixa com 50",
+      "R$ 48,97",
+      "2.000,00",
+      "R$ 97.940,00",
+    ]);
+    expect(await celulasDaLinha(/Areia média lavada/)).toEqual([
+      "Areia média lavada",
+      "R$ 131,45",
+      "12,50",
+      "R$ 1.643,13",
+    ]);
+    const total = screen.getByText(/Preço de referência total/);
+    expect(total).toHaveTextContent("R$ 99.583,13");
+    expect(total).toHaveTextContent("Média dos preços obtidos");
+    expect(screen.getByText("É este valor que embasa a estimativa do ETP e do TR")).toBeInTheDocument();
+    // A tela não refaz a conta do servidor.
+    expect(screen.queryByText("R$ 97.933,33")).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 1.643,12")).not.toBeInTheDocument();
+  });
+
+  it("o total é o campo que o servidor mandou: a tela não soma as linhas", async () => {
+    // Um centavo acima da soma das linhas, de propósito: só o total da resposta chega a este número.
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(referenciaApi({ items: [CANETA, AREIA], total: 99583.14 }));
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(/Preço de referência total/)).toHaveTextContent("R$ 99.583,14");
+  });
+
+  it.each([
+    ["MEDIAN", "Mediana dos preços obtidos"],
+    ["LOWEST", "Menor dos preços obtidos"],
+  ])("o total diz a forma de cálculo que o servidor aplicou (%s)", async (method, rotulo) => {
+    comEstimativaQueGrava({ priceEstimationMethod: method });
+    comPrecoDeReferencia(referenciaApi({ method }));
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(/Preço de referência total/)).toHaveTextContent(rotulo);
+  });
+
+  it("com a forma de cálculo que esta versão da tela não conhece, mostra os números do servidor, sem rótulo e sem pedir a declaração", async () => {
+    // Servidor da API mais novo: a forma está declarada no processo, e a tela não sabe o nome dela.
+    comEstimativaQueGrava({ priceEstimationMethod: "TRIMMED_MEAN" });
+    comPrecoDeReferencia(referenciaApi({ method: "TRIMMED_MEAN" }));
+    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await celulasDaLinha(/Papel A4/)).toEqual(["Papel A4", "R$ 30,00", "100,00", "R$ 3.000,00"]);
+    const total = screen.getByText(/Preço de referência total/);
+    expect(total).toHaveTextContent("R$ 3.000,00");
+    expect(total).not.toHaveTextContent(/dos preços obtidos/);
+    expect(screen.getByText(VALOR_COMPLETO)).toBeInTheDocument();
+    // A forma já está declarada: a tela não a pede de novo, nem mostra as três formas no lugar do preço.
+    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Mediana" })).not.toBeInTheDocument();
+
+    // A memória sai com os números do servidor, sem pedir a declaração e sem nomear a forma.
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain("Os preços de referência foram apurados pela forma de cálculo declarada no processo");
+    expect(texto).toContain("Preço de referência total da contratação: R$ 3.000,00.");
+    expect(texto).not.toContain("[Declarar a forma de cálculo");
+  });
+
+  it("sem forma declarada, mostra as três formas, pede a declaração e não mostra total nenhum", async () => {
+    comPrecoDeReferencia(
+      referenciaSemMetodoApi({ items: [{ ...CANETA, unitPrice: null, subtotal: null, pending: "NO_METHOD" }] }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(
+      await screen.findByText("Declare a forma de cálculo abaixo para apurar o preço de referência."),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((coluna) => coluna.textContent)).toEqual([
+      "Item",
+      "Considerados",
+      "Média",
+      "Mediana",
+      "Menor Preço",
+    ]);
+    expect(await celulasDaLinha(/Caneta esferográfica azul/)).toEqual([
+      "Caneta esferográfica azul, caixa com 50",
+      "3",
+      "R$ 48,97",
+      "R$ 49,90",
+      "R$ 46,00",
+    ]);
+    // Nenhuma média é assumida: sem a forma de cálculo não há total, nem o zero que o servidor manda.
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 97.940,00")).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
+  });
+
+  it("declarar a forma de cálculo aqui grava no processo e refaz a consulta ao servidor", async () => {
     const gravadas = comEstimativaQueGrava({}, { documents: ["COTACAO", "ETP", "TR"] });
-    renderizarPainel(PainelDoPrecoDeReferencia, "Metodologia e Preço de Referência");
+    // O servidor apura pela forma gravada no processo: a resposta muda depois da gravação.
+    const peloMenor = referenciaApi({
+      method: "LOWEST",
+      items: [itemDaReferenciaApi({ unitPrice: 20, subtotal: 2000 })],
+      total: 2000,
+    });
+    comPrecoDeReferencia(() => (gravadas.at(-1)?.method === "LOWEST" ? peloMenor : referenciaSemMetodoApi()));
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
-    // Sem forma declarada, a média: 20, 30 e 40 = 30; × 100 resmas = 3.000,00 —
-    // na linha do item e no total, que aqui coincidem porque há um item só.
-    expect(await screen.findAllByText("R$ 3.000,00")).toHaveLength(2);
+    expect(await screen.findByText(/Declare a forma de cálculo abaixo/)).toBeInTheDocument();
     // A escolha vale para os três documentos, e a tela diz isso.
     expect(await screen.findByText(/Vale para Cotação, ETP e TR/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Forma de Cálculo" }));
     await userEvent.click(await screen.findByRole("option", { name: /Menor dos preços/ }));
 
-    // Menor = 20; × 100 = 2.000,00.
+    // Menor = 20; em 100 resmas, R$ 2.000,00: na linha do item e no total.
     expect(await screen.findAllByText("R$ 2.000,00")).toHaveLength(2);
+    expect(await celulasDaLinha(/Papel A4/)).toEqual(["Papel A4", "R$ 20,00", "100,00", "R$ 2.000,00"]);
+    expect(screen.getByText(/Preço de referência total/)).toHaveTextContent("Menor dos preços obtidos");
+    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
     expect(gravadas).toEqual([{ method: "LOWEST", source: null }]);
   });
 
+  /*
+    Cada linha: a pendência, o rótulo na tela, o que mais o servidor manda no item, a quantidade que a
+    tela mostra e a etiqueta do total. O completo é o do servidor (ADR-145 do back-end): cai com item da
+    demanda sem subtotal, e não cai com o item que saiu da demanda.
+  */
+  it.each([
+    ["NO_PRICES", "sem preço considerado", { considered: 0, series: null }, "2.000,00", VALOR_PARCIAL],
+    // As secretarias pediram 60 caixas e 50 unidades: o servidor manda a soma assim mesmo (110), e a tela não a mostra.
+    ["NOT_SUMMABLE", "quantidade não somável na demanda consolidada", { quantity: 110 }, "-", VALOR_PARCIAL],
+    ["UNIT_MISMATCH", "preço sem unidade ou em unidade diferente da do item", {}, "2.000,00", VALOR_PARCIAL],
+    ["NOT_IN_DEMAND", "item fora da demanda consolidada", { quantity: null }, "-", VALOR_COMPLETO],
+  ])(
+    "o item com a pendência %s diz '%s' e fica sem preço e sem subtotal",
+    async (pending, rotulo, extras, quantidade, etiqueta) => {
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      comPrecoDeReferencia(
+        referenciaApi({
+          items: [itemDaReferenciaApi(), { ...CANETA, unitPrice: null, subtotal: null, pending, ...extras }],
+          total: 3000,
+          complete: etiqueta === VALOR_COMPLETO,
+        }),
+      );
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      const linha = within(await screen.findByRole("row", { name: /Caneta esferográfica azul/ }));
+      expect(linha.getByText(rotulo)).toBeInTheDocument();
+      const celulas = linha.getAllByRole("cell").map((celula) => celula.textContent);
+      expect(celulas.slice(1)).toEqual(["-", quantidade, "-"]);
+      // O item sem pendência segue com o que o servidor apurou, e o total é o dele.
+      expect(await celulasDaLinha(/Papel A4/)).toEqual(["Papel A4", "R$ 30,00", "100,00", "R$ 3.000,00"]);
+      expect(screen.getByText(/Preço de referência total/)).toHaveTextContent("R$ 3.000,00");
+      expect(screen.getByText(etiqueta)).toBeInTheDocument();
+      // A soma de unidades diferentes não é quantidade de nada: não aparece em lugar nenhum.
+      expect(screen.queryByText("110,00")).not.toBeInTheDocument();
+    },
+  );
+
+  it("a pendência que esta versão da tela não conhece tem rótulo, e o item fica sem preço e sem subtotal", async () => {
+    // Servidor da API mais novo que a tela: o item vem com uma pendência que ela ainda não sabe nomear.
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [itemDaReferenciaApi(), { ...CANETA, unitPrice: null, subtotal: null, pending: "PRICE_EXPIRED" }],
+        total: 3000,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    const linha = within(await screen.findByRole("row", { name: /Caneta esferográfica azul/ }));
+    expect(linha.getByText("Pendência na pesquisa de preços")).toBeInTheDocument();
+    expect(
+      linha
+        .getAllByRole("cell")
+        .map((celula) => celula.textContent)
+        .slice(1),
+    ).toEqual(["-", "2.000,00", "-"]);
+    expect(screen.getByText(VALOR_PARCIAL)).toBeInTheDocument();
+  });
+
+  it("incompleto por item da demanda sem preço, o total sai como parcial", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi(),
+          { ...CANETA, considered: 0, series: null, unitPrice: null, subtotal: null, pending: "NO_PRICES" },
+        ],
+        total: 3000,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(VALOR_PARCIAL)).toBeInTheDocument();
+    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+  });
+
+  it("com divergência na demanda e todo item apurado, o servidor manda completo e a tela mostra o total sem 'Parcial'", async () => {
+    // As secretarias divergem na especificação da caneta e no prazo da areia. Isso não impede a soma: todo
+    // item da demanda tem subtotal, e o servidor da API manda complete=true (ADR-145 do back-end).
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(referenciaApi({ items: [CANETA, AREIA], total: 99583.13, complete: true }));
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(/Preço de referência total/)).toHaveTextContent("R$ 99.583,13");
+    expect(screen.getByText(VALOR_COMPLETO)).toBeInTheDocument();
+    expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pendência por resolver/)).not.toBeInTheDocument();
+  });
+
+  it("o parcial tem uma frase só: a que diz que há item da demanda sem preço de referência", async () => {
+    // A frase "a demanda consolidada tem pendência por resolver" saiu: o incompleto do servidor é sempre
+    // item da demanda sem subtotal, aqui a areia, pedida em m³ por uma secretaria e em tonelada por outra.
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [CANETA, { ...AREIA, quantity: 30.5, unitPrice: null, subtotal: null, pending: "NOT_SUMMABLE" }],
+        total: 97940,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(/Preço de referência total/)).toHaveTextContent("R$ 97.940,00");
+    expect(screen.getAllByText(/Parcial/)).toHaveLength(1);
+    expect(screen.getByText(VALOR_PARCIAL)).toBeInTheDocument();
+    expect(screen.queryByText(/pendência por resolver/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+  });
+
+  it("sem item na demanda e com preço de item que saiu dela, diz onde cadastrar e não mostra total nem 'Parcial'", async () => {
+    // Regressão: a demanda vazia saía com "Preço de referência total R$ 0,00" e uma etiqueta de parcial.
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [{ ...CANETA, quantity: null, unitPrice: null, subtotal: null, pending: "NOT_IN_DEMAND" }],
+        total: 0,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(SEM_ITENS_NA_DEMANDA)).toBeInTheDocument();
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
+    // Há preço coletado, do item que saiu da demanda: a tela não manda registrar mais um.
+    expect(screen.queryByText(/Nenhum preço coletado/)).not.toBeInTheDocument();
+    // A memória só teria o total zero: o preenchimento não é oferecido.
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
+  it("sem item na demanda e sem forma declarada, diz onde cadastrar em vez de pedir a declaração", async () => {
+    comPrecoDeReferencia(
+      referenciaSemMetodoApi({
+        items: [{ ...CANETA, quantity: null, unitPrice: null, subtotal: null, pending: "NOT_IN_DEMAND" }],
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(SEM_ITENS_NA_DEMANDA)).toBeInTheDocument();
+    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
+  });
+
+  it("quando o cálculo falha, a seção diz isso, com o que o servidor disse, e não mostra valor", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-reference`, () =>
+        HttpResponse.json(problema(500, "O cálculo do preço de referência falhou."), { status: 500 }),
+      ),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    // A mesma frase do painel de valor e da capa do processo, com a mensagem do erro em seguida.
+    expect(
+      await screen.findByText(
+        "Não foi possível calcular o preço de referência. O cálculo do preço de referência falhou.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+  });
+
+  it("com o cálculo em erro, o resto da seção segue: o texto é editável, a forma se declara e a IA fica na tela", async () => {
+    // Regressão: a seção inteira sumia, e quem já tinha texto não o via nem o editava até a consulta voltar.
+    comEstimativaQueGrava({});
+    comErroEm("price-reference");
+    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA, "Memória já escrita.");
+
+    expect(await screen.findByText("Não foi possível calcular o preço de referência. Erro interno.")).toBeInTheDocument();
+    const texto = screen.getByRole("textbox", { name: PRECO_DE_REFERENCIA });
+    expect(texto).toHaveValue("Memória já escrita.");
+    await userEvent.type(texto, "!");
+    expect(setRascunho).toHaveBeenLastCalledWith("Memória já escrita.!");
+    expect(await screen.findByRole("button", { name: "Forma de Cálculo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Gerar com IA" })).toBeInTheDocument();
+    // A memória escreve os números do cálculo: sem eles, não é oferecida.
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
+  it("com o cálculo em cache e a releitura em voo, não oferece escrever a memória com o número antigo", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    // O que ficou da visita anterior a esta seção: média de R$ 30,00 em 100 resmas, R$ 3.000,00.
+    comPrecoDeReferencia(referenciaApi());
+    const queryClient = clienteDeConsultas();
+    queryClient.setQueryData(chaves.precoDeReferencia(PROCESSO), await consultarPrecoDeReferencia(PROCESSO));
+    // Depois disso um preço foi desconsiderado em Preços Coletados: o servidor passa a devolver R$ 2.800,00.
+    const liberar = presa(
+      "price-reference",
+      referenciaApi({ items: [itemDaReferenciaApi({ considered: 2, unitPrice: 28, subtotal: 2800 })], total: 2800 }),
+    );
+    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA, "", vi.fn(), queryClient);
+
+    expect(await screen.findByText(/Preço de referência total/)).toHaveTextContent("R$ 3.000,00");
+    await new Promise((fim) => setTimeout(fim, 50));
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+
+    liberar();
+    await waitFor(() => expect(screen.getByText(/Preço de referência total/)).toHaveTextContent("R$ 2.800,00"));
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+    const memoria = setRascunho.mock.calls[0]?.[0] as string;
+    expect(memoria).toContain("2.800,00");
+    expect(memoria).not.toContain("3.000,00");
+  });
+
+  describe("sem forma de cálculo declarada", () => {
+    const SEM_FORMA = "A forma de cálculo não foi declarada. Sem ela não há preço de referência.";
+    const DECLARE_ABAIXO = "Declare a forma de cálculo abaixo para apurar o preço de referência.";
+
+    it("processo encerrado que reabre: o aviso do encerrado fica no lugar do pedido, com o caminho de reabrir", async () => {
+      // Regressão: a seção mandava declarar "abaixo", e com o processo encerrado não há campo abaixo.
+      comProcessoEncerrado();
+      comPrecoDeReferencia(referenciaSemMetodoApi());
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(
+        await screen.findByText("O processo está encerrado. Reabra-o para declarar a forma de cálculo."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: ABRIR_O_PROCESSO })).toHaveAttribute(
+        "href",
+        `/processos/detalhe?id=${PROCESSO}#reabrir-processo`,
+      );
+      expect(screen.queryByText(DECLARE_ABAIXO)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Forma de Cálculo" })).not.toBeInTheDocument();
+      // As três formas seguem à vista.
+      expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["3", "R$ 30,00", "R$ 30,00", "R$ 20,00"]);
+    });
+
+    it("processo encerrado por decisão da autoridade: o aviso não manda reabrir", async () => {
+      comProcessoEncerrado(decisaoDaAutoridade("ARCHIVED"));
+      comPrecoDeReferencia(referenciaSemMetodoApi());
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(
+        await screen.findByText(
+          "O processo foi arquivado por decisão da autoridade e não é reaberto."
+            + " Se o registro foi engano, desfaça-o em Decisão da Autoridade.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: ABRIR_O_PROCESSO })).not.toBeInTheDocument();
+      expect(screen.queryByText(DECLARE_ABAIXO)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Reabra-o/)).not.toBeInTheDocument();
+    });
+
+    it("quando o processo não pôde ser lido, diz o que falta sem apontar um campo que não está na tela", async () => {
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id`, () =>
+          HttpResponse.json(problema(500, "Erro interno."), { status: 500 }),
+        ),
+      );
+      comPrecoDeReferencia(referenciaSemMetodoApi());
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(await screen.findByText(SEM_FORMA)).toBeInTheDocument();
+      expect(screen.queryByText(DECLARE_ABAIXO)).not.toBeInTheDocument();
+    });
+
+    it("só com preço de item que saiu da demanda, não pede a forma: declarar não apuraria nada", async () => {
+      comPrecoDeReferencia(
+        referenciaSemMetodoApi({
+          items: [
+            itemDaReferenciaApi({
+              quotes: 0,
+              considered: 0,
+              series: null,
+              unitPrice: null,
+              subtotal: null,
+              pending: "NO_PRICES",
+            }),
+            itemDaReferenciaApi({
+              itemId: "item-grampeador",
+              description: "Grampeador",
+              quantity: null,
+              unitPrice: null,
+              subtotal: null,
+              pending: "NOT_IN_DEMAND",
+            }),
+          ],
+        }),
+      );
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      // As três formas do item pesquisado aparecem, sem o pedido.
+      expect((await celulasDaLinha(/Grampeador/)).slice(1)).toEqual(["3", "R$ 30,00", "R$ 30,00", "R$ 20,00"]);
+      expect(await screen.findByRole("button", { name: "Forma de Cálculo" })).toBeInTheDocument();
+      expect(screen.queryByText(DECLARE_ABAIXO)).not.toBeInTheDocument();
+      expect(screen.queryByText(SEM_FORMA)).not.toBeInTheDocument();
+    });
+
+    it("com todos os preços do item desconsiderados, não pede a forma: declarar não apuraria nada", async () => {
+      comPrecoDeReferencia(
+        referenciaSemMetodoApi({
+          items: [
+            itemDaReferenciaApi({
+              quotes: 2,
+              considered: 0,
+              series: null,
+              unitPrice: null,
+              subtotal: null,
+              pending: "NO_PRICES",
+            }),
+          ],
+        }),
+      );
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["0", "-", "-", "-"]);
+      expect(await screen.findByRole("button", { name: "Forma de Cálculo" })).toBeInTheDocument();
+      expect(screen.queryByText(DECLARE_ABAIXO)).not.toBeInTheDocument();
+      expect(screen.queryByText(SEM_FORMA)).not.toBeInTheDocument();
+    });
+  });
+
+  it("o erro do cálculo sem mensagem fica só na frase", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-reference`, () =>
+        HttpResponse.json(problema(500, ""), { status: 500 }),
+      ),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText("Não foi possível calcular o preço de referência.")).toBeInTheDocument();
+  });
+
   it("o método antigo, que vivia só no texto da seção, vai para o processo", async () => {
-    comColetas(serie);
-    comConsolidacao(consolidado);
+    comPrecoDeReferencia(referenciaSemMetodoApi());
     const gravadas = comEstimativaQueGrava();
     renderizarPainel(
       PainelDoPrecoDeReferencia,
-      "Metodologia e Preço de Referência",
+      PRECO_DE_REFERENCIA,
       "Adotou-se como método de apuração a mediana dos preços obtidos, na forma do Art. 6º.",
     );
 
@@ -336,8 +1987,7 @@ describe("metodologia e preço de referência", () => {
   });
 
   it("com documento já gerado, avisa que a troca pede retificação antes de gravar", async () => {
-    comColetas(serie);
-    comConsolidacao(consolidado);
+    comPrecoDeReferencia(referenciaApi());
     servidor.use(
       http.get(`${urlDaApi}/generated-documents`, () =>
         HttpResponse.json([
@@ -354,7 +2004,7 @@ describe("metodologia e preço de referência", () => {
       ),
     );
     const gravadas = comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
-    renderizarPainel(PainelDoPrecoDeReferencia, "Metodologia e Preço de Referência");
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     await userEvent.click(await screen.findByRole("button", { name: "Forma de Cálculo" }));
     await userEvent.click(await screen.findByRole("option", { name: /Mediana dos preços/ }));
@@ -373,12 +2023,11 @@ describe("metodologia e preço de referência", () => {
   });
 
   it("a memória que cita outro método é posta em dia", async () => {
-    comColetas(serie);
-    comConsolidacao(consolidado);
+    comPrecoDeReferencia(referenciaApi({ method: "MEDIAN" }));
     comEstimativaQueGrava({ priceEstimationMethod: "MEDIAN" });
     const setRascunho = renderizarPainel(
       PainelDoPrecoDeReferencia,
-      "Metodologia e Preço de Referência",
+      PRECO_DE_REFERENCIA,
       "Adotou-se como método de apuração a média dos preços obtidos, na forma do Art. 6º.",
     );
 
@@ -390,35 +2039,90 @@ describe("metodologia e preço de referência", () => {
     );
   });
 
-  it("escreve a memória de cálculo com o método e o total", async () => {
-    comColetas(serie);
-    comConsolidacao(consolidado);
-    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, "Metodologia e Preço de Referência");
+  it("'Preencher com dados do processo' escreve a memória com os números do servidor", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(referenciaApi({ items: [CANETA, AREIA], total: 99583.13 }));
+    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
 
     const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain("Adotou-se como método de apuração a média dos preços obtidos");
+    for (const numero of ["R$ 48,97", "2.000", "R$ 97.940,00", "R$ 131,45", "12,5", "R$ 1.643,13"]) {
+      expect(texto).toContain(numero);
+    }
+    expect(texto).toContain("Preço de referência total da contratação: R$ 99.583,13.");
+    // Nem a média sem arredondar, nem a multiplicação refeita na tela.
+    expect(texto).not.toContain("97.933,33");
+    expect(texto).not.toContain("1.643,12");
     // A IN SEGES 65/2021 é federal e o município pode não a ter adotado (§146).
+    expect(texto).not.toContain("IN SEGES");
+  });
+
+  it("sem forma declarada, a memória escrita não declara método nem total", async () => {
+    comPrecoDeReferencia(
+      referenciaSemMetodoApi({ items: [{ ...CANETA, unitPrice: null, subtotal: null, pending: "NO_METHOD" }] }),
+    );
+    const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
     expect(texto).not.toContain("IN SEGES");
     // Processo sem forma de cálculo declarada: o texto não a declara (§138).
     expect(texto).not.toContain("Adotou-se");
     expect(texto).toContain("[Declarar a forma de cálculo da estimativa");
+    // As três formas vão ao texto como o servidor as mandou.
+    for (const numero of ["R$ 48,97", "R$ 49,90", "R$ 46,00"]) {
+      expect(texto).toContain(numero);
+    }
+    expect(texto).not.toContain("Preço de referência total");
   });
 
-  it("sem coleta, o preço de referência não é inventado", async () => {
-    comColetas([]);
-    renderizarPainel(PainelDoPrecoDeReferencia, "Metodologia e Preço de Referência");
+  it("sem item na demanda e sem preço nenhum, diz onde cadastrar os itens e não inventa preço de referência", async () => {
+    // O servidor da API devolve a referência vazia. Mandar registrar preço seria um caminho sem saída:
+    // sem item na demanda não há a que ligar o preço.
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(SEM_ITENS_NA_DEMANDA)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço coletado/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
+  it("com itens na demanda e nenhum preço coletado, manda registrar em vez de mostrar total zero", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            quotes: 0,
+            considered: 0,
+            series: null,
+            unitPrice: null,
+            subtotal: null,
+            pending: "NO_PRICES",
+          }),
+        ],
+        total: 0,
+        complete: false,
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     expect(await screen.findByText(/Nenhum preço coletado/)).toBeInTheDocument();
+    expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
+    expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
   });
 });
 
 describe("o campo do texto da seção", () => {
   it.each([
-    ["Fornecedores e Fontes Consultadas", PainelDasFontes],
-    ["Preços Coletados", PainelDasColetas],
-    ["Análise Crítica dos Preços Obtidos", PainelDaAnaliseCritica],
-    ["Metodologia e Preço de Referência", PainelDoPrecoDeReferencia],
+    [FONTES_CONSULTADAS, PainelDasFontes],
+    [PRECOS_COLETADOS, PainelDasColetas],
+    [ANALISE_CRITICA, PainelDaAnaliseCritica],
+    [PRECO_DE_REFERENCIA, PainelDoPrecoDeReferencia],
   ] as const)("%s: o campo do texto tem o nome da seção", async (titulo, Painel) => {
     comColetas([]);
     renderizarPainel(Painel, titulo, "Texto da seção.");

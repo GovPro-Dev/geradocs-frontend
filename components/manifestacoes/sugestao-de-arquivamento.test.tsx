@@ -277,7 +277,7 @@ describe("a redação", () => {
 })
 
 describe("as versões", () => {
-  it("mostram quem, quando, o código e os vícios; o texto abre e fecha", async () => {
+  it("mostram quem, quando e os vícios; o texto abre e fecha", async () => {
     comCaminho("RESTART")
     comVersoes(sugestao(2), sugestao(1, 1))
     montar()
@@ -289,7 +289,7 @@ describe("as versões", () => {
     expect(segunda).toHaveTextContent("Versão 2")
     expect(segunda).toHaveTextContent("Mais recente")
     expect(segunda).toHaveTextContent("2 vícios")
-    expect(segunda).toHaveTextContent("Gerada por Maria Costa em 17/12/2026 às 10:45 · código COD-2")
+    expect(within(segunda).getByText("Gerada por Maria Costa em 17/12/2026 às 10:45")).toBeInTheDocument()
     expect(primeira).toHaveTextContent("1 vício")
     expect(primeira).not.toHaveTextContent("Mais recente")
     // O PDF primeiro, como circula nos autos.
@@ -300,6 +300,19 @@ describe("as versões", () => {
     expect(within(segunda).getByText("Texto da versão 2.")).toBeInTheDocument()
     await userEvent.click(within(segunda).getByRole("button", { name: "Ocultar texto" }))
     expect(within(segunda).queryByText("Texto da versão 2.")).not.toBeInTheDocument()
+  })
+
+  it("o código de verificação que a API manda não aparece, nem com o texto aberto (ADR-146 do back-end)", async () => {
+    comCaminho("RESTART")
+    comVersoes(sugestao(2), sugestao(1, 1))
+    montar()
+    const lista = await screen.findByRole("list", { name: "Versões do despacho de sugestão" })
+    for (const versao of within(lista).getAllByRole("listitem")) {
+      await userEvent.click(within(versao).getByRole("button", { name: "Ver texto" }))
+    }
+    expect(lista).not.toHaveTextContent(/COD-[12]/)
+    expect(lista).not.toHaveTextContent(/código/i)
+    expect(document.body).not.toHaveTextContent(/COD-[12]/)
   })
 
   it("baixar pede o formato da versão e salva com o nome do servidor; sem nome, usa o da lista; a falha avisa", async () => {

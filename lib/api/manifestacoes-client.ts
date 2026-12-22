@@ -333,7 +333,6 @@ function paraDespacho(item: DespachoApi): DespachoDeResposta {
         nomeDoArquivo: arquivo.fileName,
         tamanho: arquivo.byteSize,
         sha256: arquivo.sha256,
-        codigo: arquivo.verificationCode,
       }))
       .sort((a, b) => (a.formato === b.formato ? 0 : a.formato === "PDF" ? -1 : 1)),
   };

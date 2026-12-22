@@ -41,7 +41,6 @@ export function paraSugestao(item: SugestaoApi): SugestaoDeArquivamento {
           nomeDoArquivo: arquivo.fileName,
           tamanho: arquivo.byteSize,
           sha256: arquivo.sha256,
-          codigo: arquivo.verificationCode,
         }),
       )
       .sort((a, b) => ORDEM[a.formato] - ORDEM[b.formato]),

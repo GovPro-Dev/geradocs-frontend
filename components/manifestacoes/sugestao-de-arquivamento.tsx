@@ -382,10 +382,9 @@ function ResultadoDaRedacao({ redacao }: { redacao: SugestaoRedigidaPelaIa }) {
   )
 }
 
-/** Uma versão confirmada: quem, quando, o código impresso e os arquivos. */
+/** Uma versão confirmada: quem, quando e os arquivos. O código de verificação não vai à tela (ADR-146 do back-end). */
 function Versao({ processoId, sugestao, vigente }: { processoId: string; sugestao: Sugestao; vigente: boolean }) {
   const [aberta, setAberta] = useState(false)
-  const codigo = sugestao.arquivos[0]?.codigo
   return (
     <li>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -397,12 +396,6 @@ function Versao({ processoId, sugestao, vigente }: { processoId: string; sugesta
           </div>
           <p className="m-0 mt-0.5 text-sm text-text-3">
             Gerada por {sugestao.criadoPor} em {formatDataHora(sugestao.criadoEm)}
-            {codigo && (
-              <>
-                {" "}
-                · código <span className="font-mono">{codigo}</span>
-              </>
-            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

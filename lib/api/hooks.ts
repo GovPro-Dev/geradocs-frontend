@@ -111,6 +111,9 @@ import {
   removerAlternativaDeMercado,
   registrarDfd,
   removerColeta,
+  consultarPrecoDeReferencia,
+  desconsiderarColeta,
+  reconsiderarColeta,
   removerDfd,
   removerDotacao,
   type DadosDaColeta,
@@ -217,6 +220,7 @@ export const chaves = {
   versoesDfd: (processoId: string, dfdId: string) => ["versoes-dfd", processoId, dfdId] as const,
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
+  precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -749,12 +753,25 @@ function invalidarProcesso(queryClient: ReturnType<typeof useQueryClient>, proce
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
 }
 
+/**
+ * Encerra o processo, com a justificativa quando há documento pendente.
+ *
+ * <p>Grava no cache o processo que o servidor devolveu, além de invalidar: só invalidar deixava
+ * "Encerrar Processo" habilitado na capa entre a resposta e a nova consulta.
+ *
+ * <p>A recusa também manda reler o processo e a trilha: o servidor recusa quando o processo já não
+ * está como a tela o mostra (outra pessoa o encerrou), e a capa não pode contradizer a frase dele.
+ */
 export function useEncerrarProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { processoId: string; justificativa?: string }) =>
       api.encerrarProcesso(input.processoId, input.justificativa ?? ""),
-    onSuccess: (processo) => invalidarProcesso(queryClient, processo.id),
+    onSuccess: (processo) => {
+      queryClient.setQueryData(chaves.processo(processo.id), processo)
+      invalidarProcesso(queryClient, processo.id)
+    },
+    onError: (_erro, input) => invalidarProcesso(queryClient, input.processoId),
   })
 }
 
@@ -767,7 +784,7 @@ export function useEncerrarProcesso() {
  * <p>As gravações vão uma de cada vez, na ordem em que foram pedidas, e cada uma
  * parte do que a anterior gravou: trocar a forma de cálculo logo depois de
  * digitar a fonte não devolve a fonte antiga, e vice-versa. O campo ausente na
- * mudança fica como está; a forma de cálculo `null` volta à média (padrão).
+ * mudança fica como está; a forma de cálculo `null` é a não declarada, e nenhuma é assumida (§166).
  */
 export function useDeclararEstimativa() {
   const queryClient = useQueryClient()
@@ -779,24 +796,42 @@ export function useDeclararEstimativa() {
       fonte?: string
     }) => {
       const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
-      return api.declararEstimativa(input.processoId, {
-        metodo: input.metodo === undefined ? gravada?.metodo : (input.metodo ?? undefined),
-        fonte: input.fonte ?? gravada?.fonte,
-      })
+      // Sem mudança na forma, vai a gravada. A que a tela não sabe nomear vai pelo código do servidor.
+      const forma =
+        input.metodo === undefined
+          ? { metodo: gravada?.metodo, formaNoServidor: gravada?.formaNoServidor }
+          : { metodo: input.metodo ?? undefined }
+      return api.declararEstimativa(input.processoId, { ...forma, fonte: input.fonte ?? gravada?.fonte })
     },
     onSuccess: (processo) => {
       queryClient.setQueryData(chaves.processo(processo.id), processo)
       invalidarProcesso(queryClient, processo.id)
+      recarregarPrecoDeReferencia(queryClient, processo.id)
     },
   })
 }
 
+/**
+ * Reabre o processo encerrado, com o motivo, que vai para a trilha.
+ *
+ * <p>Grava no cache o processo que o servidor devolveu, além de invalidar: a capa, a Cotação e
+ * os documentos leem o encerramento desta chave, e só invalidar deixaria o processo encerrado
+ * na tela até a nova consulta voltar.
+ *
+ * <p>A recusa também manda reler o processo e a trilha: quando outra pessoa já o reabriu, o
+ * servidor responde "Só é possível reabrir um processo encerrado.", e a capa seguia com
+ * "Processo encerrado." até a página ser recarregada.
+ */
 export function useReabrirProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { processoId: string; motivo: string }) =>
       api.reabrirProcesso(input.processoId, input.motivo),
-    onSuccess: (processo) => invalidarProcesso(queryClient, processo.id),
+    onSuccess: (processo) => {
+      queryClient.setQueryData(chaves.processo(processo.id), processo)
+      invalidarProcesso(queryClient, processo.id)
+    },
+    onError: (_erro, input) => invalidarProcesso(queryClient, input.processoId),
   })
 }
 
@@ -1444,6 +1479,7 @@ export function useRegistrarDfd(processoId: string) {
  */
 function recarregarDemanda(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
+  recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["versoes-dfd", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
@@ -1789,8 +1825,58 @@ export function useColetasDoProcesso(processoId: string) {
   })
 }
 
+/**
+ * O que muda quando um preço coletado muda: a lista, o preço de referência e a trilha.
+ *
+ * <p>O servidor grava um evento a cada alteração de preço (registrar, corrigir, anexar o
+ * comprovante, retirar, desconsiderar com o motivo e reconsiderar). Sem recarregar a trilha, quem
+ * ia da Cotação à capa do processo em menos de 30 segundos via a trilha de antes.
+ */
 function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
+  recarregarPrecoDeReferencia(queryClient, processoId)
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+}
+
+/** O preço de referência muda com as coletas, a demanda e a forma de cálculo do processo. */
+function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.precoDeReferencia(processoId) })
+}
+
+/**
+ * O preço de referência do processo, calculado pelo servidor da API (§166).
+ *
+ * <p>É o único cálculo do total: a Cotação, o painel de valor do ETP, do TR e do aviso e a capa
+ * do processo leem daqui. A consulta é refeita a cada tela que a abre, porque o valor depende
+ * das coletas, da demanda e da forma de cálculo, que mudam em outras telas.
+ */
+export function usePrecoDeReferencia(processoId: string) {
+  return useQuery({
+    queryKey: chaves.precoDeReferencia(processoId),
+    queryFn: () => consultarPrecoDeReferencia(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/** Tira um preço do cálculo, com o motivo: ele segue na pesquisa. */
+export function useDesconsiderarColeta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { coletaId: string; motivo: string }) =>
+      desconsiderarColeta(processoId, input.coletaId, input.motivo),
+    onSuccess: () => recarregarColetas(queryClient, processoId),
+  })
+}
+
+/** Devolve ao cálculo um preço desconsiderado. */
+export function useReconsiderarColeta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (coletaId: string) => reconsiderarColeta(processoId, coletaId),
+    onSuccess: () => recarregarColetas(queryClient, processoId),
+  })
 }
 
 export function useRegistrarColeta(processoId: string) {

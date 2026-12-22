@@ -5340,6 +5340,18 @@
         },
         "type" : "object"
       },
+      "PriceQuoteDisregardRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "pattern" : "[\\n\\r\\t[^\\p{Cc}]]*",
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "PriceQuoteRequest" : {
         "properties" : {
           "collectedAt" : {
@@ -5367,6 +5379,10 @@
           "source" : {
             "maxLength" : 255,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "sourceKind" : {
+            "enum" : [ "DIRECT_SUPPLIER", "INVOICE_BASE", "OFFICIAL_SYSTEM", "OTHER", "PUBLISHED_REFERENCE", "SIMILAR_CONTRACT" ],
             "type" : "string"
           },
           "supplier" : {
@@ -5399,6 +5415,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "disregardedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "disregardedReason" : {
+            "type" : "string"
+          },
           "file" : {
             "$ref" : "#/components/schemas/ArquivoDoPreco"
           },
@@ -5427,6 +5450,10 @@
           "source" : {
             "type" : "string"
           },
+          "sourceKind" : {
+            "enum" : [ "DIRECT_SUPPLIER", "INVOICE_BASE", "OFFICIAL_SYSTEM", "OTHER", "PUBLISHED_REFERENCE", "SIMILAR_CONTRACT" ],
+            "type" : "string"
+          },
           "supplier" : {
             "type" : "string"
           },
@@ -5440,7 +5467,104 @@
             "type" : "number"
           }
         },
-        "required" : [ "collectedAt", "id", "item", "itemId", "registeredAt", "source", "unitPrice" ],
+        "required" : [ "collectedAt", "id", "item", "itemId", "registeredAt", "source", "sourceKind", "unitPrice" ],
+        "type" : "object"
+      },
+      "PriceReferenceItem" : {
+        "properties" : {
+          "considered" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "pending" : {
+            "enum" : [ "NOT_IN_DEMAND", "NOT_SUMMABLE", "NO_METHOD", "NO_PRICES", "UNIT_MISMATCH" ],
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "quotes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "series" : {
+            "$ref" : "#/components/schemas/PriceSeries"
+          },
+          "subtotal" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "considered", "description", "itemId", "quotes" ],
+        "type" : "object"
+      },
+      "PriceReferenceResponse" : {
+        "properties" : {
+          "complete" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PriceReferenceItem"
+            },
+            "type" : "array"
+          },
+          "method" : {
+            "enum" : [ "LOWEST", "MEAN", "MEDIAN" ],
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "complete", "items", "total" ],
+        "type" : "object"
+      },
+      "PriceSeries" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "deviatingQuoteIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "highest" : {
+            "type" : "number"
+          },
+          "lowest" : {
+            "type" : "number"
+          },
+          "mean" : {
+            "type" : "number"
+          },
+          "median" : {
+            "type" : "number"
+          },
+          "shortSeries" : {
+            "type" : "boolean"
+          },
+          "variationPercent" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "count", "deviatingQuoteIds", "highest", "lowest", "mean", "median", "shortSeries", "variationPercent" ],
         "type" : "object"
       },
       "ProcessDfdResponse" : {
@@ -10575,6 +10699,84 @@
         "tags" : [ "procurement-process-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/disregard" : {
+      "delete" : {
+        "operationId" : "reconsiderQuote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "quoteId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-process-controller" ]
+      },
+      "put" : {
+        "operationId" : "disregardQuote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "quoteId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceQuoteDisregardRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-process-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/file" : {
       "get" : {
         "operationId" : "quoteFile",
@@ -10651,6 +10853,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PriceQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-process-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{id}/price-reference" : {
+      "get" : {
+        "operationId" : "priceReference",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceReferenceResponse"
                 }
               }
             },

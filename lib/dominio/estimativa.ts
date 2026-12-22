@@ -120,12 +120,22 @@ export function memoriaEmDia(
   return texto
 }
 
-/** O que a capa e o seletor dizem da estimativa: "Mediana · Painel de Preços". */
+/**
+ * O que a capa e o seletor dizem da estimativa: "Mediana · Painel de Preços".
+ *
+ * <p>A forma que esta versão da tela não sabe nomear (servidor da API mais novo) está declarada: o
+ * resumo diz isso, em vez de "não declarada".
+ */
 export function resumoDaEstimativa(
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string } | undefined,
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaDesconhecida?: true } | undefined,
 ): string | null {
+  const forma = estimativa?.metodo
+    ? ROTULO_DO_METODO[estimativa.metodo].replace(" dos preços obtidos", "")
+    : estimativa?.formaDesconhecida
+      ? "Forma de cálculo declarada"
+      : null
   const partes = [
-    estimativa?.metodo ? ROTULO_DO_METODO[estimativa.metodo].replace(" dos preços obtidos", "") : null,
+    forma,
     estimativa?.fonte ?? null,
   ].filter((parte): parte is string => parte != null)
   return partes.length === 0 ? null : partes.join(" · ")

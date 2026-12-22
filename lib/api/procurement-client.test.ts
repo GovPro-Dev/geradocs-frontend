@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { HttpResponse, http } from "msw"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -765,6 +767,32 @@ describe("declararEstimativaReal", () => {
     expect(processo.estimativa).toEqual({ metodo: "mediana", fonte: "Painel de Preços" })
   })
 
+  it("a forma que a tela não sabe nomear volta ao servidor como veio, e a forma escolhida passa na frente", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.put(
+        `${urlDaApi}/procurement-processes/${processoApi.id}/price-estimation`,
+        async ({ request }) => {
+          corpos.push((await request.json()) as Record<string, unknown>)
+          return HttpResponse.json({ ...processoApi, priceEstimationMethod: "TRIMMED_MEAN" })
+        },
+      ),
+    )
+    const { declararEstimativaReal } = await carregarClienteLimpo()
+
+    const processo = await declararEstimativaReal(processoApi.id, {
+      fonte: "Painel de Preços",
+      formaNoServidor: "TRIMMED_MEAN",
+    })
+    await declararEstimativaReal(processoApi.id, { metodo: "mediana", formaNoServidor: "TRIMMED_MEAN" })
+
+    expect(corpos).toEqual([
+      { method: "TRIMMED_MEAN", source: "Painel de Preços" },
+      { method: "MEDIAN", source: null },
+    ])
+    expect(processo.estimativa).toMatchObject({ formaDesconhecida: true, formaNoServidor: "TRIMMED_MEAN" })
+  })
+
   it("ausente vai como nulo, e o processo sem estimativa não a inventa", async () => {
     let corpo: Record<string, unknown> | undefined
     servidor.use(
@@ -802,6 +830,76 @@ describe("declararEstimativaReal", () => {
   })
 })
 
+/*
+  Servidor mais novo que a tela: a forma de cálculo que ela não conhece está declarada no processo.
+  Chegava como `metodo: undefined`, igual à não declarada, e `constructor` chegava como a função que
+  todo objeto herda. A marca diz que a forma existe e a tela não sabe nomeá-la.
+*/
+describe("forma de cálculo do processo que a tela não conhece", () => {
+  function processoCom(extras: Record<string, unknown>) {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/${processoApi.id}`, () =>
+        HttpResponse.json({ ...processoApi, ...extras }),
+      ),
+    )
+  }
+
+  it.each([
+    ["MEAN", "media"],
+    ["MEDIAN", "mediana"],
+    ["LOWEST", "menor"],
+  ])("a forma %s do servidor é %s na tela, sem a marca", async (priceEstimationMethod, metodo) => {
+    processoCom({ priceEstimationMethod })
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    expect((await obterProcesso(processoApi.id)).estimativa).toEqual({ metodo })
+  })
+
+  it.each(["TRIMMED_MEAN", "constructor"])(
+    "a forma %s vem com a marca e sem nome, e a fonte declarada fica",
+    async (priceEstimationMethod) => {
+      processoCom({ priceEstimationMethod, priceResearchSource: "Painel de Preços" })
+      const { obterProcesso } = await carregarClienteLimpo()
+
+      const { estimativa } = await obterProcesso(processoApi.id)
+
+      expect(estimativa).toEqual({
+        formaDesconhecida: true,
+        formaNoServidor: priceEstimationMethod,
+        fonte: "Painel de Preços",
+      })
+      expect(estimativa).not.toHaveProperty("metodo")
+    },
+  )
+
+  it("a forma desconhecida sem fonte ainda é estimativa declarada", async () => {
+    processoCom({ priceEstimationMethod: "TRIMMED_MEAN" })
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    expect((await obterProcesso(processoApi.id)).estimativa).toEqual({
+      formaDesconhecida: true,
+      formaNoServidor: "TRIMMED_MEAN",
+    })
+  })
+
+  it.each([
+    ["ausente", {}],
+    ["nula", { priceEstimationMethod: null }],
+  ])("a forma %s é a não declarada: só a fonte, sem a marca", async (_caso, extras) => {
+    processoCom({ ...extras, priceResearchSource: "Painel de Preços" })
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    expect((await obterProcesso(processoApi.id)).estimativa).toEqual({ fonte: "Painel de Preços" })
+  })
+
+  it("sem forma e sem fonte o processo não tem estimativa", async () => {
+    processoCom({ priceEstimationMethod: null, priceResearchSource: null })
+    const { obterProcesso } = await carregarClienteLimpo()
+
+    expect((await obterProcesso(processoApi.id)).estimativa).toBeUndefined()
+  })
+})
+
 describe("reabrirProcessoReal", () => {
   it("manda o motivo e o processo volta ao rascunho", async () => {
     let corpo: Record<string, unknown> | undefined
@@ -818,6 +916,21 @@ describe("reabrirProcessoReal", () => {
     expect(corpo).toEqual({ reason: "Retificar o ETP." })
     expect(processo.status).toBe("rascunho")
     expect(processo.encerradoEm).toBeUndefined()
+  })
+
+  it("manda o motivo aparado, como o encerramento manda a justificativa", async () => {
+    let corpo: Record<string, unknown> | undefined
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${processoApi.id}/reopening`, async ({ request }) => {
+        corpo = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(processoApi)
+      }),
+    )
+    const { reabrirProcessoReal } = await carregarClienteLimpo()
+
+    await reabrirProcessoReal(processoApi.id, "  Retificar o ETP.\n ")
+
+    expect(corpo).toEqual({ reason: "Retificar o ETP." })
   })
 })
 
@@ -1367,6 +1480,42 @@ describe("coletas de preço", () => {
     expect(corpo.collectedAt).toBe("2026-08-20T14:30:00Z")
   })
 
+  /*
+    A unidade da coleta é anulável no servidor (PriceQuoteResponse.unit), e o preço antigo vem sem
+    ela. Chegava `undefined` à tela, e "Corrigir" e "Salvar Correção" lançavam ao aparar. Em branco,
+    o servidor grava a unidade do item.
+  */
+  it("o preço antigo sem unidade chega com a unidade em branco, e a correção dele a manda em branco", async () => {
+    const semOCampo: Record<string, unknown> = { ...daApi, id: "sem-o-campo" }
+    delete semOCampo.unit
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, unit: null }, semOCampo]),
+      ),
+    )
+    const corpo = capturarColeta("put")
+    const { listarColetas, atualizarColeta } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas.map((coleta) => coleta.unidade)).toEqual(["", ""])
+    const antiga = coletas[0]!
+    await atualizarColeta(PROCESSO_DA_COLETA, antiga.id, { ...dados, unidade: antiga.unidade })
+    expect(corpo.unit).toBe("")
+    expect(corpo.item).toBe("Papel A4")
+  })
+
+  it("a coleta que já estava na tela sem unidade é corrigida sem lançar", async () => {
+    const corpo = capturarColeta("put")
+    const { atualizarColeta } = await carregarClienteLimpo()
+
+    // A coleta lida antes desta versão ficou no cache da tela com a unidade indefinida.
+    const semUnidade = { ...dados, unidade: undefined as unknown as string }
+    await expect(atualizarColeta(PROCESSO_DA_COLETA, daApi.id, semUnidade)).resolves.toBeUndefined()
+
+    expect(corpo.unit).toBe("")
+  })
+
   it("retirar a coleta chama a rota dela", async () => {
     let chamada = ""
     servidor.use(
@@ -1383,6 +1532,546 @@ describe("coletas de preço", () => {
     await removerColeta(PROCESSO_DA_COLETA, daApi.id)
 
     expect(chamada).toBe(daApi.id)
+  })
+
+  /*
+    O parâmetro do Art. 23, § 1º, é dado da coleta, classificado pelo servidor (ADR-145 do
+    back-end, §166). O rótulo é texto livre: "Painel de Preços / Compras.gov.br - CATMAT 641052"
+    não é igual a nenhum nome da lista, e é inciso I.
+  */
+  it("o parâmetro da fonte vem classificado do servidor, um para cada inciso do Art. 23, § 1º", async () => {
+    const classificadas = [
+      ["OFFICIAL_SYSTEM", "Painel de Preços / Compras.gov.br - CATMAT 641052"],
+      ["SIMILAR_CONTRACT", "Contratações similares da Administração Pública, em execução ou concluídas no último ano"],
+      ["PUBLISHED_REFERENCE", "Tabela de referência aprovada pelo Poder Executivo federal"],
+      ["DIRECT_SUPPLIER", "Pesquisa direta com no mínimo três fornecedores, mediante solicitação formal"],
+      ["INVOICE_BASE", "Base nacional de notas fiscais eletrônicas"],
+      ["OTHER", "Consulta por telefone ao fabricante"],
+    ]
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json(
+          classificadas.map(([sourceKind, source], i) => ({ ...daApi, id: `coleta-${i + 1}`, source, sourceKind })),
+        ),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas.map((c) => c.tipoDaFonte)).toEqual([
+      "sistema-oficial",
+      "contratacao-similar",
+      "referencia-publicada",
+      "fornecedor",
+      "notas-fiscais",
+      "outra",
+    ])
+  })
+
+  it("sem o parâmetro, ou com ele nulo, a fonte não é de nenhum inciso: o rótulo não é lido", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        // O rótulo é o do Painel de Preços, e mesmo assim a tela não deduz o inciso I dele.
+        HttpResponse.json([daApi, { ...daApi, id: "com-nulo", sourceKind: null }]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas.map((c) => c.tipoDaFonte)).toEqual(["outra", "outra"])
+  })
+
+  /*
+    Servidor mais novo que a tela: o parâmetro que ela ainda não conhece chegava como `undefined`, e a
+    etiqueta da fonte não tinha o que mostrar. Fica como o ausente: nenhum inciso é presumido. O
+    segundo caso é um nome que todo objeto herda, e que a consulta ao mapa não pode achar.
+  */
+  it.each(["PUBLIC_PRICE_BANK", "constructor"])(
+    "o parâmetro %s, que a tela não conhece, não é de nenhum inciso",
+    async (sourceKind) => {
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+          HttpResponse.json([{ ...daApi, source: "Banco de preços públicos do estado", sourceKind }]),
+        ),
+      )
+      const { listarColetas } = await carregarClienteLimpo()
+
+      const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+      expect(coletas.map((c) => c.tipoDaFonte)).toEqual(["outra"])
+    },
+  )
+
+  it("o preço desconsiderado traz o motivo e quando saiu do cálculo; o considerado, nada", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          {
+            ...daApi,
+            disregardedAt: "2026-09-02T13:45:00Z",
+            disregardedReason: "É o preço da caixa com 10 resmas, e não o da resma.",
+          },
+          { ...daApi, id: "considerada", disregardedAt: null, disregardedReason: null },
+          // O servidor anterior ao campo não o manda.
+          { ...daApi, id: "sem-os-campos" },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas[0]?.desconsiderada).toEqual({
+      motivo: "É o preço da caixa com 10 resmas, e não o da resma.",
+      em: "2026-09-02T13:45:00Z",
+    })
+    // O preço segue na pesquisa: o que muda é só o que entra no cálculo.
+    expect(coletas[0]?.valorUnitario).toBe("24,90")
+    expect(coletas[1]?.desconsiderada).toBeNull()
+    expect(coletas[2]?.desconsiderada).toBeNull()
+  })
+
+  /** A rota que tira o preço do cálculo (PUT) e o devolve (DELETE): anota o que chegou a ela. */
+  function capturarDesconsideracao(metodo: "put" | "delete") {
+    const pedidos: Array<{ metodo: string; caminho: string; corpo: string }> = []
+    servidor.use(
+      http[metodo](
+        `${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/disregard`,
+        async ({ request }) => {
+          pedidos.push({
+            metodo: request.method,
+            caminho: new URL(request.url).pathname,
+            corpo: await request.text(),
+          })
+          return HttpResponse.json(daApi)
+        },
+      ),
+    )
+    return pedidos
+  }
+
+  it("desconsiderar manda o motivo, sem espaços nas pontas, à rota do preço", async () => {
+    const pedidos = capturarDesconsideracao("put")
+    const { desconsiderarColeta } = await carregarClienteLimpo()
+
+    await desconsiderarColeta(
+      PROCESSO_DA_COLETA,
+      daApi.id,
+      "  É o preço da caixa com 10 resmas, e não o da resma.\n",
+    )
+
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0]?.metodo).toBe("PUT")
+    expect(pedidos[0]?.caminho).toBe(
+      `/api/v1/procurement-processes/${PROCESSO_DA_COLETA}/price-quotes/${daApi.id}/disregard`,
+    )
+    expect(JSON.parse(pedidos[0]?.corpo ?? "")).toEqual({
+      reason: "É o preço da caixa com 10 resmas, e não o da resma.",
+    })
+  })
+
+  it("reconsiderar apaga a desconsideração na mesma rota, sem corpo", async () => {
+    const pedidos = capturarDesconsideracao("delete")
+    const { reconsiderarColeta } = await carregarClienteLimpo()
+
+    await reconsiderarColeta(PROCESSO_DA_COLETA, daApi.id)
+
+    expect(pedidos).toEqual([
+      {
+        metodo: "DELETE",
+        caminho: `/api/v1/procurement-processes/${PROCESSO_DA_COLETA}/price-quotes/${daApi.id}/disregard`,
+        corpo: "",
+      },
+    ])
+  })
+
+  it("desconsiderar e reconsiderar codificam os ids no caminho", async () => {
+    const postos = capturarDesconsideracao("put")
+    const devolvidos = capturarDesconsideracao("delete")
+    const { desconsiderarColeta, reconsiderarColeta } = await carregarClienteLimpo()
+
+    await desconsiderarColeta("proc/7", "coleta 1?a", "Preço de outro produto.")
+    await reconsiderarColeta("proc/7", "coleta 1?a")
+
+    const caminho = "/api/v1/procurement-processes/proc%2F7/price-quotes/coleta%201%3Fa/disregard"
+    expect(postos.map((p) => p.caminho)).toEqual([caminho])
+    expect(devolvidos.map((p) => p.caminho)).toEqual([caminho])
+  })
+
+  /*
+    Com o processo encerrado a pesquisa de preços não muda (ADR-145 do back-end). A frase é do
+    servidor e é ela que a tela mostra. O servidor de hoje responde 400; a ADR fala em 409. A frase
+    chega nos dois.
+  */
+  it.each([400, 409])(
+    "com o processo encerrado, toda alteração de preço é recusada com a frase do servidor (status %i)",
+    async (status) => {
+      const recusa = "O processo está encerrado. Reabra-o para alterar a pesquisa de preços."
+      const recusar = () =>
+        HttpResponse.json(
+          { title: "Regra de negócio inválida", status, detail: recusa, code: "BUSINESS_RULE_VIOLATION" },
+          { status },
+        )
+      const base = `${urlDaApi}/procurement-processes/:id/price-quotes`
+      servidor.use(
+        http.post(base, recusar),
+        http.put(`${base}/:coletaId`, recusar),
+        http.delete(`${base}/:coletaId`, recusar),
+        http.put(`${base}/:coletaId/file`, recusar),
+        http.put(`${base}/:coletaId/disregard`, recusar),
+        http.delete(`${base}/:coletaId/disregard`, recusar),
+      )
+      const cliente = await carregarClienteLimpo()
+      const proposta = new File(["%PDF-1.7"], "proposta-papelaria-central.pdf", { type: "application/pdf" })
+
+      const alteracoes = [
+        () => cliente.registrarColeta(PROCESSO_DA_COLETA, dados),
+        () => cliente.atualizarColeta(PROCESSO_DA_COLETA, daApi.id, dados),
+        () => cliente.removerColeta(PROCESSO_DA_COLETA, daApi.id),
+        () => cliente.anexarDocumentoDaColeta(PROCESSO_DA_COLETA, daApi.id, proposta),
+        () => cliente.desconsiderarColeta(PROCESSO_DA_COLETA, daApi.id, "Preço de outro produto."),
+        () => cliente.reconsiderarColeta(PROCESSO_DA_COLETA, daApi.id),
+      ]
+      for (const alterar of alteracoes) {
+        await expect(alterar()).rejects.toMatchObject({ message: recusa, status })
+      }
+    },
+  )
+})
+
+/**
+ * O preço de referência da contratação (ADR-145 do back-end, §166).
+ *
+ * <p>O cálculo é do servidor: o cliente só troca os nomes. A Cotação, o painel de valor do ETP, do
+ * TR e do aviso e a capa do processo leem o mesmo total daqui, e por isso nenhum número é refeito.
+ */
+describe("preço de referência", () => {
+  const PROCESSO_DA_REFERENCIA = "3f2b1a00-1111-4222-8333-444455556666"
+  const PRECO_DESTOANTE = "c3c2d3e4-0000-4111-8222-333344445555"
+
+  /**
+   * Papel A4, 500 resmas, quatro preços e um deles desconsiderado. Os três que contam: R$ 22,90,
+   * R$ 24,90 e R$ 31,50. Média de R$ 26,43 (26,4333 ao centavo), e 500 x 26,43 = R$ 13.215,00.
+   */
+  const papel = {
+    itemId: "a1a2a3a4-0000-4111-8222-333344445555",
+    description: "Papel A4",
+    unit: "RESMA",
+    quantity: 500,
+    quotes: 4,
+    considered: 3,
+    series: {
+      count: 3,
+      lowest: 22.9,
+      highest: 31.5,
+      mean: 26.43,
+      median: 24.9,
+      variationPercent: 37.6,
+      shortSeries: false,
+      deviatingQuoteIds: [PRECO_DESTOANTE],
+    },
+    unitPrice: 26.43,
+    subtotal: 13215,
+    pending: null,
+  }
+
+  /** O que a tela recebe do item acima, quando ele tem preço de referência. */
+  const papelNaTela = {
+    itemId: "a1a2a3a4-0000-4111-8222-333344445555",
+    descricao: "Papel A4",
+    unidade: "RESMA",
+    quantidade: 500,
+    coletados: 4,
+    considerados: 3,
+    serie: {
+      precos: 3,
+      menor: 22.9,
+      maior: 31.5,
+      media: 26.43,
+      mediana: 24.9,
+      variacaoPercentual: 37.6,
+      curta: false,
+      destoantes: [PRECO_DESTOANTE],
+    },
+    precoUnitario: 26.43,
+    subtotal: 13215,
+    pendencia: null,
+  }
+
+  /** O item sem preço de referência: a série fica, o preço e o subtotal não. */
+  const pendente = (extras: Record<string, unknown>) => ({ ...papel, unitPrice: null, subtotal: null, ...extras })
+
+  function responder(resposta: object) {
+    const caminhos: string[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-reference`, ({ request }) => {
+        caminhos.push(new URL(request.url).pathname)
+        return HttpResponse.json(resposta)
+      }),
+    )
+    return caminhos
+  }
+
+  it("consulta a rota do processo e traz o cálculo do servidor com os nomes da tela", async () => {
+    const caminhos = responder({ method: "MEAN", items: [papel], total: 13215, complete: true })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(caminhos).toEqual([`/api/v1/procurement-processes/${PROCESSO_DA_REFERENCIA}/price-reference`])
+    expect(referencia).toEqual({ metodo: "media", itens: [papelNaTela], total: 13215, completo: true })
+  })
+
+  it("codifica o id do processo no caminho", async () => {
+    const caminhos = responder({ method: null, items: [], total: 0, complete: false })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    await consultarPrecoDeReferencia("proc/7")
+
+    expect(caminhos).toEqual(["/api/v1/procurement-processes/proc%2F7/price-reference"])
+  })
+
+  it.each([
+    ["MEAN", "media"],
+    ["MEDIAN", "mediana"],
+    ["LOWEST", "menor"],
+  ])("a forma de cálculo %s do servidor é %s na tela", async (method, metodo) => {
+    responder({ method, items: [papel], total: 13215, complete: true })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia.metodo).toBe(metodo)
+    expect(referencia.formaDesconhecida).toBeUndefined()
+  })
+
+  /*
+    Servidor mais novo que a tela: a forma de cálculo que ela não conhece está declarada, e o preço
+    foi apurado por ela. Chegava como `undefined`, igual à não declarada, e a tela pedia a declaração
+    de uma forma que o processo já tem. Os números ficam como vieram, e a marca diz que a forma existe
+    e a tela não sabe nomeá-la.
+  */
+  it.each(["TRIMMED_MEAN", "constructor"])(
+    "a forma de cálculo %s, que a tela não conhece, não vira a não declarada: os números do servidor ficam",
+    async (method) => {
+      responder({ method, items: [papel], total: 13215, complete: true })
+      const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+      expect(await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)).toEqual({
+        metodo: null,
+        formaDesconhecida: true,
+        itens: [papelNaTela],
+        total: 13215,
+        completo: true,
+      })
+    },
+  )
+
+  it("sem forma de cálculo declarada não há preço nem total: nenhuma média é assumida", async () => {
+    responder({ method: null, items: [pendente({ pending: "NO_METHOD" })], total: 0, complete: false })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia).toEqual({
+      metodo: null,
+      // A série existe, com a média, a mediana e o menor: é o que a tela mostra para a escolha.
+      itens: [{ ...papelNaTela, precoUnitario: null, subtotal: null, pendencia: "sem-metodo" }],
+      total: 0,
+      completo: false,
+    })
+  })
+
+  it("a forma de cálculo ausente da resposta também é a não declarada", async () => {
+    responder({ items: [], total: 0, complete: false })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    expect(await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)).toEqual({
+      metodo: null,
+      itens: [],
+      total: 0,
+      completo: false,
+    })
+  })
+
+  /** Cada pendência como o servidor a manda: o que falta para o item ter preço de referência. */
+  const pendencias: Array<[string, string, Record<string, unknown>]> = [
+    // Nada foi coletado, ou tudo foi desconsiderado: não há série.
+    ["NO_PRICES", "sem-precos", { quotes: 2, considered: 0, series: null }],
+    ["NO_METHOD", "sem-metodo", {}],
+    ["NOT_SUMMABLE", "nao-somavel", { quantity: 110 }],
+    ["UNIT_MISMATCH", "unidade-diferente", {}],
+    ["NOT_IN_DEMAND", "fora-da-demanda", { quantity: null }],
+  ]
+
+  it.each(pendencias)(
+    "a pendência %s do servidor é %s na tela, e o item fica sem preço e sem subtotal",
+    async (pending, pendencia, extras) => {
+      responder({
+        method: pending === "NO_METHOD" ? null : "MEAN",
+        items: [pendente({ ...extras, pending })],
+        total: 0,
+        complete: false,
+      })
+      const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+      const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+      expect(referencia.itens[0]).toMatchObject({ pendencia, precoUnitario: null, subtotal: null })
+      expect(referencia.total).toBe(0)
+      expect(referencia.completo).toBe(false)
+    },
+  )
+
+  /*
+    Servidor mais novo que a tela: a pendência que ela ainda não conhece chegava como `undefined`, e
+    o item sem preço parecia não ter pendência nenhuma. Chega como `outra`: o item segue sem preço de
+    referência, com a quantidade e a série que o servidor mandou.
+  */
+  it.each(["QUOTES_EXPIRED", "constructor"])(
+    "a pendência %s, que a tela não conhece, chega como outra, e o item segue sem preço e sem subtotal",
+    async (pending) => {
+      responder({ method: "MEAN", items: [pendente({ pending })], total: 0, complete: false })
+      const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+      const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+      expect(referencia.itens).toEqual([{ ...papelNaTela, precoUnitario: null, subtotal: null, pendencia: "outra" }])
+      expect(referencia.completo).toBe(false)
+    },
+  )
+
+  it("o item sem preço considerado vem sem série, e o que saiu da demanda, sem quantidade", async () => {
+    responder({
+      method: "MEDIAN",
+      items: [
+        // Os dois preços coletados foram desconsiderados: nada entra no cálculo.
+        pendente({ quotes: 2, considered: 0, series: null, pending: "NO_PRICES" }),
+        // O item tem preço coletado e não está mais na demanda.
+        pendente({
+          itemId: "b1b2b3b4-0000-4111-8222-333344445555",
+          description: "Caneta esferográfica azul",
+          unit: null,
+          quantity: null,
+          quotes: 1,
+          considered: 1,
+          series: {
+            count: 1,
+            lowest: 1.2,
+            highest: 1.2,
+            mean: 1.2,
+            median: 1.2,
+            variationPercent: 0,
+            shortSeries: true,
+            deviatingQuoteIds: [],
+          },
+          pending: "NOT_IN_DEMAND",
+        }),
+      ],
+      total: 0,
+      complete: false,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const { itens } = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(itens[0]).toMatchObject({
+      coletados: 2,
+      considerados: 0,
+      serie: null,
+      quantidade: 500,
+      pendencia: "sem-precos",
+    })
+    expect(itens[1]).toMatchObject({
+      descricao: "Caneta esferográfica azul",
+      unidade: "",
+      quantidade: null,
+      serie: { precos: 1, menor: 1.2, maior: 1.2, curta: true, destoantes: [] },
+      pendencia: "fora-da-demanda",
+    })
+  })
+
+  it("os campos ausentes da resposta chegam como os nulos: sem unidade, quantidade, série, preço e subtotal", async () => {
+    responder({
+      method: "MEAN",
+      items: [{ itemId: papel.itemId, description: "Papel A4", quotes: 0, considered: 0, pending: "NO_PRICES" }],
+      total: 0,
+      complete: false,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const { itens } = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(itens).toEqual([
+      {
+        itemId: papel.itemId,
+        descricao: "Papel A4",
+        unidade: "",
+        quantidade: null,
+        coletados: 0,
+        considerados: 0,
+        serie: null,
+        precoUnitario: null,
+        subtotal: null,
+        pendencia: "sem-precos",
+      },
+    ])
+  })
+
+  /*
+    Quando as secretarias pedem o item em unidades diferentes, o servidor manda a soma assim mesmo,
+    para ela não sumir da tela dele (ConsolidatedItem). 100 resmas mais 10 caixas não são 110 de
+    nada: a tela e o texto da Cotação não podem mostrar esse número como quantidade.
+  */
+  it("a soma de unidades diferentes não chega como quantidade", async () => {
+    responder({
+      method: "MEAN",
+      items: [pendente({ quantity: 110, pending: "NOT_SUMMABLE" })],
+      total: 0,
+      complete: false,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const { itens } = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(itens[0]).toMatchObject({ quantidade: null, pendencia: "nao-somavel" })
+  })
+
+  it("o total e a completude são os do servidor, com mais de um item", async () => {
+    const caneta = {
+      ...papel,
+      itemId: "b1b2b3b4-0000-4111-8222-333344445555",
+      description: "Caneta esferográfica azul",
+      unit: "UN",
+      quantity: 1200,
+      quotes: 3,
+      considered: 3,
+      series: {
+        count: 3,
+        lowest: 1.1,
+        highest: 1.3,
+        mean: 1.2,
+        median: 1.2,
+        variationPercent: 18.2,
+        shortSeries: false,
+        deviatingQuoteIds: [],
+      },
+      unitPrice: 1.2,
+      subtotal: 1440,
+    }
+    responder({ method: "MEAN", items: [papel, caneta], total: 14655, complete: true })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia.itens.map((item) => [item.descricao, item.subtotal])).toEqual([
+      ["Papel A4", 13215],
+      ["Caneta esferográfica azul", 1440],
+    ])
+    expect(referencia.total).toBe(14655)
+    expect(referencia.completo).toBe(true)
   })
 })
 
@@ -1692,6 +2381,7 @@ describe("processo incorporado", () => {
       ["DFD_UPDATED", "dfd_atualizado"],
       ["PRICE_QUOTE_RECORDED", "cotacao_registrada"],
       ["PRICE_QUOTE_UPDATED", "cotacao_alterada"],
+      ["PRICE_QUOTE_REMOVED", "cotacao_retirada"],
       ["MARKET_ALTERNATIVE_RECORDED", "alternativa_de_mercado"],
       ["BUDGET_APPROPRIATION_DECLARED", "dotacao_declarada"],
       ["NOTICE_PUBLICATION_DECLARED", "publicacao_do_edital"],
@@ -1726,6 +2416,61 @@ describe("processo incorporado", () => {
 
     expect(trilha.map((e) => e.evento)).toEqual(acoes.map(([, evento]) => evento))
     expect(trilha[0]?.comentario).toBe("Parecer jurídico nº 9/2026 · Procuradoria")
+  })
+
+  /*
+    Cinco ações que o servidor grava no processo e a tela descartava: tirar o DFD, alterar e retirar a
+    dotação, alterar e retirar a alternativa de mercado. O comentário é a nota que o servidor grava.
+  */
+  it.each([
+    ["DFD_REMOVED", "dfd_removido", "DFD 003/2026 · removido do processo"],
+    ["BUDGET_APPROPRIATION_UPDATED", "dotacao_alterada", "02.04.12.361.0012.2.045 · 3.3.90.30 · exercício 2026"],
+    ["BUDGET_APPROPRIATION_REMOVED", "dotacao_retirada", "02.04.12.361.0012.2.045 · 3.3.90.30 · exercício 2026 · retirada do processo"],
+    ["MARKET_ALTERNATIVE_UPDATED", "alternativa_de_mercado_alterada", "Locação de impressoras"],
+    ["MARKET_ALTERNATIVE_REMOVED", "alternativa_de_mercado_retirada", "Locação de impressoras"],
+  ])("a trilha mostra %s como %s, com a nota do servidor", async (event, evento, nota) => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json([
+          { event, actorName: "Maria Costa Andrade", occurredAt: "2026-12-22T10:00:00Z", reason: nota },
+        ]),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    expect(await trilhaDoProcesso(processoApi.id)).toEqual([
+      { evento, autor: "Maria Costa Andrade", data: "2026-12-22T10:00:00Z", comentario: nota },
+    ])
+  })
+
+  it("nenhuma ação que o servidor grava no processo fica fora da trilha", async () => {
+    /*
+      A lista das ações é a do contrato. Estas são as que o servidor grava em outro recurso (o acesso,
+      a conta, o órgão, a secretaria, o PCA, os modelos e as normas): não chegam à trilha do processo.
+      A ação nova do contrato cai aqui até entrar na trilha ou nesta lista.
+    */
+    const deOutroRecurso =
+      /^(LOGIN_|PASSWORD_RESET_|USER_|ORGANIZATION_|DEPARTMENT_|STRUCTURE_MODEL_|REGULATION_)|^(AI_BUDGET_DEFINED|EXTERNAL_STORAGE_LIMIT_DEFINED|PCA_IMPORTED|TEMPLATE_PUBLISHED)$/
+    const contrato = JSON.parse(readFileSync("contracts/openapi_v1.json", "utf8")) as {
+      components: { schemas: { AuditEntryResponse: { properties: { action: { enum: string[] } } } } }
+    }
+    const doProcesso = contrato.components.schemas.AuditEntryResponse.properties.action.enum.filter(
+      (acao) => !deOutroRecurso.test(acao),
+    )
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/trail`, () =>
+        HttpResponse.json(
+          // O comentário leva o nome da ação: é por ele que o teste diz qual ficou de fora.
+          doProcesso.map((event) => ({ event, actorName: "Maria", occurredAt: "2026-12-22T10:00:00Z", reason: event })),
+        ),
+      ),
+    )
+    const { trilhaDoProcesso } = await carregarClienteLimpo()
+
+    const trilha = await trilhaDoProcesso(processoApi.id)
+
+    expect(doProcesso.length).toBeGreaterThan(50)
+    expect(doProcesso.filter((acao) => !trilha.some((e) => e.comentario === acao))).toEqual([])
   })
 })
 

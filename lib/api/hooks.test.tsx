@@ -371,6 +371,39 @@ describe("processo: o que fica velho quando ele muda", () => {
     }
   })
 
+  it("reabrir grava em cache o processo que o servidor devolveu, e recarrega a trilha", async () => {
+    const { wrapper, invalidou, gravou } = ambiente()
+    const reaberto = { id: PROCESSO, status: "rascunho" }
+    vi.mocked(api.reabrirProcesso).mockResolvedValue(reaberto as never)
+
+    const { result } = renderHook(() => hooks.useReabrirProcesso(), { wrapper })
+    result.current.mutate({ processoId: PROCESSO, motivo: "Retificar o ETP." })
+
+    // Gravar além de invalidar: a capa, a Cotação e os documentos leem o encerramento desta
+    // chave, e só invalidar deixaria o processo encerrado na tela até a nova consulta voltar.
+    await waitFor(() => expect(gravou).toHaveBeenCalledWith(chaves.processo(PROCESSO), reaberto))
+    expect(api.reabrirProcesso).toHaveBeenCalledWith(PROCESSO, "Retificar o ETP.")
+    // A reabertura vira evento na trilha, com o motivo.
+    expect(invalidadas(invalidou)).toContain(chave(chaves.trilha(PROCESSO)))
+  })
+
+  it("encerrar grava em cache o processo que o servidor devolveu, e recarrega a trilha", async () => {
+    const { wrapper, invalidou, gravou } = ambiente()
+    const encerrado = { id: PROCESSO, status: "concluido", encerradoEm: "2026-12-22T10:00:00-03:00" }
+    vi.mocked(api.encerrarProcesso).mockResolvedValue(encerrado as never)
+
+    const { result } = renderHook(() => hooks.useEncerrarProcesso(), { wrapper })
+    result.current.mutate({ processoId: PROCESSO, justificativa: "Contratação cancelada." })
+
+    // Gravar além de invalidar: só invalidar deixava "Encerrar Processo" habilitado na capa
+    // entre a resposta do servidor e a nova consulta.
+    await waitFor(() => expect(gravou).toHaveBeenCalledWith(chaves.processo(PROCESSO), encerrado))
+    expect(api.encerrarProcesso).toHaveBeenCalledWith(PROCESSO, "Contratação cancelada.")
+    // O encerramento vira evento na trilha, com a justificativa.
+    expect(invalidadas(invalidou)).toContain(chave(chaves.trilha(PROCESSO)))
+    expect(invalidadas(invalidou)).toContain(chave(chaves.processo(PROCESSO)))
+  })
+
   it("encerrar sem justificativa manda string vazia, e não indefinido", async () => {
     const { wrapper } = ambiente()
     vi.mocked(api.encerrarProcesso).mockResolvedValue({ id: PROCESSO } as never)

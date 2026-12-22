@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
   Button,
@@ -61,6 +61,7 @@ import { OutrasPecasDoProcesso } from "@/components/processos/outras-pecas-do-pr
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
+import { ANCORA_DA_REABERTURA, ReaberturaDoProcesso } from "@/components/processos/reabertura-do-processo"
 import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -123,6 +124,58 @@ import {
   type TipoDocumento,
 } from "@/lib/types"
 
+/** Por quanto tempo a capa segue levando ao cartão depois de o processo carregar. */
+const JANELA_DA_ROLAGEM_MS = 4_000
+
+/** O que diz que a pessoa assumiu a página: daí em diante a capa não rola mais sozinha. */
+const GESTOS_DA_PESSOA = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+
+/**
+ * Rola até o cartão "Reabrir Processo" quando a URL traz a âncora dele.
+ *
+ * <p>É o endereço do link "Abrir o Processo" do aviso do processo encerrado, na Cotação. O cartão só
+ * existe depois de o processo carregar, e a âncora do navegador já passou: sem isto a pessoa cairia
+ * no topo da capa, com o cartão perto do fim. Sem o cartão (processo em andamento, ou encerrado pela
+ * decisão da autoridade) nada rola. Quem pede menos movimento ao sistema vai direto, sem animação.
+ *
+ * <p>O cartão aparece antes do que fica acima dele: os valores, a demanda, as manifestações e as
+ * outras peças têm consulta própria e empurram o cartão para baixo quando chegam. Por isso a capa
+ * rola de novo cada vez que o cartão muda de lugar dentro dela, por alguns segundos, e para assim
+ * que a pessoa rola, toca, clica ou usa o teclado. Sem `ResizeObserver` no navegador, rola uma vez.
+ */
+function useRolarAteAReabertura(carregado: boolean) {
+  useEffect(() => {
+    if (!carregado || window.location.hash !== `#${ANCORA_DA_REABERTURA}`) return
+    const cartao = document.getElementById(ANCORA_DA_REABERTURA)
+    if (cartao === null) return
+    const reduzido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const rolar = () => cartao.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "center" })
+    rolar()
+
+    const capa = cartao.parentElement
+    if (capa === null || typeof ResizeObserver === "undefined") return
+    // A distância do cartão ao topo da capa: só muda quando muda a altura do que está acima dele.
+    const distancia = () => cartao.getBoundingClientRect().top - capa.getBoundingClientRect().top
+    let ultima = distancia()
+    const observador = new ResizeObserver(() => {
+      const agora = distancia()
+      if (agora === ultima) return
+      ultima = agora
+      rolar()
+    })
+    let prazo = 0
+    const parar = () => {
+      observador.disconnect()
+      window.clearTimeout(prazo)
+      for (const gesto of GESTOS_DA_PESSOA) window.removeEventListener(gesto, parar)
+    }
+    prazo = window.setTimeout(parar, JANELA_DA_ROLAGEM_MS)
+    for (const gesto of GESTOS_DA_PESSOA) window.addEventListener(gesto, parar, { passive: true })
+    observador.observe(capa)
+    return parar
+  }, [carregado])
+}
+
 export default function HubProcesso() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -130,6 +183,7 @@ export default function HubProcesso() {
   const processoId = searchParams.get("id") ?? ""
 
   const processo = useProcesso(processoId)
+  useRolarAteAReabertura(processo.data != null)
   const documentos = useDocumentos()
   const { data: tenant } = useConfigTenant()
   const atualizar = useAtualizarProcesso()
@@ -430,6 +484,9 @@ export default function HubProcesso() {
   const temPendencia = pendentes.length > 0 || apontamentosAbertos > 0
   const semCobranca = documentosPorFazerSemCobranca(proc, tiposGeradosAgora)
   const podeEncerrar = proc.status !== "concluido" && proc.documentos.length > 0
+  // O encerrado pela decisão da autoridade que arquiva, revoga ou anula não reabre (ADR-125 do
+  // back-end): o caminho dele é o processo novo. O encerrado comum reabre, com o motivo.
+  const podeReabrir = encerrado && desfecho === null
 
   // Pendência não impede: exige justificativa. A plataforma orienta, não trava.
   const encerrarProcesso = (justificativa: string) => {
@@ -1255,6 +1312,9 @@ export default function HubProcesso() {
           onCancelar={() => setConfirmandoEncerramento(false)}
         />
       )}
+
+      {/* Reabrir, no lugar do cartão de encerrar: a Cotação e as manifestações mandam reabrir, e é aqui que se reabre. */}
+      {podeReabrir && <ReaberturaDoProcesso processoId={processoId} />}
 
       {proc.status === "concluido" && (
         <InfoBanner tone={desfecho ? "info" : "success"} className="mt-6">

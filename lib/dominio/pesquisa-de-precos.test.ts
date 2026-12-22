@@ -1,19 +1,24 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  apurar,
+  ajusteDaUnidade,
+  avisoDoAjusteDaUnidade,
   chaveDoItem,
+  ehPrioritaria,
   fontesConsultadas,
   fornecedoresIdentificados,
-  MINIMO_DE_PRECOS,
+  fraseDoErro,
   metodoDeclarado,
+  PENDENCIA_DO_ITEM,
   porItem,
+  SEM_ITENS_NOS_DFDS,
   textoDaAnaliseCritica,
   textoDasFontes,
   textoDaSerie,
   textoDoPrecoDeReferencia,
+  usouFontePrioritaria,
 } from "@/lib/dominio/pesquisa-de-precos"
-import type { ColetaDePreco } from "@/lib/api/procurement-client"
+import type { ColetaDePreco, ItemDaReferencia, PrecoDeReferencia, SerieDePrecos } from "@/lib/api/procurement-client"
 import { partesDoTexto } from "@/lib/dominio/tabela"
 
 /** A primeira tabela do texto, como a prévia e os impressores a leem. */
@@ -46,8 +51,66 @@ const coleta = (
   coletadoEm: "2026-08-20T14:30:00Z",
   documento: null,
   registradaEm: "2026-08-28T12:00:00Z",
+  tipoDaFonte: "outra",
+  desconsiderada: null,
   ...extras,
 })
+
+/** Um item do preço de referência como o servidor da API o devolve. */
+const itemDaReferencia = (extras: Partial<ItemDaReferencia> = {}): ItemDaReferencia => ({
+  itemId: "papel-a4",
+  descricao: "Papel A4",
+  unidade: "RESMA",
+  quantidade: 100,
+  coletados: 3,
+  considerados: 3,
+  serie: {
+    precos: 3,
+    menor: 20,
+    maior: 40,
+    media: 30,
+    mediana: 30,
+    variacaoPercentual: 100,
+    curta: false,
+    destoantes: [],
+  },
+  precoUnitario: 30,
+  subtotal: 3000,
+  pendencia: null,
+  ...extras,
+})
+
+const referencia = (extras: Partial<PrecoDeReferencia> = {}): PrecoDeReferencia => ({
+  metodo: "mediana",
+  itens: [itemDaReferencia()],
+  total: 3000,
+  completo: true,
+  ...extras,
+})
+
+/** A série de um item como o servidor da API a calculou: os números do teste são os que ele mandaria. */
+const serieDoServidor = (extras: Partial<SerieDePrecos> = {}): SerieDePrecos => ({
+  precos: 3,
+  menor: 20,
+  maior: 40,
+  media: 30,
+  mediana: 30,
+  variacaoPercentual: 100,
+  curta: false,
+  destoantes: [],
+  ...extras,
+})
+
+/**
+ * O preço de referência com a série de cada item pesquisado, pela descrição. `null` é o item sem
+ * nenhum preço considerado: o servidor o manda sem série.
+ */
+const comSeries = (series: Record<string, SerieDePrecos | null>): PrecoDeReferencia =>
+  referencia({
+    itens: Object.entries(series).map(([descricao, serie]) =>
+      itemDaReferencia({ itemId: chaveDoItem(descricao), descricao, serie, considerados: serie?.precos ?? 0 }),
+    ),
+  })
 
 describe("a série agrupada por item", () => {
   it("compara preços do mesmo item, e não a lista inteira", () => {
@@ -59,7 +122,7 @@ describe("a série agrupada por item", () => {
 
     // "Papel A4" e "papel  a4" são o mesmo item — a mesma chave da consolidação.
     expect(itens.map((i) => i.item)).toEqual(["Caneta", "Papel A4"])
-    expect(itens[1]?.precos).toHaveLength(2)
+    expect(itens[1]?.coletas).toHaveLength(2)
   })
 
   it("mantém separados itens canônicos distintos com a mesma descrição", () => {
@@ -69,61 +132,82 @@ describe("a série agrupada por item", () => {
     ])
 
     expect(itens.map((item) => item.itemId)).toEqual(["item-orgao-a", "item-orgao-b"])
-    expect(itens.map((item) => item.precos)).toEqual([[24], [26]])
+    expect(itens.map((item) => item.coletas.map((c) => c.valorUnitario))).toEqual([["24,00"], ["26,00"]])
   })
 
-  it("apura média, mediana e menor — os três métodos do Art. 6º", () => {
-    const [papel] = porItem([
-      coleta("Papel A4", "Painel", "20,00"),
-      coleta("Papel A4", "Notas fiscais", "30,00"),
-      coleta("Papel A4", "Mídia", "40,00"),
-    ])
+  it("a série de cada item é a que o servidor calculou: a tela não refaz média nem mediana", () => {
+    // Regressão: (10 + 10,01) / 2 em ponto flutuante dá 10,004999..., e a tela mostrava R$ 10,00 onde
+    // o servidor, em decimal e arredondando o meio centavo para cima, apura R$ 10,01.
+    const doServidor = serieDoServidor({
+      precos: 2,
+      menor: 10,
+      maior: 10.01,
+      media: 10.01,
+      mediana: 10.01,
+      variacaoPercentual: 0.1,
+      curta: true,
+    })
+    const [papel] = porItem(
+      [coleta("Papel A4", "Painel", "10,00"), coleta("Papel A4", "Notas fiscais", "10,01")],
+      comSeries({ "Papel A4": doServidor }),
+    )
 
-    expect(papel?.media).toBe(30)
-    expect(papel?.mediana).toBe(30)
-    expect(papel?.menor).toBe(20)
-    expect(papel?.maior).toBe(40)
-    expect(apurar(papel!, "media")).toBe(30)
-    expect(apurar(papel!, "mediana")).toBe(30)
-    expect(apurar(papel!, "menor")).toBe(20)
+    expect(papel?.serie).toEqual(doServidor)
+    expect(papel?.serieCurta).toBe(true)
   })
 
-  it("com quatro preços, a mediana é a média dos dois centrais", () => {
-    const [papel] = porItem([
-      coleta("Papel A4", "A", "10,00"),
-      coleta("Papel A4", "B", "20,00"),
-      coleta("Papel A4", "C", "30,00"),
-      coleta("Papel A4", "D", "60,00"),
-    ])
-
-    // Conjunto par não tem termo central: usar um deles enviesaria a apuração.
-    expect(papel?.mediana).toBe(25)
-  })
-
-  it("marca para exame o preço distante da mediana — e não o descarta", () => {
-    const [papel] = porItem([
-      coleta("Papel A4", "Painel", "24,00"),
-      coleta("Papel A4", "Notas fiscais", "25,00"),
-      coleta("Papel A4", "Fornecedor", "90,00"),
-    ])
+  it("marca para exame o preço que o servidor apontou, e não o descarta", () => {
+    const caro = coleta("Papel A4", "Fornecedor", "90,00")
+    const [papel] = porItem(
+      [coleta("Papel A4", "Painel", "24,00"), coleta("Papel A4", "Notas fiscais", "25,00"), caro],
+      comSeries({ "Papel A4": serieDoServidor({ destoantes: [caro.id] }) }),
+    )
 
     // O Art. 6º, § 3º exige critério "fundamentado e descrito no processo":
     // sumir com o preço sozinha seria a plataforma decidindo no lugar de quem
     // responde pelos autos.
-    expect(papel?.paraExame.map((c) => c.valorUnitario)).toEqual(["90,00"])
-    expect(papel?.precos).toHaveLength(3)
+    expect(papel?.paraExame).toEqual([caro])
+    expect(papel?.coletas).toHaveLength(3)
   })
 
-  it("série curta é sinalizada — o Art. 6º pede três ou mais preços", () => {
-    const [papel] = porItem([
-      coleta("Papel A4", "Painel", "24,00"),
-      coleta("Papel A4", "Notas fiscais", "25,00"),
-    ])
+  it("exatamente 25% da mediana: o servidor não aponta, e a tela não aponta por conta própria", () => {
+    // Regressão: (1,5 - 1,2) / 1,2 em ponto flutuante dá 0,25000000000000006, maior que 0,25, e a tela
+    // marcava o R$ 1,50 que o servidor, em decimal, não marca.
+    const [caneta] = porItem(
+      [coleta("Caneta", "A", "1,20"), coleta("Caneta", "B", "1,20"), coleta("Caneta", "C", "1,50")],
+      comSeries({ Caneta: serieDoServidor({ menor: 1.2, maior: 1.5, media: 1.3, mediana: 1.2, variacaoPercentual: 25 }) }),
+    )
 
-    expect(MINIMO_DE_PRECOS).toBe(3)
-    expect(papel?.serieCurta).toBe(true)
-    // Mediana zero não pode marcar tudo para exame por divisão por zero.
-    expect(porItem([coleta("Papel A4", "Painel", "0,00")])[0]?.paraExame).toEqual([])
+    expect(caneta?.paraExame).toEqual([])
+  })
+
+  it("a série curta é a que o servidor contou", () => {
+    const duas = [coleta("Papel A4", "Painel", "24,00"), coleta("Papel A4", "Notas fiscais", "25,00")]
+
+    expect(porItem(duas, comSeries({ "Papel A4": serieDoServidor({ precos: 2, curta: true }) }))[0]?.serieCurta).toBe(true)
+    expect(porItem(duas, comSeries({ "Papel A4": serieDoServidor() }))[0]?.serieCurta).toBe(false)
+  })
+
+  it("sem o cálculo do servidor, a tela agrupa e não afirma série, destoante nem série curta", () => {
+    // Enquanto o preço de referência carrega, ou com a consulta dele em erro.
+    const [papel] = porItem([coleta("Papel A4", "Painel", "24,00"), coleta("Papel A4", "Fornecedor", "90,00")])
+
+    expect(papel?.coletas).toHaveLength(2)
+    expect(papel?.serie).toBeNull()
+    expect(papel?.paraExame).toEqual([])
+    expect(papel?.serieCurta).toBe(false)
+  })
+
+  it("o item que o cálculo do servidor não traz fica sem série, e os demais seguem com a deles", () => {
+    const itens = porItem(
+      [coleta("Papel A4", "Painel", "24,00"), coleta("Caneta", "Painel", "1,80")],
+      comSeries({ "Papel A4": serieDoServidor({ precos: 1, curta: true }) }),
+    )
+
+    expect(itens.map((item) => [item.item, item.serie?.precos ?? null, item.serieCurta])).toEqual([
+      ["Caneta", null, false],
+      ["Papel A4", 1, true],
+    ])
   })
 })
 
@@ -200,19 +284,103 @@ describe("o parágrafo da série de preços", () => {
 })
 
 describe("a chave do item", () => {
+  /*
+    A chave do servidor da API é DemandItem.key do back-end:
+    description.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").
+    Cada chave esperada abaixo é a saída dessa expressão no Java 21 para a mesma descrição.
+  */
   it("é a mesma da consolidação da demanda", () => {
     expect(chaveDoItem("  Papel   A4 ")).toBe("papel a4")
+  })
+
+  it("espaços duplos: o servidor junta os espaços do meio em um só e tira os das pontas", () => {
+    expect(chaveDoItem("Papel  A4   75 g/m²")).toBe("papel a4 75 g/m²")
+    expect(chaveDoItem(" Papel A4 75 g/m² ")).toBe(chaveDoItem("Papel  A4   75 g/m²"))
+  })
+
+  it("tabulação e quebra de linha: para o servidor são espaço, no meio e nas pontas", () => {
+    // O \s do Java: espaço, \t, \n, tabulação vertical, avanço de página e \r.
+    expect(chaveDoItem("Papel\tA4\nresma\u000B\f\rbranca")).toBe("papel a4 resma branca")
+    expect(chaveDoItem("\t\n Papel A4 \r\n")).toBe("papel a4")
+  })
+
+  it("caixa diferente: o servidor põe tudo em minúscula, e é o mesmo item", () => {
+    expect(chaveDoItem("PAPEL A4")).toBe("papel a4")
+    expect(chaveDoItem("AÇÚCAR CRISTAL")).toBe(chaveDoItem("Açúcar Cristal"))
+  })
+
+  it("caixa fora do português: a minúscula do servidor não depende do idioma, e a da tela também não", () => {
+    // toLowerCase(Locale.ROOT) no servidor: o İ turco vira i com ponto sobreposto, e o sigma final é ς.
+    expect(chaveDoItem("\u0130stanbul")).toBe("i\u0307stanbul")
+    expect(chaveDoItem("\u039F\u0394\u039F\u03A3")).toBe("\u03BF\u03B4\u03BF\u03C2")
+  })
+
+  it("acento: o servidor só troca a caixa, e a letra acentuada continua acentuada", () => {
+    expect(chaveDoItem("CAFÉ TORRADO E MOÍDO")).toBe("café torrado e moído")
+    // Com e sem acento são itens diferentes no servidor.
+    expect(chaveDoItem("Café torrado")).not.toBe(chaveDoItem("Cafe torrado"))
+  })
+
+  it("acento em duas formas: o servidor não normaliza, e o é de uma letra não é o e com acento solto", () => {
+    // "é" em um caractere (U+00E9) e "e" seguido do acento (U+0301) são iguais na tela e diferentes no servidor.
+    expect(chaveDoItem("Caf\u00E9 torrado")).toBe("caf\u00E9 torrado")
+    expect(chaveDoItem("Cafe\u0301 torrado")).toBe("cafe\u0301 torrado")
+    expect(chaveDoItem("Caf\u00E9 torrado")).not.toBe(chaveDoItem("Cafe\u0301 torrado"))
+  })
+
+  it("NBSP no meio: o servidor não o trata como espaço, e são dois itens", () => {
+    // Regressão: o \s do JavaScript casa o espaço rígido (U+00A0), e a tela juntava o que o servidor separa.
+    expect(chaveDoItem("Papel\u00A0A4")).toBe("papel\u00A0a4")
+    expect(chaveDoItem("Papel\u00A0A4")).not.toBe(chaveDoItem("Papel A4"))
+    // Entre espaços comuns ele fica, e os espaços dos dois lados também: não há sequência a juntar.
+    expect(chaveDoItem("Papel \u00A0 A4")).toBe("papel \u00A0 a4")
+  })
+
+  it("NBSP nas pontas: o trim do servidor não o tira", () => {
+    // Regressão: o trim() do JavaScript tira o espaço rígido; o do Java só tira o que vai até U+0020.
+    expect(chaveDoItem("\u00A0Papel A4\u00A0")).toBe("\u00A0papel a4\u00A0")
+    expect(chaveDoItem("\u00A0Papel A4\u00A0")).not.toBe(chaveDoItem("Papel A4"))
+  })
+
+  it.each([
+    ["espaço largo (U+2003) no meio", "Papel\u2003A4", "papel\u2003a4"],
+    ["espaço ideográfico (U+3000) no meio", "Papel\u3000A4", "papel\u3000a4"],
+    ["separadores de linha (U+2028 e U+2029) nas pontas", "\u2028Papel A4\u2029", "\u2028papel a4\u2029"],
+    ["marca de ordem de bytes (U+FEFF) no começo", "\uFEFFPapel A4", "\uFEFFpapel a4"],
+  ])("outro espaço Unicode, %s: o servidor o deixa como está", (_caso, descricao, chaveNoServidor) => {
+    expect(chaveDoItem(descricao)).toBe(chaveNoServidor)
+    expect(chaveDoItem(descricao)).not.toBe("papel a4")
+  })
+
+  it("caractere de controle: o trim do servidor o tira das pontas, e no meio ele fica", () => {
+    // O trim() do Java tira todo caractere até U+0020; o do JavaScript não tira U+0000, U+0001 nem U+001F.
+    expect(chaveDoItem("\u0001\u001FPapel A4\u0000")).toBe("papel a4")
+    expect(chaveDoItem("Papel\u001FA4")).toBe("papel\u001Fa4")
+  })
+
+  it("só espaços: a chave do servidor é vazia", () => {
+    expect(chaveDoItem(" \t ")).toBe("")
+    expect(chaveDoItem("")).toBe("")
   })
 })
 
 describe("a análise crítica", () => {
   it("retrata a variação e cobra o critério do descarte — sem descartar", () => {
+    const caro = coleta("Papel A4", "Fornecedor", "90,00")
     const texto = textoDaAnaliseCritica(
-      porItem([
-        coleta("Papel A4", "Painel", "24,00"),
-        coleta("Papel A4", "Notas fiscais", "25,00"),
-        coleta("Papel A4", "Fornecedor", "90,00"),
-      ]),
+      porItem(
+        [coleta("Papel A4", "Painel", "24,00"), coleta("Papel A4", "Notas fiscais", "25,00"), caro],
+        comSeries({
+          "Papel A4": serieDoServidor({
+            menor: 24,
+            maior: 90,
+            media: 46.33,
+            mediana: 25,
+            variacaoPercentual: 275,
+            destoantes: [caro.id],
+          }),
+        }),
+      ),
     )
 
     // A IN SEGES 65/2021 é federal e o município pode não a ter adotado (§146): o texto cita a Lei.
@@ -228,102 +396,424 @@ describe("a análise crítica", () => {
     expect(texto).toContain("R$ 90,00 (Fornecedor)")
   })
 
-  it("série curta pede a justificativa, na forma do regulamento do órgão", () => {
-    const texto = textoDaAnaliseCritica(porItem([coleta("Papel A4", "Painel", "24,00")]))
+  it.each([
+    // Os pares em que a conta da tela, em ponto flutuante, saía um centavo abaixo da do servidor.
+    ["10,00", "10,01", 10.01, "R$ 10,01"],
+    ["24,99", "25,50", 25.25, "R$ 25,25"],
+    ["35,90", "36,05", 35.98, "R$ 35,98"],
+    ["8,20", "8,35", 8.28, "R$ 8,28"],
+  ])("com %s e %s, escreve a média e a mediana do servidor (%d), e não a conta da tela", (um, outro, doServidor, escrito) => {
+    const texto = textoDaAnaliseCritica(
+      porItem(
+        [coleta("Papel A4", "A", um), coleta("Papel A4", "B", outro)],
+        comSeries({ "Papel A4": serieDoServidor({ precos: 2, media: doServidor, mediana: doServidor, curta: true }) }),
+      ),
+    )
 
+    expect(tabelaDe(texto)?.[1]?.slice(4, 6)).toEqual([escrito, escrito])
+  })
+
+  it("a variação é a do servidor, com uma casa", () => {
+    // Regressão: (20,15 - 20,00) / 20,00 em ponto flutuante dá 0,7499..., e a tela escrevia 0,7%.
+    const texto = textoDaAnaliseCritica(
+      porItem(
+        [coleta("Papel A4", "A", "20,00"), coleta("Papel A4", "B", "20,15"), coleta("Papel A4", "C", "20,10")],
+        comSeries({
+          "Papel A4": serieDoServidor({ menor: 20, maior: 20.15, media: 20.08, mediana: 20.1, variacaoPercentual: 0.8 }),
+        }),
+      ),
+    )
+
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "3", "R$ 20,00", "R$ 20,15", "R$ 20,08", "R$ 20,10", "0,8%"])
+  })
+
+  it("série curta pede a justificativa, na forma do regulamento do órgão", () => {
+    const texto = textoDaAnaliseCritica(
+      porItem(
+        [coleta("Papel A4", "Painel", "24,00")],
+        comSeries({
+          "Papel A4": serieDoServidor({
+            precos: 1,
+            menor: 24,
+            maior: 24,
+            media: 24,
+            mediana: 24,
+            variacaoPercentual: 0,
+            curta: true,
+          }),
+        }),
+      ),
+    )
+
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "1", "R$ 24,00", "R$ 24,00", "R$ 24,00", "R$ 24,00", "0,0%"])
     expect(texto).toContain("[Justificar a apuração sobre conjunto de menos de três preços")
     expect(texto).toContain("regulamento de pesquisa de preços do órgão")
   })
 
   it("sem preço destoante e com série suficiente, não há colchete a preencher", () => {
     const texto = textoDaAnaliseCritica(
-      porItem([
-        coleta("Papel A4", "A", "24,00"),
-        coleta("Papel A4", "B", "25,00"),
-        coleta("Papel A4", "C", "26,00"),
-      ]),
+      porItem(
+        [coleta("Papel A4", "A", "24,00"), coleta("Papel A4", "B", "25,00"), coleta("Papel A4", "C", "26,00")],
+        comSeries({ "Papel A4": serieDoServidor({ menor: 24, maior: 26, media: 25, mediana: 25, variacaoPercentual: 8.3 }) }),
+      ),
     )
 
     expect(texto).not.toContain("[")
   })
 
-  it("com menor zero a variação não estoura", () => {
-    // Não deveria acontecer — o domínio recusa preço zero —, mas dividir por
-    // zero na memória de cálculo produziria "Infinity%" numa peça de processo.
-    const texto = textoDaAnaliseCritica(porItem([coleta("Papel A4", "A", "0,00")]))
+  it("exatamente 25% da mediana: sem o apontamento do servidor, o texto não pede o critério do descarte", () => {
+    const texto = textoDaAnaliseCritica(
+      porItem(
+        [coleta("Caneta", "A", "1,20"), coleta("Caneta", "B", "1,20"), coleta("Caneta", "C", "1,50")],
+        comSeries({
+          Caneta: serieDoServidor({ menor: 1.2, maior: 1.5, media: 1.3, mediana: 1.2, variacaoPercentual: 25 }),
+        }),
+      ),
+    )
 
-    expect(texto).toContain("0,0%")
+    expect(tabelaDe(texto)?.[1]).toEqual(["Caneta", "3", "R$ 1,20", "R$ 1,50", "R$ 1,30", "R$ 1,20", "25,0%"])
+    expect(texto).not.toContain("destoam da mediana")
+    expect(texto).not.toContain("[Descrever")
   })
 })
 
 describe("a memória de cálculo do preço de referência", () => {
-  const serie = porItem([
-    coleta("Papel A4", "Painel", "20,00"),
-    coleta("Papel A4", "Notas fiscais", "30,00"),
-    coleta("Papel A4", "Mídia", "40,00"),
-  ])
-
-  it("multiplica o preço apurado pela quantidade consolidada", () => {
-    const texto = textoDoPrecoDeReferencia(serie, "mediana", () => 100)
+  it("escreve o preço, a quantidade e o total que o servidor calculou, sem refazer a conta (§166)", () => {
+    const texto = textoDoPrecoDeReferencia(referencia())
 
     expect(texto).toContain("mediana dos preços obtidos")
     const tabela = tabelaDe(texto)
     expect(tabela?.[0]).toEqual(["Item", "Preços", "Preço unitário", "Quantidade", "Valor total"])
-    expect(tabela?.[1]?.slice(2)).toEqual(["R$ 30,00", "100", "R$ 3.000,00"])
+    expect(tabela?.[1]).toEqual(["Papel A4", "3", "R$ 30,00", "100", "R$ 3.000,00"])
     expect(tabela?.at(-1)).toEqual(["Total", "", "", "", "R$ 3.000,00"])
     expect(texto).toContain("Preço de referência total da contratação: R$ 3.000,00")
     // A frase do método fica fora da tabela: é dela que o método volta.
     expect(metodoDeclarado(texto)).toBe("mediana")
   })
 
-  it("a média em dízima vira centavos antes de multiplicar, e a quantidade sai com milhar (homologação, 23/11/2026)", () => {
-    // Três preços de caneta cuja média é 48,9666...: o documento mostrava R$ 48,97 x 500 = R$ 24.483,33.
-    const canetas = porItem([
-      coleta("Caneta azul", "Painel de Preços", "46,00"),
-      coleta("Caneta azul", "Contratações similares", "49,90"),
-      coleta("Caneta azul", "Pesquisa direta", "51,00"),
-    ])
+  it("o total escrito é o do servidor, mesmo que a tela pudesse somar diferente", () => {
+    // O subtotal vem arredondado ao centavo pelo servidor; a tela não multiplica de novo.
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        metodo: "media",
+        itens: [itemDaReferencia({ descricao: "Caneta azul", quantidade: 2000, precoUnitario: 48.97, subtotal: 97940 })],
+        total: 97940,
+      }),
+    )
 
-    expect(apurar(canetas[0]!, "media")).toBe(48.97)
-    const tabela = tabelaDe(textoDoPrecoDeReferencia(canetas, "media", () => 2000))
+    const tabela = tabelaDe(texto)
     expect(tabela?.[1]?.slice(2)).toEqual(["R$ 48,97", "2.000", "R$ 97.940,00"])
     expect(tabela?.at(-1)).toEqual(["Total", "", "", "", "R$ 97.940,00"])
+  })
+
+  it("conta só os preços considerados na coluna de preços", () => {
+    const texto = textoDoPrecoDeReferencia(
+      referencia({ itens: [itemDaReferencia({ coletados: 4, considerados: 3 })] }),
+    )
+
+    expect(tabelaDe(texto)?.[1]?.[1]).toBe("3")
+  })
+
+  it("forma declarada que esta versão da tela não conhece: escreve os números do servidor, sem nomear a forma", () => {
+    // Servidor da API mais novo: a forma está declarada, o cliente não sabe o nome dela e marca formaDesconhecida.
+    const texto = textoDoPrecoDeReferencia(referencia({ metodo: null, formaDesconhecida: true }))
+
+    expect(texto.split("\n")[0]).toBe(
+      "Os preços de referência foram apurados pela forma de cálculo declarada no processo, na forma do"
+        + " Art. 23 da Lei nº 14.133/2021:",
+    )
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[0]).toEqual(["Item", "Preços", "Preço unitário", "Quantidade", "Valor total"])
+    expect(tabela?.[1]).toEqual(["Papel A4", "3", "R$ 30,00", "100", "R$ 3.000,00"])
+    expect(texto).toContain("Preço de referência total da contratação: R$ 3.000,00.")
+    // A forma já está declarada: o texto não pede a declaração nem inventa um nome para ela.
+    expect(texto).not.toContain("ainda não foi declarada")
+    expect(texto).not.toContain("[Declarar a forma de cálculo")
+    expect(texto).not.toContain("Adotou-se")
+    expect(metodoDeclarado(texto)).toBeNull()
   })
 
   it("sem forma de cálculo declarada, não declara a média: mostra as três e deixa a lacuna (§138)", () => {
     // Homologação, 26/11/2026: o "Preencher" escrevia "Adotou-se como método de apuração a média", e o
     // ETP relia essa frase como a forma de cálculo do processo, que ninguém tinha escolhido.
-    const texto = textoDoPrecoDeReferencia(serie, null, () => 100)
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        metodo: null,
+        itens: [itemDaReferencia({ precoUnitario: null, subtotal: null, pendencia: "sem-metodo" })],
+        total: 0,
+        completo: false,
+      }),
+    )
 
     expect(metodoDeclarado(texto)).toBeNull()
     expect(texto).not.toContain("Adotou-se")
     expect(texto).toContain("ainda não foi declarada")
-    expect(tabelaDe(texto)?.[0]).toEqual(["Item", "Preços", "Média", "Mediana", "Menor preço"])
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[0]).toEqual(["Item", "Preços", "Média", "Mediana", "Menor preço"])
+    expect(tabela?.[1]).toEqual(["Papel A4", "3", "R$ 30,00", "R$ 30,00", "R$ 20,00"])
     expect(texto).toContain("[Declarar a forma de cálculo da estimativa")
   })
 
-  it("sem quantidade conhecida, deixa a lacuna em vez de somar zero", () => {
-    const texto = textoDoPrecoDeReferencia(serie, "menor", () => undefined)
+  it("sem forma declarada, o item sem preço considerado fica com as três formas em branco, e não com zero", () => {
+    // O único preço do toner foi desconsiderado: o servidor da API manda o item sem série.
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        metodo: null,
+        itens: [
+          itemDaReferencia({ precoUnitario: null, subtotal: null, pendencia: "sem-metodo" }),
+          itemDaReferencia({
+            itemId: "toner",
+            descricao: "Toner",
+            unidade: "UN",
+            quantidade: 12,
+            coletados: 1,
+            considerados: 0,
+            serie: null,
+            precoUnitario: null,
+            subtotal: null,
+            pendencia: "sem-precos",
+          }),
+        ],
+        total: 0,
+        completo: false,
+      }),
+    )
+
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[1]).toEqual(["Papel A4", "3", "R$ 30,00", "R$ 30,00", "R$ 20,00"])
+    expect(tabela?.[2]).toEqual(["Toner", "0", "", "", ""])
+    expect(texto).not.toContain("R$ 0,00")
+  })
+
+  it("item sem valor total diz o que falta, em vez de somar zero", () => {
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        metodo: "menor",
+        itens: [
+          itemDaReferencia({ quantidade: null, subtotal: null, precoUnitario: null, pendencia: "nao-somavel" }),
+          itemDaReferencia({
+            itemId: "caneta",
+            descricao: "Caneta",
+            coletados: 0,
+            considerados: 0,
+            serie: null,
+            precoUnitario: null,
+            subtotal: null,
+            pendencia: "sem-precos",
+          }),
+          itemDaReferencia({
+            itemId: "toner",
+            descricao: "Toner",
+            precoUnitario: null,
+            subtotal: null,
+            pendencia: "unidade-diferente",
+          }),
+        ],
+        total: 0,
+        completo: false,
+      }),
+    )
 
     // Somar zero faria a estimativa mentir; a lacuna diz o que falta.
-    expect(texto).toContain("[Informar a quantidade deste item")
+    // A pendência é as secretarias pedirem o item em unidades diferentes: a quantidade existe, só não soma.
+    expect(texto).toContain("Papel A4: [Igualar a unidade deste item entre os DFDs das secretarias.]")
+    expect(texto).not.toContain("Informar a quantidade deste item")
+    expect(texto).toContain("Caneta: [Registrar ao menos um preço considerado para este item.]")
+    expect(texto).toContain("Toner: [Corrigir cada preço sem unidade ou em outra unidade")
     expect(texto).toContain("Preço de referência total da contratação: R$ 0,00")
+  })
+
+  it("preço sem unidade ou em outra unidade: o texto diz onde corrigir e o que a correção faz", () => {
+    // O servidor da API dá a mesma pendência ao preço considerado sem unidade registrada (coleta antiga)
+    // e ao que está em unidade diferente da do item.
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        itens: [
+          itemDaReferencia({
+            itemId: "toner",
+            descricao: "Toner",
+            unidade: "UN",
+            precoUnitario: null,
+            subtotal: null,
+            pendencia: "unidade-diferente",
+          }),
+        ],
+        total: 0,
+        completo: false,
+      }),
+    )
+
+    // O caminho que existe: "Corrigir" em Preços Coletados grava o preço na unidade do item.
+    expect(texto).toContain(
+      "Toner: [Corrigir cada preço sem unidade ou em outra unidade em Preços Coletados: ao salvar, ele passa"
+        + " a valer pela unidade do item.]",
+    )
+    expect(texto).not.toContain("Corrigir a unidade dos preços coletados")
+    expect(PENDENCIA_DO_ITEM["unidade-diferente"]).toBe("preço sem unidade ou em unidade diferente da do item")
+  })
+
+  it("item com preço e fora da demanda: o texto pede a inclusão na demanda, e não só a quantidade", () => {
+    // Regressão: o item fora da demanda saía com a frase do item de quantidade não somável, e ele nem está nela.
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        itens: [
+          itemDaReferencia(),
+          itemDaReferencia({
+            itemId: "grampeador",
+            descricao: "Grampeador de mesa",
+            unidade: "UN",
+            quantidade: null,
+            precoUnitario: null,
+            subtotal: null,
+            pendencia: "fora-da-demanda",
+          }),
+        ],
+      }),
+    )
+
+    expect(texto).toContain("Grampeador de mesa: [Incluir este item na Demanda Consolidada, com a quantidade.]")
+    expect(texto).not.toContain("Igualar a unidade deste item")
+    // O item da demanda segue no total, que é o do servidor.
+    expect(texto).toContain("Preço de referência total da contratação: R$ 3.000,00.")
+  })
+
+  it("pendência que esta versão da tela não conhece: rótulo e orientação genéricos, sem lacuna em branco", () => {
+    // Servidor da API mais novo: a pendência chega como "outra". O tipo do contrato pode ainda não a ter.
+    const outra = "outra" as string as ItemDaReferencia["pendencia"]
+    const texto = textoDoPrecoDeReferencia(
+      referencia({
+        itens: [itemDaReferencia({ precoUnitario: null, subtotal: null, pendencia: outra })],
+        total: 0,
+        completo: false,
+      }),
+    )
+
+    expect(texto).toContain("Papel A4: [Conferir os preços deste item em Preços Coletados.]")
+    expect(texto).not.toContain("[undefined]")
+    expect(PENDENCIA_DO_ITEM.outra).toBe("Pendência na pesquisa de preços")
+  })
+})
+
+describe("o preço desconsiderado no cálculo (§166)", () => {
+  const fora = coleta("Papel A4", "Fornecedor", "90,00", {
+    desconsiderada: { motivo: "Preço excessivamente elevado", em: "2026-12-21T12:00:00Z" },
+  })
+  /** O servidor calcula sem o preço desconsiderado: três preços, de 24 a 26. */
+  const semOCaro = serieDoServidor({ menor: 24, maior: 26, media: 25, mediana: 25, variacaoPercentual: 8.3 })
+  const serie = porItem(
+    [coleta("Papel A4", "A", "24,00"), coleta("Papel A4", "B", "25,00"), coleta("Papel A4", "C", "26,00"), fora],
+    comSeries({ "Papel A4": semOCaro }),
+  )
+
+  it("sai da série e do exame, e continua na lista", () => {
+    const [item] = serie
+
+    expect(item?.coletas).toHaveLength(4)
+    expect(item?.desconsideradas).toEqual([fora])
+    expect(item?.serie).toEqual(semOCaro)
+    expect(item?.paraExame).toEqual([])
+    expect(item?.serieCurta).toBe(false)
+  })
+
+  it("a série de três com um desconsiderado fica curta, pela conta do servidor", () => {
+    const [item] = porItem(
+      [coleta("Papel A4", "A", "24,00"), coleta("Papel A4", "B", "25,00"), fora],
+      comSeries({ "Papel A4": serieDoServidor({ precos: 2, curta: true }) }),
+    )
+
+    expect(item?.serieCurta).toBe(true)
+  })
+
+  it("todos desconsiderados: o servidor manda o item sem série, e nada vira zero, NaN ou infinito", () => {
+    const itens = porItem([fora], comSeries({ "Papel A4": null }))
+
+    expect(itens[0]?.serie).toBeNull()
+    expect(itens[0]?.paraExame).toEqual([])
+    // Sem preço considerado o item também não chega a três.
+    expect(itens[0]?.serieCurta).toBe(true)
+    const texto = textoDaAnaliseCritica(itens)
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "0", "", "", "", "", ""])
+    expect(texto).not.toContain("R$ 0,00")
+  })
+
+  it("a série do documento lista o preço, com a situação e o motivo", () => {
+    const texto = textoDaSerie(serie)
+
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[0]?.at(-1)).toBe("Situação")
+    expect(tabela?.filter((linha) => linha.at(-1) === "Desconsiderado")).toHaveLength(1)
+    expect(tabela?.filter((linha) => linha.at(-1) === "Considerado")).toHaveLength(3)
+    expect(texto).toContain(
+      "Preço do item Papel A4 desconsiderado no cálculo: R$ 90,00 (Fornecedor). Motivo: Preço excessivamente elevado.",
+    )
+  })
+
+  it("sem preço desconsiderado, a série não ganha a coluna da situação", () => {
+    const texto = textoDaSerie(porItem([coleta("Papel A4", "A", "24,00")]))
+
+    expect(tabelaDe(texto)?.[0]).not.toContain("Situação")
+    expect(texto).not.toContain("desconsiderado")
+  })
+
+  it("a análise crítica escreve a série sem ele e registra o motivo", () => {
+    const texto = textoDaAnaliseCritica(serie)
+
+    expect(tabelaDe(texto)?.[1]).toEqual([
+      "Papel A4", "3", "R$ 24,00", "R$ 26,00", "R$ 25,00", "R$ 25,00", "8,3%",
+    ])
+    expect(texto).toContain("desconsiderado no cálculo: R$ 90,00 (Fornecedor). Motivo: Preço excessivamente elevado.")
+    // O destoante já foi tratado: não sobra colchete pedindo o critério.
+    expect(texto).not.toContain("[Descrever")
+  })
+
+  it("o motivo que já termina em ponto não ganha outro", () => {
+    const texto = textoDaSerie(
+      porItem([
+        coleta("Papel A4", "X", "90,00", {
+          desconsiderada: { motivo: "Inexequível.", em: "2026-12-21T12:00:00Z" },
+        }),
+      ]),
+    )
+
+    expect(texto).toContain("Motivo: Inexequível.")
+    expect(texto).not.toContain("Inexequível..")
+  })
+})
+
+describe("os parâmetros prioritários (§166)", () => {
+  it("só os incisos I e II são prioritários", () => {
+    expect(ehPrioritaria("sistema-oficial")).toBe(true)
+    expect(ehPrioritaria("contratacao-similar")).toBe(true)
+    // Antes, procurar "§ 1º, I" no fundamento casava também com III, IV e V.
+    expect(ehPrioritaria("referencia-publicada")).toBe(false)
+    expect(ehPrioritaria("fornecedor")).toBe(false)
+    expect(ehPrioritaria("notas-fiscais")).toBe(false)
+    expect(ehPrioritaria("outra")).toBe(false)
+  })
+
+  it("a pesquisa só com fornecedores e mídia não usou fonte prioritária", () => {
+    expect(
+      usouFontePrioritaria([
+        coleta("Papel A4", "Pesquisa direta", "24,00", { tipoDaFonte: "fornecedor" }),
+        coleta("Papel A4", "Mídia", "25,00", { tipoDaFonte: "referencia-publicada" }),
+      ]),
+    ).toBe(false)
+    expect(
+      usouFontePrioritaria([
+        coleta("Papel A4", "Pesquisa direta", "24,00", { tipoDaFonte: "fornecedor" }),
+        coleta("Papel A4", "Painel de Preços / Compras.gov.br - CATMAT 641052", "25,00", {
+          tipoDaFonte: "sistema-oficial",
+        }),
+      ]),
+    ).toBe(true)
   })
 })
 
 describe("o método escolhido", () => {
-  it("volta do texto já gravado na seção — não vive na memória da aba", () => {
-    const texto = textoDoPrecoDeReferencia(
-      porItem([coleta("Papel A4", "Painel", "20,00")]),
-      "menor",
-      () => 10,
-    )
-
-    expect(metodoDeclarado(texto)).toBe("menor")
-    expect(metodoDeclarado(textoDoPrecoDeReferencia(serieMedia, "media", () => 1))).toBe("media")
-    expect(metodoDeclarado(textoDoPrecoDeReferencia(serieMedia, "mediana", () => 1))).toBe(
-      "mediana",
-    )
+  it("volta do texto já gravado na seção: não vive na memória da aba", () => {
+    expect(metodoDeclarado(textoDoPrecoDeReferencia(referencia({ metodo: "menor" })))).toBe("menor")
+    expect(metodoDeclarado(textoDoPrecoDeReferencia(referencia({ metodo: "media" })))).toBe("media")
+    expect(metodoDeclarado(textoDoPrecoDeReferencia(referencia({ metodo: "mediana" })))).toBe("mediana")
   })
 
   it("sem a linha do método, não há escolha a restaurar", () => {
@@ -335,7 +825,79 @@ describe("o método escolhido", () => {
   })
 })
 
-const serieMedia = porItem([
-  coleta("Papel A4", "Painel", "20,00"),
-  coleta("Papel A4", "Notas", "30,00"),
-])
+describe("a unidade do preço na correção", () => {
+  /** O item na demanda consolidada: a unidade e se a quantidade soma entre as secretarias. */
+  const item = (unidade: string, somavel = true) => ({ unidade, somavel })
+
+  it("preço em outra unidade: a correção passa o preço para a unidade do item", () => {
+    expect(ajusteDaUnidade("CX", item("RESMA"))).toEqual({ de: "CX", para: "RESMA" })
+    expect(avisoDoAjusteDaUnidade({ de: "CX", para: "RESMA" })).toBe(
+      "Este preço foi registrado por CX. O item está em RESMA. Ao salvar, o preço passa a valer por RESMA:"
+        + " confira o valor.",
+    )
+  })
+
+  it("preço sem unidade registrada, caso da coleta antiga: a correção grava a unidade do item", () => {
+    expect(ajusteDaUnidade("", item("RESMA"))).toEqual({ de: null, para: "RESMA" })
+    expect(avisoDoAjusteDaUnidade({ de: null, para: "RESMA" })).toBe(
+      "Este preço não tem unidade registrada. Ao salvar, passa a valer por RESMA: confira o valor.",
+    )
+  })
+
+  it("compara como o servidor da API: sem diferença de caixa nem de espaço", () => {
+    // PriceReference.sameUnit do back-end: maiúsculas, sem os espaços.
+    expect(ajusteDaUnidade("resma", item("RESMA"))).toBeNull()
+    expect(ajusteDaUnidade(" M LIN ", item("mlin"))).toBeNull()
+    expect(ajusteDaUnidade("m\tlin", item("M LIN"))).toBeNull()
+    // Acento não é normalizado lá, nem aqui.
+    expect(ajusteDaUnidade("MES", item("MÊS"))).toEqual({ de: "MES", para: "MÊS" })
+    // O espaço rígido não é espaço para o servidor: a unidade com ele é outra.
+    expect(ajusteDaUnidade("M\u00a0LIN", item("M LIN"))).toEqual({ de: "M\u00a0LIN", para: "M LIN" })
+  })
+
+  it("mostra as unidades sem os espaços das pontas", () => {
+    expect(ajusteDaUnidade(" CX ", item(" RESMA "))).toEqual({ de: "CX", para: "RESMA" })
+  })
+
+  it("item fora da demanda não tem unidade a adotar: a correção reenvia a unidade do preço", () => {
+    expect(ajusteDaUnidade("CX", undefined)).toBeNull()
+    expect(ajusteDaUnidade("", undefined)).toBeNull()
+  })
+
+  it("item da demanda sem unidade não tem o que emprestar ao preço", () => {
+    expect(ajusteDaUnidade("CX", item(""))).toBeNull()
+    expect(ajusteDaUnidade("", item("  "))).toBeNull()
+  })
+
+  it("item pedido em unidades diferentes pelas secretarias (não somável): não há troca a fazer", () => {
+    // Regressão: a consolidação mostra a unidade da primeira secretaria (CX), mas o item do processo fica
+    // sem unidade. A correção ia em branco, e o servidor apagava a unidade que o preço tinha.
+    expect(ajusteDaUnidade("UN", item("CX", false))).toBeNull()
+    expect(ajusteDaUnidade("", item("CX", false))).toBeNull()
+    // Somável, a troca segue como antes.
+    expect(ajusteDaUnidade("UN", item("CX", true))).toEqual({ de: "UN", para: "CX" })
+  })
+})
+
+describe("a frase da consulta em erro", () => {
+  it("com a mensagem do erro, ela vem depois da frase", () => {
+    expect(fraseDoErro("Não foi possível calcular o preço de referência.", new Error("Erro interno."))).toBe(
+      "Não foi possível calcular o preço de referência. Erro interno.",
+    )
+  })
+
+  it("sem mensagem, ou só com espaços, fica a frase", () => {
+    expect(fraseDoErro("Não foi possível carregar os itens dos DFDs.", new Error(""))).toBe(
+      "Não foi possível carregar os itens dos DFDs.",
+    )
+    expect(fraseDoErro("Não foi possível carregar os itens dos DFDs.", new Error("  "))).toBe(
+      "Não foi possível carregar os itens dos DFDs.",
+    )
+  })
+})
+
+describe("a frase da demanda sem itens", () => {
+  it("é uma só, para os painéis de quantidades, de valor e da Cotação", () => {
+    expect(SEM_ITENS_NOS_DFDS).toBe("Nenhum item nos DFDs. Cadastre na Demanda Consolidada.")
+  })
+})

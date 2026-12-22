@@ -1,7 +1,8 @@
 "use client";
 
 import { coletaAntiga, problemaDaColeta } from "@/lib/dominio/coleta-de-preco";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   Button,
@@ -29,23 +30,32 @@ import {
   useAtualizarColeta,
   useColetasDoProcesso,
   useConsolidacaoDaDemanda,
+  useDesconsiderarColeta,
+  usePrecoDeReferencia,
+  useReconsiderarColeta,
   useRegistrarColeta,
   useRemoverColeta,
   useProcesso,
 } from "@/lib/api/hooks";
-import type { ColetaDePreco, DadosDaColeta } from "@/lib/api/procurement-client";
-import { canonica, ehFonteCanonica, FONTES_DE_PRECO } from "@/lib/dominio/fontes-de-preco";
+import type { ColetaDePreco, DadosDaColeta, PrecoDeReferencia, TipoDaFonte } from "@/lib/api/procurement-client";
 import {
-  apurar,
+  ajusteDaUnidade,
+  avisoDoAjusteDaUnidade,
+  ehPrioritaria,
   fontesConsultadas,
   fornecedoresIdentificados,
+  fraseDoErro,
+  INCISO_DO_TIPO,
   metodoDeclarado,
+  PENDENCIA_DO_ITEM,
   porItem,
+  ROTULO_DO_METODO,
+  SEM_ITENS_NOS_DFDS,
   textoDaAnaliseCritica,
   textoDasFontes,
   textoDaSerie,
   textoDoPrecoDeReferencia,
-  type MetodoDeApuracao,
+  usouFontePrioritaria,
 } from "@/lib/dominio/pesquisa-de-precos";
 import { problemaNaDataDigitada, problemaNaDataHoraDigitada } from "@/lib/calendario";
 import {
@@ -60,21 +70,65 @@ import {
   SEM_VALOR,
 } from "@/lib/format";
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
-import type { SecaoDocumento } from "@/lib/types";
+import { avisoDoEncerrado, encerraOProcesso } from "@/lib/dominio/despacho";
+import { rotaDoProcesso } from "@/lib/documentos/rotas";
+import type { Processo, SecaoDocumento } from "@/lib/types";
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao";
+import { ANCORA_DA_REABERTURA } from "@/components/processos/reabertura-do-processo";
+
+/** O motivo de tirar um preço do cálculo cabe em 1.000 caracteres, como no servidor da API. */
+const MAXIMO_DO_MOTIVO = 1000;
 
 /**
- * Os parâmetros prioritários do Art. 23, § 1º — incisos I e II.
+ * O aviso da pesquisa com o processo encerrado.
  *
- * <p>O Art. 5º, § 1º da IN SEGES/ME nº 65/2021 manda priorizá-los e justificar
- * quando não for possível usá-los. São os quatro primeiros da lista canônica:
- * sistemas oficiais de preços e contratações similares da Administração.
+ * <p>Encerrado por decisão da autoridade (arquivado, revogado ou anulado), o processo não reabre, e
+ * mandar reabrir seria falso: o aviso diz o que resta, como na tela das manifestações. Fora disso ele
+ * reabre, e o link leva ao cartão "Reabrir Processo" da página do processo: ele fica perto do fim, e a
+ * âncora faz a capa rolar até ele.
+ *
+ * @param oQue o que a reabertura permite fazer, dito depois de "Reabra-o para"
  */
-const PRIORITARIAS = new Set(
-  FONTES_DE_PRECO.filter((f) => f.fundamento.includes("§ 1º, I") || f.fundamento.includes("§ 1º, II")).map(
-    (f) => f.rotulo,
-  ),
-);
+function AvisoDoProcessoEncerrado({
+  processo,
+  oQue = "alterar a pesquisa de preços",
+}: {
+  processo: Processo;
+  oQue?: string;
+}) {
+  const decisao = processo.decisaoDaAutoridade;
+  const reabre = !(decisao && encerraOProcesso(decisao.desfecho));
+  return (
+    <InfoBanner tone="info">
+      {avisoDoEncerrado(decisao, oQue, processo.processoNovo?.numero)}
+      {reabre && (
+        <>
+          {" "}
+          <Link
+            className="font-semibold underline"
+            // A âncora vai depois da consulta (?id=): é o cartão "Reabrir Processo" da capa.
+            href={`${rotaDoProcesso(processo.id)}#${ANCORA_DA_REABERTURA}`}
+          >
+            Abrir o Processo
+          </Link>
+        </>
+      )}
+    </InfoBanner>
+  );
+}
+
+/** A etiqueta do parâmetro da fonte: o tipo vem classificado do servidor da API (§166). */
+function etiquetaDoTipo(tipo: TipoDaFonte): { tom: "success" | "info"; rotulo: string } {
+  const inciso = INCISO_DO_TIPO[tipo];
+  if (inciso == null) return { tom: "info", rotulo: "Outra fonte" };
+  return ehPrioritaria(tipo)
+    ? { tom: "success", rotulo: `Parâmetro prioritário · Art. 23, § 1º, ${inciso}` }
+    : { tom: "info", rotulo: `Art. 23, § 1º, ${inciso}` };
+}
+
+/** As duas consultas da Cotação em erro: a frase de cada uma, com a mensagem do erro em seguida (`fraseDoErro`). */
+const PRECOS_NAO_LISTADOS = "Não foi possível listar os preços coletados.";
+const CALCULO_NAO_FEITO = "Não foi possível calcular o preço de referência.";
 
 interface PropsDoPainel {
   secao: SecaoDocumento;
@@ -90,8 +144,8 @@ interface PropsDoPainel {
  *
  * <p>A seção era folha em branco enquanto a pesquisa não tinha onde existir.
  * Agora ela lê a série coletada e diz quais fontes foram efetivamente usadas —
- * e avisa quando nenhuma delas é um dos parâmetros prioritários, que é o que o
- * Art. 5º, § 1º da IN manda justificar.
+ * e avisa quando nenhuma delas é um dos parâmetros prioritários: a justificativa vale para o órgão
+ * cujo regulamento os preferir, porque o Art. 5º, § 1º da IN, que a pede, é federal.
  */
 export function PainelDasFontes(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
@@ -104,39 +158,40 @@ export function PainelDasFontes(props: PropsDoPainel) {
     );
   }
 
-  const serie = coletas.data ?? [];
+  // A consulta em erro não é pesquisa vazia: a seção diz o erro, e não manda registrar preço.
+  const serie = coletas.isError ? [] : coletas.data;
   const fontes = fontesConsultadas(serie);
   const fornecedores = fornecedoresIdentificados(serie);
-  const usouPrioritaria = fontes.some((f) => PRIORITARIAS.has(canonica(f)));
+  const usouPrioritaria = usouFontePrioritaria(serie);
+  const tipoDe = (fonte: string) => serie.find((c) => c.fonte.trim() === fonte)?.tipoDaFonte ?? "outra";
 
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
-        {serie.length === 0 ? (
+        {coletas.isError ? (
+          <p className="m-0 text-sm text-danger">{fraseDoErro(PRECOS_NAO_LISTADOS, coletas.error)}</p>
+        ) : serie.length === 0 ? (
           <InfoBanner tone="info">
             Nenhum preço coletado. Registre-os em <strong>Preços Coletados</strong>.
           </InfoBanner>
         ) : (
           <>
             <Lista dentro>
-              {fontes.map((fonte) => (
-                <li
-                  key={fonte}
-                  className="flex flex-wrap items-center gap-2 text-sm"
-                >
-                  <span className="min-w-0 flex-1 text-text-1">{fonte}</span>
-                  <Tag tone={PRIORITARIAS.has(canonica(fonte)) ? "success" : "info"}>
-                    {PRIORITARIAS.has(canonica(fonte))
-                      ? "Parâmetro prioritário"
-                      : ehFonteCanonica(fonte)
-                        ? "Parâmetro do Art. 23, § 1º"
-                        : "Outra fonte"}
-                  </Tag>
-                  <span className="text-xs text-text-muted">
-                    {serie.filter((c) => c.fonte === fonte).length} preço(s)
-                  </span>
-                </li>
-              ))}
+              {fontes.map((fonte) => {
+                const etiqueta = etiquetaDoTipo(tipoDe(fonte));
+                return (
+                  <li
+                    key={fonte}
+                    className="flex flex-wrap items-center gap-2 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 text-text-1">{fonte}</span>
+                    <Tag tone={etiqueta.tom}>{etiqueta.rotulo}</Tag>
+                    <span className="text-xs text-text-muted">
+                      {serie.filter((c) => c.fonte.trim() === fonte).length} preço(s)
+                    </span>
+                  </li>
+                );
+              })}
             </Lista>
             {!usouPrioritaria && (
               <InfoBanner tone="warning">
@@ -179,15 +234,25 @@ export function PainelDasFontes(props: PropsDoPainel) {
 }
 
 /**
- * Preços Coletados — Cotação, Art. 23, § 2º.
+ * Preços Coletados: Cotação, Art. 23, § 1º.
  *
  * <p>É aqui que a pesquisa acontece: uma linha por preço obtido, que é o que o
  * Art. 3º da IN chama de "série de preços coletados". As demais seções da
  * Cotação — fontes, análise crítica e preço de referência — leem desta série,
  * em vez de pedir que alguém redigite o mesmo número três vezes.
+ *
+ * <p>Com o processo encerrado a pesquisa não muda (§166): os botões saem, e o
+ * aviso diz o caminho, que é reabrir quando o processo reabre.
+ *
+ * <p>A série curta e o preço que destoa da mediana são os que o servidor da API apontou no preço
+ * de referência (§166): a tela não refaz a conta. Enquanto o cálculo carrega as etiquetas não
+ * aparecem, e com ele em erro a seção diz que não pôde conferi-las.
  */
 export function PainelDasColetas(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
+  const referencia = usePrecoDeReferencia(props.processoId);
+  const processo = useProcesso(props.processoId).data;
+  const encerrado = processo?.encerradoEm != null;
   const [registrando, setRegistrando] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   // O preço digitado e não gravado volta com o formulário aberto (§150).
@@ -208,13 +273,14 @@ export function PainelDasColetas(props: PropsDoPainel) {
   if (coletas.isError) {
     return (
       <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
-        <p className="m-0 text-sm text-danger">Não foi possível listar os preços coletados.</p>
+        <p className="m-0 text-sm text-danger">{PRECOS_NAO_LISTADOS}</p>
       </SectionBlock>
     );
   }
 
   const serie = coletas.data;
-  const itens = porItem(serie);
+  // A releitura que falhou deixa o cálculo antigo no cache: a tela não o usa, diz o erro.
+  const itens = porItem(serie, referencia.isSuccess ? referencia.data : undefined);
 
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
@@ -223,7 +289,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
           <span className="text-sm text-text-3">
             {serie.length} preço(s) obtido(s) em {itens.length} item(ns).
           </span>
-          {!registrando && (
+          {!registrando && !encerrado && (
             <Button
               size="sm"
               variant="secondary"
@@ -235,7 +301,15 @@ export function PainelDasColetas(props: PropsDoPainel) {
           )}
         </div>
 
-        {registrando && (
+        {processo && encerrado && <AvisoDoProcessoEncerrado processo={processo} />}
+
+        {referencia.isError && serie.length > 0 && (
+          <p className="m-0 text-sm text-danger">
+            {fraseDoErro("Não foi possível conferir a série curta e os preços destoantes.", referencia.error)}
+          </p>
+        )}
+
+        {registrando && !encerrado && (
           <FormularioDaColeta
             processoId={props.processoId}
             onPronto={() => setRegistrando(false)}
@@ -244,7 +318,8 @@ export function PainelDasColetas(props: PropsDoPainel) {
         )}
 
         {serie.length === 0
-          ? !registrando && (
+          ? // O vazio aparece sempre que o formulário não está na tela: encerrado, o rascunho não o abre.
+            !(registrando && !encerrado) && (
               <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
                 Nenhum preço coletado.
               </p>
@@ -257,7 +332,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
                 </div>
                 <Lista dentro>
                   {item.coletas.map((coleta) =>
-                    editando === coleta.id ? (
+                    editando === coleta.id && !encerrado ? (
                       <li key={coleta.id}>
                         <FormularioDaColeta
                           processoId={props.processoId}
@@ -272,6 +347,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
                         processoId={props.processoId}
                         coleta={coleta}
                         paraExame={item.paraExame.includes(coleta)}
+                        encerrado={encerrado}
                         onEditar={() => setEditando(coleta.id)}
                       />
                     ),
@@ -307,81 +383,201 @@ export function PainelDasColetas(props: PropsDoPainel) {
 /** Onde o preço por registrar, ou a correção de um registrado, fica na aba (§150). */
 const chaveDaColeta = (processoId: string, coletaId?: string) => `coleta:${processoId}:${coletaId ?? "nova"}`;
 
-/** Uma coleta na lista, com a marcação de exame quando ela destoa das demais. */
+/**
+ * Uma coleta na lista, com a marcação de exame quando ela destoa das demais.
+ *
+ * <p>O preço que não deve contar é <b>desconsiderado com o motivo</b>, e não apagado (§166):
+ * o critério fica descrito no processo, como pede o Art. 6º, § 3º da IN SEGES/ME nº 65/2021 (federal), e apagar
+ * levaria junto a prova de que o preço foi coletado. "Retirar" fica para o preço registrado
+ * por engano.
+ */
 function LinhaDaColeta({
   processoId,
   coleta,
   paraExame,
+  encerrado,
   onEditar,
 }: {
   processoId: string;
   coleta: ColetaDePreco;
   paraExame: boolean;
+  encerrado: boolean;
   onEditar: () => void;
 }) {
   const [confirmando, setConfirmando] = useState(false);
+  const [desconsiderando, setDesconsiderando] = useState(false);
+  const [motivo, setMotivo] = useState("");
   const remover = useRemoverColeta(processoId);
+  const desconsiderar = useDesconsiderarColeta(processoId);
+  const reconsiderar = useReconsiderarColeta(processoId);
   const showToast = useToast();
+  const fora = coleta.desconsiderada;
+  const aoFalhar = (padrao: string) => (erro: unknown) => showToast(erro instanceof Error ? erro.message : padrao);
+  // O que falta para desconsiderar, lido pelo botão travado (guardrail 7).
+  const faltaOMotivo = motivo.trim() === "";
+  const oQueFalta = useId();
+  /*
+    O foco de quem usa o teclado: abrir o motivo desmonta os botões da linha, e fechar desmonta o
+    campo. Sem conduzir, o foco caía no corpo da página nas duas vezes. Ao abrir ele vai ao campo do
+    motivo; ao gravar ou cancelar, volta ao botão que abre o campo (Desconsiderar, que vira
+    Reconsiderar no mesmo lugar depois de gravar). Só volta se ficou sem dono: quem já saiu da linha
+    enquanto o servidor gravava não é puxado de volta.
+  */
+  const campoDoMotivo = useRef<HTMLTextAreaElement>(null);
+  const botaoDoMotivo = useRef<HTMLSpanElement>(null);
+  const abriuOMotivo = useRef(false);
+  useEffect(() => {
+    if (desconsiderando) {
+      abriuOMotivo.current = true;
+      campoDoMotivo.current?.focus();
+      return;
+    }
+    if (!abriuOMotivo.current) return;
+    abriuOMotivo.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) {
+      botaoDoMotivo.current?.querySelector("button")?.focus();
+    }
+  }, [desconsiderando]);
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-semibold text-petroleum">
-            {formatBRL(parseValorBR(coleta.valorUnitario))}
-          </span>
-          <span className="text-sm text-text-1">{coleta.fonte}</span>
-          {paraExame && <Tag tone="warning">Destoa da mediana, examine</Tag>}
-          {coletaAntiga(coleta.coletadoEm) && <Tag tone="warning">Coletado há mais de um ano</Tag>}
-        </div>
-        <p className="m-0 mt-0.5 text-xs text-text-3">
-          {formatData(coleta.coletadoEm)}
-          {coleta.fornecedor ? ` · ${coleta.fornecedor}` : ""}
-          {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
-          {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
-        </p>
-        {/*
-          O lastro do preço: o Art. 3º da IN exige os "documentos que lhe dão
-          suporte", e o preço de sítio eletrônico só se comprova pela captura da
-          página com data e hora visíveis (Art. 5º, III).
-        */}
-        <div className="mt-2">
-          <DocumentoDaColeta processoId={processoId} coleta={coleta} />
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {confirmando ? (
-          <>
-            <span className="text-xs text-text-muted">Retirar da pesquisa?</span>
-            <Button
-              size="sm"
-              variant="danger-soft"
-              disabled={remover.isPending}
-              onClick={() =>
-                remover.mutate(coleta.id, {
-                  onSuccess: () => showToast("Preço retirado da pesquisa."),
-                  onError: (erro) =>
-                    showToast(erro instanceof Error ? erro.message : "Não foi possível retirar o preço."),
-                })
-              }
+    <li className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`font-mono text-sm font-semibold ${fora ? "text-text-muted line-through" : "text-petroleum"}`}
             >
-              {remover.isPending ? "Retirando..." : "Confirmar"}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmando(false)}>
-              Cancelar
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button size="sm" variant="secondary" onClick={onEditar}>
-              Corrigir
-            </Button>
-            <Button size="sm" variant="secondary" icon={<IconTrash size={13} />} onClick={() => setConfirmando(true)}>
-              Retirar
-            </Button>
-          </>
+              {formatBRL(parseValorBR(coleta.valorUnitario))}
+            </span>
+            <span className="text-sm text-text-1">{coleta.fonte}</span>
+            {fora && <Tag tone="neutral">Desconsiderado no cálculo</Tag>}
+            {!fora && paraExame && <Tag tone="warning">Destoa da mediana, examine</Tag>}
+            {coletaAntiga(coleta.coletadoEm) && <Tag tone="warning">Coletado há mais de um ano</Tag>}
+          </div>
+          <p className="m-0 mt-0.5 text-xs text-text-3">
+            {formatData(coleta.coletadoEm)}
+            {coleta.fornecedor ? ` · ${coleta.fornecedor}` : ""}
+            {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
+            {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
+          </p>
+          {fora && <p className="m-0 mt-1 text-xs text-text-3">Motivo: {fora.motivo}</p>}
+          {/*
+            O lastro do preço: a IN exige os "documentos que lhe dão suporte", e o
+            preço de sítio eletrônico só se comprova pela captura da página com
+            data e hora visíveis (Art. 5º, III).
+          */}
+          <div className="mt-2">
+            <DocumentoDaColeta processoId={processoId} coleta={coleta} somenteLeitura={encerrado} />
+          </div>
+        </div>
+        {!encerrado && !desconsiderando && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {confirmando ? (
+              <>
+                <span className="text-xs text-text-muted">Retirar da pesquisa?</span>
+                <Button
+                  size="sm"
+                  variant="danger-soft"
+                  disabled={remover.isPending}
+                  onClick={() =>
+                    remover.mutate(coleta.id, {
+                      onSuccess: () => showToast("Preço retirado da pesquisa."),
+                      onError: aoFalhar("Não foi possível retirar o preço."),
+                    })
+                  }
+                >
+                  {remover.isPending ? "Retirando..." : "Confirmar"}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setConfirmando(false)}>
+                  Cancelar
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button size="sm" variant="secondary" onClick={onEditar}>
+                  Corrigir
+                </Button>
+                {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}
+                <span ref={botaoDoMotivo} className="contents">
+                  {fora ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={reconsiderar.isPending}
+                      onClick={() =>
+                        reconsiderar.mutate(coleta.id, {
+                          onSuccess: () => showToast("Preço de volta ao cálculo."),
+                          onError: aoFalhar("Não foi possível reconsiderar o preço."),
+                        })
+                      }
+                    >
+                      {reconsiderar.isPending ? "Reconsiderando..." : "Reconsiderar"}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="secondary" onClick={() => setDesconsiderando(true)}>
+                      Desconsiderar
+                    </Button>
+                  )}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<IconTrash size={13} />}
+                  onClick={() => setConfirmando(true)}
+                >
+                  Retirar
+                </Button>
+              </>
+            )}
+          </div>
         )}
       </div>
+      {desconsiderando && !encerrado && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-ice p-3">
+          <FormField
+            label="Motivo de Desconsiderar"
+            required
+            hint="O preço segue na pesquisa, fora do cálculo, com este motivo."
+          >
+            <Textarea
+              ref={campoDoMotivo}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value.slice(0, MAXIMO_DO_MOTIVO))}
+              rows={2}
+              ariaLabel="Motivo de Desconsiderar"
+              placeholder="Ex: preço inexequível, muito abaixo dos demais"
+            />
+          </FormField>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              disabled={faltaOMotivo || desconsiderar.isPending}
+              ariaDescribedBy={oQueFalta}
+              onClick={() =>
+                desconsiderar.mutate(
+                  { coletaId: coleta.id, motivo },
+                  {
+                    onSuccess: () => {
+                      setDesconsiderando(false);
+                      setMotivo("");
+                      showToast("Preço desconsiderado no cálculo.");
+                    },
+                    onError: aoFalhar("Não foi possível desconsiderar o preço."),
+                  },
+                )
+              }
+            >
+              {desconsiderar.isPending ? "Gravando..." : "Desconsiderar Preço"}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setDesconsiderando(false)}>
+              Cancelar
+            </Button>
+            <p id={oQueFalta} className={faltaOMotivo ? "m-0 text-xs text-text-muted" : "sr-only"}>
+              {faltaOMotivo ? "Informe o motivo de desconsiderar o preço." : "Tudo certo para gravar."}
+            </p>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -451,11 +647,34 @@ function FormularioDaColeta({
 
   const itensDaDemanda = consolidacao.data?.itens ?? [];
   const pendente = registrar.isPending || atualizar.isPending;
-  const impedimento =
-    dados.itemId.trim() === ""
-      ? "Informe a que item este preço se refere."
+  /*
+    O preço sem unidade, ou em unidade diferente da do item, deixa o item sem preço de referência. A
+    correção dele vai sem unidade, e o servidor da API grava a do item da demanda: a tela avisa a troca
+    e quem corrige confere o valor, porque nada é convertido. O preço na unidade do item, o de item
+    que saiu da demanda e o de item que as secretarias pediram em unidades diferentes (não somável, sem
+    unidade a emprestar) reenviam a unidade que têm.
+  */
+  const ajuste = coleta
+    ? ajusteDaUnidade(
+        coleta.unidade,
+        itensDaDemanda.find((item) => item.id === coleta.itemId),
+      )
+    : null;
+  // Sem item na demanda não há a que ligar o preço: a tela diz onde cadastrar, em vez de um campo morto (§166).
+  // Só vale com a resposta do servidor: a consulta que falhou não prova que o processo está sem itens.
+  const semItens = !coleta && consolidacao.isSuccess && itensDaDemanda.length === 0;
+  // Sem a lista de itens o campo do item fica desabilitado: o botão diz a causa, e não pede a escolha.
+  const faltaOItem = consolidacao.isError
+    ? "Não foi possível carregar os itens do processo. Recarregue a página."
+    : consolidacao.isLoading
+      ? "Carregando os itens do processo..."
+      : "Informe a que item este preço se refere.";
+  const impedimento = semItens
+    ? "O processo ainda não tem itens na Demanda Consolidada."
+    : dados.itemId.trim() === ""
+      ? faltaOItem
       : dados.fonte.trim() === ""
-        ? "Escolha a fonte consultada. O Art. 3º da IN exige a caracterização das fontes."
+        ? "Escolha a fonte consultada."
         : parseValorBR(dados.valorUnitario) <= 0
           ? "Informe o preço obtido."
           : dados.coletadoEm.trim() === ""
@@ -471,7 +690,11 @@ function FormularioDaColeta({
   const motivo = `motivo-coleta-${coleta?.id ?? "nova"}`;
 
   const gravar = () => {
-    const corpo = { ...dados, coletadoEm: deCampoDataHora(dados.coletadoEm) };
+    const corpo = {
+      ...dados,
+      unidade: ajuste ? "" : dados.unidade,
+      coletadoEm: deCampoDataHora(dados.coletadoEm),
+    };
     const aoFalhar = (erro: unknown) =>
       showToast(erro instanceof Error ? erro.message : "Não foi possível gravar o preço.");
     if (coleta) {
@@ -503,37 +726,62 @@ function FormularioDaColeta({
       {local.recuperado && (
         <RascunhoRecuperado className="mb-3.5" recuperado={local.recuperado} onDescartar={local.descartar} />
       )}
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <div className="min-w-0">
-          <FormField label="Item Pesquisado" required>
-            {itensDaDemanda.length > 0 && !coleta ? (
-              <Dropdown
-                value={dados.itemId}
-                onChange={(valor) => {
-                  const item = itensDaDemanda.find((candidate) => candidate.id === valor);
-                  setDados((atual) => ({
-                    ...atual,
-                    itemId: valor,
-                    item: item?.descricao ?? "",
-                    unidade: item?.unidade ?? "",
-                  }));
-                }}
-                ariaLabel="Item Pesquisado"
-                options={[
-                  { value: "", label: "Selecione o item..." },
-                  ...itensDaDemanda.map((i) => ({ value: i.id, label: `${i.descricao} · ${i.unidade}` })),
-                ]}
-              />
-            ) : (
-              <Input
-                value={dados.item}
-                disabled
-                ariaLabel="Item Pesquisado"
-                placeholder={consolidacao.isLoading ? "Carregando os itens do processo..." : "Ex: Papel A4 75 g/m²"}
-              />
-            )}
-          </FormField>
+      {semItens && (
+        <div className="mb-3.5">
+          <InfoBanner tone="warning">
+            O processo ainda não tem itens. Cadastre-os na <strong>Demanda Consolidada</strong> e volte para
+            registrar os preços.{" "}
+            <Link className="font-semibold underline" href={rotaDoProcesso(processoId)}>
+              Abrir a Demanda Consolidada
+            </Link>
+          </InfoBanner>
         </div>
+      )}
+      {ajuste && (
+        <div className="mb-3.5">
+          <InfoBanner tone="warning">{avisoDoAjusteDaUnidade(ajuste)}</InfoBanner>
+        </div>
+      )}
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        {/* Sem item na demanda o campo não tem o que oferecer: o aviso acima fica no lugar dele. */}
+        {!semItens && (
+          <div className="min-w-0">
+            <FormField label="Item Pesquisado" required>
+              {itensDaDemanda.length > 0 && !coleta ? (
+                <Dropdown
+                  value={dados.itemId}
+                  onChange={(valor) => {
+                    const item = itensDaDemanda.find((candidate) => candidate.id === valor);
+                    setDados((atual) => ({
+                      ...atual,
+                      itemId: valor,
+                      item: item?.descricao ?? "",
+                      unidade: item?.unidade ?? "",
+                    }));
+                  }}
+                  ariaLabel="Item Pesquisado"
+                  options={[
+                    { value: "", label: "Selecione o item..." },
+                    ...itensDaDemanda.map((i) => ({ value: i.id, label: `${i.descricao} · ${i.unidade}` })),
+                  ]}
+                />
+              ) : (
+                <Input
+                  value={dados.item}
+                  disabled
+                  ariaLabel="Item Pesquisado"
+                  placeholder={
+                    consolidacao.isLoading
+                      ? "Carregando os itens do processo..."
+                      : consolidacao.isError
+                        ? "Não foi possível carregar os itens do processo."
+                        : "Ex: Papel A4 75 g/m²"
+                  }
+                />
+              )}
+            </FormField>
+          </div>
+        )}
         <div className="min-w-0">
           <FormField label="Fonte Consultada" required hint="Art. 23, § 1º.">
             <CampoDeFonteDePreco
@@ -549,7 +797,7 @@ function FormularioDaColeta({
           </FormField>
         </div>
         <div className="min-w-0">
-          <FormField label="Data e Hora da Coleta" required hint="Hora exigida para mídia e sítio eletrônico.">
+          <FormField label="Data e Hora da Coleta" required hint="A hora importa para mídia e sítio eletrônico.">
             <DateTimeInput
               value={paraOCampoDaColeta(dados.coletadoEm)}
               onChange={(valor) => trocar("coletadoEm", valor)}
@@ -569,7 +817,7 @@ function FormularioDaColeta({
           </FormField>
         </div>
         <div className="min-w-0">
-          <FormField label="CNPJ ou CPF" hint="Exigido na pesquisa direta.">
+          <FormField label="CNPJ ou CPF" hint="Informe na pesquisa direta com fornecedores.">
             <Input
               value={dados.documentoDoFornecedor ?? ""}
               onChange={(e) => trocar("documentoDoFornecedor", e.target.value)}
@@ -622,9 +870,14 @@ function FormularioDaColeta({
  * descarte</b>: o § 3º exige critério "fundamentado e descrito no processo", e
  * quem o fundamenta é quem responde pelos autos. Sumir com um preço sozinha
  * seria a plataforma assinando no lugar do servidor.
+ *
+ * <p>Os números da tabela, a série curta e o preço destoante são os do preço de referência do
+ * servidor da API (§166), os mesmos da seção 5, do ETP, do TR e da capa: a tela agrupa as coletas e
+ * não calcula. Com o cálculo em erro a seção diz isso no lugar da tabela, e o texto segue editável.
  */
 export function PainelDaAnaliseCritica(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
+  const referencia = usePrecoDeReferencia(props.processoId);
 
   if (coletas.isPending) {
     return (
@@ -634,16 +887,25 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
     );
   }
 
-  const serie = coletas.data ?? [];
-  const itens = porItem(serie);
+  // A consulta em erro não é pesquisa vazia: a seção diz o erro, e não manda registrar preço.
+  const serie = coletas.isError ? [] : coletas.data;
+  // A releitura que falhou deixa o cálculo antigo no cache: a tela não o usa, diz o erro.
+  const calculo = referencia.isSuccess ? referencia.data : undefined;
+  const itens = porItem(serie, calculo);
 
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
-        {itens.length === 0 ? (
+        {coletas.isError ? (
+          <p className="m-0 text-sm text-danger">{fraseDoErro(PRECOS_NAO_LISTADOS, coletas.error)}</p>
+        ) : itens.length === 0 ? (
           <InfoBanner tone="info">
             Nenhum preço coletado. Registre-os em <strong>Preços Coletados</strong>.
           </InfoBanner>
+        ) : referencia.isPending ? (
+          <InlineSpinner label="Calculando o preço de referência..." />
+        ) : referencia.isError ? (
+          <p className="m-0 text-sm text-danger">{fraseDoErro(CALCULO_NAO_FEITO, referencia.error)}</p>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -651,7 +913,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
                     <th className="py-2 pr-3 font-semibold">Item</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Preços</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
                     <th className="py-2 pr-3 text-right font-semibold">Menor</th>
                     <th className="py-2 pr-3 text-right font-semibold">Média</th>
                     <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
@@ -659,16 +921,27 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                   </tr>
                 </thead>
                 <tbody>
-                  {itens.map((item) => (
-                    <tr key={item.item} className="border-b border-border-soft">
-                      <td className="py-2 pr-3 text-text-1">{item.item}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-text-3">{item.precos.length}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-text-3">{formatBRL(item.menor)}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-text-3">{formatBRL(item.media)}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-text-3">{formatBRL(item.mediana)}</td>
-                      <td className="py-2 text-right font-mono text-text-3">{formatBRL(item.maior)}</td>
-                    </tr>
-                  ))}
+                  {itens.map((item) => {
+                    // Sem preço considerado o servidor não manda série: não há número a mostrar.
+                    const valor = (v: number | undefined) => (v === undefined ? SEM_VALOR : formatBRL(v));
+                    return (
+                      <tr key={item.itemId} className="border-b border-border-soft">
+                        <td className="py-2 pr-3 text-text-1">
+                          {item.item}
+                          {item.desconsideradas.length > 0 && (
+                            <span className="ml-2 text-xs text-text-muted">
+                              {item.desconsideradas.length} desconsiderado(s)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-text-3">{item.serie?.precos ?? 0}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.menor)}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.media)}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.mediana)}</td>
+                        <td className="py-2 text-right font-mono text-text-3">{valor(item.serie?.maior)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -679,7 +952,8 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
             )}
             {itens.some((i) => i.paraExame.length > 0) && (
               <InfoBanner tone="info">
-                Há preços que destoam da mediana. Mantenha-os ou desconsidere-os, justificando nesta seção.
+                Há preços que destoam da mediana. Mantenha-os, justificando nesta seção, ou desconsidere-os com o
+                motivo em <strong>Preços Coletados</strong>.
               </InfoBanner>
             )}
           </>
@@ -699,7 +973,8 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           texto={props.rascunho}
           setTexto={props.setRascunho}
           preenchimentos={
-            itens.length > 0
+            // O texto escreve os números do servidor: sem eles, ou com a releitura em voo, não é oferecido.
+            itens.length > 0 && calculo !== undefined && !referencia.isFetching
               ? [dadosDoProcesso("escreve a análise a partir da série de preços.", () => textoDaAnaliseCritica(itens))]
               : []
           }
@@ -710,86 +985,192 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
 }
 
 /**
+ * O pedido da forma de cálculo, quando declará-la apura algum preço.
+ *
+ * <p>O campo da forma fica na Estimativa do Processo, logo abaixo, e só existe com o processo lido e
+ * em andamento. Encerrado, a declaração é recusada pelo servidor da API: o aviso do encerrado fica
+ * no lugar do pedido, com o caminho de reabrir quando o processo reabre. Enquanto o processo não
+ * chegou, ou quando a consulta dele falhou, a tela diz o que falta sem apontar um campo que não está lá.
+ */
+function PedidoDaFormaDeCalculo({ processo }: { processo: Processo | undefined }) {
+  if (processo?.encerradoEm != null) {
+    return <AvisoDoProcessoEncerrado processo={processo} oQue="declarar a forma de cálculo" />;
+  }
+  return (
+    <InfoBanner tone="warning">
+      {processo && processo.status !== "concluido"
+        ? "Declare a forma de cálculo abaixo para apurar o preço de referência."
+        : "A forma de cálculo não foi declarada. Sem ela não há preço de referência."}
+    </InfoBanner>
+  );
+}
+
+/** O item com preço que saiu da demanda vem marcado pelo servidor da API; os demais são os da demanda. */
+const semItemNaDemanda = (dados: PrecoDeReferencia) =>
+  dados.itens.every((item) => item.pendencia === "fora-da-demanda");
+
+/** Há preço coletado, de qualquer item, considerado ou não. */
+const comPrecoColetado = (dados: PrecoDeReferencia) => dados.itens.some((item) => item.coletados > 0);
+
+/**
+ * Os números da seção 5, como o servidor da API os calculou.
+ *
+ * <p>Sem item na demanda não há o que apurar: nem total, nem parcial, só onde cadastrar os itens.
+ * Sem forma declarada, a tela mostra as três formas e só pede a declaração quando ela apura algum
+ * preço, isto é, quando algum item da demanda tem preço considerado. É a regra do painel de valor e
+ * da capa: só com preço de item que saiu da demanda, ou com todos os preços do item desconsiderados,
+ * declarar não muda nada.
+ */
+function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferencia; processo: Processo | undefined }) {
+  const centavos = (valor: number) => formatBRL(Math.round(valor * 100) / 100);
+
+  if (semItemNaDemanda(dados)) return <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>;
+  if (!comPrecoColetado(dados)) {
+    return (
+      <InfoBanner tone="info">
+        Nenhum preço coletado. Registre-os em <strong>Preços Coletados</strong>.
+      </InfoBanner>
+    );
+  }
+  if (dados.metodo == null && !dados.formaDesconhecida) {
+    const declararApura = dados.itens.some((item) => item.pendencia !== "fora-da-demanda" && item.considerados > 0);
+    return (
+      <>
+        {declararApura && <PedidoDaFormaDeCalculo processo={processo} />}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
+                <th className="py-2 pr-3 font-semibold">Item</th>
+                <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
+                <th className="py-2 pr-3 text-right font-semibold">Média</th>
+                <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
+                <th className="py-2 text-right font-semibold">Menor Preço</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dados.itens.map((item) => (
+                <tr key={item.itemId} className="border-b border-border-soft">
+                  <td className="py-2 pr-3 text-text-1">{item.descricao}</td>
+                  <td className="py-2 pr-3 text-right font-mono text-text-3">{item.considerados}</td>
+                  <td className="py-2 pr-3 text-right font-mono text-text-3">
+                    {item.serie ? centavos(item.serie.media) : SEM_VALOR}
+                  </td>
+                  <td className="py-2 pr-3 text-right font-mono text-text-3">
+                    {item.serie ? centavos(item.serie.mediana) : SEM_VALOR}
+                  </td>
+                  <td className="py-2 text-right font-mono text-text-3">
+                    {item.serie ? centavos(item.serie.menor) : SEM_VALOR}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
+              <th className="py-2 pr-3 font-semibold">Item</th>
+              <th className="py-2 pr-3 text-right font-semibold">Preço Apurado</th>
+              <th className="py-2 pr-3 text-right font-semibold">Quantidade</th>
+              <th className="py-2 text-right font-semibold">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dados.itens.map((item) => (
+              <tr key={item.itemId} className="border-b border-border-soft">
+                <td className="py-2 pr-3 text-text-1">
+                  {item.descricao}
+                  {item.pendencia && (
+                    <span className="ml-2 text-xs text-tint-warning-fg">{PENDENCIA_DO_ITEM[item.pendencia]}</span>
+                  )}
+                </td>
+                <td className="py-2 pr-3 text-right font-mono text-text-3">
+                  {item.precoUnitario == null ? SEM_VALOR : formatBRL(item.precoUnitario)}
+                </td>
+                <td className="py-2 pr-3 text-right font-mono text-text-3">
+                  {item.quantidade == null ? SEM_VALOR : formatNumeroBR(item.quantidade)}
+                </td>
+                <td className="py-2 text-right font-mono font-semibold text-petroleum">
+                  {item.subtotal == null ? SEM_VALOR : formatBRL(item.subtotal)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
+        <span className="text-sm text-text-3">
+          Preço de referência total{" "}
+          <strong className="font-mono text-base text-petroleum">{formatBRL(dados.total)}</strong>
+          {dados.metodo != null && (
+            <span className="ml-2 text-xs text-text-muted">{ROTULO_DO_METODO[dados.metodo]}</span>
+          )}
+        </span>
+        {/*
+          Uma regra só: completo, no servidor da API, é todo item da demanda com subtotal (ADR-145 do
+          back-end). A divergência da demanda que não impede a soma não o derruba.
+        */}
+        <Tag tone={dados.completo ? "info" : "warning"}>
+          {dados.completo
+            ? "É este valor que embasa a estimativa do ETP e do TR"
+            : "Parcial: há item da demanda sem preço de referência"}
+        </Tag>
+      </div>
+    </>
+  );
+}
+
+/**
  * Metodologia e Preço de Referência — Cotação, Art. 23, caput.
  *
  * <p>O método é escolha do servidor entre os três que o Art. 6º admite — média,
- * mediana ou menor valor. A plataforma calcula os três e grava o escolhido na
- * memória de cálculo, que é o que o Art. 3º exige que conste da pesquisa.
+ * mediana ou menor valor. O preço de cada item e o total vêm calculados do
+ * servidor da API (§166): é o mesmo número que o ETP, o TR e a capa do processo
+ * mostram. Sem forma de cálculo declarada não há preço de referência: a tela
+ * mostra as três formas, e não assume a média.
+ *
+ * <p>A forma que esta versão da tela não conhece (servidor da API mais novo) está
+ * declarada: os preços, os subtotais e o total aparecem como vieram, sem o nome da
+ * forma e sem o pedido de declarar.
+ *
+ * <p>Com o cálculo em erro, a frase do erro fica no lugar dos números e o resto da seção segue: a
+ * Estimativa do Processo, o texto, as tabelas e a IA não dependem dele. Só a memória do "Preencher"
+ * sai, porque escreve os números, e também não é oferecida enquanto uma releitura está em voo: o
+ * número em cache pode ser o de antes da última alteração da pesquisa.
  */
 export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
-  const coletas = useColetasDoProcesso(props.processoId);
-  const consolidacao = useConsolidacaoDaDemanda(props.processoId);
+  const referencia = usePrecoDeReferencia(props.processoId);
 
   // O método é do processo (ADR-051 do back-end): o ETP e o TR apuram por ele.
   const processo = useProcesso(props.processoId);
   const estimativa = processo.data?.estimativa;
-  // Sem forma declarada, a tela mostra a média só como referência, e o texto não a declara (§138).
-  const metodoDeclaradoNoProcesso: MetodoDeApuracao | null = estimativa?.metodo ?? null;
-  const metodo: MetodoDeApuracao = metodoDeclaradoNoProcesso ?? "media";
 
-  if (coletas.isPending) {
+  if (referencia.isPending) {
     return (
       <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
-        <InlineSpinner label="Consultando os preços coletados..." />
+        <InlineSpinner label="Calculando o preço de referência..." />
       </SectionBlock>
     );
   }
 
-  const itens = porItem(coletas.data ?? []);
-  const quantidadePor = (item: string) =>
-    (consolidacao.data?.itens ?? []).find((i) => i.descricao.trim().toLowerCase() === item.trim().toLowerCase())?.total;
-  const total = itens.reduce((soma, item) => {
-    const quantidade = quantidadePor(item.item);
-    return quantidade == null ? soma : soma + apurar(item, metodo) * quantidade;
-  }, 0);
+  // A releitura que falhou deixa o cálculo antigo no cache: a tela não o usa, diz o erro.
+  const dados = referencia.isError ? undefined : referencia.data;
+  const comPesquisa = dados !== undefined && comPrecoColetado(dados);
 
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
-        {itens.length === 0 ? (
-          <InfoBanner tone="info">
-            Nenhum preço coletado. Registre-os em <strong>Preços Coletados</strong>.
-          </InfoBanner>
+        {referencia.isError ? (
+          <p className="m-0 text-sm text-danger">{fraseDoErro(CALCULO_NAO_FEITO, referencia.error)}</p>
         ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
-                    <th className="py-2 pr-3 font-semibold">Item</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Preço Apurado</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Quantidade</th>
-                    <th className="py-2 text-right font-semibold">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {itens.map((item) => {
-                    const unitario = apurar(item, metodo);
-                    const quantidade = quantidadePor(item.item);
-                    return (
-                      <tr key={item.item} className="border-b border-border-soft">
-                        <td className="py-2 pr-3 text-text-1">{item.item}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{formatBRL(unitario)}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">
-                          {quantidade == null ? SEM_VALOR : formatNumeroBR(quantidade)}
-                        </td>
-                        <td className="py-2 text-right font-mono font-semibold text-petroleum">
-                          {quantidade == null ? SEM_VALOR : formatBRL(unitario * quantidade)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
-              <span className="text-sm text-text-3">
-                Preço de referência total{" "}
-                <strong className="font-mono text-base text-petroleum">{formatBRL(total)}</strong>
-              </span>
-              <Tag tone="info">É este valor que embasa a estimativa do ETP e do TR</Tag>
-            </div>
-          </>
+          <NumerosDoPrecoDeReferencia dados={referencia.data} processo={processo.data} />
         )}
 
         <EstimativaDoProcesso
@@ -810,7 +1191,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           rascunho={props.rascunho}
           setRascunho={props.setRascunho}
           estimativa={estimativa}
-          comPesquisa={itens.length > 0}
+          comPesquisa={comPesquisa}
         />
         <CaminhosDaSecao
           gerando={props.gerando}
@@ -818,10 +1199,11 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           texto={props.rascunho}
           setTexto={props.setRascunho}
           preenchimentos={
-            itens.length > 0
+            // Sem item na demanda a memória só teria o total zero: o preenchimento não é oferecido.
+            dados !== undefined && comPesquisa && !semItemNaDemanda(dados) && !referencia.isFetching
               ? [
                   dadosDoProcesso("escreve a memória de cálculo a partir da série de preços.", () =>
-                    textoDoPrecoDeReferencia(itens, metodoDeclaradoNoProcesso, quantidadePor),
+                    textoDoPrecoDeReferencia(dados),
                   ),
                 ]
               : []

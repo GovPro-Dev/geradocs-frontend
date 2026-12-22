@@ -1,6 +1,7 @@
 import "client-only";
 
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
+import type { components } from "@/lib/api/gerado/v1";
 import { ordenar } from "@/lib/documentos";
 import { formatNumeroBR, parseValorBR } from "@/lib/format";
 import type {
@@ -143,6 +144,27 @@ function incorporacaoDe(item: ProcessoApi): Pick<Processo, "incorporacao"> {
   return { incorporacao: { abertoNoOrgaoEm: item.externalOpenedOn, incorporadoEm: item.importedAt } };
 }
 
+/**
+ * A estimativa de valor do processo, quando o servidor diz que ela foi declarada.
+ *
+ * <p>A forma de cálculo que a tela não conhece não é a não declarada: vem sem nome e com
+ * `formaDesconhecida`, para a tela não pedir de novo uma escolha que o processo já tem. O código
+ * dela fica em `formaNoServidor`, como o servidor mandou: é ele que volta ao servidor quando só a
+ * fonte é gravada (`declararEstimativaReal`).
+ */
+function estimativaDe(item: ProcessoApi): Pick<Processo, "estimativa"> {
+  const forma = item.priceEstimationMethod;
+  if (!forma && !item.priceResearchSource) return {};
+  const metodo = forma ? valorConhecido(METODOS, forma) : undefined;
+  return {
+    estimativa: {
+      ...(metodo ? { metodo } : {}),
+      ...(forma && !metodo ? { formaDesconhecida: true as const, formaNoServidor: forma } : {}),
+      ...(item.priceResearchSource ? { fonte: item.priceResearchSource } : {}),
+    },
+  };
+}
+
 function mapear(item: ProcessoApi): Processo {
   const modalidade = modalidadesDaApi[item.modality];
   if (!modalidade) {
@@ -168,14 +190,7 @@ function mapear(item: ProcessoApi): Processo {
     ...(item.optionalDocuments === undefined
       ? {}
       : { opcionais: { total: item.optionalDocuments, concluidos: item.optionalDocumentsDone ?? 0 } }),
-    ...(item.priceEstimationMethod || item.priceResearchSource
-      ? {
-          estimativa: {
-            ...(item.priceEstimationMethod ? { metodo: METODOS[item.priceEstimationMethod] } : {}),
-            ...(item.priceResearchSource ? { fonte: item.priceResearchSource } : {}),
-          },
-        }
-      : {}),
+    ...estimativaDe(item),
     encerradoEm: item.closedAt,
     justificativaEncerramento: item.closureNote,
     valorEstimado: Number(item.estimatedValue),
@@ -536,7 +551,7 @@ export async function encerrarProcessoReal(
  */
 export async function declararEstimativaReal(
   id: string,
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string },
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string },
 ): Promise<Processo> {
   const fonte = estimativa.fonte?.trim() ?? "";
   return mapear(
@@ -545,7 +560,8 @@ export async function declararEstimativaReal(
       {
         method: "PUT",
         body: JSON.stringify({
-          method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : null,
+          // A forma que a tela não sabe nomear volta como veio: gravar só a fonte não a apaga.
+          method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : (estimativa.formaNoServidor ?? null),
           source: fonte === "" ? null : fonte,
         }),
       },
@@ -558,7 +574,7 @@ export async function reabrirProcessoReal(id: string, motivo: string): Promise<P
   return mapear(
     await requisicaoProtegida<ProcessoApi>(
       `/procurement-processes/${encodeURIComponent(id)}/reopening`,
-      { method: "POST", body: JSON.stringify({ reason: motivo }) },
+      { method: "POST", body: JSON.stringify({ reason: motivo.trim() }) },
     ),
   );
 }
@@ -702,10 +718,16 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED: "retificacao_externa_anexada",
   DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED: "retificacao_externa_aplicada",
   DFD_UPDATED: "dfd_atualizado",
+  DFD_REMOVED: "dfd_removido",
   PRICE_QUOTE_RECORDED: "cotacao_registrada",
   PRICE_QUOTE_UPDATED: "cotacao_alterada",
+  PRICE_QUOTE_REMOVED: "cotacao_retirada",
   MARKET_ALTERNATIVE_RECORDED: "alternativa_de_mercado",
+  MARKET_ALTERNATIVE_UPDATED: "alternativa_de_mercado_alterada",
+  MARKET_ALTERNATIVE_REMOVED: "alternativa_de_mercado_retirada",
   BUDGET_APPROPRIATION_DECLARED: "dotacao_declarada",
+  BUDGET_APPROPRIATION_UPDATED: "dotacao_alterada",
+  BUDGET_APPROPRIATION_REMOVED: "dotacao_retirada",
   NOTICE_PUBLICATION_DECLARED: "publicacao_do_edital",
   PATH_ASSESSED: "caminho_sugerido",
   PATH_CHOSEN: "caminho_escolhido",
@@ -1211,16 +1233,56 @@ export interface ColetaDePreco {
    */
   documento: { nome: string; tipo: string; bytes: number; resumo: string } | null;
   registradaEm: string;
+  /**
+   * O parâmetro do Art. 23, § 1º, a que a fonte pertence, classificado pelo servidor da API (§166).
+   * A tela não deduz o inciso do texto da fonte.
+   */
+  tipoDaFonte: TipoDaFonte;
+  /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
+  desconsiderada: { motivo: string; em: string } | null;
 }
 
+/** Os parâmetros do Art. 23, § 1º, Lei 14.133/21, na ordem dos incisos; `outra` é o que não é nenhum deles. */
+export type TipoDaFonte =
+  | "sistema-oficial"
+  | "contratacao-similar"
+  | "referencia-publicada"
+  | "fornecedor"
+  | "notas-fiscais"
+  | "outra";
+
+/**
+ * O valor da tela para um código do servidor da API.
+ *
+ * <p>Devolve `undefined` quando o servidor é mais novo que a tela e manda um código que ela ainda
+ * não conhece: quem chama diz o que a tela mostra nesse caso. Só vale o que o mapa declara, e não
+ * o que todo objeto herda (`constructor`, `toString`).
+ */
+function valorConhecido<T>(mapa: Readonly<Record<string, T>>, codigo: string): T | undefined {
+  return Object.hasOwn(mapa, codigo) ? mapa[codigo] : undefined;
+}
+
+const TIPO_DA_FONTE: Record<NonNullable<ColetaDaApi["sourceKind"]>, TipoDaFonte> = {
+  OFFICIAL_SYSTEM: "sistema-oficial",
+  SIMILAR_CONTRACT: "contratacao-similar",
+  PUBLISHED_REFERENCE: "referencia-publicada",
+  DIRECT_SUPPLIER: "fornecedor",
+  INVOICE_BASE: "notas-fiscais",
+  OTHER: "outra",
+};
+
 /** Os campos que o registro e a correção enviam — é a mesma coleta. */
-export type DadosDaColeta = Omit<ColetaDePreco, "id" | "registradaEm" | "documento">;
+export type DadosDaColeta = Omit<
+  ColetaDePreco,
+  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "desconsiderada"
+>;
 
 interface ColetaDaApi {
   id: string;
   itemId: string;
   item: string;
-  unit: string;
+  /** Nula ou ausente no preço antigo, gravado antes de a coleta guardar a unidade. */
+  unit?: string | null;
   source: string;
   unitPrice: number;
   collectedAt: string;
@@ -1230,6 +1292,16 @@ interface ColetaDaApi {
   note?: string | null;
   file?: { fileName: string; mediaType: string; byteSize: number; sha256: string } | null;
   registeredAt: string;
+  sourceKind?:
+    | "OFFICIAL_SYSTEM"
+    | "SIMILAR_CONTRACT"
+    | "PUBLISHED_REFERENCE"
+    | "DIRECT_SUPPLIER"
+    | "INVOICE_BASE"
+    | "OTHER"
+    | null;
+  disregardedAt?: string | null;
+  disregardedReason?: string | null;
 }
 
 function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
@@ -1237,7 +1309,7 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
     id: coleta.id,
     itemId: coleta.itemId,
     item: coleta.item,
-    unidade: coleta.unit,
+    unidade: coleta.unit ?? "",
     fonte: coleta.source,
     valorUnitario: formatNumeroBR(coleta.unitPrice),
     coletadoEm: coleta.collectedAt,
@@ -1254,6 +1326,12 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
         }
       : null,
     registradaEm: coleta.registeredAt,
+    // O tipo que a tela não conhece fica como o ausente: nenhum inciso é presumido.
+    tipoDaFonte: (coleta.sourceKind ? valorConhecido(TIPO_DA_FONTE, coleta.sourceKind) : undefined) ?? "outra",
+    desconsiderada:
+      coleta.disregardedAt && coleta.disregardedReason
+        ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
+        : null,
   };
 }
 
@@ -1261,7 +1339,8 @@ function corpoDaColeta(dados: DadosDaColeta) {
   return JSON.stringify({
     itemId: dados.itemId,
     item: dados.item.trim(),
-    unit: dados.unidade.trim(),
+    // Em branco, o servidor grava a unidade do item.
+    unit: (dados.unidade ?? "").trim(),
     source: dados.fonte.trim(),
     unitPrice: parseValorBR(dados.valorUnitario),
     collectedAt: dados.coletadoEm,
@@ -1310,6 +1389,161 @@ export async function removerColeta(processoId: string, coletaId: string): Promi
   await requisicaoProtegida<unknown>(
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}`,
     { method: "DELETE" },
+  );
+}
+
+/**
+ * Tira um preço do cálculo, com o motivo. O preço continua na pesquisa: apagar levaria junto a
+ * prova de que foi coletado (§166).
+ */
+export async function desconsiderarColeta(
+  processoId: string,
+  coletaId: string,
+  motivo: string,
+): Promise<void> {
+  await requisicaoProtegida<unknown>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/disregard`,
+    { method: "PUT", body: JSON.stringify({ reason: motivo.trim() }) },
+  );
+}
+
+/** Devolve ao cálculo um preço desconsiderado. */
+export async function reconsiderarColeta(processoId: string, coletaId: string): Promise<void> {
+  await requisicaoProtegida<unknown>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/disregard`,
+    { method: "DELETE" },
+  );
+}
+
+/**
+ * Por que um item ainda não tem preço de referência.
+ *
+ * <p>`outra` é a pendência que o servidor da API manda e esta tela ainda não conhece: o item segue
+ * sem preço de referência, e a tela não presume o motivo.
+ */
+export type PendenciaDoItem =
+  | "sem-precos"
+  | "sem-metodo"
+  | "nao-somavel"
+  | "unidade-diferente"
+  | "fora-da-demanda"
+  | "outra";
+
+/** A série dos preços considerados de um item. */
+export interface SerieDePrecos {
+  precos: number;
+  menor: number;
+  maior: number;
+  media: number;
+  mediana: number;
+  variacaoPercentual: number;
+  /** Menos de três preços considerados. */
+  curta: boolean;
+  /** As coletas que destoam da mediana, para exame. */
+  destoantes: string[];
+}
+
+export interface ItemDaReferencia {
+  itemId: string;
+  descricao: string;
+  unidade: string;
+  /**
+   * A quantidade consolidada do item. Nula quando o item está fora da demanda e quando as unidades
+   * não somam: nesse caso o servidor manda a soma assim mesmo (`NOT_SUMMABLE`), e o cliente a anula.
+   */
+  quantidade: number | null;
+  /** Preços coletados, considerados ou não. */
+  coletados: number;
+  considerados: number;
+  serie: SerieDePrecos | null;
+  /** O preço unitário pela forma de cálculo do processo, em reais, arredondado ao centavo. */
+  precoUnitario: number | null;
+  subtotal: number | null;
+  pendencia: PendenciaDoItem | null;
+}
+
+/**
+ * O preço de referência da contratação, calculado pelo servidor da API (§166).
+ *
+ * <p>É o único cálculo: a Cotação, o painel de valor do ETP, do TR e do aviso e a capa do processo
+ * leem daqui. Antes cada um fazia o seu, e os três totais divergiam.
+ */
+export interface PrecoDeReferencia {
+  /**
+   * A forma de cálculo do processo. Nula enquanto ninguém a declarou, e também quando a tela não
+   * sabe nomeá-la: aí vem `formaDesconhecida`.
+   */
+  metodo: MetodoDaEstimativa | null;
+  /**
+   * O servidor da API, mais novo que a tela, apurou por uma forma de cálculo que ela não conhece.
+   * A forma está declarada: as telas mostram os números do servidor (preços, subtotais e total)
+   * sem nomear a forma e não pedem a declaração. Só existe quando verdadeira.
+   */
+  formaDesconhecida?: true;
+  itens: ItemDaReferencia[];
+  total: number;
+  /**
+   * Há forma de cálculo declarada, a demanda tem item e todo item da demanda tem subtotal.
+   *
+   * <p>A divergência da demanda que não impede a soma (especificação, preço preliminar, prazo,
+   * código de catálogo) não tira o completo. A de unidade tira, porque é a pendência `nao-somavel`
+   * do item (ADR-145 do back-end).
+   */
+  completo: boolean;
+}
+
+type ReferenciaDaApi = components["schemas"]["PriceReferenceResponse"];
+
+const PENDENCIA: Record<NonNullable<ReferenciaDaApi["items"][number]["pending"]>, PendenciaDoItem> = {
+  NO_PRICES: "sem-precos",
+  NO_METHOD: "sem-metodo",
+  NOT_SUMMABLE: "nao-somavel",
+  UNIT_MISMATCH: "unidade-diferente",
+  NOT_IN_DEMAND: "fora-da-demanda",
+};
+
+export function referenciaDaApi(resposta: ReferenciaDaApi): PrecoDeReferencia {
+  const metodo = resposta.method ? valorConhecido(METODOS, resposta.method) : undefined;
+  return {
+    metodo: metodo ?? null,
+    // A forma que a tela não conhece não é a não declarada: os números abaixo foram apurados por ela.
+    ...(resposta.method && metodo === undefined ? { formaDesconhecida: true as const } : {}),
+    itens: resposta.items.map((item) => ({
+      itemId: item.itemId,
+      descricao: item.description,
+      unidade: item.unit ?? "",
+      // Com unidades diferentes entre as secretarias o servidor manda a soma assim mesmo: ela não
+      // é quantidade de nada, e a tela não a mostra.
+      quantidade: item.pending === "NOT_SUMMABLE" ? null : (item.quantity ?? null),
+      coletados: item.quotes,
+      considerados: item.considered,
+      serie: item.series
+        ? {
+            precos: item.series.count,
+            menor: item.series.lowest,
+            maior: item.series.highest,
+            media: item.series.mean,
+            mediana: item.series.median,
+            variacaoPercentual: item.series.variationPercent,
+            curta: item.series.shortSeries,
+            destoantes: item.series.deviatingQuoteIds,
+          }
+        : null,
+      precoUnitario: item.unitPrice ?? null,
+      subtotal: item.subtotal ?? null,
+      pendencia: item.pending ? (valorConhecido(PENDENCIA, item.pending) ?? "outra") : null,
+    })),
+    total: resposta.total,
+    completo: resposta.complete,
+  };
+}
+
+/** O preço de referência do processo. */
+export async function consultarPrecoDeReferencia(processoId: string): Promise<PrecoDeReferencia> {
+  return referenciaDaApi(
+    await requisicaoProtegida<ReferenciaDaApi>(
+      `/procurement-processes/${encodeURIComponent(processoId)}/price-reference`,
+    ),
   );
 }
 

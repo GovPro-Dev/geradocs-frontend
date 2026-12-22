@@ -1,7 +1,8 @@
 /**
  * A pesquisa de preços: da série coletada ao preço de referência.
  *
- * <p>A <b>IN SEGES/ME nº 65/2021</b> é quem manda aqui. O Art. 3º diz o que a
+ * <p>A <b>IN SEGES/ME nº 65/2021</b> é a referência aqui. É federal: o município só a segue se a
+ * adotou ou se usa recurso da União. O Art. 3º diz o que a
  * pesquisa precisa conter — caracterização das fontes, série de preços, método
  * estatístico e memória de cálculo. O Art. 6º diz como tratar os preços: média,
  * mediana ou menor valor, "desde que o cálculo incida sobre um conjunto de três
@@ -13,9 +14,24 @@
  * processo" — ou seja, é do servidor, e não da plataforma. O que a plataforma
  * faz é <b>apontar o que merece exame</b> e dizer que o critério precisa ser
  * escrito.
+ *
+ * <p>Desde a §166, o servidor tira o preço do cálculo com o motivo, sem apagá-lo:
+ * a série, a análise e o preço de referência contam só os preços considerados, e
+ * o desconsiderado segue na pesquisa, com o motivo. Os números da série (menor,
+ * maior, média, mediana, variação, série curta e preço destoante), o preço de
+ * referência e o total são calculados pelo servidor da API
+ * ({@link PrecoDeReferencia}): este módulo agrupa as coletas e escreve os números,
+ * sem refazer conta nenhuma. A conta da tela, em ponto flutuante, saía um centavo
+ * diferente da do servidor na mesma Cotação.
  */
 
-import type { ColetaDePreco } from "@/lib/api/procurement-client"
+import type {
+  ColetaDePreco,
+  ItemDaReferencia,
+  PrecoDeReferencia,
+  SerieDePrecos,
+  TipoDaFonte,
+} from "@/lib/api/procurement-client"
 import { formatBRL, formatData, parseValorBR } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
@@ -26,18 +42,6 @@ function formatQuantidade(quantidade: number): string {
   return quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 3 })
 }
 
-/** O conjunto mínimo que o Art. 6º exige para média, mediana ou menor valor. */
-export const MINIMO_DE_PRECOS = 3
-
-/**
- * A distância da mediana a partir da qual um preço merece ser olhado.
- *
- * <p><b>Não é critério legal</b> — a IN não fixa percentual. É uma peneira de
- * triagem, na faixa que a prática de controle costuma usar, e a tela diz isso:
- * quem decide o descarte é o servidor, e o § 3º exige que ele escreva por quê.
- */
-export const DESVIO_PARA_EXAME = 0.25
-
 /** O mesmo tipo da estimativa do processo (ADR-051 do back-end). */
 export type MetodoDeApuracao = MetodoDaEstimativa
 
@@ -47,54 +51,168 @@ export const ROTULO_DO_METODO: Record<MetodoDeApuracao, string> = {
   menor: "Menor dos preços obtidos",
 }
 
+/**
+ * Os parâmetros prioritários: incisos I e II do Art. 23, § 1º (IN SEGES/ME nº 65/2021, Art. 5º, § 1º).
+ *
+ * <p>O tipo vem classificado do servidor da API. Antes a tela procurava "§ 1º, I" no texto do
+ * fundamento, o que casava também com os incisos II, III e IV: toda fonte da lista virava
+ * prioritária (§166).
+ */
+export function ehPrioritaria(tipo: TipoDaFonte): boolean {
+  return tipo === "sistema-oficial" || tipo === "contratacao-similar"
+}
+
+/** Se alguma coleta veio de um parâmetro prioritário. */
+export function usouFontePrioritaria(coletas: ColetaDePreco[]): boolean {
+  return coletas.some((c) => ehPrioritaria(c.tipoDaFonte))
+}
+
+/** O inciso do Art. 23, § 1º, de cada tipo de fonte; `outra` não tem. */
+export const INCISO_DO_TIPO: Record<TipoDaFonte, string | null> = {
+  "sistema-oficial": "I",
+  "contratacao-similar": "II",
+  "referencia-publicada": "III",
+  fornecedor: "IV",
+  "notas-fiscais": "V",
+  outra: null,
+}
+
+/** O preço que o servidor tirou do cálculo: o motivo sempre existe. */
+export type ColetaDesconsiderada = ColetaDePreco & { desconsiderada: NonNullable<ColetaDePreco["desconsiderada"]> }
+
+function foiDesconsiderada(coleta: ColetaDePreco): coleta is ColetaDesconsiderada {
+  return coleta.desconsiderada != null
+}
+
 export interface ItemPesquisado {
   itemId: string
   /** A descrição como ela foi pesquisada. */
   item: string
+  /** Todos os preços coletados, considerados ou não: é o que a pesquisa registrou. */
   coletas: ColetaDePreco[]
-  precos: number[]
-  media: number
-  mediana: number
-  menor: number
-  maior: number
-  /** Preços distantes da mediana — para exame, não para descarte automático. */
+  /** Os que o servidor tirou do cálculo, com o motivo. */
+  desconsideradas: ColetaDesconsiderada[]
+  /**
+   * Os números da série dos preços considerados, como o servidor da API os calculou. Nula quando
+   * nenhum preço do item entra no cálculo, e também enquanto a tela não tem o cálculo do servidor.
+   */
+  serie: SerieDePrecos | null
+  /**
+   * Os preços que o servidor apontou como distantes da mediana: para exame, não para descarte
+   * automático. O percentual não é critério legal, é triagem (PriceReference.DEVIATION_FOR_REVIEW
+   * do back-end): quem decide o descarte é o servidor do órgão, e o § 3º exige que ele escreva por quê.
+   */
   paraExame: ColetaDePreco[]
-  /** Menos de três preços: o Art. 6º só admite isso com justificativa (§ 5º). */
+  /**
+   * Menos de três preços considerados: o Art. 6º só admite isso com justificativa (§ 5º). Quem conta
+   * é o servidor da API; o item sem série não tem preço considerado, e também não chega a três.
+   * Sem o cálculo do servidor a tela não afirma nada.
+   */
   serieCurta: boolean
 }
 
-/** A chave que liga a coleta ao item da demanda — a mesma da consolidação. */
+/** O `trim()` do Java: tira das pontas todo caractere até U+0020, e só eles. */
+function aparadaComoNoServidor(texto: string): string {
+  let inicio = 0
+  let fim = texto.length
+  while (inicio < fim && texto.charCodeAt(inicio) <= 0x20) inicio++
+  while (fim > inicio && texto.charCodeAt(fim - 1) <= 0x20) fim--
+  return texto.slice(inicio, fim)
+}
+
+/** O `\s` do Java: espaço, tabulação, quebra de linha, tabulação vertical, avanço de página e retorno de carro. */
+const ESPACOS_NO_SERVIDOR = /[ \t\n\v\f\r]+/g
+
+/**
+ * A chave que liga o item da pesquisa ao do DFD: a do servidor da API, caractere a caractere.
+ *
+ * <p>Lá ela é `description.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ")` (DemandItem.key do
+ * back-end). O `trim()` e o `\s` do JavaScript pegam também o espaço rígido (NBSP) e os demais espaços
+ * Unicode, que o Java deixa como estão: com eles a tela juntava dois itens que o servidor mantém
+ * separados, e o preço de um aparecia no outro. Acento não é normalizado, nem lá nem aqui.
+ */
 export function chaveDoItem(descricao: string): string {
-  return descricao.trim().toLowerCase().replace(/\s+/g, " ")
+  return aparadaComoNoServidor(descricao).toLowerCase().replace(ESPACOS_NO_SERVIDOR, " ")
 }
 
-function media(precos: number[]): number {
-  return precos.reduce((soma, p) => soma + p, 0) / precos.length
+/** A unidade como o servidor da API a compara: em maiúsculas e sem os espaços (PriceReference.normalized do back-end). */
+function unidadeComparadaNoServidor(unidade: string): string {
+  return unidade.toUpperCase().replace(ESPACOS_NO_SERVIDOR, "")
 }
 
-function mediana(precos: number[]): number {
-  const ordenados = [...precos].sort((a, b) => a - b)
-  const meio = Math.floor(ordenados.length / 2)
-  // Conjunto par não tem termo central: a mediana é a média dos dois do meio.
-  // Recortar em vez de indexar deixa a expressão sem ramo impossível de
-  // alcançar — e um ramo que nenhum teste pode cobrir é ramo que ninguém
-  // conferiu.
-  const centrais =
-    ordenados.length % 2 === 0
-      ? ordenados.slice(meio - 1, meio + 1)
-      : ordenados.slice(meio, meio + 1)
-  return media(centrais)
+/** O que a correção de um preço faz com a unidade dele: sai de `de` (nula quando não há) e passa a `para`. */
+export interface AjusteDaUnidade {
+  de: string | null
+  para: string
 }
 
 /**
- * A série agrupada por item.
+ * A troca de unidade que a correção de um preço grava, ou `null` quando a unidade fica como está.
+ *
+ * <p>O servidor da API só apura o item com todos os preços considerados na unidade dele: o preço sem
+ * unidade registrada (coleta antiga) e o que ficou em outra unidade viram a pendência
+ * `unidade-diferente`. A correção desses preços vai sem unidade, e o servidor grava a do item
+ * (ProcurementProcessStoreAdapter.quoteUnit do back-end). Nada é convertido: a tela avisa, e quem
+ * corrige confere o valor.
+ *
+ * <p>A comparação é a do servidor (PriceReference.sameUnit). Item fora da demanda consolidada, ou
+ * sem unidade, não tem unidade a emprestar: o preço segue com a dele.
+ *
+ * <p>O item que as secretarias pediram em unidades diferentes (não somável) também não tem: a
+ * consolidação mostra a unidade da primeira secretaria, mas o item do processo fica sem unidade, e a
+ * correção enviada em branco apagaria a do preço. Sem ajuste, a correção reenvia a unidade que o
+ * preço tem.
+ *
+ * @param unidadeDoPreco a unidade gravada no preço; vazia quando ele não tem
+ * @param itemDaDemanda  o item na demanda consolidada, com a unidade e se a quantidade soma entre as
+ *                       secretarias; ausente quando o item saiu dela
+ */
+export function ajusteDaUnidade(
+  unidadeDoPreco: string,
+  itemDaDemanda: { unidade: string; somavel: boolean } | undefined,
+): AjusteDaUnidade | null {
+  if (itemDaDemanda === undefined || !itemDaDemanda.somavel) return null
+  const doItem = unidadeComparadaNoServidor(itemDaDemanda.unidade)
+  if (doItem === "") return null
+  const doPreco = unidadeComparadaNoServidor(unidadeDoPreco)
+  if (doPreco === doItem) return null
+  return { de: doPreco === "" ? null : unidadeDoPreco.trim(), para: itemDaDemanda.unidade.trim() }
+}
+
+/** O aviso do formulário de correção quando salvar troca a unidade do preço. */
+export function avisoDoAjusteDaUnidade(ajuste: AjusteDaUnidade): string {
+  return ajuste.de === null
+    ? `Este preço não tem unidade registrada. Ao salvar, passa a valer por ${ajuste.para}: confira o valor.`
+    : `Este preço foi registrado por ${ajuste.de}. O item está em ${ajuste.para}.`
+        + ` Ao salvar, o preço passa a valer por ${ajuste.para}: confira o valor.`
+}
+
+/** A demanda sem itens, dita igual nos painéis de quantidades, de valor e da Cotação. */
+export const SEM_ITENS_NOS_DFDS = "Nenhum item nos DFDs. Cadastre na Demanda Consolidada."
+
+/** A frase da consulta em erro e, quando o erro traz mensagem, ela em seguida. */
+export function fraseDoErro(frase: string, erro: Error): string {
+  const mensagem = erro.message.trim()
+  return mensagem === "" ? frase : `${frase} ${mensagem}`
+}
+
+/**
+ * A série agrupada por item, com os números que o servidor da API calculou para cada um.
  *
  * <p>Agrupar é o que permite a análise crítica: o Art. 6º compara preços do
  * <b>mesmo</b> item, e uma lista única misturaria resma de papel com caneta.
+ *
+ * <p>A tela só agrupa e separa os desconsiderados. Menor, maior, média, mediana, variação, série
+ * curta e preço destoante vêm do preço de referência do servidor (§166), item a item: o item que
+ * saiu da demanda também vem nele, com a série.
+ *
+ * @param referencia o cálculo do servidor; ausente enquanto ele carrega ou quando a consulta falha,
+ *                   e aí nenhum item tem série, destoante ou marca de série curta
  */
-export function porItem(coletas: ColetaDePreco[]): ItemPesquisado[] {
-  // O grupo guarda a descrição da primeira coleta: o agrupamento é pela chave
-  // normalizada, mas o que vai ao documento é como a pessoa escreveu.
+export function porItem(coletas: ColetaDePreco[], referencia?: PrecoDeReferencia): ItemPesquisado[] {
+  const doServidor = new Map<string, ItemDaReferencia>(referencia?.itens.map((item) => [item.itemId, item]))
+  // O grupo guarda a descrição da primeira coleta: o agrupamento é pelo item,
+  // mas o que vai ao documento é como a pessoa escreveu.
   const grupos = new Map<string, { itemId: string; item: string; coletas: ColetaDePreco[] }>()
   for (const coleta of coletas) {
     const chave = coleta.itemId
@@ -104,34 +222,34 @@ export function porItem(coletas: ColetaDePreco[]): ItemPesquisado[] {
   }
   return [...grupos.values()]
     .map(({ itemId, item, coletas: doItem }) => {
-      const precos = doItem.map((c) => parseValorBR(c.valorUnitario))
-      const central = mediana(precos)
+      const calculado = doServidor.get(itemId)
+      const serie = calculado?.serie ?? null
       return {
         itemId,
         item,
         coletas: doItem,
-        precos,
-        media: media(precos),
-        mediana: central,
-        menor: Math.min(...precos),
-        maior: Math.max(...precos),
-        paraExame: doItem.filter(
-          (c) =>
-            central > 0
-            && Math.abs(parseValorBR(c.valorUnitario) - central) / central > DESVIO_PARA_EXAME,
-        ),
-        serieCurta: precos.length < MINIMO_DE_PRECOS,
+        desconsideradas: doItem.filter(foiDesconsiderada),
+        serie,
+        paraExame: serie === null ? [] : doItem.filter((c) => serie.destoantes.includes(c.id)),
+        serieCurta: calculado !== undefined && (serie === null || serie.curta),
       }
     })
     .sort((a, b) => a.item.localeCompare(b.item, "pt-BR"))
 }
 
-/** O preço apurado de um item pelo método escolhido. */
-export function apurar(item: ItemPesquisado, metodo: MetodoDeApuracao): number {
-  const bruto = metodo === "mediana" ? item.mediana : metodo === "menor" ? item.menor : item.media
-  // O preço de referência é o que o documento mostra, em centavos, e o total sai dele: com a média
-  // em dízima, "R$ 48,97 x 500" aparecia como R$ 24.483,33 em vez de R$ 24.485,00.
-  return Math.round(bruto * 100) / 100
+/** O preço como o documento o mostra, em centavos. */
+function emCentavos(valor: number): number {
+  return Math.round(valor * 100) / 100
+}
+
+/** A linha que registra um preço tirado do cálculo, com o motivo como o servidor o escreveu. */
+function linhaDoDesconsiderado(item: string, coleta: ColetaDesconsiderada): string {
+  const motivo = coleta.desconsiderada.motivo.trim()
+  // A mesma frase do servidor da API (PriceResearchContextAssembler.desconsiderado).
+  return (
+    `Preço do item ${item} desconsiderado no cálculo: ${formatBRL(parseValorBR(coleta.valorUnitario))}`
+    + ` (${coleta.fonte}). Motivo: ${motivo.endsWith(".") ? motivo : `${motivo}.`}`
+  )
 }
 
 /** As fontes efetivamente consultadas, sem repetição e na ordem em que aparecem. */
@@ -159,8 +277,7 @@ export function fornecedoresIdentificados(coletas: ColetaDePreco[]): string[] {
  *
  * <p>Cita as fontes efetivamente usadas e os fornecedores identificados. Quando
  * a pesquisa não tocou nos parâmetros prioritários, deixa a justificativa em
- * colchetes: o Art. 5º, § 1º da IN manda priorizar os incisos I e II e
- * justificar quando não for possível.
+ * colchetes, para o órgão cujo regulamento os preferir: a prioridade é do Art. 5º, § 1º da IN, que é federal.
  */
 export function textoDasFontes(
   coletas: ColetaDePreco[],
@@ -190,7 +307,7 @@ export function textoDasFontes(
 }
 
 /**
- * O parágrafo da série de preços — Cotação, seção 3 (Art. 23, § 2º).
+ * O parágrafo da série de preços: Cotação, seção 3 (Art. 23, § 1º).
  *
  * <p>É a "série de preços coletados" que o Art. 3º da IN exige que conste do
  * documento da pesquisa, item a item, com a fonte, a data e quem deu o preço.
@@ -199,6 +316,9 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
   // Em tabela (§100): é o mapa de preços que o controle confere linha a linha.
   // A coluna da validade só entra quando alguma proposta a declarou.
   const comValidade = itens.some((item) => item.coletas.some((c) => c.validaAte))
+  // A série lista tudo o que foi coletado. A coluna da situação só entra quando
+  // algum preço saiu do cálculo, e o motivo vem depois da tabela.
+  const comDesconsiderado = itens.some((item) => item.desconsideradas.length > 0)
   const linhas = itens.flatMap((item) =>
     item.coletas.map((c) => [
       item.item,
@@ -207,15 +327,25 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       formatData(c.coletadoEm),
       ...(comValidade ? [c.validaAte ? formatData(c.validaAte) : ""] : []),
       formatBRL(parseValorBR(c.valorUnitario)),
+      ...(comDesconsiderado ? [c.desconsiderada ? "Desconsiderado" : "Considerado"] : []),
     ]),
   )
   return [
     "Os preços a seguir foram obtidos das fontes consultadas, com a identificação da"
       + " origem e a data da coleta, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
-      ["Item", "Fonte", "Fornecedor", "Data da coleta", ...(comValidade ? ["Válida até"] : []), "Valor unitário"],
+      [
+        "Item",
+        "Fonte",
+        "Fornecedor",
+        "Data da coleta",
+        ...(comValidade ? ["Válida até"] : []),
+        "Valor unitário",
+        ...(comDesconsiderado ? ["Situação"] : []),
+      ],
       ...linhas,
     ]),
+    ...itens.flatMap((item) => item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c))),
   ].join("\n")
 }
 
@@ -227,13 +357,17 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
  * qual a variação, quais destoam. O juízo sobre descartar fica em colchetes,
  * porque o § 3º exige critério "fundamentado e descrito no processo" — e quem o
  * fundamenta é quem responde pelos autos.
+ *
+ * <p>Os números são os da série do servidor da API ({@link porItem}): o texto não calcula, e
+ * escreve o mesmo valor que a seção 5, o ETP, o TR e a capa do processo mostram.
  */
 export function textoDaAnaliseCritica(itens: ItemPesquisado[]): string {
-  const percentual = (item: ItemPesquisado) =>
-    `${(item.menor > 0 ? ((item.maior - item.menor) / item.menor) * 100 : 0).toFixed(1).replace(".", ",")}%`
+  // A variação vem do servidor com uma casa; o texto a escreve como ele (PriceResearchContextAssembler.percentual).
+  const percentual = (serie: SerieDePrecos) => `${serie.variacaoPercentual.toFixed(1).replace(".", ",")}%`
   // O retrato vai em tabela; o que pede juízo de quem assina vai em parágrafo,
   // item a item, porque colchete dentro de célula some na leitura.
   const notas = itens.flatMap((item) => [
+    ...item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c)),
     ...(item.serieCurta
       ? [
           `${item.item}: [Justificar a apuração sobre conjunto de menos de três preços, na forma`
@@ -254,63 +388,101 @@ export function textoDaAnaliseCritica(itens: ItemPesquisado[]): string {
     "Procedeu-se à análise crítica dos preços obtidos, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
       ["Item", "Preços", "Menor", "Maior", "Média", "Mediana", "Variação"],
-      ...itens.map((item) => [
-        item.item,
-        String(item.precos.length),
-        formatBRL(item.menor),
-        formatBRL(item.maior),
-        formatBRL(item.media),
-        formatBRL(item.mediana),
-        percentual(item),
-      ]),
+      // Item com todos os preços desconsiderados não tem série: a linha diz zero, sem estatística.
+      ...itens.map((item) =>
+        item.serie === null
+          ? [item.item, "0", "", "", "", "", ""]
+          : [
+              item.item,
+              String(item.serie.precos),
+              formatBRL(item.serie.menor),
+              formatBRL(item.serie.maior),
+              formatBRL(item.serie.media),
+              formatBRL(item.serie.mediana),
+              percentual(item.serie),
+            ],
+      ),
     ]),
     ...notas,
   ].join("\n")
 }
 
 /**
+ * As pendências que a tela rotula: as do contrato e "outra", a que esta versão da tela não conhece
+ * (servidor da API mais novo). A união compila com "outra" já no tipo do contrato ou ainda fora dele,
+ * e nos dois casos o mapa sem um dos rótulos não compila.
+ */
+type PendenciaRotulada = NonNullable<ItemDaReferencia["pendencia"]> | "outra"
+
+/** O que falta para um item ter preço de referência, dito ao servidor. */
+export const PENDENCIA_DO_ITEM: Record<PendenciaRotulada, string> = {
+  "sem-precos": "sem preço considerado",
+  "sem-metodo": "forma de cálculo não declarada",
+  "nao-somavel": "quantidade não somável na demanda consolidada",
+  // O servidor da API dá esta pendência ao preço considerado sem unidade registrada (coleta antiga)
+  // e ao que está em unidade diferente da do item (PriceReference.pending do back-end).
+  "unidade-diferente": "preço sem unidade ou em unidade diferente da do item",
+  "fora-da-demanda": "item fora da demanda consolidada",
+  outra: "Pendência na pesquisa de preços",
+}
+
+/**
  * O parágrafo da metodologia e do preço de referência — Cotação, seção 5.
  *
  * <p>Traz o método aplicado, o preço apurado por item e o total. É a "memória de
- * cálculo do valor estimado" que o Art. 3º exige, e é dela que a estimativa do
+ * cálculo do valor estimado" que o Art. 3º da IN exige, e é dela que a estimativa do
  * ETP (Art. 18, § 1º, VI) e a do TR (Art. 6º, XXIII, 'i') passam a sair.
+ *
+ * <p>Os números vêm do servidor da API (§166): o texto não calcula. Assim o total
+ * escrito é o mesmo que o ETP, o TR e a capa do processo mostram.
  */
-export function textoDoPrecoDeReferencia(
-  itens: ItemPesquisado[],
-  /** A forma de cálculo do processo; `null` enquanto ninguém a declarou. */
-  metodo: MetodoDeApuracao | null,
-  /** A quantidade de cada item, quando a consolidação da demanda a conhece. */
-  quantidadePor: (item: string) => number | undefined,
-): string {
-  if (metodo == null) return textoSemMetodoDeclarado(itens)
-  let total = 0
-  const semQuantidade: string[] = []
-  const linhas = itens.map((item) => {
-    const unitario = apurar(item, metodo)
-    const quantidade = quantidadePor(item.item)
-    if (quantidade == null) semQuantidade.push(item.item)
-    else total += unitario * quantidade
-    return [
-      item.item,
-      String(item.precos.length),
-      formatBRL(unitario),
-      quantidade == null ? "" : formatQuantidade(quantidade),
-      quantidade == null ? "" : formatBRL(unitario * quantidade),
-    ]
-  })
+export function textoDoPrecoDeReferencia(referencia: PrecoDeReferencia): string {
+  const itens = referencia.itens
+  // A forma que a tela não sabe nomear está declarada: os números do servidor valem, e nada é pedido.
+  if (referencia.metodo == null && !referencia.formaDesconhecida) return textoSemMetodoDeclarado(itens)
+  const linhas = itens.map((item) => [
+    item.descricao,
+    String(item.considerados),
+    item.precoUnitario == null ? "" : formatBRL(item.precoUnitario),
+    item.quantidade == null ? "" : formatQuantidade(item.quantidade),
+    item.subtotal == null ? "" : formatBRL(item.subtotal),
+  ])
   return [
     // A frase do método é a que a estimativa relê (metodoDeclarado): fica fora da tabela.
-    `Adotou-se como método de apuração a ${ROTULO_DO_METODO[metodo].toLowerCase()},`
-      + " na forma do Art. 23 da Lei nº 14.133/2021, resultando nos seguintes preços"
-      + " de referência:",
+    // Sem o nome da forma (servidor da API mais novo), o texto abre sem a frase que a estimativa relê.
+    referencia.metodo == null
+      ? "Os preços de referência foram apurados pela forma de cálculo declarada no processo, na forma do"
+        + " Art. 23 da Lei nº 14.133/2021:"
+      : `Adotou-se como método de apuração a ${ROTULO_DO_METODO[referencia.metodo].toLowerCase()},`
+        + " na forma do Art. 23 da Lei nº 14.133/2021, resultando nos seguintes preços"
+        + " de referência:",
     tabelaEmTexto([
       ["Item", "Preços", "Preço unitário", "Quantidade", "Valor total"],
       ...linhas,
-      ["Total", "", "", "", formatBRL(total)],
+      ["Total", "", "", "", formatBRL(referencia.total)],
     ]),
-    ...semQuantidade.map((item) => `${item}: [Informar a quantidade deste item na consolidação da demanda.]`),
-    `Preço de referência total da contratação: ${formatBRL(total)}.`,
+    ...itens.flatMap((item) =>
+      item.subtotal == null && item.pendencia != null
+        ? [`${item.descricao}: [${PENDENCIA_A_RESOLVER[item.pendencia]}]`]
+        : [],
+    ),
+    `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
   ].join("\n")
+}
+
+/** O que o texto pede ao servidor quando um item fica sem valor total. */
+const PENDENCIA_A_RESOLVER: Record<PendenciaRotulada, string> = {
+  "sem-precos": "Registrar ao menos um preço considerado para este item.",
+  "sem-metodo": "Declarar a forma de cálculo da estimativa.",
+  // As secretarias pediram o item em unidades diferentes: a quantidade existe, só não soma.
+  "nao-somavel": "Igualar a unidade deste item entre os DFDs das secretarias.",
+  // O caminho é o "Corrigir" de Preços Coletados, que grava o preço na unidade do item (ajusteDaUnidade).
+  "unidade-diferente":
+    "Corrigir cada preço sem unidade ou em outra unidade em Preços Coletados: ao salvar, ele passa a valer"
+    + " pela unidade do item.",
+  // O item nem está na demanda: não há quantidade a informar enquanto ele não voltar a ela.
+  "fora-da-demanda": "Incluir este item na Demanda Consolidada, com a quantidade.",
+  outra: "Conferir os preços deste item em Preços Coletados.",
 }
 
 /**
@@ -321,18 +493,18 @@ export function textoDoPrecoDeReferencia(
  * nunca tinha escolhido. Agora o texto traz o preço de cada item pelas três formas que o
  * Art. 6º admite e deixa a declaração entre colchetes, sem a frase que a estimativa relê.
  */
-function textoSemMetodoDeclarado(itens: ItemPesquisado[]): string {
+function textoSemMetodoDeclarado(itens: ItemDaReferencia[]): string {
   return [
     "A forma de cálculo da estimativa ainda não foi declarada no processo. Os preços"
       + " apurados por item, em cada forma de cálculo admitida, são:",
     tabelaEmTexto([
       ["Item", "Preços", "Média", "Mediana", "Menor preço"],
       ...itens.map((item) => [
-        item.item,
-        String(item.precos.length),
-        formatBRL(apurar(item, "media")),
-        formatBRL(apurar(item, "mediana")),
-        formatBRL(apurar(item, "menor")),
+        item.descricao,
+        String(item.considerados),
+        item.serie ? formatBRL(emCentavos(item.serie.media)) : "",
+        item.serie ? formatBRL(emCentavos(item.serie.mediana)) : "",
+        item.serie ? formatBRL(emCentavos(item.serie.menor)) : "",
       ]),
     ]),
     "[Declarar a forma de cálculo da estimativa (média, mediana ou menor preço) e registrar o preço"

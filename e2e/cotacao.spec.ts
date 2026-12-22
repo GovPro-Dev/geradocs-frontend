@@ -6,7 +6,7 @@ import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
  * A pesquisa de preços, da coleta ao preço de referência.
  *
  * <p>A pesquisa é **uma só** — a série coletada — e quatro seções da Cotação
- * leem dela: fontes consultadas (Art. 23, § 1º), série de preços (§ 2º), análise
+ * leem dela: fontes consultadas e série de preços (Art. 23, § 1º), análise
  * crítica e preço de referência (Art. 6º da IN SEGES/ME nº 65/2021). O que esta
  * jornada cobra é a travessia entre elas, que teste de componente não alcança.
  */
@@ -14,10 +14,28 @@ const API = "**/api/v1"
 
 const PAINEL = "Painel de Preços do Governo Federal (Compras.gov.br)"
 
+/** O item da demanda consolidada que os cenários pesquisam. */
+const ITEM_PESQUISADO = "7d6c5b4a-1111-4222-8333-444455556666"
+
+/**
+ * O parâmetro do Art. 23, § 1º, de cada fonte dos cenários. Quem classifica é o servidor
+ * (ADR-145 do back-end): a tela não deduz mais o inciso do rótulo, e a coleta sem o
+ * parâmetro aparece como "Outra fonte".
+ */
+const PARAMETRO_DA_FONTE: Record<string, string> = {
+  [PAINEL]: "OFFICIAL_SYSTEM",
+  "Tabela de referência aprovada pelo Poder Executivo federal": "PUBLISHED_REFERENCE",
+  "Pesquisa direta com no mínimo três fornecedores, mediante solicitação formal": "DIRECT_SUPPLIER",
+  "Base nacional de notas fiscais eletrônicas": "INVOICE_BASE",
+}
+
 const coleta = (item: string, fonte: string, preco: number) => ({
   id: `${item}-${fonte}-${preco}`,
+  itemId: ITEM_PESQUISADO,
   item,
+  unit: "RESMA",
   source: fonte,
+  sourceKind: PARAMETRO_DA_FONTE[fonte] ?? "OTHER",
   unitPrice: preco,
   collectedAt: "2026-08-20T14:30:00Z",
   supplier: "Papelaria Central",
@@ -40,6 +58,45 @@ async function comColetas(page: import("@playwright/test").Page, iniciais: unkno
     await rota.fulfill({ json: serie })
   })
   return serie
+}
+
+/**
+ * O preço de referência é calculado pelo servidor (ADR-145 do back-end), e a tela só o lê.
+ * A resposta é a do momento da consulta: ela muda quando a forma de cálculo é declarada.
+ */
+async function comPrecoDeReferencia(page: import("@playwright/test").Page, resposta: () => unknown) {
+  await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
+    rota.fulfill({ json: resposta() }),
+  )
+}
+
+/**
+ * O que o servidor calcula para o Papel A4 com três preços, de R$ 20,00, R$ 30,00 e R$ 40,00,
+ * em 500 resmas. Os dois extremos se afastam mais de 25% da mediana. Sem forma de cálculo
+ * declarada há a série, e não o preço; pela mediana, R$ 30,00 por resma e R$ 15.000,00 no total.
+ */
+function referenciaDoPapel(precos: Array<{ id: string; unitPrice: number }>, pelaMediana: boolean) {
+  const papel = {
+    itemId: ITEM_PESQUISADO,
+    description: "Papel A4",
+    unit: "RESMA",
+    quantity: 500,
+    quotes: 3,
+    considered: 3,
+    series: {
+      count: 3,
+      lowest: 20,
+      highest: 40,
+      mean: 30,
+      median: 30,
+      variationPercent: 100,
+      shortSeries: false,
+      deviatingQuoteIds: precos.filter((preco) => preco.unitPrice !== 30).map((preco) => preco.id),
+    },
+  }
+  return pelaMediana
+    ? { method: "MEDIAN", items: [{ ...papel, unitPrice: 30, subtotal: 15000 }], total: 15000, complete: true }
+    : { items: [{ ...papel, pending: "NO_METHOD" }], total: 0, complete: false }
 }
 
 /** O documento da Cotação com os códigos de seção do catálogo. */
@@ -110,12 +167,17 @@ test.describe("pesquisa de preços", () => {
   test("a série coletada alimenta as quatro seções da Cotação", async ({ page }) => {
     await comSessao(page)
     await comProcessoEDocumento(page)
-    await comColetas(page, [
+    const precos = [
       coleta("Papel A4", PAINEL, 20),
       coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 30),
       coleta("Papel A4", "Pesquisa direta com no mínimo três fornecedores, mediante solicitação formal", 40),
-    ])
+    ]
+    await comColetas(page, precos)
     await comCotacao(page)
+    // A série de cada item e o preço de referência vêm do servidor: a análise crítica e a seção 5
+    // leem a mesma resposta, que muda quando a forma de cálculo é declarada.
+    const gravadas = await comEstimativaQueGrava(page)
+    await comPrecoDeReferencia(page, () => referenciaDoPapel(precos, gravadas.length > 0))
 
     // Seção 2: as fontes saem da série, não de uma lista digitada à parte.
     await abrir(page, "Fornecedores e Fontes Consultadas")
@@ -129,7 +191,6 @@ test.describe("pesquisa de preços", () => {
 
     // Seção 5: o preço de referência sai da forma de cálculo do processo
     // (ADR-051 do back-end) — escolhida aqui, vale para o ETP e o TR.
-    const gravadas = await comEstimativaQueGrava(page)
     await page.getByRole("button", { name: /Metodologia e Preço de Referência/ }).first().click()
     await page.getByRole("button", { name: "Forma de Cálculo" }).click()
     await page.getByRole("option", { name: "Mediana dos preços obtidos" }).click()
@@ -137,21 +198,50 @@ test.describe("pesquisa de preços", () => {
     await expect(page.getByRole("button", { name: "Forma de Cálculo" })).toHaveText(
       /Mediana dos preços obtidos/,
     )
+    // Com a forma declarada, o total é o que o servidor apurou: a tela não refaz a conta.
+    await expect(page.getByText("R$ 15.000,00").first()).toBeVisible()
   })
 
   test("o preço que destoa é apontado, e não descartado", async ({ page }) => {
     await comSessao(page)
     await comProcessoEDocumento(page)
+    const caro = coleta("Papel A4", "Tabela de referência aprovada pelo Poder Executivo federal", 90)
     await comColetas(page, [
       coleta("Papel A4", PAINEL, 24),
       coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 25),
-      coleta("Papel A4", "Tabela de referência aprovada pelo Poder Executivo federal", 90),
+      caro,
     ])
     await comCotacao(page)
+    // Quem aponta o destoante é o servidor, pela série do item: a tela só o marca.
+    await comPrecoDeReferencia(page, () => ({
+      items: [
+        {
+          itemId: ITEM_PESQUISADO,
+          description: "Papel A4",
+          unit: "RESMA",
+          quantity: 500,
+          quotes: 3,
+          considered: 3,
+          series: {
+            count: 3,
+            lowest: 24,
+            highest: 90,
+            mean: 46.33,
+            median: 25,
+            variationPercent: 275,
+            shortSeries: false,
+            deviatingQuoteIds: [caro.id],
+          },
+          pending: "NO_METHOD",
+        },
+      ],
+      total: 0,
+      complete: false,
+    }))
 
     await abrir(page, "Preços Coletados")
 
-    await expect(page.getByText("Destoa da mediana, examine")).toBeVisible()
+    await expect(page.getByText("Destoa da mediana, examine")).toHaveCount(1)
     // Continua na série: o Art. 6º, § 3º exige critério fundamentado e descrito
     // no processo, e quem o descreve é quem responde pelos autos.
     await expect(page.getByText("R$ 90,00")).toBeVisible()

@@ -6,6 +6,9 @@ import { Folha, FolhaExtra } from "./folha"
 import { VitrineDeDocumentos } from "./vitrine-de-documentos"
 import { DOCUMENTOS_DA_VITRINE, EXTRAS_DA_VITRINE } from "@/lib/landing/documentos"
 
+/** O carimbo inteiro, do primeiro campo à nota: nada além disso cabe nele. */
+const CARIMBO = /^PROCESSO\s*DOCUMENTO\s*VERSÃO DE\s*Elaboração assistida$/
+
 describe("VitrineDeDocumentos", () => {
   it("mostra os sete tipos, a juntada e a errata, cada um com título, fundamento e o que entrega", () => {
     const { container } = render(<VitrineDeDocumentos />)
@@ -34,7 +37,7 @@ describe("FolhaExtra", () => {
     // Uma página só, no padrão das outras: timbre, título e carimbo.
     expect(folha).toHaveTextContent("Timbre da entidade")
     expect(folha).toHaveTextContent(extra.titulo)
-    expect(folha).toHaveTextContent("Código de verificação")
+    expect(folha?.lastElementChild).toHaveTextContent(CARIMBO)
   })
 })
 
@@ -46,5 +49,26 @@ describe("Folha", () => {
     expect(folha).toHaveTextContent(documento.titulo)
     expect(folha).toHaveTextContent("Elaborado com GeraDocs")
     expect(folha).toHaveTextContent("Timbre da entidade")
+  })
+})
+
+describe("o carimbo da folha (ADR-146 do back-end)", () => {
+  const folhas = [
+    ...DOCUMENTOS_DA_VITRINE.map((d) => [d.titulo, <Folha key={d.tipo} documento={d} />] as const),
+    ...EXTRAS_DA_VITRINE.map((e) => [e.titulo, <FolhaExtra key={e.id} extra={e} />] as const),
+  ]
+
+  it.each(folhas)("em %s, traz só processo, documento, versão e a nota", (_, desenho) => {
+    const { container } = render(desenho)
+    expect(container.firstElementChild?.lastElementChild).toHaveTextContent(CARIMBO)
+  })
+
+  it.each(folhas)("em %s, a folha não mostra QR nem código de verificação", (_, desenho) => {
+    const { container } = render(desenho)
+    const folha = container.firstElementChild
+    expect(folha).not.toHaveTextContent(/\bQR\b/i)
+    expect(folha).not.toHaveTextContent(/código de verificação/i)
+    // O QR era desenhado sem texto, numa malha de 16 células: o carimbo não leva malha nem imagem.
+    expect(folha?.lastElementChild?.querySelector("img, svg, canvas, [class*='grid']")).toBeNull()
   })
 })

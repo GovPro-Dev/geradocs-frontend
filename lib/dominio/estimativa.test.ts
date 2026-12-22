@@ -121,6 +121,14 @@ describe("estimativa de valor e memória de cálculo", () => {
     expect(resumoDaEstimativa(undefined)).toBeNull()
   })
 
+  it("a forma que esta versão da tela não conhece está declarada: o resumo diz isso, sem nome", () => {
+    // Servidor da API mais novo: dizer "não declarada" de uma forma declarada seria falso.
+    expect(resumoDaEstimativa({ formaDesconhecida: true })).toBe("Forma de cálculo declarada")
+    expect(resumoDaEstimativa({ formaDesconhecida: true, fonte: "Consórcio" })).toBe(
+      "Forma de cálculo declarada · Consórcio",
+    )
+  })
+
   it("a escolha alcança Cotação, ETP e TR, dos que o processo tem", () => {
     expect(documentosDaEstimativa(["Cotação", "ETP", "Mapa", "TR", "Edital"])).toEqual(["Cotação", "ETP", "TR"])
     expect(documentosDaEstimativa(["Edital"])).toEqual([])
