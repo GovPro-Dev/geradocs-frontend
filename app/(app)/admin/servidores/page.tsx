@@ -4,8 +4,10 @@ import { useState } from "react"
 
 import { Button, Dropdown, InfoBanner, Input, Tag } from "@/components/ui"
 import { IconPlus, IconUserX } from "@/components/ui/icons"
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { FotoDePerfil } from "@/components/shared/foto-de-perfil"
+import { CargoEMatricula, COLUNA_DE_PESSOAS, DetalhesDaPessoa, UltimoAcesso } from "@/components/shared/pessoas"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
 import { CadastroDeServidor, SEM_RECUSAS, type DadosDoCadastro } from "@/components/admin/cadastro-de-servidor"
@@ -14,7 +16,6 @@ import { FichaDoServidor } from "@/components/admin/ficha-do-servidor"
 import { ApiError } from "@/lib/api/auth-client"
 import { useCriarUsuario, useEntidades, useRemoverUsuario, useUsuarios } from "@/lib/api/hooks"
 import { formatCPF } from "@/lib/auth/cpf"
-import { formatDataHora } from "@/lib/format"
 import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import { PERFIL_ACESSO_LABEL, type PerfilAcesso, type Usuario } from "@/lib/types"
 
@@ -105,11 +106,10 @@ export default function AdminServidores() {
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
-        <div>
-          <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">Servidores</h1>
-          <p className="m-0 mt-1 text-md text-text-3">Cadastre os servidores de cada entidade e defina o perfil de acesso de cada um.</p>
-        </div>
+      <TituloDaPagina
+        titulo="Servidores"
+        descricao="Cadastre os servidores de cada entidade e defina o perfil de acesso de cada um."
+      >
         <Button
           icon={<IconPlus size={14} strokeWidth={2.5} />}
           onClick={() => {
@@ -122,7 +122,7 @@ export default function AdminServidores() {
         >
           Novo Servidor
         </Button>
-      </div>
+      </TituloDaPagina>
 
       {credenciais && (
         <div className="mb-5">
@@ -217,13 +217,18 @@ export default function AdminServidores() {
           <EmptyState message="Nenhum servidor encontrado para os filtros aplicados" />
         )}
         {usuarios.isSuccess && listaFiltrada.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[940px] border-collapse">
+          <div className="@container">
+            <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-border bg-ice">
-                  {["Servidor", "CPF", "Matrícula", "Entidade", "Perfil", "Último Acesso", ""].map((h, i) => (
-                    <Th key={h === "" ? `x-${i}` : h}>{h}</Th>
-                  ))}
+                  <Th>Servidor</Th>
+                  <Th className={COLUNA_DE_PESSOAS.cargo}>Cargo e Matrícula</Th>
+                  <Th className={COLUNA_DE_PESSOAS.entidade}>Entidade</Th>
+                  <Th className={COLUNA_DE_PESSOAS.perfil}>Perfil</Th>
+                  <Th className={COLUNA_DE_PESSOAS.acesso}>Último Acesso</Th>
+                  <Th>
+                    <span className="sr-only">Ações</span>
+                  </Th>
                 </tr>
               </thead>
               <tbody>
@@ -253,21 +258,27 @@ export default function AdminServidores() {
                           tamanho={32}
                           className="shrink-0 text-xs"
                         />
-                        <span className="block">
-                          <span className="block text-base font-semibold text-text-1">
-                            {u.nome}
+                        <span className="block min-w-0">
+                          <span className="block text-base font-semibold break-words text-text-1">{u.nome}</span>
+                          <span className="block font-mono text-xs text-text-muted">
+                            {u.cpf.includes("*") ? u.cpf : formatCPF(u.cpf)}
                           </span>
-                          <span className="block text-xs text-text-muted">{u.cargo}</span>
                         </span>
                       </button>
+                      <DetalhesDaPessoa usuario={u} entidade={nomeEntidade(u.entidadeId)} />
                     </td>
-                    <td className="px-4 py-3.25 font-mono text-sm text-text-3">{u.cpf.includes("*") ? u.cpf : formatCPF(u.cpf)}</td>
-                    <td className="px-4 py-3.25 font-mono text-sm text-text-3">{u.matricula ?? "Não informada"}</td>
-                    <td className="px-4 py-3.25 text-sm text-text-3">{nomeEntidade(u.entidadeId)}</td>
-                    <td className="px-4 py-3.25">
+                    <td className={`px-4 py-3.25 text-sm text-text-3 ${COLUNA_DE_PESSOAS.cargo}`}>
+                      <CargoEMatricula usuario={u} />
+                    </td>
+                    <td className={`px-4 py-3.25 text-sm text-text-3 ${COLUNA_DE_PESSOAS.entidade}`}>
+                      {nomeEntidade(u.entidadeId)}
+                    </td>
+                    <td className={`px-4 py-3.25 ${COLUNA_DE_PESSOAS.perfil}`}>
                       <Tag tone={perfilTone(u.perfilAcesso)}>{PERFIL_ACESSO_LABEL[u.perfilAcesso]}</Tag>
                     </td>
-                    <td className="px-4 py-3.25 text-sm text-text-3">{u.ultimoAcesso ? formatDataHora(u.ultimoAcesso) : "Nunca acessou"}</td>
+                    <td className={`px-4 py-3.25 text-sm text-text-3 ${COLUNA_DE_PESSOAS.acesso}`}>
+                      <UltimoAcesso usuario={u} />
+                    </td>
                     <td className="px-4 py-3.25">
                       <button
                         type="button"

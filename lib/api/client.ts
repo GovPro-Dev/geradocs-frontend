@@ -772,12 +772,15 @@ export async function criarEntidade(input: NovaEntidadeInput): Promise<Tenant> {
 }
 
 /**
- * Muda o limite de usuários do plano da entidade. Só o administrador da
+ * Muda o nome e o limite de usuários do plano da entidade. O limite, só o administrador da
  * plataforma — o servidor recusa o resto com 403, e recusa (400) limite abaixo
  * dos usuários ativos.
  */
-export async function atualizarLimiteDeUsuarios(id: string, limiteUsuarios: number): Promise<Tenant> {
-  return atualizarEntidadeNaApi(id, { limiteUsuarios })
+export async function atualizarEntidade(
+  id: string,
+  mudancas: { nome?: string; limiteUsuarios?: number },
+): Promise<Tenant> {
+  return atualizarEntidadeNaApi(id, mudancas)
 }
 
 export async function removerEntidade(id: string): Promise<void> {

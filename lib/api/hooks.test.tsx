@@ -589,13 +589,13 @@ describe("cadastros", () => {
 
   it("mudar o limite de usuários recarrega as entidades e a entidade alterada", async () => {
     const { wrapper, invalidou } = ambiente()
-    vi.mocked(api.atualizarLimiteDeUsuarios).mockResolvedValue({ id: ENTIDADE } as never)
+    vi.mocked(api.atualizarEntidade).mockResolvedValue({ id: ENTIDADE } as never)
 
-    const { result } = renderHook(() => hooks.useAtualizarLimiteDeUsuarios(), { wrapper })
+    const { result } = renderHook(() => hooks.useAtualizarEntidade(), { wrapper })
     result.current.mutate({ id: ENTIDADE, limiteUsuarios: 12 })
 
     await waitFor(() => expect(invalidadas(invalidou)).toContain(chave(chaves.tenant(ENTIDADE))))
-    expect(api.atualizarLimiteDeUsuarios).toHaveBeenCalledWith(ENTIDADE, 12)
+    expect(api.atualizarEntidade).toHaveBeenCalledWith(ENTIDADE, { limiteUsuarios: 12 })
     expect(invalidadas(invalidou)).toContain(chave(chaves.entidades))
   })
 

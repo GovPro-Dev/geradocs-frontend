@@ -6,6 +6,7 @@ import { Button, Tag } from "@/components/ui"
 import { IconPlus } from "@/components/ui/icons"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
+import { CargoEMatricula, COLUNA_DE_PESSOAS, DetalhesDaPessoa, UltimoAcesso } from "@/components/shared/pessoas"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
 import { CadastroDeServidor, SEM_RECUSAS, type DadosDoCadastro } from "@/components/admin/cadastro-de-servidor"
@@ -14,7 +15,6 @@ import { ApiError } from "@/lib/api/auth-client"
 import { useConfigTenant, useCriarUsuario, useSessao, useUsuarios } from "@/lib/api/hooks"
 import { avisoDeLimiteAtingido, limiteDeUsuariosAtingido } from "@/lib/dominio/entidade"
 import { formatCPF } from "@/lib/auth/cpf"
-import { formatDataHora } from "@/lib/format"
 import { esquecerRascunho, useAbrirComRascunho } from "@/lib/navegador/rascunho-local"
 import { PERFIL_ACESSO_LABEL } from "@/lib/types"
 
@@ -147,13 +147,14 @@ export function UsuariosDoOrgao() {
           <EmptyState message="Nenhum servidor vinculado a esta entidade" />
         )}
         {servidores.isSuccess && servidores.data.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse">
+          <div className="@container">
+            <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-border bg-ice">
-                  {["Servidor", "Matrícula", "Cargo", "Perfil de Acesso", "Último Acesso"].map((h, i) => (
-                    <Th key={h === "" ? `vazio-${i}` : h}>{h}</Th>
-                  ))}
+                  <Th>Servidor</Th>
+                  <Th className={COLUNA_DE_PESSOAS.cargo}>Cargo e Matrícula</Th>
+                  <Th className={COLUNA_DE_PESSOAS.perfil}>Perfil de Acesso</Th>
+                  <Th className={COLUNA_DE_PESSOAS.acesso}>Último Acesso</Th>
                 </tr>
               </thead>
               <tbody>
@@ -167,23 +168,25 @@ export function UsuariosDoOrgao() {
                         <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-on-dark gradient-user">
                           {u.iniciais}
                         </span>
-                        <div>
-                          <div className="text-base font-semibold text-text-1">{u.nome}</div>
+                        <div className="min-w-0">
+                          <div className="text-base font-semibold break-words text-text-1">{u.nome}</div>
                           <div className="font-mono text-xs text-text-muted">
                             {u.cpf.includes("*") ? u.cpf : formatCPF(u.cpf)}
                           </div>
                         </div>
                       </div>
+                      <DetalhesDaPessoa usuario={u} />
                     </td>
-                    <td className="px-4 py-3.25 font-mono text-sm text-text-3">{u.matricula ?? "Não informada"}</td>
-                    <td className="px-4 py-3.25 text-sm text-text-3">{u.cargo}</td>
-                    <td className="px-4 py-3.25">
+                    <td className={`px-4 py-3.25 text-sm text-text-3 ${COLUNA_DE_PESSOAS.cargo}`}>
+                      <CargoEMatricula usuario={u} />
+                    </td>
+                    <td className={`px-4 py-3.25 ${COLUNA_DE_PESSOAS.perfil}`}>
                       <Tag tone={u.perfilAcesso === "coordenador" ? "success" : "neutral"}>
                         {PERFIL_ACESSO_LABEL[u.perfilAcesso]}
                       </Tag>
                     </td>
-                    <td className="px-4 py-3.25 text-sm text-text-muted">
-                      {u.ultimoAcesso ? formatDataHora(u.ultimoAcesso) : "Nunca acessou"}
+                    <td className={`px-4 py-3.25 text-sm text-text-muted ${COLUNA_DE_PESSOAS.acesso}`}>
+                      <UltimoAcesso usuario={u} />
                     </td>
                   </tr>
                 ))}
