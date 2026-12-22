@@ -15,8 +15,20 @@ const statusCfg: Record<StatusProcesso, { pill: string; dot: string }> = {
   concluido: { pill: "bg-status-done-bg text-status-done-fg", dot: "bg-status-done-dot" },
 }
 
-export function StatusBadge({ status, size = "md" }: { status: StatusProcesso; size?: "sm" | "md" }) {
-  const c = statusCfg[status]
+export function StatusBadge({
+  status,
+  size = "md",
+  desfecho,
+}: {
+  status: StatusProcesso
+  size?: "sm" | "md"
+  /**
+   * Como terminou o processo encerrado sem contratação ("Revogado", "Anulado",
+   * "Arquivado"): toma o lugar do rótulo, em cinza. O verde fica para o que deu certo.
+   */
+  desfecho?: string
+}) {
+  const c = desfecho ? statusCfg.rascunho : statusCfg[status]
   return (
     <span
       className={`inline-flex items-center gap-1.25 rounded-full font-semibold tracking-badge whitespace-nowrap ${c.pill} ${
@@ -24,7 +36,7 @@ export function StatusBadge({ status, size = "md" }: { status: StatusProcesso; s
       }`}
     >
       <span className={`size-1.25 shrink-0 rounded-full ${c.dot}`} />
-      {STATUS_PROCESSO_LABEL[status]}
+      {desfecho ?? STATUS_PROCESSO_LABEL[status]}
     </span>
   )
 }

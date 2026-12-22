@@ -122,10 +122,10 @@ describe("TabelaDeProcessos", () => {
     expect(within(coluna).getByText("Em Elaboração")).toBeInTheDocument()
 
     // O texto não parte no meio: só o complemento pode descer de linha.
-    const apontamentos = within(coluna).getByText("2 apontamentos abertos,")
+    const apontamentos = within(coluna).getByText("2 apontamentos a responder,")
     expect(apontamentos).toHaveClass("whitespace-nowrap")
     expect(apontamentos.parentElement).toHaveClass("text-xs", "font-semibold", "text-tint-violet-fg")
-    expect(within(coluna).getByText("1 condiciona")).toHaveClass("whitespace-nowrap")
+    expect(within(coluna).getByText("1 é condição para seguir")).toHaveClass("whitespace-nowrap")
 
     const sugerido = within(coluna).getByText("Arquivamento sugerido").parentElement
     expect(sugerido).toHaveClass("text-tint-danger-fg")
@@ -133,7 +133,7 @@ describe("TabelaDeProcessos", () => {
 
     // Uma vez na coluna Status e outra na célula do processo; o CSS mostra só uma.
     expect(screen.getAllByText("Arquivamento sugerido")).toHaveLength(2)
-    expect(screen.getAllByText("2 apontamentos abertos,")).toHaveLength(2)
+    expect(screen.getAllByText("2 apontamentos a responder,")).toHaveLength(2)
   })
 
   it("o processo concluído mostra como terminou, sem os apontamentos que só se respondem reaberto", () => {
@@ -151,9 +151,36 @@ describe("TabelaDeProcessos", () => {
       />,
     )
     const coluna = container.querySelectorAll("tbody td")[2] as HTMLElement
-    expect(within(coluna).getByText("Concluído")).toBeInTheDocument()
-    expect(within(coluna).getByText("Revogado").parentElement).toHaveClass("font-medium", "text-text-muted")
+    // Em cinza e no lugar do "Concluído" verde: a contratação não aconteceu (§163).
+    const selo = within(coluna).getByText("Revogado")
+    expect(selo).toHaveClass("bg-status-draft-bg", "text-status-draft-fg")
+    expect(selo.parentElement).toHaveAttribute(
+      "title",
+      "Encerrado sem contratação, por decisão da autoridade registrada em 17/12/2026",
+    )
+    expect(within(coluna).queryByText("Concluído")).not.toBeInTheDocument()
     expect(screen.queryByText(/apontamento/)).not.toBeInTheDocument()
+  })
+
+  it("o aviso dos apontamentos leva às Manifestações, sem abrir o processo pela linha (§163)", async () => {
+    const abrir = vi.fn()
+    const { container } = renderizar(
+      <TabelaDeProcessos
+        vazio="Nenhum processo aberto ainda"
+        processos={[processo({ apontamentosAbertos: { total: 14, condicionantes: 0 } })]}
+        onAbrir={abrir}
+      />,
+    )
+    const coluna = container.querySelectorAll("tbody td")[2] as HTMLElement
+    const aviso = within(coluna).getByRole("link", { name: "14 apontamentos a responder" })
+    expect(aviso.getAttribute("href")).toMatch(/^\/processos\/manifestacoes\/?\?id=p1#apontamentos$/)
+    expect(aviso).toHaveAccessibleDescription(/^Pontos de pareceres, de despachos ou do processo anterior/)
+    // O jsdom não navega: aqui importa só que o clique não suba para a linha.
+    aviso.addEventListener("click", (evento) => evento.preventDefault())
+    await userEvent.click(aviso)
+    expect(abrir).not.toHaveBeenCalled()
+    await userEvent.click(within(coluna).getByText("Em Elaboração"))
+    expect(abrir).toHaveBeenCalledWith("p1")
   })
 
   it("documentos com a barra na largura da célula", () => {

@@ -5,6 +5,9 @@ import {
   FORMAS_DE_ATENDIMENTO,
   TIPOS_DE_MANIFESTACAO,
   apontamentosAbertosPorExtenso,
+  condicionantesPorExtenso,
+  manifestacaoAResponder,
+  somaDosApontamentos,
   normalizarTrecho,
   pontosHerdadosAbertosPorExtenso,
   problemaNaTranscricao,
@@ -212,8 +215,33 @@ describe("a transcrição e o motivo da exclusão", () => {
 
 describe("os abertos por extenso", () => {
   it("concorda no singular e no plural", () => {
-    expect(apontamentosAbertosPorExtenso(1)).toBe("1 apontamento aberto")
-    expect(apontamentosAbertosPorExtenso(3)).toBe("3 apontamentos abertos")
+    expect(apontamentosAbertosPorExtenso(1)).toBe("1 apontamento a responder")
+    expect(apontamentosAbertosPorExtenso(3)).toBe("3 apontamentos a responder")
+    expect(condicionantesPorExtenso(1)).toBe("1 é condição para seguir")
+    expect(condicionantesPorExtenso(2)).toBe("2 são condição para seguir")
+  })
+
+  it("quem vem responder abre a que tem condição para seguir ou, sem ela, a primeira com aberto", () => {
+    const m = (id: string, apontamentosAbertos: number, abertosQueCondicionam = 0, excluida = false) => ({
+      id,
+      excluida,
+      apontamentosAbertos,
+      abertosQueCondicionam,
+    })
+    expect(manifestacaoAResponder([m("a", 0), m("b", 2), m("c", 1, 1)])).toBe("c")
+    expect(manifestacaoAResponder([m("a", 3, 1, true), m("b", 0), m("c", 1), m("d", 4)])).toBe("c")
+    expect(manifestacaoAResponder([m("a", 0), m("b", 2, 1, true)])).toBeNull()
+  })
+
+  it("soma as manifestações do processo, menos as excluídas", () => {
+    expect(
+      somaDosApontamentos([
+        { excluida: false, apontamentosAbertos: 2, abertosQueCondicionam: 1 },
+        { excluida: false, apontamentosAbertos: 3, abertosQueCondicionam: 0 },
+        { excluida: true, apontamentosAbertos: 9, abertosQueCondicionam: 9 },
+      ]),
+    ).toEqual({ total: 5, condicionantes: 1 })
+    expect(somaDosApontamentos([])).toEqual({ total: 0, condicionantes: 0 })
   })
 
   it("os pontos de atenção herdados que seguem abertos, por extenso (ADR-126)", () => {

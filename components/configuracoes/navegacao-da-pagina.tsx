@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 
+import { EVENTOS_DA_PESSOA, segurarNaSecao } from "@/lib/navegador/segurar-na-secao"
+
 export interface SecaoNavegavel {
   /** O `id` da seção na página. */
   id: string
@@ -69,24 +71,10 @@ export function NavegacaoDaPagina({ secoes }: { secoes: SecaoNavegavel[] }) {
     const area = navRef.current?.closest("main")
     const alvo = decodeURIComponent(window.location.hash.slice(1))
     if (!area || !ids.split(",").includes(alvo)) return
-    const rolar = () => document.getElementById(alvo)?.scrollIntoView({ block: "start" })
-    rolar()
     // Na página que cabe inteira na tela não há rolagem que marque a seção: marca-se a pedida.
     pedidaRef.current = true
     setAtual(alvo)
-    if (typeof ResizeObserver === "undefined") return
-    const conteudo = navRef.current?.parentElement
-    if (!conteudo) return
-    const observador = new ResizeObserver(rolar)
-    observador.observe(conteudo)
-    const parar = () => {
-      observador.disconnect()
-      clearTimeout(prazo)
-      for (const evento of EVENTOS_DA_PESSOA) area.removeEventListener(evento, parar)
-    }
-    const prazo = setTimeout(parar, 4000)
-    for (const evento of EVENTOS_DA_PESSOA) area.addEventListener(evento, parar, { passive: true })
-    return parar
+    return segurarNaSecao(alvo, area, navRef.current?.parentElement ?? area)
   }, [ids])
 
   const irPara = (id: string) => {
@@ -125,6 +113,3 @@ export function NavegacaoDaPagina({ secoes }: { secoes: SecaoNavegavel[] }) {
     </nav>
   )
 }
-
-/** O que mostra que a pessoa assumiu a rolagem: a partir daí a página não a leva mais. */
-const EVENTOS_DA_PESSOA = ["wheel", "touchstart", "keydown", "pointerdown"] as const

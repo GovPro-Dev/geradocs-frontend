@@ -5,3 +5,5 @@ Process status pill with dot; the six statuses and their colors are fixed vocabu
 ```
 
 Statuses: rascunho, em_revisao, aguardando, aprovado, rejeitado, concluido.
+
+When the authority ended the process without contracting, pass `desfecho` ("Revogado", "Anulado" or "Arquivado"): it replaces the label, in gray. Green is only for a process that finished normally.

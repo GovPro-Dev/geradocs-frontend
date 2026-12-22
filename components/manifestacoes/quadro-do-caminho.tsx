@@ -134,7 +134,7 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
       <Linha titulo="Alcance">
         <p className="m-0">
           {alcance.abertos === 0
-            ? "Nenhum apontamento aberto."
+            ? "Nenhum apontamento de terceiro aberto."
             : `${plural(alcance.abertos, "apontamento aberto", "apontamentos abertos")}, ${formatContagemBR(
                 alcance.condicionam,
               )} condiciona${alcance.condicionam === 1 ? "" : "m"} o seguimento.`}

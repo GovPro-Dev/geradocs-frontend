@@ -87,7 +87,7 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByRole("heading", { name: "Quadro do Caminho" })).toBeInTheDocument()
     expect(screen.getByText("Aberto em 01/12/2026, há 16 dias.")).toBeInTheDocument()
     expect(screen.getByText("Nenhuma manifestação de terceiro.")).toBeInTheDocument()
-    expect(screen.getByText("Nenhum apontamento aberto.")).toBeInTheDocument()
+    expect(screen.getByText("Nenhum apontamento de terceiro aberto.")).toBeInTheDocument()
     expect(screen.getByText("R$ 12.500,00")).toBeInTheDocument()
     expect(screen.queryByText(/Há licitantes/)).not.toBeInTheDocument()
     expect(screen.queryByText("Atravessou o exercício")).not.toBeInTheDocument()

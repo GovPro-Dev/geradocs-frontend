@@ -101,14 +101,32 @@ test.describe("no detalhe do processo", () => {
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
     await expect(page.getByRole("heading", { name: "Manifestações" })).toBeVisible()
-    await expect(page.getByText("3 apontamentos abertos", { exact: true })).toBeVisible()
+    await expect(page.getByText("3 apontamentos a responder", { exact: true })).toBeVisible()
+    // O mesmo aviso da lista, no alto, ao lado do status (§163).
+    await expect(
+      page.getByRole("link", { name: "3 apontamentos a responder, 1 é condição para seguir" }),
+    ).toHaveAttribute("href", /\/processos\/manifestacoes\/?\?id=/)
     // Com documento por gerar, a ajuda do encerramento cobra os dois.
-    await expect(page.locator("#ajuda-encerrar")).toContainText(", e há 3 apontamentos abertos. Encerrar exige justificativa.")
-    await expect(page.getByText("1 condiciona o seguimento")).toBeVisible()
+    await expect(page.locator("#ajuda-encerrar")).toContainText(", e há 3 apontamentos a responder. Encerrar exige justificativa.")
+    await expect(page.getByText("1 é condição para seguir", { exact: true }).first()).toBeVisible()
     await expect(page.getByText("2 manifestações.")).toBeVisible()
     await page.getByRole("link", { name: "Abrir Manifestações" }).click()
     await expect(page).toHaveURL(/\/processos\/manifestacoes\/?\?id=/)
     await expect(page.getByRole("heading", { name: "Manifestações do Processo" })).toBeVisible()
+  })
+
+  test("o aviso no alto leva direto ao que há para responder, com a manifestação aberta (§163)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comManifestacoes(page, [
+      manifestacao({ id: "m-2", label: "Nota técnica nº 1", openFindings: 0, openConditioningFindings: 0 }),
+      manifestacao(),
+    ])
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await page.getByRole("link", { name: "2 apontamentos a responder, 1 é condição para seguir" }).click()
+    await expect(page).toHaveURL(/[?&]m=m-1(#apontamentos)?$/)
+    await expect(page.getByRole("button", { name: /Parecer jurídico nº 9\/2026/ })).toBeInViewport()
   })
 
   test("com os documentos gerados e apontamento aberto, encerrar pede justificativa", async ({ page }) => {
@@ -123,7 +141,7 @@ test.describe("no detalhe do processo", () => {
     })
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
-    await expect(page.getByText(/Obrigatórios gerados, com 2 apontamentos abertos\. Encerrar exige justificativa\./)).toBeVisible()
+    await expect(page.getByText(/Obrigatórios gerados, com 2 apontamentos a responder\. Encerrar exige justificativa\./)).toBeVisible()
     await page.getByRole("button", { name: "Encerrar Processo" }).click()
     const dialogo = page.getByRole("dialog", { name: /Encerrar processo com pendências/ })
     await expect(dialogo).toBeVisible()
@@ -148,7 +166,7 @@ test.describe("no detalhe do processo", () => {
     })
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
-    await expect(page.getByText("1 manifestação, sem apontamento aberto.")).toBeVisible()
+    await expect(page.getByText("1 manifestação, sem apontamento a responder.")).toBeVisible()
     await expect(page.getByText("Obrigatórios gerados. Protocole os arquivos no sistema da entidade.")).toBeVisible()
     await page.getByRole("button", { name: "Encerrar Processo" }).click()
     await expect.poll(() => encerrou).toBe(true)
@@ -538,6 +556,7 @@ test.describe("a decisão da autoridade", () => {
 
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
     await expect(page.getByText("Arquivado em 17/12/2026")).toBeVisible()
+    await expect(page.getByText("Concluído", { exact: true })).toHaveCount(0)
     await expect(page.getByText("Processo arquivado por decisão da autoridade.")).toBeVisible()
     await page.goto(rota("/processos"))
     await expect(page.getByText("Arquivado", { exact: true }).filter({ visible: true })).toBeVisible()

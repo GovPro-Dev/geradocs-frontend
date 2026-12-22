@@ -61,6 +61,14 @@ export function rotaDasManifestacoes(processoId: string, manifestacaoId?: string
   return `/processos/manifestacoes?${consulta.toString()}`
 }
 
+/** A âncora da lista de manifestações na página delas, abaixo do quadro e dos caminhos. */
+export const ANCORA_DOS_APONTAMENTOS = "apontamentos"
+
+/** Direto aos apontamentos: a página abre a manifestação que tem o que responder e rola até ela (§163). */
+export function rotaDosApontamentos(processoId: string, manifestacaoId?: string): string {
+  return `${rotaDasManifestacoes(processoId, manifestacaoId)}#${ANCORA_DOS_APONTAMENTOS}`
+}
+
 /**
  * A conferência da divisão do documento feito fora (ADR-129 do back-end).
  *

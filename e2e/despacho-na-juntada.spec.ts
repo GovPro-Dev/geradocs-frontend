@@ -22,7 +22,7 @@ async function comListagem(page: Page, extra: Record<string, unknown>) {
 }
 
 test.describe("apontamentos abertos na lista", () => {
-  test("a lista mostra a contagem, em destaque quando algum condiciona", async ({ page }) => {
+  test("a lista mostra a contagem, em destaque quando algum é condição, e o clique leva às Manifestações", async ({ page }) => {
     await comSessao(page)
     await comListagem(page, { openFindings: 3, openConditioningFindings: 1 })
 
@@ -31,9 +31,11 @@ test.describe("apontamentos abertos na lista", () => {
     await expect(lista.getByText("Aquisição de material de expediente")).toBeVisible()
     // O aviso é texto sem selo, em violeta quando algum condiciona (§162).
     // Está na coluna Status e na célula do processo; o CSS mostra um.
-    const aviso = lista.getByText("3 apontamentos abertos, 1 condiciona").filter({ visible: true })
+    const aviso = lista.getByRole("link", { name: "3 apontamentos a responder, 1 é condição para seguir" })
     await expect(aviso).toBeVisible()
     await expect(aviso).toHaveClass(/text-tint-violet-fg/)
+    await aviso.click()
+    await expect(page).toHaveURL(/\/processos\/manifestacoes\/?\?id=.*#apontamentos$/)
   })
 
   test("sem apontamento aberto, nada aparece", async ({ page }) => {
@@ -42,7 +44,7 @@ test.describe("apontamentos abertos na lista", () => {
 
     await page.goto(rota("/processos"))
     await expect(page.getByRole("table").getByText("Aquisição de material de expediente")).toBeVisible()
-    await expect(page.getByText(/apontamentos? abert/)).toHaveCount(0)
+    await expect(page.getByText(/apontamentos? a responder/)).toHaveCount(0)
   })
 })
 
