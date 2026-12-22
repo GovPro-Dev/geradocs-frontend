@@ -7,7 +7,7 @@ import { Button, DocPill, Dropdown, FilterTabs, Input, StatCard } from "@/compon
 import {
   IconArrowRight,
   IconCalendar,
-  IconDatabase,
+  IconClock,
   IconDownload,
   IconFileText,
   IconPlus,
@@ -17,6 +17,7 @@ import { BaixarArquivos } from "@/components/documentos/baixar-arquivos"
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { Th } from "@/components/shared/tabela"
 import { useDocumentos, useJuntadas, useResumoDocumentos } from "@/lib/api/hooks"
 import type { Juntada } from "@/lib/api/generation-client"
@@ -28,7 +29,7 @@ import {
   type DocumentosDoProcesso,
 } from "@/lib/documentos/rotas"
 import { foiRetificado, rotuloDaVersao, totalDeBytes } from "@/lib/dominio"
-import { formatarBytes, formatDataHora } from "@/lib/format"
+import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import type { DocumentoGerado } from "@/lib/types"
 
 type Visao = "processo" | "arquivos"
@@ -213,10 +214,12 @@ export default function Documentos() {
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
+      <TituloDaPagina titulo="Documentos Gerados" />
       <div className="mb-6 grid grid-cols-1 gap-3 xs:grid-cols-3">
-        <StatCard label="Total de Documentos" value={r ? String(r.total) : "..."} icon={IconFileText} tone="royal" />
-        <StatCard label="Gerados este Mês" value={r ? String(r.esteMes) : "..."} icon={IconCalendar} tone="teal" />
-        <StatCard label="Armazenamento Usado" value={r ? `${r.armazenamentoMB} MB` : "..."} icon={IconDatabase} tone="success" />
+        <StatCard label="Total de Documentos" value={r ? formatContagemBR(r.total) : "..."} icon={IconFileText} tone="royal" />
+        <StatCard label="Gerados este Mês" value={r ? formatContagemBR(r.esteMes) : "..."} icon={IconCalendar} tone="teal" />
+        {/* O ritmo da semana, e não o espaço ocupado: esse número só serve à GovPro (§163). */}
+        <StatCard label="Gerados em 7 Dias" value={r ? formatContagemBR(r.ultimosSeteDias) : "..."} icon={IconClock} tone="success" />
       </div>
 
       {/*

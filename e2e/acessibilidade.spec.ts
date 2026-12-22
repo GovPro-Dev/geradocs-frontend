@@ -83,9 +83,12 @@ test("o login não tem violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
-test("o painel não tem violação grave", async ({ page }) => {
-  await comSessao(page)
+test("o painel do sistema não tem violação grave", async ({ page }) => {
+  // O painel é do administrador geral: com o servidor, a tela levava à lista
+  // de processos e a varredura passava pela lista (§163).
+  await comSessao(page, sessaoAdmin)
   await page.goto(rota("/painel"))
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })
@@ -153,36 +156,56 @@ test("a etapa final com avisos do texto e de coerência não tem violação grav
   expect(await violacoesGraves(page)).toEqual([])
 })
 
-test("o timbre do órgão não tem violação grave", async ({ page }) => {
-  // O timbre é do coordenador: com o servidor, a tela levava ao painel e a
-  // varredura passava pelo painel, não pelo timbre.
-  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
+const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } }
+
+test("os padrões do órgão não têm violação grave: timbre, dados, normas e modelos", async ({ page }) => {
+  // A tela é do coordenador: com o servidor, ela levava à lista de processos e
+  // a varredura passava pela lista.
+  await comSessao(page, coordenador)
+  await comNormasGerais(page)
   await page.route("**/api/v1/organizations/*/letterhead", (r) =>
     r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
   )
-  await page.goto(rota("/configuracoes/timbre"))
-
-  // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
-  await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
-  await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
-test("o cadastro de secretarias não tem violação grave", async ({ page }) => {
-  await comSessao(page)
-  await page.goto(rota("/configuracoes/secretarias"))
-
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
-test("os dados do órgão não têm violação grave", async ({ page }) => {
-  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
   await page.route("**/api/v1/organization-sizing", (r) =>
     r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
   )
   await page.goto(rota("/configuracoes/orgao"))
-  await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
 
+  await expect(page.getByRole("heading", { level: 1, name: "Padrões do Órgão" })).toBeVisible()
+  // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
+  await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
+  await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
+  await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
+  // As quatro seções, na ordem pedida: o timbre, os dados, as normas e os modelos.
+  await expect(page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link")).toHaveText([
+    "Timbre",
+    "Dados do Órgão",
+    "Normas",
+    "Modelos",
+  ])
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("no timbre, salvar o cabeçalho e o rodapé fica no alto do cartão, antes dos campos", async ({ page }) => {
+  await comSessao(page, coordenador)
+  await page.route("**/api/v1/organizations/*/letterhead", (r) =>
+    r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
+  )
+  await page.goto(rota("/configuracoes/orgao"))
+
+  const salvar = await page.getByRole("button", { name: "Salvar Cabeçalho e Rodapé" }).boundingBox()
+  const cabecalho = await page.getByRole("textbox", { name: "Cabeçalho dos Documentos" }).boundingBox()
+  expect(salvar?.y ?? Infinity).toBeLessThan(cabecalho?.y ?? 0)
+})
+
+test("a equipe não tem violação grave: secretarias e usuários", async ({ page }) => {
+  await comSessao(page, coordenador)
+  await page.goto(rota("/configuracoes/equipe"))
+
+  await expect(page.getByRole("heading", { level: 1, name: "Equipe" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 2, name: "Secretarias" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 2, name: "Usuários" })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 
@@ -210,15 +233,6 @@ test("a prontidão do órgão não tem violação grave, com itens em cada situa
   )
   await page.goto(rota("/configuracoes/prontidao"))
   await expect(page.getByText(/itens prontos/)).toBeVisible()
-
-  expect(await violacoesGraves(page)).toEqual([])
-})
-
-test("as normas do órgão, com as normas gerais, não têm violação grave", async ({ page }) => {
-  await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
-  await comNormasGerais(page)
-  await page.goto(rota("/normas"))
-  await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
 
   expect(await violacoesGraves(page)).toEqual([])
 })

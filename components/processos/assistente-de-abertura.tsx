@@ -43,6 +43,7 @@ import {
   useRegistrarCompletarComIa,
 } from "@/lib/api/hooks";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
@@ -972,6 +973,11 @@ export function AssistenteDeAbertura(
 
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
+      <TituloDaPagina
+        titulo={
+          incorporar ? "Incorporar Processo" : modo === "recomecar" ? "Processo Novo a Partir do Antigo" : "Novo Processo"
+        }
+      />
       <div className="mb-8">
         <StepIndicator steps={passos} current={step} />
       </div>
@@ -1158,8 +1164,8 @@ export function AssistenteDeAbertura(
                         {perfil === "coordenador" ? (
                           <>
                             Cadastre a primeira em{" "}
-                            <Link href="/configuracoes/secretarias" className="font-semibold underline">
-                              Configurações
+                            <Link href="/configuracoes/equipe#secretarias" className="font-semibold underline">
+                              Equipe
                             </Link>
                             .
                           </>

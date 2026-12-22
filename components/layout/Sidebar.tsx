@@ -11,21 +11,20 @@ import govproLogo from "@/public/govpro-logo-white.svg";
 import {
   IconBuilding,
   IconCheckCircle,
-  IconClipboard,
   IconClipboardList,
   IconDashboard,
   IconDownload,
   IconFileText,
-  IconImage,
   IconScale,
   IconLogout,
   IconMoreVertical,
   IconUser,
+  IconUsers,
 } from "@/components/ui/icons";
 import { FotoDePerfil } from "@/components/shared/foto-de-perfil";
 import { FaixaDaMarca } from "@/components/shared/marca";
 import { useBrasao, useLogout, useSessao, useTimbre } from "@/lib/api/hooks";
-import { ROTA_PAINEL, navPrincipal, navSistema, type IconeNav } from "@/lib/auth/acesso";
+import { itemAtivo, navegacao, type IconeNav } from "@/lib/auth/acesso";
 import { PERFIL_ACESSO_LABEL, TIPO_ENTIDADE_LABEL } from "@/lib/types";
 
 import { useRotaAtual } from "./use-rota-atual";
@@ -35,12 +34,9 @@ const ICONES: Record<IconeNav, ReactNode> = {
   dashboard: <IconDashboard size={18} />,
   processos: <IconFileText size={18} />,
   documentos: <IconDownload size={18} />,
-  normas: <IconScale size={18} />,
-  modelos: <IconClipboard size={18} />,
-  timbre: <IconImage size={18} />,
-  secretarias: <IconBuilding size={18} />,
   pca: <IconClipboardList size={18} />,
-  usuarios: <IconUser size={18} />,
+  padroes: <IconScale size={18} />,
+  equipe: <IconUsers size={18} />,
   entidades: <IconBuilding size={18} />,
   prontidao: <IconCheckCircle size={18} />,
   servidores: <IconUser size={18} />,
@@ -50,9 +46,6 @@ interface NavItem {
   href: string;
   label: string;
   icon: ReactNode;
-  badge?: number;
-  /** Prefixos extras que mantêm o item ativo (ex.: /processos/... ). */
-  match?: (pathname: string) => boolean;
 }
 
 function NavLink({
@@ -68,6 +61,7 @@ function NavLink({
     <Link
       href={item.href}
       onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
       className={`relative mb-0.5 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2.25 text-left text-base no-underline transition-colors ${
         active
           ? "bg-on-dark-active font-semibold text-on-dark"
@@ -82,28 +76,7 @@ function NavLink({
         {item.icon}
       </span>
       <span className="flex-1">{item.label}</span>
-      {item.badge != null && item.badge > 0 && (
-        <span className="min-w-4.5 rounded-full bg-danger px-1.5 py-px text-center text-2xs font-bold text-on-dark">
-          {item.badge}
-        </span>
-      )}
     </Link>
-  );
-}
-
-function SectionLabel({
-  children,
-  top,
-}: {
-  children: ReactNode;
-  top?: boolean;
-}) {
-  return (
-    <div
-      className={`mb-1 px-2 py-1 text-2xs font-semibold tracking-caps-wide text-on-dark-30 uppercase ${top ? "mt-0" : "mt-4"}`}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -130,15 +103,11 @@ export default function Sidebar({
   const brasaoUrl = useBrasao(entidade?.id, timbre.data?.temBrasao ?? false);
   const perfil = usuario?.perfilAcesso ?? "servidor";
 
-  const paraItem = (i: { href: string; label: string; icone: IconeNav }): NavItem => ({
+  const itens: NavItem[] = navegacao(perfil).map((i) => ({
     href: i.href,
     label: i.label,
     icon: ICONES[i.icone],
-    match: (p) => (i.href === ROTA_PAINEL ? p === ROTA_PAINEL : p.startsWith(i.href)),
-  });
-
-  const navItems: NavItem[] = navPrincipal(perfil).map(paraItem);
-  const bottomItems: NavItem[] = navSistema(perfil).map(paraItem);
+  }));
 
   const sair = () => {
     setMenuAberto(false);
@@ -154,9 +123,8 @@ export default function Sidebar({
       {/*
         Identificação em uma linha: o logo do GeraDocs, um filete e o logo da
         GovPro — o produto e a empresa, sem texto entre eles. Ocupa a largura
-        da barra de ponta a ponta, as mesmas pontas da faixa da marca, que cai na
-        linha do filete do cabeçalho (h-15). O "uma solução" fica no nome
-        acessível do logo.
+        da barra de ponta a ponta, as mesmas pontas da faixa da marca, logo
+        abaixo (h-15). O "uma solução" fica no nome acessível do logo.
       */}
       <div className="relative flex h-15 shrink-0 items-center justify-between px-5">
         <Image
@@ -220,33 +188,16 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Navegação */}
-      <nav className="relative flex-1 overflow-y-auto p-3">
-        <SectionLabel top>Principal</SectionLabel>
-        {navItems.map((item) => (
+      {/* Navegação: uma lista só, sem subdivisão (§163) */}
+      <nav className="relative flex-1 overflow-y-auto p-3" aria-label="Menu principal">
+        {itens.map((item) => (
           <NavLink
             key={item.href}
             item={item}
-            active={item.match ? item.match(pathname) : pathname === item.href}
+            active={itemAtivo(item, pathname)}
             onNavigate={onNavigate}
           />
         ))}
-
-        {bottomItems.length > 0 && (
-          <>
-            <SectionLabel>Configurações</SectionLabel>
-            {bottomItems.map((item) => (
-              <NavLink
-                key={item.href}
-                item={item}
-                active={
-                  item.match ? item.match(pathname) : pathname === item.href
-                }
-                onNavigate={onNavigate}
-              />
-            ))}
-          </>
-        )}
       </nav>
 
       {/* Usuário — o cartão inteiro abre o menu (Meu Perfil / Sair) */}

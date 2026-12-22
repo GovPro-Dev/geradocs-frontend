@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * A revisão da IA na etapa final (§87, ADR-054 do back-end): a sugestão
@@ -20,7 +20,7 @@ test("a revisão marca a sugestão e grava só a aceita", async ({ page }) => {
 
   await page.goto(rota(`/processos/documento?id=${encodeURIComponent(processo.id)}&tipo=etp`))
   await page.getByLabel("Descrição da Necessidade").fill("Necessidade descrita pela secretaria.")
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
 
   await page.getByRole("button", { name: /Revisão e Geração/ }).click()
   await page.getByRole("button", { name: "Revisar com IA" }).click()

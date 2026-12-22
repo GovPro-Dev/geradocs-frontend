@@ -5,7 +5,7 @@ import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
 /**
  * O despacho de resposta na juntada e os apontamentos abertos na lista
  * (ADR-120 do back-end): o despacho confirmado abre a juntada, antes dos
- * documentos, e o painel e a lista de processos contam o que segue aberto.
+ * documentos, e a lista de processos conta o que segue aberto.
  */
 const API = "**/api/v1"
 
@@ -22,21 +22,18 @@ async function comListagem(page: Page, extra: Record<string, unknown>) {
 }
 
 test.describe("apontamentos abertos na lista", () => {
-  test("o painel e a lista mostram a contagem, em destaque quando algum condiciona", async ({ page }) => {
+  test("a lista mostra a contagem, em destaque quando algum condiciona", async ({ page }) => {
     await comSessao(page)
     await comListagem(page, { openFindings: 3, openConditioningFindings: 1 })
 
-    await page.goto(rota("/painel"))
-    const recentes = page.getByRole("table")
-    await expect(recentes.getByText("Aquisição de material de expediente")).toBeVisible()
-    // No painel, o aviso é texto sem selo, em violeta quando algum condiciona
-    // (§162). Está na coluna Status e na célula do processo; o CSS mostra um.
-    const aviso = recentes.getByText("3 apontamentos abertos, 1 condiciona").filter({ visible: true })
+    await page.goto(rota("/processos"))
+    const lista = page.getByRole("table")
+    await expect(lista.getByText("Aquisição de material de expediente")).toBeVisible()
+    // O aviso é texto sem selo, em violeta quando algum condiciona (§162).
+    // Está na coluna Status e na célula do processo; o CSS mostra um.
+    const aviso = lista.getByText("3 apontamentos abertos, 1 condiciona").filter({ visible: true })
     await expect(aviso).toBeVisible()
     await expect(aviso).toHaveClass(/text-tint-violet-fg/)
-
-    await page.goto(rota("/processos"))
-    await expect(page.getByRole("table").getByText("3 apontamentos abertos · 1 condiciona")).toBeVisible()
   })
 
   test("sem apontamento aberto, nada aparece", async ({ page }) => {

@@ -472,8 +472,9 @@ export async function getResumoDocumentos(): Promise<ResumoDocumentos> {
   return {
     total: resumo.total,
     esteMes: resumo.esteMes,
-    // O servidor mede em bytes; converter é decisão de apresentação.
-    armazenamentoMB: Math.round(resumo.bytesArmazenados / 1024 / 1024),
+    // O espaço ocupado interessa à GovPro, e não ao órgão: a tela mostra o
+    // ritmo da semana no lugar dele (§163).
+    ultimosSeteDias: resumo.ultimosSeteDias,
   }
 }
 

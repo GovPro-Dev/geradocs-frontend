@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import Timbre from "@/app/(app)/configuracoes/timbre/page"
+import { TimbreDoOrgao as Timbre } from "@/components/configuracoes/timbre-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"

@@ -450,7 +450,8 @@ test.describe("o despacho de sugestão de arquivamento", () => {
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
     await expect(page.getByText("Arquivamento sugerido em 17/12/2026")).toBeVisible()
     await page.goto(rota("/processos"))
-    await expect(page.getByText("Arquivamento sugerido", { exact: true })).toBeVisible()
+    // Na coluna Status e na célula do processo; o CSS mostra um (§162).
+    await expect(page.getByText("Arquivamento sugerido", { exact: true }).filter({ visible: true })).toBeVisible()
   })
 })
 
@@ -539,7 +540,7 @@ test.describe("a decisão da autoridade", () => {
     await expect(page.getByText("Arquivado em 17/12/2026")).toBeVisible()
     await expect(page.getByText("Processo arquivado por decisão da autoridade.")).toBeVisible()
     await page.goto(rota("/processos"))
-    await expect(page.getByText("Arquivado", { exact: true })).toBeVisible()
+    await expect(page.getByText("Arquivado", { exact: true }).filter({ visible: true })).toBeVisible()
 
     await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
     await page.getByRole("button", { name: "Desfazer Registro" }).click()

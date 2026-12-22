@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * Atender apontamentos no editor (ADR-114 do back-end): o "Retificar" abre a seção com o item destacado, a IA revisa
@@ -128,7 +128,7 @@ test("o Retificar leva à seção, a IA revisa os marcados e salvar oferece marc
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue(
     "Necessidade descrita pela secretaria, com a memória de cálculo.",
   )
-  await page.getByRole("button", { name: /Salvar Rascunho/ }).click()
+  await salvarSemAvancar(page)
 
   await expect(bloco.getByText(/O texto salvo veio da revisão para atender o item/)).toBeVisible()
   expect(gravacoes.at(-1)).toMatchObject({ aiProposalId: "proposta-1" })

@@ -50,7 +50,10 @@ describe("prontidão do órgão", () => {
     expect(within(decreto).getByText("Falta")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
     expect(within(decreto).getByText(/a IA não cita a norma do município/)).toBeInTheDocument()
-    expect(within(decreto).getByRole("link", { name: "Abrir Normas do Órgão" })).toHaveAttribute("href", "/normas")
+    expect(within(decreto).getByRole("link", { name: "Abrir Normas" })).toHaveAttribute(
+      "href",
+      "/configuracoes/orgao#normas",
+    )
 
     const secretarias = cartao("Ficha das Secretarias")
     expect(
@@ -60,7 +63,7 @@ describe("prontidão do órgão", () => {
     ).toBeInTheDocument()
     expect(within(secretarias).getByRole("link", { name: "Abrir Secretarias" })).toHaveAttribute(
       "href",
-      "/configuracoes/secretarias",
+      "/configuracoes/equipe#secretarias",
     )
     expect(within(cartao("Normas com Texto")).getByText("Atenção")).toBeInTheDocument()
     expect(within(cartao("Modelos do Órgão")).getByText("Opcional")).toBeInTheDocument()

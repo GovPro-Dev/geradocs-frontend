@@ -26,11 +26,11 @@ GeraDocs/
 │   ├── page.tsx                  # Página da GovPro com o GeraDocs: estática, sem sessão, sem fetch . rota  / (§123, §126)
 │   ├── onboarding/page.tsx       # Onboarding da GovPri: perguntas e envio do lead, sem sessão ... rota  /onboarding (§130)
 │   └── (app)/                    # Route group do shell autenticado (guarda de sessão + RBAC)
-│       ├── layout.tsx            # GuardaSessao + AppShell (sidebar + header)
+│       ├── layout.tsx            # GuardaSessao + AppShell (sidebar; sem barra superior, §163)
 │       ├── error.tsx             # Error boundary das telas
-│       ├── painel/page.tsx       # Dashboard (ou Painel do Sistema p/ admin) . rota  /painel (§126)
+│       ├── painel/page.tsx       # Painel do Sistema, só do admin geral ....... rota  /painel (§126, §163)
 │       ├── processos/            # O id do processo é query param (?id=), não segmento — ver §22 de decisions.md
-│       │   ├── page.tsx          # Lista de processos ........................ rota  /processos
+│       │   ├── page.tsx          # Primeira tela do órgão: saudação, números e a lista (§163) . rota  /processos
 │       │   ├── novo/page.tsx     # Wizard de novo processo ................... rota  /processos/novo
 │       │   ├── incorporar/page.tsx # O mesmo wizard, p/ processo aberto antes no órgão (ADR-103 do back) . rota  /processos/incorporar
 │       │   ├── detalhe/page.tsx  # Hub do processo (pipeline de documentos) .. rota  /processos/detalhe?id=PROC-2024-089
@@ -38,12 +38,14 @@ GeraDocs/
 │       │   ├── documento/page.tsx# Editor de seções — serve os 6 tipos de documento ..... rota  /processos/documento?id=PROC-2024-089&tipo=etp
 │       │   └── etp/page.tsx      # Redirect legado → documento?tipo=etp (compat. — ver §14)
 │       ├── documentos/page.tsx   # Repositório de documentos gerados ......... rota  /documentos
-│       ├── configuracoes/       # Config da entidade (coordenador) — um menu por assunto
-│       │   ├── page.tsx          # Redirect legado → /configuracoes/timbre
-│       │   ├── timbre/page.tsx   # Brasão, cabeçalho e rodapé ................ rota  /configuracoes/timbre
-│       │   ├── secretarias/page.tsx  # Secretarias do órgão .................. rota  /configuracoes/secretarias
+│       ├── configuracoes/       # Config da entidade (coordenador), em três telas (§163)
+│       │   ├── page.tsx          # Redirect legado → /configuracoes/orgao
+│       │   ├── orgao/page.tsx    # Padrões do Órgão: timbre, dados, normas e modelos . rota  /configuracoes/orgao
+│       │   ├── equipe/page.tsx   # Equipe: secretarias e usuários ............ rota  /configuracoes/equipe
 │       │   ├── pca/page.tsx      # Plano de Contratações Anual ............... rota  /configuracoes/pca
-│       │   └── usuarios/page.tsx # Usuários e permissões ..................... rota  /configuracoes/usuarios
+│       │   ├── prontidao/page.tsx # Prontidão do Órgão (ADR-101) ............. rota  /configuracoes/prontidao
+│       │   └── timbre/, secretarias/, usuarios/  # Redirects legados → a seção em orgao/ ou equipe/
+│       ├── normas/, modelos/     # Redirects legados → /configuracoes/orgao#normas e #modelos
 │       ├── perfil/page.tsx       # Meu Perfil (servidor/coordenador) ......... rota  /perfil
 │       └── admin/               # Área do administrador geral
 │           ├── PainelAdmin.tsx   # Painel do sistema (renderizado por page.tsx quando admin)
@@ -62,8 +64,12 @@ GeraDocs/
 │   │   └── icons.tsx             # Ícones de linha estilo Lucide (zero emoji na interface)
 │   ├── layout/                   # Moldura da aplicação (o "esqueleto" comum a todas as telas)
 │   │   ├── AppShell.tsx          # Casca responsiva: sidebar fixa no laptop, drawer no celular
-│   │   ├── Sidebar.tsx           # Navegação lateral navy 240px com wordmark GeraDocs
-│   │   └── Header.tsx            # Barra superior 60px: título da rota, busca, hambúrguer, CTA
+│   │   ├── Sidebar.tsx           # Navegação lateral navy 240px com wordmark GeraDocs, numa lista só (§163)
+│   │   ├── titulo-da-pagina.tsx  # O h1 de cada página, com a ação principal ao lado (§163)
+│   │   └── redirecionar.tsx      # Leva o endereço antigo ao novo, sem deixá-lo no histórico
+│   ├── configuracoes/            # Seções das telas do coordenador: timbre, dados, secretarias, usuários
+│   │   ├── secao-da-pagina.tsx   # Uma seção de página com vários assuntos: título, âncora e ação
+│   │   └── navegacao-da-pagina.tsx # Navegação fixa das seções, com a atual marcada
 │   ├── documentos/               # Componentes de DOMÍNIO dos documentos (não são do DS)
 │   │   └── paineis.tsx           # Painéis especiais do editor, acionados por SecaoDocumento.painel:
 │   │                             #   PainelATA (adesão a ARP), quantidades e valor (ETP, incisos IV e VI)
@@ -73,7 +79,8 @@ GeraDocs/
 │   └── shared/                   # Componentes de apoio usados por várias telas (não são do DS)
 │       ├── providers.tsx         # QueryClientProvider (TanStack Query) + Toast global
 │       ├── estados.tsx           # LoadingState, SkeletonRows, ErrorState, EmptyState, InlineSpinner
-│       └── tabela.tsx            # Th — cabeçalho de tabela padronizado
+│       ├── tabela.tsx            # Th: cabeçalho de tabela padronizado
+│       └── paginacao.tsx         # Paginador das listas: vizinhas, primeira e última (§163)
 │
 ├── lib/                          # DADOS E DOMÍNIO (TypeScript puro; nenhum componente aqui)
 │   ├── types.ts                  # Modelo de domínio congelado: Processo, SecaoDocumento, AchadoDFD,
@@ -99,7 +106,7 @@ GeraDocs/
 │   │   └── fluxo.ts              # TRANSICOES (elaboração → encerramento → reabertura)
 │   ├── auth/                     # Autenticação e controle de acesso
 │   │   ├── cpf.ts               # validaCPF (dígitos), formatCPF, CPFS_DEMO
-│   │   └── acesso.ts            # RBAC: rotaPermitida, navPrincipal, navSistema (fonte única)
+│   │   └── acesso.ts            # RBAC: rotaPermitida, rotaInicial, navegacao, itemAtivo (fonte única)
 │   ├── api/
 │   │   ├── auth-client.ts        # Transporte HTTP da autenticação, refresh e mapeamento da sessão
 │   │   ├── access-client.ts      # Organizações, secretarias e usuários na API real
@@ -184,7 +191,7 @@ TypeScript puro, testável sem browser:
 
 ## Onde colocar meu código? (fluxo de decisão)
 
-1. **É uma tela nova?** → `app/(app)/<segmento>/page.tsx`. Adicione o item na `Sidebar` e o título no `Header`.
+1. **É uma tela nova?** → `app/(app)/<segmento>/page.tsx`. Adicione o item em `navegacao` (`lib/auth/acesso.ts`) e abra a página com `TituloDaPagina`.
 2. **É um pedaço visual reutilizável?**
    - Está especificado no DS? → `components/ui/` (+ export no `index.ts`).
    - É moldura da aplicação? → `components/layout/`.

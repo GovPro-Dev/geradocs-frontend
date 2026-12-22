@@ -5,9 +5,10 @@ import { notFound, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/components/ui"
-import { IconArrowRight, IconCheckCircle, IconCheck, IconHelp, IconSave } from "@/components/ui/icons"
+import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
+import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
@@ -459,6 +460,64 @@ export default function EditorDocumento() {
     )
   }
 
+  /*
+    Sem o botão "Salvar Rascunho" (§163), duas coisas guardam o texto sem
+    avançar: Ctrl+S, para quem salva por hábito, e a saída do editor, que grava
+    o que ficou por salvar como a troca de seção faz (§114). Os dois passam por
+    referências, porque os ouvintes nascem uma vez e o texto muda a cada tecla.
+  */
+  const salvarPeloTecladoRef = useRef(() => {})
+  const salvarAoSairRef = useRef(() => {})
+  useEffect(() => {
+    salvarPeloTecladoRef.current = () => {
+      if (naEtapaFinal || !naoGravado) return
+      handleSave()
+    }
+    salvarAoSairRef.current = () => {
+      if (naEtapaFinal || !active || !naoGravado) return
+      const chave = chaveDoRascunho(active.id)
+      const secaoId = active.id
+      const aceitando = rascunhoDaIaPendente && propostaId ? propostaId : null
+      // A promessa, e não os retornos do `mutate`: estes não rodam depois de a tela sair.
+      void salvar
+        .mutateAsync({ ...gravacaoDa(active), ...(aceitando ? { propostaId: aceitando } : {}) })
+        .then(() => {
+          limparPropostaPendente(secaoId)
+          esquecerRascunho(chave)
+        })
+        // Falhou: o texto segue guardado na aba e volta ao reabrir a seção (§150).
+        .catch(() => {})
+    }
+  })
+  /*
+    O atalho só anota o pedido; quem salva é o efeito, depois de a tela
+    redesenhar. No meio da escrita da IA, Ctrl+S completa o texto antes, como o
+    clique no botão fazia, e o efeito já encontra o texto inteiro para gravar.
+  */
+  const [pedidoDeSalvar, setPedidoDeSalvar] = useState(0)
+  const concluirEscrita = revelacao.concluir
+  useEffect(() => {
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key.toLowerCase() !== "s" || !(evento.ctrlKey || evento.metaKey) || evento.altKey) return
+      // Sem isto, o navegador abre o "Salvar página como".
+      evento.preventDefault()
+      concluirEscrita()
+      setPedidoDeSalvar((pedido) => pedido + 1)
+    }
+    window.addEventListener("keydown", aoTeclar)
+    return () => window.removeEventListener("keydown", aoTeclar)
+  }, [concluirEscrita])
+  // Com uma gravação em curso, o pedido espera por ela em vez de se perder:
+  // o botão de antes ficava desabilitado nessa hora, e o atalho não tem como.
+  const pedidoAtendidoRef = useRef(0)
+  const gravando = salvar.isPending
+  useEffect(() => {
+    if (pedidoDeSalvar === pedidoAtendidoRef.current || gravando) return
+    pedidoAtendidoRef.current = pedidoDeSalvar
+    salvarPeloTecladoRef.current()
+  }, [pedidoDeSalvar, gravando])
+  useEffect(() => () => salvarAoSairRef.current(), [])
+
   /**
    * O servidor descartou o rascunho: volta o texto salvo e a proposta vai como
    * rejeitada (ADR-066). A confirmação, quando há o que perder, é feita na
@@ -705,6 +764,8 @@ export default function EditorDocumento() {
       data-ia-escrevendo={revelacao.escrevendo || undefined}
       {...revelacao.interceptar}
     >
+      {/* O nome do documento e o da seção estão à vista; o título da tela fica para o leitor de tela (§163). */}
+      <TituloDaPagina titulo={`Editor de Documento: ${meta.titulo}`} oculto />
       {/* Rail de seções */}
       <div className="flex w-full shrink-0 flex-col overflow-hidden border-b border-border bg-surface lg:w-70 lg:min-w-70 lg:border-r lg:border-b-0">
         <div className="border-b border-border-soft px-4.5 pt-4.5 pb-3.5">
@@ -917,38 +978,22 @@ export default function EditorDocumento() {
             </h2>
           </div>
           {/*
-            Salvar e Orientações são da seção. Na etapa final não há seção a
-            salvar — o que há ali é o documento inteiro, e as ações dele estão
-            no próprio bloco.
-
-            "Salvar Rascunho" não repete "Salvar e Avançar": este declara a
-            seção **Completo** — é o que conta no progresso e o que libera a
-            geração do documento —, aquele guarda o texto sem afirmar que a
-            seção está pronta. Chamar os dois de "Salvar" é que fazia parecer
-            o mesmo botão duas vezes.
+            Sem "Orientações" nem "Salvar Rascunho" (§163). A orientação da
+            seção já está escrita no bloco dela, e o botão só a repetia num
+            aviso. O texto é salvo ao avançar, ao trocar de seção e ao sair do
+            editor; Ctrl+S salva sem avançar. No lugar dos botões fica só o
+            estado do salvamento, que some quando não há o que dizer.
           */}
           {/* O que a IA consulta do que veio de fora (§159): só aparece com documento incorporado. */}
           <DocumentosIncorporados processoId={processoId} />
           {!naEtapaFinal && (
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<IconHelp size={13} />}
-                onClick={() => showToast(active?.hint ?? "Preencha a seção conforme as orientações metodológicas.")}
-              >
-                Orientações
-              </Button>
-              <Button
-                variant={saved ? "success" : "primary"}
-                size="sm"
-                icon={saved ? <IconCheck size={13} strokeWidth={3} /> : <IconSave size={13} />}
-                disabled={salvar.isPending}
-                onClick={() => handleSave()}
-              >
-                {saved ? "Salvo!" : salvar.isPending ? "Salvando..." : "Salvar Rascunho"}
-              </Button>
-            </div>
+            <span
+              role="status"
+              title="O texto é salvo ao avançar, ao trocar de seção e ao sair do editor. Ctrl+S salva sem avançar."
+              className={`text-xs font-medium ${saved ? "text-success" : "text-text-muted"}`}
+            >
+              {salvar.isPending ? "Salvando..." : saved ? "Salvo" : naoGravado ? "Alterações por salvar" : ""}
+            </span>
           )}
         </div>
 

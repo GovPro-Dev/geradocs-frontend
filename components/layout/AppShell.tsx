@@ -3,13 +3,18 @@
 import { useState, type ReactNode } from "react"
 
 import { AvisoDeSenhaProvisoria } from "@/components/layout/AvisoDeSenhaProvisoria"
-import Header from "@/components/layout/Header"
 import Sidebar from "@/components/layout/Sidebar"
+import { IconMenu } from "@/components/ui/icons"
 
 /**
  * Shell autenticado responsivo: no laptop (≥1024px) a sidebar é fixa de 240px;
- * abaixo disso vira drawer off-canvas aberto pelo hambúrguer do Header,
- * fechado ao navegar ou tocar no backdrop.
+ * abaixo disso vira drawer off-canvas aberto pelo hambúrguer, fechado ao
+ * navegar ou tocar no backdrop.
+ *
+ * Não há barra superior (§163): o título é de cada página, a busca de
+ * processos está na lista e "Novo Processo" está na tela de processos. Abaixo
+ * de 1024px sobra só uma faixa fina com o hambúrguer, porque sem ela o celular
+ * não teria como abrir o menu.
  */
 export default function AppShell({ children }: { children: ReactNode }) {
   const [sidebarAberta, setSidebarAberta] = useState(false)
@@ -25,7 +30,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header onMenuClick={() => setSidebarAberta(true)} />
+        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 lg:hidden">
+          <button
+            type="button"
+            aria-label="Abrir menu de navegação"
+            onClick={() => setSidebarAberta(true)}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-ice text-text-3"
+          >
+            <IconMenu size={18} />
+          </button>
+          <span className="font-display text-md font-extrabold tracking-heading text-text-1">GeraDocs</span>
+        </div>
         <AvisoDeSenhaProvisoria />
         {/*
           `relative` não é enfeite: `sr-only` é `position: absolute`, e sem um

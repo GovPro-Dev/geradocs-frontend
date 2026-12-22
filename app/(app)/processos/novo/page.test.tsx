@@ -77,8 +77,8 @@ describe("novo processo: a secretaria requisitante", () => {
     renderizar(<NovoProcesso />)
     await irParaIdentificacao()
 
-    const link = await screen.findByRole("link", { name: "Configurações" })
-    expect(link).toHaveAttribute("href", "/configuracoes/secretarias")
+    const link = await screen.findByRole("link", { name: "Equipe" })
+    expect(link).toHaveAttribute("href", "/configuracoes/equipe#secretarias")
     expect(screen.queryByText(/Peça ao coordenador/)).not.toBeInTheDocument()
   })
 

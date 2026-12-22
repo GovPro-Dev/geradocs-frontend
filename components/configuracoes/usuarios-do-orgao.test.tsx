@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
-import Usuarios from "@/app/(app)/configuracoes/usuarios/page"
+import { UsuariosDoOrgao as Usuarios } from "@/components/configuracoes/usuarios-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, porTextoInteiro } from "@/lib/teste/renderizar"

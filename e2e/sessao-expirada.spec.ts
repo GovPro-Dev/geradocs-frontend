@@ -11,7 +11,7 @@ const AVISO = "Sua sessão expirou. Entre novamente para continuar."
 
 test("atualizar com a sessão já revogada leva ao login com o aviso", async ({ page }) => {
   await comSessao(page)
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible()
 
   // A sessão é revogada no servidor enquanto a página está aberta; a pessoa atualiza.
@@ -24,7 +24,7 @@ test("atualizar com a sessão já revogada leva ao login com o aviso", async ({ 
 
 test("quem só abriu o sistema, sem sessão nesta aba, não vê o aviso", async ({ page }) => {
   await semSessao(page)
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
 
   await expect(page).toHaveURL(/\/login/)
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible()
@@ -33,7 +33,7 @@ test("quem só abriu o sistema, sem sessão nesta aba, não vê o aviso", async 
 
 test("depois do Sair, atualizar o login não mostra o aviso", async ({ page }) => {
   await comSessao(page)
-  await page.goto(rota("/painel"))
+  await page.goto(rota("/processos"))
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible()
   expect(await page.evaluate(() => window.sessionStorage.getItem("geradocs:sessao-na-aba"))).toBe("1")
 

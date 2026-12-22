@@ -25,9 +25,10 @@ vi.mock("@/lib/api/client", async (importarOriginal) => {
 })
 
 const replace = vi.fn()
+const rota = vi.hoisted(() => ({ atual: "/processos" }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
-  usePathname: () => "/painel",
+  usePathname: () => rota.atual,
 }))
 
 async function importarGuarda() {
@@ -38,8 +39,23 @@ async function importarGuarda() {
 describe("GuardaSessao: sessão que cai com a tela aberta", () => {
   beforeEach(() => {
     replace.mockClear()
+    rota.atual = "/processos"
     expiracao.ouvinte = null
     expiracao.cancelado = false
+  })
+
+  it("quem não pode ver a rota vai para a primeira tela do seu perfil (§163)", async () => {
+    // O painel é do administrador geral: o servidor que chega pelo endereço
+    // antigo do dashboard cai na lista de processos.
+    rota.atual = "/painel"
+    const GuardaSessao = await importarGuarda()
+    renderizar(
+      <GuardaSessao>
+        <p>Conteúdo do painel</p>
+      </GuardaSessao>,
+    )
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/processos"))
+    expect(screen.queryByText("Conteúdo do painel")).not.toBeInTheDocument()
   })
 
   it("leva ao login quando a sessão expira, em vez de deixar a tela falhando", async () => {

@@ -242,7 +242,7 @@ describe("o painel soma dois assuntos", () => {
     expect(painel.processosProntosParaEncerrar).toBe(1)
   })
 
-  it("o armazenamento é convertido para MB só na apresentação", async () => {
+  it("o resumo traz o total, o mês e os últimos sete dias, sem o espaço ocupado", async () => {
     const api = await fachadaLimpa()
     vi.mocked(impressao.resumoDoAcervo).mockResolvedValue({
       total: 141,
@@ -252,9 +252,8 @@ describe("o painel soma dois assuntos", () => {
       etpsConcluidos: 27,
     })
 
-    // O servidor mede em bytes; fixar MB lá obrigaria a desfazer a conta para
-    // mostrar KB quando for pouco.
-    expect((await api.getResumoDocumentos()).armazenamentoMB).toBe(51)
+    // O espaço ocupado é dado da GovPro; ao órgão interessa quanto produziu (§163).
+    expect(await api.getResumoDocumentos()).toEqual({ total: 141, esteMes: 14, ultimosSeteDias: 3 })
   })
 
   it("a lista de documentos é o acervo do servidor", async () => {

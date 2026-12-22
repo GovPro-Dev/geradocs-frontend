@@ -1995,6 +1995,28 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Saíram do painel:** Valor Est. e a coluna Secretaria. O valor segue na lista de processos e na capa.
 - **Decisão do usuário** em 21/12/2026: aplicar as cinco colunas, analisar a UX/UI de cada uma e enxugar a coluna Status como na simulação aprovada. Os opcionais em cinza seguem como antes: aparecem quando o processo escolheu algum (ADR-139 do back-end).
 
+## 163. Menu enxuto: sem barra superior, Processos como primeira tela, Padrões do Órgão e Equipe (21/12/2026)
+
+- **O que era.** Uma barra superior em todas as telas, com o título da rota, a busca por objeto e o botão "Novo Processo". No menu lateral, duas seções ("Principal" e "Configurações") e onze entradas para o coordenador: Dashboard, Processos, Documentos, Normas do Órgão, Modelos do Órgão, Timbre, Secretarias, PCA, Usuários, Dados do Órgão e Prontidão do Órgão. O dashboard mostrava os cinco processos mais recentes e a lista inteira ficava em outro menu.
+- **Agora:**
+  - **Sem barra superior.** Cada página traz o próprio título (`TituloDaPagina`, o `h1`), com a ação principal ao lado. A busca de processos fica na lista e "Novo Processo" na tela de processos. Abaixo de 1024px resta uma faixa fina com o hambúrguer, porque sem ela o celular não abre o menu.
+  - **Processos é a primeira tela** do servidor e do coordenador (`rotaInicial`). Junta o dashboard e a lista: a saudação com "Incorporar Processo" e "Novo Processo", os quatro números do órgão e a lista inteira no lugar de "Processos Recentes", com busca, filtro por status e páginas. A tabela é a do §162 com a coluna Modalidade e Valor, que entra a partir de 1.216px de cartão; antes disso a modalidade e o valor vêm na célula do processo.
+  - **Sempre os mais recentes primeiro.** A ordem é a do servidor, pela última movimentação, com qualquer busca ou filtro (`ProcurementProcessUseCases.list` no back-end). A tela não reordena e diz isso no rodapé da lista.
+  - **Sem "Filtros" e "Exportar"** na lista: os dois só avisavam que ainda não faziam nada.
+  - **Paginador enxuto** (`Paginacao`, `paginasVisiveis`): anterior, próxima, a primeira, a última e as vizinhas da atual, no máximo sete posições. Antes era um botão por página, e um órgão com 1.543 processos tinha 193 botões.
+  - **`/painel` é só do administrador geral.** O servidor e o coordenador que chegam a esse endereço vão para `/processos`.
+  - **Padrões do Órgão** (`/configuracoes/orgao`): Timbre, Dados do Órgão, Normas e Modelos numa tela, nessa ordem, com uma navegação fixa no alto (`NavegacaoDaPagina`) que leva a cada seção e marca a atual. O botão "Cadastrar Norma" virou "Nova Norma".
+  - **Equipe** (`/configuracoes/equipe`): Secretarias e Usuários numa tela.
+  - **PCA** segue com menu próprio: vai ganhar um painel.
+  - **Menu sem subdivisão.** Com seis entradas para o coordenador (Processos, Documentos, PCA, Padrões do Órgão, Equipe, Prontidão do Órgão) e três para o servidor, os títulos "Principal" e "Configurações" deixaram de ajudar. A ordem é a do uso: o trabalho de todo dia, o que o coordenador mantém e a conferência.
+  - **Endereços antigos seguem valendo.** `/normas`, `/modelos`, `/configuracoes/timbre`, `/configuracoes/secretarias` e `/configuracoes/usuarios` levam à seção correspondente (`Redirecionar`). Os atalhos do painel de prontidão apontam para a seção.
+  - **Timbre:** cabeçalho e rodapé num cartão só, com "Salvar Cabeçalho e Rodapé" no alto do cartão (`SectionBlock` ganhou `action`). Antes o botão ficava no fim da página, depois dos dois campos.
+  - **Documentos:** o cartão "Armazenamento Usado" deu lugar a "Gerados em 7 Dias" (`lastSevenDays`, que a API já devolvia). Espaço em disco interessa à GovPro; ao órgão interessa o ritmo da produção.
+  - **Editor de documento:** saíram "Orientações" e "Salvar Rascunho". A orientação da seção já está escrita no bloco dela. O texto é salvo ao avançar, ao trocar de seção (§114) e, agora, ao sair do editor; Ctrl+S (Cmd+S no Mac) salva sem avançar e, no meio da escrita da IA, completa o texto antes de gravar. No lugar dos botões fica só o estado: "Salvando...", "Salvo" ou "Alterações por salvar". O que não chega a ser gravado continua guardado na aba (§150).
+- **Nomes escolhidos.** "Padrões do Órgão" porque os quatro assuntos são o que cada órgão padroniza para todos os documentos; as alternativas eram "Identidade do Órgão", que não cobre normas e modelos, e "Órgão", vago ao lado de "Prontidão do Órgão". "Equipe" porque secretarias e usuários são as pessoas do órgão e onde elas estão lotadas; a alternativa "Secretarias e Usuários" quebrava em duas linhas no menu.
+- **Seções empilhadas, e não abas.** A tela de abas já existiu e escondia o que havia dentro. Com as seções na mesma página, a busca do navegador alcança tudo, o atalho de outra tela cai no lugar certo e a navegação fixa dá o salto de um clique.
+- **Pedido do usuário** em 21/12/2026, com a análise de UX/UI e os nomes dos menus novos deixados a critério.
+
 ## 164. CI mais curto: uma execução por PR, jornada só no site publicado e lógica sem jsdom (22/12/2026)
 
 - **O que era.** O repositório ficou privado em 19/12/2026 e o runner caiu de 4 para 2 vCPU. O Vitest reserva uma CPU e o Playwright usa metade delas: os dois passaram a rodar com 1 worker, e o CI foi de 6 para 15 minutos. Além disso, `push` na `dev` e na `main` repetia o teste do PR: uma mudança lançada sozinha rodava o CI cinco vezes, 120 minutos faturados dos 3.000 do mês.

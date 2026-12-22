@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, processo, rota, sessaoServidor } from "./api"
 
 /**
  * Uma rolagem só, e nada de faixa branca no fim.
@@ -118,7 +118,6 @@ test.describe("largura do conteúdo", () => {
     })
 
   for (const [nome, caminho] of [
-    ["o painel", "/painel"],
     ["a listagem de processos", "/processos"],
     ["os documentos", "/documentos"],
   ] as const) {
@@ -154,16 +153,14 @@ test.describe("largura do conteúdo", () => {
  */
 test.describe("a rolagem termina no conteúdo", () => {
   const TELAS = [
-    ["o painel", "/painel"],
     ["a listagem", "/processos"],
     ["os documentos", "/documentos"],
     ["o novo processo", "/processos/novo"],
     ["a incorporação de processo", "/processos/incorporar"],
     ["o perfil", "/perfil"],
-    ["o timbre", "/configuracoes/timbre"],
-    ["as secretarias", "/configuracoes/secretarias"],
+    ["os padrões do órgão", "/configuracoes/orgao"],
+    ["a equipe", "/configuracoes/equipe"],
     ["o PCA", "/configuracoes/pca"],
-    ["os usuários", "/configuracoes/usuarios"],
     ["o processo", `/processos/detalhe?id=${processo.id}`],
     ["o editor", `/processos/documento?id=${processo.id}&tipo=etp`],
   ] as const
@@ -171,7 +168,9 @@ test.describe("a rolagem termina no conteúdo", () => {
   for (const [nome, caminho] of TELAS) {
     test(`${nome} não rola além do que mostra`, async ({ page }) => {
       await page.setViewportSize({ width: 1500, height: 800 })
-      await comSessao(page)
+      // O coordenador, que alcança todas: com o servidor, as telas do órgão
+      // levavam à lista de processos e a medida era da lista.
+      await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
       await comProcessoEDocumento(page)
       await page.goto(rota(caminho))
       // Rede parada não é tela pronta: com a máquina ocupada, a sessão ainda está

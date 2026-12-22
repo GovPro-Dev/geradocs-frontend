@@ -93,7 +93,7 @@ describe("painel de prontidão: as frases", () => {
     const decreto = item(p, "decreto")
     expect(decreto.frase).toBe("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")
     expect(decreto.consequencia).toContain("a IA não cita a norma do município")
-    expect(decreto.atalho).toEqual({ href: "/normas", tela: "Normas do Órgão" })
+    expect(decreto.atalho).toEqual({ href: "/configuracoes/orgao#normas", tela: "Normas" })
     expect(item(p, "normas-sem-texto").frase).toBe("1 norma vigente digitalizada, sem texto.")
     expect(item(p, "normas-sem-texto").detalhes).toEqual(["Lei nº 100, de 05/03/2020"])
     expect(item(p, "normas-sem-texto").consequencia).toBe(
@@ -104,7 +104,7 @@ describe("painel de prontidão: as frases", () => {
       "A conferência de dispensa usa os de 2026 (Decreto nº 12.807/2025), com a ressalva.",
     )
     expect(item(p, "timbre").frase).toBe("Timbre não configurado.")
-    expect(item(p, "timbre").atalho).toEqual({ href: "/configuracoes/timbre", tela: "Timbre" })
+    expect(item(p, "timbre").atalho).toEqual({ href: "/configuracoes/orgao#timbre", tela: "Timbre" })
     const secretarias = item(p, "secretarias")
     expect(secretarias.frase).toBe("1 secretaria de 2 com a ficha incompleta.")
     expect(secretarias.detalhes).toEqual([
@@ -118,7 +118,7 @@ describe("painel de prontidão: as frases", () => {
     expect(item(p, "dimensionamento").frase).toBe(
       "Número de servidores e média de processos por mês não informados.",
     )
-    expect(item(p, "dimensionamento").atalho?.href).toBe("/configuracoes/orgao")
+    expect(item(p, "dimensionamento").atalho?.href).toBe("/configuracoes/orgao#dados-do-orgao")
     expect(item(p, "modelos").frase).toBe("Nenhum modelo do órgão. Os documentos seguem as minutas da AGU.")
     expect(item(p, "jurisprudencia").frase).toBe("Nenhum acórdão ou parecer em consulta no acervo.")
   })
