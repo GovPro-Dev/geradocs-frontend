@@ -1211,3 +1211,110 @@ describe("busca por texto nas compras do PNCP", () => {
     });
   });
 });
+
+/** O Banco de Preços em Saúde (§176; ADR-161 do back-end): a busca por código em outra base, só de material. */
+describe("Banco de Preços em Saúde", () => {
+  const LOSARTANA = { ...TONER, id: "item-losartana", description: "Losartana 50 mg", unit: "COMPRIMIDO", catalogCode: "268861" };
+  const doBps = (registro: string, extras: Record<string, unknown> = {}) =>
+    candidato(registro, { base: "HEALTH_PRICE_BANK", purchaseId: undefined, unitPrice: 0.0749, sourceUnit: "COMPRIMIDO", ...extras });
+
+  async function abrirOBps() {
+    renderizarBusca();
+    await userEvent.click(await screen.findByRole("button", { name: "Banco de Preços em Saúde" }));
+  }
+
+  it("pede a base e o CATMAT, mostra a fração de centavo, a data da compra e a compra judicial, e importa", async () => {
+    comItens(LOSARTANA);
+    const pedidos = comBusca(() => busca([doBps("1"), doBps("2", { unitPrice: 0.12, marks: ["JUDICIAL_PURCHASE"] })]));
+    const importacoes: unknown[] = [];
+    servidor.use(
+      http.post(`${DO_ITEM}/public-prices/import`, async ({ request }) => {
+        importacoes.push(await request.json());
+        return HttpResponse.json({ imported: [{}], refusals: [] });
+      }),
+    );
+    await abrirOBps();
+
+    expect(await screen.findByLabelText("Código do Catálogo")).toHaveValue("268861");
+    expect(screen.queryByRole("button", { name: "Tipo do Código" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+    const linha = await linhaDoPreco("R$ 0,0749");
+    expect(pedidos).toEqual([{ base: "HEALTH_PRICE_BANK", catalogCode: "268861", catalogKind: "MATERIAL", size: "500" }]);
+    expect(linha.getByText(/PREFEITURA 1 \(ES\) · compra em 10\/11\/2026/)).toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 0,12")).getByText("Compra por ordem judicial")).toBeInTheDocument();
+
+    await userEvent.click(linha.getByRole("checkbox", { name: "Marcar o preço de R$ 0,0749 de PREFEITURA 1 (ES)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Importar 1 Preço" }));
+    await waitFor(() => expect(importacoes).toHaveLength(1));
+    expect(importacoes[0]).toMatchObject({ queryId: CONSULTA, candidates: [{ recordId: "1" }] });
+  });
+
+  it("sugere só material, sem a contagem do Compras.gov.br", async () => {
+    comItens(TONER);
+    comSugestoes([...SUGESTOES, { kind: "SERVICE", code: "999999", name: "RECARGA DE TONER", active: true, matched: 1, priceRecords: 4 }]);
+    renderizarBusca();
+    // No Compras.gov.br o serviço e a contagem seguem à vista.
+    expect(await screen.findByRole("button", { name: "Usar o Código 999999" })).toBeInTheDocument();
+    expect(screen.getByText(/130 preços em 12 meses/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Banco de Preços em Saúde" }));
+
+    expect(await screen.findByRole("button", { name: "Usar o Código 484848" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usar o Código 999999" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/em 12 meses/)).not.toBeInTheDocument();
+  });
+
+  it("o código de serviço de um preço já importado não é proposto aqui", async () => {
+    comItens(TONER);
+    comSugestoes();
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          {
+            id: "c1", itemId: TONER.id, item: TONER.description, unit: "UNIDADE", source: "Compras.gov.br", unitPrice: 9,
+            collectedAt: "2026-12-20T12:00:00Z", registeredAt: "2026-12-20T12:00:00Z", sourceKind: "OFFICIAL_SYSTEM",
+            origin: {
+              base: "COMPRAS_GOV_PRICE_SEARCH", recordId: "1", resultDate: "2026-11-10", publicLink: "https://x.gov.br",
+              checkStatus: "CONFIRMED", verified: true, priceMatchesOrigin: true, catalogCode: "24279", catalogKind: "SERVICE",
+            },
+          },
+        ]),
+      ),
+    );
+    renderizarBusca();
+    await waitFor(() => expect(screen.getByLabelText("Código do Catálogo")).toHaveValue("24279"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Banco de Preços em Saúde" }));
+
+    expect(screen.getByLabelText("Código do Catálogo")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeDisabled();
+  });
+
+  it("trocar de base tira o resultado da outra da tela", async () => {
+    comItens(LOSARTANA);
+    comBusca(() => busca([doBps("1")]));
+    await abrirOBps();
+    await userEvent.click(await screen.findByRole("button", { name: "Buscar" }));
+    await linhaDoPreco("R$ 0,0749");
+
+    await userEvent.click(screen.getByRole("button", { name: "Pelo Código do Catálogo" }));
+
+    expect(screen.queryByText("R$ 0,0749")).not.toBeInTheDocument();
+  });
+
+  it("a base fora do ar avisa, e o preço digitado segue valendo", async () => {
+    comItens(LOSARTANA);
+    comBusca(() =>
+      busca([], {
+        queryId: undefined,
+        sources: [{ base: "HEALTH_PRICE_BANK", state: "UNAVAILABLE", fromCopy: false, totalAtSource: 0, read: 0, duplicates: 0, discarded: [], candidates: 0 }],
+      }),
+    );
+    await abrirOBps();
+    await userEvent.click(await screen.findByRole("button", { name: "Buscar" }));
+
+    expect(await screen.findByText(/A base pública não respondeu/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço para este código/)).not.toBeInTheDocument();
+  });
+});
