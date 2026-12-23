@@ -2320,3 +2320,19 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Na capa,** a estimativa preliminar dos DFDs não é oferecida como valor do processo quando a solução compra outra coisa: outro item, ou o mesmo em outra quantidade. A comparação é por id e quantidade, em `compraDifereDaDemanda`.
 - **Onde fica:** `components/documentos/itens-da-solucao.tsx`, `lib/dominio/itens-da-solucao.ts` e os hooks `useSalvarItensDaSolucao` e `useProporItensDaSolucao`.
 - **Regressão:** sem itens na solução escolhida, tudo se cota e se mostra como antes.
+
+## 182. Atas vigentes e compras do próprio órgão na busca de preços e no ETP (23/12/2026)
+
+- **Contexto.** O ETP avalia aderir a uma Ata ou repetir a contratação anterior, e a plataforma mandava procurar fora dela. Agora o servidor da API lê as Atas do PNCP. Contrato do back-end: ADR-167 (etapa 8A do plano da cotação).
+- **Revê o §120.** Ele tirou a promessa de buscar Atas porque não havia fonte oficial consultada pelo servidor. Agora há: a busca é no índice do PNCP, sem IA. O painel da ATA segue só com a leitura do arquivo anexado e aponta para a busca.
+- **"Compras Pesquisadas"** na busca pelo texto: Todas, Com Ata Vigente ou Do Meu Órgão. Com Ata não há período: vale a vigência. Do Meu Órgão não há UF, esfera nem município. Sem CNPJ informado, ou sem conseguir lê-los, a tela não afirma que o órgão não comprou.
+- **CNPJs do órgão** (`components/documentos/cnpjs-do-orgao.tsx`): qualquer servidor informa, sem aprovação. As sugestões do município vêm desmarcadas. O CNPJ digitado sem "Adicionar" também é salvo.
+- **As etiquetas dizem o que o PNCP diz:** "Ata vigente até", "Aceita adesão", "Não aceita adesão" ou "Adesão não informada". Com várias Atas, a data é a da que vence primeiro: até ela, todas valem. A tela nunca diz que o órgão pode aderir.
+- **"Usar como Alternativa"**, só em processo com ETP, põe a compra nas Alternativas Pesquisadas, sem escolhê-la. Com mais de uma Ata, pergunta "Qual Ata?", e "Ainda não sei" vale: dá para definir depois, na mesma busca. A lista traz até 10 Atas; a que não está nela é informada pelo número, e o servidor da API confere se é da compra.
+- **No ETP, "Buscar Atas e Compras Anteriores"** abre a mesma busca dentro das Alternativas Pesquisadas, sem os outros caminhos (`fixo="ATAS_E_PROPRIAS"`).
+- **A alternativa que saiu de uma compra** mostra o órgão, o preço, a Ata e o que conferir (`components/documentos/origem-da-alternativa.tsx`). Os avisos vêm prontos do servidor da API, calculados na leitura. Nenhum trava. O nome do item é cortado em 80 caracteres (a especificação está no link), e o limite da adesão aparece só na linha dele, com o artigo. O aviso diz o item, e não o lote: com dois lotes para o mesmo item ele sai sem nome, e o limite da adesão fica na linha de cada lote.
+- **"Editar"** em toda alternativa.
+- **O preço importado de compra com Ata em vigor** ganha a etiqueta "Ata em vigor na importação" e deixa de ser marcado como antigo, como na conferência da pesquisa. O aviso de que todo o preço vem da Ata a aderir fica em Preços Coletados.
+- **"Inserir Contratações de Outros Órgãos"** passa a "Inserir Contratações Semelhantes": agora podem ser também do próprio órgão.
+- **Onde fica:** `lib/dominio/atas.ts`, `lib/api/atas-client.ts` e os hooks `useCnpjsDoOrgao`, `useSalvarCnpjsDoOrgao`, `useOrigensDasAlternativas` e `useUsarComoAlternativa`.
+- **Regressão:** sem escolher as compras pesquisadas, sem CNPJ e sem Ata, o pedido e a tela são os de antes.

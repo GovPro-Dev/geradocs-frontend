@@ -1,24 +1,28 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 
 import { Button, ChoiceCard, FormField, Input, Textarea } from "@/components/ui"
-import { IconPlus, IconTrash } from "@/components/ui/icons"
+import { IconPencil, IconPlus, IconSearch, IconTrash } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { BuscaDePrecos } from "@/components/documentos/busca-de-precos"
 import { ItensDaSolucao } from "@/components/documentos/itens-da-solucao"
+import { OrigemDaAlternativa } from "@/components/documentos/origem-da-alternativa"
 import {
   useAlternativasDeMercado,
   useAtualizarAlternativaDeMercado,
+  useOrigensDasAlternativas,
+  useProcesso,
   useRegistrarAlternativaDeMercado,
   useRemoverAlternativaDeMercado,
 } from "@/lib/api/hooks"
 import type { AlternativaDeMercado } from "@/lib/api/procurement-client"
 import type { ExemplosDeMercado } from "@/lib/api/valor-da-contratacao-client"
 import type { Preenchimento } from "@/components/documentos/caminhos-da-secao"
-import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const VAZIA = {
   nome: "",
@@ -29,17 +33,23 @@ const VAZIA = {
   selecionada: false,
 }
 
+type Campos = typeof VAZIA
+
+const chaveDaEdicao = (alternativaId: string) => `alternativa:${alternativaId}`
+
+const mensagem = (erro: unknown, padrao: string) => (erro instanceof Error && erro.message ? erro.message : padrao)
+
 /**
- * O preenchimento sem IA do estudo de mercado: as contratações de outros órgãos que a pesquisa de preços achou
- * (§175). Sem nenhuma, a seção não o oferece. Acrescenta ao fim: a seção traz também as alternativas.
+ * O preenchimento sem IA do estudo de mercado: as contratações semelhantes que a pesquisa de preços achou, de
+ * outros órgãos e do próprio (§175, §182). Sem nenhuma, a seção não o oferece. Acrescenta ao fim: a seção traz também as alternativas.
  */
 export function exemplosNaSecao(exemplos: ExemplosDeMercado | undefined): Preenchimento[] {
   if (!exemplos || exemplos.quantidade === 0) return []
   return [
     {
       chave: "exemplos-de-mercado",
-      rotulo: "Contratações de outros órgãos",
-      botao: "Inserir Contratações de Outros Órgãos",
+      rotulo: "Contratações semelhantes",
+      botao: "Inserir Contratações Semelhantes",
       dica: `acrescenta ${exemplos.quantidade === 1 ? "a contratação semelhante" : `as ${exemplos.quantidade} contratações semelhantes`} da pesquisa de preços.`,
       modo: "acrescentar",
       texto: () => exemplos.texto,
@@ -54,19 +64,24 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const registrar = useRegistrarAlternativaDeMercado(processoId)
   const remover = useRemoverAlternativaDeMercado(processoId)
   const atualizar = useAtualizarAlternativaDeMercado(processoId)
+  const encerrado = useProcesso(processoId).data?.encerradoEm != null
+  const origens = useOrigensDasAlternativas(processoId, (query.data ?? []).length > 0)
+  const [buscando, setBuscando] = useState(false)
+  const [editando, setEditando] = useState<string | null>(null)
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState(VAZIA)
   // A alternativa digitada e não registrada volta aberta depois de atualizar (§150).
   const chave = `alternativas:${processoId}`
   const local = useRascunhoLocal(chave, form, VAZIA, setForm)
   useAbrirComRascunho(chave, () => setAberto(true))
+  useAbrirOQueTemRascunho(query.data, ({ id }) => chaveDaEdicao(id), ({ id }) => setEditando(id))
 
   if (query.isLoading) return <LoadingState label="Carregando alternativas de mercado..." />
   if (query.isError) return <ErrorState message="Não foi possível carregar o levantamento de mercado." />
 
   const alternativas = query.data ?? []
   const falhou = (erro: unknown, padrao: string) =>
-    showToast(erro instanceof Error && erro.message ? erro.message : padrao)
+    showToast(mensagem(erro, padrao))
   const escolher = (alternativa: AlternativaDeMercado) =>
     atualizar.mutate(
       { id: alternativa.id, dados: { ...alternativa, selecionada: true } },
@@ -84,10 +99,29 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
             Registre somente soluções e fontes efetivamente pesquisadas. Esses dados fundamentam o rascunho da IA.
           </p>
         </div>
-        <Button size="sm" variant="secondary" icon={<IconPlus size={14} />} onClick={() => setAberto(!aberto)}>
-          {aberto ? "Fechar" : "Adicionar Alternativa"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!buscando && !encerrado && (
+            <Button size="sm" variant="secondary" icon={<IconSearch size={13} />} onClick={() => setBuscando(true)}>
+              Buscar Atas e Compras Anteriores
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" icon={<IconPlus size={14} />} onClick={() => setAberto(!aberto)}>
+            {aberto ? "Fechar" : "Adicionar Alternativa"}
+          </Button>
+        </div>
       </div>
+
+      {buscando && !encerrado && (
+        <div className="mt-4">
+          <BuscaDePrecos processoId={processoId} fixo="ATAS_E_PROPRIAS" onFechar={() => setBuscando(false)} />
+        </div>
+      )}
+
+      {origens.isError && (
+        <p className="mb-0 mt-4 text-sm text-danger">
+          Não foi possível conferir as Atas das alternativas. Recarregue a página.
+        </p>
+      )}
 
       {alternativas.length === 0 ? (
         <p className="mt-4 rounded-lg bg-ice p-3 text-sm text-text-muted">
@@ -95,67 +129,68 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         </p>
       ) : (
         <Lista como="div" dentro className="mt-4">
-          {alternativas.map((item) => (
-            <div key={item.id} className="flex flex-wrap items-start gap-3">
-              <div className="min-w-0 flex-1 basis-64">
-                <div className="font-semibold text-text-1">
-                  {item.nome}{item.selecionada ? " · Solução Escolhida" : ""}
+          {alternativas.map((item) => {
+            const origem = origens.data?.find((uma) => uma.alternativaId === item.id)
+            return item.id === editando ? (
+              <EditorDaAlternativa
+                key={item.id}
+                processoId={processoId}
+                alternativa={item}
+                onPronto={() => setEditando(null)}
+              />
+            ) : (
+              <div key={item.id} className="flex flex-wrap items-start gap-3">
+                <div className="min-w-0 flex-1 basis-64">
+                  <div className="font-semibold text-text-1">
+                    {item.nome}{item.selecionada ? " · Solução Escolhida" : ""}
+                  </div>
+                  <p className="mb-0 mt-1 whitespace-pre-wrap text-sm text-text-2">{item.descricao}</p>
+                  {/* O endereço da compra já está no quadro de onde ela saiu. */}
+                  {item.fonte && item.fonte !== origem?.link && (
+                    <p className="mb-0 mt-1 text-xs wrap-anywhere text-text-muted">Fonte: {item.fonte}</p>
+                  )}
                 </div>
-                <p className="mb-0 mt-1 whitespace-pre-wrap text-sm text-text-2">{item.descricao}</p>
-                {item.fonte && <p className="mb-0 mt-1 text-xs text-text-muted">Fonte: {item.fonte}</p>}
-              </div>
-              {!item.selecionada && (
+                {!item.selecionada && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={atualizar.isPending}
+                    onClick={() => escolher(item)}
+                  >
+                    Escolher Esta Solução <span className="sr-only">{item.nome}</span>
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" icon={<IconPencil size={13} />} onClick={() => setEditando(item.id)}>
+                  Editar <span className="sr-only">{item.nome}</span>
+                </Button>
                 <Button
                   size="sm"
-                  variant="secondary"
-                  disabled={atualizar.isPending}
-                  onClick={() => escolher(item)}
+                  variant="ghost"
+                  icon={<IconTrash size={14} />}
+                  disabled={remover.isPending}
+                  onClick={() =>
+                    remover.mutate(item.id, {
+                      onSuccess: () => showToast("Alternativa removida."),
+                      onError: (erro) => falhou(erro, "Não foi possível remover a alternativa."),
+                    })
+                  }
                 >
-                  Escolher Esta Solução <span className="sr-only">{item.nome}</span>
+                  Remover <span className="sr-only">{item.nome}</span>
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<IconTrash size={14} />}
-                disabled={remover.isPending}
-                onClick={() =>
-                  remover.mutate(item.id, {
-                    onSuccess: () => showToast("Alternativa removida."),
-                    onError: (erro) => falhou(erro, "Não foi possível remover a alternativa."),
-                  })
-                }
-              >
-                Remover <span className="sr-only">{item.nome}</span>
-              </Button>
-              <div className="basis-full empty:hidden">
-                <ItensDaSolucao processoId={processoId} alternativa={item} />
+                <div className="basis-full empty:hidden">
+                  {origem && <OrigemDaAlternativa origem={origem} />}
+                  <ItensDaSolucao processoId={processoId} alternativa={item} />
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </Lista>
       )}
 
       {aberto && (
         <div className="mt-4 grid gap-3 border-t border-border pt-4">
           {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
-          <FormField label="Nome da alternativa" required>
-            <Input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: compra, locação ou contratação compartilhada" />
-          </FormField>
-          <FormField label="Descrição da solução" required>
-            <Textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={3} />
-          </FormField>
-          <div className="grid gap-3 md:grid-cols-2">
-            <FormField label="Vantagens observadas">
-              <Textarea value={form.vantagens} onChange={(e) => setForm({ ...form, vantagens: e.target.value })} rows={2} />
-            </FormField>
-            <FormField label="Limitações observadas">
-              <Textarea value={form.limitacoes} onChange={(e) => setForm({ ...form, limitacoes: e.target.value })} rows={2} />
-            </FormField>
-          </div>
-          <FormField label="Fonte ou referência consultada">
-            <Input value={form.fonte} onChange={(e) => setForm({ ...form, fonte: e.target.value })} placeholder="Ex.: contrato similar, consulta a fornecedor ou catálogo público" />
-          </FormField>
+          <CamposDaAlternativa form={form} onTrocar={(mudanca) => setForm({ ...form, ...mudanca })} />
           <ChoiceCard
             size="small"
             selected={form.selecionada}
@@ -185,5 +220,94 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         </div>
       )}
     </section>
+  )
+}
+
+function CamposDaAlternativa({ form, onTrocar }: { form: Campos; onTrocar: (mudanca: Partial<Campos>) => void }) {
+  return (
+    <>
+      <FormField label="Nome da alternativa" required>
+        <Input value={form.nome} onChange={(e) => onTrocar({ nome: e.target.value })} placeholder="Ex.: compra, locação ou contratação compartilhada" />
+      </FormField>
+      <FormField label="Descrição da solução" required>
+        <Textarea value={form.descricao} onChange={(e) => onTrocar({ descricao: e.target.value })} rows={3} />
+      </FormField>
+      <div className="grid gap-3 md:grid-cols-2">
+        <FormField label="Vantagens observadas">
+          <Textarea value={form.vantagens} onChange={(e) => onTrocar({ vantagens: e.target.value })} rows={2} />
+        </FormField>
+        <FormField label="Limitações observadas">
+          <Textarea value={form.limitacoes} onChange={(e) => onTrocar({ limitacoes: e.target.value })} rows={2} />
+        </FormField>
+      </div>
+      <FormField label="Fonte ou referência consultada">
+        <Input value={form.fonte} onChange={(e) => onTrocar({ fonte: e.target.value })} placeholder="Ex.: contrato similar, consulta a fornecedor ou catálogo público" />
+      </FormField>
+    </>
+  )
+}
+
+/** Corrige o texto de uma alternativa registrada. A escolha e o que se cota não mudam aqui. */
+function EditorDaAlternativa({
+  processoId,
+  alternativa,
+  onPronto,
+}: {
+  processoId: string
+  alternativa: AlternativaDeMercado
+  onPronto: () => void
+}) {
+  const showToast = useToast()
+  const atualizar = useAtualizarAlternativaDeMercado(processoId)
+  const motivoId = useId()
+  const [base] = useState<Campos>(() => ({
+    nome: alternativa.nome,
+    descricao: alternativa.descricao,
+    vantagens: alternativa.vantagens ?? "",
+    limitacoes: alternativa.limitacoes ?? "",
+    fonte: alternativa.fonte ?? "",
+    selecionada: alternativa.selecionada,
+  }))
+  const [form, setForm] = useState(base)
+  const local = useRascunhoLocal(chaveDaEdicao(alternativa.id), form, base, setForm)
+  const falta = !form.nome.trim() || !form.descricao.trim()
+
+  const salvar = () =>
+    atualizar.mutate(
+      // A escolha pode ter mudado desde o rascunho: vale a de agora.
+      { id: alternativa.id, dados: { ...form, selecionada: alternativa.selecionada } },
+      {
+        onSuccess: () => {
+          local.concluir()
+          showToast("Alternativa atualizada.")
+          onPronto()
+        },
+        onError: (erro) => showToast(mensagem(erro, "Não foi possível atualizar a alternativa.")),
+      },
+    )
+
+  return (
+    <div role="group" aria-label={`Editar ${alternativa.nome}`} className="grid gap-3">
+      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
+      <CamposDaAlternativa form={form} onTrocar={(mudanca) => setForm({ ...form, ...mudanca })} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={falta || atualizar.isPending} ariaDescribedBy={motivoId} onClick={salvar}>
+          {atualizar.isPending ? "Salvando..." : "Salvar Alternativa"}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            local.concluir()
+            onPronto()
+          }}
+        >
+          Cancelar
+        </Button>
+        <p id={motivoId} className={falta ? "m-0 text-xs text-text-muted" : "sr-only"}>
+          {falta ? "Informe o nome e a descrição da solução para salvar." : "Tudo certo para salvar."}
+        </p>
+      </div>
+    </div>
   )
 }

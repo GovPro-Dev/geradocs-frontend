@@ -73,6 +73,8 @@ GeraDocs/
 │   ├── documentos/               # Componentes de DOMÍNIO dos documentos (não são do DS)
 │   │   └── paineis.tsx           # Painéis especiais do editor, acionados por SecaoDocumento.painel:
 │   │                             #   PainelATA (adesão a ARP), quantidades e valor (ETP, incisos IV e VI)
+│   │                             # busca-de-precos.tsx, cnpjs-do-orgao.tsx e origem-da-alternativa.tsx: Atas vigentes
+│   │                             #   e compras do próprio órgão na busca de preços e no ETP (§182)
 │   ├── landing/                  # Seções, cabeçalho, rodapé e peças de movimento da página da GovPro, na raiz (§123, §126)
 │   ├── onboarding/               # O onboarding da GovPri: perguntas, balão com voz, envio do lead (§130)
 │   ├── mascotes/                 # GovPri e GovBô: desenho SVG e animação em código, com componente React (§127); o palco do Bô nas ações com IA (§129)

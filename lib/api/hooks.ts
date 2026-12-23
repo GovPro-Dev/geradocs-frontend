@@ -48,6 +48,12 @@ import {
   type GravacaoDoPedido,
 } from "@/lib/api/pesquisa-direta-client"
 import {
+  lerCnpjsDoOrgao,
+  listarOrigensDasAlternativas,
+  salvarCnpjsDoOrgao,
+  usarComoAlternativa,
+} from "@/lib/api/atas-client"
+import {
   buscarPrecosPorTexto,
   buscarPrecosPublicos,
   importarPrecosDoIndice,
@@ -280,6 +286,7 @@ export const chaves = {
   valorDaContratacao: (id: string) => ["valor-da-contratacao", id] as const,
   orcamentoSigiloso: (id: string) => ["orcamento-sigiloso", id] as const,
   exemplosDeMercado: (id: string) => ["exemplos-de-mercado", id] as const,
+  todosOsExemplosDeMercado: ["exemplos-de-mercado"] as const,
   conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
   condicoesDaCompra: (id: string) => ["condicoes-da-compra", id] as const,
   pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
@@ -300,6 +307,8 @@ export const chaves = {
   sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
     ["sugestoes-de-codigo", processoId, itemId, texto] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
+  origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
+  cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
   tetoDeIa: (entidadeId: string) => ["teto-de-ia", entidadeId] as const,
@@ -1947,6 +1956,8 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
 function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.precoDeReferencia(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+  // Os avisos da alternativa comparam com o que se cota e com a mediana da pesquisa (§182).
+  void queryClient.invalidateQueries({ queryKey: chaves.origensDasAlternativas(processoId) })
   recarregarValorDaContratacao(queryClient, processoId)
 }
 
@@ -1996,7 +2007,7 @@ export function useDecidirOrcamentoSigiloso(processoId: string) {
   })
 }
 
-/** As contratações de outros órgãos que a pesquisa achou, para o estudo de mercado do ETP (§175). */
+/** As contratações semelhantes que a pesquisa achou, para o estudo de mercado do ETP (§175). */
 export function useExemplosDeMercado(processoId: string) {
   return useQuery({
     queryKey: chaves.exemplosDeMercado(processoId),
@@ -2294,7 +2305,7 @@ export function useMunicipios(texto: string) {
 
 /**
  * Informa ou troca o município de referência da entidade. As buscas em tela são relidas: a ordem delas
- * depende dele.
+ * depende dele. Os CNPJs também: as sugestões são os órgãos do município (§182).
  */
 export function useTrocarMunicipioDeReferencia() {
   const queryClient = useQueryClient()
@@ -2302,7 +2313,56 @@ export function useTrocarMunicipioDeReferencia() {
     mutationFn: (codigo: number) => trocarMunicipioDeReferencia(codigo),
     onSuccess: (municipio) => {
       queryClient.setQueryData(chaves.municipioDeReferencia, municipio)
+      void queryClient.invalidateQueries({ queryKey: chaves.cnpjsDoOrgao })
       void queryClient.invalidateQueries({ queryKey: chaves.todasAsBuscasDePrecos })
+    },
+  })
+}
+
+/** Os CNPJs com que a entidade compra, para a busca nas compras do próprio órgão (§182). */
+export function useCnpjsDoOrgao(ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.cnpjsDoOrgao,
+    queryFn: lerCnpjsDoOrgao,
+    enabled: ligada,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/**
+ * Troca os CNPJs do órgão. As buscas em tela são relidas: a ordem e o recorte delas dependem deles. As contratações
+ * semelhantes também, em todo processo da entidade: o texto delas diz quais são do próprio órgão.
+ */
+export function useSalvarCnpjsDoOrgao() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (cnpjs: string[]) => salvarCnpjsDoOrgao(cnpjs),
+    onSuccess: (cnpjs) => {
+      queryClient.setQueryData(chaves.cnpjsDoOrgao, cnpjs)
+      void queryClient.invalidateQueries({ queryKey: chaves.todosOsExemplosDeMercado })
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsBuscasDePrecos })
+    },
+  })
+}
+
+/** De onde saiu cada alternativa que nasceu de uma compra do PNCP, com os avisos de hoje (§182). */
+export function useOrigensDasAlternativas(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.origensDasAlternativas(processoId),
+    queryFn: () => listarOrigensDasAlternativas(processoId),
+    enabled: ligada && processoId !== "",
+  })
+}
+
+/** Põe a compra de um preço da busca nas alternativas do ETP, ou define a Ata da que já está lá (§182). */
+export function useUsarComoAlternativa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { itemId: string; registro: string; ata: string | null }) =>
+      usarComoAlternativa(processoId, input.itemId, input.registro, input.ata),
+    onSuccess: () => {
+      recarregarAlternativas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })
 }

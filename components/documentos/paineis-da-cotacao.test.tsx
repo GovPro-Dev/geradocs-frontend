@@ -1266,6 +1266,20 @@ describe("preço importado de base pública", () => {
     ).toBeInTheDocument();
   });
 
+  it("o preço de compra com Ata em vigor na importação não é marcado como antigo (§182)", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "SIMILAR_CONTRACT",
+        ...origem({ resultDate: mesesAtras(14), marks: ["REGISTRY_IN_FORCE"] }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("Ata em vigor na importação")).toBeInTheDocument();
+    expect(linha.queryByText("Resultado há mais de um ano")).not.toBeInTheDocument();
+  });
+
   it("o prazo de um ano conta da data do resultado, e não do dia da importação", async () => {
     const hoje = new Date().toISOString();
     comColetas([

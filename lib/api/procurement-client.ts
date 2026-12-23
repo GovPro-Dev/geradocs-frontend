@@ -1336,6 +1336,8 @@ export interface OrigemDaColeta {
   /** O código do catálogo pelo qual o preço foi buscado: a busca seguinte do item começa por ele (§170). */
   codigoCatalogo: string | null;
   tipoDoCatalogo: "MATERIAL" | "SERVICE" | null;
+  /** Na importação, todas as Atas da compra estavam em vigor no PNCP (§182). */
+  ataEmVigor?: true;
 }
 
 export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
@@ -1488,6 +1490,7 @@ interface OrigemDaApi {
   checkStatus: string;
   verified: boolean;
   priceMatchesOrigin: boolean;
+  marks?: string[];
   catalogCode?: string | null;
   catalogKind?: string | null;
 }
@@ -1510,6 +1513,7 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
     precoConfere: origem.priceMatchesOrigin,
     codigoCatalogo: origem.catalogCode ?? null,
     tipoDoCatalogo: origem.catalogKind === "MATERIAL" || origem.catalogKind === "SERVICE" ? origem.catalogKind : null,
+    ...(origem.marks?.includes("REGISTRY_IN_FORCE") ? { ataEmVigor: true as const } : {}),
   };
 }
 

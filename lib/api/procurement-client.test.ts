@@ -1758,6 +1758,22 @@ describe("coletas de preço", () => {
     queriedAt: "2026-12-22T21:59:00Z",
   }
 
+  it("o preço de compra com Ata em vigor na importação diz isso; o sem marcas não (§182)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          { ...daApi, id: "com-ata", origin: { ...origemDaApi, marks: ["REGISTRY_IN_FORCE"] } },
+          { ...daApi, id: "sem-marcas", origin: { ...origemDaApi, marks: undefined } },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [comAta, semMarcas] = await listarColetas(PROCESSO_DA_COLETA)
+    expect(comAta?.origem?.ataEmVigor).toBe(true)
+    expect(semMarcas?.origem).not.toHaveProperty("ataEmVigor")
+  })
+
   it("o preço importado de base pública traz a origem; o digitado não tem", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>

@@ -956,9 +956,8 @@ export function PainelATA({ processoId }: { processoId: string }) {
         <div className="flex-1">
           <div className="mb-1 font-display text-md font-bold text-on-dark">A solução proposta é Adesão de ATA?</div>
           <p className="m-0 text-base text-on-dark-65">
-            Se o levantamento de mercado concluir que a solução mais vantajosa é a Adesão a Ata de Registro de Preços,
-            anexe a ATA aqui para que o modelo leia o documento e aponte o que ele diz. A busca de ATAs não é feita pela
-            plataforma: a ATA vem do PNCP ou do órgão gerenciador, e a escolha é sua.
+            Anexe a ATA para a IA ler e apontar o que ela diz. Para procurar uma, use Buscar Atas e Compras Anteriores,
+            abaixo. A escolha é sua.
           </p>
         </div>
         <Button size="sm" onClick={() => setAberto(!aberto)}>

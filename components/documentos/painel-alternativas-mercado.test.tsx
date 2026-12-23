@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
 import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -58,12 +59,149 @@ describe("PainelAlternativasMercado", () => {
   })
 })
 
-describe("as contratações de outros órgãos no estudo de mercado (§175)", () => {
+describe("a alternativa que saiu de uma compra do PNCP (§182)", () => {
+  const LINK = "https://pncp.gov.br/app/editais/11320964000133/2026/50"
+  const ADESAO = { id: "alt-1", name: "Adesão a Ata", description: "Aderir", sourceReference: LINK, selected: false }
+  const LOCACAO = { id: "alt-2", name: "Locação", description: "Alugar", sourceReference: "Consulta ao mercado", selected: true }
+  const item = (id: string, descricao: string, extras: object = {}) => ({
+    itemId: id, recordId: `r-${id}`, description: descricao, unit: "KG", unitPrice: 15, registeredQuantity: 180, ...extras,
+  })
+  const ata = { ataControlNumber: "c-1", label: "12/2026", validUntil: "2027-06-30", link: "https://pncp.gov.br/app/atas/1" }
+  const origem = (extras: object = {}) => ({
+    alternativeId: "alt-1", kind: "ADHESION", purchaseControlNumber: "c", buyerName: "MUNICIPIO DE TESTE", city: "Teste", uf: "PE",
+    purchaseLink: LINK, checkStatus: "CONFIRMED", checkedAt: "2026-12-23T12:00:00Z",
+    items: [item("gas", "GÁS", { ata: { ...ata, status: "IN_FORCE" } }), item("agua", "ÁGUA", { unit: undefined, registeredQuantity: undefined })],
+    notices: [
+      { code: "REMINDER", level: "INFO", text: "Para aderir, a lei exige justificar a vantagem." },
+      { code: "WHICH_REGISTRY", level: "WARN", itemId: "agua", text: "Confira em qual Ata da compra está o item." },
+      { code: "AVISO_NOVO", level: "WARN", text: "Aviso que a tela não conhece." },
+    ],
+    ...extras,
+  })
+
+  function comAlternativas(origens: () => Response) {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([ADESAO, LOCACAO])),
+      http.get(`${urlDaApi}/procurement-processes/:id/alternative-sources`, origens),
+    )
+  }
+
+  it("mostra o órgão, o preço, a Ata e o que conferir, sem repetir o endereço", async () => {
+    comAlternativas(() => HttpResponse.json([origem()]))
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+
+    expect(await screen.findByText("MUNICIPIO DE TESTE (Teste/PE)")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Ver a compra de MUNICIPIO DE TESTE/ })).toHaveAttribute("href", LINK)
+    expect(screen.getByText(/Ata 12\/2026, vigente até 30\/06\/2027/)).toBeInTheDocument()
+    const gas = screen.getByText("GÁS").closest("li")
+    expect(gas).toHaveTextContent("GÁS: R$ 15,00 por KG · quantidade 180")
+    expect(screen.getByText("ÁGUA").closest("li")).toHaveTextContent(/^ÁGUA: R\$\s15,00$/)
+    const conferir = screen.getByRole("list", { name: "O que Conferir" })
+    expect(conferir).toHaveTextContent("ÁGUA: Confira em qual Ata da compra está o item.")
+    expect(conferir).toHaveTextContent("Aviso que a tela não conhece.")
+    expect(conferir).not.toHaveTextContent("a lei exige")
+    expect(screen.getByText("Para aderir, a lei exige justificar a vantagem.")).toBeInTheDocument()
+    expect(screen.queryByText(`Fonte: ${LINK}`)).not.toBeInTheDocument()
+    expect(screen.getByText("Fonte: Consulta ao mercado")).toBeInTheDocument()
+  })
+
+  it("com dois lotes para o mesmo item, o limite fica na linha de cada lote", async () => {
+    const limite = { code: "LIMIT_UNKNOWN", level: "WARN", itemId: "gas", text: "Confira o limite de 50% do registrado." }
+    comAlternativas(() => HttpResponse.json([origem({
+      items: [
+        item("gas", "PAPEL COTA PRINCIPAL", { limit: 90 }),
+        item("gas", "PAPEL COTA RESERVADA", { recordId: "r-2", registeredQuantity: 20, limit: 10 }),
+      ],
+      notices: [limite, limite],
+    })]))
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+
+    const principal = (await screen.findByText("PAPEL COTA PRINCIPAL")).closest("li")
+    expect(principal).toHaveTextContent("quantidade 180 · até 90 por adesão (Art. 86, § 4º)")
+    expect(screen.getByText("PAPEL COTA RESERVADA").closest("li")).toHaveTextContent("quantidade 20 · até 10 por adesão (Art. 86, § 4º)")
+    expect(screen.getAllByText("Confira o limite de 50% do registrado.")).toHaveLength(1)
+  })
+
+  it("a origem que não carrega avisa, e as alternativas seguem na tela", async () => {
+    comAlternativas(() => HttpResponse.json({ status: 500 }, { status: 500 }))
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    expect(await screen.findByText(/Não foi possível conferir as Atas/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByText(`Fonte: ${LINK}`)).toBeInTheDocument()
+  })
+
+  it("edita qualquer alternativa sem mudar a escolha; o rascunho volta aberto", async () => {
+    comAlternativas(() => HttpResponse.json([]))
+    const corpos: unknown[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/market-alternatives/:alt`, async ({ request, params }) => {
+        corpos.push([params.alt, await request.json()])
+        return corpos.length === 1
+          ? HttpResponse.json({ status: 400, detail: "O nome é longo." }, { status: 400 })
+          : HttpResponse.json(LOCACAO)
+      }),
+    )
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar Locação" }))
+    const nome = screen.getByRole("textbox", { name: /Nome da alternativa/ })
+    await userEvent.clear(nome)
+    expect(screen.getByRole("button", { name: "Salvar Alternativa" })).toBeDisabled()
+    await userEvent.type(nome, "Locação anual")
+    cleanup()
+
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    expect(await screen.findByRole("textbox", { name: /Nome da alternativa/ })).toHaveValue("Locação anual")
+    await userEvent.type(screen.getByRole("textbox", { name: /Vantagens/ }), "Sem compra")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Alternativa" }))
+    // A recusa deixa o formulário aberto com o que foi digitado.
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar Alternativa" })).toBeEnabled())
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Alternativa" }))
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: /Nome da alternativa/ })).not.toBeInTheDocument())
+    expect(corpos[1]).toEqual(["alt-2", {
+      name: "Locação anual", description: "Alugar", advantages: "Sem compra", disadvantages: null,
+      sourceReference: "Consulta ao mercado", selected: true,
+    }])
+    expect(window.sessionStorage.getItem("geradocs:rascunho:alternativa:alt-2")).toBeNull()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Editar Adesão a Ata" }))
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(screen.getByRole("button", { name: "Editar Adesão a Ata" })).toBeInTheDocument()
+  })
+
+  it("a busca de Atas só é montada quando aberta, e não aparece com o processo encerrado", async () => {
+    comAlternativas(() => HttpResponse.json([]))
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    const nome = "Buscar Atas e Compras Anteriores"
+    await screen.findByRole("button", { name: nome })
+    expect(screen.queryByRole("region", { name: nome })).not.toBeInTheDocument()
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => HttpResponse.json({ items: [], incongruences: [] })),
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json([])),
+      http.get(`${urlDaApi}/price-search/reference-city`, () => HttpResponse.json({})),
+    )
+    await userEvent.click(screen.getByRole("button", { name: nome }))
+    expect(await screen.findByRole("region", { name: nome })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
+    expect(screen.queryByRole("region", { name: nome })).not.toBeInTheDocument()
+    cleanup()
+
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id`, () =>
+        HttpResponse.json({ ...processoApi, closedAt: "2026-12-20T12:00:00Z", closed: true }),
+      ),
+    )
+    renderizar(<PainelAlternativasMercado processoId="processo" />)
+    await screen.findByText("Locação · Solução Escolhida")
+    await waitFor(() => expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument())
+  })
+})
+
+describe("as contratações semelhantes no estudo de mercado (§175, §182)", () => {
   it("só são oferecidas quando a pesquisa achou alguma, e entram no fim do texto", () => {
     expect(exemplosNaSecao(undefined)).toEqual([])
     expect(exemplosNaSecao({ quantidade: 0, texto: "" })).toEqual([])
     const [uma] = exemplosNaSecao({ quantidade: 1, texto: "tabela" })
-    expect(uma).toMatchObject({ modo: "acrescentar", botao: "Inserir Contratações de Outros Órgãos" })
+    expect(uma).toMatchObject({ modo: "acrescentar", botao: "Inserir Contratações Semelhantes" })
     expect(uma!.dica).toContain("a contratação semelhante")
     expect(uma!.texto()).toBe("tabela")
     expect(exemplosNaSecao({ quantidade: 3, texto: "t" })[0]!.dica).toContain("as 3 contratações semelhantes")
