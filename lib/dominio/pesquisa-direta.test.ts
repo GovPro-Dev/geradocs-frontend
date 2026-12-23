@@ -65,6 +65,23 @@ describe("o pedido novo", () => {
     })
   })
 
+  it("o primeiro nasce com as condições que os documentos já dizem; o segundo, com as do primeiro", () => {
+    const condicoes = [
+      { campo: "localDeEntrega" as const, texto: "Na sede.", origem: "Do TR. Confira." },
+      { campo: "garantia" as const, texto: "24 meses.", origem: "Do TR. Confira." },
+    ]
+    expect(pedidoNovo([], HOJE, condicoes)).toMatchObject({
+      localDeEntrega: "Na sede.",
+      prazoDeEntrega: "",
+      pagamento: "",
+      garantia: "24 meses.",
+    })
+    expect(pedidoNovo([pedido()], HOJE, condicoes)).toMatchObject({
+      localDeEntrega: "Almoxarifado",
+      garantia: "12 meses",
+    })
+  })
+
   it("repete as condições do último, e não o fornecedor nem o motivo", () => {
     const novo = pedidoNovo([pedido({ localDeEntrega: "Outro" }), pedido({ prazoDeResposta: "2027-01-05" })], HOJE)
 

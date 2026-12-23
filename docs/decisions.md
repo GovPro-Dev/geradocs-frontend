@@ -2296,3 +2296,13 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Relida a cada abertura e a cada mudança de dado**: a chave fica dentro dos avisos do processo, que já são relidos em todas elas.
 - **Onde fica:** `components/processos/conferencia-do-processo.tsx`, `lib/api/conferencia-client.ts` e os hooks `useConferenciaDoProcesso` e `useJustificarDivergencia`.
 - **Regressão:** processo sem divergência mostra a capa e o editor como antes.
+
+## 180. As outras ações leem os documentos do processo (23/12/2026)
+
+- **Contexto.** O ofício ao fornecedor era digitado do zero, mesmo com o local, o prazo e o pagamento escritos no TR, e o processo recomeçado não oferecia o que o anterior dizia. Contrato do back-end: ADR-165 (etapa 8A do plano da cotação).
+- **O primeiro pedido de cotação nasce com as condições dos documentos:** local, prazo, pagamento e garantia. Abaixo do campo, de onde veio: `Do TR, "Pagamento". Confira.` Mudado o texto, a origem sai. Do segundo pedido em diante valem as condições do anterior (§174), para as propostas serem comparáveis.
+- **As condições são relidas a cada abertura do formulário.** Se não carregarem, ele abre em branco: nada trava.
+- **O processo recomeçado oferece, em "Preencher com", o texto do anterior**, sem os valores em reais: no lugar fica "R$ [atualizar o valor]", que o aviso de marcador aponta. A gravação não leva essa origem, porque o processo encerrado não muda mais.
+- **As sugestões de cláusula, a leitura da Ata e a resposta ao parecer** passam a ler os documentos no servidor da API. A tela delas não muda; a citação da resposta diz de qual seção veio.
+- **Onde fica:** `lib/api/condicoes-da-compra-client.ts`, `pedidoNovo` em `lib/dominio/pesquisa-direta.ts` e o hook `useCondicoesDaCompra`.
+- **Regressão:** sem documento escrito e sem processo anterior, as telas são as de antes.

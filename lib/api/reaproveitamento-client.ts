@@ -40,10 +40,12 @@ function paraOrigem(origem: OrigemApi): OrigemDaSecao {
     secaoDeOrigem: origem.sourceSectionCode,
     titulo: origem.sourceTitle,
     rotulo: origem.sourceLabel,
-    ...(origem.text && origem.hash ? { texto: origem.text, resumo: origem.hash } : {}),
+    ...(origem.text ? { texto: origem.text } : {}),
+    ...(origem.hash ? { resumo: origem.hash } : {}),
     ...(origem.copiedText ? { textoTrazido: origem.copiedText } : {}),
     lidaPelaIa: origem.readByAi,
     mudou: origem.changed,
+    ...(origem.previousProcess ? { processoAnterior: origem.previousProcess } : {}),
   }
 }
 

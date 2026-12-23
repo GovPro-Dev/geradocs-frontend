@@ -50,12 +50,28 @@ export const MAXIMO_DE_ITENS = 200
 /** Dias corridos que o pedido novo sugere para a resposta. O servidor do órgão troca à vontade. */
 const DIAS_PARA_RESPONDER = 7
 
+export type CampoDaCondicao = "localDeEntrega" | "prazoDeEntrega" | "pagamento" | "garantia"
+
+/** Uma condição da compra que um documento do processo já diz (§180). */
+export interface CondicaoDaCompra {
+  campo: CampoDaCondicao
+  texto: string
+  /** De onde veio, pronto para a tela: `Do TR, "Requisitos da Contratação". Confira.` */
+  origem: string
+}
+
 /**
  * O pedido novo. As condições são as do último pedido: a mesma compra pede as mesmas a todos, para as propostas
- * serem comparáveis. O fornecedor e o motivo da escolha são de cada um.
+ * serem comparáveis. No primeiro, são as que os documentos do processo já dizem (§180). O fornecedor e o motivo da
+ * escolha são de cada um.
  */
-export function pedidoNovo(pedidos: PedidoDeCotacao[], hoje: string): DadosDoPedido {
+export function pedidoNovo(
+  pedidos: PedidoDeCotacao[],
+  hoje: string,
+  condicoes: CondicaoDaCompra[] = [],
+): DadosDoPedido {
   const ultimo = pedidos.at(-1)
+  const dita = (campo: CampoDaCondicao) => condicoes.find((condicao) => condicao.campo === campo)?.texto ?? ""
   return {
     fornecedor: "",
     documento: "",
@@ -66,10 +82,10 @@ export function pedidoNovo(pedidos: PedidoDeCotacao[], hoje: string): DadosDoPed
     prazoDeResposta:
       ultimo && ultimo.prazoDeResposta > hoje ? ultimo.prazoDeResposta : somarDias(hoje, DIAS_PARA_RESPONDER),
     itens: ultimo?.itens.map((item) => item.itemId) ?? [],
-    localDeEntrega: ultimo?.localDeEntrega ?? "",
-    prazoDeEntrega: ultimo?.prazoDeEntrega ?? "",
-    pagamento: ultimo?.pagamento ?? "",
-    garantia: ultimo?.garantia ?? "",
+    localDeEntrega: ultimo?.localDeEntrega ?? dita("localDeEntrega"),
+    prazoDeEntrega: ultimo?.prazoDeEntrega ?? dita("prazoDeEntrega"),
+    pagamento: ultimo?.pagamento ?? dita("pagamento"),
+    garantia: ultimo?.garantia ?? dita("garantia"),
     outrasCondicoes: ultimo?.outrasCondicoes ?? "",
     responderPara: ultimo?.responderPara ?? "",
   }

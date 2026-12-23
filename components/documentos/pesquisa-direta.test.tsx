@@ -125,6 +125,38 @@ describe("o pedido de cotação", () => {
     expect(screen.getByRole("textbox", { name: "Pagamento" })).toHaveValue("Até 30 dias")
   })
 
+  it("nasce com as condições que o TR já diz, e a origem some quando o servidor muda o texto", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/purchase-conditions`, () =>
+        HttpResponse.json([
+          { field: "PAYMENT", value: "Em até 10 dias.", documentType: "TR", sectionCode: "7", sectionTitle: "Pagamento" },
+          { field: "DELIVERY_DEADLINE", value: "30 dias" },
+        ]),
+      ),
+    )
+    abrir()
+    await clicar("Novo Pedido")
+
+    expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("Em até 10 dias.")
+    expect(screen.getByText('Do TR, "Pagamento". Confira.')).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Prazo de Entrega ou Execução" })).toHaveValue("30 dias")
+    expect(screen.getByText("Do DFD. Confira.")).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Garantia" })).toHaveValue("")
+
+    await digitar("Pagamento", "Em até 20 dias.")
+    expect(screen.queryByText('Do TR, "Pagamento". Confira.')).not.toBeInTheDocument()
+  })
+
+  it("abre em branco quando as condições não carregam", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/purchase-conditions`, () => new HttpResponse(null, { status: 500 })),
+    )
+    abrir()
+    await clicar("Novo Pedido")
+
+    expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("")
+  })
+
   it("não enviado se corrige, com o item que saiu da demanda desmarcado", async () => {
     comDemanda([ITENS[0]!])
     const corpos = gravando("put", "/pedido-1", [pedidoApi()], [pedidoApi({ supplierName: "Alfa e Filhos Ltda" })])

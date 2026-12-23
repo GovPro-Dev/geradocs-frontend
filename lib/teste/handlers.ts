@@ -216,6 +216,8 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/check`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
+  // As condições da compra que os documentos já dizem (§180): nenhum documento disse nada.
+  http.get(`${API}/procurement-processes/:id/purchase-conditions`, () => HttpResponse.json([])),
 ]
 
 export const urlDaApi = API

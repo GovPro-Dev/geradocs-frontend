@@ -814,13 +814,16 @@ export default function EditorDocumento() {
       texto: () => anterior.texto,
     })),
     ...origensParaTrazer(origens, rascunho).map((origem) => ({
-      chave: `origem-${origem.documento}-${origem.secaoDeOrigem}`,
+      chave: `origem-${origem.processoAnterior ?? ""}-${origem.documento}-${origem.secaoDeOrigem}`,
       rotulo: `${origem.rotulo}: ${origem.titulo}`,
       botao: `Trazer de ${origem.rotulo}`,
-      dica: `acrescenta ao fim o texto de "${origem.titulo}" (${origem.rotulo}).`,
+      dica: origem.processoAnterior
+        ? `acrescenta ao fim o texto de "${origem.titulo}" do processo anterior, sem os valores em reais.`
+        : `acrescenta ao fim o texto de "${origem.titulo}" (${origem.rotulo}).`,
       modo: "acrescentar" as const,
       texto: () => origem.texto ?? "",
-      origem: usadaDe(origem),
+      // O processo encerrado não muda mais: não há cópia a acompanhar (§180).
+      ...(origem.processoAnterior ? {} : { origem: usadaDe(origem) }),
     })),
   ]
 
