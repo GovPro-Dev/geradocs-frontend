@@ -33,6 +33,7 @@ import {
   useColetasDoProcesso,
   useConferenciaDaPesquisa,
   useConsolidacaoDaDemanda,
+  useDeclararIndiceDeAtualizacao,
   useDesconsiderarColeta,
   usePrecoDeReferencia,
   useReconferirOrigem,
@@ -41,12 +42,15 @@ import {
   useRemoverColeta,
   useProcesso,
 } from "@/lib/api/hooks";
-import type {
-  ColetaDePreco,
-  DadosDaColeta,
-  OrigemDaColeta,
-  PrecoDeReferencia,
-  TipoDaFonte,
+import {
+  INDICES_DE_ATUALIZACAO,
+  type AtualizacaoDaReferencia,
+  type ColetaDePreco,
+  type DadosDaColeta,
+  type IndiceDeAtualizacao,
+  type OrigemDaColeta,
+  type PrecoDeReferencia,
+  type TipoDaFonte,
 } from "@/lib/api/procurement-client";
 import {
   REGRAS_DA_ANALISE,
@@ -60,6 +64,7 @@ import {
   ehPrioritaria,
   fontesConsultadas,
   fornecedoresIdentificados,
+  fraseDaAtualizacao,
   fraseDoErro,
   INCISO_DO_TIPO,
   metodoDeclarado,
@@ -562,6 +567,9 @@ function LinhaDaColeta({
             {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
           </p>
           {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
+          {coleta.atualizacao && (
+            <p className="m-0 mt-1 text-xs font-semibold text-text-1">{fraseDaAtualizacao(coleta.atualizacao)}</p>
+          )}
           {fora && <p className="m-0 mt-1 text-xs text-text-3">Motivo: {fora.motivo}</p>}
           {/*
             O lastro do preço: a IN exige os "documentos que lhe dão suporte", e o
@@ -1272,6 +1280,68 @@ function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferen
   );
 }
 
+const ROTULO_DO_INDICE: Record<IndiceDeAtualizacao, string> = {
+  IPCA_E: "IPCA-E (padrão)",
+  IPCA: "IPCA",
+  INPC: "INPC",
+  NONE: "Sem atualização",
+};
+
+/**
+ * O índice que atualiza os preços de base pública do processo (§173; ADR-158 do back-end).
+ *
+ * <p>Só aparece quando há preço de mês anterior ao da pesquisa: sem ele a escolha não muda número nenhum.
+ * A troca vale na hora, vai à trilha, e a dispensa pede a justificativa logo abaixo, nos achados da seção.
+ */
+function IndiceDeAtualizacaoDoProcesso({
+  processoId,
+  atualizacao,
+  somenteLeitura,
+}: {
+  processoId: string;
+  atualizacao: AtualizacaoDaReferencia;
+  somenteLeitura: boolean;
+}) {
+  const showToast = useToast();
+  const declarar = useDeclararIndiceDeAtualizacao(processoId);
+  if (atualizacao.elegiveis === 0) return null;
+  const quantos =
+    atualizacao.elegiveis === 1
+      ? "1 preço de base pública é de mês anterior ao da pesquisa."
+      : `${atualizacao.elegiveis} preços de base pública são de mês anterior ao da pesquisa.`;
+  return (
+    <div className="rounded-xl border border-border bg-ice px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-base text-text-1">Índice de Atualização</span>
+        {somenteLeitura || atualizacao.indice === null ? (
+          <strong className="text-base text-text-1">{atualizacao.rotulo}</strong>
+        ) : (
+          <Dropdown
+            className="w-56"
+            value={atualizacao.indice}
+            ariaLabel="Índice de atualização dos preços"
+            options={INDICES_DE_ATUALIZACAO.map((indice) => ({ value: indice, label: ROTULO_DO_INDICE[indice] }))}
+            onChange={(valor) => {
+              const escolhido = INDICES_DE_ATUALIZACAO.find((indice) => indice === valor);
+              if (escolhido === undefined || escolhido === atualizacao.indice) return;
+              declarar.mutate(escolhido, {
+                onError: (erro) =>
+                  showToast(erro instanceof Error ? erro.message : "Não foi possível trocar o índice."),
+              });
+            }}
+          />
+        )}
+      </div>
+      <p className="m-0 mt-1 text-sm text-text-3">
+        {quantos}{" "}
+        {atualizacao.indice === "NONE"
+          ? "Sem atualização, eles entram no cálculo como vieram da fonte."
+          : "O valor atualizado é o que entra no cálculo (Art. 23, § 1º, I e II, Lei 14.133/21)."}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Metodologia e Preço de Referência — Cotação, Art. 23, caput.
  *
@@ -1296,6 +1366,11 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
   // O método é do processo (ADR-051 do back-end): o ETP e o TR apuram por ele.
   const processo = useProcesso(props.processoId);
   const estimativa = processo.data?.estimativa;
+  // A memória escreve a atualização de cada preço e a justificativa da dispensa (§173): lidas na
+  // renderização, para o texto pedido logo depois de uma gravação já sair com ela.
+  const coletas = useColetasDoProcesso(props.processoId);
+  const conferencia = useConferenciaDaPesquisa(props.processoId);
+  const conferida = conferencia.isSuccess ? conferencia.data : undefined;
 
   if (referencia.isPending) {
     return (
@@ -1319,6 +1394,13 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
         )}
 
         <NormaDoProcesso processoId={props.processoId} somenteLeitura={processo.data?.encerradoEm != null} />
+        {dados?.atualizacao && (
+          <IndiceDeAtualizacaoDoProcesso
+            processoId={props.processoId}
+            atualizacao={dados.atualizacao}
+            somenteLeitura={processo.data?.encerradoEm != null}
+          />
+        )}
         <AchadosDaPesquisa
           processoId={props.processoId}
           regras={REGRAS_DO_PRECO_DE_REFERENCIA}
@@ -1356,7 +1438,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
             dados !== undefined && comPesquisa && !semItemNaDemanda(dados) && !referencia.isFetching
               ? [
                   dadosDoProcesso("escreve a memória de cálculo a partir da série de preços.", () =>
-                    textoDoPrecoDeReferencia(dados),
+                    textoDoPrecoDeReferencia(dados, { coletas: coletas.data, conferencia: conferida }),
                   ),
                 ]
               : []

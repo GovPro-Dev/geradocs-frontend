@@ -887,3 +887,43 @@ describe("etapa final da Cotação: a conferência da pesquisa de preços (§172
     expect(consultas).toBe(0)
   })
 })
+
+describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
+  const ANEXO = {
+    id: "ANEXO_COMPROVANTES",
+    titulo: "Anexo: Comprovantes dos Preços",
+    texto: "Item: Papel A4\n1. PNCP: R$ 24,00, resultado de 20/10/2026.",
+    dispensada: false,
+    numero: "",
+  }
+  const etapa = (anexos?: (typeof ANEXO)[]) => (
+    <EtapaFinal
+      processoId={PROCESSO}
+      tipo="Cotação"
+      secoes={[secao("1", true, "Completo", "Objeto da pesquisa.")]}
+      jaGerado={false}
+      {...(anexos ? { anexos } : {})}
+      pendente={false}
+      onGerar={vi.fn()}
+      onVisualizar={vi.fn()}
+    />
+  )
+
+  it("o anexo que o servidor acrescenta sai depois da última seção, sem número antes do título", async () => {
+    renderizar(etapa([ANEXO]))
+
+    const titulo = await screen.findByText("Anexo: Comprovantes dos Preços")
+    expect(screen.getByText(/1\. PNCP: R\$ 24,00, resultado de 20\/10\/2026\./)).toBeInTheDocument()
+    // O código do bloco não é número de seção: não aparece na tela.
+    expect(screen.queryByText(/ANEXO_COMPROVANTES/)).not.toBeInTheDocument()
+    const secaoDoTexto = screen.getByText("Objeto da pesquisa.")
+    expect(secaoDoTexto.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("sem anexo, a prévia é só a das seções", async () => {
+    renderizar(etapa())
+
+    expect(await screen.findByText("Objeto da pesquisa.")).toBeInTheDocument()
+    expect(screen.queryByText("Anexo: Comprovantes dos Preços")).not.toBeInTheDocument()
+  })
+})

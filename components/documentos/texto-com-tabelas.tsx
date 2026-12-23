@@ -15,7 +15,8 @@ export function TextoComTabelas({ texto, className = "" }: { texto: string; clas
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {partes.map((parte, i) =>
         parte.tipo === "paragrafo" ? (
-          <p key={i} className="m-0">
+          // O código SHA-256 do anexo dos comprovantes não tem espaço: sem a quebra ele alarga a prévia (§173).
+          <p key={i} className="m-0 min-w-0 break-words">
             {parte.texto}
           </p>
         ) : (

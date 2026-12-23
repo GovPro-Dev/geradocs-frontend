@@ -7,7 +7,9 @@ import {
   ehPrioritaria,
   fontesConsultadas,
   fornecedoresIdentificados,
+  fraseDaAtualizacao,
   fraseDoErro,
+  mesPorExtenso,
   metodoDeclarado,
   PENDENCIA_DO_ITEM,
   porItem,
@@ -17,6 +19,7 @@ import {
   textoDaSerie,
   textoDoPrecoDeReferencia,
   usouFontePrioritaria,
+  valorNaSerie,
 } from "@/lib/dominio/pesquisa-de-precos"
 import type { ColetaDePreco, ItemDaReferencia, PrecoDeReferencia, SerieDePrecos } from "@/lib/api/procurement-client"
 import { partesDoTexto } from "@/lib/dominio/tabela"
@@ -1029,5 +1032,143 @@ describe("os textos com a conferência do servidor (§172)", () => {
     expect(texto).toContain("[Descrever, de forma fundamentada, o critério adotado para mantê-los ou desconsiderá-los.]")
     expect(tabelaDe(texto)?.[1]?.at(-1)).toBe("")
     expect(texto).not.toContain("Autoridade competente")
+  })
+})
+
+describe("a atualização do preço pelo índice (§173)", () => {
+  const conferencia = (resposta: object) => conferenciaDaApi(resposta as never)
+  const ATUALIZACAO = {
+    indice: "IPCA-E",
+    mesBase: "2026-03",
+    mesFinal: "2026-11",
+    indiceBase: 7400.12,
+    indiceFinal: 7583.73,
+    fator: 1.024812,
+    valorAtualizado: 24.6,
+  }
+  const atualizada = coleta("Papel A4", "PNCP", "24,00", { atualizacao: ATUALIZACAO })
+  const digitada = coleta("Papel A4", "Fornecedor", "26,00")
+  const DISPENSA = {
+    rule: "PRICE_UPDATE_OFF",
+    legalBasis: "Lei 14.133/2021, art. 23, § 1º, I e II; IN 65/2021, art. 5º, I e II",
+    itemId: null,
+    item: null,
+    message: "2 preços de base pública de mês anterior ao da pesquisa, sem atualização pelo índice.",
+  }
+
+  it("o mês sai como o documento o escreve, e o que não é mês sai como veio", () => {
+    expect(mesPorExtenso("2026-03")).toBe("03/2026")
+    expect(mesPorExtenso("março")).toBe("março")
+  })
+
+  it("o valor que entra na série é o atualizado, e sem atualização é o coletado", () => {
+    expect(valorNaSerie(atualizada)).toBe(24.6)
+    expect(valorNaSerie(digitada)).toBe(26)
+  })
+
+  it("a frase da tela diz o índice, os dois meses, o valor e o fator com seis casas", () => {
+    expect(fraseDaAtualizacao(ATUALIZACAO)).toBe(
+      "Atualizado pelo IPCA-E de 03/2026 a 11/2026: R$ 24,60 (fator 1,024812)",
+    )
+  })
+
+  it("a série ganha a coluna do valor atualizado e a frase que a explica, só quando algum preço foi atualizado", () => {
+    const texto = textoDaSerie(porItem([atualizada, digitada]))
+
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[0]).toEqual(["Item", "Fonte", "Fornecedor", "Data da coleta", "Valor unitário", "Valor atualizado"])
+    expect(tabela?.[1]?.slice(-2)).toEqual(["R$ 24,00", "R$ 24,60"])
+    // O preço digitado não tem data do preço na fonte: a célula fica vazia.
+    expect(tabela?.[2]?.slice(-2)).toEqual(["R$ 26,00", ""])
+    expect(texto).toContain("foi atualizado pelo IPCA-E até o mês da pesquisa")
+    expect(texto).toContain("é o valor atualizado que entra no cálculo")
+
+    const semAtualizacao = textoDaSerie(porItem([digitada]))
+    expect(tabelaDe(semAtualizacao)?.[0]).not.toContain("Valor atualizado")
+    expect(semAtualizacao).not.toContain("atualizado pelo")
+  })
+
+  it("a análise crítica diz o destoante pelo valor que entrou na série", () => {
+    const itens = porItem(
+      [atualizada, digitada, coleta("Papel A4", "Notas", "25,00")],
+      comSeries({ "Papel A4": serieDoServidor({ destoantes: [atualizada.id] }) }),
+    )
+
+    expect(textoDaAnaliseCritica(itens)).toContain("merecem exame: R$ 24,60 (PNCP)")
+  })
+
+  it("a memória traz a atualização de cada preço considerado: valor, meses com o índice, fator e valor atualizado", () => {
+    const fora = coleta("Papel A4", "Compras.gov.br", "30,00", {
+      atualizacao: { ...ATUALIZACAO, valorAtualizado: 30.74 },
+      desconsiderada: { em: "2026-12-01T12:00:00Z", motivo: "Preço da caixa." },
+    })
+    const texto = textoDoPrecoDeReferencia(referencia(), { coletas: [atualizada, digitada, fora] })
+
+    expect(texto).toContain("foram atualizados pelo IPCA-E (IBGE), pela razão entre o número-índice do mês final e o do")
+    const tabelas = partesDoTexto(texto).flatMap((parte) => (parte.tipo === "tabela" ? [parte.linhas] : []))
+    expect(tabelas).toHaveLength(2)
+    expect(tabelas[1]).toEqual([
+      ["Item", "Fonte", "Valor coletado", "Mês do preço (índice)", "Mês final (índice)", "Fator", "Valor atualizado"],
+      ["Papel A4", "PNCP", "R$ 24,00", "03/2026 (7.400,12)", "11/2026 (7.583,73)", "1,024812", "R$ 24,60"],
+    ])
+    // O total continua antes da memória da atualização: é a linha que a estimativa relê.
+    expect(texto.indexOf("Preço de referência total da contratação")).toBeLessThan(texto.indexOf("foram atualizados"))
+  })
+
+  it("sem coletas, ou sem preço atualizado, a memória é a de antes", () => {
+    const antes = textoDoPrecoDeReferencia(referencia())
+
+    expect(textoDoPrecoDeReferencia(referencia(), {})).toBe(antes)
+    expect(textoDoPrecoDeReferencia(referencia(), { coletas: [digitada], conferencia: conferencia(conferenciaApi()) })).toBe(
+      antes,
+    )
+    expect(antes.endsWith("Preço de referência total da contratação: R$ 3.000,00.")).toBe(true)
+  })
+
+  it("a atualização dispensada sai com a justificativa gravada, ou com a lacuna", () => {
+    const justificada = textoDoPrecoDeReferencia(referencia(), {
+      coletas: [digitada],
+      conferencia: conferencia(
+        conferenciaApi({
+          findings: [
+            achadoApi({
+              ...DISPENSA,
+              open: false,
+              justification: { text: "Preços de ata vigente, sem reajuste previsto", at: "2026-12-22T15:00:00Z" },
+            }),
+          ],
+        }),
+      ),
+    })
+    expect(
+      justificada.endsWith(
+        "Os preços de base pública entraram sem atualização pelo índice. Justificativa: Preços de ata vigente, sem"
+          + " reajuste previsto.",
+      ),
+    ).toBe(true)
+
+    const aberta = textoDoPrecoDeReferencia(referencia(), {
+      coletas: [digitada],
+      conferencia: conferencia(conferenciaComAchadosApi([achadoApi(DISPENSA)])),
+    })
+    expect(aberta).toContain("[Justificar por que os preços de base pública de mês anterior ao da pesquisa entraram sem")
+    expect(aberta).toContain("ou escolher o índice de atualização.]")
+  })
+
+  it("o preço que ficou sem o número do índice aparece com a frase do servidor", () => {
+    const AVISO = "1 preço segue sem atualização: o IPCA-E do mês do preço ainda não está disponível. O valor entra como veio da fonte."
+    const texto = textoDoPrecoDeReferencia(referencia(), {
+      coletas: [atualizada],
+      conferencia: conferencia(
+        conferenciaApi({
+          findings: [
+            achadoApi({ ...DISPENSA, rule: "PRICE_UPDATE_UNAVAILABLE", level: "WARN", open: false, message: AVISO }),
+          ],
+        }),
+      ),
+    })
+
+    expect(texto.endsWith(AVISO)).toBe(true)
+    expect(texto).not.toContain("[Justificar")
   })
 })

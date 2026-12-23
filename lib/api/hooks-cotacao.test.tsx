@@ -8,9 +8,12 @@ import {
   useAnexarDocumentoDaColeta,
   useAtualizarColeta,
   useAtualizarItensDoDfd,
+  useColetasDoProcesso,
   useConferenciaDaPesquisa,
+  useDeclararIndiceDeAtualizacao,
   useDeclararEstimativa,
   useDesconsiderarColeta,
+  useDocumentoEmElaboracao,
   useEncerrarProcesso,
   useJustificarRegraDaPesquisa,
   useNormaDaPesquisa,
@@ -35,7 +38,7 @@ import {
   normaQueValeApi,
 } from "@/lib/teste/conferencia-da-pesquisa"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
-import { problema, processoApi } from "@/lib/teste/fixtures-api"
+import { documentoApi, problema, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { itemDaReferenciaApi, referenciaApi, referenciaSemMetodoApi } from "@/lib/teste/preco-de-referencia"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -1165,5 +1168,136 @@ describe("a conferência da pesquisa de preços nos hooks (§172)", () => {
 
     await waitFor(() => expect(result.current.norma.data?.vigente.motivo).toBe("REGULATION_NOT_IN_FORCE"))
     expect(leituras).toBe(2)
+  })
+})
+
+/**
+ * O índice de atualização dos preços importados (§173; ADR-158 do back-end). A troca refaz o valor de cada
+ * preço de base pública, o preço de referência e a conferência: nada disso pode ficar com o número de antes.
+ */
+describe("o anexo dos comprovantes da Cotação acompanha a pesquisa (§173)", () => {
+  it("registrar um preço manda reler a Cotação aberta: o anexo e o aviso de que ela mudou são do servidor", async () => {
+    rotaDeGravacao("post", "/price-quotes", coletaApi)
+    const leituras: string[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, ({ params }) => {
+        leituras.push(String(params.tipo))
+        return HttpResponse.json({ ...documentoApi, changedSinceVersion: leituras.length > 1 })
+      }),
+    )
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({
+        cotacao: useDocumentoEmElaboracao(PROCESSO, "Cotação"),
+        etp: useDocumentoEmElaboracao(PROCESSO, "ETP"),
+        gravacao: useRegistrarColeta(PROCESSO),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.cotacao.data?.alteradoDesdeAVersao).toBe(false))
+    await waitFor(() => expect(result.current.etp.isSuccess).toBe(true))
+    const antes = leituras.length
+
+    act(() => result.current.gravacao.mutate(dadosDaColeta))
+
+    await waitFor(() => expect(result.current.cotacao.data?.alteradoDesdeAVersao).toBe(true))
+    // Só a Cotação é relida: o ETP não leva o anexo.
+    expect(leituras.slice(antes)).toEqual([leituras[0]])
+  })
+})
+
+describe("useDeclararIndiceDeAtualizacao: a troca do índice do processo", () => {
+  const comIndice = (indice: string, total: number) =>
+    referenciaApi({
+      total,
+      updateIndex: indice,
+      updateIndexLabel: indice === "IPCA_E" ? "IPCA-E" : indice,
+      updateEligible: 2,
+      updateUnavailable: 0,
+    })
+
+  it("o cálculo da resposta vale na hora, e as coletas, a conferência e a trilha são lidas de novo", async () => {
+    const pedidos = rotaDeGravacao("put", "/price-estimation/update-index", comIndice("INPC", 3100))
+    const referencias = precoDeReferenciaEmSequencia(comIndice("IPCA_E", 3000))
+    const coletas = consultaEmSequencia("/price-quotes", [[]])
+    const conferencias = consultaEmSequencia("/price-research/compliance", [conferenciaApi()])
+    const trilhas = trilhaEmSequencia([aberturaNaTrilha])
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({
+        referencia: usePrecoDeReferencia(PROCESSO),
+        coletas: useColetasDoProcesso(PROCESSO),
+        conferencia: useConferenciaDaPesquisa(PROCESSO),
+        trilha: useTrilhaDoProcesso(PROCESSO),
+        gravacao: useDeclararIndiceDeAtualizacao(PROCESSO),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.referencia.data?.atualizacao?.indice).toBe("IPCA_E"))
+    await waitFor(() => expect(result.current.coletas.isSuccess).toBe(true))
+    await waitFor(() => expect(result.current.conferencia.isSuccess).toBe(true))
+    await waitFor(() => expect(result.current.trilha.data).toHaveLength(1))
+
+    act(() => result.current.gravacao.mutate("INPC"))
+
+    await waitFor(() => expect(result.current.referencia.data?.atualizacao?.indice).toBe("INPC"))
+    expect(result.current.referencia.data?.total).toBe(3100)
+    expect(pedidos).toEqual([{ caminho: "/price-estimation/update-index", corpo: { index: "INPC" } }])
+    // O cálculo veio na resposta: o preço de referência não é consultado outra vez.
+    expect(referencias).toEqual([PROCESSO])
+    await waitFor(() => expect(coletas).toEqual([PROCESSO, PROCESSO]))
+    await waitFor(() => expect(conferencias).toEqual([PROCESSO, PROCESSO]))
+    await waitFor(() => expect(trilhas).toEqual([PROCESSO, PROCESSO]))
+  })
+
+  it("a leitura que saiu antes da gravação não volta por cima do cálculo novo", async () => {
+    rotaDeGravacao("put", "/price-estimation/update-index", comIndice("NONE", 2900))
+    let leituras = 0
+    let soltar: () => void = () => {}
+    const presa = new Promise<void>((fim) => (soltar = fim))
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-reference`, async () => {
+        leituras += 1
+        if (leituras === 2) await presa
+        return HttpResponse.json(comIndice("IPCA_E", 3000))
+      }),
+    )
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({ referencia: usePrecoDeReferencia(PROCESSO), gravacao: useDeclararIndiceDeAtualizacao(PROCESSO) }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.referencia.data?.total).toBe(3000))
+
+    act(() => void result.current.referencia.refetch())
+    await waitFor(() => expect(leituras).toBe(2))
+    act(() => result.current.gravacao.mutate(null))
+    await waitFor(() => expect(result.current.referencia.data?.total).toBe(2900))
+    soltar()
+    await new Promise((fim) => setTimeout(fim, 50))
+
+    expect(result.current.referencia.data?.atualizacao?.indice).toBe("NONE")
+    expect(result.current.referencia.isFetching).toBe(false)
+  })
+
+  it("a recusa do servidor deixa o cálculo como estava", async () => {
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, () =>
+        HttpResponse.json(problema(400, "O processo está encerrado.", "BUSINESS_RULE_VIOLATION"), { status: 400 }),
+      ),
+    )
+    precoDeReferenciaEmSequencia(comIndice("IPCA_E", 3000))
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({ referencia: usePrecoDeReferencia(PROCESSO), gravacao: useDeclararIndiceDeAtualizacao(PROCESSO) }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.referencia.data?.total).toBe(3000))
+
+    act(() => result.current.gravacao.mutate("IPCA"))
+
+    await waitFor(() => expect(result.current.gravacao.isError).toBe(true))
+    expect(result.current.gravacao.error?.message).toContain("O processo está encerrado.")
+    expect(result.current.referencia.data?.atualizacao?.indice).toBe("IPCA_E")
   })
 })

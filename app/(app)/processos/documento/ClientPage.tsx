@@ -15,7 +15,7 @@ import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
-import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { ANEXO_DOS_COMPROVANTES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import {
   useAtualizarSecao,
   useDocumentos,
@@ -1096,6 +1096,7 @@ export default function EditorDocumento() {
               alteradoDesdeAVersao={documento.data?.alteradoDesdeAVersao ?? false}
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
+              anexos={documento.data?.corpo.filter((bloco) => bloco.id === ANEXO_DOS_COMPROVANTES)}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               pendente={gerarDocumento.isPending}
               onGerar={(regerar, elaboracao, retificacao, incorporacao) =>

@@ -1671,6 +1671,48 @@ describe("coletas de preço", () => {
     expect(coletas[2]).not.toHaveProperty("origem")
   })
 
+  it("a atualização do preço pelo índice chega com a memória da conta, e o preço sem atualização fica sem o campo (§173)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          {
+            ...daApi,
+            id: "atualizada",
+            update: {
+              index: "IPCA_E",
+              indexLabel: "IPCA-E",
+              baseMonth: "2026-03",
+              targetMonth: "2026-11",
+              baseIndex: 7400.12,
+              targetIndex: 7583.73,
+              factor: 1.024812,
+              updatedPrice: 25.52,
+            },
+          },
+          { ...daApi, id: "como-veio", update: null },
+          { ...daApi, id: "servidor-antigo" },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coletas[0]?.atualizacao).toEqual({
+      indice: "IPCA-E",
+      mesBase: "2026-03",
+      mesFinal: "2026-11",
+      indiceBase: 7400.12,
+      indiceFinal: 7583.73,
+      fator: 1.024812,
+      valorAtualizado: 25.52,
+    })
+    // O valor coletado segue o da fonte: o atualizado é outro campo.
+    expect(coletas[0]?.valorUnitario).toBe("24,90")
+    expect(coletas[1]).not.toHaveProperty("atualizacao")
+    expect(coletas[2]).not.toHaveProperty("atualizacao")
+  })
+
   it("a origem do preço que veio do índice do PNCP não tem a compra do Compras.gov.br, e o código pode faltar", async () => {
     const doIndice: Record<string, unknown> = {
       ...origemDaApi,
@@ -2016,6 +2058,73 @@ describe("preço de referência", () => {
     expect(referencia.itens[0]?.serie).toEqual({ ...papelNaTela.serie, coeficienteDeVariacao: 17.2 })
     // A série de um preço só não tem coeficiente: a tela fica sem o campo, e não com zero.
     expect(referencia.itens[1]?.serie).toEqual(papelNaTela.serie)
+  })
+
+  it("o índice de atualização do processo chega com o que ele alcança (§173)", async () => {
+    responder({
+      method: "MEAN",
+      items: [papel],
+      total: 13215,
+      complete: true,
+      updateIndex: "IPCA_E",
+      updateIndexLabel: "IPCA-E",
+      updateEligible: 4,
+      updateUnavailable: 1,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia.atualizacao).toEqual({ indice: "IPCA_E", rotulo: "IPCA-E", elegiveis: 4, semIndice: 1 })
+  })
+
+  it("o índice que a tela não conhece fica sem código, com o nome que o servidor mandou", async () => {
+    responder({
+      method: "MEAN",
+      items: [papel],
+      total: 13215,
+      complete: true,
+      updateIndex: "IGP_M",
+      updateIndexLabel: "IGP-M",
+      updateEligible: 2,
+      updateUnavailable: 0,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia.atualizacao).toEqual({ indice: null, rotulo: "IGP-M", elegiveis: 2, semIndice: 0 })
+  })
+
+  it.each([
+    ["INPC", { index: "INPC" }],
+    [null, { index: null }],
+  ] as const)("trocar o índice de atualização para %s grava na rota própria e devolve o cálculo refeito", async (indice, corpo) => {
+    const pedidos: Array<{ caminho: string; corpo: unknown }> = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, async ({ request }) => {
+        pedidos.push({ caminho: new URL(request.url).pathname, corpo: await request.json() })
+        return HttpResponse.json({
+          method: "MEAN",
+          items: [papel],
+          total: 13400,
+          complete: true,
+          updateIndex: "INPC",
+          updateIndexLabel: "INPC",
+          updateEligible: 4,
+          updateUnavailable: 0,
+        })
+      }),
+    )
+    const { declararIndiceDeAtualizacao } = await carregarClienteLimpo()
+
+    const referencia = await declararIndiceDeAtualizacao("proc/7", indice)
+
+    expect(pedidos).toEqual([
+      { caminho: "/api/v1/procurement-processes/proc%2F7/price-estimation/update-index", corpo },
+    ])
+    expect(referencia.total).toBe(13400)
+    expect(referencia.atualizacao).toEqual({ indice: "INPC", rotulo: "INPC", elegiveis: 4, semIndice: 0 })
   })
 
   it("consulta a rota do processo e traz o cálculo do servidor com os nomes da tela", async () => {

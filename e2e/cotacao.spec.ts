@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
 import { CONFERENCIA_NEUTRA, comProcessoEDocumento, comSessao, processo, rota } from "./api"
@@ -561,6 +562,232 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
     await expect(quadro.getByText("Conferido")).toHaveCount(7)
     await expect(quadro.getByText(/sai com a linha "De acordo" para a assinatura/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
+  })
+})
+
+test.describe("atualização dos preços pelo índice e anexo dos comprovantes (§173)", () => {
+  const IMPORTADO = {
+    ...coleta("Papel A4", PAINEL, 24),
+    supplier: null,
+    supplierDocument: null,
+    proposalValidUntil: null,
+    origin: {
+      base: "COMPRAS_GOV_PRICE_SEARCH",
+      recordId: "9869147",
+      purchaseId: "93020805900262025",
+      buyerName: "CAMARA MUNICIPAL DE POA - SP",
+      buyerUf: "SP",
+      buyerCity: "POÁ",
+      purchaseDate: "2026-03-10",
+      resultDate: "2026-03-12",
+      sourceUnit: "RESMA",
+      publicLink: "https://pncp.gov.br/app/editais/49910813000108/2026/10",
+      checkStatus: "CONFIRMED",
+      verified: true,
+      priceMatchesOrigin: true,
+    },
+  }
+  /** O que o servidor devolve com cada índice: o fator, o valor atualizado e o total mudam juntos. */
+  const POR_INDICE: Record<string, { rotulo: string; fator: number; atualizado: number | null; total: number }> = {
+    IPCA_E: { rotulo: "IPCA-E", fator: 1.024812, atualizado: 24.6, total: 12300 },
+    INPC: { rotulo: "INPC", fator: 1.031, atualizado: 24.74, total: 12370 },
+    NONE: { rotulo: "sem atualização", fator: 1, atualizado: null, total: 12000 },
+  }
+  const ANEXO = {
+    sectionCode: "ANEXO_COMPROVANTES",
+    title: "Anexo: Comprovantes dos Preços",
+    text:
+      "Relação dos preços da pesquisa e do comprovante de cada um.\nItem: Papel A4\n1. Painel de Preços: R$ 24,00"
+      + " por unidade, resultado de 12/03/2026.\nComprovante: registro na fonte pública, sem cópia guardada.",
+    dispensed: false,
+    headingNumber: "",
+  }
+
+  test("o índice do processo atualiza o preço importado, a dispensa pede justificativa e a revisão mostra o anexo", async ({
+    page,
+  }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    let indice = "IPCA_E"
+    let justificativa: string | null = null
+    const trocas: unknown[] = []
+    const referencia = () => {
+      const doIndice = POR_INDICE[indice]!
+      const valor = doIndice.atualizado ?? 24
+      return {
+        method: "MEAN",
+        items: [
+          {
+            itemId: ITEM_PESQUISADO,
+            description: "Papel A4",
+            unit: "RESMA",
+            quantity: 500,
+            quotes: 1,
+            considered: 1,
+            series: {
+              count: 1,
+              lowest: valor,
+              highest: valor,
+              mean: valor,
+              median: valor,
+              variationPercent: 0,
+              shortSeries: true,
+              deviatingQuoteIds: [],
+            },
+            unitPrice: valor,
+            subtotal: doIndice.total,
+          },
+        ],
+        total: doIndice.total,
+        complete: true,
+        updateIndex: indice,
+        updateIndexLabel: doIndice.rotulo,
+        updateEligible: 1,
+        updateUnavailable: 0,
+      }
+    }
+    const conferencia = () => ({
+      ...CONFERENCIA_NEUTRA,
+      canFinalize: indice !== "NONE" || justificativa !== null,
+      findings:
+        indice === "NONE"
+          ? [
+              {
+                rule: "PRICE_UPDATE_OFF",
+                level: "JUSTIFY",
+                element: "VI",
+                legalBasis: "Lei 14.133/2021, art. 23, § 1º, I e II; IN 65/2021, art. 5º, I e II",
+                itemId: null,
+                item: null,
+                message:
+                  "1 preço de base pública de mês anterior ao da pesquisa, sem atualização pelo índice: justifique, ou"
+                  + " escolha o índice de atualização.",
+                open: justificativa === null,
+                justification:
+                  justificativa === null
+                    ? null
+                    : { text: justificativa, author: "Maria Costa Andrade", at: "2026-12-22T15:00:00Z" },
+              },
+            ]
+          : [],
+    })
+    await page.route(`${API}/procurement-processes/*/price-quotes`, (rota) => {
+      const doIndice = POR_INDICE[indice]!
+      return rota.fulfill({
+        json: [
+          {
+            ...IMPORTADO,
+            ...(doIndice.atualizado === null
+              ? {}
+              : {
+                  update: {
+                    index: indice,
+                    indexLabel: doIndice.rotulo,
+                    baseMonth: "2026-03",
+                    targetMonth: "2026-08",
+                    baseIndex: 7400.12,
+                    targetIndex: 7583.73,
+                    factor: doIndice.fator,
+                    updatedPrice: doIndice.atualizado,
+                  },
+                }),
+          },
+        ],
+      })
+    })
+    await comPrecoDeReferencia(page, referencia)
+    await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>
+      rota.fulfill({ json: conferencia() }),
+    )
+    await page.route(`${API}/procurement-processes/*/price-research/justifications`, async (rota) => {
+      const corpo = rota.request().postDataJSON() as { text: string }
+      justificativa = corpo.text === "" ? null : corpo.text
+      await rota.fulfill({ json: conferencia() })
+    })
+    await page.route(`${API}/procurement-processes/*/price-estimation/update-index`, async (rota) => {
+      const corpo = rota.request().postDataJSON() as { index: string | null }
+      trocas.push(corpo)
+      indice = corpo.index ?? "IPCA_E"
+      await rota.fulfill({ json: referencia() })
+    })
+    await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
+      rota.fulfill({
+        json: {
+          id: "5c4d3e2f-1111-4222-8333-444455556666",
+          processId: processo.id,
+          documentType: "COTACAO",
+          currentVersion: 0,
+          finalized: false,
+          progress: 100,
+          canGenerate: true,
+          sections: [
+            "Fornecedores e Fontes Consultadas",
+            "Preços Coletados",
+            "Análise Crítica dos Preços Obtidos",
+            "Metodologia e Preço de Referência",
+          ].map((titulo, i) => ({
+            sectionCode: String(i + 2),
+            position: i + 1,
+            title: titulo,
+            legalBasis: "Art. 23, Lei 14.133/21",
+            hint: "Demonstre o que a seção pede.",
+            required: true,
+            content: "Texto da seção.",
+            dispensationJustification: null,
+            resolved: true,
+          })),
+          pendingRequiredSections: [],
+          silentGaps: [],
+          body: [
+            { sectionCode: "2", title: "Fornecedores e Fontes Consultadas", text: "Texto da seção.", dispensed: false },
+            ANEXO,
+          ],
+        },
+      }),
+    )
+
+    // Seção 3: o preço importado mostra o valor atualizado, com o índice e os meses.
+    await abrir(page, "Preços Coletados")
+    await expect(
+      page.getByText("Atualizado pelo IPCA-E de 03/2026 a 08/2026: R$ 24,60 (fator 1,024812)"),
+    ).toBeVisible()
+
+    // Seção 5: o índice que vale, e a troca refaz o total na hora.
+    await page.getByRole("button", { name: /Metodologia e Preço de Referência/ }).first().click()
+    const campo = page.getByRole("button", { name: "Índice de atualização dos preços" })
+    await expect(campo).toContainText("IPCA-E (padrão)")
+    await expect(page.getByText("1 preço de base pública é de mês anterior ao da pesquisa.")).toBeVisible()
+    await expect(page.getByText("R$ 12.300,00").first()).toBeVisible()
+    // O campo do índice e a frase dele, sem violação grave. Os tokens sobre o fundo navy da navegação ficam
+    // de fora, como em acessibilidade.spec.ts.
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(
+      violations
+        .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))
+        .flatMap((v) => v.nodes.filter((no) => !/text-on-dark-\d+/.test(no.html)).map((no) => `${v.id}: ${no.html}`)),
+    ).toEqual([])
+
+    await campo.click()
+    await page.getByRole("option", { name: "INPC" }).click()
+    await expect(campo).toContainText("INPC")
+    await expect(page.getByText("R$ 12.370,00").first()).toBeVisible()
+
+    // Dispensar a atualização pede a justificativa, gravada na hora: nada espera outra pessoa.
+    await campo.click()
+    await page.getByRole("option", { name: "Sem atualização" }).click()
+    await expect(page.getByText(/sem atualização pelo índice: justifique/)).toBeVisible()
+    await expect(page.getByText("R$ 12.000,00").first()).toBeVisible()
+    await page.getByRole("textbox", { name: "Justificativa" }).fill("Preço de ata vigente, sem reajuste previsto.")
+    await page.getByRole("button", { name: "Salvar Justificativa" }).click()
+    await expect(page.getByText(/Justificado por Maria Costa Andrade em/)).toBeVisible()
+    expect(trocas).toEqual([{ index: "INPC" }, { index: "NONE" }])
+
+    // Etapa final: a prévia traz o anexo dos comprovantes depois das seções, sem número antes do título.
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
+    await expect(page.getByText("Anexo: Comprovantes dos Preços")).toBeVisible()
+    await expect(page.getByText(/Comprovante: registro na fonte pública, sem cópia guardada\./)).toBeVisible()
+    await expect(page.getByText(/ANEXO_COMPROVANTES/)).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
   })
 })

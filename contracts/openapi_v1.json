@@ -627,6 +627,37 @@
         },
         "type" : "object"
       },
+      "AtualizacaoDoPreco" : {
+        "properties" : {
+          "baseIndex" : {
+            "type" : "number"
+          },
+          "baseMonth" : {
+            "type" : "string"
+          },
+          "factor" : {
+            "type" : "number"
+          },
+          "index" : {
+            "enum" : [ "INPC", "IPCA", "IPCA_E", "NONE" ],
+            "type" : "string"
+          },
+          "indexLabel" : {
+            "type" : "string"
+          },
+          "targetIndex" : {
+            "type" : "number"
+          },
+          "targetMonth" : {
+            "type" : "string"
+          },
+          "updatedPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "baseIndex", "baseMonth", "factor", "index", "indexLabel", "targetIndex", "targetMonth", "updatedPrice" ],
+        "type" : "object"
+      },
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
@@ -5796,6 +5827,9 @@
           },
           "unitPrice" : {
             "type" : "number"
+          },
+          "update" : {
+            "$ref" : "#/components/schemas/AtualizacaoDoPreco"
           }
         },
         "required" : [ "collectedAt", "id", "item", "itemId", "registeredAt", "source", "sourceKind", "unitPrice" ],
@@ -5862,9 +5896,24 @@
           },
           "total" : {
             "type" : "number"
+          },
+          "updateEligible" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updateIndex" : {
+            "enum" : [ "INPC", "IPCA", "IPCA_E", "NONE" ],
+            "type" : "string"
+          },
+          "updateIndexLabel" : {
+            "type" : "string"
+          },
+          "updateUnavailable" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
-        "required" : [ "complete", "items", "total" ],
+        "required" : [ "complete", "items", "total", "updateEligible", "updateIndex", "updateIndexLabel", "updateUnavailable" ],
         "type" : "object"
       },
       "PriceSeries" : {
@@ -5903,6 +5952,15 @@
           }
         },
         "required" : [ "count", "deviatingQuoteIds", "highest", "lowest", "mean", "median", "shortSeries", "variationPercent" ],
+        "type" : "object"
+      },
+      "PriceUpdateIndexRequest" : {
+        "properties" : {
+          "index" : {
+            "enum" : [ "INPC", "IPCA", "IPCA_E", "NONE" ],
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "ProcessDfdResponse" : {
@@ -7630,7 +7688,7 @@
             "type" : "boolean"
           },
           "rule" : {
-            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           }
         },
@@ -7644,7 +7702,7 @@
             "type" : "string"
           },
           "rule" : {
-            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           },
           "text" : {
@@ -11874,6 +11932,43 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ProcurementProcessResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-process-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{id}/price-estimation/update-index" : {
+      "put" : {
+        "operationId" : "declarePriceUpdateIndex",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceUpdateIndexRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceReferenceResponse"
                 }
               }
             },
