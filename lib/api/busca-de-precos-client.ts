@@ -189,8 +189,8 @@ export interface BuscaDePrecos {
 export const MAXIMO_DE_CANDIDATOS = 500;
 /** A importação aceita 10 por pedido: cada um é conferido na fonte antes de gravar. */
 export const LOTE_DA_IMPORTACAO = 10;
-/** A triagem aceita 50 por pedido. */
-export const LOTE_DA_TRIAGEM = 50;
+/** A triagem aceita 50 por pedido; vai de 10 em 10 para caber no prazo da IA e as marcas chegarem aos poucos. */
+export const LOTE_DA_TRIAGEM = 10;
 
 const VEREDITOS: readonly string[] = ["COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE"];
 

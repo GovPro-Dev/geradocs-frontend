@@ -689,7 +689,7 @@ describe("marcas da IA", () => {
     expect(screen.queryByText(/A IA/)).not.toBeInTheDocument();
   });
 
-  it("os candidatos que entram com Mostrar Mais vão à IA no lote seguinte", async () => {
+  it("os candidatos à vista vão à IA de 10 em 10, e os que entram com Mostrar Mais vão no lote seguinte", async () => {
     comItens(TONER);
     comSugestoes();
     comBusca(() =>
@@ -704,14 +704,14 @@ describe("marcas da IA", () => {
     }));
     await buscarOToner();
 
-    await waitFor(() => expect(pedidos).toHaveLength(1));
-    expect(pedidos[0]).toHaveLength(50);
     await waitFor(() => expect(screen.getAllByText("IA: compatível")).toHaveLength(50));
+    expect(pedidos.map((lote) => lote.length)).toEqual([10, 10, 10, 10, 10]);
+    expect(new Set(pedidos.flat()).size).toBe(50);
 
     await userEvent.click(screen.getByRole("button", { name: "Mostrar Mais 10" }));
 
-    await waitFor(() => expect(pedidos).toHaveLength(2));
-    expect(pedidos[1]).toEqual(Array.from({ length: 10 }, (_, indice) => String(indice + 51)));
+    await waitFor(() => expect(pedidos).toHaveLength(6));
+    expect(pedidos[5]).toEqual(Array.from({ length: 10 }, (_, indice) => String(indice + 51)));
     await waitFor(() => expect(screen.getAllByText("IA: compatível")).toHaveLength(60));
   });
 });
