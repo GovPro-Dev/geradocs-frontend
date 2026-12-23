@@ -1098,6 +1098,64 @@
         "required" : [ "items", "kind" ],
         "type" : "object"
       },
+      "CatalogSuggestionView" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "matched" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceRecords" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "active", "code", "description", "kind", "matched", "name" ],
+        "type" : "object"
+      },
+      "CatalogSuggestionsResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogSuggestionView"
+            },
+            "type" : "array"
+          },
+          "mirror" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogMirrorView"
+            },
+            "type" : "array"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "usagePending" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "items", "mirror", "query", "usagePending" ],
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -6303,6 +6361,9 @@
           "supplierName" : {
             "type" : "string"
           },
+          "triage" : {
+            "$ref" : "#/components/schemas/PublicPriceTriageView"
+          },
           "unitPrice" : {
             "type" : "number"
           }
@@ -6467,6 +6528,10 @@
             },
             "type" : "array"
           },
+          "sphere" : {
+            "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
+            "type" : "string"
+          },
           "to" : {
             "format" : "date",
             "type" : "string"
@@ -6475,11 +6540,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "triageAvailable" : {
+            "type" : "boolean"
+          },
           "uf" : {
             "type" : "string"
           }
         },
-        "required" : [ "candidates", "catalog", "from", "item", "page", "size", "sources", "to", "totalCandidates" ],
+        "required" : [ "candidates", "catalog", "from", "item", "page", "size", "sources", "to", "totalCandidates", "triageAvailable" ],
         "type" : "object"
       },
       "PublicPriceSourceView" : {
@@ -6530,6 +6598,82 @@
           }
         },
         "required" : [ "base", "candidates", "discarded", "duplicates", "fromCopy", "read", "state", "totalAtSource" ],
+        "type" : "object"
+      },
+      "PublicPriceTriageRequest" : {
+        "properties" : {
+          "queryId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "recordIds" : {
+            "items" : {
+              "maxLength" : 40,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "queryId", "recordIds" ],
+        "type" : "object"
+      },
+      "PublicPriceTriageResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "BUDGET_EXHAUSTED", "BUSY", "DISABLED", "DONE", "FAILED", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "verdicts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPriceVerdictView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "state", "verdicts" ],
+        "type" : "object"
+      },
+      "PublicPriceTriageView" : {
+        "properties" : {
+          "note" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [ "COMPATIBLE_PRODUCT", "DIFFERENT_SCOPE", "DIFFERENT_SPECIFICATION", "DIFFERENT_UNIT", "INSUFFICIENT_DESCRIPTION", "KIT_OR_BUNDLE", "SAME_OBJECT" ],
+            "type" : "string"
+          },
+          "verdict" : {
+            "enum" : [ "COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "verdict" ],
+        "type" : "object"
+      },
+      "PublicPriceVerdictView" : {
+        "properties" : {
+          "note" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [ "COMPATIBLE_PRODUCT", "DIFFERENT_SCOPE", "DIFFERENT_SPECIFICATION", "DIFFERENT_UNIT", "INSUFFICIENT_DESCRIPTION", "KIT_OR_BUNDLE", "SAME_OBJECT" ],
+            "type" : "string"
+          },
+          "recordId" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "enum" : [ "COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "recordId", "verdict" ],
         "type" : "object"
       },
       "PublishTemplateRequest" : {
@@ -14452,6 +14596,56 @@
         "tags" : [ "manifestation-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/catalog-suggestions" : {
+      "get" : {
+        "operationId" : "suggestCatalogCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CatalogSuggestionsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-price-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices" : {
       "get" : {
         "operationId" : "searchPublicPrices",
@@ -14509,6 +14703,14 @@
           "schema" : {
             "format" : "int32",
             "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sphere",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
+            "type" : [ "null", "string" ]
           }
         }, {
           "in" : "query",
@@ -14577,6 +14779,51 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PublicPriceImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-price-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices/triage" : {
+      "post" : {
+        "operationId" : "triagePublicPrices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublicPriceTriageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicPriceTriageResponse"
                 }
               }
             },
