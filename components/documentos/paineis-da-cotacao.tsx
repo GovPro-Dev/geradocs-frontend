@@ -408,7 +408,10 @@ export function PainelDasColetas(props: PropsDoPainel) {
   );
 }
 
-const NOME_DA_BASE: Readonly<Record<string, string>> = { COMPRAS_GOV_PRICE_SEARCH: "Compras.gov.br" };
+const NOME_DA_BASE: Readonly<Record<string, string>> = {
+  COMPRAS_GOV_PRICE_SEARCH: "Compras.gov.br",
+  PNCP_INDEX: "PNCP",
+};
 
 /**
  * De onde veio o preço importado de base pública (§169): a base, o órgão comprador, a data do resultado, o

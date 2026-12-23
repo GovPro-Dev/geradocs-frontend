@@ -8,6 +8,9 @@ import type { components } from "@/lib/api/gerado/v1";
  * <p>O servidor da API busca, tria, guarda a cópia da consulta e confere o resultado de cada compra. A tela
  * escolhe o código, os filtros e os candidatos: não recalcula preço, não converte unidade e não decide o que
  * é compatível. As marcas da IA são sugestão, e a IA fora do ar nunca impede a busca nem a importação.
+ *
+ * <p>A busca tem dois caminhos (§171; ADR-156 do back-end): pelo código do catálogo, no Compras.gov.br, e
+ * pelo texto, no índice das compras do PNCP. O resultado dos dois tem a mesma forma, e a tela é a mesma.
  */
 
 type BuscaApi = components["schemas"]["PublicPriceSearchResponse"];
@@ -16,14 +19,32 @@ type FonteApi = components["schemas"]["PublicPriceSourceView"];
 type ImportacaoApi = components["schemas"]["PublicPriceImportResponse"];
 type TriagemApi = components["schemas"]["PublicPriceTriageResponse"];
 type SugestoesApi = components["schemas"]["CatalogSuggestionsResponse"];
+type SimilaresApi = components["schemas"]["SimilarPurchasesResponse"];
+type SimilarApi = components["schemas"]["SimilarPurchaseCandidateView"];
+type MunicipioApi = components["schemas"]["MunicipalityView"];
+type ReferenciaApi = components["schemas"]["ReferenceCityResponse"];
+type MunicipiosApi = components["schemas"]["MunicipalitiesResponse"];
 
 export type TipoDoCatalogo = "MATERIAL" | "SERVICE";
 export type EsferaDoOrgao = "FEDERAL" | "STATE" | "MUNICIPAL";
 export type VereditoDaIa = "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
+/** A que distância do município de referência da entidade a compra foi feita. */
+export type Proximidade = "CITY" | "STATE" | "REGION" | "COUNTRY";
 
 /** O que a busca aceita. Sem as datas, o servidor usa os últimos 12 meses. */
 export interface FiltrosDaBusca {
   codigo: string;
+  tipo?: TipoDoCatalogo;
+  /** Data AAAA-MM-DD. Vai sempre com `ate`. */
+  de?: string;
+  ate?: string;
+  uf?: string;
+  esfera?: EsferaDoOrgao;
+}
+
+/** O que a busca por texto aceita. Sem texto, o servidor usa a descrição do item. */
+export interface FiltrosDaBuscaPorTexto {
+  texto?: string;
   tipo?: TipoDoCatalogo;
   /** Data AAAA-MM-DD. Vai sempre com `ate`. */
   de?: string;
@@ -41,6 +62,7 @@ export interface MarcaDaIa {
 
 export interface CandidatoDePreco {
   registro: string;
+  /** O identificador da compra na base: o do Compras.gov.br ou o número de controle do PNCP. */
   compra: string;
   itemDaCompra: number;
   descricao: string | null;
@@ -63,6 +85,33 @@ export interface CandidatoDePreco {
   importavel: boolean;
   jaImportado: boolean;
   ia: MarcaDaIa | null;
+  /** A página pública da compra. Só a busca por texto traz, e só entra quando o endereço é `https`. */
+  link: string | null;
+  /** Só na busca por texto, e quando a entidade informou o município de referência. */
+  proximidade: Proximidade | null;
+  /** Quantas palavras da busca por texto a descrição tem. Nulo na busca por código. */
+  palavrasCasadas: number | null;
+}
+
+export interface Municipio {
+  codigo: number;
+  nome: string;
+  uf: string;
+}
+
+/** O que só a busca por texto diz: as palavras procuradas, de onde a proximidade foi medida e o índice. */
+export interface BuscaPorTexto {
+  procurado: string;
+  /** As palavras que o servidor tirou do texto, já sem acento e sem flexão. */
+  palavras: string[];
+  /** Quantas delas a descrição precisa ter. Menor que o total quando a busca afrouxou. */
+  exigidas: number;
+  perto: Municipio | null;
+  /** Falso enquanto o índice não tem carga: não há o que buscar, e o servidor diz a frase. */
+  indicePronto: boolean;
+  mensagem: string | null;
+  /** Data AAAA-MM-DD até onde a carga do índice chegou. */
+  carregadoAte: string | null;
 }
 
 export interface FonteDaBusca {
@@ -73,10 +122,16 @@ export interface FonteDaBusca {
 }
 
 export interface BuscaDePrecos {
-  /** A consulta de onde a importação recorta os registros. Sem ela não há o que importar. */
+  /**
+   * A consulta de onde a importação recorta os registros na busca por código. Sem ela não há o que importar.
+   * Na busca por texto é sempre nula: o recorte é o índice.
+   */
   consulta: string | null;
   unidadeDoItem: string | null;
-  catalogo: { tipo: TipoDoCatalogo; codigo: string; nome: string | null };
+  /** Nulo na busca por texto. */
+  catalogo: { tipo: TipoDoCatalogo; codigo: string; nome: string | null } | null;
+  /** Nulo na busca por código. */
+  texto: BuscaPorTexto | null;
   triagemDisponivel: boolean;
   fontes: FonteDaBusca[];
   /** Quantos candidatos a busca tem, depois do filtro de esfera. Pode ser mais do que os trazidos. */
@@ -121,7 +176,46 @@ function candidatoDaApi(candidato: CandidatoApi): CandidatoDePreco {
     importavel: candidato.importable,
     jaImportado: candidato.alreadyImported,
     ia: marcaDaIa(candidato.triage),
+    link: null,
+    proximidade: null,
+    palavrasCasadas: null,
   };
+}
+
+const PROXIMIDADES: readonly string[] = ["CITY", "STATE", "REGION", "COUNTRY"];
+
+function similarDaApi(candidato: SimilarApi): CandidatoDePreco {
+  return {
+    registro: candidato.recordId,
+    compra: candidato.controlNumber,
+    itemDaCompra: candidato.itemNumber,
+    descricao: candidato.description ?? null,
+    detalhe: null,
+    marca: null,
+    unidadeDaFonte: candidato.sourceUnit ?? null,
+    quantidade: candidato.quantity ?? null,
+    precoUnitario: candidato.unitPrice,
+    desconto: null,
+    dataDoResultado: candidato.resultDate,
+    orgao: candidato.buyerName,
+    uf: candidato.buyerUf ?? null,
+    municipio: candidato.buyerCity ?? null,
+    fornecedor: candidato.supplierName ?? null,
+    marcas: candidato.marks,
+    impedimentos: candidato.blockers,
+    importavel: candidato.importable,
+    jaImportado: candidato.alreadyImported,
+    ia: marcaDaIa(candidato.triage),
+    link: candidato.publicLink.startsWith("https://") ? candidato.publicLink : null,
+    // A proximidade que a tela não conhece fica sem marca: nada é presumido.
+    proximidade:
+      candidato.proximity && PROXIMIDADES.includes(candidato.proximity) ? (candidato.proximity as Proximidade) : null,
+    palavrasCasadas: candidato.matchedTerms,
+  };
+}
+
+function municipioDaApi(municipio: MunicipioApi): Municipio {
+  return { codigo: municipio.code, nome: municipio.name, uf: municipio.uf };
 }
 
 function fonteDaApi(fonte: FonteApi): FonteDaBusca {
@@ -151,10 +245,52 @@ export async function buscarPrecosPublicos(
     consulta: busca.queryId ?? null,
     unidadeDoItem: busca.item.unit ?? null,
     catalogo: { tipo: busca.catalog.kind, codigo: busca.catalog.code, nome: busca.catalog.name ?? null },
+    texto: null,
     triagemDisponivel: busca.triageAvailable,
     fontes: busca.sources.map(fonteDaApi),
     total: busca.totalCandidates,
     candidatos: busca.candidates.map(candidatoDaApi),
+  };
+}
+
+/**
+ * Busca, pelo texto, os preços das compras do PNCP guardadas no índice. Vêm primeiro os que têm todas as
+ * palavras e, entre eles, os mais próximos do município de referência da entidade. O índice sem carga não é
+ * erro: vem no estado, com a frase do servidor.
+ */
+export async function buscarPrecosPorTexto(
+  processoId: string,
+  itemId: string,
+  filtros: FiltrosDaBuscaPorTexto,
+): Promise<BuscaDePrecos> {
+  const parametros = new URLSearchParams({ size: String(MAXIMO_DE_CANDIDATOS) });
+  const texto = filtros.texto?.trim();
+  if (texto) parametros.set("query", texto);
+  if (filtros.tipo) parametros.set("kind", filtros.tipo);
+  if (filtros.de && filtros.ate) {
+    parametros.set("from", filtros.de);
+    parametros.set("to", filtros.ate);
+  }
+  if (filtros.uf) parametros.set("uf", filtros.uf);
+  if (filtros.esfera) parametros.set("sphere", filtros.esfera);
+  const busca = await requisicaoProtegida<SimilaresApi>(rota(processoId, itemId, `similar-purchases?${parametros}`));
+  return {
+    consulta: null,
+    unidadeDoItem: busca.item.unit ?? null,
+    catalogo: null,
+    texto: {
+      procurado: busca.query,
+      palavras: busca.terms,
+      exigidas: busca.termsRequired,
+      perto: busca.near ? municipioDaApi(busca.near) : null,
+      indicePronto: busca.index.state === "READY",
+      mensagem: busca.index.message ?? null,
+      carregadoAte: busca.index.loadedThrough ?? null,
+    },
+    triagemDisponivel: busca.triageAvailable,
+    fontes: [],
+    total: busca.totalCandidates,
+    candidatos: busca.candidates.map(similarDaApi),
   };
 }
 
@@ -177,20 +313,19 @@ export interface ResultadoDaImportacao {
  * <p>O lote que falha não desfaz os anteriores, que já estão na pesquisa: por isso a falha volta no
  * resultado, com a conta do que entrou, em vez de virar exceção.
  */
-export async function importarPrecosPublicos(
-  processoId: string,
-  itemId: string,
-  consulta: string,
+async function importarEmLotes(
+  caminho: string,
+  consulta: string | null,
   escolhidos: EscolhidoParaImportar[],
 ): Promise<ResultadoDaImportacao> {
   const resultado: ResultadoDaImportacao = { importados: 0, recusas: [], falha: null };
   for (let inicio = 0; inicio < escolhidos.length; inicio += LOTE_DA_IMPORTACAO) {
     const lote = escolhidos.slice(inicio, inicio + LOTE_DA_IMPORTACAO);
     try {
-      const resposta = await requisicaoProtegida<ImportacaoApi>(rota(processoId, itemId, "public-prices/import"), {
+      const resposta = await requisicaoProtegida<ImportacaoApi>(caminho, {
         method: "POST",
         body: JSON.stringify({
-          queryId: consulta,
+          ...(consulta ? { queryId: consulta } : {}),
           candidates: lote.map((escolhido) => ({
             recordId: escolhido.registro,
             unitEquivalenceDeclared: escolhido.equivalenciaDeclarada,
@@ -209,6 +344,28 @@ export async function importarPrecosPublicos(
   return resultado;
 }
 
+/** Importa os escolhidos da busca por código, recortados da consulta guardada. */
+export function importarPrecosPublicos(
+  processoId: string,
+  itemId: string,
+  consulta: string,
+  escolhidos: EscolhidoParaImportar[],
+): Promise<ResultadoDaImportacao> {
+  return importarEmLotes(rota(processoId, itemId, "public-prices/import"), consulta, escolhidos);
+}
+
+/**
+ * Importa os escolhidos da busca por texto. O servidor confere cada um no PNCP antes de gravar: o
+ * cancelado e o que mudou de preço voltam como recusa, e o PNCP fora do ar não impede.
+ */
+export function importarPrecosDoIndice(
+  processoId: string,
+  itemId: string,
+  escolhidos: EscolhidoParaImportar[],
+): Promise<ResultadoDaImportacao> {
+  return importarEmLotes(rota(processoId, itemId, "similar-purchases/import"), null, escolhidos);
+}
+
 export interface TriagemDaIa {
   /** `DONE` quando a IA respondeu. Fora disso a busca segue sem as marcas, com a frase do servidor. */
   estado: TriagemApi["state"];
@@ -216,23 +373,29 @@ export interface TriagemDaIa {
   vereditos: Record<string, MarcaDaIa>;
 }
 
-/** Pede à IA as marcas dos registros dados, até 50 por pedido. A IA fora do ar vem no estado, e não em erro. */
-export async function triarPrecosPublicos(
-  processoId: string,
-  itemId: string,
-  consulta: string,
-  registros: string[],
-): Promise<TriagemDaIa> {
-  const resposta = await requisicaoProtegida<TriagemApi>(rota(processoId, itemId, "public-prices/triage"), {
-    method: "POST",
-    body: JSON.stringify({ queryId: consulta, recordIds: registros }),
-  });
+async function triar(caminho: string, corpo: object): Promise<TriagemDaIa> {
+  const resposta = await requisicaoProtegida<TriagemApi>(caminho, { method: "POST", body: JSON.stringify(corpo) });
   const vereditos: Record<string, MarcaDaIa> = {};
   for (const veredito of resposta.verdicts) {
     const marca = marcaDaIa(veredito);
     if (marca) vereditos[veredito.recordId] = marca;
   }
   return { estado: resposta.state, mensagem: resposta.message ?? null, vereditos };
+}
+
+/** Pede à IA as marcas dos registros dados, até 50 por pedido. A IA fora do ar vem no estado, e não em erro. */
+export function triarPrecosPublicos(
+  processoId: string,
+  itemId: string,
+  consulta: string,
+  registros: string[],
+): Promise<TriagemDaIa> {
+  return triar(rota(processoId, itemId, "public-prices/triage"), { queryId: consulta, recordIds: registros });
+}
+
+/** O mesmo, para os registros da busca por texto. */
+export function triarPrecosDoIndice(processoId: string, itemId: string, registros: string[]): Promise<TriagemDaIa> {
+  return triar(rota(processoId, itemId, "similar-purchases/triage"), { recordIds: registros });
 }
 
 export interface SugestaoDeCodigo {
@@ -281,4 +444,30 @@ export async function reconferirOrigemDaColeta(processoId: string, coletaId: str
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-check`,
     { method: "PUT" },
   );
+}
+
+/**
+ * O município de onde a entidade mede a proximidade das compras, na busca por texto. Nulo enquanto ninguém
+ * informou: a busca funciona igual, só não ordena por distância.
+ */
+export async function lerMunicipioDeReferencia(): Promise<Municipio | null> {
+  const resposta = await requisicaoProtegida<ReferenciaApi>("/price-search/reference-city");
+  return resposta.city ? municipioDaApi(resposta.city) : null;
+}
+
+/** Informa ou troca o município de referência da entidade. Qualquer servidor dela pode. */
+export async function trocarMunicipioDeReferencia(codigo: number): Promise<Municipio | null> {
+  const resposta = await requisicaoProtegida<ReferenciaApi>("/price-search/reference-city", {
+    method: "PUT",
+    body: JSON.stringify({ cityCode: codigo }),
+  });
+  return resposta.city ? municipioDaApi(resposta.city) : null;
+}
+
+/** Os municípios do IBGE cujo nome casa com o texto. O servidor pede ao menos duas letras. */
+export async function procurarMunicipios(texto: string): Promise<Municipio[]> {
+  const resposta = await requisicaoProtegida<MunicipiosApi>(
+    `/price-search/municipalities?${new URLSearchParams({ query: texto.trim() })}`,
+  );
+  return resposta.items.map(municipioDaApi);
 }

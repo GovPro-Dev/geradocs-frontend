@@ -3,8 +3,17 @@ import { describe, expect, it } from "vitest"
 import type { MarcaDaIa } from "@/lib/api/busca-de-precos-client"
 import type { ColetaDePreco } from "@/lib/api/procurement-client"
 import {
+  avisoDeAfrouxamento,
+  casamentoParcial,
   codigoInicial,
   codigoValido,
+  etiquetaDaProximidade,
+  MAXIMO_DO_TEXTO_DA_BUSCA,
+  MODOS_DA_BUSCA,
+  municipioProcuravel,
+  nomeDoMunicipio,
+  orgaoDoCandidato,
+  textoInicial,
   ESFERAS_DA_BUSCA,
   etiquetaDaIa,
   impedimentoDaImportacao,
@@ -103,6 +112,17 @@ describe("código do catálogo", () => {
 
     expect(codigoInicial({ id: "item-1" }, coletas)).toEqual({ codigo: "461819", tipo: "MATERIAL" })
     expect(codigoInicial({ id: "item-2", codigoCatalogo: "  " }, coletas)).toEqual({ codigo: "9" })
+  })
+
+  it("o código do preço que veio do índice do PNCP não é proposto: pode ser de outro catálogo", () => {
+    const doIndice = { ...origem("777", "MATERIAL"), base: "PNCP_INDEX", compra: null }
+    const coletas = [
+      coleta({ id: "da-base", registradaEm: "2026-12-01T12:00:00Z", origem: origem("461819", "MATERIAL") }),
+      coleta({ id: "do-indice", registradaEm: "2026-12-22T12:00:00Z", origem: doIndice }),
+    ]
+
+    expect(codigoInicial({ id: "item-1" }, coletas)).toEqual({ codigo: "461819", tipo: "MATERIAL" })
+    expect(codigoInicial({ id: "item-1" }, [coletas[1]!])).toBeNull()
   })
 
   it("sem código e sem preço importado, não propõe nada", () => {
@@ -272,5 +292,63 @@ describe("triagem da IA", () => {
     expect(pendentesDeTriagem(aVista, { "2": marca }, new Set(["3", "4", "5", "6"]), 50)).toEqual([])
     // O nome de registro que todo objeto herda não conta como marca já dada.
     expect(pendentesDeTriagem([{ registro: "constructor", ia: null }], {}, new Set(), 50)).toEqual(["constructor"])
+  })
+})
+
+/** A busca por texto nas compras do PNCP (§171). */
+describe("busca por texto", () => {
+  it("oferece os dois caminhos, com o do código primeiro", () => {
+    expect(MODOS_DA_BUSCA).toEqual([
+      { key: "CODIGO", label: "Pelo Código do Catálogo" },
+      { key: "TEXTO", label: "Pelo Texto, no PNCP" },
+    ])
+  })
+
+  it("começa pela descrição do item, aparada e até o que o servidor lê", () => {
+    expect(textoInicial("  Papel sulfite A4  ")).toBe("Papel sulfite A4")
+    expect(textoInicial("x".repeat(400))).toHaveLength(MAXIMO_DO_TEXTO_DA_BUSCA)
+    expect(MAXIMO_DO_TEXTO_DA_BUSCA).toBe(300)
+  })
+
+  it("escreve o município com a UF, e só procura com duas letras ou mais", () => {
+    expect(nomeDoMunicipio({ nome: "Vitória", uf: "ES" })).toBe("Vitória (ES)")
+    expect(municipioProcuravel("vi")).toBe(true)
+    expect(municipioProcuravel(" v ")).toBe(false)
+    expect(municipioProcuravel("")).toBe(false)
+  })
+
+  it("etiqueta a compra do mesmo município, da mesma UF e da mesma região; a do resto do país não", () => {
+    expect(etiquetaDaProximidade("CITY")).toBe("Mesmo município")
+    expect(etiquetaDaProximidade("STATE")).toBe("Mesma UF")
+    expect(etiquetaDaProximidade("REGION")).toBe("Mesma região")
+    expect(etiquetaDaProximidade("COUNTRY")).toBeNull()
+    expect(etiquetaDaProximidade(null)).toBeNull()
+  })
+
+  it("avisa quando a busca aceitou parte das palavras, e só então", () => {
+    expect(avisoDeAfrouxamento({ palavras: ["papel", "sulfit", "a4"], exigidas: 3 })).toBeNull()
+    expect(avisoDeAfrouxamento({ palavras: [], exigidas: 0 })).toBeNull()
+    expect(avisoDeAfrouxamento({ palavras: ["papel", "sulfit", "a4"], exigidas: 2 })).toBe(
+      "Poucos preços têm as 3 palavras da busca. Vieram também os que têm 2 delas: confira a descrição de cada um.",
+    )
+  })
+
+  it("diz quantas palavras o candidato tem só quando faltou alguma", () => {
+    expect(casamentoParcial({ palavrasCasadas: 2 }, 3)).toBe("2 de 3 palavras")
+    expect(casamentoParcial({ palavrasCasadas: 3 }, 3)).toBeNull()
+    expect(casamentoParcial({ palavrasCasadas: null }, 3)).toBeNull()
+  })
+
+  it("escreve o órgão com a UF e, na busca por texto, com o município", () => {
+    const candidato = { orgao: "MUNICIPIO DE TESTE", uf: "ES", municipio: "Vila Velha" }
+
+    expect(orgaoDoCandidato(candidato, false)).toBe("MUNICIPIO DE TESTE (ES)")
+    expect(orgaoDoCandidato(candidato, true)).toBe("MUNICIPIO DE TESTE (Vila Velha/ES)")
+    expect(orgaoDoCandidato({ ...candidato, municipio: null }, true)).toBe("MUNICIPIO DE TESTE (ES)")
+    expect(orgaoDoCandidato({ ...candidato, uf: null }, true)).toBe("MUNICIPIO DE TESTE (Vila Velha)")
+    expect(orgaoDoCandidato({ orgao: "MUNICIPIO DE TESTE", uf: null, municipio: null }, true)).toBe(
+      "MUNICIPIO DE TESTE",
+    )
+    expect(orgaoDoCandidato({ orgao: null, uf: "ES", municipio: "Vila Velha" }, true)).toBe("Órgão não informado")
   })
 })

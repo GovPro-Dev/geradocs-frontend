@@ -106,6 +106,7 @@ describe("busca de preços em base pública", () => {
       consulta: CONSULTA,
       unidadeDoItem: "L",
       catalogo: { tipo: "MATERIAL", codigo: "461506", nome: "GASOLINA" },
+      texto: null,
       triagemDisponivel: true,
       fontes: [{ estado: "ANSWERED", mensagem: null, totalNaFonte: 24 }],
       total: 24,
@@ -131,6 +132,9 @@ describe("busca de preços em base pública", () => {
           importavel: true,
           jaImportado: false,
           ia: { veredito: "DOUBTFUL", motivo: "DIFFERENT_SPECIFICATION", nota: "Aditivada." },
+          link: null,
+          proximidade: null,
+          palavrasCasadas: null,
         },
       ],
     })
@@ -194,6 +198,7 @@ describe("busca de preços em base pública", () => {
       consulta: null,
       unidadeDoItem: null,
       catalogo: { tipo: "SERVICE", codigo: "2771", nome: null },
+      texto: null,
       triagemDisponivel: false,
       fontes: [
         {
@@ -258,6 +263,9 @@ describe("busca de preços em base pública", () => {
       importavel: false,
       jaImportado: true,
       ia: null,
+      link: null,
+      proximidade: null,
+      palavrasCasadas: null,
     })
     expect(candidatos[1]?.ia).toBeNull()
     expect(candidatos[2]?.ia).toEqual({ veredito: "COMPATIBLE", motivo: "SAME_OBJECT", nota: null })
@@ -510,5 +518,378 @@ describe("reconferir a origem", () => {
 
     await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toBeUndefined()
     expect(pedido).toBe(`PUT ${PROCESSO} coleta-1`)
+  })
+})
+
+/** A busca por texto nas compras do PNCP (§171; ADR-156 do back-end). */
+describe("busca por texto nas compras do PNCP", () => {
+  const REGISTRO = "27142058000126-1-000321/2026#4#1"
+
+  const similarApi = (extras: Record<string, unknown> = {}) => ({
+    recordId: REGISTRO,
+    controlNumber: "27142058000126-1-000321/2026",
+    itemNumber: 4,
+    publicLink: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+    description: "PAPEL SULFITE A4 75G BRANCO",
+    purchaseObject: "Material de expediente",
+    sourceUnit: "Resma",
+    quantity: 800,
+    sourcePrice: 24.9,
+    unitPrice: 24.9,
+    purchaseDate: "2026-10-02",
+    resultDate: "2026-11-05",
+    supplierName: "PAPELARIA DE TESTE LTDA",
+    supplierDocument: "02969559000150",
+    buyerName: "MUNICIPIO DE TESTE",
+    buyerUf: "ES",
+    buyerCity: "Vila Velha",
+    sphere: "M",
+    catalogKind: "MATERIAL",
+    catalogCode: "461819",
+    proximity: "STATE",
+    matchedTerms: 3,
+    marks: ["UNIT_DIFFERS_FROM_ITEM"],
+    blockers: [],
+    importable: true,
+    alreadyImported: false,
+    triage: { verdict: "COMPATIBLE", reason: "SAME_OBJECT" },
+    ...extras,
+  })
+
+  const similaresApi = (extras: Record<string, unknown> = {}) => ({
+    item: { id: ITEM, description: "Papel sulfite A4", unit: "RESMA" },
+    query: "papel sulfite a4",
+    terms: ["papel", "sulfit", "a4"],
+    termsRequired: 2,
+    from: "2025-12-23",
+    to: "2026-12-23",
+    near: { code: 3205309, name: "Vitória", uf: "ES" },
+    triageAvailable: true,
+    index: { state: "READY", loadedThrough: "2026-12-21", lastLoadAt: "2026-12-23T03:25:00Z" },
+    totalCandidates: 318,
+    candidates: [similarApi()],
+    ...extras,
+  })
+
+  it("pede o texto com os filtros e o teto de candidatos, e lê a resposta inteira", async () => {
+    let parametros: Record<string, string> = {}
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, ({ request }) => {
+        parametros = Object.fromEntries(new URL(request.url).searchParams)
+        return HttpResponse.json(similaresApi())
+      }),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    const busca = await buscarPrecosPorTexto(PROCESSO, ITEM, {
+      texto: "  papel sulfite a4 ",
+      tipo: "MATERIAL",
+      de: "2026-06-23",
+      ate: "2026-12-23",
+      uf: "ES",
+      esfera: "MUNICIPAL",
+    })
+
+    expect(parametros).toEqual({
+      query: "papel sulfite a4",
+      kind: "MATERIAL",
+      from: "2026-06-23",
+      to: "2026-12-23",
+      uf: "ES",
+      sphere: "MUNICIPAL",
+      size: "500",
+    })
+    expect(busca).toEqual({
+      consulta: null,
+      unidadeDoItem: "RESMA",
+      catalogo: null,
+      texto: {
+        procurado: "papel sulfite a4",
+        palavras: ["papel", "sulfit", "a4"],
+        exigidas: 2,
+        perto: { codigo: 3205309, nome: "Vitória", uf: "ES" },
+        indicePronto: true,
+        mensagem: null,
+        carregadoAte: "2026-12-21",
+      },
+      triagemDisponivel: true,
+      fontes: [],
+      total: 318,
+      candidatos: [
+        {
+          registro: REGISTRO,
+          compra: "27142058000126-1-000321/2026",
+          itemDaCompra: 4,
+          descricao: "PAPEL SULFITE A4 75G BRANCO",
+          detalhe: null,
+          marca: null,
+          unidadeDaFonte: "Resma",
+          quantidade: 800,
+          precoUnitario: 24.9,
+          desconto: null,
+          dataDoResultado: "2026-11-05",
+          orgao: "MUNICIPIO DE TESTE",
+          uf: "ES",
+          municipio: "Vila Velha",
+          fornecedor: "PAPELARIA DE TESTE LTDA",
+          marcas: ["UNIT_DIFFERS_FROM_ITEM"],
+          impedimentos: [],
+          importavel: true,
+          jaImportado: false,
+          ia: { veredito: "COMPATIBLE", motivo: "SAME_OBJECT", nota: null },
+          link: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+          proximidade: "STATE",
+          palavrasCasadas: 3,
+        },
+      ],
+    })
+  })
+
+  it("sem texto, tipo, datas, UF e esfera o pedido leva só o teto; o texto em branco não vai", async () => {
+    const pedidos: Record<string, string>[] = []
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, ({ request }) => {
+        pedidos.push(Object.fromEntries(new URL(request.url).searchParams))
+        return HttpResponse.json(similaresApi())
+      }),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    await buscarPrecosPorTexto(PROCESSO, ITEM, {})
+    await buscarPrecosPorTexto(PROCESSO, ITEM, { texto: "   ", de: "2026-06-23" })
+
+    expect(pedidos).toEqual([{ size: "500" }, { size: "500" }])
+  })
+
+  it("o índice sem carga vem como estado, com a frase do servidor, sem município e sem candidatos", async () => {
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, () =>
+        HttpResponse.json(
+          similaresApi({
+            item: { id: ITEM, description: "Papel sulfite A4" },
+            terms: [],
+            termsRequired: 0,
+            near: undefined,
+            triageAvailable: false,
+            index: { state: "EMPTY", message: "As compras do PNCP ainda não foram carregadas." },
+            totalCandidates: 0,
+            candidates: [],
+          }),
+        ),
+      ),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    const busca = await buscarPrecosPorTexto(PROCESSO, ITEM, { texto: "papel" })
+
+    expect(busca.unidadeDoItem).toBeNull()
+    expect(busca.texto).toEqual({
+      procurado: "papel sulfite a4",
+      palavras: [],
+      exigidas: 0,
+      perto: null,
+      indicePronto: false,
+      mensagem: "As compras do PNCP ainda não foram carregadas.",
+      carregadoAte: null,
+    })
+    expect(busca.candidatos).toEqual([])
+  })
+
+  it("o candidato sem os campos opcionais volta com nulos; link que não é https e proximidade desconhecida não entram", async () => {
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, () =>
+        HttpResponse.json(
+          similaresApi({
+            candidates: [
+              {
+                recordId: REGISTRO,
+                controlNumber: "27142058000126-1-000321/2026",
+                itemNumber: 4,
+                publicLink: "http://pncp.gov.br/app/editais/27142058000126/2026/321",
+                sourcePrice: 10,
+                unitPrice: 10,
+                purchaseDate: "2026-10-02",
+                resultDate: "2026-11-05",
+                buyerName: "MUNICIPIO DE TESTE",
+                catalogKind: "MATERIAL",
+                matchedTerms: 2,
+                marks: [],
+                blockers: ["PRICE_BELOW_ONE_CENT"],
+                importable: false,
+                alreadyImported: true,
+              },
+              similarApi({ recordId: "outro", proximity: "PLANETA", triage: { verdict: "TALVEZ", reason: "X" } }),
+              similarApi({ recordId: "pais", proximity: "COUNTRY" }),
+            ],
+          }),
+        ),
+      ),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    const { candidatos } = await buscarPrecosPorTexto(PROCESSO, ITEM, { texto: "papel" })
+
+    expect(candidatos[0]).toEqual({
+      registro: REGISTRO,
+      compra: "27142058000126-1-000321/2026",
+      itemDaCompra: 4,
+      descricao: null,
+      detalhe: null,
+      marca: null,
+      unidadeDaFonte: null,
+      quantidade: null,
+      precoUnitario: 10,
+      desconto: null,
+      dataDoResultado: "2026-11-05",
+      orgao: "MUNICIPIO DE TESTE",
+      uf: null,
+      municipio: null,
+      fornecedor: null,
+      marcas: [],
+      impedimentos: ["PRICE_BELOW_ONE_CENT"],
+      importavel: false,
+      jaImportado: true,
+      ia: null,
+      link: null,
+      proximidade: null,
+      palavrasCasadas: 2,
+    })
+    expect(candidatos[1]?.proximidade).toBeNull()
+    expect(candidatos[1]?.ia).toBeNull()
+    expect(candidatos[2]?.proximidade).toBe("COUNTRY")
+  })
+
+  it("a recusa do servidor chega com a frase dele", async () => {
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, () =>
+        HttpResponse.json(problema(400, "Escreva o que procurar com pelo menos uma palavra que descreva o item."), {
+          status: 400,
+        }),
+      ),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    await expect(buscarPrecosPorTexto(PROCESSO, ITEM, { texto: "de" })).rejects.toThrow(
+      "Escreva o que procurar com pelo menos uma palavra que descreva o item.",
+    )
+  })
+
+  it("importa do índice 10 por pedido, sem consulta, e soma o que entrou e o que o PNCP recusou", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.post(`${BASE}/similar-purchases/import`, async ({ request }) => {
+        const corpo = (await request.json()) as { candidates: { recordId: string }[] }
+        corpos.push(corpo)
+        const recusado = corpo.candidates.find((candidato) => candidato.recordId === "r11")
+        return HttpResponse.json({
+          imported: corpo.candidates.filter((candidato) => candidato !== recusado).map(() => ({ id: "coleta" })),
+          refused: recusado
+            ? [{ recordId: "r11", reason: "SOURCE_CHANGED", message: "O preço mudou no PNCP depois da carga." }]
+            : [],
+        })
+      }),
+    )
+    const { importarPrecosDoIndice } = await cliente()
+
+    const resultado = await importarPrecosDoIndice(
+      PROCESSO,
+      ITEM,
+      Array.from({ length: 12 }, (_, indice) => ({ registro: `r${indice + 1}`, equivalenciaDeclarada: indice === 1 })),
+    )
+
+    expect(corpos).toHaveLength(2)
+    expect(Object.keys(corpos[0] ?? {})).toEqual(["candidates"])
+    expect((corpos[0] as { candidates: object[] }).candidates.slice(0, 2)).toEqual([
+      { recordId: "r1", unitEquivalenceDeclared: false },
+      { recordId: "r2", unitEquivalenceDeclared: true },
+    ])
+    expect(resultado).toEqual({
+      importados: 11,
+      recusas: [{ registro: "r11", mensagem: "O preço mudou no PNCP depois da carga." }],
+      falha: null,
+    })
+  })
+
+  it("pede a triagem dos registros do índice, sem consulta", async () => {
+    let corpo: unknown = null
+    servidor.use(
+      http.post(`${BASE}/similar-purchases/triage`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({
+          state: "DONE",
+          verdicts: [{ recordId: REGISTRO, verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "Caixa com 10." }],
+        })
+      }),
+    )
+    const { triarPrecosDoIndice } = await cliente()
+
+    const triagem = await triarPrecosDoIndice(PROCESSO, ITEM, [REGISTRO])
+
+    expect(corpo).toEqual({ recordIds: [REGISTRO] })
+    expect(triagem).toEqual({
+      estado: "DONE",
+      mensagem: null,
+      vereditos: { [REGISTRO]: { veredito: "INCOMPATIBLE", motivo: "KIT_OR_BUNDLE", nota: "Caixa com 10." } },
+    })
+  })
+})
+
+describe("município de referência da entidade", () => {
+  const REFERENCIA = `${urlDaApi}/price-search/reference-city`
+
+  it("lê o município informado, e nulo enquanto ninguém informou", async () => {
+    let resposta: object = { city: { code: 3205309, name: "Vitória", uf: "ES" } }
+    servidor.use(http.get(REFERENCIA, () => HttpResponse.json(resposta)))
+    const { lerMunicipioDeReferencia } = await cliente()
+
+    await expect(lerMunicipioDeReferencia()).resolves.toEqual({ codigo: 3205309, nome: "Vitória", uf: "ES" })
+    resposta = {}
+    await expect(lerMunicipioDeReferencia()).resolves.toBeNull()
+  })
+
+  it("troca pelo código do IBGE e devolve o município gravado; a recusa chega com a frase do servidor", async () => {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.put(REFERENCIA, async ({ request }) => {
+        const corpo = (await request.json()) as { cityCode: number }
+        corpos.push(corpo)
+        if (corpo.cityCode === 1) {
+          return HttpResponse.json(problema(400, "Escolha um município da lista do IBGE."), { status: 400 })
+        }
+        return HttpResponse.json(corpo.cityCode === 2 ? {} : { city: { code: 3205200, name: "Vila Velha", uf: "ES" } })
+      }),
+    )
+    const { trocarMunicipioDeReferencia } = await cliente()
+
+    await expect(trocarMunicipioDeReferencia(3205200)).resolves.toEqual({
+      codigo: 3205200,
+      nome: "Vila Velha",
+      uf: "ES",
+    })
+    await expect(trocarMunicipioDeReferencia(2)).resolves.toBeNull()
+    await expect(trocarMunicipioDeReferencia(1)).rejects.toThrow("Escolha um município da lista do IBGE.")
+    expect(corpos).toEqual([{ cityCode: 3205200 }, { cityCode: 2 }, { cityCode: 1 }])
+  })
+
+  it("procura os municípios pelo texto aparado", async () => {
+    let procurado = ""
+    servidor.use(
+      http.get(`${urlDaApi}/price-search/municipalities`, ({ request }) => {
+        procurado = new URL(request.url).searchParams.get("query") ?? ""
+        return HttpResponse.json({
+          items: [
+            { code: 3205309, name: "Vitória", uf: "ES" },
+            { code: 2933307, name: "Vitória da Conquista", uf: "BA" },
+          ],
+        })
+      }),
+    )
+    const { procurarMunicipios } = await cliente()
+
+    await expect(procurarMunicipios("  vitória ")).resolves.toEqual([
+      { codigo: 3205309, nome: "Vitória", uf: "ES" },
+      { codigo: 2933307, nome: "Vitória da Conquista", uf: "BA" },
+    ])
+    expect(procurado).toBe("vitória")
   })
 })

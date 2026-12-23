@@ -1671,6 +1671,33 @@ describe("coletas de preço", () => {
     expect(coletas[2]).not.toHaveProperty("origem")
   })
 
+  it("a origem do preço que veio do índice do PNCP não tem a compra do Compras.gov.br, e o código pode faltar", async () => {
+    const doIndice: Record<string, unknown> = {
+      ...origemDaApi,
+      base: "PNCP_INDEX",
+      recordId: "49910813000108-1-000010/2025#30#1",
+    }
+    for (const campo of ["purchaseId", "catalogCode", "buyerCode"]) delete doIndice[campo]
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, origin: doIndice }]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coleta?.origem).toMatchObject({
+      base: "PNCP_INDEX",
+      registro: "49910813000108-1-000010/2025#30#1",
+      compra: null,
+      codigoCatalogo: null,
+      tipoDoCatalogo: "MATERIAL",
+      link: "https://pncp.gov.br/app/editais/49910813000108/2025/10",
+      conferida: true,
+    })
+  })
+
   it("a origem sem órgão, sem unidade e não conferida volta com os campos nulos, e não com 'undefined'", async () => {
     const semOrgao: Record<string, unknown> = { ...origemDaApi }
     for (const campo of ["buyerName", "buyerUf", "purchaseDate"]) delete semOrgao[campo]

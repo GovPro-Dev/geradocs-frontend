@@ -7,13 +7,30 @@
  */
 
 import type {
+  BuscaPorTexto,
   CandidatoDePreco,
   MarcaDaIa,
+  Municipio,
+  Proximidade,
   ResultadoDaImportacao,
   TipoDoCatalogo,
 } from "@/lib/api/busca-de-precos-client"
 import type { ColetaDePreco } from "@/lib/api/procurement-client"
 import { formatContagemBR } from "@/lib/format"
+
+/**
+ * Os dois caminhos da busca (§171). Pelo código só aparece o que passou pelo Compras.gov.br; pelo texto
+ * aparecem as compras de qualquer ente publicadas no PNCP.
+ */
+export type ModoDaBusca = "CODIGO" | "TEXTO"
+
+export const MODOS_DA_BUSCA: { key: ModoDaBusca; label: string }[] = [
+  { key: "CODIGO", label: "Pelo Código do Catálogo" },
+  { key: "TEXTO", label: "Pelo Texto, no PNCP" },
+]
+
+/** O servidor lê os primeiros 300 caracteres do texto da busca. */
+export const MAXIMO_DO_TEXTO_DA_BUSCA = 300
 
 /** Os períodos da busca. A IN SEGES/ME nº 65/2021, Art. 5º, I, conta um ano: a tela não oferece mais. */
 export const PERIODOS_DA_BUSCA = [
@@ -66,8 +83,14 @@ export function codigoInicial(
 ): { codigo: string; tipo?: TipoDoCatalogo } | null {
   const doItem = item.codigoCatalogo?.trim()
   if (doItem) return { codigo: doItem }
+  // O código de um preço do índice do PNCP pode ser de outro catálogo: só o da busca por código é proposto.
   const importadas = coletas
-    .filter((coleta) => coleta.itemId === item.id && coleta.origem?.codigoCatalogo)
+    .filter(
+      (coleta) =>
+        coleta.itemId === item.id &&
+        coleta.origem?.base === "COMPRAS_GOV_PRICE_SEARCH" &&
+        coleta.origem.codigoCatalogo,
+    )
     .sort((a, b) => b.registradaEm.localeCompare(a.registradaEm))
   const origem = importadas[0]?.origem
   if (!origem?.codigoCatalogo) return null
@@ -224,4 +247,61 @@ export function pendentesDeTriagem(
     .filter((candidato) => !candidato.ia && !Object.hasOwn(vereditos, candidato.registro) && !pedidos.has(candidato.registro))
     .slice(0, lote)
     .map((candidato) => candidato.registro)
+}
+
+/** O texto por onde a busca por texto do item começa: a descrição dele, até o que o servidor lê. */
+export function textoInicial(descricao: string): string {
+  return descricao.trim().slice(0, MAXIMO_DO_TEXTO_DA_BUSCA)
+}
+
+/** O município como a tela o escreve. */
+export function nomeDoMunicipio(municipio: Pick<Municipio, "nome" | "uf">): string {
+  return `${municipio.nome} (${municipio.uf})`
+}
+
+/** A procura de município pede ao menos duas letras, como o servidor. */
+export function municipioProcuravel(texto: string): boolean {
+  return texto.trim().length >= 2
+}
+
+const ROTULO_DA_PROXIMIDADE: Readonly<Record<Proximidade, string | null>> = {
+  CITY: "Mesmo município",
+  STATE: "Mesma UF",
+  REGION: "Mesma região",
+  COUNTRY: null,
+}
+
+/** A etiqueta de proximidade da compra. A do resto do país não leva etiqueta. */
+export function etiquetaDaProximidade(proximidade: Proximidade | null): string | null {
+  return proximidade ? ROTULO_DA_PROXIMIDADE[proximidade] : null
+}
+
+/**
+ * O aviso de que a busca por texto afrouxou: com poucos preços com todas as palavras, o servidor aceita os
+ * que têm parte delas, e a descrição de cada um precisa ser conferida. Nulo quando todas foram exigidas.
+ */
+export function avisoDeAfrouxamento(texto: Pick<BuscaPorTexto, "palavras" | "exigidas">): string | null {
+  const total = texto.palavras.length
+  if (texto.exigidas >= total) return null
+  return `Poucos preços têm as ${total} palavras da busca. Vieram também os que têm ${texto.exigidas} delas: confira a descrição de cada um.`
+}
+
+/** Quantas palavras da busca o candidato tem, dito só quando faltou alguma. */
+export function casamentoParcial(
+  candidato: Pick<CandidatoDePreco, "palavrasCasadas">,
+  palavras: number,
+): string | null {
+  const casadas = candidato.palavrasCasadas
+  if (casadas === null || casadas >= palavras) return null
+  return `${casadas} de ${palavras} palavras`
+}
+
+/** O órgão comprador como a linha do candidato o escreve. Na busca por texto o município vai junto. */
+export function orgaoDoCandidato(
+  candidato: Pick<CandidatoDePreco, "orgao" | "uf" | "municipio">,
+  comMunicipio: boolean,
+): string {
+  if (!candidato.orgao) return "Órgão não informado"
+  const lugar = [comMunicipio ? candidato.municipio : null, candidato.uf].filter(Boolean).join("/")
+  return lugar ? `${candidato.orgao} (${lugar})` : candidato.orgao
 }

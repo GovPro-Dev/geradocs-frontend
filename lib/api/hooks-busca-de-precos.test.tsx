@@ -8,10 +8,13 @@ import {
   useBuscaDePrecos,
   useColetasDoProcesso,
   useImportarPrecos,
+  useMunicipioDeReferencia,
+  useMunicipios,
   usePrecoDeReferencia,
   useReconferirOrigem,
   useSugestoesDeCodigo,
   useTriarPrecos,
+  useTrocarMunicipioDeReferencia,
 } from "@/lib/api/hooks"
 import { ESPERA_DO_USO_MS } from "@/lib/dominio/busca-de-precos"
 import { urlDaApi } from "@/lib/teste/handlers"
@@ -301,5 +304,218 @@ describe("marcas da IA e reconferência", () => {
 
     await waitFor(() => expect([consultas.coletas, consultas.referencia]).toEqual([2, 2]))
     expect(pedidos).toEqual(["coleta-1"])
+  })
+})
+
+/** A busca por texto nas compras do PNCP (§171) passa pelos mesmos hooks: o que muda é para onde eles vão. */
+describe("busca por texto nas compras do PNCP", () => {
+  const REGISTRO = "27142058000126-1-000321/2026#4#1"
+
+  const similaresApi = (extras: Record<string, unknown> = {}) => ({
+    item: { id: ITEM, description: "Papel A4", unit: "RESMA" },
+    query: "papel a4",
+    terms: ["papel", "a4"],
+    termsRequired: 2,
+    from: "2025-12-23",
+    to: "2026-12-23",
+    triageAvailable: true,
+    index: { state: "READY", loadedThrough: "2026-12-21" },
+    totalCandidates: 0,
+    candidates: [],
+    ...extras,
+  })
+
+  /** A rota da busca por texto, guardando o texto de cada pedido. */
+  function comBuscaPorTexto() {
+    const pedidos: string[] = []
+    servidor.use(
+      http.get(`${DO_ITEM}/similar-purchases`, ({ request }) => {
+        pedidos.push(new URL(request.url).searchParams.get("query") ?? "(descrição do item)")
+        return HttpResponse.json(similaresApi({ totalCandidates: pedidos.length }))
+      }),
+    )
+    return pedidos
+  }
+
+  it("os filtros sem código vão ao índice do PNCP, com ou sem texto, e os com código à base pública", async () => {
+    const porTexto = comBuscaPorTexto()
+    const porCodigo = comBusca()
+    const { wrapper } = ambiente()
+    const { result, rerender } = renderHook(
+      (props: { filtros: { codigo: string } | { texto?: string }; vez: number }) =>
+        useBuscaDePrecos(PROCESSO, ITEM, props.filtros, props.vez),
+      { wrapper, initialProps: { filtros: { texto: "papel a4" } as { codigo: string } | { texto?: string }, vez: 1 } },
+    )
+
+    await waitFor(() => expect(result.current.data?.texto?.procurado).toBe("papel a4"))
+    expect(result.current.data?.consulta).toBeNull()
+
+    rerender({ filtros: {}, vez: 2 })
+    await waitFor(() => expect(result.current.data?.total).toBe(2))
+
+    rerender({ filtros: { codigo: "461819" }, vez: 3 })
+    await waitFor(() => expect(result.current.data?.consulta).toBe(CONSULTA))
+    expect(porTexto).toEqual(["papel a4", "(descrição do item)"])
+    expect(porCodigo).toEqual([`${ITEM}?461819`])
+  })
+
+  it("sem consulta, a importação recorta do índice, e relê as coletas e a busca em tela", async () => {
+    const consultas = comAPesquisa()
+    const buscas = comBuscaPorTexto()
+    const corpos: unknown[] = []
+    servidor.use(
+      http.post(`${DO_ITEM}/similar-purchases/import`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json({ imported: [{ id: "coleta" }], refused: [] })
+      }),
+    )
+    const { wrapper } = ambiente()
+    const { result } = renderHook(
+      () => ({
+        coletas: useColetasDoProcesso(PROCESSO),
+        referencia: usePrecoDeReferencia(PROCESSO),
+        busca: useBuscaDePrecos(PROCESSO, ITEM, { texto: "papel a4" }, 1),
+        importar: useImportarPrecos(PROCESSO),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.busca.isSuccess).toBe(true))
+    await waitFor(() => expect(result.current.coletas.isSuccess && result.current.referencia.isSuccess).toBe(true))
+
+    act(() =>
+      result.current.importar.mutate({
+        itemId: ITEM,
+        consulta: null,
+        escolhidos: [{ registro: REGISTRO, equivalenciaDeclarada: false }],
+      }),
+    )
+
+    await waitFor(() => expect(result.current.importar.data).toEqual({ importados: 1, recusas: [], falha: null }))
+    expect(corpos).toEqual([{ candidates: [{ recordId: REGISTRO, unitEquivalenceDeclared: false }] }])
+    await waitFor(() => expect([consultas.coletas, consultas.referencia, buscas.length]).toEqual([2, 2, 2]))
+  })
+
+  it("sem consulta, a triagem vai só com os registros do índice", async () => {
+    let corpo: unknown = null
+    servidor.use(
+      http.post(`${DO_ITEM}/similar-purchases/triage`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({
+          state: "DONE",
+          verdicts: [{ recordId: REGISTRO, verdict: "COMPATIBLE", reason: "SAME_OBJECT" }],
+        })
+      }),
+    )
+    const { wrapper } = ambiente()
+    const { result } = renderHook(() => useTriarPrecos(PROCESSO), { wrapper })
+
+    let resposta: Promise<unknown> = Promise.resolve()
+    act(() => {
+      resposta = result.current.triar({ itemId: ITEM, consulta: null, registros: [REGISTRO] })
+    })
+
+    await expect(resposta).resolves.toEqual({
+      estado: "DONE",
+      mensagem: null,
+      vereditos: { [REGISTRO]: { veredito: "COMPATIBLE", motivo: "SAME_OBJECT", nota: null } },
+    })
+    expect(corpo).toEqual({ recordIds: [REGISTRO] })
+  })
+})
+
+describe("município de referência", () => {
+  const VITORIA = { code: 3205309, name: "Vitória", uf: "ES" }
+  const VILA_VELHA = { code: 3205200, name: "Vila Velha", uf: "ES" }
+
+  it("só é lido quando a busca por texto está aberta", async () => {
+    let leituras = 0
+    servidor.use(
+      http.get(`${urlDaApi}/price-search/reference-city`, () => {
+        leituras += 1
+        return HttpResponse.json({ city: VITORIA })
+      }),
+    )
+    const { wrapper } = ambiente()
+    const { result, rerender } = renderHook((ligada: boolean) => useMunicipioDeReferencia(ligada), {
+      wrapper,
+      initialProps: false,
+    })
+
+    expect(result.current.fetchStatus).toBe("idle")
+    expect(leituras).toBe(0)
+
+    rerender(true)
+    await waitFor(() => expect(result.current.data).toEqual({ codigo: 3205309, nome: "Vitória", uf: "ES" }))
+    expect(leituras).toBe(1)
+  })
+
+  it("a procura só sai com duas letras ou mais", async () => {
+    const procurados: string[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/price-search/municipalities`, ({ request }) => {
+        procurados.push(new URL(request.url).searchParams.get("query") ?? "")
+        return HttpResponse.json({ items: [VITORIA] })
+      }),
+    )
+    const { wrapper } = ambiente()
+    const { result, rerender } = renderHook((texto: string) => useMunicipios(texto), { wrapper, initialProps: "" })
+
+    expect(result.current.fetchStatus).toBe("idle")
+    rerender(" v ")
+    expect(result.current.fetchStatus).toBe("idle")
+    expect(procurados).toEqual([])
+
+    rerender("vi")
+    await waitFor(() => expect(result.current.data).toEqual([{ codigo: 3205309, nome: "Vitória", uf: "ES" }]))
+    expect(procurados).toEqual(["vi"])
+  })
+
+  it("trocar grava o município novo na tela, sem nova leitura, e relê a busca em tela", async () => {
+    let leituras = 0
+    const buscas: string[] = []
+    const trocas: unknown[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/price-search/reference-city`, () => {
+        leituras += 1
+        return HttpResponse.json({ city: VITORIA })
+      }),
+      http.put(`${urlDaApi}/price-search/reference-city`, async ({ request }) => {
+        trocas.push(await request.json())
+        return HttpResponse.json({ city: VILA_VELHA })
+      }),
+      http.get(`${DO_ITEM}/similar-purchases`, () => {
+        buscas.push("busca")
+        return HttpResponse.json({
+          item: { id: ITEM, description: "Papel A4", unit: "RESMA" },
+          query: "papel a4",
+          terms: ["papel", "a4"],
+          termsRequired: 2,
+          from: "2025-12-23",
+          to: "2026-12-23",
+          triageAvailable: false,
+          index: { state: "READY" },
+          totalCandidates: 0,
+          candidates: [],
+        })
+      }),
+    )
+    const { wrapper } = ambiente()
+    const { result } = renderHook(
+      () => ({
+        referencia: useMunicipioDeReferencia(true),
+        busca: useBuscaDePrecos(PROCESSO, ITEM, { texto: "papel a4" }, 1),
+        trocar: useTrocarMunicipioDeReferencia(),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.referencia.data?.nome).toBe("Vitória"))
+    await waitFor(() => expect(result.current.busca.isSuccess).toBe(true))
+
+    act(() => result.current.trocar.mutate(3205200))
+
+    await waitFor(() => expect(result.current.referencia.data).toEqual({ codigo: 3205200, nome: "Vila Velha", uf: "ES" }))
+    await waitFor(() => expect(buscas).toHaveLength(2))
+    expect(trocas).toEqual([{ cityCode: 3205200 }])
+    expect(leituras).toBe(1)
   })
 })
