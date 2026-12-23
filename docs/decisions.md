@@ -2274,3 +2274,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O painel de caminhos diz "Valor da contratação"**, no lugar de "Cadastro".
 - **Os nomes dos dados novos vêm prontos da API**: a tela não os traduz.
 - **Regressão:** nenhum botão trava, e quem não corrige marca "Ciente", como antes.
+
+## 178. O que um documento já diz é reaproveitado nos outros (23/12/2026)
+
+- **Contexto.** A solução escrita no ETP era digitada de novo no TR, no edital e no contrato, e nada avisava quando ela mudava. Contrato do back-end: ADR-163 (etapa 8A do plano da cotação).
+- **"Preencher com" ganha as seções dos outros documentos**, com o documento e a versão: "ETP, versão 2: Descrição da Solução". O mapa de qual seção alimenta qual é do servidor da API. O texto entra ao fim, com "Desfazer". O que já está na seção não é oferecido de novo.
+- **A gravação leva de onde o texto veio.** Até salvar, a origem fica no rascunho local junto com o texto; "Desfazer" devolve as origens de antes.
+- **A origem mudou:** uma linha acima do texto e na etapa "Revisão e Geração", com o antes e o agora (`components/documentos/origens-da-secao.tsx`). "Trazer de Novo" troca só o trecho antigo, ou acrescenta ao fim se ele já foi mudado; "Manter o Texto" encerra o aviso e fica na trilha. Nada muda sozinho e nada trava.
+- **A IA lê as mesmas seções.** As fontes do rascunho dizem quais. Aceito o texto, a mudança da origem também avisa ("A origem lida pela IA mudou"), sem "Trazer de Novo": o texto é da IA, e o caminho é redigir de novo ou manter.
+- **Orçamento sigiloso:** o servidor da API não oferece a origem que diz o valor ao documento que vai aos fornecedores.
+- **Onde fica:** `lib/dominio/reaproveitamento.ts`, `lib/api/reaproveitamento-client.ts` e os hooks `useOrigensDaSecao`, `useOrigensMudadas` e `useManterTextoDaOrigem`.
+- **Regressão:** processo sem outro documento escrito mostra o editor como antes.

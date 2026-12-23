@@ -18,6 +18,7 @@ import {
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   corpoDoDocumento,
@@ -38,6 +39,7 @@ import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
 import {
   useApontamentosDoDocumento,
   useAvisosDoDocumento,
+  useOrigensMudadas,
   useConferenciaDaPesquisa,
   useVersaoZero,
 } from "@/lib/api/hooks"
@@ -116,6 +118,7 @@ export function EtapaFinal({
   const herdadosAbertos = apontamentos.data?.herdadosAbertos ?? 0
   // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end). Nunca travam.
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
+  const origensMudadas = useOrigensMudadas(processoId, tipo)
   const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
     // Só na troca da natureza: depois disso o campo é de quem escreve, e apagá-lo não o enche de novo.
     const passouARetificar =
@@ -265,6 +268,13 @@ export function EtapaFinal({
           />
         </>
       )}
+      <MudancasNasOrigens
+        processoId={processoId}
+        tipo={tipo}
+        origens={origensMudadas.data ?? []}
+        secoes={secoes}
+        onIrParaSecao={onIrParaSecao}
+      />
       {avisosDoDocumento.isError && (
         <InfoBanner tone="warning">
           Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.

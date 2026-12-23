@@ -1665,6 +1665,34 @@ export interface AvisoDeCoerencia {
   criadoEm: string
 }
 
+/** Uma seção de outro documento do processo que a seção reaproveita (§178). */
+export interface OrigemDaSecao {
+  /** A seção que recebe. */
+  secao: string
+  documento: TipoDocumento
+  secaoDeOrigem: string
+  titulo: string
+  /** O documento e a versão, prontos para a tela: "ETP, versão 2". */
+  rotulo: string
+  /** O texto de agora; ausente quando a origem ficou vazia ou deixou de ser oferecida. */
+  texto?: string
+  /** O resumo do texto de agora, que a gravação devolve ao servidor. */
+  resumo?: string
+  /** O texto de quando foi trazido; ausente se nunca foi, ou se a origem mudou antes de salvar. */
+  textoTrazido?: string
+  /** Foi a IA que leu a origem, para redigir a proposta aceita; o servidor não copiou o texto. */
+  lidaPelaIa: boolean
+  /** A origem mudou depois de trazida. */
+  mudou: boolean
+}
+
+/** A origem que a pessoa trouxe para a seção e a gravação ainda não levou. */
+export interface OrigemUsada {
+  documento: TipoDocumento
+  secaoDeOrigem: string
+  resumo: string
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]

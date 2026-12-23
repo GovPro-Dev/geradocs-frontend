@@ -8376,6 +8376,25 @@
         "required" : [ "document", "documentLabel", "earlierLabel", "findingId", "label", "sectionTitle" ],
         "type" : "object"
       },
+      "ReuseOrigin" : {
+        "properties" : {
+          "documentType" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "hash" : {
+            "pattern" : "[0-9a-f]{64}",
+            "type" : "string"
+          },
+          "sectionCode" : {
+            "maxLength" : 10,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "documentType", "hash", "sectionCode" ],
+        "type" : "object"
+      },
       "Round" : {
         "properties" : {
           "issuedOn" : {
@@ -8439,6 +8458,14 @@
             "maxLength" : 2000,
             "minLength" : 0,
             "type" : "string"
+          },
+          "reuses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReuseOrigin"
+            },
+            "maxItems" : 20,
+            "minItems" : 0,
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -8567,6 +8594,50 @@
           }
         },
         "required" : [ "content", "modelNotes", "origin", "position", "regulationNotices", "required", "resolved", "sectionCode", "title", "topics" ],
+        "type" : "object"
+      },
+      "SectionReuseResponse" : {
+        "properties" : {
+          "changed" : {
+            "type" : "boolean"
+          },
+          "copiedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "copiedBy" : {
+            "type" : "string"
+          },
+          "copiedText" : {
+            "type" : "string"
+          },
+          "hash" : {
+            "type" : "string"
+          },
+          "readByAi" : {
+            "type" : "boolean"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "sourceDocumentType" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "sourceLabel" : {
+            "type" : "string"
+          },
+          "sourceSectionCode" : {
+            "type" : "string"
+          },
+          "sourceTitle" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "changed", "readByAi", "sectionCode", "sourceDocumentType", "sourceLabel", "sourceSectionCode", "sourceTitle" ],
         "type" : "object"
       },
       "SectionText" : {
@@ -14743,6 +14814,44 @@
         "tags" : [ "document-authoring-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/reuse-changes" : {
+      "get" : {
+        "operationId" : "sectionReuseChanges",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SectionReuseResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "section-reuse-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections" : {
       "post" : {
         "operationId" : "addSection",
@@ -15473,6 +15582,111 @@
           }
         },
         "tags" : [ "document-authoring-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse" : {
+      "get" : {
+        "operationId" : "sectionReuse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sectionCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SectionReuseResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "section-reuse-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse/{sourceDocumentType}/{sourceSectionCode}/kept" : {
+      "put" : {
+        "operationId" : "keepSectionReuse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sectionCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sourceDocumentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sourceSectionCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SectionReuseResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "section-reuse-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/title" : {

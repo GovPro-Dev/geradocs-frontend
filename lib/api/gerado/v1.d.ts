@@ -1604,6 +1604,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/reuse-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sectionReuseChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections": {
         parameters: {
             query?: never;
@@ -1821,6 +1837,38 @@ export interface paths {
         };
         get?: never;
         put: operations["keepRegulationNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sectionReuse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse/{sourceDocumentType}/{sourceSectionCode}/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["keepSectionReuse"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6174,6 +6222,12 @@ export interface components {
             label: string;
             sectionTitle: string;
         };
+        ReuseOrigin: {
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            hash: string;
+            sectionCode: string;
+        };
         Round: {
             /** Format: date */
             issuedOn?: string;
@@ -6194,6 +6248,7 @@ export interface components {
             aiProposalId?: string;
             content?: string;
             dispensationJustification?: string;
+            reuses?: components["schemas"]["ReuseOrigin"][];
         };
         Section: {
             code: string;
@@ -6234,6 +6289,22 @@ export interface components {
             sectionCode: string;
             title: string;
             topics: string[];
+        };
+        SectionReuseResponse: {
+            changed: boolean;
+            /** Format: date-time */
+            copiedAt?: string;
+            copiedBy?: string;
+            copiedText?: string;
+            hash?: string;
+            readByAi: boolean;
+            sectionCode: string;
+            /** @enum {string} */
+            sourceDocumentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            sourceLabel: string;
+            sourceSectionCode: string;
+            sourceTitle: string;
+            text?: string;
         };
         SectionText: {
             code: string;
@@ -9961,6 +10032,29 @@ export interface operations {
             };
         };
     };
+    sectionReuseChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
     addSection: {
         parameters: {
             query?: never;
@@ -10362,6 +10456,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    sectionReuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
+    keepSectionReuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+                sourceDocumentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                sourceSectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
                 };
             };
         };
