@@ -2270,6 +2270,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Ir para a Seção"** em cada aviso de coerência da etapa "Revisão e Geração". O editor abre a seção, e o aviso continua acima do texto até ele ser corrigido.
 - **Os avisos são relidos** quando muda o DFD, a dotação ou a solução escolhida. A mudança do valor relê também o limite da dispensa e o painel de caminhos.
 - **A conferência da dispensa diz de onde vem o valor**: "O valor da pesquisa de preços, R$ 300.000,00, ultrapassa o limite". Sem pesquisa completa, a frase fica como era.
+- **A capa mostra o valor que vale nos documentos**: com a pesquisa completa, o "Valor Estimado" é o dela, com "Da pesquisa de preços" abaixo. Na edição, o campo segue sendo o declarado.
 - **O painel de caminhos diz "Valor da contratação"**, no lugar de "Cadastro".
 - **Os nomes dos dados novos vêm prontos da API**: a tela não os traduz.
 - **Regressão:** nenhum botão trava, e quem não corrige marca "Ciente", como antes.

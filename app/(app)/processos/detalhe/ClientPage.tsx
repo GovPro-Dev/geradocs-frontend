@@ -947,6 +947,11 @@ export default function HubProcesso() {
             <Campo rotulo="Valor Estimado" editando={editando}>
               {editando ? (
                 <MoneyInput value={valor} onChange={setValor} ariaLabel="Valor estimado" />
+              ) : valorDaContratacao.data?.origem === "PRICE_RESEARCH" ? (
+                <>
+                  {formatBRL(valorDaContratacao.data.valor)}
+                  <span className="mt-0.5 block text-xs font-normal text-text-3">Da pesquisa de preços</span>
+                </>
               ) : (
                 formatBRL(proc.valorEstimado)
               )}
