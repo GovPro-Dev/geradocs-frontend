@@ -1093,6 +1093,82 @@ describe("preço importado de base pública", () => {
     expect(linha.queryByText("Conferida")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["UNAVAILABLE", true],
+    ["NOT_FOUND", true],
+    ["CANCELLED", false],
+  ])("com a conferência %s, Reconferir aparece: %s", async (checkStatus, aparece) => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ checkStatus, verified: false }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.queryAllByRole("button", { name: "Reconferir" })).toHaveLength(aparece ? 1 : 0);
+  });
+
+  it("o preço conferido e o digitado não têm Reconferir", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem() }),
+      coleta("Papel A4", MIDIA, 25),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect((await linhaDe("R$ 19,30")).queryByRole("button", { name: "Reconferir" })).not.toBeInTheDocument();
+    expect((await linhaDe("R$ 25,00")).queryByRole("button", { name: "Reconferir" })).not.toBeInTheDocument();
+  });
+
+  it("Reconferir refaz a conferência no servidor e a linha passa a dizer o que ele respondeu", async () => {
+    let conferida = false;
+    const pedidos: string[] = [];
+    const importada = () =>
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        id: "coleta-importada",
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem(conferida ? {} : { checkStatus: "UNAVAILABLE", verified: false }),
+      });
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json([importada()])),
+      http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/origin-check`, ({ params }) => {
+        pedidos.push(String(params.coletaId));
+        conferida = true;
+        return HttpResponse.json(importada());
+      }),
+    );
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("Não conferida")).toBeInTheDocument();
+    await userEvent.click(linha.getByRole("button", { name: "Reconferir" }));
+
+    expect(await screen.findByText("Conferência refeita.")).toBeInTheDocument();
+    await waitFor(async () => expect((await linhaDe("R$ 19,30")).getByText("Conferida")).toBeInTheDocument());
+    expect((await linhaDe("R$ 19,30")).queryByRole("button", { name: "Reconferir" })).not.toBeInTheDocument();
+    expect(pedidos).toEqual(["coleta-importada"]);
+  });
+
+  it("a reconferência recusada mostra a frase do servidor", async () => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ checkStatus: "UNAVAILABLE", verified: false }),
+      }),
+    ]);
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/origin-check`, () =>
+        HttpResponse.json(problema(400, PROCESSO_ENCERRADO), { status: 400 }),
+      ),
+    );
+    renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click((await linhaDe("R$ 19,30")).getByRole("button", { name: "Reconferir" }));
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+  });
+
   it("avisa quando o preço gravado deixou de ser o do registro copiado", async () => {
     comColetas([
       coleta("Papel A4", IMPORTADO, 18, { sourceKind: "OFFICIAL_SYSTEM", ...origem({ priceMatchesOrigin: false }) }),
@@ -1182,6 +1258,44 @@ describe("preço importado de base pública", () => {
     for (const botao of ["Corrigir", "Desconsiderar", "Reconsiderar", /Retirar/]) {
       expect(linha.queryByRole("button", { name: botao })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("busca de preços em base pública", () => {
+  it("Buscar Preços abre a busca ao lado de Registrar Preço, e Fechar a tira da tela", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Buscar Preços" }));
+
+    const busca = within(screen.getByRole("region", { name: "Buscar Preços em Base Pública" }));
+    expect(busca.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar Preços" })).not.toBeInTheDocument();
+    // O preço digitado segue ao alcance com a busca aberta.
+    expect(screen.getByRole("button", { name: "Registrar Preço" })).toBeInTheDocument();
+
+    await userEvent.click(busca.getByRole("button", { name: "Fechar" }));
+
+    expect(screen.queryByRole("region", { name: "Buscar Preços em Base Pública" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buscar Preços" })).toBeInTheDocument();
+  });
+
+  it("com o processo encerrado não há busca nem Reconferir", async () => {
+    comProcessoEncerrado();
+    comColetas([
+      coleta("Papel A4", "Compras.gov.br", 19.3, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ checkStatus: "UNAVAILABLE", verified: false }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    await screen.findByText(/O processo está encerrado/);
+    expect(screen.queryByRole("button", { name: "Buscar Preços" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+    expect(linha.queryByRole("button", { name: "Reconferir" })).not.toBeInTheDocument();
   });
 });
 

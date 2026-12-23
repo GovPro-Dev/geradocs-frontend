@@ -17,7 +17,8 @@ import {
   Tag,
   Textarea,
 } from "@/components/ui";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
+import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
@@ -32,6 +33,7 @@ import {
   useConsolidacaoDaDemanda,
   useDesconsiderarColeta,
   usePrecoDeReferencia,
+  useReconferirOrigem,
   useReconsiderarColeta,
   useRegistrarColeta,
   useRemoverColeta,
@@ -260,6 +262,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const processo = useProcesso(props.processoId).data;
   const encerrado = processo?.encerradoEm != null;
   const [registrando, setRegistrando] = useState(false);
+  const [buscando, setBuscando] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   // O preço digitado e não gravado volta com o formulário aberto (§150).
   useAbrirComRascunho(chaveDaColeta(props.processoId), () => setRegistrando(true));
@@ -295,15 +298,30 @@ export function PainelDasColetas(props: PropsDoPainel) {
           <span className="text-sm text-text-3">
             {serie.length} preço(s) obtido(s) em {itens.length} item(ns).
           </span>
-          {!registrando && !encerrado && (
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<IconPlus size={13} strokeWidth={2.5} />}
-              onClick={() => setRegistrando(true)}
-            >
-              Registrar Preço
-            </Button>
+          {!encerrado && (!registrando || !buscando) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* A busca em base pública (§170): o preço entra sem ser digitado. Encerrado, a pesquisa não muda. */}
+              {!buscando && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<IconSearch size={13} />}
+                  onClick={() => setBuscando(true)}
+                >
+                  Buscar Preços
+                </Button>
+              )}
+              {!registrando && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<IconPlus size={13} strokeWidth={2.5} />}
+                  onClick={() => setRegistrando(true)}
+                >
+                  Registrar Preço
+                </Button>
+              )}
+            </div>
           )}
         </div>
 
@@ -313,6 +331,10 @@ export function PainelDasColetas(props: PropsDoPainel) {
           <p className="m-0 text-sm text-danger">
             {fraseDoErro("Não foi possível conferir a série curta e os preços destoantes.", referencia.error)}
           </p>
+        )}
+
+        {buscando && !encerrado && (
+          <BuscaDePrecos processoId={props.processoId} onFechar={() => setBuscando(false)} />
         )}
 
         {registrando && !encerrado && (
@@ -455,8 +477,12 @@ function LinhaDaColeta({
   const remover = useRemoverColeta(processoId);
   const desconsiderar = useDesconsiderarColeta(processoId);
   const reconsiderar = useReconsiderarColeta(processoId);
+  const reconferir = useReconferirOrigem(processoId);
   const showToast = useToast();
   const fora = coleta.desconsiderada;
+  // A conferência que a fonte não respondeu pode ser refeita (§170). O cancelado e o conferido não.
+  const podeReconferir =
+    coleta.origem !== undefined && !coleta.origem.conferida && coleta.origem.conferencia !== "CANCELLED";
   const aoFalhar = (padrao: string) => (erro: unknown) => showToast(erro instanceof Error ? erro.message : padrao);
   // O que falta para desconsiderar, lido pelo botão travado (guardrail 7).
   const faltaOMotivo = motivo.trim() === "";
@@ -546,6 +572,21 @@ function LinhaDaColeta({
                 {!coleta.origem && (
                   <Button size="sm" variant="secondary" onClick={onEditar}>
                     Corrigir
+                  </Button>
+                )}
+                {podeReconferir && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={reconferir.isPending}
+                    onClick={() =>
+                      reconferir.mutate(coleta.id, {
+                        onSuccess: () => showToast("Conferência refeita."),
+                        onError: aoFalhar("Não foi possível reconferir o preço."),
+                      })
+                    }
+                  >
+                    {reconferir.isPending ? "Reconferindo..." : "Reconferir"}
                   </Button>
                 )}
                 {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}

@@ -288,3 +288,188 @@ test.describe("pesquisa de preços", () => {
     await expect.poll(() => recebido).toBe("PUT")
   })
 })
+
+/**
+ * A busca assistida (§170; ADR-154 do back-end): o servidor monta a cesta do item sem digitar preço.
+ *
+ * <p>A demanda tem um item sem código do catálogo. A sugestão traz primeiro o código que tem preço na
+ * base, a busca devolve três candidatos e a importação os grava com a origem.
+ */
+async function comBuscaAssistida(
+  page: import("@playwright/test").Page,
+  serie: unknown[],
+  triagem: () => unknown,
+) {
+  const pedidos = { triagem: [] as string[][], importacao: [] as unknown[] }
+  await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
+    rota.fulfill({
+      json: {
+        items: [
+          {
+            id: ITEM_PESQUISADO,
+            description: "Toner para impressora",
+            unit: "UNIDADE",
+            total: 40,
+            summable: true,
+            byDepartment: [],
+          },
+        ],
+        incongruences: [],
+      },
+    }),
+  )
+  await page.route(/\/items\/[^/]+\/catalog-suggestions/, (rota) =>
+    rota.fulfill({
+      json: {
+        query: "Toner para impressora",
+        items: [
+          { kind: "MATERIAL", code: "484848", name: "TONER IMPRESSORA", description: "TONER", active: true, matched: 2, priceRecords: 130 },
+          { kind: "MATERIAL", code: "111111", name: "CARTUCHO TONER", description: "CARTUCHO", active: true, matched: 2, priceRecords: 0 },
+        ],
+        mirror: [{ kind: "MATERIAL", items: 347425 }],
+      },
+    }),
+  )
+  const candidato = (registro: string, preco: number) => ({
+    base: "COMPRAS_GOV_PRICE_SEARCH",
+    recordId: registro,
+    purchaseId: `compra-${registro}`,
+    itemNumber: 1,
+    description: "TONER IMPRESSORA",
+    detailedDescription: "TONER IMPRESSORA, COR: PRETO",
+    sourceUnit: "UNIDADE",
+    sourcePrice: preco,
+    unitPrice: preco,
+    resultDate: "2026-11-10",
+    buyerName: `PREFEITURA ${registro}`,
+    buyerUf: "ES",
+    marks: [],
+    blockers: [],
+    importable: true,
+    alreadyImported: serie.some((c) => (c as { id: string }).id === `importada-${registro}`),
+  })
+  const precos: Record<string, number> = { "1": 301, "2": 302, "3": 303 }
+  await page.route(/\/items\/[^/]+\/public-prices\?/, (rota) =>
+    rota.fulfill({
+      json: {
+        queryId: "c0c0c0c0-0000-4111-8222-333344445555",
+        item: { id: ITEM_PESQUISADO, description: "Toner para impressora", unit: "UNIDADE" },
+        catalog: { kind: "MATERIAL", code: "484848", name: "TONER IMPRESSORA", fromItem: false, known: true },
+        from: "2025-12-22",
+        to: "2026-12-22",
+        triageAvailable: true,
+        sources: [
+          { base: "COMPRAS_GOV_PRICE_SEARCH", state: "ANSWERED", fromCopy: false, totalAtSource: 3, read: 3, duplicates: 0, discarded: [], candidates: 3 },
+        ],
+        page: 0,
+        size: 500,
+        totalCandidates: 3,
+        candidates: Object.entries(precos).map(([registro, preco]) => candidato(registro, preco)),
+      },
+    }),
+  )
+  await page.route(/\/public-prices\/triage$/, async (rota) => {
+    pedidos.triagem.push((rota.request().postDataJSON() as { recordIds: string[] }).recordIds)
+    await rota.fulfill({ json: triagem() })
+  })
+  await page.route(/\/public-prices\/import$/, async (rota) => {
+    const corpo = rota.request().postDataJSON() as { candidates: { recordId: string }[] }
+    pedidos.importacao.push(corpo)
+    const importadas = corpo.candidates.map(({ recordId }) => ({
+      ...coleta("Toner para impressora", PAINEL, precos[recordId] ?? 0),
+      id: `importada-${recordId}`,
+      unit: "UNIDADE",
+      supplier: null,
+      supplierDocument: null,
+      proposalValidUntil: null,
+      origin: {
+        base: "COMPRAS_GOV_PRICE_SEARCH",
+        recordId,
+        purchaseId: `compra-${recordId}`,
+        catalogKind: "MATERIAL",
+        catalogCode: "484848",
+        buyerName: `PREFEITURA ${recordId}`,
+        buyerUf: "ES",
+        resultDate: "2026-11-10",
+        sourceUnit: "UNIDADE",
+        publicLink: "https://pncp.gov.br/app/editais/00000000000191/2026/1",
+        checkStatus: "CONFIRMED",
+        verified: true,
+        priceMatchesOrigin: true,
+      },
+    }))
+    serie.push(...importadas)
+    await rota.fulfill({ json: { imported: importadas, refused: [] } })
+  })
+  return pedidos
+}
+
+test.describe("busca assistida de preços", () => {
+  test("monta a cesta do item sem digitar preço, com o código sugerido e as marcas da IA", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const serie = await comColetas(page, [])
+    await comCotacao(page)
+    const pedidos = await comBuscaAssistida(page, serie, () => ({
+      state: "DONE",
+      verdicts: [
+        { recordId: "1", verdict: "COMPATIBLE", reason: "SAME_OBJECT" },
+        { recordId: "2", verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "É um kit." },
+      ],
+    }))
+
+    await abrir(page, "Preços Coletados")
+    await page.getByRole("button", { name: "Buscar Preços" }).click()
+
+    // O código que tem preço na base vem primeiro, com o uso.
+    const sugestoes = page.getByRole("list", { name: "Sugestões de Código" })
+    await expect(sugestoes.getByRole("listitem").first()).toContainText("130 preços em 12 meses")
+    await sugestoes.getByRole("button", { name: "Usar o Código 484848" }).click()
+    await page.getByRole("button", { name: "Buscar", exact: true }).click()
+
+    const encontrados = page.getByRole("list", { name: "Preços Encontrados" })
+    await expect(encontrados.getByRole("listitem")).toHaveCount(3)
+    await expect(encontrados.getByText("IA: compatível")).toBeVisible()
+    await expect(encontrados.getByText("IA: incompatível, kit ou conjunto")).toBeVisible()
+    expect(pedidos.triagem).toEqual([["1", "2", "3"]])
+
+    // A marca não impede: os três entram, e nenhum preço foi digitado.
+    await page.getByRole("checkbox", { name: "Marcar todos os preços à vista" }).check()
+    await page.getByRole("button", { name: "Importar 3 Preços" }).click()
+
+    await expect(page.getByRole("status").filter({ hasText: "3 preços importados." }).first()).toBeVisible()
+    await expect(page.getByText("3 preço(s) obtido(s) em 1 item(ns).")).toBeVisible()
+    await expect(page.getByText("Compras.gov.br · PREFEITURA 1 (ES) · resultado em 10/11/2026")).toBeVisible()
+    await expect(encontrados.getByText("Já está na pesquisa")).toHaveCount(3)
+    expect(pedidos.importacao).toHaveLength(1)
+  })
+
+  test("com o limite de IA esgotado, a busca segue sem as marcas e a importação funciona", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const serie = await comColetas(page, [])
+    await comCotacao(page)
+    await comBuscaAssistida(page, serie, () => ({
+      state: "BUDGET_EXHAUSTED",
+      message: "O limite mensal de IA da entidade acabou. A busca segue sem as marcas.",
+      verdicts: [],
+    }))
+
+    await abrir(page, "Preços Coletados")
+    await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: "Usar o Código 484848" }).click()
+    await page.getByRole("button", { name: "Buscar", exact: true }).click()
+
+    const encontrados = page.getByRole("list", { name: "Preços Encontrados" })
+    await expect(encontrados.getByRole("listitem")).toHaveCount(3)
+    await expect(
+      page.getByText("O limite mensal de IA da entidade acabou. A busca segue sem as marcas."),
+    ).toBeVisible()
+    await expect(encontrados.getByText(/^IA:/)).toHaveCount(0)
+
+    await encontrados.getByRole("checkbox").first().check()
+    await page.getByRole("button", { name: "Importar 1 Preço" }).click()
+
+    await expect(page.getByText("1 preço(s) obtido(s) em 1 item(ns).")).toBeVisible()
+  })
+})
