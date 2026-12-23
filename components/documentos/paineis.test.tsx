@@ -55,10 +55,11 @@ const secao = (titulo: string, painel: "necessidade" | "quantidades" | "valor"):
   painel,
 })
 
-function comConsolidacao(itens: unknown[]) {
+/** @param cotados o que se cota, quando a solução escolhida compra outra coisa */
+function comConsolidacao(itens: unknown[], cotados?: unknown[]) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
-      HttpResponse.json({ items: itens, incongruences: [] }),
+      HttpResponse.json({ items: itens, incongruences: [], ...(cotados ? { pricedItems: cotados } : {}) }),
     ),
   )
 }
@@ -66,6 +67,19 @@ function comConsolidacao(itens: unknown[]) {
 function comDfds(dfds: unknown[]) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/dfds`, () => HttpResponse.json(dfds)),
+  )
+  // A demanda consolidada sai dos mesmos DFDs, e sem outra solução é o que se cota (§181).
+  comConsolidacao(
+    (dfds as { departmentName: string; items: { description: string; unit: string; quantity: number }[] }[]).flatMap((d) =>
+      d.items.map((i) => ({
+        id: i.description,
+        description: i.description,
+        unit: i.unit,
+        total: i.quantity,
+        summable: true,
+        byDepartment: [{ departmentName: d.departmentName, quantity: i.quantity, unit: i.unit }],
+      })),
+    ),
   )
 }
 
@@ -189,6 +203,24 @@ describe("painel de quantidades", () => {
     // pode usar.
     expect(await screen.findByText("Papel A4")).toBeInTheDocument()
     expect(screen.getByText(SEM_VALOR)).toBeInTheDocument()
+  })
+
+  it("a memória das quantidades traz a conversão da solução escolhida (decisão 181)", async () => {
+    comConsolidacao([{ id: "t1", description: "Toner preto", unit: "UN", total: 40, summable: true,
+      byDepartment: [{ departmentName: "Educação", quantity: 40, unit: "UN" }] }])
+    const solucao = (selected: boolean, name: string) => ({ id: name, name, description: "x", selected, items: [
+      { id: "i1", description: "Página impressa", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000",
+        warnings: [], assumptions: [], replaces: [{ itemId: "t1", description: "Toner preto", total: 40, unit: "UN" }] },
+    ] })
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () =>
+      HttpResponse.json([solucao(false, "Compra"), solucao(true, "Outsourcing")])))
+    const { setRascunho } = renderizarPainel("quantidades")
+    expect(await screen.findByText("Na solução escolhida (Outsourcing), cota-se: Página impressa, 100.000,00 Página.")).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
+    const texto = setRascunho.mock.calls[0]?.[0] as string
+    expect(texto).toContain("Toner preto")
+    expect(texto).toContain("Na solução escolhida (Outsourcing), as quantidades a contratar são:")
+    expect(texto).toContain("40 × 2.500 = 100.000")
   })
 
   it("escreve a memória de cálculo a partir dos DFDs, dizendo de onde veio cada quantidade", async () => {
@@ -1435,6 +1467,49 @@ describe("o valor apurado na pesquisa", () => {
     expect(metodoCitado(texto)).toBe("media")
     expect(texto).toContain("[Concluir a pesquisa de preços dos itens ainda apoiados na estimativa preliminar")
     expect(texto).not.toContain("[Declarar a forma de cálculo")
+  })
+
+  it("a solução escolhida troca o item do DFD pelo dela, no total e na memória (decisão 181)", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papelPesquisado, caneta])])
+    const cotado = (id: string, description: string, unit: string, total: number) => ({
+      id, description, unit, total, summable: true, byDepartment: [],
+    })
+    comConsolidacao(
+      [cotado("p", "Papel A4", "RESMA", 100), cotado("c", "Caneta esferográfica azul", "UN", 50)],
+      [cotado("p", "Papel A4", "RESMA", 100), { ...cotado("i1", "Página impressa", "Página", 100000), catalogCode: "27502" }],
+    )
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN", priceResearchSource: FONTE })
+    const pagina = itemDaReferenciaApi({ itemId: "i1", description: "Página impressa", unit: "Página", quantity: 100000,
+      unitPrice: 0.08, subtotal: 8000 })
+    comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi(), pagina], total: 11000 }))
+    const { setRascunho } = renderizarPainel("valor")
+
+    expect(await screen.findByText("2 de 2 itens com preço apurado na pesquisa (média dos preços obtidos)")).toBeInTheDocument()
+    const texto = await memoriaEscrita(setRascunho)
+    expect(texto).toContain("aplicados às quantidades dos Documentos de Formalização de Demanda e da solução escolhida:")
+    expect(texto).toContain("Valor total estimado: R$ 11.000,00.")
+    expect(texto).toContain("Página impressa")
+    expect(texto).toContain("27502")
+    expect(texto).not.toContain("Caneta")
+  })
+
+  it("o item da solução ainda sem preço é o que falta, e o do DFD não é cobrado (decisão 181)", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [caneta])])
+    const cotado = (id: string, description: string) => ({ id, description, unit: "UN", total: 5, summable: true, byDepartment: [] })
+    comConsolidacao([cotado("c", "Caneta esferográfica azul")], [cotado("i1", "Página impressa")])
+    comPrecoDeReferencia(referenciaApi({ items: [], total: 0, complete: false }))
+    renderizarPainel("valor")
+    expect(await screen.findByText("Sem preço unitário: Página impressa.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
+  })
+
+  it("sem saber o que se cota, a tela diz o erro e não oferece a memória (decisão 181)", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papelPesquisado])])
+    comPrecoDeReferencia(referenciaApi())
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => new HttpResponse(null, { status: 500 })))
+    renderizarPainel("valor")
+    expect(await screen.findByText(/Não foi possível carregar os itens dos DFDs/, undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
   })
 
   it("com todos os itens apurados, a memória diz que o valor saiu da pesquisa", async () => {

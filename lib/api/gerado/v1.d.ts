@@ -2564,6 +2564,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define o que se compra na alternativa de mercado */
+        put: operations["saveSolutionItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propõe com IA o que se compra na alternativa de mercado */
+        post: operations["proposeSolutionItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-examples": {
         parameters: {
             query?: never;
@@ -3984,6 +4018,7 @@ export interface components {
         DemandConsolidationResponse: {
             incongruences: components["schemas"]["IncongruenceView"][];
             items: components["schemas"]["ConsolidatedItemView"][];
+            pricedItems: components["schemas"]["ConsolidatedItemView"][];
         };
         DemandItemRequest: {
             catalogCode?: string;
@@ -4996,6 +5031,7 @@ export interface components {
             disadvantages?: string;
             /** Format: uuid */
             id: string;
+            items: components["schemas"]["SolutionItemView"][];
             name: string;
             selected: boolean;
             sourceReference?: string;
@@ -5647,6 +5683,14 @@ export interface components {
             /** Format: int32 */
             start: number;
         };
+        ProposedItem: {
+            calculation?: string;
+            description: string;
+            note?: string;
+            quantity?: number;
+            replaces: string[];
+            unit: string;
+        };
         ProposedSegment: {
             /** Format: int32 */
             block: number;
@@ -6103,6 +6147,13 @@ export interface components {
         ReorderSectionsRequest: {
             sectionCodesInOrder: string[];
         };
+        ReplacedItemView: {
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            total: number;
+            unit?: string;
+        };
         RequestOutcome: {
             kind: string;
             note?: string;
@@ -6545,6 +6596,32 @@ export interface components {
             totalCandidates: number;
             triageAvailable: boolean;
             uf?: string;
+        };
+        SolutionItemInput: {
+            calculation?: string;
+            catalogCode?: string;
+            description: string;
+            quantity: number;
+            replaces?: string[];
+            unit: string;
+        };
+        SolutionItemView: {
+            assumptions: string[];
+            calculation?: string;
+            catalogCode?: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            quantity: number;
+            replaces: components["schemas"]["ReplacedItemView"][];
+            unit: string;
+            warnings: string[];
+        };
+        SolutionItemsRequest: {
+            items: components["schemas"]["SolutionItemInput"][];
+        };
+        SolutionProposalResponse: {
+            items: components["schemas"]["ProposedItem"][];
         };
         SortObject: {
             empty?: boolean;
@@ -11905,6 +11982,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    saveSolutionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolutionItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeResponse"];
+                };
+            };
+        };
+    };
+    proposeSolutionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SolutionProposalResponse"];
+                };
             };
         };
     };

@@ -817,7 +817,7 @@ function FormularioDaColeta({
   };
   const trocar = (campo: keyof DadosDaColeta, valor: string) => setDados((atual) => ({ ...atual, [campo]: valor }));
 
-  const itensDaDemanda = consolidacao.data?.itens ?? [];
+  const itensDaDemanda = consolidacao.data?.itensCotados ?? [];
   const pendente = registrar.isPending || atualizar.isPending;
   /*
     O preço sem unidade, ou em unidade diferente da do item, deixa o item sem preço de referência. A

@@ -3,6 +3,7 @@ import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
 import { ordenar } from "@/lib/documentos";
+import type { ItemDaSolucao, ItemProposto, LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao";
 import { formatNumeroBR, formatNumeroDoPrecoUnitario, parseValorBR } from "@/lib/format";
 import type {
   AberturaDoProcessoNovo,
@@ -606,16 +607,19 @@ export const INCONGRUENCIA: Record<TipoDeIncongruencia, { rotulo: string; conseq
   },
 };
 
+interface ItemConsolidadoApi {
+  id: string;
+  description: string;
+  unit: string;
+  total: number;
+  summable: boolean;
+  byDepartment: { departmentName: string; quantity: number; unit: string }[];
+  catalogCode?: string | null;
+}
+
 interface ConsolidacaoApi {
-  items: {
-    id: string;
-    description: string;
-    unit: string;
-    total: number;
-    summable: boolean;
-    byDepartment: { departmentName: string; quantity: number; unit: string }[];
-    catalogCode?: string | null;
-  }[];
+  items: ItemConsolidadoApi[];
+  pricedItems?: ItemConsolidadoApi[];
   incongruences: {
     kind: TipoDeIncongruencia;
     itemDescription: string;
@@ -642,8 +646,27 @@ export interface Incongruencia {
 }
 
 export interface DemandaConsolidada {
+  /** O que os DFDs pediram. */
   itens: ItemConsolidado[];
+  /** O que se cota: os itens dos DFDs que ninguém substitui e os da solução escolhida (§181). */
+  itensCotados: ItemConsolidado[];
   incongruencias: Incongruencia[];
+}
+
+function itemConsolidado(item: ItemConsolidadoApi): ItemConsolidado {
+  return {
+    id: item.id,
+    descricao: item.description,
+    unidade: item.unit,
+    total: item.total,
+    somavel: item.summable,
+    porSecretaria: item.byDepartment.map((d) => ({
+      secretaria: d.departmentName,
+      quantidade: d.quantity,
+      unidade: d.unit,
+    })),
+    ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
+  };
 }
 
 /**
@@ -657,19 +680,9 @@ export async function consolidacaoDaDemanda(processoId: string): Promise<Demanda
     `/procurement-processes/${encodeURIComponent(processoId)}/demand-consolidation`,
   );
   return {
-    itens: consolidacao.items.map((item) => ({
-      id: item.id,
-      descricao: item.description,
-      unidade: item.unit,
-      total: item.total,
-      somavel: item.summable,
-      porSecretaria: item.byDepartment.map((d) => ({
-        secretaria: d.departmentName,
-        quantidade: d.quantity,
-        unidade: d.unit,
-      })),
-      ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
-    })),
+    itens: consolidacao.items.map(itemConsolidado),
+    // O servidor da API de antes da ADR-166 não manda o que se cota: valem os itens dos DFDs.
+    itensCotados: (consolidacao.pricedItems ?? consolidacao.items).map(itemConsolidado),
     incongruencias: consolidacao.incongruences.map((i) => ({
       tipo: i.kind,
       item: i.itemDescription,
@@ -1846,19 +1859,14 @@ export interface AlternativaDeMercado {
   limitacoes?: string;
   fonte?: string;
   selecionada: boolean;
+  /** O que se compra nesta alternativa; vazio quando valem os itens dos DFDs (§181). */
+  itens: ItemDaSolucao[];
 }
 
-export type DadosDaAlternativaDeMercado = Omit<AlternativaDeMercado, "id">;
+export type DadosDaAlternativaDeMercado = Omit<AlternativaDeMercado, "id" | "itens">;
 
-interface AlternativaDeMercadoApi {
-  id: string;
-  name: string;
-  description: string;
-  advantages?: string | null;
-  disadvantages?: string | null;
-  sourceReference?: string | null;
-  selected: boolean;
-}
+type AlternativaDeMercadoApi = Omit<components["schemas"]["MarketAlternativeResponse"], "items">
+  & Partial<Pick<components["schemas"]["MarketAlternativeResponse"], "items">>;
 
 function alternativaDaApi(value: AlternativaDeMercadoApi): AlternativaDeMercado {
   return {
@@ -1869,6 +1877,23 @@ function alternativaDaApi(value: AlternativaDeMercadoApi): AlternativaDeMercado 
     limitacoes: value.disadvantages ?? undefined,
     fonte: value.sourceReference ?? undefined,
     selecionada: value.selected,
+    // O servidor da API de antes da ADR-166 não manda os itens.
+    itens: (value.items ?? []).map((item) => ({
+      id: item.id,
+      descricao: item.description,
+      unidade: item.unit,
+      quantidade: item.quantity,
+      ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
+      ...(item.calculation ? { conta: item.calculation } : {}),
+      substitui: item.replaces.map((s) => ({
+        itemId: s.itemId,
+        descricao: s.description,
+        total: s.total,
+        ...(s.unit ? { unidade: s.unit } : {}),
+      })),
+      avisos: item.warnings,
+      premissas: item.assumptions,
+    })),
   };
 }
 
@@ -1909,6 +1934,43 @@ export async function atualizarAlternativaDeMercado(
     `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativeId)}`,
     { method: "PUT", body: corpoDaAlternativa(value) },
   ));
+}
+
+const rotaDosItens = (processoId: string, alternativaId: string) =>
+  `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativaId)}/items`;
+
+/** Troca a lista inteira do que se compra na alternativa; vazia, volta a valer o que os DFDs pediram (§181). */
+export async function salvarItensDaSolucao(processoId: string, alternativaId: string, linhas: LinhaDaSolucao[]) {
+  const corpo: components["schemas"]["SolutionItemsRequest"] = {
+    items: linhas.map((linha) => ({
+      description: linha.descricao.trim(),
+      unit: linha.unidade.trim(),
+      quantity: parseValorBR(linha.quantidade),
+      catalogCode: linha.codigoCatalogo || undefined,
+      calculation: linha.conta.trim() || undefined,
+      replaces: linha.substitui,
+    })),
+  };
+  return alternativaDaApi(await requisicaoProtegida<AlternativaDeMercadoApi>(
+    rotaDosItens(processoId, alternativaId),
+    { method: "PUT", body: JSON.stringify(corpo) },
+  ));
+}
+
+/** A proposta da IA do que se compra na alternativa. Não grava: o servidor público confere e salva. */
+export async function proporItensDaSolucao(processoId: string, alternativaId: string): Promise<ItemProposto[]> {
+  const resposta = await requisicaoProtegida<components["schemas"]["SolutionProposalResponse"]>(
+    `${rotaDosItens(processoId, alternativaId)}/proposal`,
+    { method: "POST" },
+  );
+  return resposta.items.map((item) => ({
+    descricao: item.description,
+    unidade: item.unit,
+    ...(item.quantity == null ? {} : { quantidade: item.quantity }),
+    ...(item.calculation ? { conta: item.calculation } : {}),
+    substitui: item.replaces,
+    ...(item.note ? { falta: item.note } : {}),
+  }));
 }
 
 export async function removerAlternativaDeMercado(processoId: string, alternativeId: string) {

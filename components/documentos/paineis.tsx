@@ -19,13 +19,15 @@ import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/es
 import { Th } from "@/components/shared/tabela"
 import {
   usePrecoDeReferencia,
+  useAlternativasDeMercado,
   useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
   useOrcamentoSigiloso,
   useProcesso,
   useSecoes,
 } from "@/lib/api/hooks"
-import type { DfdAnexado, ItemConsolidado } from "@/lib/api/procurement-client"
+import type { AlternativaDeMercado, DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
+import { conversaoDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { metodoCitado } from "@/lib/dominio/estimativa"
 import { fonteDeclarada, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
 import {
@@ -210,6 +212,9 @@ function PainelQuantidades({
   const showToast = useToast()
 
   const itens = consolidacao.data?.itens ?? []
+  // A solução que compra outra coisa entra na memória com a conta que a liga ao que os DFDs pediram (§181).
+  const alternativas = useAlternativasDeMercado(processoId)
+  const solucao = alternativas.data?.find((alternativa) => alternativa.selecionada && alternativa.itens.length > 0)
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
@@ -224,6 +229,13 @@ function PainelQuantidades({
       ) : (
         <div className="flex flex-col gap-3">
           <TabelaDeQuantidades itens={itens} />
+          {solucao && (
+            <InfoBanner tone="info">
+              {`Na solução escolhida (${solucao.nome}), cota-se: ${solucao.itens
+                .map((item) => `${item.descricao}, ${formatNumeroBR(item.quantidade)} ${rotuloDaUnidade(item.unidade)}`)
+                .join("; ")}.`}
+            </InfoBanner>
+          )}
         </div>
       )}
 
@@ -248,10 +260,10 @@ function PainelQuantidades({
           texto={rascunho}
           setTexto={setRascunho}
           preenchimentos={
-            itens.length > 0
+            itens.length > 0 && !alternativas.isLoading
               ? [
                   dadosDoProcesso("escreve a memória a partir das quantidades dos DFDs.", () => {
-                    const texto = memoriaDasQuantidades(itens)
+                    const texto = memoriaDasQuantidades(itens, solucao)
                     showToast("Memória de cálculo preenchida a partir dos DFDs. Revise antes de salvar.")
                     return texto
                   }),
@@ -316,7 +328,10 @@ function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
  * deixa entre colchetes o que só quem conduz o processo sabe: o critério que
  * levou àquela quantidade.
  */
-export function memoriaDasQuantidades(itens: ItemConsolidado[]): string {
+export function memoriaDasQuantidades(
+  itens: ItemConsolidado[],
+  solucao?: Pick<AlternativaDeMercado, "nome" | "itens">,
+): string {
   // Em tabela (§100): uma linha por pedido de secretaria e, quando mais de uma
   // pediu o mesmo item, a linha do total dele. Unidades divergentes não somam,
   // e a linha do total diz isso em vez de afirmar um número.
@@ -349,6 +364,7 @@ export function memoriaDasQuantidades(itens: ItemConsolidado[]): string {
     "As quantidades abaixo resultam da consolidação dos Documentos de Formalização de Demanda "
       + "apresentados pelas secretarias requisitantes:",
     tabelaEmTexto([["Item", ...(comCodigo ? ["CATMAT/CATSER"] : []), "Secretaria", "Quantidade", "Unidade"], ...linhas]),
+    ...(solucao ? [conversaoDaSolucao(solucao.nome, solucao.itens)] : []),
     "[Descrever o critério que fundamenta as quantidades (histórico de consumo, demanda "
       + "projetada, número de unidades atendidas) e os documentos que lhe dão suporte.]",
   ].join("\n")
@@ -386,6 +402,7 @@ function PainelValor({
   // Com o orçamento sigiloso, este documento cita o art. 24 no lugar da memória de cálculo (§175).
   const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
   const dfds = useDfdsDoProcesso(processoId)
+  const consolidacao = useConsolidacaoDaDemanda(processoId)
   const processo = useProcesso(processoId)
   /*
     A forma de cálculo e a fonte são do processo (ADR-051 do back-end): ETP, TR
@@ -442,7 +459,34 @@ function PainelValor({
     !formaDeclarada
     && itensDaReferencia.some((i) => i.pendencia !== "fora-da-demanda" && i.considerados > 0)
 
-  const itens = (dfds.data ?? []).flatMap((dfd) =>
+  /*
+    A solução escolhida pode comprar outra coisa (§181): o item do DFD que ela substitui sai da conta, e o
+    dela entra, com a quantidade dela e sem preço preliminar.
+  */
+  const pedidos = new Set((consolidacao.data?.itens ?? []).map((item) => chaveDoItem(item.descricao)))
+  const cotados = new Set((consolidacao.data?.itensCotados ?? []).map((item) => chaveDoItem(item.descricao)))
+  const daSolucao = (consolidacao.data?.itensCotados ?? []).filter((item) => !pedidos.has(chaveDoItem(item.descricao)))
+  const linhasCotadas = [
+    ...(dfds.data ?? []).map((dfd) => ({
+      nomeDoArquivo: dfd.nomeDoArquivo,
+      secretaria: dfd.secretaria,
+      itens: dfd.itens.filter((item) => {
+        const chave = chaveDoItem(item.descricao)
+        return !pedidos.has(chave) || cotados.has(chave)
+      }),
+    })),
+    {
+      nomeDoArquivo: "",
+      secretaria: "",
+      itens: daSolucao.map((item): ItemDoDfd => ({
+        descricao: item.descricao,
+        unidade: item.unidade,
+        quantidade: formatNumeroBR(item.total),
+        ...(item.codigoCatalogo ? { codigoCatalogo: item.codigoCatalogo } : {}),
+      })),
+    },
+  ]
+  const itens = linhasCotadas.flatMap((dfd) =>
     dfd.itens.map((item) => {
       const chave = chaveDoItem(item.descricao)
       const apurado = apuradoDe(chave)
@@ -516,7 +560,8 @@ function PainelValor({
     desconsiderado na Cotação, e a memória o gravaria no documento. O total segue na tela e troca
     quando a resposta chega; o "Preencher" volta com ela.
   */
-  const comOsNumeros = dfds.isSuccess && referencia.isSuccess && !referencia.isFetching && !sigilo.isPending
+  const erroDosItens = dfds.error ?? consolidacao.error
+  const comOsNumeros = dfds.isSuccess && consolidacao.isSuccess && !consolidacao.isFetching && referencia.isSuccess && !referencia.isFetching && !sigilo.isPending
 
   /*
     As linhas da memória. O item com preço apurado entra uma vez, com a quantidade consolidada, o
@@ -561,12 +606,12 @@ function PainelValor({
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
-      {dfds.isError ? (
+      {erroDosItens ? (
         // A consulta em erro não é demanda vazia: a tela não diz que o processo não tem itens.
         <InfoBanner tone="warning">
-          {fraseDoErro("Não foi possível carregar os itens dos DFDs.", dfds.error)}
+          {fraseDoErro("Não foi possível carregar os itens dos DFDs.", erroDosItens)}
         </InfoBanner>
-      ) : dfds.isPending || referencia.isPending || processo.isPending ? (
+      ) : dfds.isPending || consolidacao.isPending || referencia.isPending || processo.isPending ? (
         <InlineSpinner label="Somando os itens precificados..." />
       ) : itens.length === 0 ? (
         <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>
@@ -711,6 +756,7 @@ function PainelValor({
                       fonte,
                       metodoDaPesquisa,
                       pesquisaSemMetodo,
+                      daSolucao.length > 0,
                     )
                     showToast("Memória de cálculo preenchida a partir dos itens. Revise antes de salvar.")
                     return texto
@@ -778,7 +824,12 @@ export function memoriaDoValor(
   metodo: MetodoDeApuracao | null = null,
   /** Há preços coletados, mas a forma de cálculo não foi declarada: a pesquisa ainda não entra (§166). */
   pesquisaSemMetodo = false,
+  /** A solução escolhida compra item que não é o dos DFDs (§181). */
+  comSolucao = false,
 ): string {
+  const quantidades = comSolucao
+    ? "quantidades dos Documentos de Formalização de Demanda e da solução escolhida:"
+    : "quantidades consolidadas dos Documentos de Formalização de Demanda:"
   // Em tabela (§100). A origem de cada preço fica na linha dele, com a frase
   // do método por extenso: é ela que a estimativa relê (metodoCitado) e troca
   // quando o método do processo muda (memoriaEmDia).
@@ -811,10 +862,9 @@ export function memoriaDoValor(
   const partes = [
     daPesquisa === itens.length
       ? "O valor estimado da contratação resulta dos preços unitários apurados na pesquisa de"
-        + " preços, aplicados às quantidades consolidadas dos Documentos de Formalização de"
-        + " Demanda:"
+        + ` preços, aplicados às ${quantidades}`
       : "O valor estimado da contratação resulta dos preços unitários referenciais aplicados às "
-        + "quantidades consolidadas dos Documentos de Formalização de Demanda:",
+        + quantidades,
     tabelaEmTexto([
       [
         "Item",

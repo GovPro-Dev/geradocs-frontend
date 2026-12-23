@@ -298,8 +298,79 @@ describe("alternativas de mercado", () => {
     const { listarAlternativasDeMercado } = await carregarClienteLimpo()
     await expect(listarAlternativasDeMercado("processo")).resolves.toEqual([{
       id: "alt-1", nome: "Compra", descricao: "Aquisição", vantagens: "Patrimônio",
-      limitacoes: undefined, fonte: "Contrato similar", selecionada: true,
+      limitacoes: undefined, fonte: "Contrato similar", selecionada: true, itens: [],
     }])
+  })
+
+  it("traduz o que se compra na solução, com e sem conta (decisão 181)", async () => {
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () =>
+      HttpResponse.json([{ id: "alt-1", name: "Outsourcing", description: "Páginas", selected: true, items: [
+        { id: "i1", description: "Página impressa", unit: "Página", quantity: 100000, catalogCode: "27502",
+          calculation: "40 × 2.500 = 100.000", warnings: ["O DFD mudou."], assumptions: ["2.500"],
+          replaces: [
+            { itemId: "t1", description: "Toner", total: 40, unit: "Unidade" },
+            { itemId: "t2", description: "Papel", total: 10, unit: null },
+          ] },
+        { id: "i2", description: "Instalação", unit: "Serviço", quantity: 1, warnings: [], assumptions: [], replaces: [] },
+      ] }]),
+    ))
+    const { listarAlternativasDeMercado } = await carregarClienteLimpo()
+    const [alternativa] = await listarAlternativasDeMercado("processo")
+    expect(alternativa!.itens).toEqual([
+      { id: "i1", descricao: "Página impressa", unidade: "Página", quantidade: 100000, codigoCatalogo: "27502",
+        conta: "40 × 2.500 = 100.000", avisos: ["O DFD mudou."], premissas: ["2.500"],
+        substitui: [
+          { itemId: "t1", descricao: "Toner", total: 40, unidade: "Unidade" },
+          { itemId: "t2", descricao: "Papel", total: 10 },
+        ] },
+      { id: "i2", descricao: "Instalação", unidade: "Serviço", quantidade: 1, avisos: [], premissas: [], substitui: [] },
+    ])
+  })
+
+  it("salva a lista do que se compra e lê a proposta da IA (decisão 181)", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/processo/market-alternatives/alt-1/items`, async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({ id: "alt-1", name: "Outsourcing", description: "Páginas", selected: true, items: [] })
+      }),
+      http.post(`${urlDaApi}/procurement-processes/processo/market-alternatives/alt-1/items/proposal`, () =>
+        HttpResponse.json({ items: [
+          { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null },
+          { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses." },
+        ] })),
+    )
+    const { salvarItensDaSolucao, proporItensDaSolucao } = await carregarClienteLimpo()
+    await salvarItensDaSolucao("processo", "alt-1", [
+      { descricao: " Página ", unidade: " Página ", quantidade: "100.000,00", codigoCatalogo: "27502",
+        conta: " 40 × 2.500 = 100.000 ", substitui: ["t1"] },
+      { descricao: "Instalação", unidade: "Serviço", quantidade: "1", codigoCatalogo: "", conta: " ", substitui: [] },
+    ])
+    expect(corpo).toEqual({ items: [
+      { description: "Página", unit: "Página", quantity: 100000, catalogCode: "27502",
+        calculation: "40 × 2.500 = 100.000", replaces: ["t1"] },
+      { description: "Instalação", unit: "Serviço", quantity: 1, replaces: [] },
+    ] })
+    await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual([
+      { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"] },
+      { descricao: "Mensalidade", unidade: "Mês", substitui: [], falta: "Informe os meses." },
+    ])
+  })
+
+  it("o que se cota vem separado do que os DFDs pediram; o servidor antigo não o manda (decisão 181)", async () => {
+    const item = (id: string, catalogCode?: string) => ({
+      id, description: id, unit: "UN", total: 1, summable: true, catalogCode,
+      byDepartment: [{ departmentName: "Educação", quantity: 1, unit: "UN" }],
+    })
+    const responder = (corpo: object) =>
+      servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => HttpResponse.json(corpo)))
+    responder({ items: [item("toner")], pricedItems: [item("pagina", "27502")], incongruences: [] })
+    const { consolidacaoDaDemanda } = await carregarClienteLimpo()
+    const demanda = await consolidacaoDaDemanda("processo")
+    expect(demanda.itens.map((i) => i.id)).toEqual(["toner"])
+    expect(demanda.itensCotados).toMatchObject([{ id: "pagina", codigoCatalogo: "27502" }])
+    responder({ items: [item("toner")], incongruences: [] })
+    expect((await consolidacaoDaDemanda("processo")).itensCotados.map((i) => i.id)).toEqual(["toner"])
   })
 
   it("envia campos normalizados ao registrar e permite remover", async () => {

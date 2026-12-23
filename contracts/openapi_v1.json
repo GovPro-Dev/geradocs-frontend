@@ -2033,9 +2033,15 @@
               "$ref" : "#/components/schemas/ConsolidatedItemView"
             },
             "type" : "array"
+          },
+          "pricedItems" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ConsolidatedItemView"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "incongruences", "items" ],
+        "required" : [ "incongruences", "items", "pricedItems" ],
         "type" : "object"
       },
       "DemandItemRequest" : {
@@ -4896,6 +4902,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SolutionItemView"
+            },
+            "type" : "array"
+          },
           "name" : {
             "type" : "string"
           },
@@ -4910,7 +4922,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "description", "id", "name", "selected", "updatedAt" ],
+        "required" : [ "createdAt", "description", "id", "items", "name", "selected", "updatedAt" ],
         "type" : "object"
       },
       "MarketExamplesResponse" : {
@@ -6633,6 +6645,34 @@
         "required" : [ "opening", "start" ],
         "type" : "object"
       },
+      "ProposedItem" : {
+        "properties" : {
+          "calculation" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "replaces" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "replaces", "unit" ],
+        "type" : "object"
+      },
       "ProposedSegment" : {
         "properties" : {
           "block" : {
@@ -7915,6 +7955,25 @@
           }
         },
         "required" : [ "sectionCodesInOrder" ],
+        "type" : "object"
+      },
+      "ReplacedItemView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "itemId", "total" ],
         "type" : "object"
       },
       "RequestOutcome" : {
@@ -9208,6 +9267,112 @@
           }
         },
         "required" : [ "candidates", "from", "index", "item", "query", "terms", "termsRequired", "to", "totalCandidates", "triageAvailable" ],
+        "type" : "object"
+      },
+      "SolutionItemInput" : {
+        "properties" : {
+          "calculation" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "quantity" : {
+            "exclusiveMinimum" : 0,
+            "type" : "number"
+          },
+          "replaces" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "unit" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "quantity", "unit" ],
+        "type" : "object"
+      },
+      "SolutionItemView" : {
+        "properties" : {
+          "assumptions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "calculation" : {
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "replaces" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReplacedItemView"
+            },
+            "type" : "array"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "assumptions", "description", "id", "quantity", "replaces", "unit", "warnings" ],
+        "type" : "object"
+      },
+      "SolutionItemsRequest" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SolutionItemInput"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "SolutionProposalResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProposedItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
         "type" : "object"
       },
       "SortObject" : {
@@ -18014,6 +18179,88 @@
           }
         },
         "tags" : [ "market-alternative-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items" : {
+      "put" : {
+        "operationId" : "saveSolutionItems",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alternativeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolutionItemsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Define o que se compra na alternativa de mercado",
+        "tags" : [ "market-alternative-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items/proposal" : {
+      "post" : {
+        "operationId" : "proposeSolutionItems",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alternativeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SolutionProposalResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Propõe com IA o que se compra na alternativa de mercado",
+        "tags" : [ "solution-proposal-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/market-examples" : {

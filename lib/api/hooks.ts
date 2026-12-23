@@ -156,6 +156,8 @@ import {
   registrarAlternativaDeMercado,
   atualizarAlternativaDeMercado,
   removerAlternativaDeMercado,
+  proporItensDaSolucao,
+  salvarItensDaSolucao,
   registrarDfd,
   removerColeta,
   consultarPrecoDeReferencia,
@@ -171,6 +173,7 @@ import {
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
 import * as api from "@/lib/api/client"
+import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
 import {
@@ -1570,6 +1573,8 @@ export function useRegistrarDfd(processoId: string) {
  */
 function recarregarDemanda(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
+  // A conta da solução escolhida é conferida contra os DFDs (§181).
+  void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
   recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["versoes-dfd", processoId] })
@@ -2377,8 +2382,10 @@ export function useAlternativasDeMercado(processoId: string) {
 
 function recarregarAlternativas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
-  // A solução escolhida que muda avisa os documentos que citam a de antes (§177).
-  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+  // A solução escolhida define o que se cota: mudam os itens, o preço e o valor (§181), e com o valor os avisos dos
+  // documentos que citam a de antes (§177).
+  void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
+  recarregarPrecoDeReferencia(queryClient, processoId)
 }
 
 export function useRegistrarAlternativaDeMercado(processoId: string) {
@@ -2395,6 +2402,23 @@ export function useAtualizarAlternativaDeMercado(processoId: string) {
     mutationFn: (input: { id: string; dados: DadosDaAlternativaDeMercado }) =>
       atualizarAlternativaDeMercado(processoId, input.id, input.dados),
     onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** Troca o que se compra na alternativa (§181). */
+export function useSalvarItensDaSolucao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; linhas: LinhaDaSolucao[] }) =>
+      salvarItensDaSolucao(processoId, input.alternativaId, input.linhas),
+    onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** A proposta da IA do que se compra na alternativa. Não grava nada. */
+export function useProporItensDaSolucao(processoId: string) {
+  return useMutation({
+    mutationFn: (alternativaId: string) => acompanharIa(() => proporItensDaSolucao(processoId, alternativaId)),
   })
 }
 

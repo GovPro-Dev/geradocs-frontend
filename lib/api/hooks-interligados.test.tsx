@@ -12,6 +12,8 @@ import {
   useRemoverAlternativaDeMercado,
   useRemoverDfd,
   useRemoverDotacao,
+  useProporItensDaSolucao,
+  useSalvarItensDaSolucao,
 } from "@/lib/api/hooks"
 import { processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
@@ -53,6 +55,8 @@ beforeEach(() => {
     http.delete(`${RAIZ}/budget-appropriations/:d`, () => new HttpResponse(null, { status: 204 })),
     http.post(`${RAIZ}/market-alternatives`, () => HttpResponse.json(SOLUCAO, { status: 201 })),
     http.put(`${RAIZ}/market-alternatives/:a`, () => HttpResponse.json(SOLUCAO)),
+    http.put(`${RAIZ}/market-alternatives/:a/items`, () => HttpResponse.json(SOLUCAO)),
+    http.post(`${RAIZ}/market-alternatives/:a/items/proposal`, () => HttpResponse.json({ items: [] })),
     http.delete(`${RAIZ}/market-alternatives/:a`, () => new HttpResponse(null, { status: 204 })),
     http.delete(`${RAIZ}/dfds/:d`, () => new HttpResponse(null, { status: 204 })),
   )
@@ -75,6 +79,10 @@ describe("o que muda no processo relê os avisos dos documentos", () => {
       return () => m.mutateAsync({ id: "s1", dados: DADOS_DA_SOLUCAO })
     }],
     ["solução retirada", () => { const m = useRemoverAlternativaDeMercado(PROCESSO); return () => m.mutateAsync("s1") }],
+    ["itens da solução", () => {
+      const m = useSalvarItensDaSolucao(PROCESSO)
+      return () => m.mutateAsync({ alternativaId: "s1", linhas: [] })
+    }],
     ["DFD retirado", () => { const m = useRemoverDfd(PROCESSO); return () => m.mutateAsync("f1") }],
   ] as [string, () => () => Promise<unknown>][])("%s", async (_nome, usar) => {
     const { invalidou, wrapper } = ambiente()
@@ -83,6 +91,25 @@ describe("o que muda no processo relê os avisos dos documentos", () => {
       await result.current()
     })
     await waitFor(() => expect(invalidou).toHaveBeenCalledWith({ queryKey: ["avisos-do-documento", PROCESSO] }))
+  })
+
+  it("a solução que muda relê o que se cota e o preço; a proposta da IA não relê nada (decisão 181)", async () => {
+    const { invalidou, wrapper } = ambiente()
+    const { result } = renderHook(
+      () => ({ salvar: useSalvarItensDaSolucao(PROCESSO), propor: useProporItensDaSolucao(PROCESSO) }),
+      { wrapper },
+    )
+    await act(async () => {
+      expect(await result.current.propor.mutateAsync("s1")).toEqual([])
+    })
+    const relidas = () => invalidou.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey))
+    expect(relidas().some((chave) => chave.includes(PROCESSO))).toBe(false)
+    await act(async () => {
+      await result.current.salvar.mutateAsync({ alternativaId: "s1", linhas: [] })
+    })
+    for (const chave of ["consolidacao-demanda", "alternativas", "preco-de-referencia"]) {
+      expect(relidas().some((relida) => relida.includes(chave)), chave).toBe(true)
+    }
   })
 
   it("o DFD que muda relê também o limite da dispensa e o painel de caminhos", async () => {

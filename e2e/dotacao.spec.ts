@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comDocumentoDe, comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
  * A dotação orçamentária, do cadastro à seção.
@@ -23,69 +23,6 @@ const CREDITO = {
   fiscalYear: 2026,
   amount: 485000,
   registeredAt: "2026-08-28T12:00:00Z",
-}
-
-/**
- * O documento do tipo pedido, com o código da seção que carrega o painel.
- *
- * <p>O painel é ligado por **código de seção** dentro do tipo — 9 no Contrato,
- * 12 no Edital —, e o fixture geral devolve as seções do ETP. Sem isto, a seção
- * da dotação simplesmente não existiria na trilha.
- */
-async function comDocumentoDe(
-  page: import("@playwright/test").Page,
-  tipo: string,
-  codigo: string,
-  titulo: string,
-  /** O que o servidor acrescenta depois das seções, lido a cada pedido. */
-  depoisDasSecoes: () => unknown[] = () => [],
-) {
-  const secoes = new Map<string, string>()
-  const documento = () => ({
-    id: "5c4d3e2f-1111-4222-8333-444455556666",
-    processId: processo.id,
-    documentType: tipo,
-    currentVersion: 0,
-    finalized: false,
-    progress: 0,
-    canGenerate: false,
-    sections: [
-      {
-        sectionCode: "1",
-        position: 1,
-        title: `Seção 1 do ${tipo}`,
-        legalBasis: "Art. 25, caput, Lei 14.133/21",
-        hint: "Demonstre o que a seção pede.",
-        required: true,
-        content: secoes.get("1") ?? "",
-        dispensationJustification: null,
-        resolved: false,
-      },
-      {
-        sectionCode: codigo,
-        position: 2,
-        title: titulo,
-        legalBasis: "Art. 150, Lei 14.133/21",
-        hint: "Indique a dotação orçamentária que suportará a despesa.",
-        required: true,
-        content: secoes.get(codigo) ?? "",
-        dispensationJustification: null,
-        resolved: false,
-      },
-    ],
-    pendingRequiredSections: [],
-    silentGaps: [],
-    body: depoisDasSecoes(),
-  })
-  await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
-    rota.fulfill({ json: documento() }),
-  )
-  await page.route(`${API}/procurement-processes/*/documents/*/sections/*`, async (rota) => {
-    const corpo = rota.request().postDataJSON() as { content?: string }
-    const alvo = new URL(rota.request().url()).pathname.split("/").pop() ?? "1"
-    secoes.set(alvo, corpo.content ?? "")
-    await rota.fulfill({ json: documento() })
-  })
 }
 
 /** O servidor guarda o que recebe: é o que faz a travessia valer. */
