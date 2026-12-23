@@ -143,7 +143,9 @@ describe("o pedido de cotação", () => {
     expect(screen.getByText("Do DFD. Confira.")).toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Garantia" })).toHaveValue("")
 
-    await digitar("Pagamento", "Em até 20 dias.")
+    // No ofício, a condição é uma linha só: a quebra vira espaço.
+    await digitar("Pagamento", "Em até{enter}20 dias.")
+    expect(screen.getByRole("textbox", { name: "Pagamento" })).toHaveValue("Em até 20 dias.")
     expect(screen.queryByText('Do TR, "Pagamento". Confira.')).not.toBeInTheDocument()
   })
 
