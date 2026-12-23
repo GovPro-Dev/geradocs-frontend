@@ -6,6 +6,7 @@ import { problema, processoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 
 /**
  * A capa do processo e a reabertura.
@@ -464,5 +465,28 @@ describe("a capa do processo: a âncora do cartão de reabrir", () => {
 
     expect(await screen.findByRole("button", { name: "Encerrar Processo" })).toBeInTheDocument()
     expect(rolar).not.toHaveBeenCalled()
+  })
+})
+
+describe("a capa do processo: o valor estimado (§177)", () => {
+  const campo = () => screen.getByText("Valor Estimado").parentElement!
+
+  it("com a pesquisa completa, mostra o valor dela e diz de onde veio", async () => {
+    comOProcesso(processoApi)
+    comValorDaContratacao(300000, "PRICE_RESEARCH")
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByText("Da pesquisa de preços")).toBeInTheDocument()
+    expect(campo()).toHaveTextContent("R$ 300.000,00")
+  })
+
+  it("sem pesquisa completa, segue o declarado, sem outra frase", async () => {
+    comOProcesso(processoApi)
+    comValorDaContratacao(processoApi.estimatedValue, "DECLARED")
+    renderizar(<PaginaDoProcesso />)
+
+    await screen.findByText("Valor Estimado")
+    expect(campo()).toHaveTextContent("R$ 485.000,00")
+    expect(screen.queryByText("Da pesquisa de preços")).not.toBeInTheDocument()
   })
 })
