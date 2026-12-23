@@ -39,6 +39,12 @@ import {
   type EscolhaDaNorma,
 } from "@/lib/api/conferencia-da-pesquisa-client"
 import {
+  gravarPedidoDeCotacao,
+  listarPedidosDeCotacao,
+  sugerirFornecedores,
+  type GravacaoDoPedido,
+} from "@/lib/api/pesquisa-direta-client"
+import {
   buscarPrecosPorTexto,
   buscarPrecosPublicos,
   importarPrecosDoIndice,
@@ -257,6 +263,8 @@ export const chaves = {
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
   conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
+  pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
+  fornecedoresSugeridos: (id: string, itemId: string) => ["fornecedores-sugeridos", id, itemId] as const,
   todasAsConferenciasDaPesquisa: ["conferencia-da-pesquisa"] as const,
   normaDaPesquisa: ["norma-da-pesquisa"] as const,
   buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
@@ -2050,12 +2058,54 @@ export function useAnexarDocumentoDaColeta(processoId: string) {
   })
 }
 
-/** Retira uma coleta da pesquisa. */
+/** Retira uma coleta da pesquisa. O pedido de cotação de onde ela veio perde a ligação (§174). */
 export function useRemoverColeta(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (coletaId: string) => removerColeta(processoId, coletaId),
-    onSuccess: () => recarregarColetas(queryClient, processoId),
+    onSuccess: () => {
+      recarregarColetas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+    },
+  })
+}
+
+/** Os pedidos de cotação da pesquisa direta com fornecedores (§174). */
+export function usePedidosDeCotacao(processoId: string) {
+  return useQuery({
+    queryKey: chaves.pedidosDeCotacao(processoId),
+    queryFn: () => listarPedidosDeCotacao(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * As gravações do pedido de cotação. Todas mudam a lista, a conferência, a trilha e o anexo da Cotação; a
+ * proposta registrada muda também os preços coletados e o de referência.
+ */
+export function useGravarPedidoDeCotacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (gravacao: GravacaoDoPedido) => gravarPedidoDeCotacao(processoId, gravacao),
+    onSuccess: async (_, gravacao) => {
+      recarregarColetas(queryClient, processoId)
+      // A sugestão diz quem já recebeu pedido: a próxima abertura relê.
+      void queryClient.invalidateQueries({ queryKey: ["fornecedores-sugeridos", processoId] })
+      const lista = queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+      // Espera a lista nova: a tela fecha o formulário já com o pedido no lugar. Na exclusão não espera: a
+      // linha sairia da tela antes de ela dizer que excluiu.
+      if (gravacao.acao !== "excluir") await lista
+    },
+  })
+}
+
+/** Quem venceu compras parecidas com o item no PNCP. Só sai quando o servidor pede. */
+export function useFornecedoresSugeridos(processoId: string, itemId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.fornecedoresSugeridos(processoId, itemId),
+    queryFn: () => sugerirFornecedores(processoId, itemId),
+    enabled: ligada && processoId !== "" && itemId !== "",
+    staleTime: 5 * 60 * 1000,
   })
 }
 

@@ -33,6 +33,8 @@ import type {
   TipoDaFonte,
 } from "@/lib/api/procurement-client"
 import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
+import type { PedidoDeCotacao } from "@/lib/api/pesquisa-direta-client"
+import { linhasDaPesquisaDireta } from "@/lib/dominio/pesquisa-direta"
 import { formatBRL, formatData, formatNumeroBR, parseValorBR } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
@@ -321,10 +323,13 @@ export function textoDasFontes(
    * servidor do órgão gravou, item a item, e só aparece onde a norma do processo a pede.
    */
   conferencia?: ConferenciaDaPesquisa,
+  /** Os pedidos de cotação do processo (§174): os enviados entram com o envio, o prazo e o desfecho. */
+  pedidos: PedidoDeCotacao[] = [],
 ): string {
   const fontes = fontesConsultadas(coletas)
   const fornecedores = fornecedoresIdentificados(coletas)
   const escolha = justificativaDaRegra(conferencia, "SUPPLIER_CHOICE", null)
+  const poucos = justificativaDaRegra(conferencia, "DIRECT_FEWER_THAN_THREE", null)
   return [
     "A pesquisa de preços foi realizada com base nos parâmetros do Art. 23, § 1º, da"
       + " Lei 14.133/21, tendo sido consultadas as seguintes fontes:",
@@ -335,6 +340,7 @@ export function textoDasFontes(
             + fornecedores.map((f) => `- ${f}`).join("\n"),
         ]
       : []),
+    ...linhasDaPesquisaDireta(pedidos),
     ...(conferencia
       ? [
           ...conferencia.achados
@@ -351,6 +357,13 @@ export function textoDasFontes(
                 escolha !== null
                   ? `Escolha dos fornecedores consultados na pesquisa direta: ${comPonto(escolha)}`
                   : "[Justificar a escolha dos fornecedores consultados na pesquisa direta.]",
+              ]
+            : []),
+          ...(temAchado(conferencia, "DIRECT_FEWER_THAN_THREE", null)
+            ? [
+                poucos !== null
+                  ? `Consulta a menos de três fornecedores na pesquisa direta: ${comPonto(poucos)}`
+                  : "[Justificar a consulta a menos de três fornecedores na pesquisa direta.]",
               ]
             : []),
         ]

@@ -920,6 +920,15 @@ describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
     expect(secaoDoTexto.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it("o anexo da pesquisa direta vem antes do dos comprovantes (§174)", async () => {
+    renderizar(etapa([{ ...ANEXO, id: "ANEXO_PESQUISA_DIRETA", titulo: "Anexo: Pesquisa Direta com Fornecedores", texto: "Pedido nº 1." }, ANEXO]))
+
+    const direta = await screen.findByText("Anexo: Pesquisa Direta com Fornecedores")
+    const comprovantes = screen.getByText("Anexo: Comprovantes dos Preços")
+    expect(direta.compareDocumentPosition(comprovantes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/ANEXO_PESQUISA_DIRETA/)).not.toBeInTheDocument()
+  })
+
   it("sem anexo, a prévia é só a das seções", async () => {
     renderizar(etapa())
 

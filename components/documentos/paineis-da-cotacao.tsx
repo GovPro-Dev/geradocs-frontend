@@ -22,6 +22,7 @@ import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
+import { PesquisaDireta } from "@/components/documentos/pesquisa-direta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
 import { Lista } from "@/components/shared/lista";
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco";
@@ -35,6 +36,7 @@ import {
   useConsolidacaoDaDemanda,
   useDeclararIndiceDeAtualizacao,
   useDesconsiderarColeta,
+  usePedidosDeCotacao,
   usePrecoDeReferencia,
   useReconferirOrigem,
   useReconsiderarColeta,
@@ -176,6 +178,8 @@ export function PainelDasFontes(props: PropsDoPainel) {
   // Lida ao desenhar, e não só no clique: é o que faz o painel redesenhar quando uma justificativa é gravada.
   const conferida = conferencia.isSuccess ? conferencia.data : undefined;
   const processo = useProcesso(props.processoId);
+  // Os pedidos de cotação (§174): os enviados entram no texto das fontes.
+  const pedidos = usePedidosDeCotacao(props.processoId);
 
   if (coletas.isPending) {
     return (
@@ -195,6 +199,8 @@ export function PainelDasFontes(props: PropsDoPainel) {
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
+        {/* Antes da lista: com dezenas de preços ela empurraria o quadro para longe. */}
+        <PesquisaDireta processoId={props.processoId} somenteLeitura={processo.data?.encerradoEm != null} />
         {coletas.isError ? (
           <p className="m-0 text-sm text-danger">{fraseDoErro(PRECOS_NAO_LISTADOS, coletas.error)}</p>
         ) : serie.length === 0 ? (
@@ -254,11 +260,11 @@ export function PainelDasFontes(props: PropsDoPainel) {
           texto={props.rascunho}
           setTexto={props.setRascunho}
           preenchimentos={
-            // Com a conferência em voo o texto esperaria a justificativa recém-gravada: não é oferecido.
-            serie.length > 0 && !conferencia.isFetching
+            // Com a conferência ou os pedidos em voo, ou sem os pedidos, o texto sairia incompleto: não é oferecido.
+            serie.length > 0 && !conferencia.isFetching && pedidos.isSuccess && !pedidos.isFetching
               ? [
                   dadosDoProcesso("escreve a partir das fontes da pesquisa de preços.", () =>
-                    textoDasFontes(serie, usouPrioritaria, conferida),
+                    textoDasFontes(serie, usouPrioritaria, conferida, pedidos.data),
                   ),
                 ]
               : []

@@ -41,6 +41,7 @@ import {
   waitFor,
   within,
 } from "@/lib/teste/renderizar";
+import { comPedidosDeCotacao, enviadoApi, pedidoApi, ROTA_DOS_PEDIDOS } from "@/lib/teste/pesquisa-direta";
 import { servidor } from "@/lib/teste/servidor-msw";
 
 /**
@@ -303,6 +304,38 @@ async function celulasDaLinha(item: RegExp) {
 }
 
 describe("fornecedores e fontes consultadas", () => {
+  it("os pedidos de cotação enviados entram no texto das fontes (§174)", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPedidosDeCotacao([
+      enviadoApi({ status: "NO_ANSWER", outcome: { kind: "NO_ANSWER", on: "2026-12-22" } }),
+      pedidoApi({ id: "pedido-2", number: 2, supplierName: "Beta Papéis" }),
+    ]);
+    const setRascunho = renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+    const texto = setRascunho.mock.calls.at(-1)?.[0] as string;
+    expect(texto).toContain("Pedido nº 1, Alfa Papéis Ltda. Enviado em 21/12/2026 por e-mail do órgão");
+    expect(texto).toContain("Consultados que não enviaram proposta: Alfa Papéis Ltda.");
+    // O pedido só gerado não foi feito a ninguém: fica fora do texto.
+    expect(texto).not.toContain("Beta Papéis");
+  });
+
+  it("sem preço coletado a pesquisa direta já aparece, e sem os pedidos o texto não é oferecido (§174)", async () => {
+    comColetas([]);
+    comPedidosDeCotacao([pedidoApi()]);
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+    const quadro = await screen.findByRole("region", { name: "Pesquisa Direta com Fornecedores" });
+    expect(await within(quadro).findByText("Nº 1 · Alfa Papéis Ltda")).toBeInTheDocument();
+    cleanup();
+
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    servidor.use(http.get(ROTA_DOS_PEDIDOS, () => new HttpResponse(null, { status: 400 })));
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+    expect(await screen.findByText(PAINEL)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument();
+  });
+
   it("lista as fontes efetivamente usadas, com quantos preços vieram de cada", async () => {
     comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", PAINEL, 25), coleta("Caneta", NOTAS, 1.8)]);
     renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
