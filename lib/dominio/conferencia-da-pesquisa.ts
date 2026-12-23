@@ -126,11 +126,20 @@ export const REGRAS_DAS_FONTES = [
 ] as const
 // As duas dos pedidos de cotação (§174) ficam no quadro da pesquisa direta, que é onde se resolvem.
 export const REGRAS_DA_PESQUISA_DIRETA = ["DIRECT_FEWER_THAN_THREE", "REQUEST_WITHOUT_OUTCOME"] as const
-export const REGRAS_DAS_COLETAS = ["ITEM_NOT_PRICED", "NO_SUPPORT_DOCUMENT"] as const
+export const REGRAS_DAS_COLETAS = [
+  "ITEM_NOT_PRICED",
+  "NO_SUPPORT_DOCUMENT",
+  // As das fontes complementares (§176): resolvem-se corrigindo ou desconsiderando a coleta.
+  "REFERENCE_NOT_IDENTIFIED",
+  "PUBLISHED_REFERENCE_OLD",
+  "POSSIBLE_SAME_PURCHASE",
+] as const
 export const REGRAS_DA_ANALISE = ["BELOW_MINIMUM", "DEVIATING_KEPT", "HIGH_VARIATION"] as const
 // As duas da atualização pelo índice (§173) ficam junto do campo do índice, que é onde se resolvem.
 export const REGRAS_DO_PRECO_DE_REFERENCIA = [
   "PANEL_ABOVE_MEDIAN",
+  // O teto da CMED (§176) fica junto do quadro em que é informado.
+  "ABOVE_CMED_CEILING",
   "PRICE_UPDATE_OFF",
   "PRICE_UPDATE_UNAVAILABLE",
 ] as const

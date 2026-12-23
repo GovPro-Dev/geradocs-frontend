@@ -15,6 +15,7 @@ type ConferenciaApi = components["schemas"]["ResearchComplianceResponse"];
 type AchadoApi = components["schemas"]["ResearchFinding"];
 type NormaApi = components["schemas"]["ResearchNormResponse"];
 type NormaQueValeApi = components["schemas"]["EffectiveNormView"];
+type TetoApi = components["schemas"]["MedicineCeilingView"];
 type ParametrosApi = components["schemas"]["NormParameters"];
 
 export type TipoDaNorma = "IN_65" | "ORGANIZATION" | "LAW_ONLY";
@@ -85,6 +86,25 @@ export interface ElementoDaPesquisa {
   pendente: boolean;
 }
 
+/**
+ * O teto de preço de um medicamento na compra pública: o PMVG da lista da CMED (§176; ADR-161 do back-end). É
+ * limite, e não preço praticado: não entra na conta. O teto por unidade é o servidor da API que calcula.
+ */
+export interface TetoDaCmed {
+  itemId: string;
+  /** O registro na Anvisa, quando informado. */
+  registro: string | null;
+  apresentacao: string;
+  precoDaEmbalagem: number;
+  unidadesPorEmbalagem: number;
+  tetoPorUnidade: number;
+  /** Data AAAA-MM-DD de publicação da lista. */
+  dataDaLista: string;
+}
+
+/** O que o servidor do órgão copia da lista da CMED. */
+export type DadosDoTeto = Omit<TetoDaCmed, "itemId" | "tetoPorUnidade">;
+
 export interface ConferenciaDaPesquisa {
   norma: NormaQueVale;
   /** Se o processo usa recurso da União por transferência voluntária; nulo enquanto ninguém respondeu. */
@@ -95,6 +115,8 @@ export interface ConferenciaDaPesquisa {
   podeConcluir: boolean;
   elementos: ElementoDaPesquisa[];
   achados: AchadoDaPesquisa[];
+  /** O teto da CMED de cada item em que ele foi informado. */
+  tetos: TetoDaCmed[];
 }
 
 const METODOS: Record<NonNullable<ConferenciaApi["suggestedMethod"]>, MetodoDaEstimativa> = {
@@ -165,6 +187,20 @@ export function conferenciaDaApi(resposta: ConferenciaApi): ConferenciaDaPesquis
       pendente: elemento.pending,
     })),
     achados: resposta.findings.map(achadoDaApi),
+    // O servidor da API anterior à etapa dos tetos não manda a lista.
+    tetos: ((resposta.ceilings as TetoApi[] | undefined) ?? []).map(tetoDaApi),
+  };
+}
+
+function tetoDaApi(teto: TetoApi): TetoDaCmed {
+  return {
+    itemId: teto.itemId,
+    registro: teto.registration ?? null,
+    apresentacao: teto.presentation,
+    precoDaEmbalagem: teto.packagePrice,
+    unidadesPorEmbalagem: teto.unitsPerPackage,
+    tetoPorUnidade: teto.unitCeiling,
+    dataDaLista: teto.listDate,
   };
 }
 
@@ -210,6 +246,36 @@ export async function responderRecursoDaUniao(
       method: "PUT",
       body: JSON.stringify({ unionVoluntaryTransfer: resposta }),
     }),
+  );
+}
+
+const rotaDoTeto = (processoId: string, itemId: string) =>
+  `${rotaDaPesquisa(processoId)}/items/${encodeURIComponent(itemId)}/medicine-ceiling`;
+
+/** Grava o teto da CMED de um item, no lugar do que houver. */
+export async function gravarTetoDaCmed(
+  processoId: string,
+  itemId: string,
+  dados: DadosDoTeto,
+): Promise<ConferenciaDaPesquisa> {
+  return conferenciaDaApi(
+    await requisicaoProtegida<ConferenciaApi>(rotaDoTeto(processoId, itemId), {
+      method: "PUT",
+      body: JSON.stringify({
+        ...(dados.registro ? { registration: dados.registro } : {}),
+        presentation: dados.apresentacao,
+        packagePrice: dados.precoDaEmbalagem,
+        unitsPerPackage: dados.unidadesPorEmbalagem,
+        listDate: dados.dataDaLista,
+      }),
+    }),
+  );
+}
+
+/** Retira o teto da CMED de um item. */
+export async function retirarTetoDaCmed(processoId: string, itemId: string): Promise<ConferenciaDaPesquisa> {
+  return conferenciaDaApi(
+    await requisicaoProtegida<ConferenciaApi>(rotaDoTeto(processoId, itemId), { method: "DELETE" }),
   );
 }
 

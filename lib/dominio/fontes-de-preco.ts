@@ -23,6 +23,11 @@ export interface FonteDePreco {
 /** O valor que a tela usa para dizer "não é nenhuma destas". */
 export const OUTRA_FONTE = "__outra__";
 
+/** As duas fontes do inciso III, que abrem o registro guiado (§176). */
+export const FONTE_DE_TABELA = "Tabela de referência aprovada pelo Poder Executivo federal";
+export const FONTE_DE_MIDIA_OU_SITIO =
+  "Pesquisa publicada em mídia especializada ou em sítio eletrônico especializado";
+
 export const FONTES_DE_PRECO: FonteDePreco[] = [
   {
     rotulo: "Painel de Preços do Governo Federal (Compras.gov.br)",
@@ -37,11 +42,11 @@ export const FONTES_DE_PRECO: FonteDePreco[] = [
     fundamento: "Art. 23, § 1º, II, Lei 14.133/21",
   },
   {
-    rotulo: "Tabela de referência aprovada pelo Poder Executivo federal",
+    rotulo: FONTE_DE_TABELA,
     fundamento: "Art. 23, § 1º, III, Lei 14.133/21",
   },
   {
-    rotulo: "Pesquisa publicada em mídia especializada ou em sítio eletrônico especializado",
+    rotulo: FONTE_DE_MIDIA_OU_SITIO,
     fundamento: "Art. 23, § 1º, III, Lei 14.133/21",
   },
   {

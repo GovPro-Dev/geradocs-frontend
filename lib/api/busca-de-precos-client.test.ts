@@ -161,6 +161,24 @@ describe("busca de preços em base pública", () => {
     ])
   })
 
+  it("no Banco de Preços em Saúde a base vai no pedido, e o candidato sem identificador de compra é lido (§176)", async () => {
+    const pedidos: Record<string, string>[] = []
+    servidor.use(
+      http.get(`${BASE}/public-prices`, ({ request }) => {
+        pedidos.push(Object.fromEntries(new URL(request.url).searchParams))
+        const doBps: Record<string, unknown> = { ...buscaApi().candidates[0] }
+        delete doBps.purchaseId
+        return HttpResponse.json({ ...buscaApi(), candidates: [{ ...doBps, base: "HEALTH_PRICE_BANK", unitPrice: 0.0749 }] })
+      }),
+    )
+    const { buscarPrecosPublicos } = await cliente()
+
+    const busca = await buscarPrecosPublicos(PROCESSO, ITEM, { base: "HEALTH_PRICE_BANK", codigo: "268861", tipo: "MATERIAL" })
+
+    expect(pedidos).toEqual([{ base: "HEALTH_PRICE_BANK", catalogCode: "268861", catalogKind: "MATERIAL", size: "500" }])
+    expect(busca.candidatos[0]).toMatchObject({ compra: null, precoUnitario: 0.0749 })
+  })
+
   it("a fonte fora do ar vem como estado, com a frase do servidor, sem consulta e sem candidatos", async () => {
     servidor.use(
       http.get(`${BASE}/public-prices`, () =>

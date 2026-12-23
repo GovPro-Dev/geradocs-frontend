@@ -31,11 +31,14 @@ import {
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
 import {
   consultarConferenciaDaPesquisa,
+  gravarTetoDaCmed,
   justificarRegraDaPesquisa,
   lerNormaDaPesquisa,
   responderRecursoDaUniao,
+  retirarTetoDaCmed,
   trocarNormaDaPesquisa,
   type ConferenciaDaPesquisa,
+  type DadosDoTeto,
   type EscolhaDaNorma,
 } from "@/lib/api/conferencia-da-pesquisa-client"
 import {
@@ -2006,6 +2009,25 @@ export function useJustificarRegraDaPesquisa(processoId: string) {
   return useMutation({
     mutationFn: (entrada: { regra: string; itemId: string | null; texto: string }) =>
       justificarRegraDaPesquisa(processoId, entrada),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Grava o teto da CMED de um item (§176): a conferência volta já comparada com ele. */
+export function useGravarTetoDaCmed(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { itemId: string; dados: DadosDoTeto }) =>
+      gravarTetoDaCmed(processoId, entrada.itemId, entrada.dados),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Retira o teto da CMED de um item. */
+export function useRetirarTetoDaCmed(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (itemId: string) => retirarTetoDaCmed(processoId, itemId),
     onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
   })
 }
