@@ -337,6 +337,7 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // O texto de outros documentos na seção (§178): nada a trazer nem mudado.
   await page.route(`${API}/procurement-processes/*/documents/*/sections/*/reuse`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/check`, (rota) => rota.fulfill({ json: [] }))
   await page.route(`${API}/procurement-processes/*/documents/*/reuse-changes`, (rota) => rota.fulfill({ json: [] }))
   await page.route(`${API}/procurement-processes/*/market-examples`, (rota) =>
     rota.fulfill({ json: { count: 0, text: "" } }),

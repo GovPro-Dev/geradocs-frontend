@@ -19,6 +19,7 @@ import {
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
+import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   corpoDoDocumento,
@@ -268,6 +269,7 @@ export function EtapaFinal({
           />
         </>
       )}
+      <ConferenciaDoProcesso processoId={processoId} tipo={tipo} onIrParaSecao={onIrParaSecao} />
       <MudancasNasOrigens
         processoId={processoId}
         tipo={tipo}

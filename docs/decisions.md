@@ -2285,3 +2285,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Orçamento sigiloso:** o servidor da API não oferece a origem que diz o valor ao documento que vai aos fornecedores.
 - **Onde fica:** `lib/dominio/reaproveitamento.ts`, `lib/api/reaproveitamento-client.ts` e os hooks `useOrigensDaSecao`, `useOrigensMudadas` e `useManterTextoDaOrigem`.
 - **Regressão:** processo sem outro documento escrito mostra o editor como antes.
+
+## 179. Conferência do Processo: onde os documentos não dizem a mesma coisa (23/12/2026)
+
+- **Contexto.** O TR com 12 meses de vigência e o contrato com 24, desde o começo, não avisavam ninguém: o aviso de coerência só nasce de uma mudança. Contrato do back-end: ADR-164 (etapa 8A do plano da cotação).
+- **Na capa, acima dos documentos,** uma linha por assunto: "Vigência do contrato: TR: 12 meses · Contrato: 24 meses". "Ver e Resolver" abre a frase de cada um e o atalho da seção. O que compara e o que diverge é do servidor da API; a tela não calcula.
+- **Na etapa "Revisão e Geração",** as mesmas linhas, só as de que o documento participa. O atalho do próprio documento troca de seção sem sair do editor.
+- **Corrigir ou justificar.** O texto corrigido tira a linha. A justificativa tem dois motivos prontos, que podem ser completados, e deixa a linha verde. Em branco, ela sai e a divergência reabre. Nada trava.
+- **Sem divergência,** a capa com dois ou mais documentos gerados diz que está de acordo. Com menos, não diz nada.
+- **Relida a cada abertura e a cada mudança de dado**: a chave fica dentro dos avisos do processo, que já são relidos em todas elas.
+- **Onde fica:** `components/processos/conferencia-do-processo.tsx`, `lib/api/conferencia-client.ts` e os hooks `useConferenciaDoProcesso` e `useJustificarDivergencia`.
+- **Regressão:** processo sem divergência mostra a capa e o editor como antes.

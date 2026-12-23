@@ -16,11 +16,12 @@ const FUNDAMENTO = "Art. 19, § 2º, Lei 14.133/21"
  * Campo de justificativa, com Salvar: o texto salvo aparece no lugar do campo
  * até a pessoa pedir para editar.
  */
-function CampoDeJustificativa({
+export function CampoDeJustificativa({
   chave,
   rotulo,
   salvo,
   pendente,
+  sugestoes = [],
   onSalvar,
 }: {
   /** Onde o digitado fica guardado na aba (§150). */
@@ -28,6 +29,8 @@ function CampoDeJustificativa({
   rotulo: string
   salvo?: string
   pendente: boolean
+  /** Motivos prontos, que enchem o campo e podem ser completados. */
+  sugestoes?: readonly string[]
   onSalvar: (texto: string, aoSalvar: () => void) => void
 }) {
   // Com rascunho na aba, a justificativa já salva abre em edição, com o digitado.
@@ -56,6 +59,15 @@ function CampoDeJustificativa({
       <FormField label={rotulo}>
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} />
       </FormField>
+      {sugestoes.length > 0 && (
+        <span className="flex flex-wrap gap-1.5" role="group" aria-label="Motivos prontos">
+          {sugestoes.map((motivo) => (
+            <Button key={motivo} size="sm" variant="secondary" onClick={() => setTexto(motivo)}>
+              {motivo}
+            </Button>
+          ))}
+        </span>
+      )}
       <span className="flex gap-2">
         <Button
           size="sm"

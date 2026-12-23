@@ -75,6 +75,7 @@ export const EVENTO_LABEL: Record<EventoProcesso, string> = {
   peca_anexada: "Peça dos Autos Anexada",
   peca_corrigida: "Peça dos Autos Corrigida",
   peca_retirada: "Peça dos Autos Retirada",
+  divergencia_justificada: "Divergência entre Documentos Justificada",
   base_documental_consultada: "Documentos Incorporados Consultados pela IA",
   ciencia_envio_ia: "Ciência do Envio à IA",
   modelo_trocado: "Modelo do Documento Trocado",
