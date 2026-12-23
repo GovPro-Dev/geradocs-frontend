@@ -56,6 +56,19 @@ describe("a origem que mudou depois de trazida (§178)", () => {
     expect(screen.getAllByText("Agora")).toHaveLength(2)
   })
 
+  it("o dado que saiu do processo avisa, sem oferecer trazer o que não existe, e pode ser mantido", async () => {
+    const saiu = origemDaSecao({ textoTrazido: "Total: R$ 1.200,00", mudou: true })
+    delete saiu.texto
+    delete saiu.resumo
+    renderizar(<MudancasNasOrigens processoId={PROCESSO} tipo="TR" origens={[saiu]} onTrazer={vi.fn()} />)
+
+    expect(screen.queryByRole("button", { name: "Trazer de Novo" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ver a Mudança" }))
+    expect(screen.getByText("Total: R$ 1.200,00")).toBeInTheDocument()
+    expect(screen.getByText("O dado saiu do processo ou não vale mais para esta seção.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Manter o Texto" })).toBeEnabled()
+  })
+
   it("mantém o texto e avisa", async () => {
     const mantidas = comOrigens([origemMudadaApi()])
     renderizar(<MudancasNasOrigens processoId={PROCESSO} tipo="TR" origens={[mudada]} />)

@@ -2349,5 +2349,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Avisos da busca:** resultado anterior à publicação, preço distante dos demais e preço distante do estimado na compra, este com o valor estimado ao lado.
 - **Triagem da IA de 10 em 10:** o modelo que raciocina demora mais por candidato. O lote menor cabe no prazo, e as marcas chegam aos poucos. A lista segue de 50 em 50.
 - **Proposta da solução:** os avisos da IA (`warnings`) aparecem junto da proposta, como "leu só os primeiros itens".
+- **Dado do processo que a seção trouxe e deixou de valer** (proposta trocada, preço negociado): avisa sem oferecer "Trazer de Novo", porque não há texto novo. "Manter o Texto" encerra o aviso.
+- **"Mudou desde a última versão: texto ou dados do processo."** A API passou a contar o objeto do processo, e no TR o ETP que entrou ou saiu.
 - **Onde fica:** `components/processos/aviso-do-processo-encerrado.tsx`, `components/documentos/campo-da-secao.tsx`, `lib/dominio/teto-da-cmed.ts` e `lib/dominio/busca-de-precos.ts`.
 - **Regressão:** com o processo aberto e a unidade que confere, as telas são as de antes.
