@@ -135,6 +135,119 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     expect(screen.queryByText(/Proposta da IA/)).not.toBeInTheDocument()
   })
 
+  it("enquanto a IA lê, os campos não aceitam o que se perderia, e desfazer devolve o digitado", async () => {
+    let responder = () => {}
+    const espera = new Promise<void>((fim) => (responder = fim))
+    servidor.use(http.post(`${RAIZ}/market-alternatives/:a/items/proposal`, async () => {
+      await espera
+      return HttpResponse.json({ items: [
+        { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null },
+      ] })
+    }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.type(await screen.findByRole("textbox", { name: /Descrição/ }), "Digitado antes")
+    await userEvent.click(await botao("Propor com IA"))
+
+    expect(await botao("Lendo o Processo...")).toBeDisabled()
+    expect(screen.getByRole("textbox", { name: /Descrição/ })).toBeDisabled()
+    expect(screen.getByRole("textbox", { name: /Quantidade/ })).toBeDisabled()
+    expect(screen.getByRole("button", { name: /Unidade/ })).toBeDisabled()
+    expect(screen.getByRole("checkbox", { name: "Papel A4" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Adicionar Item" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Remover Item 1" })).toBeDisabled()
+
+    responder()
+    expect(await screen.findByText(/Proposta da IA/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: /Descrição/ })).toHaveValue("Página impressa")
+    expect(screen.getByRole("textbox", { name: /Descrição/ })).toBeEnabled()
+    await userEvent.click(await botao("Desfazer"))
+    expect(screen.getByRole("textbox", { name: /Descrição/ })).toHaveValue("Digitado antes")
+  })
+
+  it("enquanto salva, os campos não aceitam o que se perderia", async () => {
+    lista = [alternativa("a2", "Outsourcing", true, [PAGINA])]
+    let responder = () => {}
+    const espera = new Promise<void>((fim) => (responder = fim))
+    servidor.use(http.put(`${RAIZ}/market-alternatives/:a/items`, async () => {
+      await espera
+      return HttpResponse.json(lista[0])
+    }))
+    abrir()
+    await userEvent.click(await botao("Alterar Itens"))
+    await userEvent.click(await botao("Salvar Itens"))
+    expect(await botao("Salvando...")).toBeDisabled()
+    expect(screen.getByRole("textbox", { name: /Descrição/ })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Adicionar Item" })).toBeDisabled()
+    responder()
+    expect(await botao("Alterar Itens")).toBeInTheDocument()
+  })
+
+  it("o aviso do que falta sai com a quantidade informada, e volta se ela for apagada", async () => {
+    comProposta(() => HttpResponse.json({ items: [
+      { description: "Página impressa", unit: "Página", quantity: null, calculation: null, replaces: ["t1"],
+        note: "Informe quantas páginas cada toner rende." },
+    ] }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    const falta = "Informe quantas páginas cada toner rende."
+    expect(await screen.findByText(falta)).toBeInTheDocument()
+    await userEvent.type(screen.getByRole("textbox", { name: /Quantidade/ }), "100000")
+    expect(screen.queryByText(falta)).not.toBeInTheDocument()
+    await userEvent.clear(screen.getByRole("textbox", { name: /Quantidade/ }))
+    expect(screen.getByText(falta)).toBeInTheDocument()
+  })
+
+  it("remover um item não passa a escolha da unidade dele ao seguinte", async () => {
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Adicionar Item"))
+    const escolher = async (numero: number, opcao: string) => {
+      const item = within(screen.getByRole("group", { name: `Item ${numero}` }))
+      await userEvent.click(item.getByRole("button", { name: /Unidade/ }))
+      await userEvent.click(await screen.findByRole("option", { name: opcao }))
+    }
+    await escolher(1, "Outra (informar)")
+    await escolher(2, "Unidade (UN)")
+    await userEvent.click(await botao("Remover Item 1"))
+    expect(screen.queryByRole("textbox", { name: "Unidade: informe qual" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Unidade/ })).toHaveTextContent("Unidade (UN)")
+  })
+
+  it("o rascunho não guarda a marca do item que saiu dos DFDs, e salvar não a envia", async () => {
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.type(await screen.findByRole("textbox", { name: /Descrição/ }), "Serviço de impressão")
+    await userEvent.click(screen.getByRole("button", { name: /Unidade/ }))
+    await userEvent.click(await screen.findByRole("option", { name: "Unidade (UN)" }))
+    await userEvent.type(screen.getByRole("textbox", { name: /Quantidade/ }), "5")
+    await userEvent.click(screen.getByRole("checkbox", { name: /Toner preto/ }))
+    await userEvent.click(screen.getByRole("checkbox", { name: "Papel A4" }))
+    cleanup()
+    // O DFD trocou o toner por outro item: o id de antes não existe mais.
+    const outro = { ...TONER, id: "t2", description: "Toner colorido" }
+    servidor.use(http.get(`${RAIZ}/demand-consolidation`, () =>
+      HttpResponse.json({ items: [outro, PAPEL], pricedItems: [outro, PAPEL], incongruences: [] })))
+    abrir()
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Descrição/ })).toHaveValue("Serviço de impressão"), ESPERA)
+    expect(window.sessionStorage.getItem("geradocs:rascunho:itens-da-solucao:a1")).not.toContain("t1")
+    await userEvent.click(await botao("Salvar Itens"))
+    await waitFor(() => expect(gravado).toMatchObject({ items: [{ replaces: ["p1"] }] }))
+  })
+
+  it("a marca de item que saiu dos DFDs com o formulário aberto não vai ao servidor", async () => {
+    comProposta(() => HttpResponse.json({ items: [
+      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: ["t1", "saiu"], note: null },
+    ] }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    expect(await screen.findByText(/Proposta da IA/)).toBeInTheDocument()
+    await userEvent.click(await botao("Salvar Itens"))
+    await waitFor(() => expect(gravado).toMatchObject({ items: [{ replaces: ["t1"] }] }))
+  })
+
   it("a IA sem proposta e a IA que falha não mexem no formulário", async () => {
     comProposta(() => HttpResponse.json({ items: [] }))
     abrir()

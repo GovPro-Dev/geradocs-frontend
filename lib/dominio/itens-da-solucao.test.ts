@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest"
 
+import type { ItemConsolidado } from "@/lib/api/procurement-client"
 import {
+  compraDifereDaDemanda,
   conversaoDaSolucao,
+  cotadosDaSolucao,
   type ItemDaSolucao,
+  itensDaCompra,
+  itensSubstituidos,
   LINHA_VAZIA,
   linhasDaProposta,
   linhasDosItens,
   oQueFaltaNasLinhas,
+  soComItensDaDemanda,
 } from "@/lib/dominio/itens-da-solucao"
+import { partesDoTexto } from "@/lib/dominio/tabela"
 
 const pagina: ItemDaSolucao = {
   id: "i1",
@@ -26,6 +33,9 @@ const pagina: ItemDaSolucao = {
 const instalacao: ItemDaSolucao = {
   id: "i2", descricao: "Instalação", unidade: "Serviço", quantidade: 1, substitui: [], avisos: [], premissas: [],
 }
+const consolidado = (id: string, descricao: string, total: number, unidade = "UN"): ItemConsolidado => ({
+  id, descricao, unidade, total, somavel: true, porSecretaria: [],
+})
 
 describe("o que se compra na solução escolhida (decisão 181)", () => {
   it("abre o que está gravado; o item que saiu dos DFDs não volta marcado", () => {
@@ -56,11 +66,38 @@ describe("o que se compra na solução escolhida (decisão 181)", () => {
     expect(oQueFaltaNasLinhas([{ ...cheia, quantidade: "0,00" }])).toBe("Informe a quantidade do item.")
   })
 
-  it("escreve a conversão em tabela na memória das quantidades", () => {
-    const texto = conversaoDaSolucao("Outsourcing", [pagina, instalacao])
+  it("tira das linhas a marca do item que saiu dos DFDs", () => {
+    const linha = { ...LINHA_VAZIA, substitui: ["t1", "saiu"] }
+    expect(soComItensDaDemanda([linha, LINHA_VAZIA], ["t1"])).toEqual([{ ...LINHA_VAZIA, substitui: ["t1"] }, LINHA_VAZIA])
+  })
+
+  it("escreve tudo o que se compra: o item da solução com a conta e os dos DFDs que continuam", () => {
+    const texto = conversaoDaSolucao("Outsourcing", itensDaCompra(
+      [pagina],
+      [
+        consolidado("p1", "Papel A4", 500),
+        { ...consolidado("c1", "Caneta", 9), somavel: false },
+        consolidado("i1", "Página impressa", 100000, "Página"),
+      ],
+    ))
     expect(texto).toContain("Na solução escolhida (Outsourcing), as quantidades a contratar são:")
-    expect(texto).toContain("Página impressa")
-    expect(texto).toContain("Toner, Cilindro")
-    expect(texto).toContain("40 × 2.500 = 100.000")
+    expect(partesDoTexto(texto)).toContainEqual({ tipo: "tabela", linhas: [
+      ["Item", "Quantidade", "Unidade", "No lugar de", "Conta"],
+      ["Papel A4", "500,00", "UN", "", ""],
+      // As secretarias pediram em unidades diferentes: nenhum total é afirmado.
+      ["Caneta", "não somável", "", "", ""],
+      ["Página impressa", "100.000,00", "Página", "Toner, Cilindro", "40 × 2.500 = 100.000"],
+    ] })
+  })
+
+  it("compara o que se cota com o que os DFDs pediram, por id e quantidade", () => {
+    const toner = consolidado("t1", "Toner", 40)
+    const pedida = consolidado("i1", "Página impressa", 5000)
+    const comprada = consolidado("i1", "Página impressa", 100000)
+    expect(itensSubstituidos({ itens: [toner, pedida], itensCotados: [comprada] })).toEqual(new Set(["t1"]))
+    expect(cotadosDaSolucao({ itens: [toner, pedida], itensCotados: [toner, comprada] })).toEqual([comprada])
+    expect(compraDifereDaDemanda({ itens: [toner, pedida], itensCotados: [toner, comprada] })).toBe(true)
+    expect(compraDifereDaDemanda({ itens: [toner, pedida], itensCotados: [pedida] })).toBe(true)
+    expect(compraDifereDaDemanda({ itens: [toner, pedida], itensCotados: [toner, pedida] })).toBe(false)
   })
 })

@@ -34,11 +34,14 @@ import { dataBrasiliaISO } from "@/lib/format"
 export function TetoDaCmed({
   processoId,
   itensDaReferencia,
+  substituidos,
   somenteLeitura,
 }: {
   processoId: string
   /** Os itens do preço de referência: os da demanda e os que saíram dela com preço coletado. */
   itensDaReferencia: readonly ItemDaReferencia[]
+  /** Os que a solução escolhida trocou por outros (§181): estão na demanda, e não se compram. */
+  substituidos: ReadonlySet<string>
   somenteLeitura: boolean
 }) {
   const conferencia = useConferenciaDaPesquisa(processoId)
@@ -52,7 +55,8 @@ export function TetoDaCmed({
   if (somenteLeitura && tetos.length === 0) return null
   const itens = itensDaReferencia.filter((item) => item.pendencia !== "fora-da-demanda")
   const nomeDoItem = (itemId: string) =>
-    itens.find((item) => item.itemId === itemId)?.descricao ?? "Item fora da demanda"
+    itens.find((item) => item.itemId === itemId)?.descricao
+    ?? (substituidos.has(itemId) ? "Item substituído na solução escolhida" : "Item fora do que se cota")
   const semTeto = itens.filter((item) => !tetos.some((teto) => teto.itemId === item.itemId))
 
   return (

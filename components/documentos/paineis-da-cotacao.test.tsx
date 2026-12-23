@@ -130,10 +130,11 @@ function comColetas(coletas: unknown[]) {
   servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json(coletas)));
 }
 
-function comConsolidacao(itens: unknown[]) {
+/** @param cotados o que se cota, quando a solução escolhida compra outra coisa (§181) */
+function comConsolidacao(itens: unknown[], cotados: unknown[] = itens) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
-      HttpResponse.json({ items: itens, incongruences: [] }),
+      HttpResponse.json({ items: itens, pricedItems: cotados, incongruences: [] }),
     ),
   );
 }
@@ -2034,10 +2035,11 @@ describe("metodologia e preço de referência", () => {
     // As secretarias pediram 60 caixas e 50 unidades: o servidor manda a soma assim mesmo (110), e a tela não a mostra.
     ["NOT_SUMMABLE", "quantidade não somável na demanda consolidada", { quantity: 110 }, "-", VALOR_PARCIAL],
     ["UNIT_MISMATCH", "preço sem unidade ou em unidade diferente da do item", {}, "2.000,00", VALOR_PARCIAL],
-    ["NOT_IN_DEMAND", "item fora da demanda consolidada", { quantity: null }, "-", VALOR_COMPLETO],
+    ["NOT_IN_DEMAND", "fora do que se cota", { quantity: null }, "-", VALOR_COMPLETO],
   ])(
     "o item com a pendência %s diz '%s' e fica sem preço e sem subtotal",
     async (pending, rotulo, extras, quantidade, etiqueta) => {
+      comConsolidacao([PAPEL_NA_DEMANDA]);
       comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
       comPrecoDeReferencia(
         referenciaApi({
@@ -2170,6 +2172,77 @@ describe("metodologia e preço de referência", () => {
     expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
+  });
+
+  describe("com o item do DFD substituído na solução escolhida (decisão 181)", () => {
+    const TONER = itemDaReferenciaApi({ itemId: "t1", description: "Toner preto", unit: "UN", quantity: null,
+      unitPrice: null, subtotal: null, pending: "NOT_IN_DEMAND" });
+    const PAGINA = itemDaReferenciaApi({ itemId: "i1", description: "Página impressa", unit: "Página" });
+    const naDemanda = (id: string, description: string) => ({ ...PAPEL_NA_DEMANDA, id, description });
+    const SUBSTITUIDO = "substituído na solução escolhida";
+    const PREENCHER = { name: "Preencher com dados do processo" };
+
+    it("a tela o identifica, e a memória não o traz nem manda incluí-lo na demanda", async () => {
+      comConsolidacao([naDemanda("t1", "Toner preto")], [naDemanda("i1", "Página impressa")]);
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      comPrecoDeReferencia(referenciaApi({ items: [PAGINA, TONER] }));
+      const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect((await celulasDaLinha(/Toner preto/))[0]).toContain(SUBSTITUIDO);
+      expect(screen.queryByText(/fora da demanda consolidada/)).not.toBeInTheDocument();
+      await userEvent.click(await screen.findByRole("button", PREENCHER));
+      const memoria = setRascunho.mock.calls[0]?.[0] as string;
+      expect(memoria).toContain("Página impressa");
+      expect(memoria).not.toContain("Toner preto");
+      expect(memoria).not.toContain("Incluir este item na Demanda Consolidada");
+    });
+
+    it("sem forma de cálculo declarada, a tela também o identifica", async () => {
+      comConsolidacao([naDemanda("t1", "Toner preto")], [naDemanda("i1", "Página impressa")]);
+      comPrecoDeReferencia(referenciaSemMetodoApi({ items: [PAGINA, TONER] }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+      expect((await celulasDaLinha(/Toner preto/))[0]).toContain(SUBSTITUIDO);
+    });
+
+    it("só com preço do item substituído, não há memória a escrever", async () => {
+      comConsolidacao([naDemanda("t1", "Toner preto")], [naDemanda("i1", "Página impressa")]);
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      const semPreco = { ...PAGINA, quotes: 0, considered: 0, series: null, unitPrice: null, subtotal: null, pending: "NO_PRICES" };
+      comPrecoDeReferencia(referenciaApi({ items: [semPreco, TONER], total: 0, complete: false }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+      expect((await celulasDaLinha(/Toner preto/))[0]).toContain(SUBSTITUIDO);
+      expect(screen.queryByRole("button", PREENCHER)).not.toBeInTheDocument();
+    });
+
+    it("sem conseguir ler a demanda, diz o erro e não escreve o que pode ser falso", async () => {
+      comErroEm("demand-consolidation");
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      comPrecoDeReferencia(referenciaApi({ items: [PAGINA, TONER] }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+      expect(await screen.findByText("Não foi possível conferir os itens fora do cálculo. Erro interno.")).toBeInTheDocument();
+      expect((await celulasDaLinha(/Toner preto/))[0]).toBe("Toner pretofora do que se cota");
+      expect(screen.queryByText(/fora da demanda/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", PREENCHER)).not.toBeInTheDocument();
+    });
+
+    it("o item que saiu da compra não é mandado para a demanda", async () => {
+      // A página era da solução de antes: não está nos DFDs nem no que se cota.
+      comConsolidacao([naDemanda("t1", "Toner preto")]);
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      comPrecoDeReferencia(referenciaApi({ items: [
+        { ...TONER, quantity: 40, unitPrice: 30, subtotal: 1200, pending: null },
+        { ...PAGINA, quantity: null, unitPrice: null, subtotal: null, pending: "NOT_IN_DEMAND" },
+      ] }));
+      const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect((await celulasDaLinha(/Página impressa/))[0]).toBe("Página impressafora do que se cota");
+      expect(screen.queryByText(/fora da demanda/i)).not.toBeInTheDocument();
+      await userEvent.click(await screen.findByRole("button", PREENCHER));
+      const memoria = setRascunho.mock.calls[0]?.[0] as string;
+      expect(memoria).toContain("Página impressa: [Conferir se este item ainda se compra: ele não está entre os itens que se cotam.]");
+      expect(memoria).not.toContain("Incluir este item na Demanda Consolidada");
+    });
+
   });
 
   it("quando o cálculo falha, a seção diz isso, com o que o servidor disse, e não mostra valor", async () => {
@@ -3375,6 +3448,25 @@ describe("o teto da CMED no preço de referência", () => {
     expect(teto.queryByRole("button", { name: "Salvar Teto" })).not.toBeInTheDocument();
   });
 
+  it("o teto do item substituído na solução escolhida diz isso, e não que ele está fora da demanda (decisão 181)", async () => {
+    comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, itemId: "t1" }] }));
+    comColetas([]);
+    comConsolidacao([{ ...PAPEL_NA_DEMANDA, id: "t1" }], [{ ...PAPEL_NA_DEMANDA, id: "item-papel-a4" }]);
+    comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi(), itemDaReferenciaApi({ itemId: "t1", pending: "NOT_IN_DEMAND" })] }));
+    renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    expect(await (await quadro()).findByText(/Item substituído na solução escolhida/)).toBeInTheDocument();
+    expect(screen.queryByText(/Item fora da demanda/)).not.toBeInTheDocument();
+  });
+
+  it("o teto do item que saiu com a troca de solução não diz que ele está fora da demanda", async () => {
+    comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, itemId: "i1" }] }));
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    abrir();
+    expect(await (await quadro()).findByText("Item fora do que se cota")).toBeInTheDocument();
+    expect(screen.queryByText(/fora da demanda/i)).not.toBeInTheDocument();
+  });
+
   it("corrige com o que está gravado e retira com confirmação", async () => {
     comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, registration: undefined }] }));
     const gravados = comTeto("put", () => HttpResponse.json(conferenciaApi({ ceilings: [{ ...TETO, unitsPerPackage: 60, unitCeiling: 0.0417 }] })));
@@ -3434,10 +3526,11 @@ describe("o teto da CMED no preço de referência", () => {
 
   it("encerrado, mostra o que foi gravado sem botões; sem teto, o quadro não aparece", async () => {
     comProcessoEncerrado();
+    comConsolidacao([PAPEL_NA_DEMANDA]);
     comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, itemId: "saiu-da-demanda" }] }));
     abrir();
     const teto = await quadro();
-    expect(await teto.findByText("Item fora da demanda")).toBeInTheDocument();
+    expect(await teto.findByText("Item fora do que se cota")).toBeInTheDocument();
     await waitFor(() => expect(teto.queryByRole("button")).not.toBeInTheDocument());
     cleanup();
 

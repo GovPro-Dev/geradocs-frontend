@@ -1,3 +1,4 @@
+import type { DemandaConsolidada, ItemConsolidado } from "@/lib/api/procurement-client"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatNumeroBR, parseValorBR } from "@/lib/format"
 
@@ -65,6 +66,11 @@ export function linhasDosItens(itens: readonly ItemDaSolucao[], naDemanda: reado
   }))
 }
 
+/** As linhas sem a marca do item que saiu dos DFDs: ela não aparece na tela, e o servidor da API recusaria a lista. */
+export function soComItensDaDemanda(linhas: readonly LinhaDaSolucao[], naDemanda: readonly string[]): LinhaDaSolucao[] {
+  return linhas.map((linha) => ({ ...linha, substitui: linha.substitui.filter((id) => naDemanda.includes(id)) }))
+}
+
 export function linhasDaProposta(itens: readonly ItemProposto[]): LinhaDaSolucao[] {
   return itens.map((item) => ({
     descricao: item.descricao,
@@ -88,18 +94,65 @@ export function oQueFaltaNasLinhas(linhas: readonly LinhaDaSolucao[]): string | 
   return null
 }
 
-/** A solução na memória das quantidades do ETP: o que se compra no lugar do que os DFDs pediram, com a conta. */
-export function conversaoDaSolucao(nome: string, itens: readonly ItemDaSolucao[]): string {
+type DemandaECompra = Pick<DemandaConsolidada, "itens" | "itensCotados">
+
+/** Os itens dos DFDs que a solução escolhida substitui: seguem na demanda e não se cotam. */
+export function itensSubstituidos({ itens, itensCotados }: DemandaECompra): ReadonlySet<string> {
+  const cotados = new Set(itensCotados.map((item) => item.id))
+  return new Set(itens.map((item) => item.id).filter((id) => !cotados.has(id)))
+}
+
+/**
+ * O que se cota e os DFDs não pediram assim. O item da solução pode ser também item de um DFD, com o mesmo id e
+ * outra quantidade: vale a dela.
+ */
+export function cotadosDaSolucao({ itens, itensCotados }: DemandaECompra): ItemConsolidado[] {
+  const pedido = new Map(itens.map((item) => [item.id, item.total]))
+  return itensCotados.filter((item) => pedido.get(item.id) !== item.total)
+}
+
+/** Se a solução escolhida compra outra coisa que não a demanda dos DFDs. */
+export function compraDifereDaDemanda(demanda: DemandaECompra): boolean {
+  return itensSubstituidos(demanda).size > 0 || cotadosDaSolucao(demanda).length > 0
+}
+
+/** Um item do que se compra. `quantidade` é nula quando as secretarias o pediram em unidades diferentes. */
+export interface ItemDaCompra {
+  descricao: string
+  quantidade: number | null
+  unidade: string
+  noLugarDe: string
+  conta: string
+}
+
+/** Tudo o que se compra: os itens dos DFDs que continuam e os da solução, estes com o que substituem e a conta. */
+export function itensDaCompra(
+  daSolucao: readonly ItemDaSolucao[],
+  cotados: readonly ItemConsolidado[],
+): ItemDaCompra[] {
+  return cotados.map((cotado) => {
+    const item = daSolucao.find((candidato) => candidato.id === cotado.id)
+    return {
+      descricao: cotado.descricao,
+      quantidade: cotado.somavel ? cotado.total : null,
+      unidade: cotado.unidade,
+      noLugarDe: item?.substitui.map((s) => s.descricao).join(", ") ?? "",
+      conta: item?.conta ?? "",
+    }
+  })
+}
+
+/** A solução na memória das quantidades do ETP e do TR: tudo o que se compra, com a conta do que mudou. */
+export function conversaoDaSolucao(nome: string, compra: readonly ItemDaCompra[]): string {
   return [
     `Na solução escolhida (${nome}), as quantidades a contratar são:`,
     tabelaEmTexto([
       ["Item", "Quantidade", "Unidade", "No lugar de", "Conta"],
-      ...itens.map((item) => [
+      ...compra.map((item) => [
         item.descricao,
-        formatNumeroBR(item.quantidade),
-        item.unidade,
-        item.substitui.map((s) => s.descricao).join(", "),
-        item.conta ?? "",
+        ...(item.quantidade === null ? ["não somável", ""] : [formatNumeroBR(item.quantidade), item.unidade]),
+        item.noLugarDe,
+        item.conta,
       ]),
     ]),
   ].join("\n")
