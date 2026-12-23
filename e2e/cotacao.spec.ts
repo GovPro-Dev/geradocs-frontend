@@ -1171,3 +1171,120 @@ test.describe("busca por texto nas compras do PNCP", () => {
     expect(pedidos.buscas.every((texto) => texto === "Toner para impressora")).toBe(true)
   })
 })
+
+test.describe("fontes complementares (§176)", () => {
+  test("o preço da SINAPI só entra com código, UF, mês e encargos", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const serie = await comColetas(page, [])
+    await comCotacao(page)
+    await comBuscaAssistida(page, serie, () => ({ state: "DISABLED", verdicts: [] }))
+
+    await abrir(page, "Preços Coletados")
+    await page.getByRole("button", { name: "Registrar Preço" }).click()
+    await page.getByRole("button", { name: "Item Pesquisado" }).click()
+    await page.getByRole("option", { name: /Toner para impressora/ }).click()
+    await page.getByRole("button", { name: "Fonte Consultada" }).click()
+    await page.getByRole("option", { name: /Tabela de referência/ }).click()
+    await page.getByLabel(/Preço Obtido/).fill("31,57")
+    const registrar = page.getByRole("button", { name: "Registrar Preço" })
+    await expect(registrar).toBeDisabled()
+
+    await page.getByRole("button", { name: "Tabela", exact: true }).click()
+    await page.getByRole("option", { name: "SINAPI" }).click()
+    await page.getByLabel("Código na Tabela").fill("88309")
+    await page.getByRole("button", { name: "UF da Tabela" }).click()
+    await page.getByRole("option", { name: "ES", exact: true }).click()
+    await page.getByLabel("Mês de Referência").fill("102026")
+    await expect(registrar).toBeDisabled()
+    await page.getByRole("button", { name: "Encargos Sociais" }).click()
+    await page.getByRole("option", { name: "Sem desoneração" }).click()
+    await registrar.click()
+
+    await expect(page.getByText("R$ 31,57").first()).toBeVisible()
+    expect(serie[0]).toMatchObject({
+      unitPrice: 31.57,
+      reference: { kind: "SINAPI", code: "88309", uf: "ES", month: "2026-10", charges: "WITHOUT_RELIEF" },
+    })
+  })
+
+  test("o Banco de Preços em Saúde é consultado por CATMAT e mostra a fração de centavo", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const serie = await comColetas(page, [])
+    await comCotacao(page)
+    await comBuscaAssistida(page, serie, () => ({ state: "DISABLED", verdicts: [] }))
+    const bases: (string | null)[] = []
+    await page.route(/\/items\/[^/]+\/public-prices\?/, (rota) => {
+      bases.push(new URL(rota.request().url()).searchParams.get("base"))
+      return rota.fulfill({
+        json: {
+          queryId: "c0c0c0c0-0000-4111-8222-333344445555",
+          item: { id: ITEM_PESQUISADO, description: "Toner para impressora", unit: "UNIDADE" },
+          catalog: { kind: "MATERIAL", code: "268861", name: "LOSARTANA", fromItem: false, known: true },
+          from: "2025-12-23",
+          to: "2026-12-23",
+          triageAvailable: false,
+          sources: [
+            { base: "HEALTH_PRICE_BANK", state: "ANSWERED", fromCopy: false, totalAtSource: 1, read: 1, duplicates: 0, discarded: [], candidates: 1 },
+          ],
+          page: 0,
+          size: 500,
+          totalCandidates: 1,
+          candidates: [
+            {
+              base: "HEALTH_PRICE_BANK", recordId: "9", itemNumber: 1, description: "LOSARTANA 50 MG",
+              detailedDescription: "LOSARTANA 50 MG", sourceUnit: "COMPRIMIDO", sourcePrice: 0.0749, unitPrice: 0.0749,
+              resultDate: "2026-11-10", buyerName: "FUNDO MUNICIPAL DE SAUDE", buyerUf: "ES",
+              marks: ["JUDICIAL_PURCHASE"], blockers: [], importable: true, alreadyImported: false,
+            },
+          ],
+        },
+      })
+    })
+
+    await abrir(page, "Preços Coletados")
+    await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: "Banco de Preços em Saúde" }).click()
+    await page.getByLabel("Código do Catálogo").fill("268861")
+    await page.getByRole("button", { name: "Buscar", exact: true }).click()
+
+    const encontrados = page.getByRole("list", { name: "Preços Encontrados" })
+    await expect(encontrados.getByText("R$ 0,0749").first()).toBeVisible()
+    await expect(encontrados.getByText("Compra por ordem judicial")).toBeVisible()
+    await expect(encontrados.getByText(/compra em 10\/11\/2026/)).toBeVisible()
+    expect(bases).toEqual(["HEALTH_PRICE_BANK"])
+  })
+
+  test("o teto da CMED é informado pela embalagem e fica por unidade", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const precos = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", PAINEL, 30), coleta("Papel A4", PAINEL, 40)]
+    await comColetas(page, precos)
+    await comCotacao(page)
+    await comPrecoDeReferencia(page, () => referenciaDoPapel(precos, true))
+    const enviados: unknown[] = []
+    const teto = {
+      itemId: ITEM_PESQUISADO, presentation: "Losartana 50 mg, 30 comprimidos", packagePrice: 2.5,
+      unitsPerPackage: 30, unitCeiling: 0.0833, listDate: "2026-12-10",
+    }
+    await page.route(/\/price-research\/items\/[^/]+\/medicine-ceiling$/, async (rota) => {
+      enviados.push(rota.request().postDataJSON())
+      await rota.fulfill({ json: { ...CONFERENCIA_NEUTRA, ceilings: [teto] } })
+    })
+
+    await abrir(page, "Metodologia e Preço de Referência")
+    const quadro = page.getByRole("region", { name: "Teto da CMED" })
+    await quadro.getByRole("button", { name: "Informar Teto" }).click()
+    await quadro.getByLabel("Produto e Apresentação").fill("Losartana 50 mg, 30 comprimidos")
+    await quadro.getByLabel("PMVG da Embalagem").fill("2,50")
+    await quadro.getByLabel("Unidades na Embalagem").fill("30")
+    await quadro.getByLabel("Data da Lista").fill("10122026")
+    await quadro.getByRole("button", { name: "Salvar Teto" }).click()
+
+    await expect(quadro.getByText(/R\$ 0,0833 por unidade/)).toBeVisible()
+    expect(enviados).toEqual([
+      { presentation: "Losartana 50 mg, 30 comprimidos", packagePrice: 2.5, unitsPerPackage: 30, listDate: "2026-12-10" },
+    ])
+  })
+})
