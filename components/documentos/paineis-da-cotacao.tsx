@@ -21,6 +21,8 @@ import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
+import { CamposDaFontePublicada } from "@/components/documentos/fonte-publicada";
+import { TetoDaCmed } from "@/components/documentos/teto-da-cmed";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
 import { PesquisaDireta } from "@/components/documentos/pesquisa-direta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
@@ -80,6 +82,16 @@ import {
   textoDoPrecoDeReferencia,
   usouFontePrioritaria,
 } from "@/lib/dominio/pesquisa-de-precos";
+import {
+  FONTE_EM_BRANCO,
+  type FormularioDaFonte,
+  fonteDaLista,
+  fonteDoFormulario,
+  formularioDaFonte,
+  problemaDaFontePublicada,
+  tiposDaFonte,
+  valeAHoraDoAcesso,
+} from "@/lib/dominio/fonte-publicada";
 import { problemaNaDataDigitada, problemaNaDataHoraDigitada } from "@/lib/calendario";
 import {
   dataBrasiliaISO,
@@ -87,8 +99,10 @@ import {
   deCampoDataHora,
   formatBRL,
   formatData,
+  formatDataHora,
   formatNumeroBR,
   formatPercentualBR,
+  formatPrecoUnitario,
   paraCampoDataHora,
   parseValorBR,
   SEM_VALOR,
@@ -447,6 +461,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
 const NOME_DA_BASE: Readonly<Record<string, string>> = {
   COMPRAS_GOV_PRICE_SEARCH: "Compras.gov.br",
   PNCP_INDEX: "PNCP",
+  HEALTH_PRICE_BANK: "Banco de Preços em Saúde",
 };
 
 /**
@@ -455,13 +470,15 @@ const NOME_DA_BASE: Readonly<Record<string, string>> = {
  */
 function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
   const base = Object.hasOwn(NOME_DA_BASE, origem.base) ? NOME_DA_BASE[origem.base] : "Base pública";
+  // O Banco de Preços em Saúde guarda a data da compra, e o endereço dele abre o registro, e não a contratação.
+  const deSaude = origem.base === "HEALTH_PRICE_BANK";
   const orgao = origem.orgao ? `${origem.orgao}${origem.uf ? ` (${origem.uf})` : ""}` : null;
   return (
     <p className="m-0 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-3">
       <span>
         {base}
         {orgao ? ` · ${orgao}` : ""}
-        {` · resultado em ${formatData(origem.dataDoResultado)}`}
+        {` · ${deSaude ? "compra" : "resultado"} em ${formatData(origem.dataDoResultado)}`}
       </span>
       {origem.link && (
         <a
@@ -469,9 +486,9 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
           href={origem.link}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Ver a compra (abre em outra aba)"
+          aria-label={`${deSaude ? "Ver o registro" : "Ver a compra"} (abre em outra aba)`}
         >
-          Ver a compra
+          {deSaude ? "Ver o registro" : "Ver a compra"}
         </a>
       )}
       {origem.conferencia === "CANCELLED" ? (
@@ -557,7 +574,7 @@ function LinhaDaColeta({
             <span
               className={`font-mono text-sm font-semibold ${fora ? "text-text-muted line-through" : "text-petroleum"}`}
             >
-              {formatBRL(parseValorBR(coleta.valorUnitario))}
+              {formatPrecoUnitario(parseValorBR(coleta.valorUnitario))}
             </span>
             <span className="text-sm text-text-1">{coleta.fonte}</span>
             {fora && <Tag tone="neutral">Desconsiderado no cálculo</Tag>}
@@ -567,10 +584,24 @@ function LinhaDaColeta({
             )}
           </div>
           <p className="m-0 mt-0.5 text-xs text-text-3">
-            {formatData(coleta.coletadoEm)}
+            {valeAHoraDoAcesso(coleta.referencia) ? formatDataHora(coleta.coletadoEm) : formatData(coleta.coletadoEm)}
             {coleta.fornecedor ? ` · ${coleta.fornecedor}` : ""}
             {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
             {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
+            {coleta.referencia?.endereco && (
+              <>
+                {" · "}
+                <a
+                  className="font-semibold underline"
+                  href={coleta.referencia.endereco}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Abrir a página da fonte ${coleta.fonte} (abre em outra aba)`}
+                >
+                  Abrir a página
+                </a>
+              </>
+            )}
           </p>
           {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
           {coleta.atualizacao && (
@@ -751,7 +782,8 @@ function FormularioDaColeta({
 
   const [inicial] = useState<DadosDaColeta>(() =>
     coleta
-      ? { ...coleta }
+      ? // A fonte publicada reabre na opção da lista a que pertence, com os campos dela preenchidos (§176).
+        { ...coleta, ...(coleta.referencia ? { fonte: fonteDaLista(coleta.referencia.tipo) } : {}) }
       : {
           itemId: "",
           item: "",
@@ -762,6 +794,8 @@ function FormularioDaColeta({
         },
   );
   const [dados, setDados] = useState<DadosDaColeta>(inicial);
+  const [publicadaInicial] = useState<FormularioDaFonte>(() => formularioDaFonte(coleta?.referencia));
+  const [publicada, setPublicada] = useState<FormularioDaFonte>(publicadaInicial);
   /*
     O digitado volta depois de atualizar (§150). A hora da coleta só entra no
     rascunho quando a pessoa a muda: a sugerida é a de agora, e muda a cada
@@ -769,9 +803,13 @@ function FormularioDaColeta({
   */
   const local = useRascunhoLocal(
     chaveDaColeta(processoId, coleta?.id),
-    { ...dados, coletadoEm: dados.coletadoEm === inicial.coletadoEm ? "" : dados.coletadoEm },
-    { ...inicial, coletadoEm: "" },
-    (valores) => setDados({ ...valores, coletadoEm: valores.coletadoEm || inicial.coletadoEm }),
+    { ...dados, coletadoEm: dados.coletadoEm === inicial.coletadoEm ? "" : dados.coletadoEm, publicada },
+    { ...inicial, coletadoEm: "", publicada: publicadaInicial },
+    ({ publicada: digitada, ...valores }) => {
+      setDados({ ...valores, coletadoEm: valores.coletadoEm || inicial.coletadoEm });
+      // O rascunho guardado antes do registro guiado não tem a fonte publicada.
+      setPublicada(digitada ?? publicadaInicial);
+    },
   );
   const cancelar = () => {
     local.concluir();
@@ -821,6 +859,14 @@ function FormularioDaColeta({
                 documentoDoFornecedor: dados.documentoDoFornecedor,
                 validaAte: dados.validaAte,
               }));
+  // Tabela, sítio e mídia pedem de onde saiu o preço. A coleta antiga, sem isso, segue podendo ser corrigida.
+  const guiada = tiposDaFonte(dados.fonte).length > 0;
+  const semFonteAntes = coleta !== undefined && coleta.referencia === undefined;
+  const faltaNaFonte =
+    impedimento === null && guiada && !(semFonteAntes && publicada.tipo === "")
+      ? problemaDaFontePublicada(publicada, dataBrasiliaISO(new Date(deCampoDataHora(dados.coletadoEm))))
+      : null;
+  const oQueFalta = impedimento ?? faltaNaFonte;
   const motivo = `motivo-coleta-${coleta?.id ?? "nova"}`;
 
   const gravar = () => {
@@ -828,6 +874,7 @@ function FormularioDaColeta({
       ...dados,
       unidade: ajuste ? "" : dados.unidade,
       coletadoEm: deCampoDataHora(dados.coletadoEm),
+      referencia: guiada ? fonteDoFormulario(publicada) : undefined,
     };
     const aoFalhar = (erro: unknown) =>
       showToast(erro instanceof Error ? erro.message : "Não foi possível gravar o preço.");
@@ -920,14 +967,21 @@ function FormularioDaColeta({
           <FormField label="Fonte Consultada" required hint="Art. 23, § 1º.">
             <CampoDeFonteDePreco
               value={dados.fonte}
-              onChange={(fonte) => trocar("fonte", fonte)}
+              onChange={(fonte) => {
+                // Os campos da fonte publicada são os da opção escolhida: trocar de opção recomeça.
+                if (!tiposDaFonte(fonte).some((opcao) => opcao.value === publicada.tipo)) setPublicada(FONTE_EM_BRANCO);
+                trocar("fonte", fonte);
+              }}
               ariaLabel="Fonte Consultada"
             />
           </FormField>
         </div>
+        {guiada && (
+          <CamposDaFontePublicada fonte={dados.fonte} formulario={publicada} onChange={setPublicada} />
+        )}
         <div className="min-w-0">
           <FormField label="Preço Obtido" required>
-            <MoneyInput value={dados.valorUnitario} onChange={(valor) => trocar("valorUnitario", valor)} />
+            <MoneyInput unitario value={dados.valorUnitario} onChange={(valor) => trocar("valorUnitario", valor)} />
           </FormField>
         </div>
         <div className="min-w-0">
@@ -982,14 +1036,14 @@ function FormularioDaColeta({
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-        <Button size="sm" disabled={impedimento !== null || pendente} ariaDescribedBy={motivo} onClick={gravar}>
+        <Button size="sm" disabled={oQueFalta !== null || pendente} ariaDescribedBy={motivo} onClick={gravar}>
           {pendente ? "Gravando..." : coleta ? "Salvar Correção" : "Registrar Preço"}
         </Button>
         <Button size="sm" variant="secondary" onClick={cancelar}>
           Cancelar
         </Button>
-        <p id={motivo} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>
-          {impedimento ?? "Tudo certo para gravar."}
+        <p id={motivo} className={oQueFalta ? "m-0 text-xs text-text-muted" : "sr-only"}>
+          {oQueFalta ?? "Tudo certo para gravar."}
         </p>
       </div>
     </div>
@@ -1063,7 +1117,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                 <tbody>
                   {itens.map((item) => {
                     // Sem preço considerado o servidor não manda série: não há número a mostrar.
-                    const valor = (v: number | undefined) => (v === undefined ? SEM_VALOR : formatBRL(v));
+                    const valor = (v: number | undefined) => (v === undefined ? SEM_VALOR : formatPrecoUnitario(v));
                     return (
                       <tr key={item.itemId} className="border-b border-border-soft">
                         <td className="py-2 pr-3 text-text-1">
@@ -1181,8 +1235,6 @@ const comPrecoColetado = (dados: PrecoDeReferencia) => dados.itens.some((item) =
  * declarar não muda nada.
  */
 function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferencia; processo: Processo | undefined }) {
-  const centavos = (valor: number) => formatBRL(Math.round(valor * 100) / 100);
-
   if (semItemNaDemanda(dados)) return <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>;
   if (!comPrecoColetado(dados)) {
     return (
@@ -1213,13 +1265,13 @@ function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferen
                   <td className="py-2 pr-3 text-text-1">{item.descricao}</td>
                   <td className="py-2 pr-3 text-right font-mono text-text-3">{item.considerados}</td>
                   <td className="py-2 pr-3 text-right font-mono text-text-3">
-                    {item.serie ? centavos(item.serie.media) : SEM_VALOR}
+                    {item.serie ? formatPrecoUnitario(item.serie.media) : SEM_VALOR}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono text-text-3">
-                    {item.serie ? centavos(item.serie.mediana) : SEM_VALOR}
+                    {item.serie ? formatPrecoUnitario(item.serie.mediana) : SEM_VALOR}
                   </td>
                   <td className="py-2 text-right font-mono text-text-3">
-                    {item.serie ? centavos(item.serie.menor) : SEM_VALOR}
+                    {item.serie ? formatPrecoUnitario(item.serie.menor) : SEM_VALOR}
                   </td>
                 </tr>
               ))}
@@ -1251,7 +1303,7 @@ function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferen
                   )}
                 </td>
                 <td className="py-2 pr-3 text-right font-mono text-text-3">
-                  {item.precoUnitario == null ? SEM_VALOR : formatBRL(item.precoUnitario)}
+                  {item.precoUnitario == null ? SEM_VALOR : formatPrecoUnitario(item.precoUnitario)}
                 </td>
                 <td className="py-2 pr-3 text-right font-mono text-text-3">
                   {item.quantidade == null ? SEM_VALOR : formatNumeroBR(item.quantidade)}
@@ -1404,6 +1456,13 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           <IndiceDeAtualizacaoDoProcesso
             processoId={props.processoId}
             atualizacao={dados.atualizacao}
+            somenteLeitura={processo.data?.encerradoEm != null}
+          />
+        )}
+        {dados && (
+          <TetoDaCmed
+            processoId={props.processoId}
+            itensDaReferencia={dados.itens}
             somenteLeitura={processo.data?.encerradoEm != null}
           />
         )}

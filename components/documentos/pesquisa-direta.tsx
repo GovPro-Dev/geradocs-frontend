@@ -844,6 +844,7 @@ function RegistroDaProposta({
             </span>
             <span className="w-40">
               <MoneyInput
+                unitario
                 value={proposta.precos[item.itemId] ?? ""}
                 onChange={(valor) => trocar({ precos: { ...proposta.precos, [item.itemId]: valor } })}
                 ariaLabel={`Preço de ${item.descricao}`}

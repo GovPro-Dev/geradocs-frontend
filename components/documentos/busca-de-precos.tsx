@@ -60,7 +60,7 @@ import {
   usoDoCodigo,
 } from "@/lib/dominio/busca-de-precos";
 import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos";
-import { dataBrasiliaISO, formatBRL, formatData } from "@/lib/format";
+import { dataBrasiliaISO, formatData, formatPrecoUnitario } from "@/lib/format";
 
 /** Quantos candidatos entram na tela por vez: é também o lote que vai à IA. */
 const PASSO = LOTE_DA_TRIAGEM;
@@ -89,12 +89,15 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
 
   const [modo, setModo] = useState<ModoDaBusca>("CODIGO");
   const porTexto = modo === "TEXTO";
+  // O Banco de Preços em Saúde (§176): a mesma busca por código, em outra base e só de material.
+  const deSaude = modo === "SAUDE";
 
   const [itemEscolhido, setItemEscolhido] = useState("");
   // Com um item só não há o que escolher.
   const itemId = itemEscolhido || (itens.length === 1 ? (itens[0]?.id ?? "") : "");
   const item = itens.find((candidato) => candidato.id === itemId);
-  const proposto = item ? codigoInicial(item, coletas.data ?? []) : null;
+  const doItem = item ? codigoInicial(item, coletas.data ?? []) : null;
+  const proposto = deSaude && doItem?.tipo === "SERVICE" ? null : doItem;
 
   // Nulo enquanto ninguém mexeu: vale o código proposto para o item.
   const [codigoDigitado, setCodigoDigitado] = useState<string | null>(null);
@@ -159,7 +162,7 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
 
   const buscar = () => {
     const comuns = {
-      ...(tipo ? { tipo } : {}),
+      ...(deSaude ? { tipo: "MATERIAL" as const } : tipo ? { tipo } : {}),
       ...janelaDoPeriodo(periodo, dataBrasiliaISO()),
       ...(uf ? { uf } : {}),
       ...(esfera ? { esfera: esfera as EsferaDoOrgao } : {}),
@@ -168,12 +171,12 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
       itemId,
       filtros: porTexto
         ? { ...(texto.trim() ? { texto: texto.trim() } : {}), ...comuns }
-        : { codigo: codigo.trim(), ...comuns },
+        : { codigo: codigo.trim(), ...(deSaude ? { base: "HEALTH_PRICE_BANK" as const } : {}), ...comuns },
       vez: (anterior?.vez ?? 0) + 1,
     }));
   };
 
-  const listadas = sugestoes.data?.itens ?? [];
+  const listadas = (sugestoes.data?.itens ?? []).filter((sugestao) => !deSaude || sugestao.tipo === "MATERIAL");
   const sugestoesAVista = todasAsSugestoes ? listadas : listadas.slice(0, SUGESTOES_A_VISTA);
 
   return (
@@ -187,7 +190,9 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
           <p className="m-0 mt-0.5 text-xs text-text-3">
             {porTexto
               ? "Compras de todo o país publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
-              : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
+              : deSaude
+                ? "Medicamentos e materiais de saúde, no banco do Ministério da Saúde, pelo CATMAT. O preço é conferido ao importar."
+                : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={onFechar}>
@@ -219,8 +224,12 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
             />
           </FormField>
         ) : (
-          <div className="grid grid-cols-2 items-start gap-3">
-            <FormField label="Código do Catálogo" required hint="CATMAT ou CATSER, só dígitos.">
+          <div className={`grid items-start gap-3 ${deSaude ? "grid-cols-1" : "grid-cols-2"}`}>
+            <FormField
+              label="Código do Catálogo"
+              required
+              hint={deSaude ? "CATMAT, só dígitos." : "CATMAT ou CATSER, só dígitos."}
+            >
               <Input
                 value={codigo}
                 onChange={(e) => setCodigoDigitado(e.target.value.replace(/\D/g, "").slice(0, 9))}
@@ -230,14 +239,16 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
                 disabled={!item}
               />
             </FormField>
-            <FormField label="Tipo do Código">
-              <Dropdown
-                value={tipo}
-                onChange={(valor) => setTipoEscolhido(valor as TipoDoCatalogo | "")}
-                ariaLabel="Tipo do Código"
-                options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
-              />
-            </FormField>
+            {!deSaude && (
+              <FormField label="Tipo do Código">
+                <Dropdown
+                  value={tipo}
+                  onChange={(valor) => setTipoEscolhido(valor as TipoDoCatalogo | "")}
+                  ariaLabel="Tipo do Código"
+                  options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
+                />
+              </FormField>
+            )}
           </div>
         )}
       </div>
@@ -301,7 +312,7 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
             </p>
           ) : (
             <>
-              {sugestoes.data.usoPendente && (
+              {!deSaude && sugestoes.data.usoPendente && (
                 <p role="status" className="m-0 text-sm text-text-muted">
                   A base pública ainda está respondendo. As contagens chegam em instantes, sem recarregar a tela.
                 </p>
@@ -318,7 +329,9 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
                         {!sugestao.ativo && " (inativo)"}
                       </p>
                       <p className="m-0 mt-0.5 text-xs text-text-3">
-                        {sugestao.tipo === "SERVICE" ? "Serviço" : "Material"} · {usoDoCodigo(sugestao.precos)}
+                        {sugestao.tipo === "SERVICE" ? "Serviço" : "Material"}
+                        {/* A contagem é a do Compras.gov.br: no Banco de Preços em Saúde ela não diz nada. */}
+                        {!deSaude && ` · ${usoDoCodigo(sugestao.precos)}`}
                       </p>
                     </div>
                     <Button
@@ -383,7 +396,7 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         <p className="m-0 text-sm text-danger">{fraseDoErro("Não foi possível buscar os preços.", busca.error)}</p>
       )}
       {pedido && busca.isSuccess && (
-        <ResultadoDaBusca key={pedido.vez} processoId={processoId} itemId={pedido.itemId} busca={busca.data} />
+        <ResultadoDaBusca key={pedido.vez} processoId={processoId} itemId={pedido.itemId} busca={busca.data} deSaude={deSaude} />
       )}
     </section>
   );
@@ -516,7 +529,18 @@ function MunicipioDeReferencia() {
  * <p>Cada busca monta este painel de novo (a chave é a vez da busca): a escolha, as marcas da IA e o
  * resultado da importação são daquela busca, e não passam para a seguinte.
  */
-function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; itemId: string; busca: Busca }) {
+function ResultadoDaBusca({
+  processoId,
+  itemId,
+  busca,
+  deSaude,
+}: {
+  processoId: string;
+  itemId: string;
+  busca: Busca;
+  /** O resultado é do Banco de Preços em Saúde, que diz a data da compra, e não a do resultado. */
+  deSaude: boolean;
+}) {
   const importar = useImportarPrecos(processoId);
   const { triar, triando } = useTriarPrecos(processoId);
   const showToast = useToast();
@@ -703,6 +727,7 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
                 candidato={candidato}
                 ia={candidato.ia ?? vereditos[candidato.registro] ?? null}
                 palavras={palavras}
+                deSaude={deSaude}
                 marcado={marcados.has(candidato.registro)}
                 onMarcar={(marcado) => marcar(candidato.registro, marcado)}
               />
@@ -759,6 +784,7 @@ function LinhaDoCandidato({
   candidato,
   ia,
   palavras,
+  deSaude,
   marcado,
   onMarcar,
 }: {
@@ -766,10 +792,11 @@ function LinhaDoCandidato({
   ia: MarcaDaIa | null;
   /** Quantas palavras a busca por texto procurou. Nulo na busca por código. */
   palavras: number | null;
+  deSaude: boolean;
   marcado: boolean;
   onMarcar: (marcado: boolean) => void;
 }) {
-  const preco = formatBRL(candidato.precoUnitario);
+  const preco = formatPrecoUnitario(candidato.precoUnitario);
   const orgao = orgaoDoCandidato(candidato, palavras !== null);
   const etiqueta = ia ? etiquetaDaIa(ia) : null;
   const impedimentos = impedimentosDoCandidato(candidato);
@@ -803,7 +830,7 @@ function LinhaDoCandidato({
           ))}
         </div>
         <p className="m-0 mt-0.5 text-xs text-text-3">
-          {orgao} · resultado em {formatData(candidato.dataDoResultado)}
+          {orgao} · {deSaude ? "compra" : "resultado"} em {formatData(candidato.dataDoResultado)}
           {candidato.fornecedor ? ` · ${candidato.fornecedor}` : ""}
           {candidato.marca ? ` · marca ${candidato.marca}` : ""}
           {candidato.link && (

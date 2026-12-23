@@ -3074,3 +3074,376 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     expect(screen.queryByRole("button", { name: "Sim" })).not.toBeInTheDocument();
   });
 });
+
+/** As fontes complementares (§176; ADR-161 do back-end): tabela, sítio, mídia, BPS e o teto da CMED. */
+describe("fontes complementares", () => {
+  const TABELA = "Tabela de referência aprovada pelo Poder Executivo federal";
+  const escolher = async (campo: string, opcao: RegExp | string) => {
+    await userEvent.click(await screen.findByRole("button", { name: campo }));
+    await userEvent.click(await screen.findByRole("option", { name: opcao }));
+  };
+  const registrar = () => screen.getByRole("button", { name: "Registrar Preço" });
+
+  /** Abre o registro com o item, a fonte e o preço, e guarda o que for enviado. */
+  async function abrirRegistro(fonte: RegExp, preco: string) {
+    const enviados: Record<string, unknown>[] = [];
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/:id/price-quotes`, async ({ request }) => {
+        enviados.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(coleta("Papel A4", TABELA, 24), { status: 201 });
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await screen.findByRole("button", { name: "Item Pesquisado" });
+    await escolher("Item Pesquisado", "Papel A4 · RESMA");
+    await escolher("Fonte Consultada", fonte);
+    await userEvent.type(screen.getByLabelText(/Preço Obtido/), preco);
+    return enviados;
+  }
+
+  it("SINAPI pede código, UF, mês e encargos, um de cada vez, e envia a fonte", async () => {
+    const enviados = await abrirRegistro(/Tabela de referência/, "31,57");
+
+    expect(registrar()).toBeDisabled();
+    expect(registrar()).toHaveAccessibleDescription("Diga de que tabela, sítio ou publicação é o preço.");
+    await escolher("Tabela", "SINAPI");
+    expect(registrar()).toHaveAccessibleDescription("Informe o código da composição ou do insumo.");
+    await userEvent.type(screen.getByLabelText("Código na Tabela"), "88309");
+    await escolher("UF da Tabela", "ES");
+    await userEvent.type(screen.getByLabelText("Mês de Referência"), "102026");
+    expect(screen.getByLabelText("Mês de Referência")).toHaveValue("10/2026");
+    expect(registrar()).toHaveAccessibleDescription("Informe o regime dos encargos sociais.");
+    await escolher("Encargos Sociais", "Sem desoneração");
+    await userEvent.click(registrar());
+
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({
+      unitPrice: 31.57,
+      reference: { kind: "SINAPI", code: "88309", uf: "ES", month: "2026-10", charges: "WITHOUT_RELIEF", title: null, url: null },
+    });
+  });
+
+  it("a outra tabela federal pede nome e mês, sem encargos", async () => {
+    const enviados = await abrirRegistro(/Tabela de referência/, "10");
+    await escolher("Tabela", "Outra tabela federal");
+    expect(screen.queryByRole("button", { name: "Encargos Sociais" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Nome da Tabela"), "Tabela SUS");
+    await userEvent.type(screen.getByLabelText("Mês de Referência"), "102026");
+    await userEvent.click(registrar());
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({ reference: { kind: "FEDERAL_TABLE", title: "Tabela SUS", month: "2026-10", charges: null } });
+  });
+
+  it("o sítio pede o endereço, e o preço por fração de centavo vai inteiro", async () => {
+    const enviados = await abrirRegistro(/mídia especializada/, "0,0749");
+    await escolher("Onde o Preço Foi Visto", "Sítio eletrônico");
+    expect(screen.getByLabelText("Nome do Sítio")).toBeInTheDocument();
+    expect(registrar()).toHaveAccessibleDescription(/Informe o endereço completo da página/);
+    await userEvent.type(screen.getByLabelText("Endereço da Página"), "www.loja.com.br/papel");
+    await userEvent.click(registrar());
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({ unitPrice: 0.0749, reference: { kind: "WEBSITE", url: "https://www.loja.com.br/papel" } });
+  });
+
+  it("trocar de fonte recomeça os campos, e a fonte que não é publicada vai sem eles", async () => {
+    const enviados = await abrirRegistro(/mídia especializada/, "24");
+    await escolher("Onde o Preço Foi Visto", "Mídia especializada");
+    await userEvent.type(screen.getByLabelText("Nome da Publicação"), "Guia");
+    await escolher("Fonte Consultada", /Tabela de referência/);
+    expect(screen.getByRole("button", { name: "Tabela" })).toHaveTextContent("Selecione...");
+    await escolher("Fonte Consultada", /Painel de Preços/);
+    expect(screen.queryByRole("button", { name: "Tabela" })).not.toBeInTheDocument();
+    await userEvent.click(registrar());
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({ source: PAINEL, reference: null });
+  });
+
+  it("o que foi digitado na fonte volta depois de atualizar a página", async () => {
+    await abrirRegistro(/mídia especializada/, "24");
+    await escolher("Onde o Preço Foi Visto", "Mídia especializada");
+    await userEvent.type(screen.getByLabelText("Nome da Publicação"), "Guia");
+    cleanup();
+
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await waitFor(() => expect(screen.getByLabelText("Nome da Publicação")).toHaveValue("Guia"));
+  });
+
+  it("o rascunho guardado antes do registro guiado ainda abre", async () => {
+    comColetas([]);
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    window.sessionStorage.setItem(
+      `geradocs:rascunho:coleta:${PROCESSO}:nova`,
+      JSON.stringify({
+        base: "{}",
+        valores: { itemId: "item-papel-a4", item: "Papel A4", unidade: "RESMA", fonte: MIDIA, valorUnitario: "24,00", coletadoEm: "" },
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await waitFor(() => expect(screen.getByLabelText(/Preço Obtido/)).toHaveValue("24,00"));
+    expect(screen.getByRole("button", { name: "Onde o Preço Foi Visto" })).toHaveTextContent("Selecione...");
+  });
+
+  /** Guarda o corpo da correção de uma coleta. */
+  function comCorrecao() {
+    const enviados: Record<string, unknown>[] = [];
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coleta`, async ({ request }) => {
+        enviados.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(coleta("Papel A4", TABELA, 24));
+      }),
+    );
+    return enviados;
+  }
+
+  it("a correção reabre a fonte publicada com os campos, e a linha mostra a hora do acesso e o endereço", async () => {
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    comColetas([
+      coleta("Papel A4", "Sítio eletrônico: loja.com.br", 24, {
+        sourceKind: "PUBLISHED_REFERENCE",
+        reference: { kind: "WEBSITE", url: "https://loja.com.br/p" },
+      }),
+    ]);
+    const enviados = comCorrecao();
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("Sítio eletrônico: loja.com.br");
+    expect(linha.getByText(/20\/08\/2026 às 11:30/)).toBeInTheDocument();
+    expect(linha.getByRole("link", { name: /Abrir a página da fonte/ })).toHaveAttribute("href", "https://loja.com.br/p");
+
+    await userEvent.click(linha.getByRole("button", { name: "Corrigir" }));
+    expect(screen.getByRole("button", { name: "Fonte Consultada" })).toHaveTextContent("mídia especializada");
+    expect(screen.getByLabelText("Endereço da Página")).toHaveValue("https://loja.com.br/p");
+    await userEvent.type(screen.getByLabelText("Observação"), "frete incluído");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Correção" }));
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({ note: "frete incluído", reference: { kind: "WEBSITE", url: "https://loja.com.br/p" } });
+  });
+
+  it("a coleta antiga sem a fonte identificada pode ser corrigida sem ela; começada, precisa ser completa", async () => {
+    comConsolidacao([PAPEL_NA_DEMANDA]);
+    comColetas([coleta("Papel A4", TABELA, 24, { sourceKind: "PUBLISHED_REFERENCE" })]);
+    const enviados = comCorrecao();
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+
+    const salvar = screen.getByRole("button", { name: "Salvar Correção" });
+    await waitFor(() => expect(salvar).toBeEnabled());
+    await escolher("Tabela", "SICRO");
+    expect(salvar).toBeDisabled();
+    cleanup();
+    window.sessionStorage.clear();
+
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Salvar Correção" }));
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    expect(enviados[0]).toMatchObject({ source: TABELA, reference: null });
+  });
+
+  it("o preço do Banco de Preços em Saúde mostra as quatro casas, a data da compra e o registro na fonte", async () => {
+    comColetas([
+      coleta("Papel A4", "Banco de Preços em Saúde", 0.0749, {
+        sourceKind: "OFFICIAL_SYSTEM",
+        ...origem({ base: "HEALTH_PRICE_BANK", purchaseId: null, publicLink: "https://apidadosabertos.saude.gov.br/x" }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    const linha = await linhaDe("R$ 0,0749");
+    expect(linha.getByText(/Banco de Preços em Saúde · CAMARA MUNICIPAL DE POA - SP \(SP\) · compra em 21\/10\/2026/)).toBeInTheDocument();
+    expect(linha.getByRole("link", { name: "Ver o registro (abre em outra aba)" })).toBeInTheDocument();
+  });
+
+  it("os avisos das coletas aparecem em Preços Coletados", async () => {
+    comColetas([coleta("Papel A4", TABELA, 24)]);
+    comConferenciaDaPesquisa(
+      conferenciaApi({
+        findings: ["REFERENCE_NOT_IDENTIFIED", "PUBLISHED_REFERENCE_OLD", "POSSIBLE_SAME_PURCHASE"].map((rule) =>
+          achadoApi({ rule, level: "WARN", open: false, message: `Aviso ${rule}.` }),
+        ),
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    for (const regra of ["REFERENCE_NOT_IDENTIFIED", "PUBLISHED_REFERENCE_OLD", "POSSIBLE_SAME_PURCHASE"]) {
+      expect(await screen.findByText(new RegExp(`Aviso ${regra}`))).toBeInTheDocument();
+    }
+  });
+});
+
+describe("o teto da CMED no preço de referência", () => {
+  const TETO = {
+    itemId: "item-papel-a4",
+    registration: "1023501230011",
+    presentation: "Losartana 50 mg, 30 comprimidos",
+    packagePrice: 2.5,
+    unitsPerPackage: 30,
+    unitCeiling: 0.0833,
+    listDate: "2026-12-10",
+  };
+  const quadro = async () => within(await screen.findByRole("region", { name: "Teto da CMED" }));
+
+  /** As gravações do teto, com o que o servidor devolve depois de cada uma. */
+  function comTeto(metodo: "put" | "delete", resposta: () => Response) {
+    const pedidos: { item: string; corpo: unknown }[] = [];
+    servidor.use(
+      http[metodo](
+        `${urlDaApi}/procurement-processes/:id/price-research/items/:item/medicine-ceiling`,
+        async ({ request, params }) => {
+          pedidos.push({ item: String(params.item), corpo: metodo === "put" ? await request.json() : null });
+          return resposta();
+        },
+      ),
+    );
+    return pedidos;
+  }
+
+  function abrir() {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+  }
+
+  it("informa o teto com a embalagem da lista, e ele aparece por unidade", async () => {
+    comConferenciaDaPesquisa(conferenciaApi());
+    const pedidos = comTeto("put", () => HttpResponse.json(conferenciaApi({ ceilings: [TETO] })));
+    abrir();
+    const teto = await quadro();
+    expect(teto.getByRole("link", { name: "Abrir a lista oficial" })).toHaveAttribute("href", expect.stringContaining("anvisa"));
+    await userEvent.click(await teto.findByRole("button", { name: "Informar Teto" }));
+
+    // Com um item só, ele já vem escolhido.
+    expect(teto.getByRole("button", { name: "Medicamento" })).toHaveTextContent("Papel A4");
+    const salvar = teto.getByRole("button", { name: "Salvar Teto" });
+    expect(salvar).toHaveAccessibleDescription("Copie da lista o produto e a apresentação.");
+    await userEvent.type(teto.getByLabelText("Produto e Apresentação"), "Losartana 50 mg, 30 comprimidos");
+    await userEvent.type(teto.getByLabelText("PMVG da Embalagem"), "2,50");
+    await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "30 cp");
+    await userEvent.type(teto.getByLabelText("Data da Lista"), "10122");
+    expect(salvar).toHaveAccessibleDescription("Data incompleta. Use dd/mm/aaaa.");
+    await userEvent.type(teto.getByLabelText("Data da Lista"), "026");
+    await userEvent.type(teto.getByLabelText("Registro na Anvisa"), "1.0235.0123.001-1");
+    await userEvent.click(salvar);
+
+    expect(await teto.findByText("R$ 0,0833 por unidade: R$ 2,50 a embalagem com 30, lista de 10/12/2026")).toBeInTheDocument();
+    expect(teto.getByText("Losartana 50 mg, 30 comprimidos · registro 1023501230011")).toBeInTheDocument();
+    expect(await screen.findByText("Teto da CMED salvo.")).toBeInTheDocument();
+    expect(pedidos).toEqual([
+      {
+        item: "item-papel-a4",
+        corpo: {
+          registration: "1.0235.0123.001-1",
+          presentation: "Losartana 50 mg, 30 comprimidos",
+          packagePrice: 2.5,
+          unitsPerPackage: 30,
+          listDate: "2026-12-10",
+        },
+      },
+    ]);
+    // O único item já tem teto: não há outro a informar.
+    expect(teto.queryByRole("button", { name: "Informar Teto" })).not.toBeInTheDocument();
+  });
+
+  it("com mais de um item, escolhe-se o medicamento; Cancelar fecha sem gravar", async () => {
+    comConferenciaDaPesquisa(conferenciaApi());
+    comColetas([]);
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi(),
+          itemDaReferenciaApi({ itemId: "item-losartana", description: "Losartana", unit: "COMPRIMIDO" }),
+          itemDaReferenciaApi({ itemId: "item-sem-unidade", description: "Dipirona", unit: null }),
+          itemDaReferenciaApi({ itemId: "item-fora", description: "Caneta", pending: "NOT_IN_DEMAND" }),
+        ],
+      }),
+    );
+    renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    const teto = await quadro();
+    await userEvent.click(await teto.findByRole("button", { name: "Informar Teto" }));
+    expect(teto.getByRole("button", { name: "Salvar Teto" })).toHaveAccessibleDescription("Escolha o medicamento.");
+    await userEvent.click(teto.getByRole("button", { name: "Medicamento" }));
+    // O item que saiu da demanda não recebe teto.
+    expect(teto.getAllByRole("option").map((opcao) => opcao.textContent)).toEqual([
+      "Papel A4 · RESMA",
+      "Losartana · COMPRIMIDO",
+      "Dipirona",
+    ]);
+    await userEvent.click(await teto.findByRole("option", { name: "Losartana · COMPRIMIDO" }));
+    expect(teto.getByRole("button", { name: "Medicamento" })).toHaveTextContent("Losartana");
+    await userEvent.click(teto.getByRole("button", { name: "Cancelar" }));
+    expect(teto.queryByRole("button", { name: "Salvar Teto" })).not.toBeInTheDocument();
+  });
+
+  it("corrige com o que está gravado e retira com confirmação", async () => {
+    comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, registration: undefined }] }));
+    const gravados = comTeto("put", () => HttpResponse.json(conferenciaApi({ ceilings: [{ ...TETO, unitsPerPackage: 60, unitCeiling: 0.0417 }] })));
+    const retirados = comTeto("delete", () => HttpResponse.json(conferenciaApi()));
+    abrir();
+    const teto = await quadro();
+    await teto.findByText("Papel A4");
+    await userEvent.click(teto.getByRole("button", { name: "Corrigir" }));
+    expect(teto.getByLabelText("Medicamento")).toBeDisabled();
+    expect(teto.getByLabelText("PMVG da Embalagem")).toHaveValue("2,50");
+    await userEvent.clear(teto.getByLabelText("Unidades na Embalagem"));
+    await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "60");
+    await userEvent.click(teto.getByRole("button", { name: "Salvar Teto" }));
+    expect(await teto.findByText(/R\$ 0,0417 por unidade/)).toBeInTheDocument();
+    expect(gravados).toHaveLength(1);
+
+    await userEvent.click(teto.getByRole("button", { name: "Retirar" }));
+    await userEvent.click(teto.getByRole("button", { name: "Cancelar" }));
+    expect(retirados).toHaveLength(0);
+    await userEvent.click(teto.getByRole("button", { name: "Retirar" }));
+    await userEvent.click(teto.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("Teto retirado.")).toBeInTheDocument();
+    expect(teto.queryByRole("list", { name: "Tetos da CMED" })).not.toBeInTheDocument();
+    expect(retirados).toEqual([{ item: "item-papel-a4", corpo: null }]);
+  });
+
+  it("a recusa do servidor aparece, e o formulário fica aberto com o que foi digitado", async () => {
+    comConferenciaDaPesquisa(conferenciaApi({ ceilings: [TETO] }));
+    const recusa = () =>
+      HttpResponse.json(problema(400, "A data da lista da CMED não pode estar no futuro.", "BUSINESS_RULE_VIOLATION"), { status: 400 });
+    comTeto("put", recusa);
+    comTeto("delete", recusa);
+    abrir();
+    const teto = await quadro();
+    await teto.findByText("Papel A4");
+    await userEvent.click(teto.getByRole("button", { name: "Retirar" }));
+    await userEvent.click(teto.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("A data da lista da CMED não pode estar no futuro.")).toBeInTheDocument();
+    await userEvent.click(teto.getByRole("button", { name: "Cancelar" }));
+    await userEvent.click(teto.getByRole("button", { name: "Corrigir" }));
+    await userEvent.click(teto.getByRole("button", { name: "Salvar Teto" }));
+    await waitFor(() => expect(teto.getByRole("button", { name: "Salvar Teto" })).toBeEnabled());
+    expect(teto.getByLabelText("Produto e Apresentação")).toHaveValue("Losartana 50 mg, 30 comprimidos");
+  });
+
+  it("acima do teto pede a justificativa junto do quadro", async () => {
+    const achado = achadoApi({
+      rule: "ABOVE_CMED_CEILING",
+      legalBasis: "Lei 10.742/2003; Resolução CMED 3/2011",
+      message: "O preço apurado (R$ 0,09) passa do teto da CMED (R$ 0,0833 por unidade, lista de 10/12/2026): reveja os preços ou justifique.",
+    });
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([achado], { ceilings: [TETO] }));
+    abrir();
+    expect(await screen.findByText(/passa do teto da CMED/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar Justificativa" })).toBeInTheDocument();
+  });
+
+  it("encerrado, mostra o que foi gravado sem botões; sem teto, o quadro não aparece", async () => {
+    comProcessoEncerrado();
+    comConferenciaDaPesquisa(conferenciaApi({ ceilings: [{ ...TETO, itemId: "saiu-da-demanda" }] }));
+    abrir();
+    const teto = await quadro();
+    expect(await teto.findByText("Item fora da demanda")).toBeInTheDocument();
+    await waitFor(() => expect(teto.queryByRole("button")).not.toBeInTheDocument());
+    cleanup();
+
+    comConferenciaDaPesquisa(conferenciaApi());
+    abrir();
+    expect(await screen.findByText(/Norma da pesquisa/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Teto da CMED" })).not.toBeInTheDocument());
+  });
+});

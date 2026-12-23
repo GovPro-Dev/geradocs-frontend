@@ -39,7 +39,7 @@ import {
 import { documentoSemOrcamento, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
-import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
+import { formatBRL, formatNumeroBR, formatPrecoUnitario, parseValorBR, SEM_VALOR } from "@/lib/format"
 import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
@@ -802,7 +802,7 @@ export function memoriaDoValor(
       ...(comCodigo ? [item.codigoCatalogo ?? ""] : []),
       item.quantidade,
       item.unidade,
-      formatBRL(unitario),
+      formatPrecoUnitario(unitario),
       origem,
       formatBRL(subtotal),
     ]
