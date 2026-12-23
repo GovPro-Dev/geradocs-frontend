@@ -953,7 +953,7 @@ export default function EditorDocumento() {
             )}
             {documento.data?.alteradoDesdeAVersao && (
               <div className="mt-1.5 rounded-sm bg-tint-warning-bg px-2 py-1 text-2xs leading-snug text-tint-warning-fg">
-                Alterado desde a última geração.
+                Mudou desde a última versão: texto ou dados do processo.
               </div>
             )}
           </div>
