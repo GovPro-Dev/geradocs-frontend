@@ -16,7 +16,7 @@ import {
 
 import { IconCheck, IconChevronDown, IconFile, IconInfo, IconSearch, IconUpload, IconX } from "@/components/ui/icons"
 import { formatosLegiveis } from "@/lib/arquivos"
-import { mascaraValorBR, normalizaValorBR } from "@/lib/format"
+import { mascaraPrecoUnitario, mascaraValorBR, normalizaPrecoUnitario, normalizaValorBR } from "@/lib/format"
 
 /**
  * Base compartilhada dos controles de formulário (input 14px, raio 8, borda).
@@ -156,6 +156,9 @@ export function Input({
  * cada tecla e o blur fecha o valor em duas casas ("500000" → "500.000,00").
  * Por isso o `onChange` entrega o texto já formatado, e não o evento — mesmo
  * contrato do `Dropdown`. Para o número, use `parseValorBR` de `lib/format`.
+ *
+ * Com `unitario`, é o preço de uma unidade: abaixo de R$ 1,00 o campo aceita até
+ * quatro casas ("0,0749"), que é como se compra medicamento (§176).
  */
 export function MoneyInput({
   value,
@@ -164,6 +167,7 @@ export function MoneyInput({
   className = "",
   id,
   ariaLabel,
+  unitario = false,
 }: {
   value?: string
   onChange?: (valor: string) => void
@@ -172,8 +176,12 @@ export function MoneyInput({
   id?: string
   /** O nome do campo, quando ele está fora de um `FormField`. */
   ariaLabel?: string
+  /** O preço de uma unidade: até quatro casas no que custa menos de R$ 1,00. */
+  unitario?: boolean
 }) {
   const rotulo = useRotuloDoCampo(ariaLabel)
+  const mascarar = unitario ? mascaraPrecoUnitario : mascaraValorBR
+  const normalizar = unitario ? normalizaPrecoUnitario : normalizaValorBR
   return (
     <div className="relative">
       <span className="absolute top-1/2 left-3 -translate-y-1/2 text-base font-semibold text-text-3">R$</span>
@@ -182,8 +190,8 @@ export function MoneyInput({
         aria-labelledby={rotulo}
         aria-label={ariaLabel}
         value={value}
-        onChange={(e) => onChange?.(mascaraValorBR(e.target.value))}
-        onBlur={(e) => onChange?.(normalizaValorBR(e.target.value))}
+        onChange={(e) => onChange?.(mascarar(e.target.value))}
+        onBlur={(e) => onChange?.(normalizar(e.target.value))}
         placeholder={placeholder}
         inputMode="decimal"
         className={`${controleBase} pl-9 ${className}`}

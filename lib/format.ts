@@ -24,6 +24,35 @@ export function formatNumeroBR(valor: number): string {
   return numeroBR.format(valor)
 }
 
+/**
+ * O preço unitário nas casas que valem para ele (§176; ADR-161 do back-end): centavos, e até quatro casas no que
+ * custa menos de R$ 1,00. Medicamento se compra por fração de centavo: R$ 0,0749 em centavos perderia 7% do valor.
+ */
+function emCasasDoPreco(valor: number): number {
+  const escala = Math.abs(valor) < 1 ? 10_000 : 100
+  // O épsilon devolve à conta o meio que o ponto flutuante perde (1,005 é guardado como 1,00499...).
+  return Math.round(valor * escala * (1 + Number.EPSILON)) / escala
+}
+
+const precoUnitarioBRL = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+})
+
+/** 0.0749 → "R$ 0,0749"; 19.3 → "R$ 19,30". Só para preço de uma unidade: subtotal e total seguem em centavos. */
+export function formatPrecoUnitario(valor: number): string {
+  return precoUnitarioBRL.format(emCasasDoPreco(valor)).replace(/\u00a0/g, " ")
+}
+
+const precoUnitarioBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+
+/** 0.0749 → "0,0749": o preço unitário sem o símbolo da moeda, como o campo o mostra. */
+export function formatNumeroDoPrecoUnitario(valor: number): string {
+  return precoUnitarioBR.format(emCasasDoPreco(valor))
+}
+
 const percentualBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** 47.1 → "47,1%": o percentual com uma casa, como o servidor da API o calcula. */
@@ -52,13 +81,22 @@ export function parseValorBR(texto: string): number {
  * completar durante a digitação atrapalharia quem ainda está digitando.
  */
 export function mascaraValorBR(texto: string): string {
+  return mascara(texto, () => 2)
+}
+
+/** A máscara do preço unitário: até quatro casas no que custa menos de R$ 1,00, e duas no resto. */
+export function mascaraPrecoUnitario(texto: string): string {
+  return mascara(texto, (inteiro) => (inteiro === "" || inteiro === "0" ? 4 : 2))
+}
+
+function mascara(texto: string, casas: (inteiro: string) => number): string {
   const limpo = texto.replace(/[^\d,]/g, "")
   const [primeiro = "", ...resto] = limpo.split(",")
   // Zeros à esquerda saem, mas o "0" sozinho permanece.
   const inteiro = primeiro.replace(/^0+(?=\d)/, "")
   const agrupado = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
   if (resto.length === 0) return agrupado
-  const decimais = resto.join("").slice(0, 2)
+  const decimais = resto.join("").slice(0, casas(inteiro))
   return `${agrupado || "0"},${decimais}`
 }
 
@@ -66,6 +104,12 @@ export function mascaraValorBR(texto: string): string {
 export function normalizaValorBR(texto: string): string {
   if (texto.trim() === "") return ""
   return formatNumeroBR(parseValorBR(texto))
+}
+
+/** Fecha o campo do preço unitário: "0,0749" fica como está, "0,5" vira "0,50". Vazio continua vazio. */
+export function normalizaPrecoUnitario(texto: string): string {
+  if (texto.trim() === "") return ""
+  return formatNumeroDoPrecoUnitario(parseValorBR(texto))
 }
 
 /**
