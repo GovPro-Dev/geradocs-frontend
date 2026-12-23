@@ -100,7 +100,7 @@ export function ConciliacaoDeValores({
 
   return (
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5">
         <Valor
           rotulo="Declarado na abertura"
           valor={valorDeclarado}

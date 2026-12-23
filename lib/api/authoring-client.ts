@@ -316,6 +316,12 @@ export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
  */
 export const ANEXOS_DA_COTACAO: readonly string[] = ["ANEXO_PESQUISA_DIRETA", ANEXO_DOS_COMPROVANTES];
 
+/**
+ * Tudo o que o servidor da API põe depois da última seção: os anexos da Cotação e, no TR, no edital e no aviso
+ * com orçamento sigiloso, o bloco do Art. 24 (§175; ADR-160 do back-end). A prévia mostra o que a versão leva.
+ */
+export const BLOCOS_DEPOIS_DAS_SECOES: readonly string[] = [...ANEXOS_DA_COTACAO, "ORCAMENTO_SIGILOSO"];
+
 interface BlocoApi {
   sectionCode: string;
   title: string;

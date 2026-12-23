@@ -88,7 +88,7 @@ export function EtapaFinal({
   retificacaoExigida?: boolean
   /** O que sai antes da primeira seção (ADR-059 do back-end). */
   abertura?: AberturaDoDocumento
-  /** O que o servidor da API acrescenta depois da última seção: o anexo dos comprovantes da Cotação (§173). */
+  /** O que o servidor da API acrescenta depois da última seção: os anexos da Cotação (§173) e o bloco do sigilo (§175). */
   anexos?: BlocoDoDocumento[]
   /** Leva à capa do processo, onde se preenche o Objeto da Demanda. */
   onEditarCapa?: () => void

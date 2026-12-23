@@ -5,11 +5,21 @@ import type { TipoDocumento } from "@/lib/types"
 /** O que o servidor da API aceita na justificativa. */
 export const LIMITE_DA_JUSTIFICATIVA_DO_SIGILO = 1000
 
-/** Os documentos que saem do órgão para o fornecedor. O ETP e a Cotação ficam nos autos, com o valor. */
-const PARA_O_FORNECEDOR: readonly TipoDocumento[] = ["TR", "Edital", "Aviso"]
+/**
+ * Os documentos que saem do órgão para o fornecedor, com a minuta do contrato, que vai anexa ao edital. O ETP e a
+ * Cotação ficam nos autos, com o valor.
+ */
+const PARA_O_FORNECEDOR: readonly TipoDocumento[] = ["TR", "Edital", "Aviso", "Contrato"]
 
 export function documentoSemOrcamento(tipo: TipoDocumento | null | undefined, sigiloso: boolean | undefined): boolean {
   return sigiloso === true && tipo != null && PARA_O_FORNECEDOR.includes(tipo)
+}
+
+/** O lembrete no alto do editor. Só o contrato sai sem o bloco: assinado, ele leva o valor da proposta vencedora. */
+export function lembreteDoSigilo(tipo: TipoDocumento | null | undefined): string {
+  return tipo === "Contrato"
+    ? "Orçamento sigiloso (Art. 24): não cite o valor estimado. A minuta sai como anexo do edital."
+    : "Orçamento sigiloso (Art. 24): não cite valores aqui. A versão gerada leva o bloco que informa o sigilo."
 }
 
 /** O texto da estimativa do valor no documento que não leva o orçamento. */

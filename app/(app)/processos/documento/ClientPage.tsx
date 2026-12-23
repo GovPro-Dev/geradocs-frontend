@@ -15,7 +15,7 @@ import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
-import { ANEXOS_DA_COTACAO, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { BLOCOS_DEPOIS_DAS_SECOES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import {
   useAtualizarSecao,
   useDocumentos,
@@ -76,7 +76,7 @@ import {
 import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
 import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
-import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
+import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 
@@ -1054,9 +1054,7 @@ export default function EditorDocumento() {
 
           {semOrcamento && (
             <div className="mb-4">
-              <LinhaDeAtencao tom="neutro">
-                Orçamento sigiloso (Art. 24): não cite valores aqui. A versão gerada leva o bloco que informa o sigilo.
-              </LinhaDeAtencao>
+              <LinhaDeAtencao tom="neutro">{lembreteDoSigilo(tipo)}</LinhaDeAtencao>
             </div>
           )}
 
@@ -1112,7 +1110,7 @@ export default function EditorDocumento() {
               alteradoDesdeAVersao={documento.data?.alteradoDesdeAVersao ?? false}
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
-              anexos={documento.data?.corpo.filter((bloco) => ANEXOS_DA_COTACAO.includes(bloco.id))}
+              anexos={documento.data?.corpo.filter((bloco) => BLOCOS_DEPOIS_DAS_SECOES.includes(bloco.id))}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               pendente={gerarDocumento.isPending}
               onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
