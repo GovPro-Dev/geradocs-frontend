@@ -2692,6 +2692,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/price-research/items/{itemId}/medicine-ceiling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveMedicineCeiling"];
+        post?: never;
+        delete: operations["removeMedicineCeiling"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/price-research/justifications": {
         parameters: {
             query?: never;
@@ -4341,6 +4357,17 @@ export interface components {
             quantity?: number;
             unit?: string;
         };
+        FontePublicada: {
+            /** @enum {string} */
+            charges?: "EXCLUDED" | "WITHOUT_RELIEF" | "WITH_RELIEF";
+            code?: string;
+            /** @enum {string} */
+            kind: "FEDERAL_TABLE" | "MEDIA" | "SICRO" | "SINAPI" | "WEBSITE";
+            month?: string;
+            title?: string;
+            uf?: string;
+            url?: string;
+        };
         FoundBigDecimal: {
             excerpt: string;
             /** Format: int32 */
@@ -4878,6 +4905,27 @@ export interface components {
             count: number;
             text: string;
         };
+        MedicineCeilingRequest: {
+            /** Format: date */
+            listDate: string;
+            packagePrice: number;
+            presentation: string;
+            registration?: string;
+            /** Format: int32 */
+            unitsPerPackage: number;
+        };
+        MedicineCeilingView: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: date */
+            listDate: string;
+            packagePrice: number;
+            presentation: string;
+            registration?: string;
+            unitCeiling: number;
+            /** Format: int32 */
+            unitsPerPackage: number;
+        };
         MembershipResponse: {
             active: boolean;
             /** Format: uuid */
@@ -5188,7 +5236,7 @@ export interface components {
         };
         PriceQuoteOriginResponse: {
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
             buyerCity?: string;
             buyerCode?: string;
             buyerName?: string;
@@ -5234,6 +5282,7 @@ export interface components {
             note?: string;
             /** Format: date */
             proposalValidUntil?: string;
+            reference?: components["schemas"]["PublishedReferenceRequest"];
             source: string;
             /** @enum {string} */
             sourceKind?: "DIRECT_SUPPLIER" | "INVOICE_BASE" | "OFFICIAL_SYSTEM" | "OTHER" | "PUBLISHED_REFERENCE" | "SIMILAR_CONTRACT";
@@ -5258,6 +5307,7 @@ export interface components {
             origin?: components["schemas"]["PriceQuoteOriginResponse"];
             /** Format: date */
             proposalValidUntil?: string;
+            reference?: components["schemas"]["FontePublicada"];
             /** Format: date-time */
             registeredAt: string;
             source: string;
@@ -5505,7 +5555,7 @@ export interface components {
         PublicPriceCandidateView: {
             alreadyImported: boolean;
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
             blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
             brand?: string;
             buyerCity?: string;
@@ -5518,10 +5568,10 @@ export interface components {
             importable: boolean;
             /** Format: int32 */
             itemNumber: number;
-            marks: ("HIGHEST_DISCOUNT" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
             /** Format: date */
             purchaseDate?: string;
-            purchaseId: string;
+            purchaseId?: string;
             purchaseObject?: string;
             quantity?: number;
             recordId: string;
@@ -5599,7 +5649,7 @@ export interface components {
         };
         PublicPriceSourceView: {
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
             /** Format: int32 */
             candidates: number;
             discarded: components["schemas"]["PublicPriceDiscardView"][];
@@ -5656,6 +5706,17 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
+        };
+        PublishedReferenceRequest: {
+            /** @enum {string} */
+            charges?: "EXCLUDED" | "WITHOUT_RELIEF" | "WITH_RELIEF";
+            code?: string;
+            /** @enum {string} */
+            kind: "FEDERAL_TABLE" | "MEDIA" | "SICRO" | "SINAPI" | "WEBSITE";
+            month?: string;
+            title?: string;
+            uf?: string;
+            url?: string;
         };
         Reach: {
             /** Format: int32 */
@@ -5943,6 +6004,7 @@ export interface components {
         ResearchComplianceResponse: {
             approvalLine: boolean;
             canFinalize: boolean;
+            ceilings: components["schemas"]["MedicineCeilingView"][];
             elements: components["schemas"]["ResearchElement"][];
             findings: components["schemas"]["ResearchFinding"][];
             norm: components["schemas"]["EffectiveNormView"];
@@ -5968,13 +6030,13 @@ export interface components {
             message: string;
             open: boolean;
             /** @enum {string} */
-            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
         };
         ResearchJustificationRequest: {
             /** Format: uuid */
             itemId?: string;
             /** @enum {string} */
-            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
             text?: string;
         };
         ResearchNormRequest: {
@@ -6284,7 +6346,7 @@ export interface components {
             importable: boolean;
             /** Format: int32 */
             itemNumber: number;
-            marks: ("HIGHEST_DISCOUNT" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
             /** Format: int32 */
             matchedTerms: number;
             /** @enum {string} */
@@ -10678,6 +10740,7 @@ export interface operations {
     searchPublicPrices: {
         parameters: {
             query?: {
+                base?: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX" | null;
                 catalogCode?: null | string;
                 catalogKind?: "MATERIAL" | "SERVICE" | null;
                 from?: null | string;
@@ -11917,6 +11980,56 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    saveMedicineCeiling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineCeilingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    removeMedicineCeiling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
                 processId: string;
             };
             cookie?: never;
