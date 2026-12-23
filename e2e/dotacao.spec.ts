@@ -37,6 +37,8 @@ async function comDocumentoDe(
   tipo: string,
   codigo: string,
   titulo: string,
+  /** O que o servidor acrescenta depois das seções, lido a cada pedido. */
+  depoisDasSecoes: () => unknown[] = () => [],
 ) {
   const secoes = new Map<string, string>()
   const documento = () => ({
@@ -73,7 +75,7 @@ async function comDocumentoDe(
     ],
     pendingRequiredSections: [],
     silentGaps: [],
-    body: [],
+    body: depoisDasSecoes(),
   })
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),
@@ -163,8 +165,20 @@ test.describe("dotação orçamentária", () => {
     await comSessao(page)
     await comProcessoEDocumento(page)
     await comDotacoes(page)
-    await comDocumentoDe(page, "EDITAL", "12", "Da Dotação Orçamentária")
     let justificativa: string | null = null
+    await comDocumentoDe(page, "EDITAL", "12", "Da Dotação Orçamentária", () =>
+      justificativa
+        ? [
+            {
+              sectionCode: "ORCAMENTO_SIGILOSO",
+              title: "Orçamento Sigiloso",
+              text: "O orçamento estimado desta contratação tem caráter sigiloso.",
+              dispensed: false,
+              headingNumber: "",
+            },
+          ]
+        : [],
+    )
     await page.route(`${API}/procurement-processes/*/confidential-budget`, async (rota) => {
       if (rota.request().method() === "PUT") justificativa = (rota.request().postDataJSON() as { reason: string }).reason
       if (rota.request().method() === "DELETE") justificativa = null
@@ -188,6 +202,12 @@ test.describe("dotação orçamentária", () => {
     await page.getByRole("button", { name: "Preencher com dados do processo" }).click()
     await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045[\s\S]*art\. 24/)
     await expect(page.locator("main textarea")).not.toHaveValue(/R\$/)
+
+    // A prévia mostra o bloco que a versão leva, sem o código dele.
+    await page.getByRole("button", { name: /Revisão e Geração/ }).first().click()
+    await expect(page.getByText("Orçamento Sigiloso", { exact: true })).toBeVisible()
+    await expect(page.getByText("O orçamento estimado desta contratação tem caráter sigiloso.")).toBeVisible()
+    await expect(page.getByText(/ORCAMENTO_SIGILOSO/)).toHaveCount(0)
   })
 
   test("o estudo de mercado do ETP recebe as contratações achadas na pesquisa (§175)", async ({ page }) => {

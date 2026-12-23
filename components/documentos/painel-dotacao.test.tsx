@@ -261,12 +261,13 @@ describe("o valor único e o orçamento sigiloso na dotação (§175)", () => {
     expect(texto).not.toContain("R$")
   })
 
-  it("com sigilo, o contrato, que vem depois da disputa, mantém o valor", async () => {
+  it("com sigilo, a minuta do contrato, que vai anexa ao edital, também sai sem o montante", async () => {
     comDotacoes([daApi])
     comOrcamentoSigiloso()
     const gravar = abrir("Contrato", tituloDe("Contrato"))
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
-    expect(gravar.mock.calls[0]![0]).toContain("850.000,00")
+    expect(gravar.mock.calls[0]![0]).not.toContain("R$")
+    expect(gravar.mock.calls[0]![0]).toContain("12.361.0004.2.045")
   })
 
   it("o texto sem valor dispensa a coluna da ficha que ninguém informou e leva a previsão no PCA", () => {

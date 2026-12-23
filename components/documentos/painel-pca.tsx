@@ -254,9 +254,15 @@ function ValorNoPca({ comparacao }: { comparacao: ComparacaoComOPca }) {
     <p className="m-0 rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
       Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
       <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
-      {diferenca === 0
-        ? "sem diferença"
-        : `${formatBRL(Math.abs(diferenca))}${percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`} ${diferenca > 0 ? "acima" : "abaixo"} do previsto`}
+      {diferenca === 0 ? (
+        "sem diferença"
+      ) : (
+        <>
+          <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
+          {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
+          {diferenca > 0 ? "acima" : "abaixo"} do previsto
+        </>
+      )}
       .{parcial && " A soma do plano não cobre todos os itens da demanda."}
     </p>
   )
