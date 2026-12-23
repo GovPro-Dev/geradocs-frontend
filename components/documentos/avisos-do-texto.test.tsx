@@ -200,4 +200,24 @@ describe("avisos de coerência", () => {
     renderizar(<AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} podeMudar={false} />)
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
+
+  it("leva à seção do aviso; sem seção ou fora da etapa final, não oferece", async () => {
+    const irPara = vi.fn()
+    const semSecao = { ...LOTE, secao: undefined } as unknown as AvisoDeCoerencia
+    const { unmount } = renderizar(
+      <AvisosDeCoerencia
+        processoId={PROCESSO}
+        tipo="ETP"
+        avisos={[MODALIDADE, semSecao]}
+        comSecao
+        onIrParaSecao={irPara}
+      />,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção" }))
+    expect(irPara).toHaveBeenCalledWith(MODALIDADE.secao?.codigo)
+    unmount()
+
+    renderizar(<AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} />)
+    expect(screen.queryByRole("button", { name: "Ir para a Seção" })).not.toBeInTheDocument()
+  })
 })

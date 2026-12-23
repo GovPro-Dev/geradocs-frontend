@@ -37,3 +37,13 @@ test("a etapa final lista os avisos, leva a pendência ao painel e segue gerando
 
   await expect(page.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
 })
+
+test("da etapa final, o aviso de coerência abre a seção que cita o dado antigo", async ({ page }) => {
+  await comAvisos(page)
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
+
+  await page.getByRole("button", { name: "Ir para a Seção" }).click()
+
+  await expect(page.getByRole("heading", { name: "Seção 1 do ETP", level: 2 })).toBeVisible()
+  await expect(page.getByText(/Modalidade mudou nos dados do processo/)).toBeVisible()
+})

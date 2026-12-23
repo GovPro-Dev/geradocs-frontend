@@ -1329,7 +1329,7 @@
             "type" : "string"
           },
           "datum" : {
-            "enum" : [ "CRITERION", "DEPARTMENT", "ESTIMATED_VALUE", "ITEM", "LOT", "MODALITY", "OBJECT", "QUANTITY", "VALUE" ],
+            "enum" : [ "APPROPRIATION", "CATALOG_CODE", "CRITERION", "DEMAND_NEED", "DEMAND_OBJECT", "DEPARTMENT", "DISPENSATION_GROUND", "ESTIMATED_VALUE", "EXPECTED_DATE", "ITEM", "ITEM_QUANTITY", "ITEM_SPECIFICATION", "LOT", "MODALITY", "OBJECT", "QUANTITY", "SOLUTION", "VALUE" ],
             "type" : "string"
           },
           "datumLabel" : {

@@ -161,7 +161,7 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
 
       <Linha titulo="Valor">
         <p className="m-0">
-          Cadastro:{" "}
+          Valor da contratação:{" "}
           {valores.cadastro > 0 ? <span className="font-mono">{formatBRL(valores.cadastro)}</span> : "não informado"}.
         </p>
         {valores.citados.length > 0 && (

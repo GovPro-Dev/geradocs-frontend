@@ -165,7 +165,7 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByText("Parecer · PGM: 0 itens, 0 abertos")).toBeInTheDocument()
     expect(screen.getByText("2 itens voltaram ao mesmo ponto")).toBeInTheDocument()
     expect(screen.getByText("1 apontamento aberto, 0 condicionam o seguimento.")).toBeInTheDocument()
-    expect(screen.getByText("Cadastro: não informado.")).toBeInTheDocument()
+    expect(screen.getByText("Valor da contratação: não informado.")).toBeInTheDocument()
     expect(screen.getByLabelText("Edital Publicado em")).toHaveValue("01/10/2026")
   })
 

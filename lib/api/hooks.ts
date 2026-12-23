@@ -559,6 +559,7 @@ export function useAtualizarProcesso() {
       // mostraria um alerta que a edição acabou de resolver.
       void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processo.id) })
       void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processo.id) })
+      void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processo.id) })
       // Objeto, modalidade, valor e secretaria trocados viram aviso de coerência nos documentos (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processo.id) })
     },
@@ -1840,12 +1841,17 @@ export function useDotacoesDoProcesso(processoId: string) {
   })
 }
 
+/** A dotação que muda avisa os documentos que citam a de antes (§177). */
+function recarregarDotacoes(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+}
+
 export function useDeclararDotacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (dados: DadosDaDotacao) => declararDotacao(processoId, dados),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1855,8 +1861,7 @@ export function useAtualizarDotacao(processoId: string) {
   return useMutation({
     mutationFn: (input: { dotacaoId: string; dados: DadosDaDotacao }) =>
       atualizarDotacao(processoId, input.dotacaoId, input.dados),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1865,8 +1870,7 @@ export function useRemoverDotacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (dotacaoId: string) => removerDotacao(processoId, dotacaoId),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1928,6 +1932,9 @@ function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: strin
 /** O valor da contratação sai do preço de referência, e a mudança dele avisa os documentos que citam o antigo (§175). */
 function recarregarValorDaContratacao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processoId) })
+  // O limite da dispensa e o painel de caminhos conferem com o mesmo valor (§177).
+  void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
@@ -2339,6 +2346,8 @@ export function useAlternativasDeMercado(processoId: string) {
 
 function recarregarAlternativas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
+  // A solução escolhida que muda avisa os documentos que citam a de antes (§177).
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
 
 export function useRegistrarAlternativaDeMercado(processoId: string) {

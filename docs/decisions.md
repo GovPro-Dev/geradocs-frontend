@@ -2263,3 +2263,13 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Onde fica:** `lib/dominio/fonte-publicada.ts`, `lib/dominio/teto-da-cmed.ts`, `lib/api/conferencia-da-pesquisa-client.ts` e os hooks `useGravarTetoDaCmed` e `useRetirarTetoDaCmed`.
 - **Fora desta decisão:** importar a planilha da CMED, ler as planilhas da SINAPI e da SICRO e capturar a página do sítio. O comprovante segue como anexo da coleta.
 - **Regressão:** preço de R$ 1,00 em diante, busca por código e busca por texto ficam como antes.
+
+## 177. Avisos de toda mudança de dado e o valor da pesquisa em toda conferência (23/12/2026)
+
+- **Contexto.** O aviso de coerência só nascia de objeto, modalidade, valor, secretaria e item retirado. A dispensa era conferida com o valor do cadastro, mesmo com a pesquisa pronta. Contrato do back-end: ADR-162 (etapa 8A do plano da cotação).
+- **"Ir para a Seção"** em cada aviso de coerência da etapa "Revisão e Geração". O editor abre a seção, e o aviso continua acima do texto até ele ser corrigido.
+- **Os avisos são relidos** quando muda o DFD, a dotação ou a solução escolhida. A mudança do valor relê também o limite da dispensa e o painel de caminhos.
+- **A conferência da dispensa diz de onde vem o valor**: "O valor da pesquisa de preços, R$ 300.000,00, ultrapassa o limite". Sem pesquisa completa, a frase fica como era.
+- **O painel de caminhos diz "Valor da contratação"**, no lugar de "Cadastro".
+- **Os nomes dos dados novos vêm prontos da API**: a tela não os traduz.
+- **Regressão:** nenhum botão trava, e quem não corrige marca "Ciente", como antes.

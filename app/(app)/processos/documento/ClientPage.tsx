@@ -1112,6 +1112,7 @@ export default function EditorDocumento() {
               abertura={documento.data?.abertura}
               anexos={documento.data?.corpo.filter((bloco) => BLOCOS_DEPOIS_DAS_SECOES.includes(bloco.id))}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
+              onIrParaSecao={trocarSecao}
               pendente={gerarDocumento.isPending}
               onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
                 gerarDocumento.mutate(
