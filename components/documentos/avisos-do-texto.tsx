@@ -139,6 +139,7 @@ export function AvisosDeCoerencia({
   avisos,
   comSecao = false,
   podeMudar = true,
+  onIrParaSecao,
 }: {
   processoId: string
   tipo: TipoDocumento
@@ -146,6 +147,8 @@ export function AvisosDeCoerencia({
   /** Na etapa final a lista é do documento inteiro: cada aviso diz a seção. */
   comSecao?: boolean
   podeMudar?: boolean
+  /** Abre a seção do aviso no editor; sem ele, o botão não aparece. */
+  onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
   const ciente = useCienteDaCoerencia(processoId, tipo)
@@ -161,32 +164,42 @@ export function AvisosDeCoerencia({
           </p>
         </div>
       )}
-      {avisos.map((aviso) => (
-        <LinhaDeAtencao
-          key={aviso.id}
-          fraseLonga
-          acoes={
-            podeMudar && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={ciente.isPending}
-                onClick={() =>
-                  ciente.mutate(aviso.id, {
-                    onSuccess: () => showToast("Ciência registrada na trilha do processo."),
-                    onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
-                  })
-                }
-              >
-                {ciente.isPending && ciente.variables === aviso.id ? "Registrando..." : "Ciente"}
-              </Button>
-            )
-          }
-        >
-          <strong>Coerência</strong>
-          {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
-        </LinhaDeAtencao>
-      ))}
+      {avisos.map((aviso) => {
+        const { secao } = aviso
+        return (
+          <LinhaDeAtencao
+            key={aviso.id}
+            fraseLonga
+            acoes={
+              <>
+                {onIrParaSecao && secao && (
+                  <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.codigo)}>
+                    Ir para a Seção
+                  </Button>
+                )}
+                {podeMudar && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={ciente.isPending}
+                    onClick={() =>
+                      ciente.mutate(aviso.id, {
+                        onSuccess: () => showToast("Ciência registrada na trilha do processo."),
+                        onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
+                      })
+                    }
+                  >
+                    {ciente.isPending && ciente.variables === aviso.id ? "Registrando..." : "Ciente"}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <strong>Coerência</strong>
+            {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
+          </LinhaDeAtencao>
+        )
+      })}
     </section>
   )
 }

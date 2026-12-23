@@ -40,6 +40,14 @@ function comConferencia(dados: Record<string, unknown>) {
   )
 }
 
+function comValorDaPesquisa() {
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/contract-value`, () =>
+      HttpResponse.json({ amount: 300000, source: "PRICE_RESEARCH", declared: 1000, declaredDiffers: true }),
+    ),
+  )
+}
+
 describe("conferência da dispensa", () => {
   it("acima do limite, diz o valor, o teto, o inciso e o decreto", async () => {
     comConferencia({ estimatedValue: 70000, exceeds: true })
@@ -50,6 +58,24 @@ describe("conferência da dispensa", () => {
     expect(screen.getByText(/Decreto nº 12.807\/2025/)).toBeInTheDocument()
     // Informa e não impede: não há botão travando nada.
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("com a pesquisa completa, diz que o valor conferido é o dela (§177)", async () => {
+    comValorDaPesquisa()
+    comConferencia({ estimatedValue: 300000, exceeds: true })
+    const { unmount } = renderizar(<ConferenciaDaDispensa processoId={PROCESSO} />)
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(
+        /O valor da pesquisa de preços, R\$\s300\.000,00, ultrapassa o limite de R\$\s65\.492,11/,
+      ),
+    )
+    unmount()
+
+    comConferencia({})
+    renderizar(<ConferenciaDaDispensa processoId={PROCESSO} />)
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(/R\$\s12\.500,00 da pesquisa de preços, limite de R\$\s65\.492,11/),
+    )
   })
 
   it("dentro do limite, confirma sem alarde", async () => {

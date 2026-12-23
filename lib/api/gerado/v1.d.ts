@@ -3673,7 +3673,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            datum: "CRITERION" | "DEPARTMENT" | "ESTIMATED_VALUE" | "ITEM" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "VALUE";
+            datum: "APPROPRIATION" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "SOLUTION" | "VALUE";
             datumLabel: string;
             id: string;
             newText?: string;

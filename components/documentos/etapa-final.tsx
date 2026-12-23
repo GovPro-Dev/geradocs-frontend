@@ -72,6 +72,7 @@ export function EtapaFinal({
   abertura,
   anexos = [],
   onEditarCapa,
+  onIrParaSecao,
   pendente,
   onGerar,
   onVisualizar,
@@ -92,6 +93,8 @@ export function EtapaFinal({
   anexos?: BlocoDoDocumento[]
   /** Leva à capa do processo, onde se preenche o Objeto da Demanda. */
   onEditarCapa?: () => void
+  /** Abre no editor a seção que um aviso de coerência aponta (§177). */
+  onIrParaSecao?: (codigo: string) => void
   pendente: boolean
   /**
    * `regerar` distingue a primeira geração de uma versão nova;
@@ -258,6 +261,7 @@ export function EtapaFinal({
             tipo={tipo}
             avisos={avisosDoDocumento.data.coerencia}
             comSecao
+            onIrParaSecao={onIrParaSecao}
           />
         </>
       )}

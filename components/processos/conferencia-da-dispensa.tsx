@@ -1,7 +1,7 @@
 "use client"
 
 import { InfoBanner, Tag } from "@/components/ui"
-import { useConferenciaDaDispensa } from "@/lib/api/hooks"
+import { useConferenciaDaDispensa, useValorDaContratacao } from "@/lib/api/hooks"
 import type { ConferenciaDaDispensa as ConferenciaDaDispensaDados } from "@/lib/api/procurement-client"
 import { formatBRL } from "@/lib/format"
 
@@ -20,9 +20,14 @@ import { formatBRL } from "@/lib/format"
  * <p>Enquanto o ato de atualização do exercício não é localizado, a conferência
  * usa o último limite oficial e diz isso logo abaixo (ADR-093). Nenhum valor é
  * estimado: o anterior é o menor, e a ressalva avisa que ele será trocado.
+ *
+ * <p>O valor conferido é o da contratação: o da pesquisa completa ou, sem ela, o
+ * do cadastro (§177). Quando é o da pesquisa, a frase diz, porque ele pode ser
+ * outro que o do cadastro.
  */
 export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
   const conferencia = useConferenciaDaDispensa(processoId)
+  const daPesquisa = useValorDaContratacao(processoId).data?.origem === "PRICE_RESEARCH"
 
   if (conferencia.isPending || conferencia.isError) return null
 
@@ -54,11 +59,11 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
     )
   }
 
-  if (!dados.limiteDeExercicioAnterior) return <Estado dados={dados} />
+  if (!dados.limiteDeExercicioAnterior) return <Estado dados={dados} daPesquisa={daPesquisa} />
 
   return (
     <div className="flex flex-col gap-1">
-      <Estado dados={dados} />
+      <Estado dados={dados} daPesquisa={daPesquisa} />
       <p className="text-xs text-text-3">
         Limite de {dados.exercicioDoLimite} ({dados.decretoDoLimite}). O ato de atualização de {dados.exercicio} ainda
         não foi localizado; quando for, o limite é trocado sozinho.
@@ -67,7 +72,7 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
   )
 }
 
-function Estado({ dados }: { dados: ConferenciaDaDispensaDados }) {
+function Estado({ dados, daPesquisa }: { dados: ConferenciaDaDispensaDados; daPesquisa: boolean }) {
   /*
     O fracionamento: dez dispensas de vinte mil estouram um limite que nenhuma
     delas estoura sozinha. O Art. 75, § 1º manda somar o exercício, e é isso que
@@ -88,7 +93,8 @@ function Estado({ dados }: { dados: ConferenciaDaDispensaDados }) {
       <div className="flex flex-wrap items-center gap-2">
         <Tag tone="success">Valor dentro do limite da dispensa</Tag>
         <span className="text-xs text-text-3">
-          {formatBRL(dados.valorEstimado)} de {formatBRL(dados.limite ?? 0)} · {dados.fundamentoLegal}
+          {formatBRL(dados.valorEstimado)}
+          {daPesquisa ? " da pesquisa de preços, limite" : ""} de {formatBRL(dados.limite ?? 0)} · {dados.fundamentoLegal}
           {dados.limiteDobrado ? " · em dobro (Art. 75, § 2º)" : ""}
         </span>
       </div>
@@ -97,7 +103,9 @@ function Estado({ dados }: { dados: ConferenciaDaDispensaDados }) {
 
   return (
     <InfoBanner tone="warning">
-      O valor de <strong>{formatBRL(dados.valorEstimado)}</strong> ultrapassa o limite de{" "}
+      O valor {daPesquisa ? "da pesquisa de preços, " : "de "}
+      <strong>{formatBRL(dados.valorEstimado)}</strong>
+      {daPesquisa ? "," : ""} ultrapassa o limite de{" "}
       <strong>{formatBRL(dados.limite ?? 0)}</strong> da dispensa ({dados.fundamentoLegal},{" "}
       {dados.decretoDoLimite}
       {dados.limiteDobrado ? ", em dobro" : ""}). Revise o fundamento ou o valor.
