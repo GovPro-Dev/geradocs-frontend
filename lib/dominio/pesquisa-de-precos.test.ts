@@ -1197,3 +1197,40 @@ describe("a atualização do preço pelo índice (§173)", () => {
     expect(texto).not.toContain("[Justificar")
   })
 })
+
+/** As fontes complementares nos textos da Cotação (§176; ADR-161 do back-end). */
+describe("preço por fração de centavo, sítio e teto da CMED", () => {
+  it("a série traz as quatro casas e, no sítio e na mídia, a hora do acesso", () => {
+    const texto = textoDaSerie(
+      porItem([
+        coleta("Losartana", "Banco de Preços em Saúde", "0,0749"),
+        coleta("Losartana", "Sítio eletrônico: loja.com.br", "0,09", {
+          referencia: { tipo: "WEBSITE", endereco: "https://loja.com.br/p" },
+        }),
+      ]),
+    )
+    expect(tabelaDe(texto)?.slice(1)).toEqual([
+      ["Losartana", "Banco de Preços em Saúde", "", "20/08/2026", "R$ 0,0749"],
+      ["Losartana", "Sítio eletrônico: loja.com.br", "", "20/08/2026 às 11:30", "R$ 0,09"],
+    ])
+  })
+
+  it("a memória traz o preço unitário com as quatro casas, o total em centavos e o teto do item", () => {
+    const texto = textoDoPrecoDeReferencia(
+      referencia({ itens: [itemDaReferencia({ quantidade: 100000, precoUnitario: 0.0749, subtotal: 7490 })], total: 7490 }),
+      {
+        coletas: [],
+        conferencia: conferenciaDaApi(
+          conferenciaApi({
+            ceilings: [
+              { itemId: "papel-a4", presentation: "Losartana 50 mg", packagePrice: 2.5, unitsPerPackage: 30, unitCeiling: 0.0833, listDate: "2026-12-10" },
+            ],
+          }) as never,
+        ),
+      },
+    )
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "3", "R$ 0,0749", "100.000", "R$ 7.490,00"])
+    expect(texto).toContain("teto de preço da CMED para compra pública (PMVG) de R$ 0,0833 por unidade")
+    expect(texto.endsWith("O preço apurado não passa do teto.")).toBe(true)
+  })
+})

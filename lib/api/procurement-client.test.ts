@@ -1463,6 +1463,58 @@ describe("coletas de preço", () => {
     expect(registrada.id).toBe(daApi.id)
   })
 
+  it("a fonte publicada vai e volta com os campos dela; sem ela, a que houver é retirada (§176)", async () => {
+    const corpo = capturarColeta("put")
+    const { atualizarColeta } = await carregarClienteLimpo()
+
+    await atualizarColeta(PROCESSO_DA_COLETA, daApi.id, dados)
+    expect(corpo.reference).toBeNull()
+
+    await atualizarColeta(PROCESSO_DA_COLETA, daApi.id, {
+      ...dados,
+      referencia: { tipo: "SINAPI", codigo: " 88309 ", uf: "ES", mes: "2026-11", encargos: "WITHOUT_RELIEF" },
+    })
+    expect(corpo.reference).toEqual({
+      kind: "SINAPI", title: null, code: "88309", uf: "ES", month: "2026-11", charges: "WITHOUT_RELIEF", url: null,
+    })
+
+    await atualizarColeta(PROCESSO_DA_COLETA, daApi.id, {
+      ...dados,
+      referencia: { tipo: "WEBSITE", nome: " Loja ", endereco: "https://loja.com.br/p" },
+    })
+    expect(corpo.reference).toEqual({
+      kind: "WEBSITE", title: "Loja", code: null, uf: null, month: null, charges: null, url: "https://loja.com.br/p",
+    })
+  })
+
+  it("lê a fonte publicada, e o tipo ou o encargo que não conhece fica de fora", async () => {
+    const sinapi = { kind: "SINAPI", code: "88309", uf: "ES", month: "2026-11", charges: "EXCLUDED" }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([
+          { ...daApi, unitPrice: 0.0749, reference: sinapi },
+          { ...daApi, reference: { kind: "WEBSITE", title: "Loja", url: "https://loja.com.br/p" } },
+          { ...daApi, reference: { ...sinapi, charges: "NOVO" } },
+          { ...daApi, reference: { kind: "NOVA_TABELA" } },
+          { ...daApi, reference: null },
+        ]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const coletas = await listarColetas(PROCESSO_DA_COLETA)
+
+    // O preço por fração de centavo chega inteiro ao formulário.
+    expect(coletas[0]?.valorUnitario).toBe("0,0749")
+    expect(coletas.map((coleta) => coleta.referencia)).toEqual([
+      { tipo: "SINAPI", codigo: "88309", uf: "ES", mes: "2026-11", encargos: "EXCLUDED" },
+      { tipo: "WEBSITE", nome: "Loja", endereco: "https://loja.com.br/p" },
+      { tipo: "SINAPI", codigo: "88309", uf: "ES", mes: "2026-11" },
+      undefined,
+      undefined,
+    ])
+  })
+
   it("a correção manda os mesmos campos — é a mesma coleta", async () => {
     const corpo = capturarColeta("put")
     const { atualizarColeta } = await carregarClienteLimpo()

@@ -3,7 +3,7 @@ import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
 import { ordenar } from "@/lib/documentos";
-import { formatNumeroBR, parseValorBR } from "@/lib/format";
+import { formatNumeroBR, formatNumeroDoPrecoUnitario, parseValorBR } from "@/lib/format";
 import type {
   AberturaDoProcessoNovo,
   FichaDaSecretaria,
@@ -1240,6 +1240,11 @@ export interface ColetaDePreco {
   tipoDaFonte: TipoDaFonte;
   /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
   desconsiderada: { motivo: string; em: string } | null;
+  /**
+   * A tabela, a publicação ou o sítio de onde o preço foi copiado, nos campos que cada um pede (§176). Só no
+   * preço do parâmetro do Art. 23, § 1º, III, registrado com a fonte identificada.
+   */
+  referencia?: FontePublicada;
   /** Só no preço importado de base pública (§169): de onde ele veio. O preço digitado não tem. */
   origem?: OrigemDaColeta;
   /**
@@ -1247,6 +1252,24 @@ export interface ColetaDePreco {
    * mês anterior ao da pesquisa; o valor que entra na série é o atualizado.
    */
   atualizacao?: AtualizacaoDoPreco;
+}
+
+export type TipoDaFontePublicada = "SINAPI" | "SICRO" | "FEDERAL_TABLE" | "WEBSITE" | "MEDIA";
+export type EncargosSociais = "WITH_RELIEF" | "WITHOUT_RELIEF" | "EXCLUDED";
+
+/** A fonte publicada do preço (§176; ADR-161 do back-end). O servidor da API escreve o nome dela na coleta. */
+export interface FontePublicada {
+  tipo: TipoDaFontePublicada;
+  /** O nome da tabela, da publicação ou do sítio. No SINAPI e no SICRO é o da própria tabela. */
+  nome?: string;
+  /** O código da composição ou do insumo na tabela. */
+  codigo?: string;
+  uf?: string;
+  /** O mês de referência da tabela, como "2026-11". */
+  mes?: string;
+  encargos?: EncargosSociais;
+  /** O endereço da página consultada. */
+  endereco?: string;
 }
 
 /** Os índices que atualizam o preço importado (§173). `NONE` é a atualização dispensada pelo servidor do órgão. */
@@ -1371,6 +1394,7 @@ interface ColetaDaApi {
   disregardedAt?: string | null;
   disregardedReason?: string | null;
   origin?: OrigemDaApi | null;
+  reference?: FontePublicadaDaApi | null;
   /** A atualização pelo índice do processo (§173). Ausente no preço que não foi atualizado. */
   update?: {
     index: string;
@@ -1382,6 +1406,58 @@ interface ColetaDaApi {
     factor: number;
     updatedPrice: number;
   } | null;
+}
+
+interface FontePublicadaDaApi {
+  kind: string;
+  title?: string | null;
+  code?: string | null;
+  uf?: string | null;
+  month?: string | null;
+  charges?: string | null;
+  url?: string | null;
+}
+
+const TIPO_DA_FONTE_PUBLICADA: Record<TipoDaFontePublicada, TipoDaFontePublicada> = {
+  SINAPI: "SINAPI",
+  SICRO: "SICRO",
+  FEDERAL_TABLE: "FEDERAL_TABLE",
+  WEBSITE: "WEBSITE",
+  MEDIA: "MEDIA",
+};
+
+const ENCARGOS: Record<EncargosSociais, EncargosSociais> = {
+  WITH_RELIEF: "WITH_RELIEF",
+  WITHOUT_RELIEF: "WITHOUT_RELIEF",
+  EXCLUDED: "EXCLUDED",
+};
+
+/** O tipo que a tela não conhece fica sem a fonte detalhada: o nome dela segue na coleta, escrito pelo servidor. */
+function fontePublicadaDaApi(fonte: FontePublicadaDaApi | null | undefined): FontePublicada | undefined {
+  const tipo = fonte ? valorConhecido(TIPO_DA_FONTE_PUBLICADA, fonte.kind) : undefined;
+  if (!fonte || !tipo) return undefined;
+  const encargos = fonte.charges ? valorConhecido(ENCARGOS, fonte.charges) : undefined;
+  return {
+    tipo,
+    ...(fonte.title ? { nome: fonte.title } : {}),
+    ...(fonte.code ? { codigo: fonte.code } : {}),
+    ...(fonte.uf ? { uf: fonte.uf } : {}),
+    ...(fonte.month ? { mes: fonte.month } : {}),
+    ...(encargos ? { encargos } : {}),
+    ...(fonte.url ? { endereco: fonte.url } : {}),
+  };
+}
+
+function corpoDaFontePublicada(fonte: FontePublicada) {
+  return {
+    kind: fonte.tipo,
+    title: fonte.nome?.trim() || null,
+    code: fonte.codigo?.trim() || null,
+    uf: fonte.uf || null,
+    month: fonte.mes || null,
+    charges: fonte.encargos || null,
+    url: fonte.endereco?.trim() || null,
+  };
 }
 
 interface OrigemDaApi {
@@ -1424,13 +1500,14 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
 }
 
 function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
+  const referencia = fontePublicadaDaApi(coleta.reference);
   return {
     id: coleta.id,
     itemId: coleta.itemId,
     item: coleta.item,
     unidade: coleta.unit ?? "",
     fonte: coleta.source,
-    valorUnitario: formatNumeroBR(coleta.unitPrice),
+    valorUnitario: formatNumeroDoPrecoUnitario(coleta.unitPrice),
     coletadoEm: coleta.collectedAt,
     fornecedor: coleta.supplier ?? undefined,
     documentoDoFornecedor: coleta.supplierDocument ?? undefined,
@@ -1451,6 +1528,7 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
       coleta.disregardedAt && coleta.disregardedReason
         ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
         : null,
+    ...(referencia ? { referencia } : {}),
     ...(coleta.origin ? { origem: origemDaApi(coleta.origin) } : {}),
     ...(coleta.update
       ? {
@@ -1481,6 +1559,8 @@ function corpoDaColeta(dados: DadosDaColeta) {
     supplierDocument: dados.documentoDoFornecedor?.trim() || null,
     proposalValidUntil: dados.validaAte || null,
     note: dados.observacao?.trim() || null,
+    // Com a fonte publicada, o nome dela é escrito pelo servidor. Sem ela, a que houver é retirada.
+    reference: dados.referencia ? corpoDaFontePublicada(dados.referencia) : null,
   });
 }
 

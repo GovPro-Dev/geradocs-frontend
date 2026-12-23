@@ -19,14 +19,16 @@ import type { ColetaDePreco } from "@/lib/api/procurement-client"
 import { formatContagemBR } from "@/lib/format"
 
 /**
- * Os dois caminhos da busca (§171). Pelo código só aparece o que passou pelo Compras.gov.br; pelo texto
- * aparecem as compras de qualquer ente publicadas no PNCP.
+ * Os caminhos da busca (§171). Pelo código só aparece o que passou pelo Compras.gov.br; pelo texto aparecem as
+ * compras de qualquer ente publicadas no PNCP. O Banco de Preços em Saúde (§176) também é por código, e só tem
+ * material: medicamento, insumo e equipamento de saúde.
  */
-export type ModoDaBusca = "CODIGO" | "TEXTO"
+export type ModoDaBusca = "CODIGO" | "TEXTO" | "SAUDE"
 
 export const MODOS_DA_BUSCA: { key: ModoDaBusca; label: string }[] = [
   { key: "CODIGO", label: "Pelo Código do Catálogo" },
   { key: "TEXTO", label: "Pelo Texto, no PNCP" },
+  { key: "SAUDE", label: "Banco de Preços em Saúde" },
 ]
 
 /** O servidor lê os primeiros 300 caracteres do texto da busca. */
@@ -73,6 +75,9 @@ export function janelaDoPeriodo(meses: string, hoje: string): { de?: string; ate
   return { de: inicio.toISOString().slice(0, 10), ate: hoje }
 }
 
+/** As bases em que se busca pelo código do catálogo: o CATMAT é o mesmo nas duas. */
+const BASES_POR_CODIGO: readonly string[] = ["COMPRAS_GOV_PRICE_SEARCH", "HEALTH_PRICE_BANK"]
+
 /**
  * O código por onde a busca do item começa: o que a demanda informou e, sem ele, o do preço importado
  * mais recente do item. O código não é gravado no item: a cotação não altera a demanda.
@@ -88,7 +93,8 @@ export function codigoInicial(
     .filter(
       (coleta) =>
         coleta.itemId === item.id &&
-        coleta.origem?.base === "COMPRAS_GOV_PRICE_SEARCH" &&
+        coleta.origem !== undefined &&
+        BASES_POR_CODIGO.includes(coleta.origem.base) &&
         coleta.origem.codigoCatalogo,
     )
     .sort((a, b) => b.registradaEm.localeCompare(a.registradaEm))
@@ -133,6 +139,7 @@ export function usoDoCodigo(precos: number | null): string {
 
 const ROTULO_DA_MARCA: ReadonlyMap<string, string> = new Map([
   ["HIGHEST_DISCOUNT", "Maior desconto"],
+  ["JUDICIAL_PURCHASE", "Compra por ordem judicial"],
   ["NATURAL_PERSON_SUPPLIER", "Fornecedor pessoa física"],
   ["NO_UNIT", "Sem unidade na fonte"],
   ["PRICE_ROUNDED_BY_SOURCE", "Preço arredondado pela fonte"],
@@ -146,7 +153,7 @@ const ROTULO_DA_MARCA: ReadonlyMap<string, string> = new Map([
 const ROTULO_DO_IMPEDIMENTO: ReadonlyMap<string, string> = new Map([
   ["INVALID_DISCOUNT", "Desconto inválido na fonte"],
   ["PRICE_ABOVE_LIMIT", "Preço acima do que a pesquisa aceita"],
-  ["PRICE_BELOW_ONE_CENT", "Preço abaixo de um centavo"],
+  ["PRICE_BELOW_ONE_CENT", "Preço abaixo do que a pesquisa aceita"],
 ])
 
 /** Os rótulos dos códigos que a tela conhece. O servidor mais novo pode mandar um que ela ainda não sabe dizer. */

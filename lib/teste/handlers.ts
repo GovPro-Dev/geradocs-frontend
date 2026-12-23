@@ -41,6 +41,7 @@ export const conferenciaNeutraApi = {
     ["VIII", "Escolha dos fornecedores na pesquisa direta"],
   ].map(([number, title]) => ({ number, title, applicable: number !== "VIII", pending: false })),
   findings: [],
+  ceilings: [],
 }
 
 /** Caminho feliz. Cada teste sobrescreve o que precisa com `servidor.use`. */

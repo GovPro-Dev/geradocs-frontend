@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest"
 import {
   conferenciaDaApi,
   consultarConferenciaDaPesquisa,
+  gravarTetoDaCmed,
   justificarRegraDaPesquisa,
   lerNormaDaPesquisa,
   responderRecursoDaUniao,
+  retirarTetoDaCmed,
   trocarNormaDaPesquisa,
 } from "@/lib/api/conferencia-da-pesquisa-client"
 import {
@@ -230,5 +232,68 @@ describe("a norma da pesquisa da entidade", () => {
         approvalWhenBelowMinimum: false,
       },
     ])
+  })
+})
+
+/** O teto da CMED por item (§176; ADR-161 do back-end). */
+describe("o teto da CMED", () => {
+  const ROTA = `/procurement-processes/${PROCESSO}/price-research/items/item-1/medicine-ceiling`
+  const tetoApi = {
+    itemId: "item-1",
+    registration: "1023501230011",
+    presentation: "Losartana 50 mg",
+    packagePrice: 2.5,
+    unitsPerPackage: 30,
+    unitCeiling: 0.0833,
+    listDate: "2026-12-10",
+  }
+  const teto = {
+    itemId: "item-1",
+    registro: "1023501230011",
+    apresentacao: "Losartana 50 mg",
+    precoDaEmbalagem: 2.5,
+    unidadesPorEmbalagem: 30,
+    tetoPorUnidade: 0.0833,
+    dataDaLista: "2026-12-10",
+  }
+
+  it("a conferência traz o teto de cada item; o servidor que ainda não os manda dá lista vazia", () => {
+    const outro = { ...tetoApi, registration: undefined }
+    expect(conferenciaDaApi(conferenciaApi({ ceilings: [tetoApi, outro] }) as never).tetos).toEqual([
+      teto,
+      { ...teto, registro: null },
+    ])
+    const antiga: Record<string, unknown> = { ...conferenciaApi() }
+    delete antiga.ceilings
+    expect(conferenciaDaApi(antiga as never).tetos).toEqual([])
+  })
+
+  it("gravar envia o que foi copiado da lista, e a conferência volta com o teto", async () => {
+    const corpos = gravando(ROTA, conferenciaApi({ ceilings: [tetoApi] }))
+    const dados = {
+      registro: teto.registro,
+      apresentacao: teto.apresentacao,
+      precoDaEmbalagem: teto.precoDaEmbalagem,
+      unidadesPorEmbalagem: teto.unidadesPorEmbalagem,
+      dataDaLista: teto.dataDaLista,
+    }
+
+    expect((await gravarTetoDaCmed(PROCESSO, "item-1", dados)).tetos).toEqual([teto])
+    await gravarTetoDaCmed(PROCESSO, "item-1", { ...dados, registro: null })
+
+    const corpo = { presentation: "Losartana 50 mg", packagePrice: 2.5, unitsPerPackage: 30, listDate: "2026-12-10" }
+    expect(corpos).toEqual([{ registration: "1023501230011", ...corpo }, corpo])
+  })
+
+  it("retirar apaga o do item e devolve a conferência sem ele", async () => {
+    let apagou = 0
+    servidor.use(
+      http.delete(`${urlDaApi}${ROTA}`, () => {
+        apagou++
+        return HttpResponse.json(conferenciaApi())
+      }),
+    )
+    expect((await retirarTetoDaCmed(PROCESSO, "item-1")).tetos).toEqual([])
+    expect(apagou).toBe(1)
   })
 })

@@ -35,11 +35,20 @@ import type {
 import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
 import type { PedidoDeCotacao } from "@/lib/api/pesquisa-direta-client"
 import { linhasDaPesquisaDireta } from "@/lib/dominio/pesquisa-direta"
-import { formatBRL, formatData, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { valeAHoraDoAcesso } from "@/lib/dominio/fonte-publicada"
+import {
+  formatBRL,
+  formatData,
+  formatDataHora,
+  formatNumeroBR,
+  formatPrecoUnitario,
+  parseValorBR,
+} from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
 import { justificativaDaRegra, linhaDeAcordo, temAchado } from "./conferencia-da-pesquisa"
 import { tabelaEmTexto } from "./tabela"
+import { linhasDoTeto } from "./teto-da-cmed"
 
 /** "2000" vira "2.000" e "12.5" vira "12,5": a quantidade como o documento escreve. */
 function formatQuantidade(quantidade: number): string {
@@ -261,14 +270,9 @@ function fatorPorExtenso(fator: number): string {
 export function fraseDaAtualizacao(atualizacao: NonNullable<ColetaDePreco["atualizacao"]>): string {
   return (
     `Atualizado pelo ${atualizacao.indice} de ${mesPorExtenso(atualizacao.mesBase)} a`
-    + ` ${mesPorExtenso(atualizacao.mesFinal)}: ${formatBRL(atualizacao.valorAtualizado)}`
+    + ` ${mesPorExtenso(atualizacao.mesFinal)}: ${formatPrecoUnitario(atualizacao.valorAtualizado)}`
     + ` (fator ${fatorPorExtenso(atualizacao.fator)})`
   )
-}
-
-/** O preço como o documento o mostra, em centavos. */
-function emCentavos(valor: number): number {
-  return Math.round(valor * 100) / 100
 }
 
 /** A linha que registra um preço tirado do cálculo, com o motivo como o servidor o escreveu. */
@@ -276,7 +280,7 @@ function linhaDoDesconsiderado(item: string, coleta: ColetaDesconsiderada): stri
   const motivo = coleta.desconsiderada.motivo.trim()
   // A mesma frase do servidor da API (PriceResearchContextAssembler.desconsiderado).
   return (
-    `Preço do item ${item} desconsiderado no cálculo: ${formatBRL(parseValorBR(coleta.valorUnitario))}`
+    `Preço do item ${item} desconsiderado no cálculo: ${formatPrecoUnitario(parseValorBR(coleta.valorUnitario))}`
     + ` (${coleta.fonte}). Motivo: ${motivo.endsWith(".") ? motivo : `${motivo}.`}`
   )
 }
@@ -398,10 +402,11 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       item.item,
       c.fonte,
       c.fornecedor ? `${c.fornecedor}${c.documentoDoFornecedor ? ` (${c.documentoDoFornecedor})` : ""}` : "",
-      formatData(c.coletadoEm),
+      // No sítio e na mídia a hora do acesso faz parte da identificação da fonte (IN 65/2021, Art. 5º, III).
+      valeAHoraDoAcesso(c.referencia) ? formatDataHora(c.coletadoEm) : formatData(c.coletadoEm),
       ...(comValidade ? [c.validaAte ? formatData(c.validaAte) : ""] : []),
-      formatBRL(parseValorBR(c.valorUnitario)),
-      ...(comAtualizacao ? [c.atualizacao ? formatBRL(c.atualizacao.valorAtualizado) : ""] : []),
+      formatPrecoUnitario(parseValorBR(c.valorUnitario)),
+      ...(comAtualizacao ? [c.atualizacao ? formatPrecoUnitario(c.atualizacao.valorAtualizado) : ""] : []),
       ...(comDesconsiderado ? [c.desconsiderada ? "Desconsiderado" : "Considerado"] : []),
     ]),
   )
@@ -482,7 +487,7 @@ export function textoDaAnaliseCritica(
     ...(item.paraExame.length > 0
       ? [
           `${item.item}: preços que destoam da mediana e merecem exame: `
-            + item.paraExame.map((c) => `${formatBRL(valorNaSerie(c))} (${c.fonte})`).join("; ")
+            + item.paraExame.map((c) => `${formatPrecoUnitario(valorNaSerie(c))} (${c.fonte})`).join("; ")
             + (justificativaDoDestoante(item) !== null
               ? `. Mantidos na série. Justificativa: ${comPonto(String(justificativaDoDestoante(item)))}`
               : `. [Descrever, de forma fundamentada, o critério adotado para mantê-los ou`
@@ -506,10 +511,10 @@ export function textoDaAnaliseCritica(
           : [
               item.item,
               String(item.serie.precos),
-              formatBRL(item.serie.menor),
-              formatBRL(item.serie.maior),
-              formatBRL(item.serie.media),
-              formatBRL(item.serie.mediana),
+              formatPrecoUnitario(item.serie.menor),
+              formatPrecoUnitario(item.serie.maior),
+              formatPrecoUnitario(item.serie.media),
+              formatPrecoUnitario(item.serie.mediana),
               percentual(item.serie),
               ...(comCoeficiente ? [coeficiente(item.serie)] : []),
             ],
@@ -563,7 +568,7 @@ export function textoDoPrecoDeReferencia(
   const linhas = itens.map((item) => [
     item.descricao,
     String(item.considerados),
-    item.precoUnitario == null ? "" : formatBRL(item.precoUnitario),
+    item.precoUnitario == null ? "" : formatPrecoUnitario(item.precoUnitario),
     item.quantidade == null ? "" : formatQuantidade(item.quantidade),
     item.subtotal == null ? "" : formatBRL(item.subtotal),
   ])
@@ -588,6 +593,7 @@ export function textoDoPrecoDeReferencia(
     ),
     `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
     ...memoriaDaAtualizacao(pesquisa?.coletas ?? [], pesquisa?.conferencia),
+    ...linhasDoTeto(itens, pesquisa?.conferencia),
   ].join("\n")
 }
 
@@ -616,11 +622,11 @@ function memoriaDaAtualizacao(coletas: ColetaDePreco[], conferencia?: Conferenci
             ...atualizadas.map(({ coleta, atualizacao }) => [
               coleta.item,
               coleta.fonte,
-              formatBRL(parseValorBR(coleta.valorUnitario)),
+              formatPrecoUnitario(parseValorBR(coleta.valorUnitario)),
               `${mesPorExtenso(atualizacao.mesBase)} (${numeroIndice(atualizacao.indiceBase)})`,
               `${mesPorExtenso(atualizacao.mesFinal)} (${numeroIndice(atualizacao.indiceFinal)})`,
               fatorPorExtenso(atualizacao.fator),
-              formatBRL(atualizacao.valorAtualizado),
+              formatPrecoUnitario(atualizacao.valorAtualizado),
             ]),
           ]),
         ]
@@ -671,9 +677,9 @@ function textoSemMetodoDeclarado(itens: ItemDaReferencia[]): string {
       ...itens.map((item) => [
         item.descricao,
         String(item.considerados),
-        item.serie ? formatBRL(emCentavos(item.serie.media)) : "",
-        item.serie ? formatBRL(emCentavos(item.serie.mediana)) : "",
-        item.serie ? formatBRL(emCentavos(item.serie.menor)) : "",
+        item.serie ? formatPrecoUnitario(item.serie.media) : "",
+        item.serie ? formatPrecoUnitario(item.serie.mediana) : "",
+        item.serie ? formatPrecoUnitario(item.serie.menor) : "",
       ]),
     ]),
     "[Declarar a forma de cálculo da estimativa (média, mediana ou menor preço) e registrar o preço"

@@ -125,6 +125,11 @@ describe("código do catálogo", () => {
     expect(codigoInicial({ id: "item-1" }, [coletas[1]!])).toBeNull()
   })
 
+  it("o código do preço do Banco de Preços em Saúde é proposto: o CATMAT é o mesmo (§176)", () => {
+    const daSaude = { ...origem("268861", "MATERIAL"), base: "HEALTH_PRICE_BANK", compra: null }
+    expect(codigoInicial({ id: "item-1" }, [coleta({ origem: daSaude })])).toEqual({ codigo: "268861", tipo: "MATERIAL" })
+  })
+
   it("sem código e sem preço importado, não propõe nada", () => {
     expect(codigoInicial({ id: "item-1" }, [])).toBeNull()
     expect(codigoInicial({ id: "item-1" }, [coleta({})])).toBeNull()
@@ -207,7 +212,7 @@ describe("candidatos", () => {
         importavel: false,
         jaImportado: false,
       }),
-    ).toEqual(["Desconto inválido na fonte", "Preço acima do que a pesquisa aceita", "Preço abaixo de um centavo"])
+    ).toEqual(["Desconto inválido na fonte", "Preço acima do que a pesquisa aceita", "Preço abaixo do que a pesquisa aceita"])
     // O impedimento que a tela não conhece ainda impede: ela diz que não dá, sem inventar o motivo.
     expect(impedimentosDoCandidato({ impedimentos: ["NOVO"], importavel: false, jaImportado: false })).toEqual([
       "Não pode ser importado",
@@ -297,10 +302,11 @@ describe("triagem da IA", () => {
 
 /** A busca por texto nas compras do PNCP (§171). */
 describe("busca por texto", () => {
-  it("oferece os dois caminhos, com o do código primeiro", () => {
+  it("oferece os três caminhos, com o do código primeiro", () => {
     expect(MODOS_DA_BUSCA).toEqual([
       { key: "CODIGO", label: "Pelo Código do Catálogo" },
       { key: "TEXTO", label: "Pelo Texto, no PNCP" },
+      { key: "SAUDE", label: "Banco de Preços em Saúde" },
     ])
   })
 

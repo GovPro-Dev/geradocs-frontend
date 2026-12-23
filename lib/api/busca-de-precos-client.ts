@@ -31,8 +31,13 @@ export type VereditoDaIa = "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
 /** A que distância do município de referência da entidade a compra foi feita. */
 export type Proximidade = "CITY" | "STATE" | "REGION" | "COUNTRY";
 
+/** As bases da busca por código: o Compras.gov.br e, para saúde, o Banco de Preços em Saúde (§176). */
+export type BaseDaBusca = "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK";
+
 /** O que a busca aceita. Sem as datas, o servidor usa os últimos 12 meses. */
 export interface FiltrosDaBusca {
+  /** Sem base, o servidor usa o Compras.gov.br. */
+  base?: BaseDaBusca;
   codigo: string;
   tipo?: TipoDoCatalogo;
   /** Data AAAA-MM-DD. Vai sempre com `ate`. */
@@ -62,15 +67,15 @@ export interface MarcaDaIa {
 
 export interface CandidatoDePreco {
   registro: string;
-  /** O identificador da compra na base: o do Compras.gov.br ou o número de controle do PNCP. */
-  compra: string;
+  /** O identificador da compra na base: o do Compras.gov.br ou o número de controle do PNCP. O BPS não dá um. */
+  compra: string | null;
   itemDaCompra: number;
   descricao: string | null;
   detalhe: string | null;
   marca: string | null;
   unidadeDaFonte: string | null;
   quantidade: number | null;
-  /** O preço que entra na pesquisa: o da fonte, com o desconto quando há, em duas casas. */
+  /** O preço que entra na pesquisa: o da fonte, com o desconto quando há. Abaixo de R$ 1,00 tem até quatro casas. */
   precoUnitario: number;
   desconto: number | null;
   /** Data AAAA-MM-DD do resultado: é a que conta para o prazo de um ano. */
@@ -157,7 +162,7 @@ function marcaDaIa(marca: { verdict: string; reason: string; note?: string | nul
 function candidatoDaApi(candidato: CandidatoApi): CandidatoDePreco {
   return {
     registro: candidato.recordId,
-    compra: candidato.purchaseId,
+    compra: candidato.purchaseId ?? null,
     itemDaCompra: candidato.itemNumber,
     descricao: candidato.description ?? null,
     detalhe: candidato.detailedDescription ?? null,
@@ -233,6 +238,7 @@ export async function buscarPrecosPublicos(
   filtros: FiltrosDaBusca,
 ): Promise<BuscaDePrecos> {
   const parametros = new URLSearchParams({ catalogCode: filtros.codigo, size: String(MAXIMO_DE_CANDIDATOS) });
+  if (filtros.base) parametros.set("base", filtros.base);
   if (filtros.tipo) parametros.set("catalogKind", filtros.tipo);
   if (filtros.de && filtros.ate) {
     parametros.set("from", filtros.de);
