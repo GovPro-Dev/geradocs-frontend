@@ -1,3 +1,4 @@
+import type { PedidoDeCotacao } from "@/lib/api/pesquisa-direta-client"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -943,6 +944,30 @@ describe("os textos com a conferência do servidor (§172)", () => {
     )
     // Sem fornecedor identificado, o parágrafo deles não existe.
     expect(texto).not.toContain("Foram identificados")
+  })
+
+  it("cita os pedidos de cotação enviados e a justificativa de menos de três fornecedores (§174)", () => {
+    const pedido = {
+      numero: 2,
+      fornecedor: "Alfa Papéis Ltda",
+      escolha: "Atende o município.",
+      situacao: "WAITING",
+      prazoDeResposta: "2026-12-30",
+      envio: { em: "2026-12-21", canal: "protocolo do órgão", observacao: null },
+      desfecho: null,
+    } as unknown as PedidoDeCotacao
+    const poucos = { rule: "DIRECT_FEWER_THAN_THREE", element: "VIII", itemId: null, item: null }
+    const comJustificativa = { open: false, justification: { text: "Só dois atuam na região", at: "2026-12-22T15:00:00Z" } }
+
+    const texto = textoDasFontes(
+      coletas, true, conferencia(conferenciaApi({ findings: [achadoApi({ ...poucos, ...comJustificativa })] })), [pedido],
+    )
+    expect(texto).toContain("- Pedido nº 2, Alfa Papéis Ltda. Enviado em 21/12/2026 por protocolo do órgão")
+    expect(texto).toContain("Consultados que não enviaram proposta: Alfa Papéis Ltda.")
+    expect(texto).toContain("Consulta a menos de três fornecedores na pesquisa direta: Só dois atuam na região.")
+    expect(textoDasFontes(coletas, true, conferencia(conferenciaComAchadosApi([achadoApi(poucos)])))).toContain(
+      "[Justificar a consulta a menos de três fornecedores na pesquisa direta.]",
+    )
   })
 
   it("fontes: a escolha dos fornecedores da pesquisa direta sai justificada, ou com a lacuna", () => {

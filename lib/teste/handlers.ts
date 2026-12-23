@@ -128,6 +128,8 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/price-research/compliance`, () =>
     HttpResponse.json(conferenciaNeutraApi),
   ),
+  // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
+  http.get(`${API}/procurement-processes/:id/price-research/supplier-requests`, () => HttpResponse.json([])),
   http.get(`${API}/price-search/research-norm`, () =>
     HttpResponse.json({ configured: null, effective: conferenciaNeutraApi.norm }),
   ),

@@ -310,6 +310,12 @@ function mapearAbertura(abertura: NonNullable<DocumentoApi["opening"]>): Abertur
 /** O código do anexo dos comprovantes dos preços da Cotação (§173; ADR-158 do back-end). */
 export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
 
+/**
+ * Os anexos que o servidor da API monta na versão final da Cotação: a pesquisa direta com fornecedores
+ * (§174; ADR-159 do back-end) e os comprovantes. A revisão os mostra depois das seções.
+ */
+export const ANEXOS_DA_COTACAO: readonly string[] = ["ANEXO_PESQUISA_DIRETA", ANEXO_DOS_COMPROVANTES];
+
 interface BlocoApi {
   sectionCode: string;
   title: string;

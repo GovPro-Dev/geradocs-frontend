@@ -4014,6 +4014,25 @@
         "required" : [ "annualVolume", "consent", "contactEmail", "contactName", "contactPhone", "currentPractices", "organizationName", "organizationType", "origin", "pains", "requestingUnits", "role", "teamSize", "timing", "uf" ],
         "type" : "object"
       },
+      "LetterFileView" : {
+        "properties" : {
+          "byteSize" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "format" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "byteSize", "fileName", "format", "sha256" ],
+        "type" : "object"
+      },
       "LetterheadResponse" : {
         "properties" : {
           "footerText" : {
@@ -6367,6 +6386,20 @@
         "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "optionalDocuments", "optionalDocumentsDone", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
+      "ProposalPriceRequest" : {
+        "properties" : {
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "maximum" : 9.9999999999E8,
+            "minimum" : 0.01,
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "ProposedHomologation" : {
         "properties" : {
           "opening" : {
@@ -7607,6 +7640,63 @@
         "required" : [ "sectionCodesInOrder" ],
         "type" : "object"
       },
+      "RequestOutcome" : {
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "on" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "proposalSigner" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "on" ],
+        "type" : "object"
+      },
+      "RequestSending" : {
+        "properties" : {
+          "channel" : {
+            "type" : "string"
+          },
+          "channelLabel" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "sentOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "channel", "channelLabel", "sentOn" ],
+        "type" : "object"
+      },
+      "RequestedItem" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "itemId", "quantity" ],
+        "type" : "object"
+      },
       "ResearchComplianceResponse" : {
         "properties" : {
           "approvalLine" : {
@@ -7688,7 +7778,7 @@
             "type" : "boolean"
           },
           "rule" : {
-            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           }
         },
@@ -7702,7 +7792,7 @@
             "type" : "string"
           },
           "rule" : {
-            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           },
           "text" : {
@@ -8893,6 +8983,41 @@
         "required" : [ "code", "publishedIn", "source", "sourceUrl", "title", "version" ],
         "type" : "object"
       },
+      "SuggestedSupplier" : {
+        "properties" : {
+          "alreadyRequested" : {
+            "type" : "boolean"
+          },
+          "document" : {
+            "type" : "string"
+          },
+          "lastBuyer" : {
+            "type" : "string"
+          },
+          "lastCity" : {
+            "type" : "string"
+          },
+          "lastUf" : {
+            "type" : "string"
+          },
+          "lastWin" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "proximity" : {
+            "type" : "string"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "alreadyRequested", "document", "lastBuyer", "lastWin", "name", "wins" ],
+        "type" : "object"
+      },
       "Summary" : {
         "properties" : {
           "code" : {
@@ -8923,6 +9048,272 @@
           }
         },
         "required" : [ "code", "description", "documentType", "publishedIn", "sectionCount", "source", "title", "version" ],
+        "type" : "object"
+      },
+      "SupplierProposalRequest" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "prices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProposalPriceRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "proposalDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "signer" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "supplierDocument" : {
+            "maxLength" : 18,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SupplierRequestDraftRequest" : {
+        "properties" : {
+          "choiceNote" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "deliveryDeadline" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "deliveryPlace" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "itemIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "otherConditions" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "payment" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reasons" : {
+            "items" : {
+              "enum" : [ "ACTIVE_IN_FIELD", "PRIOR_SUPPLIER", "REGISTERED", "SERVES_CITY" ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "replyTo" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "responseDeadline" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "supplierDocument" : {
+            "maxLength" : 18,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "supplierEmail" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "supplierName" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "supplierPhone" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "warranty" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SupplierRequestNoResponseRequest" : {
+        "properties" : {
+          "kind" : {
+            "enum" : [ "ANSWERED", "DECLINED", "NO_ANSWER" ],
+            "type" : "string"
+          },
+          "note" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "on" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SupplierRequestResponse" : {
+        "properties" : {
+          "choiceNote" : {
+            "type" : "string"
+          },
+          "choiceText" : {
+            "type" : "string"
+          },
+          "deliveryDeadline" : {
+            "type" : "string"
+          },
+          "deliveryPlace" : {
+            "type" : "string"
+          },
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LetterFileView"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "issuedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RequestedItem"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "otherConditions" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/RequestOutcome"
+          },
+          "payment" : {
+            "type" : "string"
+          },
+          "quoteIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "reasons" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "replyTo" : {
+            "type" : "string"
+          },
+          "responseDeadline" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "sending" : {
+            "$ref" : "#/components/schemas/RequestSending"
+          },
+          "signerName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "supplierDocument" : {
+            "type" : "string"
+          },
+          "supplierEmail" : {
+            "type" : "string"
+          },
+          "supplierName" : {
+            "type" : "string"
+          },
+          "supplierPhone" : {
+            "type" : "string"
+          },
+          "warranty" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "choiceText", "deliveryDeadline", "deliveryPlace", "files", "id", "issuedOn", "items", "number", "payment", "quoteIds", "reasons", "replyTo", "responseDeadline", "signerName", "status", "supplierName" ],
+        "type" : "object"
+      },
+      "SupplierRequestSendingRequest" : {
+        "properties" : {
+          "channel" : {
+            "enum" : [ "EMAIL", "IN_PERSON", "OTHER", "PROTOCOL" ],
+            "type" : "string"
+          },
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sentOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SupplierSuggestionsResponse" : {
+        "properties" : {
+          "indexEmpty" : {
+            "type" : "boolean"
+          },
+          "nearCity" : {
+            "type" : "string"
+          },
+          "suppliers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SuggestedSupplier"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "indexEmpty", "suppliers" ],
         "type" : "object"
       },
       "Target" : {
@@ -17407,6 +17798,432 @@
           }
         },
         "tags" : [ "research-compliance-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests" : {
+      "get" : {
+        "operationId" : "supplierRequests",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SupplierRequestResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      },
+      "post" : {
+        "operationId" : "createSupplierRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierRequestDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}" : {
+      "delete" : {
+        "operationId" : "removeSupplierRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateSupplierRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierRequestDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/letter" : {
+      "get" : {
+        "operationId" : "letter",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "format",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/no-response" : {
+      "put" : {
+        "operationId" : "recordNoResponse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierRequestNoResponseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/outcome" : {
+      "delete" : {
+        "operationId" : "undoOutcome",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/response" : {
+      "post" : {
+        "operationId" : "recordResponse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "dados" : {
+                    "$ref" : "#/components/schemas/SupplierProposalRequest"
+                  },
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "dados", "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/sending" : {
+      "delete" : {
+        "operationId" : "undoSending",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      },
+      "put" : {
+        "operationId" : "recordSending",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupplierRequestSendingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-suggestions" : {
+      "get" : {
+        "operationId" : "suggestions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupplierSuggestionsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "supplier-request-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/price-research/union-transfer" : {

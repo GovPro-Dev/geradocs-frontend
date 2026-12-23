@@ -792,6 +792,154 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
   })
 })
 
+test.describe("pesquisa direta com fornecedores", () => {
+  /**
+   * O servidor de mentira guarda os pedidos e muda a situação como o de verdade (ADR-159 do back-end). A
+   * jornada registra três fornecedores: um responde, um não responde e um declina.
+   */
+  async function comPedidos(page: import("@playwright/test").Page) {
+    const pedidos: Record<string, unknown>[] = []
+    const chamadas: string[] = []
+    const base = /\/price-research\/supplier-requests(\/([^/]+))?(\/([^/?]+))?(\?.*)?$/
+    await page.route(base, async (rota) => {
+      const pedido = rota.request()
+      const [, , id, , acao] = base.exec(pedido.url())!
+      const metodo = pedido.method()
+      if (metodo !== "GET") chamadas.push(`${metodo} ${acao ?? "pedido"}`)
+      const alvo = pedidos.find((p) => p.id === id)
+      if (metodo === "GET" && !id) return rota.fulfill({ json: pedidos })
+      if (acao === "letter") {
+        return rota.fulfill({
+          body: "%PDF-1.4 oficio",
+          headers: {
+            "Content-Disposition": 'attachment; filename="PEDIDO-DE-COTACAO-1.pdf"',
+            // Outra origem, como em produção: sem expor o cabeçalho a página não lê o nome.
+            "Access-Control-Expose-Headers": "Content-Disposition",
+          },
+          contentType: "application/pdf",
+        })
+      }
+      if (metodo === "POST" && !id) {
+        const corpo = pedido.postDataJSON() as Record<string, unknown>
+        pedidos.push({
+          ...corpo,
+          id: `pedido-${pedidos.length + 1}`,
+          number: pedidos.length + 1,
+          status: "NOT_SENT",
+          choiceText: "Atua no ramo do objeto.",
+          items: [{ itemId: ITEM_PESQUISADO, description: "Papel A4", unit: "RESMA", quantity: 500 }],
+          signerName: "Maria Costa Andrade",
+          issuedOn: hoje(),
+          quoteIds: [],
+          files: [],
+        })
+        return rota.fulfill({ status: 201, json: pedidos.at(-1) })
+      }
+      const corpo = acao === "response" ? {} : (pedido.postDataJSON() as Record<string, unknown>)
+      if (acao === "sending") {
+        Object.assign(alvo!, {
+          status: "WAITING",
+          sending: { sentOn: corpo.sentOn, channel: corpo.channel, channelLabel: "e-mail do órgão" },
+        })
+      } else if (acao === "no-response") {
+        Object.assign(alvo!, { status: corpo.kind, outcome: { kind: corpo.kind, on: corpo.on } })
+      } else if (acao === "response") {
+        Object.assign(alvo!, { status: "ANSWERED", outcome: { kind: "ANSWERED", on: hoje() }, quoteIds: ["c1"] })
+      }
+      return rota.fulfill({ json: alvo })
+    })
+    return chamadas
+  }
+
+  const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+  const hojeBR = () => hoje().split("-").reverse().join("/")
+
+  test("três pedidos de ponta a ponta: um responde, um não responde e um declina", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comCotacao(page)
+    await comColetas(page, [])
+    await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
+      rota.fulfill({
+        json: {
+          items: [
+            { id: ITEM_PESQUISADO, description: "Papel A4", unit: "RESMA", total: 500, summable: true, byDepartment: [] },
+          ],
+          incongruences: [],
+        },
+      }),
+    )
+    const chamadas = await comPedidos(page)
+    await abrir(page, "Fornecedores e Fontes Consultadas")
+
+    const quadro = page.getByRole("region", { name: "Pesquisa Direta com Fornecedores" })
+    for (const [i, fornecedor] of ["Alfa Papéis", "Beta Papéis", "Gama Papéis"].entries()) {
+      await quadro.getByRole("button", { name: "Novo Pedido" }).click()
+      await quadro.getByRole("textbox", { name: "Fornecedor", exact: true }).fill(fornecedor)
+      await quadro.getByText("Atua no ramo do objeto").first().click()
+      if (i === 0) {
+        await quadro.getByRole("textbox", { name: "Por Onde Responder" }).fill("compras@orgao.test")
+        await quadro.getByRole("textbox", { name: "Local de Entrega ou Execução" }).fill("Almoxarifado")
+        await quadro.getByRole("textbox", { name: "Prazo de Entrega ou Execução" }).fill("10 dias")
+        await quadro.getByRole("textbox", { name: "Pagamento" }).fill("30 dias")
+      }
+      // Do segundo em diante as condições já vêm do anterior.
+      await quadro.getByRole("button", { name: "Gerar Ofício" }).click()
+      const acoes = quadro.getByRole("group", { name: `Ações do pedido nº ${i + 1}` })
+      await acoes.getByRole("button", { name: "Registrar Envio" }).click()
+      await quadro.getByRole("button", { name: "Registrar Envio" }).click()
+      await expect(acoes.getByRole("button", { name: "Registrar Resposta" })).toBeVisible()
+    }
+
+    // O ofício sai em arquivo.
+    const baixado = page.waitForEvent("download")
+    await quadro.getByRole("group", { name: "Ações do pedido nº 1" }).getByRole("button", { name: "Ofício PDF" }).click()
+    expect((await baixado).suggestedFilename()).toBe("PEDIDO-DE-COTACAO-1.pdf")
+
+    // O primeiro responde: preço, data, quem assina e o arquivo.
+    await quadro.getByRole("group", { name: "Ações do pedido nº 1" }).getByRole("button", { name: "Registrar Resposta" }).click()
+    await quadro.getByRole("textbox", { name: "Preço de Papel A4" }).fill("25,90")
+    await quadro.getByRole("textbox", { name: "Data da Proposta" }).fill(hojeBR())
+    await quadro.getByRole("textbox", { name: "Quem Assina" }).fill("Fulano de Teste")
+    await quadro.getByRole("textbox", { name: "CNPJ ou CPF da Proposta" }).fill("11.222.333/0001-81")
+    await quadro
+      .getByLabel("Arquivo da Proposta")
+      .and(page.locator("input[type=file]"))
+      .setInputFiles({ name: "proposta.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") })
+    // O botão acaba de habilitar: o contraste se mede na cor final, e não no meio da transição.
+    const registrar = quadro.getByRole("button", { name: "Registrar Proposta" })
+    await expect(registrar).toBeEnabled()
+    await registrar.evaluate((el) => Promise.all(el.getAnimations().map((animacao) => animacao.finished)))
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(
+      violations
+        .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))
+        .flatMap((v) => v.nodes.filter((no) => !/text-on-dark-\d+/.test(no.html)).map((no) => `${v.id}: ${no.html}`)),
+    ).toEqual([])
+    await registrar.click()
+    await expect(quadro.getByText("Respondeu", { exact: true })).toBeVisible()
+
+    // O segundo não responde e o terceiro declina, com o prazo ainda correndo: nada espera o fornecedor.
+    for (const [numero, desfecho] of [[2, null], [3, "Declinou de cotar"]] as const) {
+      await quadro.getByRole("group", { name: `Ações do pedido nº ${numero}` }).getByRole("button", { name: "Não Respondeu" }).click()
+      if (desfecho) {
+        await quadro.getByRole("button", { name: /O Que Houve/ }).click()
+        await page.getByRole("option", { name: desfecho }).click()
+      }
+      await quadro.getByRole("button", { name: "Registrar", exact: true }).click()
+      await expect(quadro.getByRole("group", { name: `Ações do pedido nº ${numero}` })).toBeVisible()
+    }
+    await expect(quadro.getByText("Declinou", { exact: true })).toBeVisible()
+    await expect(quadro.getByText("Aguardando Resposta")).toHaveCount(0)
+    expect(chamadas).toEqual([
+      ...Array.from({ length: 3 }, () => ["POST pedido", "PUT sending"]).flat(),
+      "POST response",
+      "PUT no-response",
+      "PUT no-response",
+    ])
+  })
+})
+
 test.describe("busca assistida de preços", () => {
   test("monta a cesta do item sem digitar preço, com o código sugerido e as marcas da IA", async ({ page }) => {
     await comSessao(page)

@@ -10,7 +10,7 @@ import { baixarDocumentoDaColeta, type ColetaDePreco } from "@/lib/api/procureme
 import { formatarBytes } from "@/lib/format"
 
 /** Comprovante de preço: documento, planilha ou a captura da página. */
-const FORMATOS_DO_SUPORTE =
+export const FORMATOS_DO_SUPORTE =
   "application/pdf,.pdf,.docx,.xlsx,.xls,.csv,image/png,image/jpeg,.png,.jpg,.jpeg"
 
 /**
