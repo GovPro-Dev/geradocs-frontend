@@ -1,6 +1,13 @@
 "use client"
 
-import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  type QueryClient,
+  useIsMutating,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
@@ -22,6 +29,15 @@ import {
   removerFotoDePerfil,
 } from "@/lib/api/avatar-client"
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
+import {
+  buscarPrecosPublicos,
+  importarPrecosPublicos,
+  reconferirOrigemDaColeta,
+  sugerirCodigosDoCatalogo,
+  triarPrecosPublicos,
+  type EscolhidoParaImportar,
+  type FiltrosDaBusca,
+} from "@/lib/api/busca-de-precos-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
@@ -180,6 +196,7 @@ import {
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
+import { intervaloDaSugestao } from "@/lib/dominio/busca-de-precos"
 import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
@@ -221,6 +238,12 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
+  buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
+  buscaDePrecos: (processoId: string, itemId: string, filtros: FiltrosDaBusca | null, vez: number) =>
+    ["busca-de-precos", processoId, itemId, filtros, vez] as const,
+  triagemDePrecos: (processoId: string) => ["triagem-de-precos", processoId] as const,
+  sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
+    ["sugestoes-de-codigo", processoId, itemId, texto] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -1912,6 +1935,83 @@ export function useRemoverColeta(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (coletaId: string) => removerColeta(processoId, coletaId),
+    onSuccess: () => recarregarColetas(queryClient, processoId),
+  })
+}
+
+/**
+ * A busca de preços do item em base pública (§170).
+ *
+ * <p>Só sai quando o servidor pede: `filtros` nulo é a tela ainda sem busca. `vez` muda a cada clique em
+ * Buscar, para o mesmo filtro voltar ao servidor da API, que responde da cópia quando a tem. A fonte fora do
+ * ar vem na resposta, e não em erro: por isso não há nova tentativa automática.
+ */
+export function useBuscaDePrecos(processoId: string, itemId: string, filtros: FiltrosDaBusca | null, vez: number) {
+  return useQuery({
+    queryKey: chaves.buscaDePrecos(processoId, itemId, filtros, vez),
+    queryFn: () => buscarPrecosPublicos(processoId, itemId, filtros as FiltrosDaBusca),
+    enabled: filtros !== null && itemId !== "",
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+/** Os códigos do catálogo que casam com o item, ou com o texto digitado, e quantos preços cada um tem. */
+export function useSugestoesDeCodigo(processoId: string, itemId: string, texto: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.sugestoesDeCodigo(processoId, itemId, texto),
+    queryFn: () => sugerirCodigosDoCatalogo(processoId, itemId, texto),
+    enabled: ligada && itemId !== "",
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    // A base pode demorar para dizer o uso de uma família: o servidor da API responde logo e segue perguntando.
+    refetchInterval: (consulta) => intervaloDaSugestao(consulta.state.data?.usoPendente, consulta.state.dataUpdateCount),
+  })
+}
+
+/**
+ * Importa os preços escolhidos na busca.
+ *
+ * <p>Recarrega as coletas, o preço de referência e a trilha mesmo quando a importação para no meio: os
+ * lotes anteriores já estão gravados. As buscas em tela são relidas para marcar o que já entrou.
+ */
+export function useImportarPrecos(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { itemId: string; consulta: string; escolhidos: EscolhidoParaImportar[] }) =>
+      importarPrecosPublicos(processoId, input.itemId, input.consulta, input.escolhidos),
+    onSuccess: () => {
+      recarregarColetas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.buscasDePrecos(processoId) })
+    },
+  })
+}
+
+/**
+ * Pede as marcas da IA para os candidatos à vista. A tela pede um lote por vez.
+ *
+ * <p>A tela pede a triagem dentro de um efeito, assim que os candidatos chegam. Por isso a resposta vem
+ * pela promessa de `triar`, e o "em curso" vem da fila de envios do processo, e não do observador desta
+ * tela: o React, no modo estrito, desmonta e monta a tela de novo logo depois do pedido, e o observador
+ * que pediu deixa de ouvir a resposta. Com o "em curso" lido da fila, a busca seguinte também espera a
+ * triagem da anterior terminar, e o servidor nunca recebe duas triagens do mesmo processo ao mesmo tempo.
+ */
+export function useTriarPrecos(processoId: string) {
+  const chave = chaves.triagemDePrecos(processoId)
+  const { mutateAsync: triar } = useMutation({
+    mutationKey: chave,
+    mutationFn: (input: { itemId: string; consulta: string; registros: string[] }) =>
+      triarPrecosPublicos(processoId, input.itemId, input.consulta, input.registros),
+  })
+  const triando = useIsMutating({ mutationKey: chave }) > 0
+  return { triar, triando }
+}
+
+/** Refaz a conferência do resultado da compra de um preço importado. */
+export function useReconferirOrigem(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (coletaId: string) => reconferirOrigemDaColeta(processoId, coletaId),
     onSuccess: () => recarregarColetas(queryClient, processoId),
   })
 }

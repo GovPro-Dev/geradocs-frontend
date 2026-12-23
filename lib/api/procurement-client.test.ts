@@ -1663,6 +1663,8 @@ describe("coletas de preço", () => {
       conferencia: "CONFIRMED",
       conferida: true,
       precoConfere: true,
+      codigoCatalogo: "461819",
+      tipoDoCatalogo: "MATERIAL",
     })
     // Sem origem a coleta não ganha o campo: a tela decide por ele se mostra "Corrigir".
     expect(coletas[1]).not.toHaveProperty("origem")
@@ -1703,6 +1705,24 @@ describe("coletas de preço", () => {
       conferida: false,
       precoConfere: false,
     })
+  })
+
+  it.each([
+    [{ catalogCode: "2771", catalogKind: "SERVICE" }, "2771", "SERVICE"],
+    // O tipo que a tela não conhece e o servidor anterior, que não mandava o código, ficam nulos.
+    [{ catalogCode: "2771", catalogKind: "OBRA" }, "2771", null],
+    [{ catalogCode: undefined, catalogKind: undefined }, null, null],
+  ])("a origem diz por qual código do catálogo o preço foi buscado (%o)", async (doCatalogo, codigo, tipo) => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, origin: { ...origemDaApi, ...doCatalogo } }]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+    expect(coleta?.origem).toMatchObject({ codigoCatalogo: codigo, tipoDoCatalogo: tipo })
   })
 
   /*
