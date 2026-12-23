@@ -7171,6 +7171,29 @@
         "required" : [ "kind" ],
         "type" : "object"
       },
+      "PurchaseConditionResponse" : {
+        "properties" : {
+          "documentType" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "field" : {
+            "enum" : [ "DELIVERY_DEADLINE", "DELIVERY_PLACE", "PAYMENT", "WARRANTY" ],
+            "type" : "string"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "sectionTitle" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "value" ],
+        "type" : "object"
+      },
       "Reach" : {
         "properties" : {
           "conditioning" : {
@@ -8664,6 +8687,9 @@
             "type" : "string"
           },
           "hash" : {
+            "type" : "string"
+          },
+          "previousProcess" : {
             "type" : "string"
           },
           "readByAi" : {
@@ -19082,6 +19108,36 @@
           }
         },
         "tags" : [ "research-compliance-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/purchase-conditions" : {
+      "get" : {
+        "operationId" : "purchaseConditions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/PurchaseConditionResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "purchase-conditions-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/restart" : {

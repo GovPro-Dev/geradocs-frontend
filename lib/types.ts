@@ -1685,6 +1685,8 @@ export interface OrigemDaSecao {
   lidaPelaIa: boolean
   /** A origem mudou depois de trazida. */
   mudou: boolean
+  /** O processo encerrado de onde este recomeçou, quando o texto vem dele, sem os valores (§180). */
+  processoAnterior?: string
 }
 
 /** A origem que a pessoa trouxe para a seção e a gravação ainda não levou. */

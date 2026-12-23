@@ -113,3 +113,23 @@ test("na etapa final, a origem que mudou diz a seção, leva a ela, e manter tir
   await expect(page.getByRole("region", { name: "Mudanças nas origens" })).toHaveCount(0)
   expect(estado.mantidos).toBe(1)
 })
+
+test("o processo recomeçado traz o texto do anterior, sem ligar a seção a ele", async ({ page }) => {
+  const estado = await comOrigem(page, {
+    ...origem,
+    sourceDocumentType: "ETP",
+    sourceSectionCode: "1",
+    sourceTitle: "Descrição da Necessidade",
+    sourceLabel: "ETP do processo PROC-2026-000007",
+    text: "A compra custa R$ [atualizar o valor].",
+    hash: undefined,
+    previousProcess: "PROC-2026-000007",
+  })
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
+
+  await page.getByRole("button", { name: "Trazer de ETP do processo PROC-2026-000007" }).click()
+  await expect(campo(page)).toHaveValue("A compra custa R$ [atualizar o valor].")
+  await page.keyboard.press("ControlOrMeta+s")
+  await expect.poll(() => estado.gravados.length).toBe(1)
+  expect(estado.gravados[0]).not.toHaveProperty("reuses")
+})

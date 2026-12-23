@@ -216,6 +216,7 @@ import {
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
 import { justificarDivergencia, lerConferenciaDoProcesso } from "@/lib/api/conferencia-client"
+import { lerCondicoesDaCompra } from "@/lib/api/condicoes-da-compra-client"
 import { lerOrigensDaSecao, lerOrigensMudadas, manterTextoDaOrigem } from "@/lib/api/reaproveitamento-client"
 import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
 import {
@@ -277,6 +278,7 @@ export const chaves = {
   orcamentoSigiloso: (id: string) => ["orcamento-sigiloso", id] as const,
   exemplosDeMercado: (id: string) => ["exemplos-de-mercado", id] as const,
   conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
+  condicoesDaCompra: (id: string) => ["condicoes-da-compra", id] as const,
   pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
   fornecedoresSugeridos: (id: string, itemId: string) => ["fornecedores-sugeridos", id, itemId] as const,
   todasAsConferenciasDaPesquisa: ["conferencia-da-pesquisa"] as const,
@@ -2187,6 +2189,19 @@ export function usePedidosDeCotacao(processoId: string) {
     queryKey: chaves.pedidosDeCotacao(processoId),
     queryFn: () => listarPedidosDeCotacao(processoId),
     enabled: processoId !== "",
+  })
+}
+
+/**
+ * As condições da compra que os documentos já dizem, para o primeiro pedido (§180). Relidas a cada abertura: o
+ * formulário nasce com elas, e o TR pode ter mudado desde a última vez.
+ */
+export function useCondicoesDaCompra(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.condicoesDaCompra(processoId),
+    queryFn: () => lerCondicoesDaCompra(processoId),
+    enabled: processoId !== "" && ligada,
+    gcTime: 0,
   })
 }
 

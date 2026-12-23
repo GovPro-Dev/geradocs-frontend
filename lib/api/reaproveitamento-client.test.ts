@@ -27,6 +27,19 @@ describe("as origens da seção (§178)", () => {
     expect(await lerOrigensDaSecao(PROCESSO, "TR", "2")).toEqual([origemDaSecao(), semTexto])
   })
 
+  /** O texto do processo anterior não tem resumo: não é cópia a acompanhar (§180). */
+  it("lê a seção do processo anterior, sem resumo", async () => {
+    comOrigens([
+      origemApi({ hash: undefined, previousProcess: "PROC-2026-000007", sourceLabel: "ETP do processo PROC-2026-000007" }),
+    ])
+    const anterior = origemDaSecao({
+      rotulo: "ETP do processo PROC-2026-000007",
+      processoAnterior: "PROC-2026-000007",
+    })
+    delete anterior.resumo
+    expect(await lerOrigensDaSecao(PROCESSO, "TR", "2")).toEqual([anterior])
+  })
+
   it("lê as que mudaram e mantém o texto de uma", async () => {
     const mantidas = comOrigens([origemApi(), origemMudadaApi()])
     const mudadas = await lerOrigensMudadas(PROCESSO, "TR")

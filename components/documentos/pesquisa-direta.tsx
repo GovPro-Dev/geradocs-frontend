@@ -23,6 +23,7 @@ import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
+  useCondicoesDaCompra,
   useConsolidacaoDaDemanda,
   useFornecedoresSugeridos,
   useGravarPedidoDeCotacao,
@@ -54,6 +55,7 @@ import {
   problemaDaProposta,
   problemaDoPedido,
   propostaNova,
+  type CondicaoDaCompra,
   type FormularioDaProposta,
 } from "@/lib/dominio/pesquisa-direta"
 import { dataBrasiliaISO, formatContagemBR, formatData, formatNumeroBR } from "@/lib/format"
@@ -403,8 +405,10 @@ function FormularioDoPedido(props: {
   onPronto: () => void
 }) {
   const consolidacao = useConsolidacaoDaDemanda(props.processoId)
-  // Os itens nascem marcados: o formulário só abre com a demanda na mão.
-  if (consolidacao.isPending) return <InlineSpinner label="Carregando os itens do processo..." />
+  // O segundo pedido repete as condições do primeiro, e a correção abre com as gravadas (§180).
+  const condicoes = useCondicoesDaCompra(props.processoId, !props.pedido && props.pedidos.length === 0)
+  // Os itens nascem marcados: o formulário só abre com a demanda na mão. Sem as condições, ele abre em branco.
+  if (consolidacao.isPending || condicoes.isLoading) return <InlineSpinner label="Carregando os itens do processo..." />
   if (consolidacao.isError || consolidacao.data.itens.length === 0) {
     return (
       <InfoBanner tone="warning">
@@ -417,7 +421,7 @@ function FormularioDoPedido(props: {
       </InfoBanner>
     )
   }
-  return <CamposDoPedido {...props} demanda={consolidacao.data.itens} />
+  return <CamposDoPedido {...props} demanda={consolidacao.data.itens} condicoes={condicoes.data ?? []} />
 }
 
 function CamposDoPedido({
@@ -425,18 +429,20 @@ function CamposDoPedido({
   pedidos,
   pedido,
   demanda,
+  condicoes,
   onPronto,
 }: {
   processoId: string
   pedidos: PedidoDeCotacao[]
   pedido?: PedidoDeCotacao
   demanda: { id: string; descricao: string; unidade: string }[]
+  condicoes: CondicaoDaCompra[]
   onPronto: () => void
 }) {
   const showToast = useToast()
   const gravar = useGravarPedidoDeCotacao(processoId)
   const [inicial] = useState<DadosDoPedido>(() => {
-    const dados = pedido ? dadosDoPedido(pedido) : pedidoNovo(pedidos, dataBrasiliaISO())
+    const dados = pedido ? dadosDoPedido(pedido) : pedidoNovo(pedidos, dataBrasiliaISO(), condicoes)
     // O item que saiu da demanda não pode ir no pedido. Sem nenhum marcado, vão todos.
     const naDemanda = dados.itens.filter((id) => demanda.some((item) => item.id === id))
     return { ...dados, itens: naDemanda.length > 0 ? naDemanda : demanda.map((item) => item.id) }
@@ -480,18 +486,22 @@ function CamposDoPedido({
   }
   const texto = (campo: "fornecedor" | "documento" | "email" | "telefone" | "responderPara" | "localDeEntrega"
     | "prazoDeEntrega" | "pagamento" | "garantia" | "outrasCondicoes", rotulo: string, exemplo: string,
-    obrigatorio = false) => (
-    <div className="min-w-0">
-      <FormField label={rotulo} required={obrigatorio}>
-        <Input
-          value={dados[campo]}
-          onChange={(e) => trocar({ [campo]: e.target.value })}
-          ariaLabel={rotulo}
-          placeholder={exemplo}
-        />
-      </FormField>
-    </div>
-  )
+    obrigatorio = false) => {
+    // De onde o texto veio, enquanto ele é o do documento.
+    const trazida = condicoes.find((condicao) => condicao.campo === campo && condicao.texto === dados[campo])
+    return (
+      <div className="min-w-0">
+        <FormField label={rotulo} required={obrigatorio} {...(trazida ? { hint: trazida.origem } : {})}>
+          <Input
+            value={dados[campo]}
+            onChange={(e) => trocar({ [campo]: e.target.value })}
+            ariaLabel={rotulo}
+            placeholder={exemplo}
+          />
+        </FormField>
+      </div>
+    )
+  }
 
   return (
     <Quadro rotulo={pedido ? `Corrigir o pedido nº ${pedido.numero}` : "Novo pedido de cotação"}>

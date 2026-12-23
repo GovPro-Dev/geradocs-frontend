@@ -2948,6 +2948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/purchase-conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchaseConditions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/restart": {
         parameters: {
             query?: never;
@@ -5816,6 +5832,15 @@ export interface components {
             uf?: string;
             url?: string;
         };
+        PurchaseConditionResponse: {
+            /** @enum {string} */
+            documentType?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            /** @enum {string} */
+            field: "DELIVERY_DEADLINE" | "DELIVERY_PLACE" | "PAYMENT" | "WARRANTY";
+            sectionCode?: string;
+            sectionTitle?: string;
+            value: string;
+        };
         Reach: {
             /** Format: int32 */
             conditioning: number;
@@ -6347,6 +6372,7 @@ export interface components {
             copiedBy?: string;
             copiedText?: string;
             hash?: string;
+            previousProcess?: string;
             readByAi: boolean;
             sectionCode: string;
             /** @enum {string} */
@@ -12622,6 +12648,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    purchaseConditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseConditionResponse"][];
                 };
             };
         };
