@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Button, Checkbox, Dropdown, FormField, InfoBanner, Input, Tag } from "@/components/ui";
+import { Button, Checkbox, Dropdown, FilterTabs, FormField, InfoBanner, Input, Tag } from "@/components/ui";
 import { IconSearch } from "@/components/ui/icons";
 import { InlineSpinner } from "@/components/shared/estados";
 import { Lista } from "@/components/shared/lista";
@@ -13,6 +13,7 @@ import {
   type CandidatoDePreco,
   type EsferaDoOrgao,
   type FiltrosDaBusca,
+  type FiltrosDaBuscaPorTexto,
   type MarcaDaIa,
   type ResultadoDaImportacao,
   type TipoDoCatalogo,
@@ -22,25 +23,38 @@ import {
   useColetasDoProcesso,
   useConsolidacaoDaDemanda,
   useImportarPrecos,
+  useMunicipioDeReferencia,
+  useMunicipios,
   useSugestoesDeCodigo,
   useTriarPrecos,
+  useTrocarMunicipioDeReferencia,
 } from "@/lib/api/hooks";
 import {
+  avisoDeAfrouxamento,
+  casamentoParcial,
   codigoInicial,
   codigoValido,
   ESFERAS_DA_BUSCA,
   etiquetaDaIa,
+  etiquetaDaProximidade,
   contagemDaBusca,
   impedimentoDaImportacao,
   impedimentosDoCandidato,
   janelaDoPeriodo,
   marcasDoCandidato,
+  MAXIMO_DO_TEXTO_DA_BUSCA,
+  MODOS_DA_BUSCA,
+  municipioProcuravel,
+  nomeDoMunicipio,
+  orgaoDoCandidato,
   pedeEquivalencia,
   pendentesDeTriagem,
   PERIODOS_DA_BUSCA,
   resumoDaImportacao,
   selecionavel,
+  textoInicial,
   TIPOS_DO_CATALOGO,
+  type ModoDaBusca,
   UFS_DA_BUSCA,
   unidadesADeclarar,
   usoDoCodigo,
@@ -54,6 +68,8 @@ const PASSO = LOTE_DA_TRIAGEM;
 const SUGESTOES_A_VISTA = 5;
 
 const IA_SEM_RESPOSTA = "A IA não respondeu agora. A busca segue sem as marcas.";
+const INDICE_SEM_CARGA =
+  "As compras do PNCP ainda não foram carregadas nesta instalação. A busca pelo código e o preço digitado seguem funcionando.";
 
 /**
  * A busca de preços em base pública, dentro de Preços Coletados (§170).
@@ -62,11 +78,17 @@ const IA_SEM_RESPOSTA = "A IA não respondeu agora. A busca segue sem as marcas.
  * servidor da API e da IA e importa os que marcar, sem digitar preço. O código não é gravado no item: a
  * cotação não altera a demanda. A marca da IA é sugestão e nunca impede a importação; sem IA, ou com o
  * limite da entidade esgotado, a busca segue sem as marcas.
+ *
+ * <p>São dois caminhos na mesma tela (§171): pelo código do catálogo, no Compras.gov.br, e pelo texto, nas
+ * compras de qualquer ente publicadas no PNCP, com as mais próximas da entidade primeiro.
  */
 export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; onFechar: () => void }) {
   const consolidacao = useConsolidacaoDaDemanda(processoId);
   const coletas = useColetasDoProcesso(processoId);
   const itens = consolidacao.data?.itens ?? [];
+
+  const [modo, setModo] = useState<ModoDaBusca>("CODIGO");
+  const porTexto = modo === "TEXTO";
 
   const [itemEscolhido, setItemEscolhido] = useState("");
   // Com um item só não há o que escolher.
@@ -78,13 +100,18 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
   const [codigoDigitado, setCodigoDigitado] = useState<string | null>(null);
   const [tipoEscolhido, setTipoEscolhido] = useState<TipoDoCatalogo | "" | null>(null);
   const codigo = codigoDigitado ?? proposto?.codigo ?? "";
-  const tipo = tipoEscolhido ?? proposto?.tipo ?? "";
+  // O tipo proposto vem com o código: na busca por texto, sem escolha, valem material e serviço.
+  const tipo = tipoEscolhido ?? (porTexto ? undefined : proposto?.tipo) ?? "";
+  // Nulo enquanto ninguém mexeu: vale a descrição do item.
+  const [textoDaBusca, setTextoDaBusca] = useState<string | null>(null);
+  const texto = textoDaBusca ?? (item ? textoInicial(item.descricao) : "");
 
   const [abriuSugestoes, setAbriuSugestoes] = useState(false);
   const [textoDigitado, setTextoDigitado] = useState("");
   const [textoProcurado, setTextoProcurado] = useState("");
   // Sem código proposto as sugestões já vêm; com ele, só quando a pessoa pede para trocar.
-  const comSugestoes = item !== undefined && (abriuSugestoes || (proposto === null && codigoDigitado === null));
+  const comSugestoes =
+    !porTexto && item !== undefined && (abriuSugestoes || (proposto === null && codigoDigitado === null));
   const sugestoes = useSugestoesDeCodigo(processoId, itemId, textoProcurado, comSugestoes);
   const [todasAsSugestoes, setTodasAsSugestoes] = useState(false);
 
@@ -92,7 +119,11 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
   const [periodo, setPeriodo] = useState("12");
   const [esfera, setEsfera] = useState("");
 
-  const [pedido, setPedido] = useState<{ itemId: string; filtros: FiltrosDaBusca; vez: number } | null>(null);
+  const [pedido, setPedido] = useState<{
+    itemId: string;
+    filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto;
+    vez: number;
+  } | null>(null);
   const busca = useBuscaDePrecos(processoId, pedido?.itemId ?? "", pedido?.filtros ?? null, pedido?.vez ?? 0);
 
   const oQueFalta = useId();
@@ -104,9 +135,15 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         ? "O processo ainda não tem itens na Demanda Consolidada."
         : !item
           ? "Escolha o item a pesquisar."
-          : !codigoValido(codigo)
+          : !porTexto && !codigoValido(codigo)
             ? "Informe o código do catálogo, ou escolha uma das sugestões."
             : null;
+
+  // O resultado em tela é do caminho em que foi buscado: trocar de caminho o tira.
+  const trocarDeModo = (novo: string) => {
+    setModo(novo as ModoDaBusca);
+    setPedido(null);
+  };
 
   const trocarDeItem = (id: string) => {
     setItemEscolhido(id);
@@ -116,19 +153,22 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
     setTextoDigitado("");
     setTextoProcurado("");
     setTodasAsSugestoes(false);
+    setTextoDaBusca(null);
     setPedido(null);
   };
 
   const buscar = () => {
+    const comuns = {
+      ...(tipo ? { tipo } : {}),
+      ...janelaDoPeriodo(periodo, dataBrasiliaISO()),
+      ...(uf ? { uf } : {}),
+      ...(esfera ? { esfera: esfera as EsferaDoOrgao } : {}),
+    };
     setPedido((anterior) => ({
       itemId,
-      filtros: {
-        codigo: codigo.trim(),
-        ...(tipo ? { tipo } : {}),
-        ...janelaDoPeriodo(periodo, dataBrasiliaISO()),
-        ...(uf ? { uf } : {}),
-        ...(esfera ? { esfera: esfera as EsferaDoOrgao } : {}),
-      },
+      filtros: porTexto
+        ? { ...(texto.trim() ? { texto: texto.trim() } : {}), ...comuns }
+        : { codigo: codigo.trim(), ...comuns },
       vez: (anterior?.vez ?? 0) + 1,
     }));
   };
@@ -145,12 +185,18 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         <div className="min-w-0">
           <h4 className="m-0 font-display text-sm font-bold text-text-1">Buscar Preços em Base Pública</h4>
           <p className="m-0 mt-0.5 text-xs text-text-3">
-            Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro.
+            {porTexto
+              ? "Compras de todo o país publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
+              : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={onFechar}>
           Fechar
         </Button>
+      </div>
+
+      <div>
+        <FilterTabs options={MODOS_DA_BUSCA} active={modo} onChange={trocarDeModo} />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
@@ -163,29 +209,55 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
             options={itens.map((i) => ({ value: i.id, label: `${i.descricao} · ${i.unidade}` }))}
           />
         </FormField>
-        <div className="grid grid-cols-2 items-start gap-3">
-          <FormField label="Código do Catálogo" required hint="CATMAT ou CATSER, só dígitos.">
-            <Input
-              value={codigo}
-              onChange={(e) => setCodigoDigitado(e.target.value.replace(/\D/g, "").slice(0, 9))}
-              inputMode="numeric"
-              placeholder="Ex: 461819"
-              ariaLabel="Código do Catálogo"
-              disabled={!item}
-            />
-          </FormField>
-          <FormField label="Tipo do Código">
+        {porTexto ? (
+          <FormField label="Tipo do Item">
             <Dropdown
               value={tipo}
               onChange={(valor) => setTipoEscolhido(valor as TipoDoCatalogo | "")}
-              ariaLabel="Tipo do Código"
+              ariaLabel="Tipo do Item"
               options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
             />
           </FormField>
-        </div>
+        ) : (
+          <div className="grid grid-cols-2 items-start gap-3">
+            <FormField label="Código do Catálogo" required hint="CATMAT ou CATSER, só dígitos.">
+              <Input
+                value={codigo}
+                onChange={(e) => setCodigoDigitado(e.target.value.replace(/\D/g, "").slice(0, 9))}
+                inputMode="numeric"
+                placeholder="Ex: 461819"
+                ariaLabel="Código do Catálogo"
+                disabled={!item}
+              />
+            </FormField>
+            <FormField label="Tipo do Código">
+              <Dropdown
+                value={tipo}
+                onChange={(valor) => setTipoEscolhido(valor as TipoDoCatalogo | "")}
+                ariaLabel="Tipo do Código"
+                options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
+              />
+            </FormField>
+          </div>
+        )}
       </div>
 
-      {item && !comSugestoes && (
+      {porTexto && (
+        <FormField label="Texto da Busca" hint="As palavras que descrevem o item. Sem texto, vale a descrição do item.">
+          <Input
+            value={texto}
+            onChange={(e) => setTextoDaBusca(e.target.value.slice(0, MAXIMO_DO_TEXTO_DA_BUSCA))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && impedimento === null && !busca.isFetching) buscar();
+            }}
+            placeholder="Ex: papel sulfite a4 75g"
+            ariaLabel="Texto da Busca"
+            disabled={!item}
+          />
+        </FormField>
+      )}
+
+      {!porTexto && item && !comSugestoes && (
         <div>
           <Button size="sm" variant="secondary" onClick={() => setAbriuSugestoes(true)}>
             Ver Sugestões de Código
@@ -287,6 +359,8 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         </FormField>
       </div>
 
+      {porTexto && <MunicipioDeReferencia />}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -302,7 +376,9 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         </p>
       </div>
 
-      {pedido && busca.isPending && <InlineSpinner label="Consultando a base pública..." />}
+      {pedido && busca.isPending && (
+        <InlineSpinner label={porTexto ? "Procurando nas compras do PNCP..." : "Consultando a base pública..."} />
+      )}
       {pedido && busca.isError && (
         <p className="m-0 text-sm text-danger">{fraseDoErro("Não foi possível buscar os preços.", busca.error)}</p>
       )}
@@ -310,6 +386,127 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         <ResultadoDaBusca key={pedido.vez} processoId={processoId} itemId={pedido.itemId} busca={busca.data} />
       )}
     </section>
+  );
+}
+
+/**
+ * O município de onde a entidade mede a proximidade das compras (§171).
+ *
+ * <p>Qualquer servidor da entidade informa e troca, sem esperar ninguém: ele só ordena a busca, não filtra
+ * nem muda preço. Sem ele a busca funciona igual, só não traz as compras mais próximas primeiro.
+ */
+function MunicipioDeReferencia() {
+  const referencia = useMunicipioDeReferencia(true);
+  const trocar = useTrocarMunicipioDeReferencia();
+  const showToast = useToast();
+
+  const [aberto, setAberto] = useState(false);
+  const [digitado, setDigitado] = useState("");
+  const [procurado, setProcurado] = useState("");
+  const municipios = useMunicipios(procurado);
+  const atual = referencia.data ?? null;
+  const oQueFalta = useId();
+  const procuravel = municipioProcuravel(digitado);
+
+  const fechar = () => {
+    setAberto(false);
+    setDigitado("");
+    setProcurado("");
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="m-0 text-sm text-text-3">
+          {referencia.isPending ? (
+            "Carregando o município de referência..."
+          ) : referencia.isError ? (
+            "Não foi possível ler o município de referência. A busca segue sem a ordem por proximidade."
+          ) : atual ? (
+            <>
+              As compras mais próximas de <span className="font-semibold text-text-1">{nomeDoMunicipio(atual)}</span>{" "}
+              vêm primeiro.
+            </>
+          ) : (
+            "Informe o município da entidade para ver primeiro as compras mais próximas."
+          )}
+        </p>
+        {!aberto && !referencia.isPending && (
+          <Button size="sm" variant="secondary" onClick={() => setAberto(true)}>
+            {atual ? "Trocar Município" : "Informar Município"}
+          </Button>
+        )}
+      </div>
+
+      {aberto && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-ice p-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <FormField label="Procurar Município">
+                <Input
+                  value={digitado}
+                  onChange={(e) => setDigitado(e.target.value.slice(0, 60))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") setProcurado(digitado.trim());
+                  }}
+                  placeholder="Ex: Vitória"
+                  ariaLabel="Procurar Município"
+                />
+              </FormField>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!procuravel}
+              ariaDescribedBy={oQueFalta}
+              onClick={() => setProcurado(digitado.trim())}
+            >
+              Procurar
+            </Button>
+            <Button size="sm" variant="secondary" onClick={fechar}>
+              Cancelar
+            </Button>
+          </div>
+          <p id={oQueFalta} className={procuravel ? "sr-only" : "m-0 text-xs text-text-muted"}>
+            {procuravel ? "Tudo certo para procurar." : "Escreva ao menos duas letras do nome do município."}
+          </p>
+          {!municipioProcuravel(procurado) ? null : municipios.isPending ? (
+            <InlineSpinner label="Procurando os municípios..." />
+          ) : municipios.isError ? (
+            <p className="m-0 text-sm text-danger">
+              {fraseDoErro("Não foi possível procurar os municípios.", municipios.error)}
+            </p>
+          ) : municipios.data.length === 0 ? (
+            <p className="m-0 text-sm text-text-muted">Nenhum município com este nome.</p>
+          ) : (
+            <Lista dentro rotulo="Municípios">
+              {municipios.data.map((municipio) => (
+                <li key={municipio.codigo} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm text-text-1">{nomeDoMunicipio(municipio)}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={trocar.isPending}
+                    onClick={() =>
+                      trocar.mutate(municipio.codigo, {
+                        onSuccess: () => {
+                          fechar();
+                          showToast("Município de referência atualizado.");
+                        },
+                        onError: (erro) =>
+                          showToast(erro instanceof Error ? erro.message : "Não foi possível trocar o município."),
+                      })
+                    }
+                  >
+                    Usar {nomeDoMunicipio(municipio)}
+                  </Button>
+                </li>
+              ))}
+            </Lista>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -336,14 +533,18 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
   const parada = useRef(false);
 
   const candidatos = busca.candidatos.slice(0, aVista);
-  const { consulta, triagemDisponivel } = busca;
+  const { consulta, triagemDisponivel, texto } = busca;
+  // Na busca por código a importação e a triagem recortam da consulta guardada; na por texto, do índice.
+  const temRecorte = texto !== null || consulta !== null;
+  const palavras = texto ? texto.palavras.length : null;
+  const afrouxou = texto ? avisoDeAfrouxamento(texto) : null;
 
   /*
     As marcas da IA vêm depois dos candidatos, um lote por vez: a busca nunca espera a IA. A IA que não
     responde, ou o limite da entidade esgotado, para os pedidos desta busca e deixa a frase na tela.
   */
   useEffect(() => {
-    if (!consulta || !triagemDisponivel || triando || parada.current) return;
+    if (!temRecorte || !triagemDisponivel || triando || parada.current) return;
     const registros = pendentesDeTriagem(candidatos, vereditos, pedidos.current, LOTE_DA_TRIAGEM);
     if (registros.length === 0) return;
     registros.forEach((registro) => pedidos.current.add(registro));
@@ -363,11 +564,11 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
     );
     // `candidatos` é o recorte de `busca.candidatos` até `aVista`: as duas dependências o cobrem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [consulta, triagemDisponivel, triando, busca.candidatos, aVista, vereditos, itemId, triar]);
+  }, [temRecorte, consulta, triagemDisponivel, triando, busca.candidatos, aVista, vereditos, itemId, triar]);
 
   const escolhidos = busca.candidatos.filter((candidato) => marcados.has(candidato.registro));
   const unidades = unidadesADeclarar(escolhidos);
-  const impedimento = consulta ? impedimentoDaImportacao(escolhidos, declarou) : "Busque de novo para importar.";
+  const impedimento = temRecorte ? impedimentoDaImportacao(escolhidos, declarou) : "Busque de novo para importar.";
   const oQueFalta = useId();
   const marcaveis = candidatos.filter(selecionavel);
   const todosMarcados = marcaveis.length > 0 && marcaveis.every((candidato) => marcados.has(candidato.registro));
@@ -381,7 +582,7 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
     });
 
   const importarOsMarcados = () => {
-    if (!consulta) return;
+    if (!temRecorte) return;
     importar.mutate(
       {
         itemId,
@@ -421,13 +622,29 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
           </InfoBanner>
         ))}
 
-      <p className="m-0 text-sm text-text-3">
-        Código <span className="font-mono font-semibold text-text-1">{busca.catalogo.codigo}</span>
-        {busca.catalogo.nome ? ` · ${busca.catalogo.nome}` : ""}
-        {contagem ? ` · ${contagem}` : "."}
-        {busca.total > busca.candidatos.length &&
-          ` A tela traz os ${busca.candidatos.length} mais recentes: restrinja por UF, esfera ou período.`}
-      </p>
+      {texto && !texto.indicePronto && <InfoBanner tone="warning">{texto.mensagem ?? INDICE_SEM_CARGA}</InfoBanner>}
+
+      {busca.catalogo && (
+        <p className="m-0 text-sm text-text-3">
+          Código <span className="font-mono font-semibold text-text-1">{busca.catalogo.codigo}</span>
+          {busca.catalogo.nome ? ` · ${busca.catalogo.nome}` : ""}
+          {contagem ? ` · ${contagem}` : "."}
+          {busca.total > busca.candidatos.length &&
+            ` A tela traz os ${busca.candidatos.length} mais recentes: restrinja por UF, esfera ou período.`}
+        </p>
+      )}
+
+      {texto?.indicePronto && (
+        <p className="m-0 text-sm text-text-3">
+          Texto <span className="font-semibold text-text-1">{texto.procurado}</span>
+          {` · ${contagem}`}
+          {busca.total > busca.candidatos.length &&
+            ` A tela traz os ${busca.candidatos.length} primeiros: restrinja por UF, esfera ou período.`}
+          {texto.carregadoAte && ` Compras lidas do PNCP até ${formatData(texto.carregadoAte)}.`}
+        </p>
+      )}
+
+      {afrouxou && busca.candidatos.length > 0 && <InfoBanner tone="warning">{afrouxou}</InfoBanner>}
 
       {triagemDisponivel && (triando || avisoDaIa) && (
         <p role="status" className="m-0 text-xs text-text-3">
@@ -451,9 +668,12 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
       )}
 
       {busca.candidatos.length === 0 ? (
-        busca.fontes.every((fonte) => fonte.estado === "ANSWERED") && (
+        busca.fontes.every((fonte) => fonte.estado === "ANSWERED") &&
+        (!texto || texto.indicePronto) && (
           <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
-            Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF.
+            {texto
+              ? "Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."
+              : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
           </p>
         )
       ) : (
@@ -482,6 +702,7 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
                 key={candidato.registro}
                 candidato={candidato}
                 ia={candidato.ia ?? vereditos[candidato.registro] ?? null}
+                palavras={palavras}
                 marcado={marcados.has(candidato.registro)}
                 onMarcar={(marcado) => marcar(candidato.registro, marcado)}
               />
@@ -537,18 +758,23 @@ function ResultadoDaBusca({ processoId, itemId, busca }: { processoId: string; i
 function LinhaDoCandidato({
   candidato,
   ia,
+  palavras,
   marcado,
   onMarcar,
 }: {
   candidato: CandidatoDePreco;
   ia: MarcaDaIa | null;
+  /** Quantas palavras a busca por texto procurou. Nulo na busca por código. */
+  palavras: number | null;
   marcado: boolean;
   onMarcar: (marcado: boolean) => void;
 }) {
   const preco = formatBRL(candidato.precoUnitario);
-  const orgao = candidato.orgao ? `${candidato.orgao}${candidato.uf ? ` (${candidato.uf})` : ""}` : "Órgão não informado";
+  const orgao = orgaoDoCandidato(candidato, palavras !== null);
   const etiqueta = ia ? etiquetaDaIa(ia) : null;
   const impedimentos = impedimentosDoCandidato(candidato);
+  const proximidade = etiquetaDaProximidade(candidato.proximidade);
+  const parcial = palavras === null ? null : casamentoParcial(candidato, palavras);
   return (
     <li className="flex items-start gap-3">
       <Checkbox
@@ -562,6 +788,8 @@ function LinhaDoCandidato({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-petroleum">{preco}</span>
           <span className="text-sm text-text-1">por {candidato.unidadeDaFonte ?? "unidade não informada"}</span>
+          {proximidade && <Tag tone="info">{proximidade}</Tag>}
+          {parcial && <Tag tone="neutral">{parcial}</Tag>}
           {etiqueta && <Tag tone={etiqueta.tom}>{etiqueta.texto}</Tag>}
           {impedimentos.map((impedimento) => (
             <Tag key={impedimento} tone="neutral">
@@ -578,6 +806,20 @@ function LinhaDoCandidato({
           {orgao} · resultado em {formatData(candidato.dataDoResultado)}
           {candidato.fornecedor ? ` · ${candidato.fornecedor}` : ""}
           {candidato.marca ? ` · marca ${candidato.marca}` : ""}
+          {candidato.link && (
+            <>
+              {" · "}
+              <a
+                className="font-semibold underline"
+                href={candidato.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Ver a compra de ${orgao} (abre em outra aba)`}
+              >
+                Ver a compra
+              </a>
+            </>
+          )}
         </p>
         {(candidato.detalhe ?? candidato.descricao) && (
           <p className="m-0 mt-0.5 line-clamp-2 text-xs text-text-muted">{candidato.detalhe ?? candidato.descricao}</p>

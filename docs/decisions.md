@@ -2171,4 +2171,22 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Estados cobertos:** fonte fora do ar ou lida pela metade (a frase do servidor, e o preço digitado segue), nenhum preço para o código, mais candidatos do que a tela traz, catálogo ainda não carregado, sugestão em erro e recusa da busca.
 - **Onde fica:** cliente em `lib/api/busca-de-precos-client.ts`, regras da tela em `lib/dominio/busca-de-precos.ts`, hooks em `lib/api/hooks.ts`. `OrigemDaColeta` ganha o código e o tipo do catálogo.
 - **Regressão:** o preço digitado, a correção, desconsiderar e retirar seguem iguais; "Registrar Preço" continua ao alcance com a busca aberta.
-- **Fora desta etapa:** busca por texto nas compras, sem código (etapa 3, índice do PNCP), e o relatório com as origens (etapa 6).
+- **Fora desta etapa:** o relatório com as origens (etapa 6). A busca por texto nas compras, sem código, veio no §171.
+
+## 171. Busca por texto nas compras do PNCP, na mesma tela (23/12/2026)
+
+- **O que muda.** "Buscar Preços" ganha dois caminhos, escolhidos no alto da busca (ADR-156 do back-end, etapa 3 do plano da cotação): **Pelo Código do Catálogo**, que é o do §170 e segue igual, e **Pelo Texto, no PNCP**, que procura nas compras de qualquer ente publicadas no PNCP. O caminho do código continua sendo o que abre.
+- **Por quê.** Pelo código só aparece o que passou pelo Compras.gov.br. A compra de município e de estado que publica no PNCP sem CATMAT nem CATSER ficava de fora.
+- **Texto da busca.** Começa pela descrição do item e pode ser trocado. Sem texto, o servidor da API usa a descrição. Ele lê os primeiros 300 caracteres e até 8 palavras. Enter no campo busca.
+- **Filtros:** tipo do item (material ou serviço), UF, período e esfera, os mesmos do §170.
+- **Ordem.** Vêm primeiro os preços que têm todas as palavras; entre eles, os mais próximos da entidade; entre eles, os mais recentes. A ordem é do servidor da API: a tela não reordena.
+- **Quando a busca afrouxa.** Com menos de 10 preços com todas as palavras, o servidor aceita os que têm parte delas. A tela avisa e marca cada candidato que tem menos ("2 de 3 palavras"): a descrição precisa ser conferida.
+- **Município de referência.** A proximidade é medida do município da entidade. **Quem está buscando informa e troca**, na própria busca, sem esperar outra pessoa: procura pelo nome e escolhe na lista do IBGE. Vale para a entidade toda. Sem ele a busca funciona igual, só não ordena por distância, e a tela convida a informar. Ao trocar, a busca em tela é relida.
+- **Candidatos.** A mesma lista do §170, com o que a busca por texto acrescenta: a etiqueta de proximidade (mesmo município, mesma UF, mesma região), o órgão com o município e o link **Ver a compra**, que abre a página da compra no PNCP em outra aba.
+- **Importação.** Igual à do §170, 10 por pedido, sem consulta guardada: o recorte é o índice. O servidor da API confere cada preço no PNCP antes de gravar. O cancelado e o que mudou de preço voltam como recusa, com a frase dele. O PNCP fora do ar não impede: o preço entra como "Não conferida" e ganha o botão Reconferir.
+- **Marcas da IA.** As mesmas, pedidas pelos registros do índice. IA desligada ou com o limite esgotado não trava.
+- **Índice sem carga.** A tela mostra a frase do servidor e não afirma "nenhum preço". A busca pelo código e o preço digitado seguem.
+- **Preço importado.** A linha em Preços Coletados mostra "PNCP" como base. O código de catálogo de um preço do índice não vira o código proposto do item: pode ser de outro catálogo.
+- **Onde fica:** `buscarPrecosPorTexto`, `importarPrecosDoIndice`, `triarPrecosDoIndice` e o município de referência em `lib/api/busca-de-precos-client.ts`; as regras da tela em `lib/dominio/busca-de-precos.ts`; os hooks são os do §170, que escolhem o caminho pela presença do código nos filtros e da consulta na importação.
+- **Regressão:** o caminho do código, as sugestões, a importação, a triagem e Reconferir seguem iguais. `OrigemDaColeta.compra` passa a poder ser nula.
+- **Fora desta etapa:** filtro por município e referência diferente por busca.

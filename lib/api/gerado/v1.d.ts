@@ -628,6 +628,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/price-search/municipalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["municipalities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/price-search/reference-city": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referenceCity"];
+        put: operations["changeReferenceCity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -1982,6 +2014,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["triagePublicPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchSimilarPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importSimilarPurchases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triageSimilarPurchases"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4512,6 +4592,15 @@ export interface components {
         ModelJustificationRequest: {
             text?: string;
         };
+        MunicipalitiesResponse: {
+            items: components["schemas"]["MunicipalityView"][];
+        };
+        MunicipalityView: {
+            /** Format: int32 */
+            code: number;
+            name: string;
+            uf: string;
+        };
         NatureView: {
             label: string;
             /** @enum {string} */
@@ -4775,12 +4864,12 @@ export interface components {
         };
         PriceQuoteOriginResponse: {
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
             buyerCity?: string;
             buyerCode?: string;
             buyerName?: string;
             buyerUf?: string;
-            catalogCode: string;
+            catalogCode?: string;
             /** @enum {string} */
             catalogKind: "MATERIAL" | "SERVICE";
             /** @enum {string} */
@@ -4796,7 +4885,7 @@ export interface components {
             publicLink: string;
             /** Format: date */
             purchaseDate?: string;
-            purchaseId: string;
+            purchaseId?: string;
             /** Format: date-time */
             queriedAt?: string;
             queryUrl?: string;
@@ -5072,7 +5161,7 @@ export interface components {
         PublicPriceCandidateView: {
             alreadyImported: boolean;
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
             blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
             brand?: string;
             buyerCity?: string;
@@ -5139,7 +5228,7 @@ export interface components {
         PublicPriceRefusalView: {
             message: string;
             /** @enum {string} */
-            reason: "ALREADY_IMPORTED" | "ITEM_LIMIT" | "NOT_IMPORTABLE" | "NOT_IN_QUERY" | "PROCESS_LIMIT" | "RESULT_CANCELLED" | "UNIT_EQUIVALENCE_REQUIRED";
+            reason: "ALREADY_IMPORTED" | "ITEM_LIMIT" | "NOT_IMPORTABLE" | "NOT_IN_QUERY" | "PROCESS_LIMIT" | "RESULT_CANCELLED" | "SOURCE_CHANGED" | "UNIT_EQUIVALENCE_REQUIRED";
             recordId: string;
         };
         PublicPriceSearchResponse: {
@@ -5166,7 +5255,7 @@ export interface components {
         };
         PublicPriceSourceView: {
             /** @enum {string} */
-            base: "COMPRAS_GOV_PRICE_SEARCH";
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "PNCP_INDEX";
             /** Format: int32 */
             candidates: number;
             discarded: components["schemas"]["PublicPriceDiscardView"][];
@@ -5384,6 +5473,13 @@ export interface components {
             replacedByFile: boolean;
             sectionCode: string;
             title: string;
+        };
+        ReferenceCityRequest: {
+            /** Format: int32 */
+            cityCode: number;
+        };
+        ReferenceCityResponse: {
+            city?: components["schemas"]["MunicipalityView"];
         };
         RefusedItem: {
             /** Format: uuid */
@@ -5745,6 +5841,82 @@ export interface components {
             manifestationId: string;
             /** Format: int32 */
             position: number;
+        };
+        SimilarIndexView: {
+            /** Format: date-time */
+            lastLoadAt?: string;
+            /** Format: date */
+            loadedThrough?: string;
+            message?: string;
+            /** @enum {string} */
+            state: "EMPTY" | "READY";
+        };
+        SimilarPurchaseCandidateView: {
+            alreadyImported: boolean;
+            blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
+            buyerCity?: string;
+            buyerName: string;
+            buyerUf?: string;
+            catalogCode?: string;
+            /** @enum {string} */
+            catalogKind: "MATERIAL" | "SERVICE";
+            controlNumber: string;
+            description?: string;
+            importable: boolean;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: ("HIGHEST_DISCOUNT" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            /** Format: int32 */
+            matchedTerms: number;
+            /** @enum {string} */
+            proximity?: "CITY" | "COUNTRY" | "REGION" | "STATE";
+            publicLink: string;
+            /** Format: date */
+            purchaseDate: string;
+            purchaseObject?: string;
+            quantity?: number;
+            recordId: string;
+            /** Format: date */
+            resultDate: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            sphere?: string;
+            supplierDocument?: string;
+            supplierName?: string;
+            triage?: components["schemas"]["PublicPriceTriageView"];
+            unitPrice: number;
+        };
+        SimilarPurchaseImportItem: {
+            recordId: string;
+            unitEquivalenceDeclared: boolean;
+        };
+        SimilarPurchaseImportRequest: {
+            candidates: components["schemas"]["SimilarPurchaseImportItem"][];
+        };
+        SimilarPurchaseTriageRequest: {
+            recordIds: string[];
+        };
+        SimilarPurchasesResponse: {
+            candidates: components["schemas"]["SimilarPurchaseCandidateView"][];
+            /** Format: date */
+            from: string;
+            index: components["schemas"]["SimilarIndexView"];
+            item: components["schemas"]["PublicPriceItemView"];
+            /** @enum {string} */
+            kind?: "MATERIAL" | "SERVICE";
+            near?: components["schemas"]["MunicipalityView"];
+            query: string;
+            /** @enum {string} */
+            sphere?: "FEDERAL" | "MUNICIPAL" | "STATE";
+            terms: string[];
+            /** Format: int32 */
+            termsRequired: number;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            totalCandidates: number;
+            triageAvailable: boolean;
+            uf?: string;
         };
         SortObject: {
             empty?: boolean;
@@ -7180,6 +7352,73 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    municipalities: {
+        parameters: {
+            query?: {
+                query?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MunicipalitiesResponse"];
+                };
+            };
+        };
+    };
+    referenceCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceCityResponse"];
+                };
+            };
+        };
+    };
+    changeReferenceCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceCityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceCityResponse"];
                 };
             };
         };
@@ -9828,6 +10067,91 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PublicPriceTriageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceTriageResponse"];
+                };
+            };
+        };
+    };
+    searchSimilarPurchases: {
+        parameters: {
+            query?: {
+                from?: null | string;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                query?: null | string;
+                size?: number | null;
+                sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SimilarPurchasesResponse"];
+                };
+            };
+        };
+    };
+    importSimilarPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarPurchaseImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceImportResponse"];
+                };
+            };
+        };
+    };
+    triageSimilarPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarPurchaseTriageRequest"];
             };
         };
         responses: {

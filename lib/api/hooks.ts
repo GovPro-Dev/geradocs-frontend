@@ -30,13 +30,20 @@ import {
 } from "@/lib/api/avatar-client"
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
 import {
+  buscarPrecosPorTexto,
   buscarPrecosPublicos,
+  importarPrecosDoIndice,
   importarPrecosPublicos,
+  lerMunicipioDeReferencia,
+  procurarMunicipios,
   reconferirOrigemDaColeta,
   sugerirCodigosDoCatalogo,
+  triarPrecosDoIndice,
   triarPrecosPublicos,
+  trocarMunicipioDeReferencia,
   type EscolhidoParaImportar,
   type FiltrosDaBusca,
+  type FiltrosDaBuscaPorTexto,
 } from "@/lib/api/busca-de-precos-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
@@ -196,7 +203,7 @@ import {
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
-import { intervaloDaSugestao } from "@/lib/dominio/busca-de-precos"
+import { intervaloDaSugestao, municipioProcuravel } from "@/lib/dominio/busca-de-precos"
 import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
@@ -239,8 +246,15 @@ export const chaves = {
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
   buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
-  buscaDePrecos: (processoId: string, itemId: string, filtros: FiltrosDaBusca | null, vez: number) =>
-    ["busca-de-precos", processoId, itemId, filtros, vez] as const,
+  buscaDePrecos: (
+    processoId: string,
+    itemId: string,
+    filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto | null,
+    vez: number,
+  ) => ["busca-de-precos", processoId, itemId, filtros, vez] as const,
+  todasAsBuscasDePrecos: ["busca-de-precos"] as const,
+  municipioDeReferencia: ["municipio-de-referencia"] as const,
+  municipios: (texto: string) => ["municipios", texto] as const,
   triagemDePrecos: (processoId: string) => ["triagem-de-precos", processoId] as const,
   sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
     ["sugestoes-de-codigo", processoId, itemId, texto] as const,
@@ -1946,13 +1960,61 @@ export function useRemoverColeta(processoId: string) {
  * Buscar, para o mesmo filtro voltar ao servidor da API, que responde da cópia quando a tem. A fonte fora do
  * ar vem na resposta, e não em erro: por isso não há nova tentativa automática.
  */
-export function useBuscaDePrecos(processoId: string, itemId: string, filtros: FiltrosDaBusca | null, vez: number) {
+export function useBuscaDePrecos(
+  processoId: string,
+  itemId: string,
+  filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto | null,
+  vez: number,
+) {
   return useQuery({
     queryKey: chaves.buscaDePrecos(processoId, itemId, filtros, vez),
-    queryFn: () => buscarPrecosPublicos(processoId, itemId, filtros as FiltrosDaBusca),
+    // Os filtros com código são da busca no Compras.gov.br; sem ele, da busca por texto no índice do PNCP (§171).
+    queryFn: () =>
+      filtros !== null && "codigo" in filtros
+        ? buscarPrecosPublicos(processoId, itemId, filtros)
+        : buscarPrecosPorTexto(processoId, itemId, filtros as FiltrosDaBuscaPorTexto),
     enabled: filtros !== null && itemId !== "",
     retry: false,
     staleTime: Infinity,
+  })
+}
+
+/**
+ * O município de onde a entidade mede a proximidade das compras na busca por texto (§171). Nulo enquanto
+ * ninguém informou.
+ */
+export function useMunicipioDeReferencia(ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.municipioDeReferencia,
+    queryFn: lerMunicipioDeReferencia,
+    enabled: ligada,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** Os municípios do IBGE que casam com o texto. Só sai com duas letras ou mais. */
+export function useMunicipios(texto: string) {
+  return useQuery({
+    queryKey: chaves.municipios(texto),
+    queryFn: () => procurarMunicipios(texto),
+    enabled: municipioProcuravel(texto),
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * Informa ou troca o município de referência da entidade. As buscas em tela são relidas: a ordem delas
+ * depende dele.
+ */
+export function useTrocarMunicipioDeReferencia() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (codigo: number) => trocarMunicipioDeReferencia(codigo),
+    onSuccess: (municipio) => {
+      queryClient.setQueryData(chaves.municipioDeReferencia, municipio)
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsBuscasDePrecos })
+    },
   })
 }
 
@@ -1978,8 +2040,11 @@ export function useSugestoesDeCodigo(processoId: string, itemId: string, texto: 
 export function useImportarPrecos(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { itemId: string; consulta: string; escolhidos: EscolhidoParaImportar[] }) =>
-      importarPrecosPublicos(processoId, input.itemId, input.consulta, input.escolhidos),
+    // Sem consulta, os escolhidos são da busca por texto: o recorte é o índice do PNCP (§171).
+    mutationFn: (input: { itemId: string; consulta: string | null; escolhidos: EscolhidoParaImportar[] }) =>
+      input.consulta === null
+        ? importarPrecosDoIndice(processoId, input.itemId, input.escolhidos)
+        : importarPrecosPublicos(processoId, input.itemId, input.consulta, input.escolhidos),
     onSuccess: () => {
       recarregarColetas(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.buscasDePrecos(processoId) })
@@ -2000,8 +2065,10 @@ export function useTriarPrecos(processoId: string) {
   const chave = chaves.triagemDePrecos(processoId)
   const { mutateAsync: triar } = useMutation({
     mutationKey: chave,
-    mutationFn: (input: { itemId: string; consulta: string; registros: string[] }) =>
-      triarPrecosPublicos(processoId, input.itemId, input.consulta, input.registros),
+    mutationFn: (input: { itemId: string; consulta: string | null; registros: string[] }) =>
+      input.consulta === null
+        ? triarPrecosDoIndice(processoId, input.itemId, input.registros)
+        : triarPrecosPublicos(processoId, input.itemId, input.consulta, input.registros),
   })
   const triando = useIsMutating({ mutationKey: chave }) > 0
   return { triar, triando }

@@ -473,3 +473,165 @@ test.describe("busca assistida de preços", () => {
     await expect(page.getByText("1 preço(s) obtido(s) em 1 item(ns).")).toBeVisible()
   })
 })
+
+/**
+ * A busca por texto nas compras do PNCP (§171): o índice, a conferência no PNCP e o município de referência
+ * são do servidor da API; aqui se cobra o caminho da tela.
+ */
+async function comBuscaPorTexto(page: import("@playwright/test").Page, serie: unknown[]) {
+  const pedidos = { buscas: [] as string[], importacao: [] as unknown[], trocas: [] as number[] }
+  let referencia: { code: number; name: string; uf: string } | null = null
+  await page.route(`${API}/price-search/reference-city`, async (rota) => {
+    if (rota.request().method() === "PUT") {
+      const { cityCode } = rota.request().postDataJSON() as { cityCode: number }
+      pedidos.trocas.push(cityCode)
+      referencia = { code: cityCode, name: "Vitória", uf: "ES" }
+    }
+    await rota.fulfill({ json: referencia ? { city: referencia } : {} })
+  })
+  await page.route(/\/price-search\/municipalities\?/, (rota) =>
+    rota.fulfill({
+      json: {
+        items: [
+          { code: 3205309, name: "Vitória", uf: "ES" },
+          { code: 2933307, name: "Vitória da Conquista", uf: "BA" },
+        ],
+      },
+    }),
+  )
+  const registro = (numero: number) => `27142058000126-1-000321/2026#${numero}#1`
+  const similar = (numero: number, cidade: string, uf: string) => ({
+    recordId: registro(numero),
+    controlNumber: "27142058000126-1-000321/2026",
+    itemNumber: numero,
+    publicLink: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+    description: "TONER PARA IMPRESSORA LASER, PRETO",
+    sourceUnit: "UNIDADE",
+    sourcePrice: 300 + numero,
+    unitPrice: 300 + numero,
+    purchaseDate: "2026-10-02",
+    resultDate: "2026-11-10",
+    buyerName: `MUNICIPIO ${numero}`,
+    buyerUf: uf,
+    buyerCity: cidade,
+    catalogKind: "MATERIAL",
+    ...(referencia ? { proximity: cidade === "Vitória" ? "CITY" : uf === "ES" ? "STATE" : "COUNTRY" } : {}),
+    matchedTerms: 2,
+    marks: [],
+    blockers: [],
+    importable: true,
+    alreadyImported: serie.some((c) => (c as { id: string }).id === `importada-${numero}`),
+  })
+  await page.route(/\/items\/[^/]+\/similar-purchases\?/, async (rota) => {
+    pedidos.buscas.push(new URL(rota.request().url()).searchParams.get("query") ?? "")
+    await rota.fulfill({
+      json: {
+        item: { id: ITEM_PESQUISADO, description: "Toner para impressora", unit: "UNIDADE" },
+        query: "Toner para impressora",
+        terms: ["toner", "impressor"],
+        termsRequired: 2,
+        from: "2025-12-23",
+        to: "2026-12-23",
+        ...(referencia ? { near: referencia } : {}),
+        triageAvailable: false,
+        index: { state: "READY", loadedThrough: "2026-12-21" },
+        totalCandidates: 3,
+        candidates: [similar(1, "Vitória", "ES"), similar(2, "Vila Velha", "ES"), similar(3, "Porto Alegre", "RS")],
+      },
+    })
+  })
+  await page.route(/\/similar-purchases\/import$/, async (rota) => {
+    const corpo = rota.request().postDataJSON() as { candidates: { recordId: string }[] }
+    pedidos.importacao.push(corpo)
+    const [cancelado, ...demais] = corpo.candidates
+    const importadas = demais.map(({ recordId }) => {
+      const numero = Number(recordId.split("#")[1])
+      return {
+        ...coleta("Toner para impressora", `Contratações similares (PNCP) - compra 27142058000126-1-000321/2026, item ${numero}`, 300 + numero),
+        id: `importada-${numero}`,
+        unit: "UNIDADE",
+        sourceKind: "SIMILAR_CONTRACT",
+        supplier: null,
+        supplierDocument: null,
+        proposalValidUntil: null,
+        origin: {
+          base: "PNCP_INDEX",
+          recordId,
+          catalogKind: "MATERIAL",
+          buyerName: `MUNICIPIO ${numero}`,
+          buyerUf: "ES",
+          resultDate: "2026-11-10",
+          sourceUnit: "UNIDADE",
+          publicLink: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+          checkStatus: numero === 2 ? "CONFIRMED" : "UNAVAILABLE",
+          verified: numero === 2,
+          priceMatchesOrigin: true,
+        },
+      }
+    })
+    serie.push(...importadas)
+    await rota.fulfill({
+      json: {
+        imported: importadas,
+        refused: cancelado
+          ? [{ recordId: cancelado.recordId, reason: "RESULT_CANCELLED", message: "O resultado foi cancelado no PNCP em 01/12/2026." }]
+          : [],
+      },
+    })
+  })
+  return pedidos
+}
+
+test.describe("busca por texto nas compras do PNCP", () => {
+  test("informa o município, busca pelo texto do item e importa com a conferência no PNCP", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const serie = await comColetas(page, [])
+    await comCotacao(page)
+    await comBuscaAssistida(page, serie, () => ({ state: "DISABLED", verdicts: [] }))
+    const pedidos = await comBuscaPorTexto(page, serie)
+
+    await abrir(page, "Preços Coletados")
+    await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: "Pelo Texto, no PNCP" }).click()
+
+    // O texto começa pela descrição do item, e a busca funciona antes de o município ser informado.
+    await expect(page.getByRole("textbox", { name: "Texto da Busca" })).toHaveValue("Toner para impressora")
+    await expect(
+      page.getByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Buscar", exact: true }).click()
+    const encontrados = page.getByRole("list", { name: "Preços Encontrados" })
+    await expect(encontrados.getByRole("listitem")).toHaveCount(3)
+    await expect(encontrados.getByText("Mesmo município")).toHaveCount(0)
+
+    // Quem está buscando informa o município, e a busca em tela é relida com a proximidade.
+    await page.getByRole("button", { name: "Informar Município" }).click()
+    await page.getByRole("textbox", { name: "Procurar Município" }).fill("vitoria")
+    await page.getByRole("button", { name: "Procurar", exact: true }).click()
+    await page.getByRole("button", { name: "Usar Vitória (ES)" }).click()
+
+    await expect(page.getByText("Vitória (ES)", { exact: true })).toBeVisible()
+    await expect(encontrados.getByText("Mesmo município")).toHaveCount(1)
+    await expect(encontrados.getByText("Mesma UF")).toHaveCount(1)
+    await expect(encontrados.getByText("MUNICIPIO 2 (Vila Velha/ES)", { exact: false })).toBeVisible()
+    await expect(encontrados.getByRole("link", { name: /Ver a compra de MUNICIPIO 1/ })).toHaveAttribute(
+      "href",
+      "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+    )
+    expect(pedidos.trocas).toEqual([3205309])
+
+    // O cancelado no PNCP é recusado com a frase do servidor; os outros entram sem preço digitado.
+    await page.getByRole("checkbox", { name: "Marcar todos os preços à vista" }).check()
+    await page.getByRole("button", { name: "Importar 3 Preços" }).click()
+
+    await expect(page.getByRole("status").filter({ hasText: "2 preços importados. 1 recusado." }).first()).toBeVisible()
+    await expect(page.getByText("O resultado foi cancelado no PNCP em 01/12/2026.")).toBeVisible()
+    await expect(page.getByText("PNCP · MUNICIPIO 2 (ES) · resultado em 10/11/2026")).toBeVisible()
+    await expect(page.getByText("PNCP · MUNICIPIO 3 (ES) · resultado em 10/11/2026")).toBeVisible()
+    await expect(encontrados.getByText("Já está na pesquisa")).toHaveCount(2)
+    expect(pedidos.importacao).toHaveLength(1)
+    expect(Object.keys(pedidos.importacao[0] as object)).toEqual(["candidates"])
+    expect(pedidos.buscas.every((texto) => texto === "Toner para impressora")).toBe(true)
+  })
+})

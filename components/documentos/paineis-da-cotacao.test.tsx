@@ -1192,6 +1192,24 @@ describe("preço importado de base pública", () => {
     expect(linha.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("o preço que veio da busca por texto mostra o PNCP como base, com o link da compra", async () => {
+    comColetas([
+      coleta("Papel A4", "Contratações similares (PNCP) - compra 49910813000108-1-000010/2025, item 30", 19.3, {
+        sourceKind: "SIMILAR_CONTRACT",
+        ...origem({ base: "PNCP_INDEX", recordId: "49910813000108-1-000010/2025#30#1", purchaseId: null }),
+      }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText("PNCP · CAMARA MUNICIPAL DE POA - SP (SP) · resultado em 21/10/2026")).toBeInTheDocument();
+    expect(linha.getByRole("link", { name: "Ver a compra (abre em outra aba)" })).toHaveAttribute(
+      "href",
+      "https://pncp.gov.br/app/editais/49910813000108/2025/10",
+    );
+    expect(linha.getByText("Conferida")).toBeInTheDocument();
+  });
+
   it("a base que a tela ainda não conhece aparece como 'Base pública'", async () => {
     comColetas([
       coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem({ base: "PNCP_CONTRACTS" }) }),

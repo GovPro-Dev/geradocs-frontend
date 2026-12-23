@@ -1253,7 +1253,8 @@ export interface ColetaDePreco {
 export interface OrigemDaColeta {
   base: string;
   registro: string;
-  compra: string;
+  /** O identificador da compra no Compras.gov.br. Nulo no preço que veio do índice do PNCP. */
+  compra: string | null;
   orgao: string | null;
   uf: string | null;
   municipio: string | null;
@@ -1349,7 +1350,7 @@ interface ColetaDaApi {
 interface OrigemDaApi {
   base: string;
   recordId: string;
-  purchaseId: string;
+  purchaseId?: string | null;
   buyerName?: string | null;
   buyerUf?: string | null;
   buyerCity?: string | null;
@@ -1368,7 +1369,7 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
   return {
     base: origem.base,
     registro: origem.recordId,
-    compra: origem.purchaseId,
+    compra: origem.purchaseId ?? null,
     orgao: origem.buyerName ?? null,
     uf: origem.buyerUf ?? null,
     municipio: origem.buyerCity ?? null,

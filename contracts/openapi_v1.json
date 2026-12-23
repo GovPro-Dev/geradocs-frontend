@@ -4797,6 +4797,34 @@
         },
         "type" : "object"
       },
+      "MunicipalitiesResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MunicipalityView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "MunicipalityView" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "name", "uf" ],
+        "type" : "object"
+      },
       "NatureView" : {
         "properties" : {
           "label" : {
@@ -5489,7 +5517,7 @@
       "PriceQuoteOriginResponse" : {
         "properties" : {
           "base" : {
-            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH", "PNCP_INDEX" ],
             "type" : "string"
           },
           "buyerCity" : {
@@ -5585,7 +5613,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "base", "catalogCode", "catalogKind", "checkStatus", "checkedAt", "itemNumber", "marks", "priceMatchesOrigin", "publicLink", "purchaseId", "recordId", "resultDate", "sourcePrice", "verified" ],
+        "required" : [ "base", "catalogKind", "checkStatus", "checkedAt", "itemNumber", "marks", "priceMatchesOrigin", "publicLink", "recordId", "resultDate", "sourcePrice", "verified" ],
         "type" : "object"
       },
       "PriceQuoteRequest" : {
@@ -6278,7 +6306,7 @@
             "type" : "boolean"
           },
           "base" : {
-            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH", "PNCP_INDEX" ],
             "type" : "string"
           },
           "blockers" : {
@@ -6482,7 +6510,7 @@
             "type" : "string"
           },
           "reason" : {
-            "enum" : [ "ALREADY_IMPORTED", "ITEM_LIMIT", "NOT_IMPORTABLE", "NOT_IN_QUERY", "PROCESS_LIMIT", "RESULT_CANCELLED", "UNIT_EQUIVALENCE_REQUIRED" ],
+            "enum" : [ "ALREADY_IMPORTED", "ITEM_LIMIT", "NOT_IMPORTABLE", "NOT_IN_QUERY", "PROCESS_LIMIT", "RESULT_CANCELLED", "SOURCE_CHANGED", "UNIT_EQUIVALENCE_REQUIRED" ],
             "type" : "string"
           },
           "recordId" : {
@@ -6553,7 +6581,7 @@
       "PublicPriceSourceView" : {
         "properties" : {
           "base" : {
-            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH" ],
+            "enum" : [ "COMPRAS_GOV_PRICE_SEARCH", "PNCP_INDEX" ],
             "type" : "string"
           },
           "candidates" : {
@@ -7170,6 +7198,24 @@
           }
         },
         "required" : [ "replacedByFile", "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "ReferenceCityRequest" : {
+        "properties" : {
+          "cityCode" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "cityCode" ],
+        "type" : "object"
+      },
+      "ReferenceCityResponse" : {
+        "properties" : {
+          "city" : {
+            "$ref" : "#/components/schemas/MunicipalityView"
+          }
+        },
         "type" : "object"
       },
       "RefusedItem" : {
@@ -8212,6 +8258,232 @@
           }
         },
         "required" : [ "findingId", "manifestation", "manifestationId", "position" ],
+        "type" : "object"
+      },
+      "SimilarIndexView" : {
+        "properties" : {
+          "lastLoadAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "loadedThrough" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "EMPTY", "READY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "state" ],
+        "type" : "object"
+      },
+      "SimilarPurchaseCandidateView" : {
+        "properties" : {
+          "alreadyImported" : {
+            "type" : "boolean"
+          },
+          "blockers" : {
+            "items" : {
+              "enum" : [ "INVALID_DISCOUNT", "PRICE_ABOVE_LIMIT", "PRICE_BELOW_ONE_CENT" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "buyerCity" : {
+            "type" : "string"
+          },
+          "buyerName" : {
+            "type" : "string"
+          },
+          "buyerUf" : {
+            "type" : "string"
+          },
+          "catalogCode" : {
+            "type" : "string"
+          },
+          "catalogKind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "controlNumber" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "importable" : {
+            "type" : "boolean"
+          },
+          "itemNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marks" : {
+            "items" : {
+              "enum" : [ "HIGHEST_DISCOUNT", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "matchedTerms" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "proximity" : {
+            "enum" : [ "CITY", "COUNTRY", "REGION", "STATE" ],
+            "type" : "string"
+          },
+          "publicLink" : {
+            "type" : "string"
+          },
+          "purchaseDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "purchaseObject" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "recordId" : {
+            "type" : "string"
+          },
+          "resultDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "sourcePrice" : {
+            "type" : "number"
+          },
+          "sourceUnit" : {
+            "type" : "string"
+          },
+          "sphere" : {
+            "type" : "string"
+          },
+          "supplierDocument" : {
+            "type" : "string"
+          },
+          "supplierName" : {
+            "type" : "string"
+          },
+          "triage" : {
+            "$ref" : "#/components/schemas/PublicPriceTriageView"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "alreadyImported", "blockers", "buyerName", "catalogKind", "controlNumber", "importable", "itemNumber", "marks", "matchedTerms", "publicLink", "purchaseDate", "recordId", "resultDate", "sourcePrice", "unitPrice" ],
+        "type" : "object"
+      },
+      "SimilarPurchaseImportItem" : {
+        "properties" : {
+          "recordId" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "unitEquivalenceDeclared" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "recordId", "unitEquivalenceDeclared" ],
+        "type" : "object"
+      },
+      "SimilarPurchaseImportRequest" : {
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SimilarPurchaseImportItem"
+            },
+            "maxItems" : 10,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "candidates" ],
+        "type" : "object"
+      },
+      "SimilarPurchaseTriageRequest" : {
+        "properties" : {
+          "recordIds" : {
+            "items" : {
+              "maxLength" : 40,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "recordIds" ],
+        "type" : "object"
+      },
+      "SimilarPurchasesResponse" : {
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SimilarPurchaseCandidateView"
+            },
+            "type" : "array"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "index" : {
+            "$ref" : "#/components/schemas/SimilarIndexView"
+          },
+          "item" : {
+            "$ref" : "#/components/schemas/PublicPriceItemView"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : "string"
+          },
+          "near" : {
+            "$ref" : "#/components/schemas/MunicipalityView"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "sphere" : {
+            "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
+            "type" : "string"
+          },
+          "terms" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "termsRequired" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "totalCandidates" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "triageAvailable" : {
+            "type" : "boolean"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "candidates", "from", "index", "item", "query", "terms", "termsRequired", "to", "totalCandidates", "triageAvailable" ],
         "type" : "object"
       },
       "SortObject" : {
@@ -10501,6 +10773,83 @@
           }
         },
         "tags" : [ "pca-controller" ]
+      }
+    },
+    "/api/v1/price-search/municipalities" : {
+      "get" : {
+        "operationId" : "municipalities",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MunicipalitiesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reference-city-controller" ]
+      }
+    },
+    "/api/v1/price-search/reference-city" : {
+      "get" : {
+        "operationId" : "referenceCity",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReferenceCityResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reference-city-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeReferenceCity",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReferenceCityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReferenceCityResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reference-city-controller" ]
       }
     },
     "/api/v1/procurement-processes" : {
@@ -14831,6 +15180,185 @@
           }
         },
         "tags" : [ "public-price-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases" : {
+      "get" : {
+        "operationId" : "searchSimilarPurchases",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sphere",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SimilarPurchasesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "similar-purchase-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/import" : {
+      "post" : {
+        "operationId" : "importSimilarPurchases",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SimilarPurchaseImportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicPriceImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "similar-purchase-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/triage" : {
+      "post" : {
+        "operationId" : "triageSimilarPurchases",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SimilarPurchaseTriageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicPriceTriageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "similar-purchase-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/manifestations" : {

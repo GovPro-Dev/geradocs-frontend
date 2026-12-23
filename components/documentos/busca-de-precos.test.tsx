@@ -715,3 +715,499 @@ describe("marcas da IA", () => {
     await waitFor(() => expect(screen.getAllByText("IA: compatível")).toHaveLength(60));
   });
 });
+
+/**
+ * A busca por texto nas compras do PNCP (§171), na mesma tela.
+ *
+ * <p>O que se cobra: o texto começa pela descrição do item; vêm primeiro os que têm todas as palavras e os
+ * mais próximos; a tela diz quando a busca afrouxou; a importação e a triagem recortam do índice, sem
+ * consulta; e o município de referência é informado e trocado por quem está buscando, sem esperar ninguém.
+ */
+describe("busca por texto nas compras do PNCP", () => {
+  const VITORIA = { code: 3205309, name: "Vitória", uf: "ES" };
+  const VILA_VELHA = { code: 3205200, name: "Vila Velha", uf: "ES" };
+  const REFERENCIA = `${urlDaApi}/price-search/reference-city`;
+
+  const similar = (numero: number, extras: Record<string, unknown> = {}) => ({
+    recordId: `27142058000126-1-000321/2026#${numero}#1`,
+    controlNumber: "27142058000126-1-000321/2026",
+    itemNumber: numero,
+    publicLink: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+    description: "TONER PARA IMPRESSORA LASER, PRETO",
+    sourceUnit: "UNIDADE",
+    quantity: 20,
+    sourcePrice: 300 + numero,
+    unitPrice: 300 + numero,
+    purchaseDate: "2026-10-02",
+    resultDate: "2026-11-10",
+    supplierName: "FORNECEDOR DE TESTE",
+    buyerName: `MUNICIPIO ${numero}`,
+    buyerUf: "ES",
+    buyerCity: "Vila Velha",
+    catalogKind: "MATERIAL",
+    proximity: "STATE",
+    matchedTerms: 2,
+    marks: [],
+    blockers: [],
+    importable: true,
+    alreadyImported: false,
+    ...extras,
+  });
+
+  const similares = (candidatos: object[], extras: Record<string, unknown> = {}) => ({
+    item: { id: TONER.id, description: TONER.description, unit: TONER.unit },
+    query: "Toner para impressora",
+    terms: ["toner", "impressor"],
+    termsRequired: 2,
+    from: "2025-12-23",
+    to: "2026-12-23",
+    near: VITORIA,
+    triageAvailable: false,
+    index: { state: "READY", loadedThrough: "2026-12-21", lastLoadAt: "2026-12-23T03:25:00Z" },
+    totalCandidates: candidatos.length,
+    candidates: candidatos,
+    ...extras,
+  });
+
+  /** A rota da busca por texto: responde o que o teste diz e guarda os filtros de cada pedido. */
+  function comBuscaPorTexto(resposta: () => object) {
+    const pedidos: Record<string, string>[] = [];
+    servidor.use(
+      http.get(`${DO_ITEM}/similar-purchases`, ({ request }) => {
+        pedidos.push(Object.fromEntries(new URL(request.url).searchParams));
+        return HttpResponse.json(resposta());
+      }),
+    );
+    return pedidos;
+  }
+
+  /** O município de referência da entidade: o que está gravado e as trocas pedidas. */
+  function comReferencia(inicial: object | null = VITORIA) {
+    const estado = { atual: inicial, trocas: [] as number[] };
+    servidor.use(
+      http.get(REFERENCIA, () => HttpResponse.json(estado.atual ? { city: estado.atual } : {})),
+      http.put(REFERENCIA, async ({ request }) => {
+        const { cityCode } = (await request.json()) as { cityCode: number };
+        estado.trocas.push(cityCode);
+        estado.atual = cityCode === VILA_VELHA.code ? VILA_VELHA : VITORIA;
+        return HttpResponse.json({ city: estado.atual });
+      }),
+    );
+    return estado;
+  }
+
+  /** Abre a busca do toner no caminho do texto. */
+  async function abrirPorTexto() {
+    renderizarBusca();
+    await userEvent.click(await screen.findByRole("button", { name: "Pelo Texto, no PNCP" }));
+    return screen.findByRole("textbox", { name: "Texto da Busca" });
+  }
+
+  async function buscarPorTexto() {
+    await abrirPorTexto();
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  }
+
+  it("o texto começa pela descrição do item, e o pedido leva o texto, o tipo e os filtros", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    const pedidos = comBuscaPorTexto(() => similares([similar(1)]));
+    const campo = await abrirPorTexto();
+
+    expect(campo).toHaveValue("Toner para impressora");
+    expect(screen.queryByRole("textbox", { name: "Código do Catálogo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sugestões de Código" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Compras de todo o país publicadas no PNCP, pelo texto/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    expect(pedidos[0]).toEqual({ query: "Toner para impressora", size: "500" });
+
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "  toner laser preto ");
+    await escolherNo("Tipo do Item", "Material");
+    await escolherNo("UF do Órgão Comprador", "ES");
+    await escolherNo("Período", "Últimos 6 meses");
+    await escolherNo("Esfera", "Municipal");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[1]).toMatchObject({ query: "toner laser preto", kind: "MATERIAL", uf: "ES", sphere: "MUNICIPAL" });
+    expect(pedidos[1]?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("sem texto vale a descrição do item no servidor; Enter no campo também busca", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    const pedidos = comBuscaPorTexto(() => similares([]));
+    const campo = await abrirPorTexto();
+
+    await userEvent.clear(campo);
+    await userEvent.type(campo, "{Enter}");
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    expect(pedidos[0]).toEqual({ size: "500" });
+
+    await userEvent.type(campo, "cartucho{Enter}");
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[1]?.query).toBe("cartucho");
+  });
+
+  it("mostra o que foi procurado, até onde o PNCP foi lido, a proximidade, o órgão com o município e o link da compra", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() =>
+      similares([
+        similar(1, { proximity: "CITY", buyerCity: "Vitória" }),
+        similar(2),
+        similar(3, { proximity: "REGION", buyerUf: "MG", buyerCity: "Belo Horizonte" }),
+        similar(4, { proximity: "COUNTRY", buyerUf: "RS", buyerCity: "Porto Alegre", publicLink: "http://sem-https" }),
+      ]),
+    );
+    await buscarPorTexto();
+
+    expect(await screen.findByText(/preços encontrados/)).toHaveTextContent(
+      "Texto Toner para impressora · 4 preços encontrados. Compras lidas do PNCP até 21/12/2026.",
+    );
+    const daCidade = await linhaDoPreco("R$ 301,00");
+    expect(daCidade.getByText("Mesmo município")).toBeInTheDocument();
+    expect(daCidade.getByText(/MUNICIPIO 1 \(Vitória\/ES\) · resultado em 10\/11\/2026 · FORNECEDOR DE TESTE/)).toBeInTheDocument();
+    expect(daCidade.getByText("TONER PARA IMPRESSORA LASER, PRETO")).toBeInTheDocument();
+    const link = daCidade.getByRole("link", { name: "Ver a compra de MUNICIPIO 1 (Vitória/ES) (abre em outra aba)" });
+    expect(link).toHaveAttribute("href", "https://pncp.gov.br/app/editais/27142058000126/2026/321");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    expect((await linhaDoPreco("R$ 302,00")).getByText("Mesma UF")).toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 303,00")).getByText("Mesma região")).toBeInTheDocument();
+    const doPais = await linhaDoPreco("R$ 304,00");
+    expect(doPais.queryByText(/^Mesm/)).not.toBeInTheDocument();
+    expect(doPais.queryByRole("link")).not.toBeInTheDocument();
+    // Com todas as palavras, a tela não fala em palavras.
+    expect(screen.queryByText(/palavras da busca/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/de 2 palavras/)).not.toBeInTheDocument();
+  });
+
+  it("diz quando a busca aceitou parte das palavras, e marca quem tem menos", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() =>
+      similares([similar(1, { matchedTerms: 3 }), similar(2, { matchedTerms: 2 })], {
+        terms: ["toner", "impressor", "laser"],
+        termsRequired: 2,
+      }),
+    );
+    await buscarPorTexto();
+
+    expect(
+      await screen.findByText(
+        "Poucos preços têm as 3 palavras da busca. Vieram também os que têm 2 delas: confira a descrição de cada um.",
+      ),
+    ).toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 301,00")).queryByText(/de 3 palavras/)).not.toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 302,00")).getByText("2 de 3 palavras")).toBeInTheDocument();
+  });
+
+  it("com mais candidatos do que a tela traz, diz quantos há e como restringir", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() => similares([similar(1), similar(2)], { totalCandidates: 1389, index: { state: "READY" } }));
+    await buscarPorTexto();
+
+    expect(await screen.findByText(/preços encontrados/)).toHaveTextContent(
+      "Texto Toner para impressora · 1.389 preços encontrados. A tela traz os 2 primeiros: restrinja por UF, esfera ou período.",
+    );
+    expect(screen.queryByText(/Compras lidas do PNCP/)).not.toBeInTheDocument();
+  });
+
+  it("o índice sem carga mostra a frase do servidor, ou a da tela, e não a lista nem o vazio", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    let mensagem: string | undefined = "As compras do PNCP ainda não foram carregadas.";
+    comBuscaPorTexto(() =>
+      similares([], { terms: [], termsRequired: 0, index: { state: "EMPTY", ...(mensagem ? { message: mensagem } : {}) } }),
+    );
+    await buscarPorTexto();
+
+    expect(await screen.findByText("As compras do PNCP ainda não foram carregadas.")).toBeInTheDocument();
+    expect(screen.queryByText(/preços encontrados/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Preços Encontrados" })).not.toBeInTheDocument();
+
+    mensagem = undefined;
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/As compras do PNCP ainda não foram carregadas nesta instalação/)).toBeInTheDocument();
+  });
+
+  it("sem preço com as palavras, diz o que trocar; a recusa do servidor aparece com a frase dele", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() => similares([]));
+    await buscarPorTexto();
+
+    expect(
+      await screen.findByText("Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/preços encontrados/)).toHaveTextContent("0 preços encontrados.");
+
+    servidor.use(
+      http.get(`${DO_ITEM}/similar-purchases`, () =>
+        HttpResponse.json(problema(400, "Escreva o que procurar com pelo menos uma palavra que descreva o item."), {
+          status: 400,
+        }),
+      ),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(
+      await screen.findByText(
+        "Não foi possível buscar os preços. Escreva o que procurar com pelo menos uma palavra que descreva o item.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("trocar de caminho tira o resultado da tela, e o caminho do código volta como era", async () => {
+    comItens(PAPEL);
+    comReferencia();
+    comBuscaPorTexto(() => similares([similar(1)]));
+    await buscarPorTexto();
+    expect(await screen.findByText("R$ 301,00")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Pelo Código do Catálogo" }));
+
+    expect(screen.queryByText("R$ 301,00")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toHaveValue("461819");
+    expect(screen.queryByRole("textbox", { name: "Texto da Busca" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Compras.gov.br, pelo código do catálogo/)).toBeInTheDocument();
+  });
+
+  it("trocar de item troca o texto proposto", async () => {
+    comItens(TONER, PAPEL);
+    comSugestoes();
+    comReferencia();
+    renderizarBusca();
+    await userEvent.click(await screen.findByRole("button", { name: "Pelo Texto, no PNCP" }));
+
+    expect(screen.getByRole("textbox", { name: "Texto da Busca" })).toBeDisabled();
+    expect(screen.getByText("Escolha o item a pesquisar.")).toBeInTheDocument();
+
+    await escolherNo("Item Pesquisado", "Toner para impressora · UNIDADE");
+    const campo = screen.getByRole("textbox", { name: "Texto da Busca" });
+    expect(campo).toHaveValue("Toner para impressora");
+    await userEvent.type(campo, " laser");
+
+    await escolherNo("Item Pesquisado", "Papel A4 · RESMA");
+    expect(screen.getByRole("textbox", { name: "Texto da Busca" })).toHaveValue("Papel A4");
+  });
+
+  it("importa do índice sem consulta, com a declaração de unidade, e mostra a recusa do PNCP", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    const outraUnidade = similar(2, { sourceUnit: "Caixa", marks: ["UNIT_DIFFERS_FROM_ITEM"] });
+    const buscas = comBuscaPorTexto(() => similares([similar(1), outraUnidade, similar(3)]));
+    const corpos: Record<string, unknown>[] = [];
+    servidor.use(
+      http.post(`${DO_ITEM}/similar-purchases/import`, async ({ request }) => {
+        const corpo = (await request.json()) as { candidates: { recordId: string }[] };
+        corpos.push(corpo);
+        const [primeiro, ...demais] = corpo.candidates;
+        return HttpResponse.json({
+          imported: demais.map((c) => ({ id: c.recordId })),
+          refused: [
+            { recordId: primeiro?.recordId, reason: "SOURCE_CHANGED", message: "O preço mudou no PNCP depois da carga." },
+          ],
+        });
+      }),
+    );
+    await buscarPorTexto();
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Marcar todos os preços à vista" }));
+    expect(screen.getByText("Declare a equivalência das unidades para importar.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Declarar a equivalência das unidades" }));
+    await userEvent.click(screen.getByRole("button", { name: "Importar 3 Preços" }));
+
+    const resumo = await screen.findAllByText("2 preços importados. 1 recusado.");
+    expect(resumo.length).toBeGreaterThan(0);
+    expect(screen.getByText(/O preço mudou no PNCP depois da carga\./)).toHaveTextContent(
+      "Registro 27142058000126-1-000321/2026#1#1:",
+    );
+    expect(corpos).toEqual([
+      {
+        candidates: [
+          { recordId: "27142058000126-1-000321/2026#1#1", unitEquivalenceDeclared: false },
+          { recordId: "27142058000126-1-000321/2026#2#1", unitEquivalenceDeclared: true },
+          { recordId: "27142058000126-1-000321/2026#3#1", unitEquivalenceDeclared: false },
+        ],
+      },
+    ]);
+    await waitFor(() => expect(buscas).toHaveLength(2));
+  });
+
+  it("pede as marcas da IA dos registros do índice, e a IA que não responde não trava", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() =>
+      similares([similar(1, { triage: { verdict: "COMPATIBLE", reason: "SAME_OBJECT" } }), similar(2), similar(3)], {
+        triageAvailable: true,
+      }),
+    );
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.post(`${DO_ITEM}/similar-purchases/triage`, async ({ request }) => {
+        pedidos.push(await request.json());
+        return HttpResponse.json({
+          state: "BUDGET_EXHAUSTED",
+          message: "O limite mensal de IA da entidade acabou. A busca segue sem as marcas.",
+          verdicts: [
+            { recordId: "27142058000126-1-000321/2026#2#1", verdict: "DOUBTFUL", reason: "DIFFERENT_SPECIFICATION" },
+          ],
+        });
+      }),
+    );
+    await buscarPorTexto();
+
+    expect((await linhaDoPreco("R$ 301,00")).getByText("IA: compatível")).toBeInTheDocument();
+    expect(await (await linhaDoPreco("R$ 302,00")).findByText("IA: duvidoso, outra especificação")).toBeInTheDocument();
+    expect(
+      await screen.findByText("O limite mensal de IA da entidade acabou. A busca segue sem as marcas."),
+    ).toBeInTheDocument();
+    expect(pedidos).toEqual([
+      { recordIds: ["27142058000126-1-000321/2026#2#1", "27142058000126-1-000321/2026#3#1"] },
+    ]);
+    expect((await linhaDoPreco("R$ 303,00")).getByRole("checkbox")).toBeEnabled();
+  });
+
+  describe("município de referência", () => {
+    function comMunicipios(itens: object[] = [VITORIA, { code: 2933307, name: "Vitória da Conquista", uf: "BA" }]) {
+      const procurados: string[] = [];
+      servidor.use(
+        http.get(`${urlDaApi}/price-search/municipalities`, ({ request }) => {
+          procurados.push(new URL(request.url).searchParams.get("query") ?? "");
+          return HttpResponse.json({ items: itens });
+        }),
+      );
+      return procurados;
+    }
+
+    it("sem município informado, convida a informar; a busca funciona igual", async () => {
+      comItens(TONER);
+      comSugestoes();
+      comReferencia(null);
+      comBuscaPorTexto(() => similares([similar(1, { proximity: undefined })], { near: undefined }));
+      await abrirPorTexto();
+
+      expect(
+        await screen.findByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Informar Município" })).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      expect((await linhaDoPreco("R$ 301,00")).queryByText(/^Mesm/)).not.toBeInTheDocument();
+    });
+
+    it("quem está buscando informa o município: procura, escolhe, e a busca em tela é relida", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const referencia = comReferencia(null);
+      const procurados = comMunicipios([VILA_VELHA, { code: 4321, name: "Vila Velha do Sul", uf: "RS" }]);
+      const buscas = comBuscaPorTexto(() => similares([similar(1)]));
+      await buscarPorTexto();
+      await screen.findByText("R$ 301,00");
+
+      await userEvent.click(screen.getByRole("button", { name: "Informar Município" }));
+      const campo = screen.getByRole("textbox", { name: "Procurar Município" });
+      expect(screen.getByRole("button", { name: "Procurar" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Procurar" })).toHaveAccessibleDescription(
+        "Escreva ao menos duas letras do nome do município.",
+      );
+      await userEvent.type(campo, "v{Enter}");
+      expect(procurados).toEqual([]);
+
+      await userEvent.type(campo, "ila velha");
+      await userEvent.click(screen.getByRole("button", { name: "Procurar" }));
+      const lista = await screen.findByRole("list", { name: "Municípios" });
+      expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
+      expect(procurados).toEqual(["vila velha"]);
+
+      await userEvent.click(within(lista).getByRole("button", { name: "Usar Vila Velha (ES)" }));
+
+      expect(await screen.findByText("Vila Velha (ES)")).toBeInTheDocument();
+      expect(screen.getByText(/As compras mais próximas de/)).toBeInTheDocument();
+      expect(screen.getByText("Município de referência atualizado.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Trocar Município" })).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Procurar Município" })).not.toBeInTheDocument();
+      expect(referencia.trocas).toEqual([VILA_VELHA.code]);
+      await waitFor(() => expect(buscas).toHaveLength(2));
+    });
+
+    it("com município informado, mostra qual é e deixa trocar; Enter procura e Cancelar fecha", async () => {
+      comItens(TONER);
+      comSugestoes();
+      comReferencia();
+      const procurados = comMunicipios([]);
+      await abrirPorTexto();
+
+      expect(await screen.findByText("Vitória (ES)")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Trocar Município" }));
+      expect(screen.queryByRole("button", { name: "Trocar Município" })).not.toBeInTheDocument();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Procurar Município" }), "xyz{Enter}");
+      expect(await screen.findByText("Nenhum município com este nome.")).toBeInTheDocument();
+      expect(procurados).toEqual(["xyz"]);
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(screen.queryByRole("textbox", { name: "Procurar Município" })).not.toBeInTheDocument();
+      // Aberto de novo, começa em branco.
+      await userEvent.click(screen.getByRole("button", { name: "Trocar Município" }));
+      expect(screen.getByRole("textbox", { name: "Procurar Município" })).toHaveValue("");
+      expect(screen.queryByText("Nenhum município com este nome.")).not.toBeInTheDocument();
+    });
+
+    it("a leitura, a procura e a troca que falham dizem o que houve, e a busca segue", async () => {
+      comItens(TONER);
+      comSugestoes();
+      servidor.use(
+        http.get(REFERENCIA, () => HttpResponse.json(problema(500, "Erro interno."), { status: 500 })),
+        http.put(REFERENCIA, () =>
+          HttpResponse.json(problema(400, "Escolha um município da lista do IBGE."), { status: 400 }),
+        ),
+        http.get(`${urlDaApi}/price-search/municipalities`, ({ request }) =>
+          new URL(request.url).searchParams.get("query") === "erro"
+            ? HttpResponse.json(problema(500, "Erro interno."), { status: 500 })
+            : HttpResponse.json({ items: [VITORIA] }),
+        ),
+      );
+      const buscas = comBuscaPorTexto(() => similares([similar(1)], { near: undefined }));
+      await abrirPorTexto();
+
+      expect(
+        await screen.findByText(
+          "Não foi possível ler o município de referência. A busca segue sem a ordem por proximidade.",
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      await waitFor(() => expect(buscas).toHaveLength(1));
+
+      await userEvent.click(screen.getByRole("button", { name: "Informar Município" }));
+      const campo = screen.getByRole("textbox", { name: "Procurar Município" });
+      await userEvent.type(campo, "erro{Enter}");
+      expect(await screen.findByText(/^Não foi possível procurar os municípios\./)).toBeInTheDocument();
+
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "vitoria{Enter}");
+      await userEvent.click(await screen.findByRole("button", { name: "Usar Vitória (ES)" }));
+      expect(await screen.findByText("Escolha um município da lista do IBGE.")).toBeInTheDocument();
+      // A caixa segue aberta para escolher outro.
+      expect(screen.getByRole("textbox", { name: "Procurar Município" })).toBeInTheDocument();
+    });
+  });
+});
