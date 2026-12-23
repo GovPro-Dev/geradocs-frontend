@@ -410,7 +410,7 @@ function FormularioDoPedido(props: {
   const condicoes = useCondicoesDaCompra(props.processoId, !props.pedido && props.pedidos.length === 0)
   // Os itens nascem marcados: o formulário só abre com a demanda na mão. Sem as condições, ele abre em branco.
   if (consolidacao.isPending || condicoes.isLoading) return <InlineSpinner label="Carregando os itens do processo..." />
-  if (consolidacao.isError || consolidacao.data.itens.length === 0) {
+  if (consolidacao.isError || consolidacao.data.itensCotados.length === 0) {
     return (
       <InfoBanner tone="warning">
         {consolidacao.isError
@@ -422,7 +422,7 @@ function FormularioDoPedido(props: {
       </InfoBanner>
     )
   }
-  return <CamposDoPedido {...props} demanda={consolidacao.data.itens} condicoes={condicoes.data ?? []} />
+  return <CamposDoPedido {...props} demanda={consolidacao.data.itensCotados} condicoes={condicoes.data ?? []} />
 }
 
 function CamposDoPedido({

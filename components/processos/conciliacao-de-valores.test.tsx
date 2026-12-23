@@ -111,6 +111,17 @@ function valor(rotulo: string) {
 }
 
 describe("conciliação de valores", () => {
+  it("com a solução que compra outro item, a preliminar dos DFDs não é oferecida como valor (decisão 181)", async () => {
+    comDemanda([item])
+    const pagina = itemDaReferenciaApi({ itemId: "i1", description: "Página impressa", unitPrice: null, subtotal: null,
+      quotes: 0, considered: 0, series: null, pending: "NO_PRICES" })
+    comPrecoDeReferencia(referenciaApi({ items: [pagina], total: 0, complete: false }))
+    comValorDaContratacao(9000, "DECLARED")
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
+    expect(await screen.findByText("Estimativa preliminar dos DFDs")).toBeInTheDocument()
+    expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
+  })
+
   it("mostra os três valores com o fundamento de cada um", async () => {
     comDemanda([item])
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)

@@ -2306,3 +2306,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **As sugestões de cláusula, a leitura da Ata e a resposta ao parecer** passam a ler os documentos no servidor da API. A tela delas não muda; a citação da resposta diz de qual seção veio.
 - **Onde fica:** `lib/api/condicoes-da-compra-client.ts`, `pedidoNovo` em `lib/dominio/pesquisa-direta.ts` e o hook `useCondicoesDaCompra`.
 - **Regressão:** sem documento escrito e sem processo anterior, as telas são as de antes.
+
+## 181. A solução escolhida define o que se cota (23/12/2026)
+
+- **Contexto.** O DFD pede toner; o ETP pode escolher pagar por página impressa. A Cotação seguia pedindo preço do toner, e só dava para escolher a solução ao registrá-la. Contrato do back-end: ADR-166 (etapa 8A do plano da cotação).
+- **"Escolher Esta Solução"** em cada alternativa do ETP. A escolhida mostra "O que se Cota": os itens dos DFDs ou os dela, com a quantidade, o que substituem e a conta. Nas outras aparece só o que já foi informado.
+- **Os itens são digitados ou propostos pela IA.** A proposta preenche o formulário e não grava: a pessoa confere, completa o que falta e salva. "Desfazer" devolve o que estava. Sem IA, o botão não aparece.
+- **A conta é conferida no servidor da API.** O número que não vem dos DFDs aparece em "Confirme"; a conta que não fecha e o DFD que mudou depois dela, em aviso. Nada trava.
+- **Quem lê preço lê `itensCotados`:** a busca de preços, o registro de preço, o pedido ao fornecedor e o painel de valor do ETP e do TR. As quantidades do ETP e a demanda consolidada seguem em `itens`, e a memória das quantidades ganha a tabela da conversão.
+- **Na capa,** a estimativa preliminar dos DFDs não é oferecida como valor do processo quando a solução compra outro item: ela é o preço de outra coisa.
+- **Onde fica:** `components/documentos/itens-da-solucao.tsx`, `lib/dominio/itens-da-solucao.ts` e os hooks `useSalvarItensDaSolucao` e `useProporItensDaSolucao`.
+- **Regressão:** sem itens na solução escolhida, tudo se cota e se mostra como antes.

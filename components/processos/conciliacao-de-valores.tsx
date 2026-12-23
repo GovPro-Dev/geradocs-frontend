@@ -8,7 +8,7 @@ import {
   useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { useToast } from "@/components/shared/providers"
-import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
+import { chaveDoItem, fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
 import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
 
 /**
@@ -90,11 +90,15 @@ export function ConciliacaoDeValores({
   // A forma que esta versão da tela não conhece está declarada: o apurado vale, sem o aviso de declarar.
   const semMetodo = calculo?.metodo == null && !calculo?.formaDesconhecida && comColeta.length > 0
 
+  // A solução escolhida compra outro item (§181): a preliminar dos DFDs é de outra coisa, e não serve de valor.
+  const pedidos = new Set(itens.map((item) => chaveDoItem(item.descricao)))
+  const outraCompra = daDemanda.some((item) => !pedidos.has(chaveDoItem(item.descricao)))
+
   /**
    * O valor que a demanda sustenta hoje: o apurado quando a pesquisa cobre tudo. Sem o cálculo não
    * se sabe qual é, e a capa não aponta diferença nem oferece adotar.
    */
-  const sugerido = calculo == null ? null : calculo.completo ? calculo.total : preliminar
+  const sugerido = calculo == null ? null : calculo.completo ? calculo.total : outraCompra ? null : preliminar
 
   const origem = vale.isError ? undefined : vale.data?.origem
 

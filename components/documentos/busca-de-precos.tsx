@@ -85,7 +85,7 @@ const INDICE_SEM_CARGA =
 export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; onFechar: () => void }) {
   const consolidacao = useConsolidacaoDaDemanda(processoId);
   const coletas = useColetasDoProcesso(processoId);
-  const itens = consolidacao.data?.itens ?? [];
+  const itens = consolidacao.data?.itensCotados ?? [];
 
   const [modo, setModo] = useState<ModoDaBusca>("CODIGO");
   const porTexto = modo === "TEXTO";
