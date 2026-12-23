@@ -268,15 +268,18 @@ function CamposDoItem({
         : [...linha.substitui, itemId],
     })
   return (
-    <div role="group" aria-label={`Item ${numero}`} className="flex flex-col gap-2.5 border-t border-border-soft pt-3">
-      <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <FormField label="Descrição" required>
-          <Input
-            value={linha.descricao}
-            onChange={(e) => onTrocar({ descricao: e.target.value })}
-            placeholder="Ex: Página impressa em preto e branco"
-          />
-        </FormField>
+    <div role="group" aria-label={`Item ${numero}`} className="@container flex flex-col gap-2.5 border-t border-border-soft pt-3">
+      {/* A largura que conta é a do painel, e não a da janela: ao lado da trilha das seções ele fica estreito. */}
+      <div className="grid grid-cols-1 items-start gap-2.5 @sm:grid-cols-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="@sm:col-span-3 @3xl:col-span-1">
+          <FormField label="Descrição" required>
+            <Input
+              value={linha.descricao}
+              onChange={(e) => onTrocar({ descricao: e.target.value })}
+              placeholder="Ex: Página impressa em preto e branco"
+            />
+          </FormField>
+        </div>
         <FormField label="Unidade" required>
           <CampoDeUnidade value={linha.unidade} onChange={(unidade) => onTrocar({ unidade })} ariaLabel="Unidade" />
         </FormField>
