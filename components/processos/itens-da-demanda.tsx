@@ -8,6 +8,7 @@ import { CampoDeUnidade } from "@/components/shared/campo-de-unidade"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useAtualizarItensDoDfd, useDfdsDoProcesso } from "@/lib/api/hooks"
 import type { DfdAnexado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
@@ -50,6 +51,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
   const dfds = useDfdsDoProcesso(processoId)
   const trocarItens = useAtualizarItensDoDfd(processoId)
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
 
   const [formularioAberto, setFormularioAberto] = useState(false)
   const [editando, setEditando] = useState<ItemVinculado | null>(null)
@@ -63,10 +65,10 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
     setEditando(alvo)
     setFormularioAberto(true)
   }
-  useAbrirComRascunho(dfds.data && dfds.data.length > 0 ? chaveDoItem(processoId, null) : null, () =>
+  useAbrirComRascunho(!somenteLeitura && dfds.data && dfds.data.length > 0 ? chaveDoItem(processoId, null) : null, () =>
     abrirItem(null),
   )
-  useAbrirOQueTemRascunho(dfds.data ? vinculados : null, (alvo) => chaveDoItem(processoId, alvo), abrirItem)
+  useAbrirOQueTemRascunho(dfds.data && !somenteLeitura ? vinculados : null, (alvo) => chaveDoItem(processoId, alvo), abrirItem)
 
   if (dfds.isPending || dfds.isError) return null
 
@@ -166,7 +168,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
             Itens da demanda ({vinculados.length})
           </h3>
         </div>
-        {registrados.length > 0 && !formularioAberto && (
+        {!somenteLeitura && registrados.length > 0 && !formularioAberto && (
           <Button
             size="sm"
             variant="secondary"
@@ -187,11 +189,11 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
           secretaria o pediu, que é a pergunta que a consolidação responde.
         */
         <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
-          Registre um DFD para cadastrar itens.
+          {somenteLeitura ? "Nenhum item cadastrado." : "Registre um DFD para cadastrar itens."}
         </p>
       ) : (
         <>
-          {formularioAberto && (
+          {formularioAberto && !somenteLeitura && (
             <FormularioDoItem
               key={editando ? `${editando.dfd.id}-${editando.indice}` : "novo"}
               chave={chaveDoItem(processoId, editando)}
@@ -208,7 +210,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
 
           {vinculados.length === 0 ? (
             <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
-              Nenhum item cadastrado ainda.
+              {somenteLeitura ? "Nenhum item cadastrado." : "Nenhum item cadastrado ainda."}
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -220,7 +222,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                     <Th>Quantidade</Th>
                     <Th>Valor unitário</Th>
                     <Th>DFD de origem</Th>
-                    <Th> </Th>
+                    {!somenteLeitura && <Th> </Th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -255,52 +257,54 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                           </span>
                           {vinculado.dfd.secretaria}
                         </td>
-                        <td className="px-2.5 py-2">
-                          {removendo === chave ? (
-                            <span className="flex flex-wrap items-center justify-end gap-2">
-                              <span className="text-xs text-text-3">Remover?</span>
-                              <Button
-                                size="sm"
-                                variant="danger-soft"
-                                icon={<IconCheck size={13} strokeWidth={2.5} />}
-                                disabled={trocarItens.isPending}
-                                onClick={() => remover(vinculado)}
-                              >
-                                Confirmar
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                icon={<IconX size={13} />}
-                                onClick={() => setRemovendo(null)}
-                              >
-                                Cancelar
-                              </Button>
-                            </span>
-                          ) : (
-                            <span className="flex items-center justify-end gap-2">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                icon={<IconPencil size={13} />}
-                                onClick={() => {
-                                  setEditando(vinculado)
-                                  setFormularioAberto(true)
-                                }}
-                              >
-                                Editar
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                icon={<IconTrash size={13} />}
-                                onClick={() => setRemovendo(chave)}
-                              >
-                                Remover
-                              </Button>
-                            </span>
-                          )}
-                        </td>
+                        {!somenteLeitura && (
+                          <td className="px-2.5 py-2">
+                            {removendo === chave ? (
+                              <span className="flex flex-wrap items-center justify-end gap-2">
+                                <span className="text-xs text-text-3">Remover?</span>
+                                <Button
+                                  size="sm"
+                                  variant="danger-soft"
+                                  icon={<IconCheck size={13} strokeWidth={2.5} />}
+                                  disabled={trocarItens.isPending}
+                                  onClick={() => remover(vinculado)}
+                                >
+                                  Confirmar
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  icon={<IconX size={13} />}
+                                  onClick={() => setRemovendo(null)}
+                                >
+                                  Cancelar
+                                </Button>
+                              </span>
+                            ) : (
+                              <span className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  icon={<IconPencil size={13} />}
+                                  onClick={() => {
+                                    setEditando(vinculado)
+                                    setFormularioAberto(true)
+                                  }}
+                                >
+                                  Editar
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  icon={<IconTrash size={13} />}
+                                  onClick={() => setRemovendo(chave)}
+                                >
+                                  Remover
+                                </Button>
+                              </span>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     )
                   })}

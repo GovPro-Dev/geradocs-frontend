@@ -260,6 +260,24 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     expect(screen.getByRole("textbox", { name: /Descrição/ })).toHaveValue("")
   })
 
+  it("a IA que leu só parte da demanda avisa junto da proposta, e também quando não propõe nada (decisão 183)", async () => {
+    const aviso = "A IA leu só os 100 primeiros itens da demanda. Itens de fora: 1, a partir de “Item 101”. Confira-os antes de salvar."
+    comProposta(() => HttpResponse.json({ warnings: [aviso], items: [
+      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null },
+    ] }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    expect(await screen.findByText(aviso)).toBeInTheDocument()
+    await userEvent.click(await botao("Desfazer"))
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument()
+
+    comProposta(() => HttpResponse.json({ warnings: [aviso], items: [] }))
+    await userEvent.click(await botao("Propor com IA"))
+    expect(await screen.findByText(aviso)).toBeInTheDocument()
+    expect(screen.queryByText(/Proposta da IA/)).not.toBeInTheDocument()
+  })
+
   it("sem IA na instalação, só o preenchimento à mão", async () => {
     servidor.use(http.get(`${urlDaApi}/ai/status`, () => HttpResponse.json({ available: false })))
     abrir()

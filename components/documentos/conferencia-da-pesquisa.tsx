@@ -4,7 +4,9 @@ import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
+import type { ItemDaReferencia } from "@/lib/api/procurement-client"
 import {
   useConferenciaDaPesquisa,
   useJustificarRegraDaPesquisa,
@@ -20,6 +22,7 @@ import {
   pendenciasDaVersaoFinal,
 } from "@/lib/dominio/conferencia-da-pesquisa"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
+import { mensagensDoTeto } from "@/lib/dominio/teto-da-cmed"
 import { formatDataHora } from "@/lib/format"
 
 /**
@@ -36,18 +39,22 @@ export function AchadosDaPesquisa({
   regras,
   comDesconhecidas = false,
   somenteLeitura = false,
+  itens,
 }: {
   processoId: string
   regras: readonly string[]
   /** Mostra também o achado de regra que esta versão da tela não conhece. */
   comDesconhecidas?: boolean
   somenteLeitura?: boolean
+  /** Os itens do preço de referência: pela unidade deles o achado do teto da CMED só compara o que se compara. */
+  itens?: readonly ItemDaReferencia[]
 }) {
   const conferencia = useConferenciaDaPesquisa(processoId)
   if (!conferencia.isSuccess) return null
+  const dados = mensagensDoTeto(conferencia.data, itens ?? [])
   const achados = [
-    ...achadosDasRegras(conferencia.data, regras),
-    ...(comDesconhecidas ? achadosDeRegraDesconhecida(conferencia.data) : []),
+    ...achadosDasRegras(dados, regras),
+    ...(comDesconhecidas ? achadosDeRegraDesconhecida(dados) : []),
   ]
   if (achados.length === 0) return null
   return (
@@ -245,6 +252,7 @@ export function NormaDoProcesso({ processoId, somenteLeitura }: { processoId: st
  */
 export function ElementosDaPesquisa({ conferencia }: { conferencia: ConferenciaDaPesquisa }) {
   const tituloId = useId()
+  const somenteLeitura = useSomenteLeitura()
   const pendencias = pendenciasDaVersaoFinal(conferencia)
   return (
     <section aria-labelledby={tituloId} className="rounded-card border border-border bg-surface p-5">
@@ -268,7 +276,9 @@ export function ElementosDaPesquisa({ conferencia }: { conferencia: ConferenciaD
       </ul>
       {pendencias.length > 0 && (
         <InfoBanner tone="danger" className="mt-3">
-          <strong>Para gerar a versão final, resolva nas seções da Cotação:</strong>
+          <strong>
+            {somenteLeitura ? "O que ficou pendente:" : "Para gerar a versão final, resolva nas seções da Cotação:"}
+          </strong>
           <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-4">
             {pendencias.map((pendencia) => (
               <li key={pendencia}>{pendencia}</li>

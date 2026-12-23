@@ -6772,6 +6772,7 @@ export interface components {
         };
         SolutionProposalResponse: {
             items: components["schemas"]["ProposedItem"][];
+            warnings: string[];
         };
         SortObject: {
             empty?: boolean;

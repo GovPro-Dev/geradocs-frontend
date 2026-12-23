@@ -3538,6 +3538,31 @@ describe("o teto da CMED no preço de referência", () => {
     expect(screen.getByRole("button", { name: "Salvar Justificativa" })).toBeInTheDocument();
   });
 
+  it("o item pedido por caixa com o teto por comprimido: diz que não foi possível comparar (decisão 183)", async () => {
+    const achado = achadoApi({
+      rule: "ABOVE_CMED_CEILING",
+      itemId: "item-papel-a4",
+      message: "O preço apurado (R$ 2,40) passa do teto da CMED (R$ 0,0833 por unidade): reveja os preços ou justifique.",
+    });
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([achado], { ceilings: [TETO] }));
+    comColetas([]);
+    comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi({ unit: "CX", unitPrice: 2.4 })] }));
+    renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    const teto = await quadro();
+    expect(await teto.findByText(/Não foi possível comparar com o preço apurado: o item é pedido por CX/)).toBeInTheDocument();
+    expect(screen.getByText(/Não foi possível comparar o preço apurado com o teto da CMED/)).toBeInTheDocument();
+    expect(screen.queryByText(/passa do teto da CMED/)).not.toBeInTheDocument();
+    // Quem sabe que está certo justifica e segue.
+    expect(screen.getByRole("button", { name: "Salvar Justificativa" })).toBeInTheDocument();
+
+    await userEvent.click(teto.getByRole("button", { name: "Corrigir" }));
+    expect(teto.getByText(/Assim não dá para comparar com o preço apurado/)).toBeInTheDocument();
+    expect(teto.getByRole("button", { name: "Salvar Teto" })).toBeEnabled();
+    await userEvent.clear(teto.getByLabelText("Unidades na Embalagem"));
+    await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "1");
+    expect(teto.queryByText(/Assim não dá para comparar/)).not.toBeInTheDocument();
+  });
+
   it("encerrado, mostra o que foi gravado sem botões; sem teto, o quadro não aparece", async () => {
     comProcessoEncerrado();
     comConsolidacao([PAPEL_NA_DEMANDA]);

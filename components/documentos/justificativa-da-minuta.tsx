@@ -7,6 +7,7 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
 import { useJustificarDesvio, useJustificarModelo } from "@/lib/api/hooks"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { temRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
@@ -34,22 +35,26 @@ export function CampoDeJustificativa({
   onSalvar: (texto: string, aoSalvar: () => void) => void
 }) {
   // Com rascunho na aba, a justificativa já salva abre em edição, com o digitado.
-  const [editando, setEditando] = useState(() => !salvo || temRascunho(chave))
+  const somenteLeitura = useSomenteLeitura()
+  const [emEdicao, setEditando] = useState(() => !salvo || temRascunho(chave))
+  const editando = emEdicao && !somenteLeitura
   const [texto, setTexto] = useState(salvo ?? "")
   const local = useRascunhoLocal(editando ? chave : null, { texto }, { texto: salvo ?? "" }, (valores) =>
     setTexto(valores.texto),
   )
 
-  if (salvo && !editando) {
+  if (!editando) {
     return (
       <div className="flex flex-col gap-1.5 text-sm">
         <span className="font-semibold text-text-2">{rotulo}</span>
-        <span className="whitespace-pre-line text-text-3">{salvo}</span>
-        <span>
-          <Button size="sm" variant="ghost" onClick={() => setEditando(true)}>
-            Editar Justificativa
-          </Button>
-        </span>
+        <span className="whitespace-pre-line text-text-3">{salvo || "Sem justificativa registrada."}</span>
+        {!somenteLeitura && (
+          <span>
+            <Button size="sm" variant="ghost" onClick={() => setEditando(true)}>
+              Editar Justificativa
+            </Button>
+          </span>
+        )}
       </div>
     )
   }
@@ -120,6 +125,7 @@ export function JustificativaDoDesvio({
 }) {
   const justificar = useJustificarDesvio(processoId, tipo)
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   const desvio = secao.desvioDaMinuta
   if (!desvio) return null
   const justificada = Boolean(secao.justificativaDoDesvio)
@@ -130,9 +136,9 @@ export function JustificativaDoDesvio({
     <LinhaDeAtencao
       tom={justificada ? "resolvido" : "atencao"}
       detalhe={{
-        rotulo: justificada ? "Ver" : "Justificar",
+        rotulo: justificada || somenteLeitura ? "Ver" : "Justificar",
         // O digitado e não salvo volta com a linha aberta (§150).
-        abertoAoMontar: temRascunho(chave),
+        abertoAoMontar: !somenteLeitura && temRascunho(chave),
         conteudo: (
           <>
             <div>
@@ -196,6 +202,7 @@ export function AlteracoesDaMinuta({
 }) {
   const justificar = useJustificarModelo(processoId, tipo)
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   const alteradas = secoes.filter((secao) => secao.desvioDaMinuta)
   if (!justificativa.pedida && alteradas.length === 0 && !justificativa.doModelo) return null
 
@@ -213,7 +220,8 @@ export function AlteracoesDaMinuta({
         <>
           {!justificativa.texto && (
             <InfoBanner tone="warning">
-              Há minuta da AGU para este documento, e ele não a segue. Justifique ({FUNDAMENTO}) ou troque o modelo.
+              Há minuta da AGU para este documento, e ele não a segue.
+              {!somenteLeitura && ` Justifique (${FUNDAMENTO}) ou troque o modelo.`}
             </InfoBanner>
           )}
           <CampoDeJustificativa

@@ -21,6 +21,7 @@ import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao";
 import { CamposDaFontePublicada } from "@/components/documentos/fonte-publicada";
 import { TetoDaCmed } from "@/components/documentos/teto-da-cmed";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
@@ -31,6 +32,8 @@ import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco
 import { InlineSpinner } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
+import { useSomenteLeitura } from "@/components/shared/somente-leitura";
+import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-processo-encerrado";
 import {
   useAtualizarColeta,
   useColetasDoProcesso,
@@ -110,52 +113,11 @@ import {
   SEM_VALOR,
 } from "@/lib/format";
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
-import { avisoDoEncerrado, encerraOProcesso } from "@/lib/dominio/despacho";
 import { rotaDoProcesso } from "@/lib/documentos/rotas";
 import type { Processo, SecaoDocumento } from "@/lib/types";
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao";
-import { ANCORA_DA_REABERTURA } from "@/components/processos/reabertura-do-processo";
 
 /** O motivo de tirar um preço do cálculo cabe em 1.000 caracteres, como no servidor da API. */
 const MAXIMO_DO_MOTIVO = 1000;
-
-/**
- * O aviso da pesquisa com o processo encerrado.
- *
- * <p>Encerrado por decisão da autoridade (arquivado, revogado ou anulado), o processo não reabre, e
- * mandar reabrir seria falso: o aviso diz o que resta, como na tela das manifestações. Fora disso ele
- * reabre, e o link leva ao cartão "Reabrir Processo" da página do processo: ele fica perto do fim, e a
- * âncora faz a capa rolar até ele.
- *
- * @param oQue o que a reabertura permite fazer, dito depois de "Reabra-o para"
- */
-function AvisoDoProcessoEncerrado({
-  processo,
-  oQue = "alterar a pesquisa de preços",
-}: {
-  processo: Processo;
-  oQue?: string;
-}) {
-  const decisao = processo.decisaoDaAutoridade;
-  const reabre = !(decisao && encerraOProcesso(decisao.desfecho));
-  return (
-    <InfoBanner tone="info">
-      {avisoDoEncerrado(decisao, oQue, processo.processoNovo?.numero)}
-      {reabre && (
-        <>
-          {" "}
-          <Link
-            className="font-semibold underline"
-            // A âncora vai depois da consulta (?id=): é o cartão "Reabrir Processo" da capa.
-            href={`${rotaDoProcesso(processo.id)}#${ANCORA_DA_REABERTURA}`}
-          >
-            Abrir o Processo
-          </Link>
-        </>
-      )}
-    </InfoBanner>
-  );
-}
 
 /** A etiqueta do parâmetro da fonte: o tipo vem classificado do servidor da API (§166). */
 function etiquetaDoTipo(tipo: TipoDaFonte): { tom: "success" | "info"; rotulo: string } {
@@ -262,14 +224,13 @@ export function PainelDasFontes(props: PropsDoPainel) {
           </>
         )}
 
-        <Textarea
-          value={props.rascunho}
-          onChange={(e) => props.setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={props.rascunho}
+          onChange={props.setRascunho}
           rows={6}
           ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
         <CaminhosDaSecao
           gerando={props.gerando}
           onGerarComIa={props.onGerarComIa}
@@ -311,6 +272,8 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const referencia = usePrecoDeReferencia(props.processoId);
   const processo = useProcesso(props.processoId).data;
   const encerrado = processo?.encerradoEm != null;
+  // O editor já diz no topo que o processo está encerrado (§183).
+  const avisado = useSomenteLeitura();
   const [registrando, setRegistrando] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
@@ -375,7 +338,9 @@ export function PainelDasColetas(props: PropsDoPainel) {
           )}
         </div>
 
-        {processo && encerrado && <AvisoDoProcessoEncerrado processo={processo} />}
+        {processo && encerrado && !avisado && (
+          <AvisoDoProcessoEncerrado processo={processo} oQue="alterar a pesquisa de preços" />
+        )}
 
         <AchadosDaPesquisa processoId={props.processoId} regras={REGRAS_DAS_COLETAS} somenteLeitura={encerrado} />
 
@@ -436,14 +401,13 @@ export function PainelDasColetas(props: PropsDoPainel) {
               </div>
             ))}
 
-        <Textarea
-          value={props.rascunho}
-          onChange={(e) => props.setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={props.rascunho}
+          onChange={props.setRascunho}
           rows={6}
           ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
         <CaminhosDaSecao
           gerando={props.gerando}
           onGerarComIa={props.onGerarComIa}
@@ -1172,14 +1136,13 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           </>
         )}
 
-        <Textarea
-          value={props.rascunho}
-          onChange={(e) => props.setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={props.rascunho}
+          onChange={props.setRascunho}
           rows={6}
           ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
         <CaminhosDaSecao
           gerando={props.gerando}
           onGerarComIa={props.onGerarComIa}
@@ -1210,7 +1173,8 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
  * chegou, ou quando a consulta dele falhou, a tela diz o que falta sem apontar um campo que não está lá.
  */
 function PedidoDaFormaDeCalculo({ processo }: { processo: Processo | undefined }) {
-  if (processo?.encerradoEm != null) {
+  const avisado = useSomenteLeitura();
+  if (processo?.encerradoEm != null && !avisado) {
     return <AvisoDoProcessoEncerrado processo={processo} oQue="declarar a forma de cálculo" />;
   }
   return (
@@ -1518,6 +1482,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           regras={REGRAS_DO_PRECO_DE_REFERENCIA}
           comDesconhecidas
           somenteLeitura={processo.data?.encerradoEm != null}
+          itens={dados?.itens}
         />
 
         <EstimativaDoProcesso
@@ -1526,14 +1491,13 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           legado={{ metodo: metodoDeclarado(props.rascunho) }}
         />
 
-        <Textarea
-          value={props.rascunho}
-          onChange={(e) => props.setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={props.rascunho}
+          onChange={props.setRascunho}
           rows={6}
           ariaLabel={props.secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={props.rascunho} onChange={props.setRascunho} />
         <AvisoDaMemoria
           rascunho={props.rascunho}
           setRascunho={props.setRascunho}

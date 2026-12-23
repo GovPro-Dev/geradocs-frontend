@@ -8,10 +8,11 @@ import { Button, ChoiceCard, InfoBanner } from "@/components/ui"
 import { IconArrowRight } from "@/components/ui/icons"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-processo-encerrado"
 import { ConferenciaDaDivisao } from "@/components/processos/conferencia-da-divisao"
 import { AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
-import { useDocumentoEmElaboracao, usePropostaDeDivisao, useVersoesExternas } from "@/lib/api/hooks"
+import { useDocumentoEmElaboracao, useProcesso, usePropostaDeDivisao, useVersoesExternas } from "@/lib/api/hooks"
 import { artigoDo, porSlug } from "@/lib/documentos/catalogo"
 import { depoisDaConferencia, rotaDoProcesso } from "@/lib/documentos/rotas"
 import { formatarBytes } from "@/lib/format"
@@ -50,6 +51,7 @@ function Conferencia({
   const router = useRouter()
   const showToast = useToast()
   const versoes = useVersoesExternas(processoId)
+  const processo = useProcesso(processoId)
   const vigente = (versoes.data ?? []).find((v) => v.tipo === tipo && v.vigente)
   const comTexto = vigente?.temTexto === true
   const documento = useDocumentoEmElaboracao(processoId, tipo)
@@ -81,7 +83,10 @@ function Conferencia({
   )
 
   const conteudo = () => {
-    if (versoes.isPending || documento.isPending) return <LoadingState label="Carregando o documento feito fora..." />
+    if (versoes.isPending || documento.isPending || processo.isPending) return <LoadingState label="Carregando o documento feito fora..." />
+    if (processo.data?.status === "concluido") {
+      return <AvisoDoProcessoEncerrado processo={processo.data} oQue="conferir a divisão do documento" />
+    }
     if (versoes.isError) return <ErrorState message={versoes.error.message} onRetry={() => void versoes.refetch()} />
     if (documento.isError) return <ErrorState message={documento.error.message} onRetry={() => void documento.refetch()} />
     if (!vigente) {

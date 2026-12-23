@@ -8,10 +8,10 @@ import {
   FormField,
   InfoBanner,
   SectionBlock,
-  Textarea,
 } from "@/components/ui"
 import { IconFileText } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
 import { useToast } from "@/components/shared/providers"
@@ -43,7 +43,6 @@ import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
 import { formatBRL, formatNumeroBR, formatPrecoUnitario, parseValorBR, SEM_VALOR } from "@/lib/format"
 import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
  * Painéis especiais do editor de documentos.
@@ -118,14 +117,13 @@ function PainelNecessidade({
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3">
         <FormField label="Descrição da Necessidade" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={10}
             placeholder="Descreva o problema a ser resolvido, e não a solução pretendida..."
           />
         </FormField>
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}
@@ -259,16 +257,13 @@ function PainelQuantidades({
 
       <div className="mt-4">
         <FormField label="Memória de Cálculo" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={8}
             placeholder="Ex: Quantidade estimada com base no levantamento realizado junto às 30 unidades escolares da rede municipal. Média de 5 equipamentos por unidade, considerando substituição de equipamentos com mais de 8 anos de uso..."
           />
         </FormField>
-        <div className="mt-2">
-          <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-        </div>
       </div>
 
       <div className="mt-3">
@@ -715,16 +710,13 @@ function PainelValor({
 
       <div className="mt-4">
         <FormField label="Memória de Cálculo" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={8}
             placeholder="Ex: Valor de referência apurado pela mediana de 5 preços coletados no PNCP entre 01/06 e 15/06, desconsiderado 1 preço, com o motivo..."
           />
         </FormField>
-        <div className="mt-2">
-          <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-        </div>
       </div>
 
       {!semOrcamento && (

@@ -6,6 +6,7 @@ import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
@@ -85,6 +86,7 @@ export function CaminhosDaSecao({
   // O que a IA lê *nesta* seção: o editor sabe qual está aberta. Fora dele, o
   // mínimo que vale em toda seção.
   const editor = useContext(OrientacaoDaIaContexto)
+  const somenteLeitura = useSomenteLeitura()
   const fontes = editor?.fontes ?? FONTES_PADRAO
   // O campo só existe no editor, que é quem guarda a orientação da seção
   // aberta; sem IA disponível, não há a quem orientar.
@@ -95,6 +97,8 @@ export function CaminhosDaSecao({
   // A minuta da AGU de uma seção chega a 36 mil caracteres, e a IA recebe até
   // 20 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
   const grandeDemais = textoGrandeDemaisParaAIa(texto)
+
+  if (somenteLeitura) return null
 
   // Enquanto a resposta não chega, o botão fica desabilitado com o motivo. O
   // contrário (habilitar por otimismo) devolveria o clique que dá erro.

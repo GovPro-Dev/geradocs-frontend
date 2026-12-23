@@ -8,6 +8,7 @@ import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos"
 import { ItensDaSolucao } from "@/components/documentos/itens-da-solucao"
 import { OrigemDaAlternativa } from "@/components/documentos/origem-da-alternativa"
@@ -72,8 +73,8 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const [form, setForm] = useState(VAZIA)
   // A alternativa digitada e não registrada volta aberta depois de atualizar (§150).
   const chave = `alternativas:${processoId}`
-  const local = useRascunhoLocal(chave, form, VAZIA, setForm)
-  useAbrirComRascunho(chave, () => setAberto(true))
+  const local = useRascunhoLocal(encerrado ? null : chave, form, VAZIA, setForm)
+  useAbrirComRascunho(encerrado ? null : chave, () => setAberto(true))
   useAbrirOQueTemRascunho(query.data, ({ id }) => chaveDaEdicao(id), ({ id }) => setEditando(id))
 
   if (query.isLoading) return <LoadingState label="Carregando alternativas de mercado..." />
@@ -95,9 +96,11 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="m-0 font-display text-md font-bold text-text-1">Alternativas Pesquisadas</h3>
-          <p className="mb-0 mt-1 text-base text-text-muted">
-            Registre somente soluções e fontes efetivamente pesquisadas. Esses dados fundamentam o rascunho da IA.
-          </p>
+          {!encerrado && (
+            <p className="mb-0 mt-1 text-base text-text-muted">
+              Registre somente soluções e fontes efetivamente pesquisadas. Esses dados fundamentam o rascunho da IA.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!buscando && !encerrado && (
@@ -105,9 +108,11 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
               Buscar Atas e Compras Anteriores
             </Button>
           )}
-          <Button size="sm" variant="secondary" icon={<IconPlus size={14} />} onClick={() => setAberto(!aberto)}>
-            {aberto ? "Fechar" : "Adicionar Alternativa"}
-          </Button>
+          {!encerrado && (
+            <Button size="sm" variant="secondary" icon={<IconPlus size={14} />} onClick={() => setAberto(!aberto)}>
+              {aberto ? "Fechar" : "Adicionar Alternativa"}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -125,13 +130,14 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
 
       {alternativas.length === 0 ? (
         <p className="mt-4 rounded-lg bg-ice p-3 text-sm text-text-muted">
-          Nenhuma alternativa cadastrada. A IA indicará essa lacuna em vez de inventar pesquisa de mercado.
+          Nenhuma alternativa cadastrada.
+          {!encerrado && " A IA indicará essa lacuna em vez de inventar pesquisa de mercado."}
         </p>
       ) : (
         <Lista como="div" dentro className="mt-4">
           {alternativas.map((item) => {
             const origem = origens.data?.find((uma) => uma.alternativaId === item.id)
-            return item.id === editando ? (
+            return item.id === editando && !encerrado ? (
               <EditorDaAlternativa
                 key={item.id}
                 processoId={processoId}
@@ -150,7 +156,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
                     <p className="mb-0 mt-1 text-xs wrap-anywhere text-text-muted">Fonte: {item.fonte}</p>
                   )}
                 </div>
-                {!item.selecionada && (
+                {!encerrado && !item.selecionada && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -160,26 +166,32 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
                     Escolher Esta Solução <span className="sr-only">{item.nome}</span>
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" icon={<IconPencil size={13} />} onClick={() => setEditando(item.id)}>
-                  Editar <span className="sr-only">{item.nome}</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<IconTrash size={14} />}
-                  disabled={remover.isPending}
-                  onClick={() =>
-                    remover.mutate(item.id, {
-                      onSuccess: () => showToast("Alternativa removida."),
-                      onError: (erro) => falhou(erro, "Não foi possível remover a alternativa."),
-                    })
-                  }
-                >
-                  Remover <span className="sr-only">{item.nome}</span>
-                </Button>
+                {!encerrado && (
+                  <>
+                    <Button size="sm" variant="ghost" icon={<IconPencil size={13} />} onClick={() => setEditando(item.id)}>
+                      Editar <span className="sr-only">{item.nome}</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<IconTrash size={14} />}
+                      disabled={remover.isPending}
+                      onClick={() =>
+                        remover.mutate(item.id, {
+                          onSuccess: () => showToast("Alternativa removida."),
+                          onError: (erro) => falhou(erro, "Não foi possível remover a alternativa."),
+                        })
+                      }
+                    >
+                      Remover <span className="sr-only">{item.nome}</span>
+                    </Button>
+                  </>
+                )}
                 <div className="basis-full empty:hidden">
                   {origem && <OrigemDaAlternativa origem={origem} />}
-                  <ItensDaSolucao processoId={processoId} alternativa={item} />
+                  <SomenteLeitura value={encerrado}>
+                    <ItensDaSolucao processoId={processoId} alternativa={item} />
+                  </SomenteLeitura>
                 </div>
               </div>
             )
@@ -187,7 +199,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         </Lista>
       )}
 
-      {aberto && (
+      {aberto && !encerrado && (
         <div className="mt-4 grid gap-3 border-t border-border pt-4">
           {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
           <CamposDaAlternativa form={form} onTrocar={(mudanca) => setForm({ ...form, ...mudanca })} />

@@ -6,6 +6,7 @@ import { CampoDeJustificativa } from "@/components/documentos/justificativa-da-m
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
 import { ErrorState } from "@/components/shared/estados"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { Button } from "@/components/ui"
 import { useConferenciaDoProcesso, useJustificarDivergencia } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
@@ -41,6 +42,7 @@ export function ConferenciaDoProcesso({
   onIrParaSecao?: (codigo: string) => void
   comTexto?: boolean
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const conferencia = useConferenciaDoProcesso(processoId)
 
   if (conferencia.isError) {
@@ -66,7 +68,9 @@ export function ConferenciaDoProcesso({
         <h3 className="m-0 font-display text-base font-bold text-text-1">
           Conferência do Processo ({abertas === 1 ? "1 divergência aberta" : `${abertas} divergências abertas`})
         </h3>
-        <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
+        {!somenteLeitura && (
+          <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
+        )}
       </div>
       {divergencias.map((divergencia) => (
         <Divergencia
@@ -131,6 +135,7 @@ function Divergencia({
   /** O documento que já está na tela: o atalho dele troca de seção, sem sair do editor. */
   noEditor?: { tipo: TipoDocumento; onIrParaSecao: (codigo: string) => void }
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const justificar = useJustificarDivergencia(processoId)
   const showToast = useToast()
   const chave = `divergencia:${processoId}:${divergencia.chave}`
@@ -142,9 +147,9 @@ function Divergencia({
       fraseLonga
       tom={divergencia.justificativa ? "resolvido" : "atencao"}
       detalhe={{
-        rotulo: divergencia.justificativa ? "Ver" : "Ver e Resolver",
+        rotulo: divergencia.justificativa || somenteLeitura ? "Ver" : "Ver e Resolver",
         rotuloAberto: "Fechar",
-        abertoAoMontar: temRascunho(chave),
+        abertoAoMontar: !somenteLeitura && temRascunho(chave),
         conteudo: (
           <div className="flex flex-col gap-3 text-text-2">
             <ul className="m-0 flex list-none flex-col gap-2 p-0">

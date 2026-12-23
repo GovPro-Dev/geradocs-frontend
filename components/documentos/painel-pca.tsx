@@ -7,15 +7,16 @@ import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea } from "@/
 import { Lista } from "@/components/shared/lista"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { FORMA_DA_PREVISAO, type AchadoDoPca, type ComparacaoComOPca } from "@/lib/api/pca-client"
 import { usePrevisaoNoPca } from "@/lib/api/hooks"
 import { formatBRL, formatNumeroBR, formatPercentualBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
  * Demonstração da Previsão no PCA — Art. 18, § 1º, II, Lei 14.133/21.
@@ -49,6 +50,7 @@ export function PainelPca({
 }) {
   const { verificacao, marcar } = usePrevisaoNoPca(processoId)
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   // A demanda que está sendo informada; nula quando não há formulário aberto.
   // Era um formulário só por processo, e a declaração valia para qualquer item
   // não encontrado — com todos encontrados, ela não se ligava a nada (ADR-038).
@@ -76,7 +78,7 @@ export function PainelPca({
     },
   )
   useAbrirOQueTemRascunho(
-    verificacao.data?.achados,
+    somenteLeitura ? null : verificacao.data?.achados,
     (achado) => chaveDaDemanda(achado.demanda),
     (achado) => setInformando(achado.demanda),
   )
@@ -117,11 +119,16 @@ export function PainelPca({
             só que de outro ano.
           */
           <InfoBanner tone="info">
-            Nenhum PCA de {dados.exercicio} anexado.{" "}
-            <Link href="/configuracoes/pca" className="underline">
-              Anexe em Configurações
-            </Link>{" "}
-            ou informe o item abaixo.
+            Nenhum PCA de {dados.exercicio} anexado.
+            {!somenteLeitura && (
+              <>
+                {" "}
+                <Link href="/configuracoes/pca" className="underline">
+                  Anexe em Configurações
+                </Link>{" "}
+                ou informe o item abaixo.
+              </>
+            )}
           </InfoBanner>
         )}
 
@@ -130,7 +137,7 @@ export function PainelPca({
             {dados.achados.map((achado) => (
               <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
-                {informando === achado.demanda ? (
+                {somenteLeitura ? null : informando === achado.demanda ? (
                   <FormularioDaPrevisao
                     recuperado={
                       local.recuperado && (
@@ -191,8 +198,8 @@ export function PainelPca({
         {semPrevisao.length > 0 && (
           // Uma linha só (§112, §115): o que falta e o que fazer, com o fundamento.
           <LinhaDeAtencao>
-            {semPrevisao.length === 1 ? "1 item fora do PCA" : `${semPrevisao.length} itens fora do PCA`}: justifique
-            no texto (Art. 18, § 1º, II).
+            {semPrevisao.length === 1 ? "1 item fora do PCA" : `${semPrevisao.length} itens fora do PCA`}
+            {somenteLeitura ? " (Art. 18, § 1º, II)." : ": justifique no texto (Art. 18, § 1º, II)."}
           </LinhaDeAtencao>
         )}
 
@@ -211,14 +218,13 @@ export function PainelPca({
           texto de processo administrativo entrando sem ninguém ler (ADR-039).
         */}
         <FormField label="O que vai para a seção" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={10}
             placeholder="Demonstre a previsão no PCA, ou justifique a contratação não prevista..."
           />
         </FormField>
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}
@@ -237,7 +243,7 @@ export function PainelPca({
           }
         />
         {/* Com item fora do PCA, o aviso acima já diz o mesmo (§112). */}
-        {!dados.citavel && semPrevisao.length === 0 && (
+        {!somenteLeitura && !dados.citavel && semPrevisao.length === 0 && (
           <p className="m-0 text-xs text-text-muted">
             Sem item do plano a citar: justifique a contratação não prevista.
           </p>

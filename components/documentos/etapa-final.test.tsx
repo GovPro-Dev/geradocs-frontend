@@ -11,6 +11,7 @@ import {
   elementosApi,
 } from "@/lib/teste/conferencia-da-pesquisa"
 import { urlDaApi } from "@/lib/teste/handlers"
+import { comPrecoDeReferencia, itemDaReferenciaApi, referenciaApi } from "@/lib/teste/preco-de-referencia"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
@@ -803,6 +804,32 @@ describe("etapa final da Cotação: a conferência da pesquisa de preços (§172
 
     await userEvent.click(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" }))
     expect(gerar).toHaveBeenCalledWith(false, {})
+  })
+
+  it("a pendência do teto da CMED não afirma a comparação que a unidade do item não deixa fazer (decisão 183)", async () => {
+    comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi({ unit: "CX" })] }))
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi(
+        [achadoApi({ rule: "ABOVE_CMED_CEILING", itemId: "item-papel-a4", message: "O preço apurado passa do teto da CMED." })],
+        {
+          ceilings: [
+            {
+              itemId: "item-papel-a4",
+              registration: null,
+              presentation: "Losartana 50 mg, 30 comprimidos",
+              packagePrice: 2.5,
+              unitsPerPackage: 30,
+              unitCeiling: 0.0833,
+              listDate: "2026-12-10",
+            },
+          ],
+        },
+      ),
+    )
+    renderizarEtapa(completas, false, {}, "Cotação")
+    const quadro = within(await screen.findByRole("region", { name: "Conferência da Pesquisa de Preços" }))
+    expect(await quadro.findByText(/Não foi possível comparar o preço apurado com o teto da CMED: o item é pedido por CX/)).toBeInTheDocument()
+    expect(quadro.queryByText(/passa do teto/)).not.toBeInTheDocument()
   })
 
   it("com pendência, o botão trava e diz o que falta, na tela e para o leitor de tela", async () => {

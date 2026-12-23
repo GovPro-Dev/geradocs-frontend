@@ -1961,13 +1961,20 @@ export async function salvarItensDaSolucao(processoId: string, alternativaId: st
   ));
 }
 
-/** A proposta da IA do que se compra na alternativa. Não grava: o servidor público confere e salva. */
-export async function proporItensDaSolucao(processoId: string, alternativaId: string): Promise<ItemProposto[]> {
+/**
+ * A proposta da IA do que se compra na alternativa. Não grava: o servidor público confere e salva.
+ *
+ * <p>Os avisos dizem o que a IA não leu, como os itens além do limite (§183). O servidor da API de antes não os manda.
+ */
+export async function proporItensDaSolucao(
+  processoId: string,
+  alternativaId: string,
+): Promise<{ itens: ItemProposto[]; avisos: string[] }> {
   const resposta = await requisicaoProtegida<components["schemas"]["SolutionProposalResponse"]>(
     `${rotaDosItens(processoId, alternativaId)}/proposal`,
     { method: "POST" },
   );
-  return resposta.items.map((item) => ({
+  const itens = resposta.items.map((item) => ({
     descricao: item.description,
     unidade: item.unit,
     ...(item.quantity == null ? {} : { quantidade: item.quantity }),
@@ -1975,6 +1982,7 @@ export async function proporItensDaSolucao(processoId: string, alternativaId: st
     substitui: item.replaces,
     ...(item.note ? { falta: item.note } : {}),
   }));
+  return { itens, avisos: resposta.warnings ?? [] };
 }
 
 export async function removerAlternativaDeMercado(processoId: string, alternativeId: string) {

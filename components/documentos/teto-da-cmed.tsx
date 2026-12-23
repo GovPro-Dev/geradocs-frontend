@@ -18,6 +18,7 @@ import {
   fraseDoTeto,
   LISTA_DA_CMED,
   MAXIMO_DA_APRESENTACAO,
+  motivoSemComparacao,
   problemaDoTeto,
   TETO_EM_BRANCO,
 } from "@/lib/dominio/teto-da-cmed"
@@ -57,6 +58,7 @@ export function TetoDaCmed({
   const nomeDoItem = (itemId: string) =>
     itens.find((item) => item.itemId === itemId)?.descricao
     ?? (substituidos.has(itemId) ? "Item substituído na solução escolhida" : "Item fora do que se cota")
+  const unidadeDoItem = (itemId: string) => itens.find((item) => item.itemId === itemId)?.unidade
   const semTeto = itens.filter((item) => !tetos.some((teto) => teto.itemId === item.itemId))
 
   return (
@@ -85,56 +87,64 @@ export function TetoDaCmed({
 
       {tetos.length > 0 && (
         <Lista dentro rotulo="Tetos da CMED" className="mt-2.5">
-          {tetos.map((teto) => (
-            <li key={teto.itemId} className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 flex-1 basis-60">
-                <p className="m-0 text-sm font-semibold text-text-1">{nomeDoItem(teto.itemId)}</p>
-                <p className="m-0 mt-0.5 text-sm text-text-1">{fraseDoTeto(teto)}</p>
-                <p className="m-0 mt-0.5 text-xs text-text-3">
-                  {teto.apresentacao}
-                  {teto.registro ? ` · registro ${teto.registro}` : ""}
-                </p>
-              </div>
-              {!somenteLeitura && aberto === null && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {confirmando === teto.itemId ? (
-                    <>
-                      <span className="text-xs text-text-muted">Retirar o teto?</span>
-                      <Button
-                        size="sm"
-                        variant="danger-soft"
-                        disabled={retirar.isPending}
-                        onClick={() =>
-                          retirar.mutate(teto.itemId, {
-                            onSuccess: () => {
-                              setConfirmando(null)
-                              showToast("Teto retirado.")
-                            },
-                            onError: (erro) =>
-                              showToast(erro instanceof Error ? erro.message : "Não foi possível retirar o teto."),
-                          })
-                        }
-                      >
-                        {retirar.isPending ? "Retirando..." : "Confirmar"}
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => setConfirmando(null)}>
-                        Cancelar
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button size="sm" variant="secondary" onClick={() => setAberto(formularioDoTeto(teto))}>
-                        Corrigir
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => setConfirmando(teto.itemId)}>
-                        Retirar
-                      </Button>
-                    </>
+          {tetos.map((teto) => {
+            const semComparar = motivoSemComparacao(teto, unidadeDoItem(teto.itemId))
+            return (
+              <li key={teto.itemId} className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1 basis-60">
+                  <p className="m-0 text-sm font-semibold text-text-1">{nomeDoItem(teto.itemId)}</p>
+                  <p className="m-0 mt-0.5 text-sm text-text-1">{fraseDoTeto(teto)}</p>
+                  <p className="m-0 mt-0.5 text-xs text-text-3">
+                    {teto.apresentacao}
+                    {teto.registro ? ` · registro ${teto.registro}` : ""}
+                  </p>
+                  {semComparar && (
+                    <p className="m-0 mt-0.5 text-sm text-text-1">
+                      Não foi possível comparar com o preço apurado: {semComparar}
+                    </p>
                   )}
                 </div>
-              )}
-            </li>
-          ))}
+                {!somenteLeitura && aberto === null && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {confirmando === teto.itemId ? (
+                      <>
+                        <span className="text-xs text-text-muted">Retirar o teto?</span>
+                        <Button
+                          size="sm"
+                          variant="danger-soft"
+                          disabled={retirar.isPending}
+                          onClick={() =>
+                            retirar.mutate(teto.itemId, {
+                              onSuccess: () => {
+                                setConfirmando(null)
+                                showToast("Teto retirado.")
+                              },
+                              onError: (erro) =>
+                                showToast(erro instanceof Error ? erro.message : "Não foi possível retirar o teto."),
+                            })
+                          }
+                        >
+                          {retirar.isPending ? "Retirando..." : "Confirmar"}
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => setConfirmando(null)}>
+                          Cancelar
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="secondary" onClick={() => setAberto(formularioDoTeto(teto))}>
+                          Corrigir
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => setConfirmando(teto.itemId)}>
+                          Retirar
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
         </Lista>
       )}
 
@@ -143,6 +153,7 @@ export function TetoDaCmed({
           processoId={processoId}
           inicial={aberto}
           corrigindo={tetos.some((teto) => teto.itemId === aberto.itemId)}
+          unidadeDoItem={unidadeDoItem}
           itens={
             tetos.some((teto) => teto.itemId === aberto.itemId)
               ? [{ value: aberto.itemId, label: nomeDoItem(aberto.itemId) }]
@@ -163,12 +174,14 @@ function Formulario({
   inicial,
   corrigindo,
   itens,
+  unidadeDoItem,
   onFechar,
 }: {
   processoId: string
   inicial: FormularioDoTeto
   corrigindo: boolean
   itens: { value: string; label: string }[]
+  unidadeDoItem: (itemId: string) => string | undefined
   onFechar: () => void
 }) {
   const gravar = useGravarTetoDaCmed(processoId)
@@ -177,6 +190,8 @@ function Formulario({
   const oQueFalta = useId()
   const trocar = (campos: Partial<FormularioDoTeto>) => setFormulario((atual) => ({ ...atual, ...campos }))
   const problema = problemaNaDataDigitada(formulario.dataDaLista) ?? problemaDoTeto(formulario, dataBrasiliaISO())
+  // Dito antes de salvar, e sem travar: quem sabe que está certo grava assim mesmo.
+  const semComparar = problema === null && motivoSemComparacao(dadosDoTeto(formulario), unidadeDoItem(formulario.itemId))
 
   return (
     <div className="mt-2.5 rounded-lg border border-border bg-surface p-3">
@@ -236,6 +251,9 @@ function Formulario({
           />
         </FormField>
       </div>
+      {semComparar && (
+        <p className="m-0 mt-3 text-sm text-text-1">Assim não dá para comparar com o preço apurado: {semComparar}</p>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"

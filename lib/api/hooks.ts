@@ -2110,11 +2110,11 @@ export function useTrocarNormaDaPesquisa() {
  * do processo leem daqui. A consulta é refeita a cada tela que a abre, porque o valor depende
  * das coletas, da demanda e da forma de cálculo, que mudam em outras telas.
  */
-export function usePrecoDeReferencia(processoId: string) {
+export function usePrecoDeReferencia(processoId: string, ligada = true) {
   return useQuery({
     queryKey: chaves.precoDeReferencia(processoId),
     queryFn: () => consultarPrecoDeReferencia(processoId),
-    enabled: processoId !== "",
+    enabled: ligada && processoId !== "",
     staleTime: 0,
     refetchOnMount: "always",
   })

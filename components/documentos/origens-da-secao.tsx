@@ -2,6 +2,7 @@
 
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { Button } from "@/components/ui"
 import { useManterTextoDaOrigem } from "@/lib/api/hooks"
 import type { OrigemDaSecao, SecaoDocumento, TipoDocumento } from "@/lib/types"
@@ -31,6 +32,7 @@ export function MudancasNasOrigens({
   onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   const manter = useManterTextoDaOrigem(processoId, tipo)
   if (origens.length === 0) return null
 
@@ -68,24 +70,26 @@ export function MudancasNasOrigens({
                   </Button>
                 )}
                 {/* O que a IA redigiu a partir da origem não é o texto dela: trazê-lo só o repetiria. */}
-                {onTrazer && !origem.lidaPelaIa && (
+                {onTrazer && !somenteLeitura && !origem.lidaPelaIa && (
                   <Button size="sm" variant="ghost" onClick={() => onTrazer(origem)}>
                     Trazer de Novo
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={manter.isPending}
-                  onClick={() =>
-                    manter.mutate(origem, {
-                      onSuccess: () => showToast("Texto mantido. A decisão ficou na trilha do processo."),
-                      onError: (erro) => showToast(erro.message),
-                    })
-                  }
-                >
-                  {manter.isPending ? "Registrando..." : "Manter o Texto"}
-                </Button>
+                {!somenteLeitura && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={manter.isPending}
+                    onClick={() =>
+                      manter.mutate(origem, {
+                        onSuccess: () => showToast("Texto mantido. A decisão ficou na trilha do processo."),
+                        onError: (erro) => showToast(erro.message),
+                      })
+                    }
+                  >
+                    {manter.isPending ? "Registrando..." : "Manter o Texto"}
+                  </Button>
+                )}
               </>
             }
           >

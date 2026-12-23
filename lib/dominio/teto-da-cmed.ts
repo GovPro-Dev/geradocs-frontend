@@ -1,4 +1,5 @@
 import type { ConferenciaDaPesquisa, DadosDoTeto, TetoDaCmed } from "@/lib/api/conferencia-da-pesquisa-client"
+import { unidadesNaEmbalagem } from "@/lib/dominio/apresentacao-do-medicamento"
 import { justificativaDaRegra, temAchado } from "@/lib/dominio/conferencia-da-pesquisa"
 import {
   formatBRL,
@@ -93,14 +94,63 @@ export function fraseDoTeto(teto: TetoDaCmed): string {
   )
 }
 
+/**
+ * Por que o teto não se compara com o preço apurado (§183), ou nulo quando se compara. O servidor da API divide a
+ * embalagem pelas unidades informadas sem olhar a unidade do item: a caixa pedida por caixa seria comparada com
+ * o teto de um comprimido. Na dúvida a tela não acusa.
+ */
+export function motivoSemComparacao(
+  teto: Pick<TetoDaCmed, "apresentacao" | "unidadesPorEmbalagem">,
+  unidadeDoItem = "",
+): string | null {
+  const informadas = teto.unidadesPorEmbalagem
+  const naEmbalagem = unidadesNaEmbalagem(teto.apresentacao, unidadeDoItem, informadas)
+  if (naEmbalagem === null) return null
+  const pedido = `o item é pedido por ${unidadeDoItem.trim()}`
+  if (naEmbalagem.tipo === "outra-embalagem") {
+    return `${pedido}, e a apresentação traz ${formatContagemBR(naEmbalagem.naLista)} unidades na embalagem.`
+  }
+  if (naEmbalagem.quantas === informadas) return null
+  return naEmbalagem.porRecipiente && naEmbalagem.quantas < informadas
+    ? `${pedido}, e o teto está dividido pelas ${formatContagemBR(informadas)} unidades da embalagem.`
+    : `a quantidade na apresentação não bate com a de unidades na embalagem, que é ${formatContagemBR(informadas)}.`
+}
+
+/**
+ * A conferência com o achado do teto dito com verdade: onde a comparação não vale, a mensagem deixa de afirmar
+ * que o preço passa. O achado fica, com o campo da justificativa: quem sabe que está certo justifica e segue.
+ */
+export function mensagensDoTeto(
+  conferencia: ConferenciaDaPesquisa,
+  itens: readonly { itemId: string; unidade: string }[],
+): ConferenciaDaPesquisa {
+  return {
+    ...conferencia,
+    achados: conferencia.achados.map((achado) => {
+      if (achado.regra !== "ABOVE_CMED_CEILING") return achado
+      const teto = conferencia.tetos.find((candidato) => candidato.itemId === achado.itemId)
+      const motivo =
+        teto && motivoSemComparacao(teto, itens.find((candidato) => candidato.itemId === achado.itemId)?.unidade)
+      return motivo
+        ? {
+            ...achado,
+            mensagem:
+              `Não foi possível comparar o preço apurado com o teto da CMED: ${motivo} Corrija o teto ou justifique.`,
+          }
+        : achado
+    }),
+  }
+}
+
 const comPonto = (texto: string) => (/[.!?]$/.test(texto.trim()) ? texto.trim() : `${texto.trim()}.`)
 
 /**
- * As linhas do teto na memória de cálculo: o teto de cada item e a comparação que o servidor da API fez. Acima
- * do teto vai a justificativa gravada, ou o pedido dela entre colchetes.
+ * As linhas do teto na memória de cálculo: o teto de cada item e a comparação que o servidor da API fez. Onde a
+ * unidade não deixa comparar, a linha diz isso no lugar da comparação. Com o achado do teto, vai a justificativa
+ * gravada, ou o pedido dela entre colchetes: a versão final a exige nos dois casos.
  */
 export function linhasDoTeto(
-  itens: readonly { itemId: string; descricao: string; precoUnitario: number | null }[],
+  itens: readonly { itemId: string; descricao: string; unidade: string; precoUnitario: number | null }[],
   conferencia: ConferenciaDaPesquisa | undefined,
 ): string[] {
   if (!conferencia) return []
@@ -109,16 +159,24 @@ export function linhasDoTeto(
     if (!item) return []
     const acima = temAchado(conferencia, "ABOVE_CMED_CEILING", teto.itemId)
     const justificativa = justificativaDaRegra(conferencia, "ABOVE_CMED_CEILING", teto.itemId)
-    const comparacao = acima
-      ? justificativa !== null
-        ? ` O preço apurado passa do teto. Justificativa: ${comPonto(justificativa)}`
+    const semComparar = motivoSemComparacao(teto, item.unidade)
+    const comparar = () => {
+      if (item.precoUnitario === null && !acima) return ""
+      const comparacao =
+        semComparar !== null
+          ? ` Não foi possível comparar com o preço apurado: ${semComparar}`
+          : acima
+            ? " O preço apurado passa do teto."
+            : " O preço apurado não passa do teto."
+      if (!acima) return comparacao
+      if (justificativa !== null) return `${comparacao} Justificativa: ${comPonto(justificativa)}`
+      return semComparar !== null
+        ? `${comparacao} [Corrigir o teto da CMED, ou justificar o preço.]`
         : " [Justificar o preço apurado acima do teto da CMED, ou rever os preços.]"
-      : item.precoUnitario === null
-        ? ""
-        : " O preço apurado não passa do teto."
+    }
     return [
       `${item.descricao}: teto de preço da CMED para compra pública (PMVG) de ${fraseDoTeto(teto)}`
-        + ` (${teto.apresentacao}).${comparacao}`,
+        + ` (${teto.apresentacao}).${comparar()}`,
     ]
   })
 }

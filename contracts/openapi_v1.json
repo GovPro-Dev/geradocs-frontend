@@ -9654,9 +9654,15 @@
               "$ref" : "#/components/schemas/ProposedItem"
             },
             "type" : "array"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "items" ],
+        "required" : [ "items", "warnings" ],
         "type" : "object"
       },
       "SortObject" : {

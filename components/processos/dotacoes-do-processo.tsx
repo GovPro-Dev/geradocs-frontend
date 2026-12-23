@@ -7,6 +7,7 @@ import { IconPlus, IconTrash } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useAtualizarDotacao,
   useDeclararDotacao,
@@ -47,12 +48,13 @@ export function DotacoesDoProcesso({
   valorEstimado: number
 }) {
   const dotacoes = useDotacoesDoProcesso(processoId)
+  const somenteLeitura = useSomenteLeitura()
   const [declarando, setDeclarando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
   // A dotação que estava sendo digitada volta aberta depois de atualizar (§150).
-  useAbrirComRascunho(dotacoes.data ? chaveDaDotacao(processoId) : null, () => setDeclarando(true))
+  useAbrirComRascunho(dotacoes.data && !somenteLeitura ? chaveDaDotacao(processoId) : null, () => setDeclarando(true))
   useAbrirOQueTemRascunho(
-    dotacoes.data,
+    somenteLeitura ? null : dotacoes.data,
     (dotacao) => chaveDaDotacao(processoId, dotacao.id),
     (dotacao) => setEditando(dotacao.id),
   )
@@ -77,7 +79,7 @@ export function DotacoesDoProcesso({
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">Vale para o TR, o Edital e o Contrato.</p>
         </div>
-        {!declarando && (
+        {!somenteLeitura && !declarando && (
           <Button
             size="sm"
             variant="secondary"
@@ -89,7 +91,7 @@ export function DotacoesDoProcesso({
         )}
       </div>
 
-      {declarando && (
+      {declarando && !somenteLeitura && (
         <div className="mb-3">
           <FormularioDaDotacao
             processoId={processoId}
@@ -100,7 +102,7 @@ export function DotacoesDoProcesso({
       )}
 
       {dotacoes.data.length === 0 ? (
-        !declarando && (
+        (somenteLeitura || !declarando) && (
           <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
             Nenhuma dotação declarada (Art. 150, Lei 14.133/21).
           </p>
@@ -109,7 +111,7 @@ export function DotacoesDoProcesso({
         <>
           <Lista dentro>
             {dotacoes.data.map((dotacao) =>
-              editando === dotacao.id ? (
+              editando === dotacao.id && !somenteLeitura ? (
                 <li key={dotacao.id}>
                   <FormularioDaDotacao
                     processoId={processoId}
@@ -374,6 +376,7 @@ function LinhaDaDotacao({
   dotacao: DotacaoOrcamentaria
   onEditar: () => void
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const [confirmando, setConfirmando] = useState(false)
   const remover = useRemoverDotacao(processoId)
   const showToast = useToast()
@@ -396,7 +399,7 @@ function LinhaDaDotacao({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {confirmando ? (
+        {somenteLeitura ? null : confirmando ? (
           <>
             <span className="text-xs text-text-muted">Retirar do processo?</span>
             <Button

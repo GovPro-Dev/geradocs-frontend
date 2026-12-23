@@ -20,6 +20,7 @@ import { Lista } from "@/components/shared/lista";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
+import { useSomenteLeitura } from "@/components/shared/somente-leitura";
 import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao";
 import {
   useAnexarArquivoAoDfd,
@@ -58,9 +59,10 @@ import { pendenciasDaFicha } from "@/lib/secretarias/ficha";
  */
 export function DfdsDoProcesso({ processoId }: { processoId: string }) {
   const dfds = useDfdsDoProcesso(processoId);
+  const somenteLeitura = useSomenteLeitura();
   const [registrando, setRegistrando] = useState(false);
   // O DFD digitado e não registrado volta com o formulário aberto (§150).
-  useAbrirComRascunho(chaveDoDfdNovo(processoId), () => setRegistrando(true));
+  useAbrirComRascunho(somenteLeitura ? null : chaveDoDfdNovo(processoId), () => setRegistrando(true));
 
   if (dfds.isPending) {
     return <LoadingState label="Carregando os DFDs do processo..." />;
@@ -81,7 +83,7 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
         <div className="min-w-0">
           <h3 className="m-0 font-display text-base font-bold text-text-1">DFDs do processo ({dfds.data.length})</h3>
         </div>
-        {!registrando && (
+        {!somenteLeitura && !registrando && (
           <Button
             size="sm"
             variant="secondary"
@@ -99,7 +101,7 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
         noProcesso={dfds.data.map((dfd) => dfd.nomeDoArquivo)}
       />
 
-      {registrando && (
+      {registrando && !somenteLeitura && (
         <RegistrarDfd
           processoId={processoId}
           onPronto={() => setRegistrando(false)}
@@ -108,7 +110,7 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
       )}
 
       {dfds.data.length === 0 ? (
-        !registrando && (
+        (somenteLeitura || !registrando) && (
           <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
             Nenhum DFD registrado.
           </p>
@@ -302,6 +304,7 @@ function RegistrarDfd({
 
 /** Uma linha do cadastro: o DFD, o arquivo dele e as ações sobre ele. */
 function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }) {
+  const somenteLeitura = useSomenteLeitura();
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
   const [historicoAberto, setHistoricoAberto] = useState(false);
   const anexarArquivo = useAnexarArquivoAoDfd(processoId);
@@ -340,22 +343,24 @@ function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }
       <Tag tone={dfd.itens.length === 0 ? "warning" : "neutral"}>
         {dfd.itens.length === 0 ? "Sem itens" : `${dfd.itens.length} ${dfd.itens.length === 1 ? "item" : "itens"}`}
       </Tag>
-      <FileButton
-        accept={FORMATOS_DO_DFD}
-        ariaLabel={`Arquivo de ${dfd.nomeDoArquivo}`}
-        onArquivo={enviarArquivo}
-        icon={<IconUpload size={13} />}
-        disabled={anexarArquivo.isPending}
-      >
-        {anexarArquivo.isPending ? "Enviando..." : dfd.arquivo ? "Substituir" : "Anexar arquivo"}
-      </FileButton>
+      {!somenteLeitura && (
+        <FileButton
+          accept={FORMATOS_DO_DFD}
+          ariaLabel={`Arquivo de ${dfd.nomeDoArquivo}`}
+          onArquivo={enviarArquivo}
+          icon={<IconUpload size={13} />}
+          disabled={anexarArquivo.isPending}
+        >
+          {anexarArquivo.isPending ? "Enviando..." : dfd.arquivo ? "Substituir" : "Anexar arquivo"}
+        </FileButton>
+      )}
       {dfd.arquivo && <BaixarDfd processoId={processoId} dfdId={dfd.id} nomeDoArquivo={dfd.nomeDoArquivo} />}
       {dfd.arquivo && (
         <Button size="sm" variant="secondary" onClick={() => setHistoricoAberto((aberto) => !aberto)}>
           {historicoAberto ? "Ocultar versões" : "Versões"}
         </Button>
       )}
-      {confirmandoRemocao ? (
+      {somenteLeitura ? null : confirmandoRemocao ? (
         /*
           Confirmar na própria linha, e não num diálogo: remover um DFD leva os
           itens vinculados a ele, e a pessoa precisa continuar vendo qual linha
@@ -406,27 +411,30 @@ function LinhaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }
 function ProblemaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(dfd.problema ?? "");
+  const somenteLeitura = useSomenteLeitura();
   const atualizar = useAtualizarItensDoDfd(processoId);
   const showToast = useToast();
   // A situação-problema digitada e não salva volta em edição (§150).
   const chave = `dfd:${dfd.id}:problema`;
-  const local = useRascunhoLocal(editando ? chave : null, { texto }, { texto: dfd.problema ?? "" }, (valores) =>
+  const local = useRascunhoLocal(editando && !somenteLeitura ? chave : null, { texto }, { texto: dfd.problema ?? "" }, (valores) =>
     setTexto(valores.texto),
   );
-  useAbrirComRascunho(chave, () => setEditando(true));
+  useAbrirComRascunho(somenteLeitura ? null : chave, () => setEditando(true));
   const fechar = () => {
     local.concluir();
     setEditando(false);
   };
 
-  if (!editando) {
+  if (!editando || somenteLeitura) {
     return (
       <div>
         <span className="block text-2xs font-semibold tracking-caps text-text-muted uppercase">Situação-Problema Informada</span>
-        <p className="my-1 text-sm text-text-2">{dfd.problema || "Não informada. A IA indicará esta lacuna no ETP."}</p>
-        <Button size="sm" variant="secondary" onClick={() => { setTexto(dfd.problema ?? ""); setEditando(true); }}>
-          {dfd.problema ? "Editar" : "Informar"}
-        </Button>
+        <p className="my-1 text-sm text-text-2">{dfd.problema || (somenteLeitura ? "Não informada." : "Não informada. A IA indicará esta lacuna no ETP.")}</p>
+        {!somenteLeitura && (
+          <Button size="sm" variant="secondary" onClick={() => { setTexto(dfd.problema ?? ""); setEditando(true); }}>
+            {dfd.problema ? "Editar" : "Informar"}
+          </Button>
+        )}
       </div>
     );
   }
@@ -494,15 +502,16 @@ function AtalhosDePrazo({ onEscolher, children }: { onEscolher: (iso: string) =>
 function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado }) {
   const [editando, setEditando] = useState(false);
   const [data, setData] = useState(dfd.dataPrevista ?? "");
+  const somenteLeitura = useSomenteLeitura();
   const gravar = useAtualizarItensDoDfd(processoId);
   const showToast = useToast();
   const erro = erroDaDataPrevista(data);
   // A data escolhida e não salva volta em edição (§150).
   const chave = `dfd:${dfd.id}:data`;
-  const local = useRascunhoLocal(editando ? chave : null, { data }, { data: dfd.dataPrevista ?? "" }, (valores) =>
+  const local = useRascunhoLocal(editando && !somenteLeitura ? chave : null, { data }, { data: dfd.dataPrevista ?? "" }, (valores) =>
     setData(valores.data),
   );
-  useAbrirComRascunho(chave, () => setEditando(true));
+  useAbrirComRascunho(somenteLeitura ? null : chave, () => setEditando(true));
   const fechar = () => {
     local.concluir();
     setEditando(false);
@@ -520,7 +529,7 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
       },
     );
 
-  if (!editando) {
+  if (!editando || somenteLeitura) {
     const situacao = dfd.dataPrevista ? situacaoDoPrazo(dfd.dataPrevista, dataBrasiliaISO()) : null;
     return (
       <div className="min-w-0">
@@ -534,18 +543,20 @@ function DataPrevista({ processoId, dfd }: { processoId: string; dfd: DfdAnexado
           ) : (
             <span className="text-sm text-text-muted italic">Não informada</span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setData(dfd.dataPrevista ?? "");
-              setEditando(true);
-            }}
-            aria-label={`Data prevista de conclusão de ${dfd.nomeDoArquivo}`}
-            className="flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent px-1 py-0.5 text-xs font-semibold text-royal hover:bg-tint-royal-bg"
-          >
-            <IconPencil size={11} />
-            {dfd.dataPrevista ? "Alterar" : "Informar"}
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="button"
+              onClick={() => {
+                setData(dfd.dataPrevista ?? "");
+                setEditando(true);
+              }}
+              aria-label={`Data prevista de conclusão de ${dfd.nomeDoArquivo}`}
+              className="flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent px-1 py-0.5 text-xs font-semibold text-royal hover:bg-tint-royal-bg"
+            >
+              <IconPencil size={11} />
+              {dfd.dataPrevista ? "Alterar" : "Informar"}
+            </button>
+          )}
         </div>
       </div>
     );
