@@ -2300,7 +2300,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 ## 180. As outras ações leem os documentos do processo (23/12/2026)
 
 - **Contexto.** O ofício ao fornecedor era digitado do zero, mesmo com o local, o prazo e o pagamento escritos no TR, e o processo recomeçado não oferecia o que o anterior dizia. Contrato do back-end: ADR-165 (etapa 8A do plano da cotação).
-- **O primeiro pedido de cotação nasce com as condições dos documentos:** local, prazo, pagamento e garantia. Abaixo do campo, de onde veio: `Do TR, "Pagamento". Confira.` Mudado o texto, a origem sai. Do segundo pedido em diante valem as condições do anterior (§174), para as propostas serem comparáveis.
+- **O primeiro pedido de cotação nasce com as condições dos documentos:** local, prazo, pagamento e garantia. Abaixo do campo, de onde veio: `Do TR, "Pagamento". Confira.` Mudado o texto, a origem sai. Os campos das condições ocupam a largura toda, em duas linhas: a frase do TR é lida inteira. Do segundo pedido em diante valem as condições do anterior (§174), para as propostas serem comparáveis.
 - **As condições são relidas a cada abertura do formulário.** Se não carregarem, ele abre em branco: nada trava.
 - **O processo recomeçado oferece, em "Preencher com", o texto do anterior**, sem os valores em reais: no lugar fica "R$ [atualizar o valor]", que o aviso de marcador aponta. A gravação não leva essa origem, porque o processo encerrado não muda mais.
 - **As sugestões de cláusula, a leitura da Ata e a resposta ao parecer** passam a ler os documentos no servidor da API. A tela delas não muda; a citação da resposta diz de qual seção veio.

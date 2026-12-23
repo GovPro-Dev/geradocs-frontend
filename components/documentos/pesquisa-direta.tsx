@@ -55,6 +55,7 @@ import {
   problemaDaProposta,
   problemaDoPedido,
   propostaNova,
+  type CampoDaCondicao,
   type CondicaoDaCompra,
   type FormularioDaProposta,
 } from "@/lib/dominio/pesquisa-direta"
@@ -484,17 +485,32 @@ function CamposDoPedido({
     })
     setSugerindo(false)
   }
-  const texto = (campo: "fornecedor" | "documento" | "email" | "telefone" | "responderPara" | "localDeEntrega"
-    | "prazoDeEntrega" | "pagamento" | "garantia" | "outrasCondicoes", rotulo: string, exemplo: string,
+  const texto = (campo: "fornecedor" | "documento" | "email" | "telefone" | "responderPara", rotulo: string,
+    exemplo: string, obrigatorio = false) => (
+    <div className="min-w-0">
+      <FormField label={rotulo} required={obrigatorio}>
+        <Input
+          value={dados[campo]}
+          onChange={(e) => trocar({ [campo]: e.target.value })}
+          ariaLabel={rotulo}
+          placeholder={exemplo}
+        />
+      </FormField>
+    </div>
+  )
+  // A condição pode ser a frase inteira do TR: ocupa a largura toda, para ser lida antes de gerar (§180).
+  const condicao = (campo: CampoDaCondicao | "outrasCondicoes", rotulo: string, exemplo: string,
     obrigatorio = false) => {
     // De onde o texto veio, enquanto ele é o do documento.
-    const trazida = condicoes.find((condicao) => condicao.campo === campo && condicao.texto === dados[campo])
+    const trazida = condicoes.find((dita) => dita.campo === campo && dita.texto === dados[campo])
     return (
-      <div className="min-w-0">
+      <div className="min-w-0 sm:col-span-2">
         <FormField label={rotulo} required={obrigatorio} {...(trazida ? { hint: trazida.origem } : {})}>
-          <Input
+          <Textarea
+            rows={2}
             value={dados[campo]}
-            onChange={(e) => trocar({ [campo]: e.target.value })}
+            // No ofício, cada condição é uma linha só.
+            onChange={(e) => trocar({ [campo]: e.target.value.replace(/\s*\n\s*/g, " ") })}
             ariaLabel={rotulo}
             placeholder={exemplo}
           />
@@ -585,11 +601,11 @@ function CamposDoPedido({
           </FormField>
         </div>
         {texto("responderPara", "Por Onde Responder", "Ex: compras@municipio.gov.br", true)}
-        {texto("localDeEntrega", "Local de Entrega ou Execução", "Ex: Almoxarifado Central", true)}
-        {texto("prazoDeEntrega", "Prazo de Entrega ou Execução", "Ex: 10 dias após a ordem", true)}
-        {texto("pagamento", "Pagamento", "Ex: até 30 dias após o aceite", true)}
-        {texto("garantia", "Garantia", "Opcional")}
-        {texto("outrasCondicoes", "Outras Condições", "Ex: frete incluído")}
+        {condicao("localDeEntrega", "Local de Entrega ou Execução", "Ex: Almoxarifado Central", true)}
+        {condicao("prazoDeEntrega", "Prazo de Entrega ou Execução", "Ex: 10 dias após a ordem", true)}
+        {condicao("pagamento", "Pagamento", "Ex: até 30 dias após o aceite", true)}
+        {condicao("garantia", "Garantia", "Opcional")}
+        {condicao("outrasCondicoes", "Outras Condições", "Ex: frete incluído")}
       </div>
 
       <Rodape

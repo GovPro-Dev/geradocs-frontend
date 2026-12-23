@@ -2202,6 +2202,8 @@ export function useCondicoesDaCompra(processoId: string, ligada: boolean) {
     queryFn: () => lerCondicoesDaCompra(processoId),
     enabled: processoId !== "" && ligada,
     gcTime: 0,
+    // É ajuda ao preenchimento: na falha, o formulário abre em branco na hora, sem esperar outra tentativa.
+    retry: false,
   })
 }
 
