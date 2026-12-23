@@ -212,6 +212,9 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
     HttpResponse.json({ warnings: [], coherence: [] }),
   ),
+  // O texto de outros documentos na seção (ADR-163 do back-end): por padrão, nada a trazer nem mudado.
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),
+  http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
 ]
 
 export const urlDaApi = API

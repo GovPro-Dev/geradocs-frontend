@@ -13,6 +13,7 @@ import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
 import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
 import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
+import type { OrigemUsada } from "@/lib/types"
 
 import { CampoDeOrientacao, OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 
@@ -25,6 +26,7 @@ import { CampoDeOrientacao, OrientacaoDaIaContexto } from "@/components/document
  * @param dica   de onde vem o texto, dito na dica, depois de "Sem IA:"
  * @param modo   substituir o texto da seção, ou acrescentar ao fim dele
  * @param texto  o texto a escrever, montado na hora do clique
+ * @param origem a seção de outro documento de onde o texto vem (§178): salvar guarda de onde ele veio
  */
 export interface Preenchimento {
   chave: string
@@ -33,6 +35,7 @@ export interface Preenchimento {
   dica: string
   modo: "substituir" | "acrescentar"
   texto: () => string
+  origem?: OrigemUsada
 }
 
 /** A origem "dados do processo" de um painel: rótulo e botão iguais em toda seção. */
@@ -116,7 +119,12 @@ export function CaminhosDaSecao({
     const escrito =
       origem.modo === "acrescentar" && anterior.trim() !== "" ? semLinhasEmBranco(`${anterior}\n${novo}`) : novo
     setTexto(escrito)
-    editor?.registrarEscrita?.({ anterior, escrito, rotulo: origem.rotulo })
+    editor?.registrarEscrita?.({
+      anterior,
+      escrito,
+      rotulo: origem.rotulo,
+      ...(origem.origem ? { origem: origem.origem } : {}),
+    })
   }
 
   return (

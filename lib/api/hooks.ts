@@ -215,6 +215,7 @@ import {
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
+import { lerOrigensDaSecao, lerOrigensMudadas, manterTextoDaOrigem } from "@/lib/api/reaproveitamento-client"
 import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
 import {
   confirmarSugestaoDeArquivamento,
@@ -336,6 +337,12 @@ export const chaves = {
     ["apontamentos-do-documento", processoId, tipo] as const,
   avisosDosDocumentos: (processoId: string) => ["avisos-do-documento", processoId] as const,
   avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
+  /** O que as seções trazem dos outros documentos (§178): muda com qualquer seção do processo. */
+  origensDoProcesso: (processoId: string) => ["origens-das-secoes", processoId] as const,
+  origensDaSecao: (processoId: string, tipo: TipoDocumento, secaoId: string) =>
+    ["origens-das-secoes", processoId, tipo, "secao", secaoId] as const,
+  origensMudadas: (processoId: string, tipo: TipoDocumento) =>
+    ["origens-das-secoes", processoId, tipo, "mudadas"] as const,
   conferencia: (processoId: string, manifestacaoId: string) =>
     ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
   despachos: (processoId: string, manifestacaoId: string) => ["despachos", processoId, manifestacaoId] as const,
@@ -627,6 +634,8 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       justificativaDispensa?: string
       /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
       propostaId?: string
+      /** De quais seções de outros documentos o texto foi trazido (§178). */
+      origens?: import("@/lib/types").OrigemUsada[]
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
@@ -642,6 +651,7 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       )
       // Os avisos do texto e os de coerência saem do texto salvo (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
       return queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
     },
   })
@@ -669,6 +679,7 @@ export function useTrocarModelo(processoId: string, tipo: TipoDocumento) {
     onSuccess: (documento) => {
       queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
     },
   })
 }
@@ -3160,6 +3171,39 @@ export function useAvisosDoDocumento(processoId: string, tipo: TipoDocumento, ha
     queryFn: () => lerAvisosDoDocumento(processoId, tipo),
     enabled: processoId !== "" && habilitado,
     staleTime: 0,
+  })
+}
+
+/** O que a seção pode trazer dos outros documentos (§178). Relido a cada abertura: a origem muda noutra tela. */
+export function useOrigensDaSecao(processoId: string, tipo: TipoDocumento, secaoId: string | null) {
+  return useQuery({
+    queryKey: chaves.origensDaSecao(processoId, tipo, String(secaoId)),
+    queryFn: () => lerOrigensDaSecao(processoId, tipo, String(secaoId)),
+    enabled: processoId !== "" && secaoId !== null,
+    staleTime: 0,
+  })
+}
+
+/** As seções do documento com texto trazido de uma origem que mudou (§178). */
+export function useOrigensMudadas(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.origensMudadas(processoId, tipo),
+    queryFn: () => lerOrigensMudadas(processoId, tipo),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** "Manter o Texto": a origem mudou, e a seção fica como está. */
+export function useManterTextoDaOrigem(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (origem: import("@/lib/types").OrigemDaSecao) => manterTextoDaOrigem(processoId, tipo, origem),
+    onSettled: () => {
+      // Também no erro: a origem que já saiu some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

@@ -8,6 +8,7 @@ import type { Elaboracao } from "@/lib/documentos/elaboracao";
 import { painelDaSecao, painelDoAssunto } from "@/lib/documentos";
 import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
+import { origensParaApi } from "@/lib/api/reaproveitamento-client";
 import type {
   AvisoDeNorma,
   ComparacaoDaRetificacao,
@@ -15,6 +16,7 @@ import type {
   DestinoDoBloco,
   ModeloDeEstrutura,
   MotivoSemLugar,
+  OrigemUsada,
   PreviaDaIaNaDivisao,
   PropostaDeDivisao,
   RetificacaoExterna,
@@ -703,6 +705,8 @@ export async function salvarSecao(
   justificativaDispensa?: string,
   /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
   propostaId?: string,
+  /** De quais seções de outros documentos o texto foi trazido (§178). */
+  origens: OrigemUsada[] = [],
 ): Promise<DocumentoEmElaboracao> {
   return mapear(
     await requisicaoProtegida<DocumentoApi>(
@@ -713,6 +717,7 @@ export async function salvarSecao(
           content: conteudo,
           dispensationJustification: justificativaDispensa,
           ...(propostaId ? { aiProposalId: propostaId } : {}),
+          ...(origens.length > 0 ? { reuses: origensParaApi(origens) } : {}),
         }),
       },
     ),

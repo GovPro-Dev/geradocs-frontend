@@ -95,6 +95,7 @@ export type { ConsultaAuditoria } from "@/lib/api/audit-client"
 export type { FichaParaSalvar, SecretariaParaSalvar } from "@/lib/api/access-client"
 import { dataHoraBrasiliaISO } from "@/lib/format"
 import type {
+  OrigemUsada,
   FormaDaDispensa,
   FundamentoDaDispensa,
   DocumentoGerado,
@@ -372,6 +373,8 @@ export interface AtualizarSecaoInput {
   justificativaDispensa?: string
   /** A proposta de IA de onde o texto veio (ADR-066); salvar é aceitá-la. */
   propostaId?: string
+  /** De quais seções de outros documentos o texto foi trazido (§178). */
+  origens?: OrigemUsada[]
 }
 
 export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoDocumento> {
@@ -382,6 +385,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
     input.conteudo,
     input.justificativaDispensa,
     input.propostaId,
+    input.origens,
   )
   const secao = documento.secoes.find((s) => s.id === input.secaoId)
   if (!secao) throw new Error(`Seção ${input.secaoId} não encontrada`)

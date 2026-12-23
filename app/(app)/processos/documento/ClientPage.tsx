@@ -29,6 +29,7 @@ import {
   useSecoes,
   useTemSessao,
   useAvisosDoDocumento,
+  useOrigensDaSecao,
   useVersoesExternas,
   useExemplosDeMercado,
   useOrcamentoSigiloso,
@@ -45,6 +46,7 @@ import { ClausulasCondicionais } from "@/components/documentos/clausulas-condici
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
+import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
 import {
@@ -74,7 +76,8 @@ import {
   rotuloDaVersao,
 } from "@/lib/dominio"
 import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
-import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
+import { comAOrigemDeNovo, origensParaTrazer } from "@/lib/dominio/reaproveitamento"
+import type { OrigemDaSecao, OrigemUsada, SecaoDocumento, StatusDocumento, TipoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
@@ -118,6 +121,16 @@ const PARAMETRO_DO_PAINEL = "painel"
  * etapa final, junto da versão nova.
  */
 const PARAMETRO_DA_RETIFICACAO = "retificar"
+/** O que a gravação leva da origem: qual é, e o resumo do texto que a pessoa viu (§178). */
+const usadaDe = ({ documento, secaoDeOrigem, resumo = "" }: OrigemDaSecao): OrigemUsada => ({
+  documento,
+  secaoDeOrigem,
+  resumo,
+})
+
+const mesmaOrigem = (usada: OrigemUsada, origem: { documento: TipoDocumento; secaoDeOrigem: string }) =>
+  usada.documento === origem.documento && usada.secaoDeOrigem === origem.secaoDeOrigem
+
 /**
  * `?secao=4&apontamento=…` abre na seção do apontamento e o destaca: é por onde o "Retificar" do painel de
  * apontamentos leva (ADR-114 do back-end). Sem seção, o apontamento do documento abre na primeira.
@@ -202,7 +215,11 @@ export default function EditorDocumento() {
     escrito: string
     rotulo: string
     ia: boolean
+    /** As origens de antes desta escrita: "Desfazer" as devolve junto com o texto (§178). */
+    origensDeAntes?: OrigemUsada[]
   } | null>(null)
+  /** O que foi trazido de outros documentos para a seção aberta e a gravação ainda não levou (§178). */
+  const [origensUsadas, setOrigensUsadas] = useState<OrigemUsada[]>([])
   const [rascunhoDaIaPendente, setRascunhoDaIaPendente] = useState(false)
   /** A proposta de IA registrada no servidor (ADR-066): salvar a aceita, descartar a rejeita. */
   const [propostaId, setPropostaId] = useState<string | null>(null)
@@ -231,6 +248,7 @@ export default function EditorDocumento() {
       setAtendimento(null)
       setItensDaProposta(null)
       setItensDaTroca(null)
+      setOrigensUsadas([])
       // `atendidosNoTexto` fica: é da seção onde o texto foi salvo, e volta a aparecer nela.
     }
     secaoAtivaRef.current = id
@@ -276,6 +294,8 @@ export default function EditorDocumento() {
   const active: SecaoDocumento | undefined = lista.find((s) => s.id === activeSection)
   // O estudo de mercado do ETP oferece as contratações achadas na pesquisa de preços (§175).
   const exemplos = useExemplosDeMercado(active?.painel === "ata" ? processoId : "")
+  // O que os outros documentos do processo já disseram sobre o assunto desta seção (§178).
+  const origens = useOrigensDaSecao(processoId, tipo, active?.id ?? null).data ?? []
   const sigilo = useOrcamentoSigiloso(processoId)
   const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
 
@@ -331,6 +351,7 @@ export default function EditorDocumento() {
     ...(rascunho.trim() === "" && foiDispensada(secao)
       ? { justificativaDispensa: secao.justificativaDispensa }
       : {}),
+    ...(origensUsadas.length > 0 ? { origens: origensUsadas } : {}),
   })
 
   /** Há texto na tela que ainda não está gravado na seção. */
@@ -407,10 +428,13 @@ export default function EditorDocumento() {
     {
       rascunho: igualAoGravado || textoDaIaIntocado ? textoSalvo : rascunho,
       orientacao: orientacaoDaSecao.texto,
+      origens: igualAoGravado ? [] : origensUsadas,
     },
-    { rascunho: textoSalvo, orientacao: "" },
+    { rascunho: textoSalvo, orientacao: "", origens: [] as OrigemUsada[] },
     (valores) => {
       setRascunho(valores.rascunho)
+      // O rascunho guardado antes de existir a origem não a tem.
+      setOrigensUsadas(valores.origens ?? [])
       setOrientacao({ secao: activeSection, texto: valores.orientacao, avisos: [] })
     },
   )
@@ -469,6 +493,7 @@ export default function EditorDocumento() {
           if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
           setItensDaProposta(null)
           setItensDaTroca(null)
+          setOrigensUsadas([])
           setSaved(true)
           setFontesDoRascunho(null)
           setRascunhoDaIaPendente(false)
@@ -570,6 +595,7 @@ export default function EditorDocumento() {
     setFontesDoRascunho(null)
     setRascunhoDaIaPendente(false)
     setRascunho(semLinhasEmBranco(active.conteudo ?? ""))
+    setOrigensUsadas([])
     showToast("Rascunho da IA descartado.")
   }
 
@@ -588,6 +614,7 @@ export default function EditorDocumento() {
       setRascunhoDaIaPendente(false)
     }
     setRascunho(escrita.anterior)
+    if (escrita.origensDeAntes) setOrigensUsadas(escrita.origensDeAntes)
     setEscrita(null)
     setItensDaTroca(null)
     showToast("Texto anterior restaurado.")
@@ -612,6 +639,20 @@ export default function EditorDocumento() {
     showToast("Revisão aplicada. Revise o texto e salve para aceitá-la.")
   }
 
+  /** Uma escrita sem IA (§114). A que vem de outro documento guarda também a origem, para a gravação levar (§178). */
+  const registrarEscrita = ({
+    origem,
+    ...nova
+  }: {
+    anterior: string
+    escrito: string
+    rotulo: string
+    origem?: OrigemUsada
+  }) => {
+    setEscrita({ secao: activeSection, ...nova, ia: false, origensDeAntes: origensUsadas })
+    if (origem) setOrigensUsadas([...origensUsadas.filter((usada) => !mesmaOrigem(usada, origem)), origem])
+  }
+
   /** A troca literal entra como as escritas sem IA (§114): "Desfazer" volta o texto, e salvar a grava. */
   const aplicarTroca = (pedido: TrocaPendente) => {
     if (!active || pedido.secao !== active.id) return
@@ -627,6 +668,14 @@ export default function EditorDocumento() {
       ids: [...(itensDaTroca?.secao === active.id ? itensDaTroca.ids : []), ...pedido.troca.apontamentoIds],
     })
     showToast("Troca aplicada. Revise o texto e salve.")
+  }
+
+  /** Traz de novo a origem que mudou (§178): troca o trecho antigo, ou acrescenta ao fim se ele já foi mudado. */
+  const trazerDeNovo = (origem: OrigemDaSecao) => {
+    const escrito = comAOrigemDeNovo(rascunho, origem.textoTrazido ?? "", origem.texto ?? "")
+    registrarEscrita({ anterior: rascunho, escrito, rotulo: origem.rotulo, origem: usadaDe(origem) })
+    setRascunho(escrito)
+    showToast("Texto da origem trazido. Revise e salve.")
   }
 
   const descartarAtendimento = (pedido: AtendimentoPendente) => {
@@ -764,6 +813,15 @@ export default function EditorDocumento() {
       modo: "acrescentar" as const,
       texto: () => anterior.texto,
     })),
+    ...origensParaTrazer(origens, rascunho).map((origem) => ({
+      chave: `origem-${origem.documento}-${origem.secaoDeOrigem}`,
+      rotulo: `${origem.rotulo}: ${origem.titulo}`,
+      botao: `Trazer de ${origem.rotulo}`,
+      dica: `acrescenta ao fim o texto de "${origem.titulo}" (${origem.rotulo}).`,
+      modo: "acrescentar" as const,
+      texto: () => origem.texto ?? "",
+      origem: usadaDe(origem),
+    })),
   ]
 
   const contextoDaOrientacao = {
@@ -779,8 +837,7 @@ export default function EditorDocumento() {
     // O que escreve na seção sem IA fica num lugar só (§114): o editor junta a
     // minuta e o modelo anterior às origens de cada painel.
     preenchimentos: preenchimentosDoEditor,
-    registrarEscrita: (nova: { anterior: string; escrito: string; rotulo: string }) =>
-      setEscrita({ secao: activeSection, ...nova, ia: false }),
+    registrarEscrita,
     ...(desfazerValido && escrita
       ? { desfazer: { rotulo: escrita.rotulo, ia: escrita.ia, onDesfazer: desfazerEscrita } }
       : {}),
@@ -1160,6 +1217,17 @@ export default function EditorDocumento() {
                 processoId={processoId}
                 tipo={tipo}
                 avisos={(avisosDoDocumento.data?.coerencia ?? []).filter((aviso) => aviso.secao?.codigo === active.id)}
+              />
+            </div>
+          ) : null}
+          {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
+              <MudancasNasOrigens
+                processoId={processoId}
+                tipo={tipo}
+                // A que acabou de ser trazida de novo espera só o salvamento.
+                origens={origens.filter((origem) => origem.mudou && !origensUsadas.some((usada) => mesmaOrigem(usada, origem)))}
+                onTrazer={trazerDeNovo}
               />
             </div>
           ) : null}
