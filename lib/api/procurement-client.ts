@@ -1269,6 +1269,9 @@ export interface OrigemDaColeta {
   conferida: boolean;
   /** Falso quando o preço gravado deixou de ser o do registro copiado. */
   precoConfere: boolean;
+  /** O código do catálogo pelo qual o preço foi buscado: a busca seguinte do item começa por ele (§170). */
+  codigoCatalogo: string | null;
+  tipoDoCatalogo: "MATERIAL" | "SERVICE" | null;
 }
 
 export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
@@ -1357,6 +1360,8 @@ interface OrigemDaApi {
   checkStatus: string;
   verified: boolean;
   priceMatchesOrigin: boolean;
+  catalogCode?: string | null;
+  catalogKind?: string | null;
 }
 
 function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
@@ -1375,6 +1380,8 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
     conferencia: valorConhecido(CONFERENCIA, origem.checkStatus) ?? "UNAVAILABLE",
     conferida: origem.verified,
     precoConfere: origem.priceMatchesOrigin,
+    codigoCatalogo: origem.catalogCode ?? null,
+    tipoDoCatalogo: origem.catalogKind === "MATERIAL" || origem.catalogKind === "SERVICE" ? origem.catalogKind : null,
   };
 }
 
