@@ -10,9 +10,9 @@ import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminh
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
-import { FORMA_DA_PREVISAO, type AchadoDoPca } from "@/lib/api/pca-client"
+import { FORMA_DA_PREVISAO, type AchadoDoPca, type ComparacaoComOPca } from "@/lib/api/pca-client"
 import { usePrevisaoNoPca } from "@/lib/api/hooks"
-import { formatBRL, formatNumeroBR } from "@/lib/format"
+import { formatBRL, formatNumeroBR, formatPercentualBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
@@ -196,6 +196,14 @@ export function PainelPca({
           </LinhaDeAtencao>
         )}
 
+        {dados.comparacao ? (
+          <ValorNoPca comparacao={dados.comparacao} />
+        ) : (
+          dados.achados.some((achado) => achado.previsto && achado.forma !== "DECLARADA" && achado.valorEstimado == null) && (
+            <p className="m-0 text-sm text-text-muted">O plano não traz o valor previsto: não há o que comparar.</p>
+          )
+        )}
+
         {/*
           O texto da seção, editável. A citação é rascunho: o parágrafo do
           inciso II sai pronto do que a plataforma conferiu, e quem assina
@@ -236,6 +244,21 @@ export function PainelPca({
         )}
       </div>
     </SectionBlock>
+  )
+}
+
+/** O previsto no plano ao lado do valor da contratação (§175). Só informa: a diferença não trava nada. */
+function ValorNoPca({ comparacao }: { comparacao: ComparacaoComOPca }) {
+  const { previsto, contratacao, diferenca, percentual, parcial } = comparacao
+  return (
+    <p className="m-0 rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
+      Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
+      <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
+      {diferenca === 0
+        ? "sem diferença"
+        : `${formatBRL(Math.abs(diferenca))}${percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`} ${diferenca > 0 ? "acima" : "abaixo"} do previsto`}
+      .{parcial && " A soma do plano não cobre todos os itens da demanda."}
+    </p>
   )
 }
 

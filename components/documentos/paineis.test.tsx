@@ -8,6 +8,7 @@ import { consultarPrecoDeReferencia } from "@/lib/api/procurement-client"
 import { secoesPorTipoBase } from "@/lib/documentos"
 import { metodoCitado } from "@/lib/dominio/estimativa"
 import { PENDENCIA_DO_ITEM } from "@/lib/dominio/pesquisa-de-precos"
+import { TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 import { partesDoTexto } from "@/lib/dominio/tabela"
 import { SEM_VALOR } from "@/lib/format"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
@@ -22,6 +23,7 @@ import {
 } from "@/lib/teste/preco-de-referencia"
 import { clienteDeConsultas, renderizar, renderizarCom, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+import { comOrcamentoSigiloso } from "@/lib/teste/valor-da-contratacao"
 import type { SecaoDocumento } from "@/lib/types"
 
 /**
@@ -1668,5 +1670,38 @@ describe("a memória do valor com CATMAT/CATSER", () => {
       "Painel de Preços",
     )
     expect(semCodigo).not.toContain("CATMAT")
+  })
+})
+
+describe("o painel de valor com o orçamento sigiloso (§175)", () => {
+  const abrir = (tipo: "TR" | "ETP") => {
+    const gravar = vi.fn()
+    comConsolidacao([])
+    renderizar(
+      <PainelDaSecao
+        secao={secao("Estimativas do Valor", "valor")}
+        processoId={PROCESSO}
+        rascunho=""
+        setRascunho={gravar}
+        gerando={false}
+        onGerarComIa={vi.fn()}
+        tipo={tipo}
+      />,
+    )
+    return gravar
+  }
+
+  it("no TR, o preenchimento cita o art. 24 no lugar da memória", async () => {
+    comOrcamentoSigiloso()
+    const gravar = abrir("TR")
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
+    expect(gravar).toHaveBeenCalledWith(TEXTO_DO_ORCAMENTO_SIGILOSO)
+  })
+
+  it("no ETP, que fica nos autos, nada muda", async () => {
+    comOrcamentoSigiloso()
+    abrir("ETP")
+    expect(await screen.findByText(/Memória de Cálculo/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
   })
 })

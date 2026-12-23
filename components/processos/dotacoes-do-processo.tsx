@@ -43,7 +43,7 @@ export function DotacoesDoProcesso({
   valorEstimado,
 }: {
   processoId: string
-  /** O valor do processo, para a cobertura ser visível — é o que "adequação" significa. */
+  /** O valor da contratação (§175), para a cobertura ser visível: é o que "adequação" significa. */
   valorEstimado: number
 }) {
   const dotacoes = useDotacoesDoProcesso(processoId)

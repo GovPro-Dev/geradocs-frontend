@@ -13,6 +13,8 @@ import {
   useRegistrarAlternativaDeMercado,
   useRemoverAlternativaDeMercado,
 } from "@/lib/api/hooks"
+import type { ExemplosDeMercado } from "@/lib/api/valor-da-contratacao-client"
+import type { Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const VAZIA = {
@@ -22,6 +24,24 @@ const VAZIA = {
   limitacoes: "",
   fonte: "",
   selecionada: false,
+}
+
+/**
+ * O preenchimento sem IA do estudo de mercado: as contratações de outros órgãos que a pesquisa de preços achou
+ * (§175). Sem nenhuma, a seção não o oferece. Acrescenta ao fim: a seção traz também as alternativas.
+ */
+export function exemplosNaSecao(exemplos: ExemplosDeMercado | undefined): Preenchimento[] {
+  if (!exemplos || exemplos.quantidade === 0) return []
+  return [
+    {
+      chave: "exemplos-de-mercado",
+      rotulo: "Contratações de outros órgãos",
+      botao: "Inserir Contratações de Outros Órgãos",
+      dica: `acrescenta ${exemplos.quantidade === 1 ? "a contratação semelhante" : `as ${exemplos.quantidade} contratações semelhantes`} da pesquisa de preços.`,
+      modo: "acrescentar",
+      texto: () => exemplos.texto,
+    },
+  ]
 }
 
 /** Pesquisa factual da seção 5; a IA só recebe o que foi registrado aqui. */

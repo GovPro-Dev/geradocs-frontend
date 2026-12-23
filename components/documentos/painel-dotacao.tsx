@@ -5,11 +5,18 @@ import Link from "next/link"
 import { InfoBanner, SectionBlock, Tag, Textarea } from "@/components/ui"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
-import { useDotacoesDoProcesso, usePrevisaoNoPca, useProcesso } from "@/lib/api/hooks"
+import {
+  useDotacoesDoProcesso,
+  useOrcamentoSigiloso,
+  usePrevisaoNoPca,
+  useProcesso,
+  useValorDaContratacao,
+} from "@/lib/api/hooks"
 import type { DotacaoOrcamentaria } from "@/lib/api/procurement-client"
+import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatBRL, parseValorBR } from "@/lib/format"
-import type { SecaoDocumento } from "@/lib/types"
+import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
@@ -38,6 +45,7 @@ export function PainelDotacao({
   gerando,
   onGerarComIa,
   comPrevisaoNoPca = false,
+  tipo,
 }: {
   secao: SecaoDocumento
   processoId: string
@@ -47,12 +55,18 @@ export function PainelDotacao({
   onGerarComIa: () => void
   /** Só o TR: a alínea 'j' pede a dotação **e** a previsão no PCA vigente. */
   comPrevisaoNoPca?: boolean
+  /** O documento aberto: o TR, o edital e o aviso não levam o orçamento sigiloso (§175). */
+  tipo?: TipoDocumento
 }) {
   const dotacoes = useDotacoesDoProcesso(processoId)
   const processo = useProcesso(processoId)
   const { verificacao } = usePrevisaoNoPca(comPrevisaoNoPca ? processoId : "")
+  // O valor é o mesmo da capa e dos outros documentos (§175): o da pesquisa completa, ou o declarado.
+  const valor = useValorDaContratacao(processoId)
+  const sigilo = useOrcamentoSigiloso(processoId)
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
 
-  if (dotacoes.isPending || processo.isPending) {
+  if (dotacoes.isPending || processo.isPending || valor.isPending || sigilo.isPending) {
     return (
       <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
         <InlineSpinner label="Consultando a dotação orçamentária do processo..." />
@@ -62,7 +76,7 @@ export function PainelDotacao({
 
   const creditos = dotacoes.data ?? []
   const total = creditos.reduce((soma, d) => soma + parseValorBR(d.valor), 0)
-  const estimado = processo.data?.valorEstimado ?? 0
+  const estimado = valor.data?.valor ?? processo.data?.valorEstimado ?? 0
   const falta = estimado - total
   const pca = comPrevisaoNoPca ? (verificacao.data ?? null) : null
   const previstos = pca?.achados.filter((a) => a.previsto).length ?? 0
@@ -137,7 +151,9 @@ export function PainelDotacao({
             creditos.length > 0
               ? [
                   dadosDoProcesso("escreve a partir dos créditos orçamentários declarados.", () =>
-                    textoDaDotacao(creditos, total, estimado, pca?.citacao),
+                    semOrcamento
+                      ? textoDaDotacaoSemValor(creditos, pca?.citacao)
+                      : textoDaDotacao(creditos, total, estimado, pca?.citacao),
                   ),
                 ]
               : []
@@ -232,6 +248,39 @@ export function textoDaDotacao(
         + " exercício.]"
       : "Os créditos indicados suportam integralmente a despesa estimada no exercício.",
     // A outra metade da alínea 'j'. Vazia nos demais documentos, que não a pedem.
+    ...(previsaoNoPca ? [previsaoNoPca] : []),
+  ].join("\n")
+}
+
+/**
+ * O parágrafo da dotação no documento que o fornecedor lê, com o orçamento sigiloso (§175): os créditos saem
+ * identificados, sem o montante, que deixaria deduzir o valor estimado.
+ */
+export function textoDaDotacaoSemValor(creditos: DotacaoOrcamentaria[], previsaoNoPca?: string): string {
+  const comFicha = creditos.some((c) => c.ficha)
+  return [
+    "A despesa decorrente desta contratação correrá à conta dos seguintes créditos"
+      + " orçamentários, na forma do Art. 92, VIII, da Lei 14.133/21:",
+    tabelaEmTexto([
+      [
+        "Unidade orçamentária",
+        "Programa de trabalho",
+        "Natureza da despesa",
+        "Fonte",
+        ...(comFicha ? ["Ficha"] : []),
+        "Exercício",
+      ],
+      ...creditos.map((c) => [
+        c.unidadeOrcamentaria,
+        c.programaDeTrabalho,
+        c.naturezaDaDespesa,
+        c.fonteDeRecurso,
+        ...(comFicha ? [c.ficha ?? ""] : []),
+        String(c.exercicio),
+      ]),
+    ]),
+    "O montante dos créditos não é divulgado: o orçamento estimado é sigiloso, nos termos do art. 24 da"
+      + " Lei nº 14.133/2021.",
     ...(previsaoNoPca ? [previsaoNoPca] : []),
   ].join("\n")
 }

@@ -123,6 +123,17 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/price-reference`, () =>
     HttpResponse.json({ items: [], total: 0, complete: false }),
   ),
+  // O valor da contratação (§175): sem pesquisa, vale o declarado no processo do caminho feliz.
+  http.get(`${API}/procurement-processes/:id/contract-value`, () =>
+    HttpResponse.json({
+      amount: processoApi.estimatedValue,
+      source: "DECLARED",
+      declared: processoApi.estimatedValue,
+      declaredDiffers: false,
+    }),
+  ),
+  http.get(`${API}/procurement-processes/:id/confidential-budget`, () => HttpResponse.json({ confidential: false })),
+  http.get(`${API}/procurement-processes/:id/market-examples`, () => HttpResponse.json({ count: 0, text: "" })),
   // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
   // achado a troca (lib/teste/conferencia-da-pesquisa.ts).
   http.get(`${API}/procurement-processes/:id/price-research/compliance`, () =>

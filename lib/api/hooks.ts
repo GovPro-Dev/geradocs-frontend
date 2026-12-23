@@ -60,6 +60,12 @@ import {
   type FiltrosDaBusca,
   type FiltrosDaBuscaPorTexto,
 } from "@/lib/api/busca-de-precos-client"
+import {
+  consultarExemplosDeMercado,
+  consultarOrcamentoSigiloso,
+  consultarValorDaContratacao,
+  decidirOrcamentoSigiloso,
+} from "@/lib/api/valor-da-contratacao-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
@@ -262,6 +268,9 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
+  valorDaContratacao: (id: string) => ["valor-da-contratacao", id] as const,
+  orcamentoSigiloso: (id: string) => ["orcamento-sigiloso", id] as const,
+  exemplosDeMercado: (id: string) => ["exemplos-de-mercado", id] as const,
   conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
   pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
   fornecedoresSugeridos: (id: string, itemId: string) => ["fornecedores-sugeridos", id, itemId] as const,
@@ -546,6 +555,7 @@ export function useAtualizarProcesso() {
       // O valor e o inciso são o que a conferência compara: mantê-la velha
       // mostraria um alerta que a edição acabou de resolver.
       void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processo.id) })
+      void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processo.id) })
       // Objeto, modalidade, valor e secretaria trocados viram aviso de coerência nos documentos (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processo.id) })
     },
@@ -1176,6 +1186,8 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
   void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end).
+  void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processoId) })
   // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
   void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
@@ -1907,6 +1919,61 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
 function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.precoDeReferencia(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+  recarregarValorDaContratacao(queryClient, processoId)
+}
+
+/** O valor da contratação sai do preço de referência, e a mudança dele avisa os documentos que citam o antigo (§175). */
+function recarregarValorDaContratacao(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+}
+
+/** O valor que todos os documentos do processo usam (§175). Relido a cada tela, como o preço de referência. */
+export function useValorDaContratacao(processoId: string) {
+  return useQuery({
+    queryKey: chaves.valorDaContratacao(processoId),
+    queryFn: () => consultarValorDaContratacao(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/** Se o orçamento do processo é sigiloso, e por quê (Art. 24, Lei 14.133/21; §175). */
+export function useOrcamentoSigiloso(processoId: string) {
+  return useQuery({
+    queryKey: chaves.orcamentoSigiloso(processoId),
+    queryFn: () => consultarOrcamentoSigiloso(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Declara o sigilo do orçamento, ou o retira com `null`. */
+export function useDecidirOrcamentoSigiloso(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (justificativa: string | null) => decidirOrcamentoSigiloso(processoId, justificativa),
+    onSuccess: async (sigilo) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima dela.
+      await queryClient.cancelQueries({ queryKey: chaves.orcamentoSigiloso(processoId) })
+      queryClient.setQueryData(chaves.orcamentoSigiloso(processoId), sigilo)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      // O TR, o edital e o aviso ganham ou perdem o bloco do Art. 24, e a versão gerada passa a dizer que mudou.
+      void queryClient.invalidateQueries({ queryKey: ["secoes", processoId] })
+    },
+  })
+}
+
+/** As contratações de outros órgãos que a pesquisa achou, para o estudo de mercado do ETP (§175). */
+export function useExemplosDeMercado(processoId: string) {
+  return useQuery({
+    queryKey: chaves.exemplosDeMercado(processoId),
+    queryFn: () => consultarExemplosDeMercado(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
 }
 
 /**
@@ -2006,6 +2073,7 @@ export function useDeclararIndiceDeAtualizacao(processoId: string) {
       queryClient.setQueryData(chaves.precoDeReferencia(processoId), referencia)
       void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+      recarregarValorDaContratacao(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })

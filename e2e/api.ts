@@ -321,6 +321,23 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
     rota.fulfill({ json: { items: [], total: 0, complete: false } }),
   )
+  // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
+  await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
+    rota.fulfill({
+      json: {
+        amount: processo.estimatedValue,
+        source: "DECLARED",
+        declared: processo.estimatedValue,
+        declaredDiffers: false,
+      },
+    }),
+  )
+  await page.route(`${API}/procurement-processes/*/confidential-budget`, (rota) =>
+    rota.fulfill({ json: { confidential: false } }),
+  )
+  await page.route(`${API}/procurement-processes/*/market-examples`, (rota) =>
+    rota.fulfill({ json: { count: 0, text: "" } }),
+  )
   // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
   // achado registra a própria rota depois desta.
   await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>

@@ -158,4 +158,55 @@ test.describe("dotação orçamentária", () => {
     // A IA continua ao lado: um rascunho não substitui o botão de gerar (§66).
     await expect(page.getByRole("button", { name: /Gerar com IA/ })).toBeVisible()
   })
+
+  test("com o orçamento sigiloso declarado na capa, o edital sai sem valor e cita o art. 24 (§175)", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comDotacoes(page)
+    await comDocumentoDe(page, "EDITAL", "12", "Da Dotação Orçamentária")
+    let justificativa: string | null = null
+    await page.route(`${API}/procurement-processes/*/confidential-budget`, async (rota) => {
+      if (rota.request().method() === "PUT") justificativa = (rota.request().postDataJSON() as { reason: string }).reason
+      if (rota.request().method() === "DELETE") justificativa = null
+      await rota.fulfill({
+        json: justificativa
+          ? { confidential: true, reason: justificativa, author: "Servidora", decidedAt: "2026-12-23T12:00:00Z" }
+          : { confidential: false },
+      })
+    })
+
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await page.getByRole("button", { name: "Tornar Sigiloso" }).click()
+    await page.getByLabel(/Justificativa do Sigilo/).fill("Mercado com poucos fornecedores.")
+    await page.getByRole("button", { name: "Gravar Sigilo" }).click()
+    await expect(page.getByText("Mercado com poucos fornecedores.")).toBeVisible()
+    expect(justificativa).toBe("Mercado com poucos fornecedores.")
+
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=edital`))
+    await expect(page.getByText(/Orçamento sigiloso \(Art\. 24\): não cite valores aqui/)).toBeVisible()
+    await page.getByRole("button", { name: /Da Dotação Orçamentária/ }).first().click()
+    await page.getByRole("button", { name: "Preencher com dados do processo" }).click()
+    await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045[\s\S]*art\. 24/)
+    await expect(page.locator("main textarea")).not.toHaveValue(/R\$/)
+  })
+
+  test("o estudo de mercado do ETP recebe as contratações achadas na pesquisa (§175)", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comDocumentoDe(page, "ETP", "5", "Levantamento de Mercado")
+    await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+    await page.route(`${API}/procurement-processes/*/market-examples`, (rota) =>
+      rota.fulfill({
+        json: {
+          count: 1,
+          text: "Contratações semelhantes:\n\nItem | Órgão comprador | Preço unitário | Data | Fonte\nPapel A4 | Município de Teste | R$ 24,90 | 10/12/2026 | PNCP",
+        },
+      }),
+    )
+
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
+    await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
+    await page.getByRole("button", { name: "Inserir Contratações de Outros Órgãos" }).click()
+    await expect(page.locator("main textarea").first()).toHaveValue(/Município de Teste \| R\$ 24,90/)
+  })
 })

@@ -21,6 +21,7 @@ import {
   usePrecoDeReferencia,
   useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
+  useOrcamentoSigiloso,
   useProcesso,
   useSecoes,
 } from "@/lib/api/hooks"
@@ -35,10 +36,11 @@ import {
   SEM_ITENS_NOS_DFDS,
   type MetodoDeApuracao,
 } from "@/lib/dominio/pesquisa-de-precos"
+import { documentoSemOrcamento, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
 import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
-import type { PainelSecao, Processo, SecaoDocumento } from "@/lib/types"
+import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
@@ -65,6 +67,8 @@ interface PainelProps {
    */
   gerando: boolean
   onGerarComIa: () => void
+  /** O documento aberto: o TR, o edital e o aviso não levam o orçamento sigiloso (§175). */
+  tipo?: TipoDocumento
 }
 
 /** Renderiza o painel da seção, quando ela tiver um. */
@@ -376,7 +380,11 @@ function PainelValor({
   setRascunho,
   gerando,
   onGerarComIa,
+  tipo,
 }: PainelProps) {
+  const sigilo = useOrcamentoSigiloso(processoId)
+  // Com o orçamento sigiloso, este documento cita o art. 24 no lugar da memória de cálculo (§175).
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
   const dfds = useDfdsDoProcesso(processoId)
   const processo = useProcesso(processoId)
   /*
@@ -508,7 +516,7 @@ function PainelValor({
     desconsiderado na Cotação, e a memória o gravaria no documento. O total segue na tela e troca
     quando a resposta chega; o "Preencher" volta com ela.
   */
-  const comOsNumeros = dfds.isSuccess && referencia.isSuccess && !referencia.isFetching
+  const comOsNumeros = dfds.isSuccess && referencia.isSuccess && !referencia.isFetching && !sigilo.isPending
 
   /*
     As linhas da memória. O item com preço apurado entra uma vez, com a quantidade consolidada, o
@@ -652,20 +660,22 @@ function PainelValor({
         </div>
       </div>
 
-      <AvisoDaMemoria
-        rascunho={rascunho}
-        setRascunho={setRascunho}
-        estimativa={estimativa}
-        comPesquisa={daPesquisa.length > 0}
-      />
+      {!semOrcamento && (
+        <AvisoDaMemoria
+          rascunho={rascunho}
+          setRascunho={setRascunho}
+          estimativa={estimativa}
+          comPesquisa={daPesquisa.length > 0}
+        />
+      )}
 
-      {comOsNumeros && precificados.length > 0 && fonte.trim() === "" && (
+      {!semOrcamento && comOsNumeros && precificados.length > 0 && fonte.trim() === "" && (
         <p className="mt-4 m-0 text-xs text-text-muted">
           Escolha a fonte para escrever a memória a partir dos itens.
         </p>
       )}
 
-      {referencia.isError && precificados.length > 0 && (
+      {!semOrcamento && referencia.isError && precificados.length > 0 && (
         <p className="mt-4 m-0 text-xs text-text-muted">
           A memória a partir dos itens depende do preço de referência. Recarregue a página.
         </p>
@@ -684,7 +694,14 @@ function PainelValor({
               Art. 23, § 1º não admite. Sem o preço de referência lido também não:
               a memória chamaria de preliminar um preço que a pesquisa pode ter apurado.
             */
-            comOsNumeros && precificados.length > 0 && fonte.trim() !== ""
+            semOrcamento
+              ? [
+                  dadosDoProcesso("cita o art. 24 no lugar do valor.", () => {
+                    showToast("Texto do orçamento sigiloso preenchido. Revise antes de salvar.")
+                    return TEXTO_DO_ORCAMENTO_SIGILOSO
+                  }),
+                ]
+              : comOsNumeros && precificados.length > 0 && fonte.trim() !== ""
               ? [
                   dadosDoProcesso("escreve a memória a partir dos itens precificados.", () => {
                     const texto = memoriaDoValor(

@@ -772,6 +772,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/contract-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contractValue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/demand-consolidation": {
         parameters: {
             query?: never;
@@ -1199,6 +1215,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/confidential-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["confidentialBudget"];
+        put: operations["declareConfidentialBudget"];
+        post?: never;
+        delete: operations["liftConfidentialBudget"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2452,6 +2484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["marketExamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/notice-publication": {
         parameters: {
             query?: never;
@@ -3650,6 +3698,16 @@ export interface components {
         ConditionalClausesResponse: {
             clauses: components["schemas"]["ConditionalClauseView"][];
         };
+        ConfidentialBudgetRequest: {
+            reason: string;
+        };
+        ConfidentialBudgetResponse: {
+            author?: string;
+            confidential: boolean;
+            /** Format: date-time */
+            decidedAt?: string;
+            reason?: string;
+        };
         ConfirmContextsRequest: {
             codes: string[];
         };
@@ -3718,6 +3776,14 @@ export interface components {
             description: string;
             title: string;
             topics: components["schemas"]["TopicView"][];
+        };
+        ContractValueResponse: {
+            amount: number;
+            declared: number;
+            declaredDiffers: boolean;
+            researched?: number;
+            /** @enum {string} */
+            source: "DECLARED" | "NONE" | "PRICE_RESEARCH";
         };
         ContractingContextsResponse: {
             catalogVersion: string;
@@ -4807,6 +4873,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        MarketExamplesResponse: {
+            /** Format: int32 */
+            count: number;
+            text: string;
+        };
         MembershipResponse: {
             active: boolean;
             /** Format: uuid */
@@ -5095,6 +5166,7 @@ export interface components {
             findings: components["schemas"]["FindingResponse"][];
             foreseen: boolean;
             plan?: components["schemas"]["PcaPlanResponse"];
+            valueComparison?: components["schemas"]["ValueComparisonResponse"];
         };
         Phase: {
             bidders: boolean;
@@ -6576,6 +6648,13 @@ export interface components {
             registrationNumber?: string;
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "PENDING_ACTIVATION";
+        };
+        ValueComparisonResponse: {
+            contract: number;
+            difference: number;
+            partial: boolean;
+            percent?: number;
+            planned: number;
         };
         Values: {
             cited: components["schemas"]["CitedValue"][];
@@ -8152,6 +8231,28 @@ export interface operations {
             };
         };
     };
+    contractValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractValueResponse"];
+                };
+            };
+        };
+    };
     consolidation: {
         parameters: {
             query?: never;
@@ -9010,6 +9111,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BundleResponseOptionResponse"][];
+                };
+            };
+        };
+    };
+    confidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
+                };
+            };
+        };
+    };
+    declareConfidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfidentialBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
+                };
+            };
+        };
+    };
+    liftConfidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
                 };
             };
         };
@@ -11394,6 +11565,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    marketExamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketExamplesResponse"];
+                };
             };
         };
     };

@@ -1,7 +1,12 @@
 "use client"
 
 import { Button, Tag } from "@/components/ui"
-import { useAtualizarProcesso, useDfdsDoProcesso, usePrecoDeReferencia } from "@/lib/api/hooks"
+import {
+  useAtualizarProcesso,
+  useDfdsDoProcesso,
+  usePrecoDeReferencia,
+  useValorDaContratacao,
+} from "@/lib/api/hooks"
 import { useToast } from "@/components/shared/providers"
 import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
 import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
@@ -38,6 +43,9 @@ import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format
  * <p>Na releitura do preço de referência, os valores da leitura anterior seguem na tela, e a capa
  * não deixa adotar: o número em cache pode ser o de antes de uma mudança na Cotação. O botão
  * diz "Conferindo o valor..." até a resposta chegar.
+ *
+ * <p>O valor que os documentos usam leva a etiqueta "Vale nos Documentos" (§175): o apurado quando a pesquisa
+ * está completa, senão o declarado. Quem diz qual é o servidor da API.
  */
 export function ConciliacaoDeValores({
   processoId,
@@ -48,6 +56,7 @@ export function ConciliacaoDeValores({
 }) {
   const dfds = useDfdsDoProcesso(processoId)
   const referencia = usePrecoDeReferencia(processoId)
+  const vale = useValorDaContratacao(processoId)
   const atualizar = useAtualizarProcesso()
   const showToast = useToast()
 
@@ -87,6 +96,8 @@ export function ConciliacaoDeValores({
    */
   const sugerido = calculo == null ? null : calculo.completo ? calculo.total : preliminar
 
+  const origem = vale.isError ? undefined : vale.data?.origem
+
   return (
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
@@ -94,6 +105,7 @@ export function ConciliacaoDeValores({
           rotulo="Declarado na abertura"
           valor={valorDeclarado}
           detalhe="Referência de planejamento"
+          vale={origem === "DECLARED"}
         />
         <Valor
           rotulo="Estimativa preliminar dos DFDs"
@@ -103,6 +115,7 @@ export function ConciliacaoDeValores({
         <Valor
           rotulo="Apurado na pesquisa"
           valor={calculo == null ? null : calculo.total}
+          vale={origem === "PRICE_RESEARCH" && calculo != null}
           detalhe={
             calculo == null
               ? "Art. 23, Lei 14.133/21"
@@ -159,8 +172,11 @@ function Valor({
   rotulo,
   valor,
   detalhe,
+  vale = false,
 }: {
   rotulo: string
+  /** É o valor que os documentos do processo usam agora. */
+  vale?: boolean
   /** `null` quando o valor não pôde ser lido: a capa não mostra zero no lugar dele. */
   valor: number | null
   detalhe: string
@@ -172,6 +188,11 @@ function Valor({
         {valor == null ? SEM_VALOR : formatBRL(valor)}
       </div>
       <div className="text-xs text-text-3">{detalhe}</div>
+      {vale && (
+        <div className="mt-1">
+          <Tag tone="info">Vale nos Documentos</Tag>
+        </div>
+      )}
     </div>
   )
 }

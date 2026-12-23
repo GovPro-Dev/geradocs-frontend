@@ -88,6 +88,19 @@ export interface VerificacaoPca {
   /** O parágrafo que entra na seção, para a pessoa ler antes de gravar. */
   citacao?: string;
   achados: AchadoDoPca[];
+  /** O previsto no plano ao lado do valor da contratação (§175); nulo quando falta um dos dois. */
+  comparacao: ComparacaoComOPca | null;
+}
+
+export interface ComparacaoComOPca {
+  previsto: number;
+  contratacao: number;
+  /** O quanto a contratação passa do previsto; negativo quando fica abaixo. */
+  diferenca: number;
+  /** A diferença em porcentagem do previsto; nula com previsão de R$ 0,00. */
+  percentual: number | null;
+  /** A soma do plano não cobre a contratação inteira. */
+  parcial: boolean;
 }
 
 interface PlanoApi {
@@ -116,6 +129,13 @@ interface VerificacaoApi {
     estimatedValue?: number;
     declaredNote?: string;
   }[];
+  valueComparison?: {
+    planned: number;
+    contract: number;
+    difference: number;
+    percent?: number | null;
+    partial: boolean;
+  } | null;
 }
 
 function mapearPlano(plano: PlanoApi): PlanoPca {
@@ -147,6 +167,15 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
       valorEstimado: achado.estimatedValue,
       notaDeclarada: achado.declaredNote,
     })),
+    comparacao: resposta.valueComparison
+      ? {
+          previsto: resposta.valueComparison.planned,
+          contratacao: resposta.valueComparison.contract,
+          diferenca: resposta.valueComparison.difference,
+          percentual: resposta.valueComparison.percent ?? null,
+          parcial: resposta.valueComparison.partial,
+        }
+      : null,
   };
 }
 
