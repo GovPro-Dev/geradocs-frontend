@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 import { Button, Checkbox, FormField, InfoBanner, Input, QuantityInput } from "@/components/ui"
 import { IconPencil, IconPlus, IconSparkles, IconTrash } from "@/components/ui/icons"
@@ -23,12 +23,22 @@ import {
   linhasDaProposta,
   linhasDosItens,
   oQueFaltaNasLinhas,
+  soComItensDaDemanda,
 } from "@/lib/dominio/itens-da-solucao"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
-import { formatNumeroBR } from "@/lib/format"
+import { formatNumeroBR, parseValorBR } from "@/lib/format"
 import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const chaveDosItens = (alternativaId: string) => `itens-da-solucao:${alternativaId}`
+
+/** A chave é só da tela: sem ela, o que um campo guarda passaria ao item que toma o lugar do removido. */
+interface LinhaNaTela {
+  chave: string
+  linha: LinhaDaSolucao
+}
+
+const naTela = (linhas: readonly LinhaDaSolucao[]): LinhaNaTela[] =>
+  linhas.map((linha) => ({ chave: crypto.randomUUID(), linha }))
 
 const mensagem = (erro: unknown, padrao: string) => (erro instanceof Error && erro.message ? erro.message : padrao)
 
@@ -126,16 +136,28 @@ function CamposDaSolucao({
   const propor = useProporItensDaSolucao(processoId)
   const estadoDaIa = useEstadoDaIa()
   const motivoId = useId()
+  const naDemanda = demanda.map((item) => item.id)
   const [base] = useState(() => {
-    const gravadas = linhasDosItens(alternativa.itens, demanda.map((item) => item.id))
+    const gravadas = linhasDosItens(alternativa.itens, naDemanda)
     return { linhas: gravadas.length === 0 ? [LINHA_VAZIA] : gravadas }
   })
-  const [linhas, setLinhas] = useState<LinhaDaSolucao[]>(base.linhas)
-  const [antesDaIa, setAntesDaIa] = useState<LinhaDaSolucao[] | null>(null)
-  const local = useRascunhoLocal(chaveDosItens(alternativa.id), { linhas }, base, (valores) => setLinhas(valores.linhas))
+  const [naLista, setNaLista] = useState(() => naTela(base.linhas))
+  const [antesDaIa, setAntesDaIa] = useState<LinhaNaTela[] | null>(null)
+  const linhas = naLista.map(({ linha }) => linha)
+  // O DFD pode ter mudado depois do rascunho: a marca do item que saiu não aparece na tela e não pode voltar.
+  const local = useRascunhoLocal(chaveDosItens(alternativa.id), { linhas }, base, (valores) =>
+    setNaLista(naTela(soComItensDaDemanda(valores.linhas, naDemanda))),
+  )
+  // A resposta da IA chega segundos depois do clique: o Desfazer guarda as linhas da chegada, e não as do clique.
+  const daChegada = useRef(naLista)
+  useEffect(() => {
+    daChegada.current = naLista
+  }, [naLista])
 
-  const trocar = (posicao: number, mudanca: Partial<LinhaDaSolucao>) =>
-    setLinhas((atuais) => atuais.map((linha, i) => (i === posicao ? { ...linha, ...mudanca } : linha)))
+  const trocar = (chave: string, mudanca: Partial<LinhaDaSolucao>) =>
+    setNaLista((atuais) =>
+      atuais.map((atual) => (atual.chave === chave ? { chave, linha: { ...atual.linha, ...mudanca } } : atual)),
+    )
   const falta = oQueFaltaNasLinhas(linhas)
   const ocupado = salvar.isPending || propor.isPending
 
@@ -146,8 +168,8 @@ function CamposDaSolucao({
           showToast("A IA não achou outro item: esta solução compra o que os DFDs pediram.")
           return
         }
-        setAntesDaIa(linhas)
-        setLinhas(linhasDaProposta(proposta))
+        setAntesDaIa(daChegada.current)
+        setNaLista(naTela(linhasDaProposta(proposta)))
       },
       onError: (erro) => {
         // O limite do plano abre o aviso próprio (ADR 109).
@@ -158,7 +180,7 @@ function CamposDaSolucao({
 
   const gravar = () =>
     salvar.mutate(
-      { alternativaId: alternativa.id, linhas },
+      { alternativaId: alternativa.id, linhas: soComItensDaDemanda(linhas, naDemanda) },
       {
         onSuccess: () => {
           local.concluir()
@@ -184,38 +206,41 @@ function CamposDaSolucao({
           </Button>
         )}
       </div>
-      {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
-      {antesDaIa && (
-        <InfoBanner tone="info">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>Proposta da IA. Confira cada item e a conta antes de salvar.</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setLinhas(antesDaIa)
-                setAntesDaIa(null)
-              }}
-            >
-              Desfazer
-            </Button>
-          </span>
-        </InfoBanner>
-      )}
+      {/* Enquanto a IA responde ou a lista é salva, o que se digitasse aqui se perderia na resposta. */}
+      <fieldset disabled={ocupado} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0 disabled:opacity-60">
+        {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
+        {antesDaIa && (
+          <InfoBanner tone="info">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>Proposta da IA. Confira cada item e a conta antes de salvar.</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setNaLista(antesDaIa)
+                  setAntesDaIa(null)
+                }}
+              >
+                Desfazer
+              </Button>
+            </span>
+          </InfoBanner>
+        )}
 
-      {linhas.length === 0 && (
-        <p className="m-0 text-sm text-text-3">Sem itens aqui, o processo cota os itens dos DFDs.</p>
-      )}
-      {linhas.map((linha, posicao) => (
-        <CamposDoItem
-          key={posicao}
-          numero={posicao + 1}
-          linha={linha}
-          demanda={demanda}
-          onTrocar={(mudanca) => trocar(posicao, mudanca)}
-          onRemover={() => setLinhas((atuais) => atuais.filter((_, i) => i !== posicao))}
-        />
-      ))}
+        {linhas.length === 0 && (
+          <p className="m-0 text-sm text-text-3">Sem itens aqui, o processo cota os itens dos DFDs.</p>
+        )}
+        {naLista.map(({ chave, linha }, posicao) => (
+          <CamposDoItem
+            key={chave}
+            numero={posicao + 1}
+            linha={linha}
+            demanda={demanda}
+            onTrocar={(mudanca) => trocar(chave, mudanca)}
+            onRemover={() => setNaLista((atuais) => atuais.filter((atual) => atual.chave !== chave))}
+          />
+        ))}
+      </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={falta !== null || ocupado} ariaDescribedBy={motivoId} onClick={gravar}>
@@ -225,7 +250,8 @@ function CamposDaSolucao({
           size="sm"
           variant="secondary"
           icon={<IconPlus size={13} />}
-          onClick={() => setLinhas((atuais) => [...atuais, LINHA_VAZIA])}
+          disabled={ocupado}
+          onClick={() => setNaLista([...naLista, ...naTela([LINHA_VAZIA])])}
         >
           Adicionar Item
         </Button>
@@ -294,7 +320,8 @@ function CamposDoItem({
           />
         </FormField>
       </div>
-      {linha.falta && <InfoBanner tone="warning">{linha.falta}</InfoBanner>}
+      {/* O que falta é a quantidade: informada, o pedido sai da tela. */}
+      {linha.falta && parseValorBR(linha.quantidade) <= 0 && <InfoBanner tone="warning">{linha.falta}</InfoBanner>}
       {demanda.length > 0 && (
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-1 p-0 text-sm font-medium text-text-2">No lugar de</legend>

@@ -218,6 +218,8 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
   // As condições da compra que os documentos já dizem (§180): nenhum documento disse nada.
   http.get(`${API}/procurement-processes/:id/purchase-conditions`, () => HttpResponse.json([])),
+  // As alternativas de mercado do ETP (§181): por padrão, nenhuma. Quem testa a solução escolhida declara a sua.
+  http.get(`${API}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])),
 ]
 
 export const urlDaApi = API

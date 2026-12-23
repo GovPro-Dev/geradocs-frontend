@@ -446,7 +446,9 @@ function CamposDoPedido({
     const dados = pedido ? dadosDoPedido(pedido) : pedidoNovo(pedidos, dataBrasiliaISO(), condicoes)
     // O item que saiu da demanda não pode ir no pedido. Sem nenhum marcado, vão todos.
     const naDemanda = dados.itens.filter((id) => demanda.some((item) => item.id === id))
-    return { ...dados, itens: naDemanda.length > 0 ? naDemanda : demanda.map((item) => item.id) }
+    // No pedido novo, a saída de um item diz que a compra mudou: o que entrou no lugar dele não pode ficar de fora.
+    const mudou = !pedido && naDemanda.length < dados.itens.length
+    return { ...dados, itens: naDemanda.length > 0 && !mudou ? naDemanda : demanda.map((item) => item.id) }
   })
   const [dados, setDados] = useState(inicial)
   const [sugerindo, setSugerindo] = useState(false)

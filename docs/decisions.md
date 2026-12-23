@@ -2311,9 +2311,12 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 
 - **Contexto.** O DFD pede toner; o ETP pode escolher pagar por página impressa. A Cotação seguia pedindo preço do toner, e só dava para escolher a solução ao registrá-la. Contrato do back-end: ADR-166 (etapa 8A do plano da cotação).
 - **"Escolher Esta Solução"** em cada alternativa do ETP. A escolhida mostra "O que se Cota": os itens dos DFDs ou os dela, com a quantidade, o que substituem e a conta. Nas outras aparece só o que já foi informado.
-- **Os itens são digitados ou propostos pela IA.** A proposta preenche o formulário e não grava: a pessoa confere, completa o que falta e salva. "Desfazer" devolve o que estava. Sem IA, o botão não aparece.
+- **Os itens são digitados ou propostos pela IA.** A proposta preenche o formulário e não grava: a pessoa confere, completa o que falta e salva. "Desfazer" devolve o que estava. Enquanto a IA lê ou a lista é salva, os campos ficam desabilitados: o digitado se perderia na resposta. Sem IA, o botão não aparece.
 - **A conta é conferida no servidor da API.** O número que não vem dos DFDs aparece em "Confirme"; a conta que não fecha e o DFD que mudou depois dela, em aviso. Nada trava.
-- **Quem lê preço lê `itensCotados`:** a busca de preços, o registro de preço, o pedido ao fornecedor e o painel de valor do ETP e do TR. As quantidades do ETP e a demanda consolidada seguem em `itens`, e a memória das quantidades ganha a tabela da conversão.
-- **Na capa,** a estimativa preliminar dos DFDs não é oferecida como valor do processo quando a solução compra outro item: ela é o preço de outra coisa.
+- **Quem lê preço lê `itensCotados`:** a busca de preços, o registro de preço, o pedido ao fornecedor e o painel de valor do ETP e do TR. As quantidades do ETP e a demanda consolidada seguem em `itens`, e a memória das quantidades ganha a tabela de tudo o que se compra: os itens da solução, com a conta, e os dos DFDs que continuam. Sem conseguir ler a solução, a memória não é oferecida.
+- **O item substituído que já tinha preço** aparece na Cotação como "substituído na solução escolhida", e sai da memória do preço de referência. Ele está na demanda: mandar incluí-lo nela seria falso.
+- **O item com preço que não se cota mais** aparece como "fora do que se cota", e a memória pede para conferir se ele ainda se compra. O rótulo antigo, "fora da demanda consolidada", mandava incluir no DFD o item que era só de outra solução, e que nenhuma secretaria pediu.
+- **O pedido novo ao fornecedor marca tudo o que se cota** quando algum item do anterior saiu. A correção segue com os itens do ofício dela.
+- **Na capa,** a estimativa preliminar dos DFDs não é oferecida como valor do processo quando a solução compra outra coisa: outro item, ou o mesmo em outra quantidade. A comparação é por id e quantidade, em `compraDifereDaDemanda`.
 - **Onde fica:** `components/documentos/itens-da-solucao.tsx`, `lib/dominio/itens-da-solucao.ts` e os hooks `useSalvarItensDaSolucao` e `useProporItensDaSolucao`.
 - **Regressão:** sem itens na solução escolhida, tudo se cota e se mostra como antes.

@@ -325,6 +325,8 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
     rota.fulfill({ json: { items: [], pricedItems: [], incongruences: [] } }),
   )
+  // Nenhuma alternativa de mercado (§181): sem a resposta, a memória das quantidades não é oferecida.
+  await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
   // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
   await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
     rota.fulfill({

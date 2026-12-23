@@ -76,12 +76,14 @@ import {
   porItem,
   ROTULO_DO_METODO,
   SEM_ITENS_NOS_DFDS,
+  SUBSTITUIDO_NA_SOLUCAO,
   textoDaAnaliseCritica,
   textoDasFontes,
   textoDaSerie,
   textoDoPrecoDeReferencia,
   usouFontePrioritaria,
 } from "@/lib/dominio/pesquisa-de-precos";
+import { itensSubstituidos } from "@/lib/dominio/itens-da-solucao";
 import {
   FONTE_EM_BRANCO,
   type FormularioDaFonte,
@@ -1225,6 +1227,10 @@ const semItemNaDemanda = (dados: PrecoDeReferencia) =>
 /** Há preço coletado, de qualquer item, considerado ou não. */
 const comPrecoColetado = (dados: PrecoDeReferencia) => dados.itens.some((item) => item.coletados > 0);
 
+const NENHUM: ReadonlySet<string> = new Set();
+
+const MarcaDoSubstituido = () => <span className="ml-2 text-xs text-text-muted">{SUBSTITUIDO_NA_SOLUCAO}</span>;
+
 /**
  * Os números da seção 5, como o servidor da API os calculou.
  *
@@ -1233,8 +1239,19 @@ const comPrecoColetado = (dados: PrecoDeReferencia) => dados.itens.some((item) =
  * preço, isto é, quando algum item da demanda tem preço considerado. É a regra do painel de valor e
  * da capa: só com preço de item que saiu da demanda, ou com todos os preços do item desconsiderados,
  * declarar não muda nada.
+ *
+ * <p>O item que a solução escolhida substituiu está na demanda e não se compra (§181): a tela o identifica
+ * assim.
  */
-function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferencia; processo: Processo | undefined }) {
+function NumerosDoPrecoDeReferencia({
+  dados,
+  processo,
+  substituidos,
+}: {
+  dados: PrecoDeReferencia;
+  processo: Processo | undefined;
+  substituidos: ReadonlySet<string>;
+}) {
   if (semItemNaDemanda(dados)) return <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>;
   if (!comPrecoColetado(dados)) {
     return (
@@ -1262,7 +1279,10 @@ function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferen
             <tbody>
               {dados.itens.map((item) => (
                 <tr key={item.itemId} className="border-b border-border-soft">
-                  <td className="py-2 pr-3 text-text-1">{item.descricao}</td>
+                  <td className="py-2 pr-3 text-text-1">
+                    {item.descricao}
+                    {substituidos.has(item.itemId) && <MarcaDoSubstituido />}
+                  </td>
                   <td className="py-2 pr-3 text-right font-mono text-text-3">{item.considerados}</td>
                   <td className="py-2 pr-3 text-right font-mono text-text-3">
                     {item.serie ? formatPrecoUnitario(item.serie.media) : SEM_VALOR}
@@ -1298,8 +1318,12 @@ function NumerosDoPrecoDeReferencia({ dados, processo }: { dados: PrecoDeReferen
               <tr key={item.itemId} className="border-b border-border-soft">
                 <td className="py-2 pr-3 text-text-1">
                   {item.descricao}
-                  {item.pendencia && (
-                    <span className="ml-2 text-xs text-tint-warning-fg">{PENDENCIA_DO_ITEM[item.pendencia]}</span>
+                  {substituidos.has(item.itemId) ? (
+                    <MarcaDoSubstituido />
+                  ) : (
+                    item.pendencia && (
+                      <span className="ml-2 text-xs text-tint-warning-fg">{PENDENCIA_DO_ITEM[item.pendencia]}</span>
+                    )
                   )}
                 </td>
                 <td className="py-2 pr-3 text-right font-mono text-text-3">
@@ -1429,6 +1453,14 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
   const conferencia = useConferenciaDaPesquisa(props.processoId);
   const conferida = conferencia.isSuccess ? conferencia.data : undefined;
+  /*
+    O servidor da API dá a mesma pendência ao item que saiu da compra e ao que a solução escolhida substituiu
+    (§181). A demanda os separa, e só com item assim a seção depende dela.
+  */
+  const consolidacao = useConsolidacaoDaDemanda(props.processoId);
+  const comItemFora = referencia.data?.itens.some((item) => item.pendencia === "fora-da-demanda") === true;
+  const substituidos = consolidacao.isSuccess ? itensSubstituidos(consolidacao.data) : NENHUM;
+  const sabeOQueSaiu = !comItemFora || (consolidacao.isSuccess && !consolidacao.isFetching);
 
   if (referencia.isPending) {
     return (
@@ -1440,7 +1472,10 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
 
   // A releitura que falhou deixa o cálculo antigo no cache: a tela não o usa, diz o erro.
   const dados = referencia.isError ? undefined : referencia.data;
-  const comPesquisa = dados !== undefined && comPrecoColetado(dados);
+  // O preço do item substituído não embasa a compra: só com ele não há memória a escrever.
+  const comPesquisa =
+    dados !== undefined
+    && comPrecoColetado({ ...dados, itens: dados.itens.filter((item) => !substituidos.has(item.itemId)) });
 
   return (
     <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
@@ -1448,7 +1483,16 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
         {referencia.isError ? (
           <p className="m-0 text-sm text-danger">{fraseDoErro(CALCULO_NAO_FEITO, referencia.error)}</p>
         ) : (
-          <NumerosDoPrecoDeReferencia dados={referencia.data} processo={processo.data} />
+          <NumerosDoPrecoDeReferencia
+            dados={referencia.data}
+            processo={processo.data}
+            substituidos={substituidos}
+          />
+        )}
+        {comItemFora && consolidacao.isError && (
+          <p className="m-0 text-sm text-danger">
+            {fraseDoErro("Não foi possível conferir os itens fora do cálculo.", consolidacao.error)}
+          </p>
         )}
 
         <NormaDoProcesso processoId={props.processoId} somenteLeitura={processo.data?.encerradoEm != null} />
@@ -1463,6 +1507,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           <TetoDaCmed
             processoId={props.processoId}
             itensDaReferencia={dados.itens}
+            substituidos={substituidos}
             somenteLeitura={processo.data?.encerradoEm != null}
           />
         )}
@@ -1500,10 +1545,14 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           setTexto={props.setRascunho}
           preenchimentos={
             // Sem item na demanda a memória só teria o total zero: o preenchimento não é oferecido.
-            dados !== undefined && comPesquisa && !semItemNaDemanda(dados) && !referencia.isFetching
+            dados !== undefined && comPesquisa && sabeOQueSaiu && !semItemNaDemanda(dados) && !referencia.isFetching
               ? [
                   dadosDoProcesso("escreve a memória de cálculo a partir da série de preços.", () =>
-                    textoDoPrecoDeReferencia(dados, { coletas: coletas.data, conferencia: conferida }),
+                    textoDoPrecoDeReferencia(dados, {
+                      coletas: coletas.data,
+                      conferencia: conferida,
+                      substituidos,
+                    }),
                   ),
                 ]
               : []

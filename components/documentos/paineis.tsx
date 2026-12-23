@@ -26,8 +26,8 @@ import {
   useProcesso,
   useSecoes,
 } from "@/lib/api/hooks"
-import type { AlternativaDeMercado, DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
-import { conversaoDaSolucao } from "@/lib/dominio/itens-da-solucao"
+import type { DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
+import { conversaoDaSolucao, cotadosDaSolucao, type ItemDaCompra, itensDaCompra } from "@/lib/dominio/itens-da-solucao"
 import { metodoCitado } from "@/lib/dominio/estimativa"
 import { fonteDeclarada, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
 import {
@@ -212,9 +212,18 @@ function PainelQuantidades({
   const showToast = useToast()
 
   const itens = consolidacao.data?.itens ?? []
-  // A solução que compra outra coisa entra na memória com a conta que a liga ao que os DFDs pediram (§181).
+  // A solução que compra outra coisa entra na memória com tudo o que se compra e a conta que a liga aos DFDs (§181).
   const alternativas = useAlternativasDeMercado(processoId)
-  const solucao = alternativas.data?.find((alternativa) => alternativa.selecionada && alternativa.itens.length > 0)
+  const escolhida = alternativas.isSuccess
+    ? alternativas.data.find((alternativa) => alternativa.selecionada && alternativa.itens.length > 0)
+    : undefined
+  const solucao = escolhida && {
+    nome: escolhida.nome,
+    compra: itensDaCompra(escolhida.itens, consolidacao.data?.itensCotados ?? []),
+  }
+  // Em erro ou em releitura não se sabe o que se compra agora, e a memória gravaria a quantidade errada.
+  const sabeOQueSeCompra =
+    consolidacao.isSuccess && !consolidacao.isFetching && alternativas.isSuccess && !alternativas.isFetching
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
@@ -231,9 +240,18 @@ function PainelQuantidades({
           <TabelaDeQuantidades itens={itens} />
           {solucao && (
             <InfoBanner tone="info">
-              {`Na solução escolhida (${solucao.nome}), cota-se: ${solucao.itens
-                .map((item) => `${item.descricao}, ${formatNumeroBR(item.quantidade)} ${rotuloDaUnidade(item.unidade)}`)
+              {`Na solução escolhida (${solucao.nome}), cota-se: ${solucao.compra
+                .map((item) =>
+                  item.quantidade === null
+                    ? `${item.descricao}, quantidade não somável`
+                    : `${item.descricao}, ${formatNumeroBR(item.quantidade)} ${rotuloDaUnidade(item.unidade)}`,
+                )
                 .join("; ")}.`}
+            </InfoBanner>
+          )}
+          {alternativas.isError && (
+            <InfoBanner tone="warning">
+              Não foi possível carregar a solução escolhida, e a memória depende dela. Recarregue a página.
             </InfoBanner>
           )}
         </div>
@@ -260,7 +278,7 @@ function PainelQuantidades({
           texto={rascunho}
           setTexto={setRascunho}
           preenchimentos={
-            itens.length > 0 && !alternativas.isLoading
+            itens.length > 0 && sabeOQueSeCompra
               ? [
                   dadosDoProcesso("escreve a memória a partir das quantidades dos DFDs.", () => {
                     const texto = memoriaDasQuantidades(itens, solucao)
@@ -330,7 +348,7 @@ function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
  */
 export function memoriaDasQuantidades(
   itens: ItemConsolidado[],
-  solucao?: Pick<AlternativaDeMercado, "nome" | "itens">,
+  solucao?: { nome: string; compra: ItemDaCompra[] },
 ): string {
   // Em tabela (§100): uma linha por pedido de secretaria e, quando mais de uma
   // pediu o mesmo item, a linha do total dele. Unidades divergentes não somam,
@@ -364,7 +382,7 @@ export function memoriaDasQuantidades(
     "As quantidades abaixo resultam da consolidação dos Documentos de Formalização de Demanda "
       + "apresentados pelas secretarias requisitantes:",
     tabelaEmTexto([["Item", ...(comCodigo ? ["CATMAT/CATSER"] : []), "Secretaria", "Quantidade", "Unidade"], ...linhas]),
-    ...(solucao ? [conversaoDaSolucao(solucao.nome, solucao.itens)] : []),
+    ...(solucao ? [conversaoDaSolucao(solucao.nome, solucao.compra)] : []),
     "[Descrever o critério que fundamenta as quantidades (histórico de consumo, demanda "
       + "projetada, número de unidades atendidas) e os documentos que lhe dão suporte.]",
   ].join("\n")
@@ -461,18 +479,22 @@ function PainelValor({
 
   /*
     A solução escolhida pode comprar outra coisa (§181): o item do DFD que ela substitui sai da conta, e o
-    dela entra, com a quantidade dela e sem preço preliminar.
+    dela entra, com a quantidade dela e sem preço preliminar. O item que está nos dois é o dela.
   */
   const pedidos = new Set((consolidacao.data?.itens ?? []).map((item) => chaveDoItem(item.descricao)))
-  const cotados = new Set((consolidacao.data?.itensCotados ?? []).map((item) => chaveDoItem(item.descricao)))
-  const daSolucao = (consolidacao.data?.itensCotados ?? []).filter((item) => !pedidos.has(chaveDoItem(item.descricao)))
+  const daSolucao = consolidacao.data ? cotadosDaSolucao(consolidacao.data) : []
+  const continuam = new Set(
+    (consolidacao.data?.itensCotados ?? [])
+      .filter((item) => !daSolucao.includes(item))
+      .map((item) => chaveDoItem(item.descricao)),
+  )
   const linhasCotadas = [
     ...(dfds.data ?? []).map((dfd) => ({
       nomeDoArquivo: dfd.nomeDoArquivo,
       secretaria: dfd.secretaria,
       itens: dfd.itens.filter((item) => {
         const chave = chaveDoItem(item.descricao)
-        return !pedidos.has(chave) || cotados.has(chave)
+        return !pedidos.has(chave) || continuam.has(chave)
       }),
     })),
     {

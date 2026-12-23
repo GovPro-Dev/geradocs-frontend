@@ -6,7 +6,7 @@ import { Providers } from "@/components/shared/providers"
 import { achadoApi, comConferenciaDaPesquisa, conferenciaComAchadosApi } from "@/lib/teste/conferencia-da-pesquisa"
 import { problema } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { comPedidosDeCotacao, enviadoApi, pedidoApi, ROTA_DOS_PEDIDOS } from "@/lib/teste/pesquisa-direta"
+import { comPedidosDeCotacao, enviadoApi, PAPEL, pedidoApi, ROTA_DOS_PEDIDOS } from "@/lib/teste/pesquisa-direta"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
@@ -157,6 +157,28 @@ describe("o pedido de cotação", () => {
     await clicar("Novo Pedido")
 
     expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("")
+  })
+
+  it("o pedido novo marca tudo o que se cota quando a solução trocou um item do anterior (decisão 181)", async () => {
+    const pagina = { ...ITENS[1]!, id: "item-pagina", description: "Página impressa" }
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
+      HttpResponse.json({ items: ITENS, pricedItems: [ITENS[0], pagina], incongruences: [] })))
+    comPedidosDeCotacao([pedidoApi()])
+    abrir()
+    await clicar("Novo Pedido")
+    expect(await screen.findByText("Itens do Pedido * (2 de 2)")).toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: /Página impressa/ })).toBeChecked()
+    await clicar("Cancelar")
+    // A correção é do ofício que foi feito com aqueles itens: o novo não entra sozinho.
+    await clicar("Corrigir")
+    expect(await screen.findByText("Itens do Pedido * (1 de 2)")).toBeInTheDocument()
+  })
+
+  it("o pedido novo repete a escolha do anterior enquanto o que se cota é o mesmo", async () => {
+    comPedidosDeCotacao([pedidoApi({ items: [PAPEL] })])
+    abrir()
+    await clicar("Novo Pedido")
+    expect(await screen.findByText("Itens do Pedido * (1 de 2)")).toBeInTheDocument()
   })
 
   it("não enviado se corrige, com o item que saiu da demanda desmarcado", async () => {

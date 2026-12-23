@@ -37,8 +37,22 @@ import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 
+const consolidado = (id: string, description: string, total: number) => ({
+  id, description, unit: "UN", total, summable: true, byDepartment: [],
+})
+
+/** @param cotados o que se cota, quando a solução escolhida compra outra coisa (§181) */
+function comConsolidacao(itens: unknown[], cotados: unknown[] = itens) {
+  servidor.use(
+    http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
+      HttpResponse.json({ items: itens, pricedItems: cotados, incongruences: [] }),
+    ),
+  )
+}
+
 /** Os DFDs do processo, um por secretaria, na ordem em que foram anexados. */
 function comDfds(dfds: Array<{ secretaria: string; itens: unknown[] }>) {
+  comConsolidacao([consolidado("item-papel-a4", "Papel A4", 100)])
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/dfds`, () =>
       HttpResponse.json(
@@ -61,7 +75,7 @@ function comDemanda(itens: unknown[]) {
 }
 
 /** A consulta responde com erro, com o detalhe que o servidor da API mandou. */
-function comErroEm(rota: "price-reference" | "dfds", detalhe: string) {
+function comErroEm(rota: "price-reference" | "dfds" | "demand-consolidation", detalhe: string) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/${rota}`, () =>
       HttpResponse.json({ title: "Erro interno", status: 500, detail: detalhe }, { status: 500 }),
@@ -113,12 +127,35 @@ function valor(rotulo: string) {
 describe("conciliação de valores", () => {
   it("com a solução que compra outro item, a preliminar dos DFDs não é oferecida como valor (decisão 181)", async () => {
     comDemanda([item])
+    comConsolidacao([consolidado("p1", "Papel A4", 100)], [consolidado("i1", "Página impressa", 100000)])
     const pagina = itemDaReferenciaApi({ itemId: "i1", description: "Página impressa", unitPrice: null, subtotal: null,
       quotes: 0, considered: 0, series: null, pending: "NO_PRICES" })
     comPrecoDeReferencia(referenciaApi({ items: [pagina], total: 0, complete: false }))
     comValorDaContratacao(9000, "DECLARED")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
     expect(await screen.findByText("Estimativa preliminar dos DFDs")).toBeInTheDocument()
+    expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
+  })
+
+  it("o DFD que pede o mesmo item da solução não devolve a oferta da preliminar (decisão 181)", async () => {
+    comDemanda([item, { ...item, description: "Página impressa", quantity: 5000, unitPrice: 0.1 }])
+    comConsolidacao(
+      [consolidado("p1", "Papel A4", 100), consolidado("i1", "Página impressa", 5000)],
+      [consolidado("i1", "Página impressa", 100000)],
+    )
+    comPrecoDeReferencia(referenciaApi({ total: 0, complete: false,
+      items: [semPreco({ itemId: "i1", description: "Página impressa", quantity: 100000 })] }))
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
+    expect(await screen.findByText("Estimativa preliminar dos DFDs")).toBeInTheDocument()
+    expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
+  })
+
+  it("sem saber o que se cota, diz o erro e não oferece a preliminar (decisão 181)", async () => {
+    comDemanda([item])
+    comErroEm("demand-consolidation", "Tente de novo.")
+    comPrecoDeReferencia(referenciaApi({ total: 0, complete: false, items: [semPreco({})] }))
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
+    expect(await screen.findByText("Não foi possível carregar o que se cota. Tente de novo.")).toBeInTheDocument()
     expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
   })
 

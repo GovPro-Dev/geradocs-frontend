@@ -7,7 +7,7 @@ import { chaves } from "@/lib/api/hooks"
 import { consultarPrecoDeReferencia } from "@/lib/api/procurement-client"
 import { secoesPorTipoBase } from "@/lib/documentos"
 import { metodoCitado } from "@/lib/dominio/estimativa"
-import { PENDENCIA_DO_ITEM } from "@/lib/dominio/pesquisa-de-precos"
+import { chaveDoItem, PENDENCIA_DO_ITEM } from "@/lib/dominio/pesquisa-de-precos"
 import { TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 import { partesDoTexto } from "@/lib/dominio/tabela"
 import { SEM_VALOR } from "@/lib/format"
@@ -68,19 +68,17 @@ function comDfds(dfds: unknown[]) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/dfds`, () => HttpResponse.json(dfds)),
   )
-  // A demanda consolidada sai dos mesmos DFDs, e sem outra solução é o que se cota (§181).
-  comConsolidacao(
-    (dfds as { departmentName: string; items: { description: string; unit: string; quantity: number }[] }[]).flatMap((d) =>
-      d.items.map((i) => ({
-        id: i.description,
-        description: i.description,
-        unit: i.unit,
-        total: i.quantity,
-        summable: true,
-        byDepartment: [{ departmentName: d.departmentName, quantity: i.quantity, unit: i.unit }],
-      })),
-    ),
-  )
+  // A demanda consolidada sai dos mesmos DFDs, um item por descrição, e sem outra solução é o que se cota (§181).
+  const consolidados = new Map<string, { total: number }>()
+  for (const d of dfds as { departmentName: string; items: { description: string; unit: string; quantity: number }[] }[]) {
+    for (const i of d.items) {
+      const id = chaveDoItem(i.description)
+      const total = (consolidados.get(id)?.total ?? 0) + i.quantity
+      const item = { id, description: i.description, unit: i.unit, total, summable: true, byDepartment: [] }
+      consolidados.set(id, item)
+    }
+  }
+  comConsolidacao([...consolidados.values()])
 }
 
 const dfd = (fileName: string, departmentName: string, items: unknown[]) => ({
@@ -205,9 +203,15 @@ describe("painel de quantidades", () => {
     expect(screen.getByText(SEM_VALOR)).toBeInTheDocument()
   })
 
-  it("a memória das quantidades traz a conversão da solução escolhida (decisão 181)", async () => {
-    comConsolidacao([{ id: "t1", description: "Toner preto", unit: "UN", total: 40, summable: true,
-      byDepartment: [{ departmentName: "Educação", quantity: 40, unit: "UN" }] }])
+  const consolidado = (id: string, description: string, unit: string, total: number) => ({
+    id, description, unit, total, summable: true, byDepartment: [{ departmentName: "Educação", quantity: total, unit }],
+  })
+  const PAGINA = { ...consolidado("i1", "Página impressa", "Página", 100000), byDepartment: [] }
+
+  it("a memória das quantidades traz tudo o que se compra na solução escolhida (decisão 181)", async () => {
+    const papel = consolidado("p1", "Papel A4", "RESMA", 500)
+    const caneta = { ...consolidado("c1", "Caneta", "UN", 9), summable: false }
+    comConsolidacao([consolidado("t1", "Toner preto", "UN", 40), papel, caneta], [papel, caneta, PAGINA])
     const solucao = (selected: boolean, name: string) => ({ id: name, name, description: "x", selected, items: [
       { id: "i1", description: "Página impressa", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000",
         warnings: [], assumptions: [], replaces: [{ itemId: "t1", description: "Toner preto", total: 40, unit: "UN" }] },
@@ -215,12 +219,47 @@ describe("painel de quantidades", () => {
     servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () =>
       HttpResponse.json([solucao(false, "Compra"), solucao(true, "Outsourcing")])))
     const { setRascunho } = renderizarPainel("quantidades")
-    expect(await screen.findByText("Na solução escolhida (Outsourcing), cota-se: Página impressa, 100.000,00 Página.")).toBeInTheDocument()
+    expect(await screen.findByText("Na solução escolhida (Outsourcing), cota-se: Papel A4, 500,00 Resma (RESMA);"
+      + " Caneta, quantidade não somável; Página impressa, 100.000,00 Página.")).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
     const texto = setRascunho.mock.calls[0]?.[0] as string
     expect(texto).toContain("Toner preto")
     expect(texto).toContain("Na solução escolhida (Outsourcing), as quantidades a contratar são:")
-    expect(texto).toContain("40 × 2.500 = 100.000")
+    // O papel que ninguém substitui continua na compra: a lista do que se contrata não pode omiti-lo.
+    expect(partesDoTexto(texto)).toContainEqual({
+      tipo: "tabela",
+      linhas: [
+        ["Item", "Quantidade", "Unidade", "No lugar de", "Conta"],
+        ["Papel A4", "500,00", "RESMA", "", ""],
+        ["Caneta", "não somável", "", "", ""],
+        ["Página impressa", "100.000,00", "Página", "Toner preto", "40 × 2.500 = 100.000"],
+      ],
+    })
+  })
+
+  it("sem conseguir ler a solução escolhida, diz o erro e não oferece a memória (decisão 181)", async () => {
+    comConsolidacao([consolidado("t1", "Toner preto", "UN", 40)], [PAGINA])
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () => new HttpResponse(null, { status: 500 })))
+    renderizarPainel("quantidades")
+    expect(await screen.findByText(/Não foi possível carregar a solução escolhida/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
+  })
+
+  it("com a solução em releitura, a memória espera a resposta (decisão 181)", async () => {
+    comConsolidacao([consolidado("t1", "Toner preto", "UN", 40)])
+    let responder = () => {}
+    const espera = new Promise<void>((fim) => (responder = fim))
+    servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, async () => {
+      await espera
+      return HttpResponse.json([])
+    }))
+    const queryClient = clienteDeConsultas()
+    queryClient.setQueryData(chaves.alternativasMercado(PROCESSO), [])
+    renderizarPainel("quantidades", queryClient)
+    expect(await screen.findByText("Toner preto")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
+    responder()
+    expect(await screen.findByRole("button", { name: "Preencher com dados do processo" })).toBeInTheDocument()
   })
 
   it("escreve a memória de cálculo a partir dos DFDs, dizendo de onde veio cada quantidade", async () => {
@@ -1501,6 +1540,23 @@ describe("o valor apurado na pesquisa", () => {
     renderizarPainel("valor")
     expect(await screen.findByText("Sem preço unitário: Página impressa.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Preencher com dados do processo" })).not.toBeInTheDocument()
+  })
+
+  it("o item da solução que os DFDs também pedem entra com a quantidade que se compra (decisão 181)", async () => {
+    comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [caneta,
+      { description: "Página impressa", unit: "Página", quantity: 5000, specification: null, unitPrice: 0.1 }])])
+    const cotado = (id: string, description: string, total: number) => ({
+      id, description, unit: "Página", total, summable: true, byDepartment: [],
+    })
+    comConsolidacao(
+      [cotado("c", "Caneta esferográfica azul", 50), cotado("i1", "Página impressa", 5000)],
+      [cotado("i1", "Página impressa", 100000)],
+    )
+    comPrecoDeReferencia(referenciaApi({ items: [], total: 0, complete: false }))
+    renderizarPainel("valor")
+    // O preço preliminar do DFD era das 5.000 páginas pedidas, e não das 100.000 que se compram.
+    expect(await screen.findByText("Sem preço unitário: Página impressa.")).toBeInTheDocument()
+    expect(screen.getByText("0 de 1 item com preço informado")).toBeInTheDocument()
   })
 
   it("sem saber o que se cota, a tela diz o erro e não oferece a memória (decisão 181)", async () => {

@@ -532,6 +532,9 @@ export function textoDaAnaliseCritica(
  */
 type PendenciaRotulada = NonNullable<ItemDaReferencia["pendencia"]> | "outra"
 
+/** O item do DFD que a solução escolhida trocou por outro (§181): não é pendência, só não se compra. */
+export const SUBSTITUIDO_NA_SOLUCAO = "substituído na solução escolhida"
+
 /** O que falta para um item ter preço de referência, dito ao servidor. */
 export const PENDENCIA_DO_ITEM: Record<PendenciaRotulada, string> = {
   "sem-precos": "sem preço considerado",
@@ -540,7 +543,7 @@ export const PENDENCIA_DO_ITEM: Record<PendenciaRotulada, string> = {
   // O servidor da API dá esta pendência ao preço considerado sem unidade registrada (coleta antiga)
   // e ao que está em unidade diferente da do item (PriceReference.pending do back-end).
   "unidade-diferente": "preço sem unidade ou em unidade diferente da do item",
-  "fora-da-demanda": "item fora da demanda consolidada",
+  "fora-da-demanda": "fora do que se cota",
   outra: "Pendência na pesquisa de preços",
 }
 
@@ -559,10 +562,18 @@ export function textoDoPrecoDeReferencia(
   /**
    * As coletas e a conferência do servidor da API (§173). Com elas a memória traz a atualização de cada preço
    * pelo índice do processo e, quando a atualização foi dispensada, a justificativa gravada.
+   *
+   * <p>Os `substituidos` são os itens que a solução escolhida trocou por outros (§181): estão na demanda e não se
+   * compram, e por isso saem da memória com os preços deles.
    */
-  pesquisa?: { coletas?: ColetaDePreco[]; conferencia?: ConferenciaDaPesquisa },
+  pesquisa?: {
+    coletas?: ColetaDePreco[]
+    conferencia?: ConferenciaDaPesquisa
+    substituidos?: ReadonlySet<string>
+  },
 ): string {
-  const itens = referencia.itens
+  const seCompra = (item: { itemId: string }) => !pesquisa?.substituidos?.has(item.itemId)
+  const itens = referencia.itens.filter(seCompra)
   // A forma que a tela não sabe nomear está declarada: os números do servidor valem, e nada é pedido.
   if (referencia.metodo == null && !referencia.formaDesconhecida) return textoSemMetodoDeclarado(itens)
   const linhas = itens.map((item) => [
@@ -592,7 +603,7 @@ export function textoDoPrecoDeReferencia(
         : [],
     ),
     `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
-    ...memoriaDaAtualizacao(pesquisa?.coletas ?? [], pesquisa?.conferencia),
+    ...memoriaDaAtualizacao((pesquisa?.coletas ?? []).filter(seCompra), pesquisa?.conferencia),
     ...linhasDoTeto(itens, pesquisa?.conferencia),
   ].join("\n")
 }
@@ -656,7 +667,8 @@ const PENDENCIA_A_RESOLVER: Record<PendenciaRotulada, string> = {
     "Corrigir cada preço sem unidade ou em outra unidade em Preços Coletados: ao salvar, ele passa a valer"
     + " pela unidade do item.",
   // O item nem está na demanda: não há quantidade a informar enquanto ele não voltar a ela.
-  "fora-da-demanda": "Incluir este item na Demanda Consolidada, com a quantidade.",
+  // Saiu dos DFDs ou era de outra solução (§181), que nenhuma secretaria pediu: mandar incluí-lo podia ser falso.
+  "fora-da-demanda": "Conferir se este item ainda se compra: ele não está entre os itens que se cotam.",
   outra: "Conferir os preços deste item em Preços Coletados.",
 }
 

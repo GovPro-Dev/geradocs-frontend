@@ -658,7 +658,7 @@ describe("a memória de cálculo do preço de referência", () => {
     expect(PENDENCIA_DO_ITEM["unidade-diferente"]).toBe("preço sem unidade ou em unidade diferente da do item")
   })
 
-  it("item com preço e fora da demanda: o texto pede a inclusão na demanda, e não só a quantidade", () => {
+  it("item com preço que não se cota mais: o texto pede para conferir, e não manda incluir na demanda (decisão 181)", () => {
     // Regressão: o item fora da demanda saía com a frase do item de quantidade não somável, e ele nem está nela.
     const texto = textoDoPrecoDeReferencia(
       referencia({
@@ -677,10 +677,28 @@ describe("a memória de cálculo do preço de referência", () => {
       }),
     )
 
-    expect(texto).toContain("Grampeador de mesa: [Incluir este item na Demanda Consolidada, com a quantidade.]")
+    expect(texto).toContain("Grampeador de mesa: [Conferir se este item ainda se compra: ele não está entre os itens que se cotam.]")
+    expect(texto).not.toContain("Demanda Consolidada")
     expect(texto).not.toContain("Igualar a unidade deste item")
     // O item da demanda segue no total, que é o do servidor.
     expect(texto).toContain("Preço de referência total da contratação: R$ 3.000,00.")
+  })
+
+  it("item substituído na solução escolhida sai da memória: da tabela, das pendências e da atualização (decisão 181)", () => {
+    const toner = itemDaReferencia({ itemId: "toner", descricao: "Toner preto", quantidade: null, precoUnitario: null,
+      subtotal: null, pendencia: "fora-da-demanda" })
+    const atualizacao = { indice: "IPCA-E", mesBase: "2026-03", mesFinal: "2026-11", indiceBase: 100, indiceFinal: 110,
+      fator: 1.1, valorAtualizado: 330 }
+    const pesquisa = {
+      coletas: [coleta("Toner preto", "PNCP", "300,00", { itemId: "toner", atualizacao })],
+      substituidos: new Set(["toner"]),
+    }
+    const texto = textoDoPrecoDeReferencia(referencia({ itens: [itemDaReferencia(), toner] }), pesquisa)
+    expect(texto).toBe(textoDoPrecoDeReferencia(referencia()))
+
+    const semMetodo = textoDoPrecoDeReferencia(referencia({ metodo: null, itens: [itemDaReferencia(), toner] }), pesquisa)
+    expect(semMetodo).toContain("Papel A4")
+    expect(semMetodo).not.toContain("Toner preto")
   })
 
   it("pendência que esta versão da tela não conhece: rótulo e orientação genéricos, sem lacuna em branco", () => {

@@ -3,12 +3,14 @@
 import { Button, Tag } from "@/components/ui"
 import {
   useAtualizarProcesso,
+  useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
   usePrecoDeReferencia,
   useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { useToast } from "@/components/shared/providers"
-import { chaveDoItem, fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
+import { compraDifereDaDemanda } from "@/lib/dominio/itens-da-solucao"
+import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
 import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
 
 /**
@@ -40,7 +42,7 @@ import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format
  * em R$ 0,00, e a capa não aponta diferença nem oferece adotar valor: não se sabe
  * qual deles a demanda sustenta. Enquanto as consultas carregam, nada aparece.
  *
- * <p>Na releitura do preço de referência, os valores da leitura anterior seguem na tela, e a capa
+ * <p>Na releitura do preço de referência ou da demanda, os valores da leitura anterior seguem na tela, e a capa
  * não deixa adotar: o número em cache pode ser o de antes de uma mudança na Cotação. O botão
  * diz "Conferindo o valor..." até a resposta chegar.
  *
@@ -56,6 +58,7 @@ export function ConciliacaoDeValores({
 }) {
   const dfds = useDfdsDoProcesso(processoId)
   const referencia = usePrecoDeReferencia(processoId)
+  const consolidacao = useConsolidacaoDaDemanda(processoId)
   const vale = useValorDaContratacao(processoId)
   const atualizar = useAtualizarProcesso()
   const showToast = useToast()
@@ -69,7 +72,7 @@ export function ConciliacaoDeValores({
       </div>
     )
   }
-  if (dfds.isPending || referencia.isPending) return null
+  if (dfds.isPending || referencia.isPending || consolidacao.isPending) return null
 
   const itens = dfds.data.flatMap((dfd) => dfd.itens)
   if (itens.length === 0) return null
@@ -91,8 +94,8 @@ export function ConciliacaoDeValores({
   const semMetodo = calculo?.metodo == null && !calculo?.formaDesconhecida && comColeta.length > 0
 
   // A solução escolhida compra outro item (§181): a preliminar dos DFDs é de outra coisa, e não serve de valor.
-  const pedidos = new Set(itens.map((item) => chaveDoItem(item.descricao)))
-  const outraCompra = daDemanda.some((item) => !pedidos.has(chaveDoItem(item.descricao)))
+  // Sem a demanda lida não se sabe o que se compra, e a preliminar também não é oferecida.
+  const outraCompra = consolidacao.isError || compraDifereDaDemanda(consolidacao.data)
 
   /**
    * O valor que a demanda sustenta hoje: o apurado quando a pesquisa cobre tudo. Sem o cálculo não
@@ -137,6 +140,11 @@ export function ConciliacaoDeValores({
           {fraseDoErro("Não foi possível calcular o preço de referência.", referencia.error)}
         </p>
       )}
+      {consolidacao.isError && calculo?.completo === false && (
+        <p className="m-0 text-sm text-danger">
+          {fraseDoErro("Não foi possível carregar o que se cota.", consolidacao.error)}
+        </p>
+      )}
       {sugerido != null && Math.abs(sugerido - valorDeclarado) >= 0.01 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tag tone="warning">
@@ -146,7 +154,7 @@ export function ConciliacaoDeValores({
           <Button
             size="sm"
             variant="secondary"
-            disabled={atualizar.isPending || referencia.isFetching}
+            disabled={atualizar.isPending || referencia.isFetching || consolidacao.isFetching}
             onClick={() =>
               atualizar.mutate(
                 { id: processoId, valorEstimado: formatNumeroBR(sugerido) },
@@ -162,7 +170,7 @@ export function ConciliacaoDeValores({
           >
             {atualizar.isPending
               ? "Atualizando..."
-              : referencia.isFetching
+              : referencia.isFetching || consolidacao.isFetching
                 ? "Conferindo o valor..."
                 : `Adotar ${formatBRL(sugerido)}`}
           </Button>
