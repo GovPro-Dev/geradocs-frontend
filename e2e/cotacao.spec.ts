@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { CONFERENCIA_NEUTRA, comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
  * A pesquisa de preços, da coleta ao preço de referência.
@@ -403,6 +403,167 @@ async function comBuscaAssistida(
   })
   return pedidos
 }
+
+test.describe("conferência da pesquisa de preços (§172)", () => {
+  const ABAIXO_DO_MINIMO = {
+    rule: "BELOW_MINIMUM",
+    level: "JUSTIFY",
+    element: "VI",
+    legalBasis: "IN 65/2021, art. 6º, § 5º",
+    itemId: ITEM_PESQUISADO,
+    item: "Papel A4",
+    message: "2 preços considerados; a norma pede ao menos 3. Busque mais preços ou justifique.",
+    open: true,
+    justification: null,
+  }
+
+  /** A conferência guarda a justificativa e a resposta da União: a leitura seguinte as devolve. */
+  async function comConferenciaQueGrava(page: import("@playwright/test").Page) {
+    const gravadas: unknown[] = []
+    let justificativa: string | null = null
+    let recursoDaUniao: boolean | null = null
+    const conferencia = () => ({
+      ...CONFERENCIA_NEUTRA,
+      unionVoluntaryTransfer: recursoDaUniao,
+      approvalLine: true,
+      canFinalize: justificativa !== null,
+      elements: CONFERENCIA_NEUTRA.elements.map((elemento) => ({
+        ...elemento,
+        pending: elemento.number === "VI" && justificativa === null,
+      })),
+      findings: [
+        {
+          ...ABAIXO_DO_MINIMO,
+          open: justificativa === null,
+          justification:
+            justificativa === null
+              ? null
+              : { text: justificativa, author: "Maria Costa Andrade", at: "2026-12-22T15:00:00Z" },
+        },
+      ],
+    })
+    await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>
+      rota.fulfill({ json: conferencia() }),
+    )
+    await page.route(`${API}/procurement-processes/*/price-research/justifications`, async (rota) => {
+      const corpo = rota.request().postDataJSON() as { text: string }
+      gravadas.push(corpo)
+      justificativa = corpo.text === "" ? null : corpo.text
+      await rota.fulfill({ json: conferencia() })
+    })
+    await page.route(`${API}/procurement-processes/*/price-research/union-transfer`, async (rota) => {
+      const corpo = rota.request().postDataJSON() as { unionVoluntaryTransfer: boolean | null }
+      gravadas.push(corpo)
+      recursoDaUniao = corpo.unionVoluntaryTransfer
+      await rota.fulfill({ json: conferencia() })
+    })
+    return gravadas
+  }
+
+  /** A Cotação com as quatro seções já escritas: o que falta para gerar é só a pesquisa. */
+  async function comCotacaoEscrita(page: import("@playwright/test").Page) {
+    await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
+      rota.fulfill({
+        json: {
+          id: "5c4d3e2f-1111-4222-8333-444455556666",
+          processId: processo.id,
+          documentType: "COTACAO",
+          currentVersion: 0,
+          finalized: false,
+          progress: 100,
+          canGenerate: true,
+          sections: [
+            "Fornecedores e Fontes Consultadas",
+            "Preços Coletados",
+            "Análise Crítica dos Preços Obtidos",
+            "Metodologia e Preço de Referência",
+          ].map((titulo, i) => ({
+            sectionCode: String(i + 2),
+            position: i + 1,
+            title: titulo,
+            legalBasis: "Art. 23, Lei 14.133/21",
+            hint: "Demonstre o que a seção pede.",
+            required: true,
+            content: "Texto da seção.",
+            dispensationJustification: null,
+            resolved: true,
+          })),
+          pendingRequiredSections: [],
+          silentGaps: [],
+          body: [],
+        },
+      }),
+    )
+  }
+
+  test("a justificativa é gravada na seção, e a etapa final só libera com a pesquisa conferida", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const precos = [coleta("Papel A4", PAINEL, 24), coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 25)]
+    await comColetas(page, precos)
+    await comCotacaoEscrita(page)
+    await comPrecoDeReferencia(page, () => ({
+      method: "MEAN",
+      items: [
+        {
+          itemId: ITEM_PESQUISADO,
+          description: "Papel A4",
+          unit: "RESMA",
+          quantity: 500,
+          quotes: 2,
+          considered: 2,
+          series: {
+            count: 2,
+            lowest: 24,
+            highest: 25,
+            mean: 24.5,
+            median: 24.5,
+            variationPercent: 4.2,
+            coefficientOfVariation: 2.9,
+            shortSeries: true,
+            deviatingQuoteIds: [],
+          },
+          unitPrice: 24.5,
+          subtotal: 12250,
+        },
+      ],
+      total: 12250,
+      complete: true,
+    }))
+    const gravadas = await comConferenciaQueGrava(page)
+
+    // Etapa final: os oito elementos, a pendência dita e o botão travado.
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
+    const quadro = page.getByRole("region", { name: "Conferência da Pesquisa de Preços" })
+    await expect(quadro.getByText("Pendente")).toHaveCount(1)
+    await expect(quadro.getByText(/Papel A4: 2 preços considerados; a norma pede ao menos 3/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeDisabled()
+
+    // Seção 4: a análise mostra o coeficiente de variação e pede a justificativa, gravada na hora.
+    await abrir(page, "Análise Crítica")
+    await expect(page.getByRole("columnheader", { name: "Coef. de Variação" })).toBeVisible()
+    await expect(page.getByText("2,9%")).toBeVisible()
+    await page.getByRole("textbox", { name: "Justificativa" }).fill("Só dois fornecedores atendem a região.")
+    await page.getByRole("button", { name: "Salvar Justificativa" }).click()
+    await expect(page.getByText(/Justificado por Maria Costa Andrade em/)).toBeVisible()
+
+    // Seção 5: a norma do processo e a pergunta do recurso da União.
+    await page.getByRole("button", { name: /Metodologia e Preço de Referência/ }).first().click()
+    await expect(page.getByText("Norma da pesquisa:")).toContainText("IN SEGES/ME nº 65/2021")
+    await page.getByRole("button", { name: "Não", exact: true }).click()
+    await expect(page.getByText("Respondido: não.")).toBeVisible()
+    expect(gravadas).toEqual([
+      { rule: "BELOW_MINIMUM", itemId: ITEM_PESQUISADO, text: "Só dois fornecedores atendem a região." },
+      { unionVoluntaryTransfer: false },
+    ])
+
+    // De volta à etapa final: tudo conferido, a linha "De acordo" avisada e o botão liberado.
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
+    await expect(quadro.getByText("Conferido")).toHaveCount(7)
+    await expect(quadro.getByText(/sai com a linha "De acordo" para a assinatura/)).toBeVisible()
+    await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
+  })
+})
 
 test.describe("busca assistida de preços", () => {
   test("monta a cesta do item sem digitar preço, com o código sugerido e as marcas da IA", async ({ page }) => {

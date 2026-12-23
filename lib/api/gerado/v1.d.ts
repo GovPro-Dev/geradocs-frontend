@@ -660,6 +660,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/price-search/research-norm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["researchNorm"];
+        put: operations["changeResearchNorm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -2596,6 +2612,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/price-research/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["compliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/justifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["justify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/union-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["answerUnionTransfer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/restart": {
         parameters: {
             query?: never;
@@ -3854,6 +3918,13 @@ export interface components {
             /** Format: int32 */
             page?: number;
         };
+        EffectiveNormView: {
+            label: string;
+            parameters: components["schemas"]["NormParameters"];
+            /** @enum {string} */
+            reason: "CONFIGURED" | "DEFAULT" | "REGULATION_NOT_IN_FORCE" | "UNION_TRANSFER";
+            regulationCitation?: string;
+        };
         ErrataEntryView: {
             leiaSe?: string;
             ondeSeLe?: string;
@@ -4213,6 +4284,12 @@ export interface components {
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             /** Format: int32 */
             documentVersion: number;
+        };
+        JustificationView: {
+            /** Format: date-time */
+            at: string;
+            author?: string;
+            text: string;
         };
         LastFindingCheck: {
             /** Format: date-time */
@@ -4613,6 +4690,19 @@ export interface components {
             title: string;
             version: string;
         };
+        NormParameters: {
+            approvalWhenBelowMinimum: boolean;
+            /** Format: int32 */
+            directQuoteMonths: number;
+            /** @enum {string} */
+            kind: "IN_65" | "LAW_ONLY" | "ORGANIZATION";
+            /** Format: int32 */
+            minimumPrices: number;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: int32 */
+            similarContractMonths: number;
+        };
         Note: {
             findings: components["schemas"]["FindingLink"][];
             /** @enum {string} */
@@ -4965,9 +5055,12 @@ export interface components {
             items: components["schemas"]["PriceReferenceItem"][];
             /** @enum {string} */
             method?: "LOWEST" | "MEAN" | "MEDIAN";
+            /** @enum {string} */
+            suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
             total: number;
         };
         PriceSeries: {
+            coefficientOfVariation?: number;
             /** Format: int32 */
             count: number;
             deviatingQuoteIds: string[];
@@ -5575,6 +5668,60 @@ export interface components {
         ReorderSectionsRequest: {
             sectionCodesInOrder: string[];
         };
+        ResearchComplianceResponse: {
+            approvalLine: boolean;
+            canFinalize: boolean;
+            elements: components["schemas"]["ResearchElement"][];
+            findings: components["schemas"]["ResearchFinding"][];
+            norm: components["schemas"]["EffectiveNormView"];
+            /** @enum {string} */
+            suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
+            unionVoluntaryTransfer?: boolean;
+        };
+        ResearchElement: {
+            applicable: boolean;
+            number: string;
+            pending: boolean;
+            title: string;
+        };
+        ResearchFinding: {
+            element: string;
+            item?: string;
+            /** Format: uuid */
+            itemId?: string;
+            justification?: components["schemas"]["JustificationView"];
+            legalBasis: string;
+            /** @enum {string} */
+            level: "BLOCK" | "JUSTIFY" | "WARN";
+            message: string;
+            open: boolean;
+            /** @enum {string} */
+            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+        };
+        ResearchJustificationRequest: {
+            /** Format: uuid */
+            itemId?: string;
+            /** @enum {string} */
+            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            text?: string;
+        };
+        ResearchNormRequest: {
+            approvalWhenBelowMinimum?: boolean;
+            /** Format: int32 */
+            directQuoteMonths?: number;
+            /** @enum {string} */
+            kind: "IN_65" | "LAW_ONLY" | "ORGANIZATION";
+            /** Format: int32 */
+            minimumPrices?: number;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: int32 */
+            similarContractMonths?: number;
+        };
+        ResearchNormResponse: {
+            configured?: components["schemas"]["NormParameters"];
+            effective: components["schemas"]["EffectiveNormView"];
+        };
         ResponseDispatchBoardRowResponse: {
             attendance: string;
             excerpt: string;
@@ -6027,6 +6174,9 @@ export interface components {
             reason: string;
             /** Format: uuid */
             sourceOrganizationId: string;
+        };
+        UnionTransferRequest: {
+            unionVoluntaryTransfer?: boolean;
         };
         Update: {
             description?: string;
@@ -7419,6 +7569,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReferenceCityResponse"];
+                };
+            };
+        };
+    };
+    researchNorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchNormResponse"];
+                };
+            };
+        };
+    };
+    changeResearchNorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchNormRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchNormResponse"];
                 };
             };
         };
@@ -11206,6 +11400,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    compliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    justify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchJustificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    answerUnionTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnionTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
                 };
             };
         };

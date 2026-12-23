@@ -30,6 +30,15 @@ import {
 } from "@/lib/api/avatar-client"
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
 import {
+  consultarConferenciaDaPesquisa,
+  justificarRegraDaPesquisa,
+  lerNormaDaPesquisa,
+  responderRecursoDaUniao,
+  trocarNormaDaPesquisa,
+  type ConferenciaDaPesquisa,
+  type EscolhaDaNorma,
+} from "@/lib/api/conferencia-da-pesquisa-client"
+import {
   buscarPrecosPorTexto,
   buscarPrecosPublicos,
   importarPrecosDoIndice,
@@ -245,6 +254,9 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
+  conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
+  todasAsConferenciasDaPesquisa: ["conferencia-da-pesquisa"] as const,
+  normaDaPesquisa: ["norma-da-pesquisa"] as const,
   buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
   buscaDePrecos: (
     processoId: string,
@@ -1875,9 +1887,79 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
 }
 
-/** O preço de referência muda com as coletas, a demanda e a forma de cálculo do processo. */
+/**
+ * O preço de referência muda com as coletas, a demanda e a forma de cálculo do processo. A conferência da
+ * pesquisa (§172) lê o mesmo cálculo e muda junto.
+ */
 function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.precoDeReferencia(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+}
+
+/**
+ * O que a pesquisa de preços do processo ainda pede, pela norma que vale nele (§172). É relida a cada tela
+ * que a abre, como o preço de referência: depende das coletas, da demanda, da forma de cálculo e da norma.
+ */
+export function useConferenciaDaPesquisa(processoId: string, ligada = true) {
+  return useQuery({
+    queryKey: chaves.conferenciaDaPesquisa(processoId),
+    queryFn: () => consultarConferenciaDaPesquisa(processoId),
+    enabled: ligada && processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/**
+ * Põe na tela a conferência que a gravação devolveu. A leitura em voo saiu antes da gravação (a tela relê
+ * quando a janela ganha foco): é cancelada, para a resposta dela não cobrir a que acabou de ser gravada.
+ */
+async function conferenciaGravada(queryClient: QueryClient, processoId: string, conferencia: ConferenciaDaPesquisa) {
+  await queryClient.cancelQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+  queryClient.setQueryData(chaves.conferenciaDaPesquisa(processoId), conferencia)
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+}
+
+/** Grava a justificativa de uma regra da pesquisa; com o texto vazio, retira. A trilha ganha a linha. */
+export function useJustificarRegraDaPesquisa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { regra: string; itemId: string | null; texto: string }) =>
+      justificarRegraDaPesquisa(processoId, entrada),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Grava se o processo usa recurso da União por transferência voluntária: com sim, vale a IN 65. */
+export function useResponderRecursoDaUniao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (resposta: boolean | null) => responderRecursoDaUniao(processoId, resposta),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** A norma da pesquisa de preços da entidade (§172). */
+export function useNormaDaPesquisa() {
+  return useQuery({
+    queryKey: chaves.normaDaPesquisa,
+    queryFn: lerNormaDaPesquisa,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** Troca a norma da pesquisa de preços da entidade. As conferências em tela são relidas: dependem dela. */
+export function useTrocarNormaDaPesquisa() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolha: EscolhaDaNorma) => trocarNormaDaPesquisa(escolha),
+    onSuccess: async (norma) => {
+      // A leitura em voo saiu antes da troca: é cancelada, para não cobrir a norma recém-gravada.
+      await queryClient.cancelQueries({ queryKey: chaves.normaDaPesquisa })
+      queryClient.setQueryData(chaves.normaDaPesquisa, norma)
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsConferenciasDaPesquisa })
+    },
+  })
 }
 
 /**
@@ -2233,7 +2315,11 @@ export function useServidoresDoOrgao(habilitado: boolean) {
 export function useNormas() {
   const queryClient = useQueryClient()
   const normas = useQuery({ queryKey: CHAVE_NORMAS, queryFn: listarNormas })
-  const recarregar = () => void queryClient.invalidateQueries({ queryKey: CHAVE_NORMAS })
+  const recarregar = () => {
+    void queryClient.invalidateQueries({ queryKey: CHAVE_NORMAS })
+    // Revogar, restabelecer ou excluir a norma escolhida muda a norma da pesquisa de preços que vale (§172).
+    void queryClient.invalidateQueries({ queryKey: chaves.normaDaPesquisa })
+  }
   return {
     normas,
     cadastrar: useMutation({ mutationFn: cadastrarNorma, onSuccess: recarregar }),

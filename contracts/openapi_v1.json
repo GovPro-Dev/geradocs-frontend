@@ -2733,6 +2733,25 @@
         "required" : [ "document", "excerpt" ],
         "type" : "object"
       },
+      "EffectiveNormView" : {
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "parameters" : {
+            "$ref" : "#/components/schemas/NormParameters"
+          },
+          "reason" : {
+            "enum" : [ "CONFIGURED", "DEFAULT", "REGULATION_NOT_IN_FORCE", "UNION_TRANSFER" ],
+            "type" : "string"
+          },
+          "regulationCitation" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "label", "parameters", "reason" ],
+        "type" : "object"
+      },
       "ErrataEntryView" : {
         "properties" : {
           "leiaSe" : {
@@ -3779,6 +3798,22 @@
           }
         },
         "required" : [ "documentType", "documentVersion" ],
+        "type" : "object"
+      },
+      "JustificationView" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "author" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "text" ],
         "type" : "object"
       },
       "LastFindingCheck" : {
@@ -4862,6 +4897,35 @@
         "required" : [ "code", "publishedIn", "title", "version" ],
         "type" : "object"
       },
+      "NormParameters" : {
+        "properties" : {
+          "approvalWhenBelowMinimum" : {
+            "type" : "boolean"
+          },
+          "directQuoteMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "IN_65", "LAW_ONLY", "ORGANIZATION" ],
+            "type" : "string"
+          },
+          "minimumPrices" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "regulationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "similarContractMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "approvalWhenBelowMinimum", "directQuoteMonths", "kind", "minimumPrices", "similarContractMonths" ],
+        "type" : "object"
+      },
       "Note" : {
         "properties" : {
           "findings" : {
@@ -5792,6 +5856,10 @@
             "enum" : [ "LOWEST", "MEAN", "MEDIAN" ],
             "type" : "string"
           },
+          "suggestedMethod" : {
+            "enum" : [ "LOWEST", "MEAN", "MEDIAN" ],
+            "type" : "string"
+          },
           "total" : {
             "type" : "number"
           }
@@ -5801,6 +5869,9 @@
       },
       "PriceSeries" : {
         "properties" : {
+          "coefficientOfVariation" : {
+            "type" : "number"
+          },
           "count" : {
             "format" : "int32",
             "type" : "integer"
@@ -7478,6 +7549,154 @@
         "required" : [ "sectionCodesInOrder" ],
         "type" : "object"
       },
+      "ResearchComplianceResponse" : {
+        "properties" : {
+          "approvalLine" : {
+            "type" : "boolean"
+          },
+          "canFinalize" : {
+            "type" : "boolean"
+          },
+          "elements" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResearchElement"
+            },
+            "type" : "array"
+          },
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResearchFinding"
+            },
+            "type" : "array"
+          },
+          "norm" : {
+            "$ref" : "#/components/schemas/EffectiveNormView"
+          },
+          "suggestedMethod" : {
+            "enum" : [ "LOWEST", "MEAN", "MEDIAN" ],
+            "type" : "string"
+          },
+          "unionVoluntaryTransfer" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "approvalLine", "canFinalize", "elements", "findings", "norm" ],
+        "type" : "object"
+      },
+      "ResearchElement" : {
+        "properties" : {
+          "applicable" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "applicable", "number", "pending", "title" ],
+        "type" : "object"
+      },
+      "ResearchFinding" : {
+        "properties" : {
+          "element" : {
+            "type" : "string"
+          },
+          "item" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "justification" : {
+            "$ref" : "#/components/schemas/JustificationView"
+          },
+          "legalBasis" : {
+            "type" : "string"
+          },
+          "level" : {
+            "enum" : [ "BLOCK", "JUSTIFY", "WARN" ],
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "open" : {
+            "type" : "boolean"
+          },
+          "rule" : {
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "element", "legalBasis", "level", "message", "open", "rule" ],
+        "type" : "object"
+      },
+      "ResearchJustificationRequest" : {
+        "properties" : {
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "rule" : {
+            "enum" : [ "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "PRIORITY_SOURCES", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "type" : "string"
+          },
+          "text" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "rule" ],
+        "type" : "object"
+      },
+      "ResearchNormRequest" : {
+        "properties" : {
+          "approvalWhenBelowMinimum" : {
+            "type" : "boolean"
+          },
+          "directQuoteMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "IN_65", "LAW_ONLY", "ORGANIZATION" ],
+            "type" : "string"
+          },
+          "minimumPrices" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "regulationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "similarContractMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "kind" ],
+        "type" : "object"
+      },
+      "ResearchNormResponse" : {
+        "properties" : {
+          "configured" : {
+            "$ref" : "#/components/schemas/NormParameters"
+          },
+          "effective" : {
+            "$ref" : "#/components/schemas/EffectiveNormView"
+          }
+        },
+        "required" : [ "effective" ],
+        "type" : "object"
+      },
       "ResponseDispatchBoardRowResponse" : {
         "properties" : {
           "attendance" : {
@@ -8799,6 +9018,14 @@
           }
         },
         "required" : [ "confirmed", "destinationOrganizationId", "reason", "sourceOrganizationId" ],
+        "type" : "object"
+      },
+      "UnionTransferRequest" : {
+        "properties" : {
+          "unionVoluntaryTransfer" : {
+            "type" : "boolean"
+          }
+        },
         "type" : "object"
       },
       "Update" : {
@@ -10850,6 +11077,50 @@
           }
         },
         "tags" : [ "reference-city-controller" ]
+      }
+    },
+    "/api/v1/price-search/research-norm" : {
+      "get" : {
+        "operationId" : "researchNorm",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResearchNormResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "research-norm-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeResearchNorm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResearchNormRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResearchNormResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "research-norm-controller" ]
       }
     },
     "/api/v1/procurement-processes" : {
@@ -16977,6 +17248,107 @@
           }
         },
         "tags" : [ "public-price-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/compliance" : {
+      "get" : {
+        "operationId" : "compliance",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResearchComplianceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "research-compliance-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/justifications" : {
+      "put" : {
+        "operationId" : "justify",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResearchJustificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResearchComplianceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "research-compliance-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/price-research/union-transfer" : {
+      "put" : {
+        "operationId" : "answerUnionTransfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnionTransferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResearchComplianceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "research-compliance-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/restart" : {

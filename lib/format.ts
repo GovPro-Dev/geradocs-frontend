@@ -24,6 +24,13 @@ export function formatNumeroBR(valor: number): string {
   return numeroBR.format(valor)
 }
 
+const percentualBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** 47.1 → "47,1%": o percentual com uma casa, como o servidor da API o calcula. */
+export function formatPercentualBR(valor: number): string {
+  return `${percentualBR.format(valor)}%`
+}
+
 const contagemBR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 })
 
 /** 20000 → "20.000" — contagem (caracteres, itens), sem casas decimais. */

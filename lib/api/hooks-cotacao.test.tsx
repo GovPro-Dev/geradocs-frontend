@@ -8,9 +8,13 @@ import {
   useAnexarDocumentoDaColeta,
   useAtualizarColeta,
   useAtualizarItensDoDfd,
+  useConferenciaDaPesquisa,
   useDeclararEstimativa,
   useDesconsiderarColeta,
   useEncerrarProcesso,
+  useJustificarRegraDaPesquisa,
+  useNormaDaPesquisa,
+  useNormas,
   usePrecoDeReferencia,
   useProcesso,
   useReabrirProcesso,
@@ -19,8 +23,17 @@ import {
   useRegistrarDfd,
   useRemoverColeta,
   useRemoverDfd,
+  useResponderRecursoDaUniao,
   useTrilhaDoProcesso,
+  useTrocarNormaDaPesquisa,
 } from "@/lib/api/hooks"
+import {
+  achadoApi,
+  conferenciaApi,
+  conferenciaComAchadosApi,
+  normaDaPesquisaApi,
+  normaQueValeApi,
+} from "@/lib/teste/conferencia-da-pesquisa"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
 import { problema, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
@@ -914,5 +927,243 @@ describe("encerrar o processo: quem o lê passa a vê-lo encerrado", () => {
     await waitFor(() => expect(result.current.trilha.data?.[0]).toMatchObject({ evento: "encerramento" }))
     expect(processos).toEqual([PROCESSO, PROCESSO])
     expect(trilhas).toEqual([PROCESSO, PROCESSO])
+  })
+})
+
+/** A norma do órgão como o servidor a devolve depois de revogada. */
+const NORMA_REVOGADA = {
+  id: "norma-1",
+  kind: "DECREE",
+  kindLabel: "Decreto",
+  number: "10.210",
+  publishedOn: "2025-03-05",
+  title: "Regulamenta a pesquisa de preços",
+  notes: null,
+  status: "REVOKED",
+  revokedAt: "2026-12-22T15:00:00Z",
+  revocationNote: null,
+  currentFile: {
+    version: 1,
+    fileName: "decreto.pdf",
+    mediaType: "application/pdf",
+    byteSize: 1024,
+    sha256: "a".repeat(64),
+    textAvailable: true,
+    textCharacters: 100,
+    uploadedAt: "2026-10-13T12:00:00Z",
+    current: true,
+  },
+  createdAt: "2026-10-13T12:00:00Z",
+  updatedAt: "2026-12-22T15:00:00Z",
+  version: 2,
+}
+
+describe("a conferência da pesquisa de preços nos hooks (§172)", () => {
+  /** A rota da conferência, uma resposta por consulta. */
+  const conferenciaEmSequencia = (...respostas: object[]) =>
+    consultaEmSequencia("/price-research/compliance", respostas)
+  const COM_ACHADO = conferenciaComAchadosApi([achadoApi()])
+
+  it("consulta a conferência do processo e a entrega com os nomes da tela", async () => {
+    const consultas = conferenciaEmSequencia(COM_ACHADO)
+    const { wrapper } = ambiente()
+
+    const { result } = renderHook(() => useConferenciaDaPesquisa(PROCESSO), { wrapper })
+
+    await waitFor(() => expect(result.current.data?.podeConcluir).toBe(false))
+    expect(result.current.data?.achados[0]?.regra).toBe("BELOW_MINIMUM")
+    expect(consultas).toEqual([PROCESSO])
+  })
+
+  it("sem processo, ou desligada, não pergunta nada", () => {
+    const consultas = conferenciaEmSequencia(COM_ACHADO)
+    const { wrapper } = ambiente()
+
+    const semProcesso = renderHook(() => useConferenciaDaPesquisa(""), { wrapper })
+    const desligada = renderHook(() => useConferenciaDaPesquisa(PROCESSO, false), { wrapper })
+
+    expect(semProcesso.result.current.fetchStatus).toBe("idle")
+    expect(desligada.result.current.fetchStatus).toBe("idle")
+    expect(consultas).toEqual([])
+  })
+
+  it("registrar um preço: a conferência é lida de novo junto com o preço de referência", async () => {
+    rotaDeGravacao("post", "/price-quotes", coletaApi)
+    precoDeReferenciaEmSequencia(referenciaApi())
+    const consultas = conferenciaEmSequencia(COM_ACHADO, conferenciaApi())
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({ conferencia: useConferenciaDaPesquisa(PROCESSO), gravacao: useRegistrarColeta(PROCESSO) }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(false))
+
+    act(() => result.current.gravacao.mutate(dadosDaColeta))
+
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
+    expect(consultas).toEqual([PROCESSO, PROCESSO])
+  })
+
+  it("declarar a forma de cálculo: a conferência é lida de novo", async () => {
+    comEstimativaQueGrava({ priceEstimationMethod: "MEAN" })
+    const consultas = conferenciaEmSequencia(COM_ACHADO, conferenciaApi())
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({ conferencia: useConferenciaDaPesquisa(PROCESSO), gravacao: useDeclararEstimativa() }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(false))
+
+    act(() => result.current.gravacao.mutate({ processoId: PROCESSO, metodo: "media" }))
+
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
+    expect(consultas).toEqual([PROCESSO, PROCESSO])
+  })
+
+  it("justificar: a tela passa a mostrar a resposta da gravação, e a trilha é lida de novo", async () => {
+    const pedidos = rotaDeGravacao("put", "/price-research/justifications", conferenciaApi())
+    const conferencias = conferenciaEmSequencia(COM_ACHADO)
+    const trilhas = trilhaEmSequencia([aberturaNaTrilha], [eventoNaTrilha("PRICE_QUOTE_UPDATED", "Justificativa"), aberturaNaTrilha])
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({
+        conferencia: useConferenciaDaPesquisa(PROCESSO),
+        trilha: useTrilhaDoProcesso(PROCESSO),
+        gravacao: useJustificarRegraDaPesquisa(PROCESSO),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.trilha.data).toHaveLength(1))
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(false))
+
+    act(() => result.current.gravacao.mutate({ regra: "BELOW_MINIMUM", itemId: "item-papel-a4", texto: "Motivo." }))
+
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
+    await waitFor(() => expect(result.current.trilha.data).toHaveLength(2))
+    expect(pedidos).toEqual([
+      {
+        caminho: "/price-research/justifications",
+        corpo: { rule: "BELOW_MINIMUM", itemId: "item-papel-a4", text: "Motivo." },
+      },
+    ])
+    // A resposta da gravação já é a conferência nova: a rota de leitura não é consultada outra vez.
+    expect(conferencias).toEqual([PROCESSO])
+    expect(trilhas).toEqual([PROCESSO, PROCESSO])
+  })
+
+  it("a leitura que saiu antes da gravação e volta depois não cobre a justificativa recém-gravada", async () => {
+    // Regressão da homologação: a tela relê a conferência quando a janela ganha foco. A leitura em voo no
+    // clique de salvar voltava depois da gravação, com a conferência de antes, e o texto da seção saía sem a
+    // justificativa.
+    rotaDeGravacao("put", "/price-research/justifications", conferenciaApi())
+    let leituras = 0
+    let soltar: () => void = () => {}
+    const presa = new Promise<void>((fim) => (soltar = fim))
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-research/compliance`, async () => {
+        leituras += 1
+        if (leituras === 2) await presa
+        return HttpResponse.json(COM_ACHADO)
+      }),
+    )
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({ conferencia: useConferenciaDaPesquisa(PROCESSO), gravacao: useJustificarRegraDaPesquisa(PROCESSO) }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(false))
+
+    act(() => void result.current.conferencia.refetch())
+    await waitFor(() => expect(leituras).toBe(2))
+    act(() => result.current.gravacao.mutate({ regra: "BELOW_MINIMUM", itemId: "item-papel-a4", texto: "Motivo." }))
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
+    soltar()
+    await new Promise((fim) => setTimeout(fim, 50))
+
+    expect(result.current.conferencia.data?.podeConcluir).toBe(true)
+    expect(result.current.conferencia.isFetching).toBe(false)
+  })
+
+  it("responder o recurso da União: a norma que vale muda na tela, e a trilha é lida de novo", async () => {
+    const pedidos = rotaDeGravacao(
+      "put",
+      "/price-research/union-transfer",
+      conferenciaApi({ unionVoluntaryTransfer: true, norm: normaQueValeApi({ reason: "UNION_TRANSFER" }) }),
+    )
+    conferenciaEmSequencia(conferenciaApi())
+    const trilhas = trilhaEmSequencia([aberturaNaTrilha])
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({
+        conferencia: useConferenciaDaPesquisa(PROCESSO),
+        trilha: useTrilhaDoProcesso(PROCESSO),
+        gravacao: useResponderRecursoDaUniao(PROCESSO),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.trilha.data).toHaveLength(1))
+    await waitFor(() => expect(result.current.conferencia.data?.recursoDaUniao).toBeNull())
+
+    act(() => result.current.gravacao.mutate(true))
+
+    await waitFor(() => expect(result.current.conferencia.data?.recursoDaUniao).toBe(true))
+    expect(result.current.conferencia.data?.norma.motivo).toBe("UNION_TRANSFER")
+    expect(pedidos).toEqual([{ caminho: "/price-research/union-transfer", corpo: { unionVoluntaryTransfer: true } }])
+    await waitFor(() => expect(trilhas).toEqual([PROCESSO, PROCESSO]))
+  })
+
+  it("trocar a norma da entidade: a norma lida muda, e a conferência aberta é lida de novo", async () => {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/price-search/research-norm`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json(
+          normaDaPesquisaApi({ effective: normaQueValeApi({ label: "Só a Lei nº 14.133/2021", reason: "CONFIGURED" }) }),
+        )
+      }),
+    )
+    const consultas = conferenciaEmSequencia(COM_ACHADO, conferenciaApi())
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(
+      () => ({
+        norma: useNormaDaPesquisa(),
+        conferencia: useConferenciaDaPesquisa(PROCESSO),
+        gravacao: useTrocarNormaDaPesquisa(),
+      }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.norma.data?.vigente.rotulo).toBe("IN SEGES/ME nº 65/2021"))
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(false))
+
+    act(() => result.current.gravacao.mutate({ tipo: "LAW_ONLY" }))
+
+    await waitFor(() => expect(result.current.norma.data?.vigente.rotulo).toBe("Só a Lei nº 14.133/2021"))
+    await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
+    expect(corpos).toEqual([{ kind: "LAW_ONLY" }])
+    expect(consultas).toEqual([PROCESSO, PROCESSO])
+  })
+
+  it("revogar uma norma do órgão manda reler a norma da pesquisa: a escolhida pode ter saído de vigor", async () => {
+    let leituras = 0
+    servidor.use(
+      http.get(`${urlDaApi}/regulations`, () => HttpResponse.json([])),
+      http.post(`${urlDaApi}/regulations/:id/revocation`, () => HttpResponse.json(NORMA_REVOGADA)),
+      http.get(`${urlDaApi}/price-search/research-norm`, () => {
+        leituras += 1
+        return HttpResponse.json(
+          leituras === 1
+            ? normaDaPesquisaApi()
+            : normaDaPesquisaApi({ effective: normaQueValeApi({ reason: "REGULATION_NOT_IN_FORCE" }) }),
+        )
+      }),
+    )
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    const { result } = renderHook(() => ({ norma: useNormaDaPesquisa(), normas: useNormas() }), { wrapper })
+    await waitFor(() => expect(result.current.norma.data?.vigente.motivo).toBe("DEFAULT"))
+
+    act(() => result.current.normas.revogar.mutate({ id: "norma-1", observacao: "" }))
+
+    await waitFor(() => expect(result.current.norma.data?.vigente.motivo).toBe("REGULATION_NOT_IN_FORCE"))
+    expect(leituras).toBe(2)
   })
 })

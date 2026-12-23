@@ -1999,6 +1999,25 @@ describe("preço de referência", () => {
     return caminhos
   }
 
+  it("o coeficiente de variação da série chega à tela quando o servidor o manda (§172)", async () => {
+    responder({
+      method: "MEAN",
+      items: [
+        { ...papel, series: { ...papel.series, coefficientOfVariation: 17.2 } },
+        { ...papel, itemId: "outro", series: { ...papel.series, coefficientOfVariation: null } },
+      ],
+      total: 13215,
+      complete: true,
+    })
+    const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
+
+    const referencia = await consultarPrecoDeReferencia(PROCESSO_DA_REFERENCIA)
+
+    expect(referencia.itens[0]?.serie).toEqual({ ...papelNaTela.serie, coeficienteDeVariacao: 17.2 })
+    // A série de um preço só não tem coeficiente: a tela fica sem o campo, e não com zero.
+    expect(referencia.itens[1]?.serie).toEqual(papelNaTela.serie)
+  })
+
   it("consulta a rota do processo e traz o cálculo do servidor com os nomes da tela", async () => {
     const caminhos = responder({ method: "MEAN", items: [papel], total: 13215, complete: true })
     const { consultarPrecoDeReferencia } = await carregarClienteLimpo()
