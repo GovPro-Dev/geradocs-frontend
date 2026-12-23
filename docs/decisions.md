@@ -2250,3 +2250,16 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **PCA.** O painel do inciso II mostra o previsto, o valor da contratação e a diferença em reais e em porcentagem. Só informa. Sem valor no plano, diz isso.
 - **Onde fica:** `lib/api/valor-da-contratacao-client.ts`, `lib/dominio/orcamento-sigiloso.ts` e os hooks `useValorDaContratacao`, `useOrcamentoSigiloso`, `useDecidirOrcamentoSigiloso` e `useExemplosDeMercado`.
 - **Regressão:** sem sigilo e sem pesquisa completa, os textos e os números são os de antes.
+
+## 176. Fontes complementares: Banco de Preços em Saúde, fonte publicada guiada e teto da CMED (23/12/2026)
+
+- **Contexto.** Saúde e obras têm fontes próprias, e o preço de tabela, de mídia ou de sítio entrava só com o rótulo do inciso, sem dizer de que tabela, mês ou página veio. Contrato do back-end: ADR-161 (etapa 7 do plano da cotação).
+- **Banco de Preços em Saúde.** Terceiro caminho de "Buscar Preços em Base Pública". É a busca por código com outra base: usa o CATMAT, só tem material e mostra a data da compra. O tipo do código some, as sugestões trazem só material e sem a contagem de preços, que é do Compras.gov.br. A compra por ordem judicial vem marcada.
+- **SINAPI, SICRO e outras tabelas** não têm consulta pública estável: o registro é manual e guiado (`components/documentos/fonte-publicada.tsx`). Cada tipo pede o seu: código, UF, mês e encargos na SINAPI; código, UF e mês na SICRO; nome e mês nas demais; nome da publicação na mídia; endereço completo no sítio. O botão diz o que falta.
+- **Data e hora do acesso.** No sítio e na mídia, a linha e o texto da série mostram também a hora (Art. 5º, III, da IN 65/2021), e o sítio ganha o link da página.
+- **Coleta antiga.** A que já existia sem a fonte identificada pode ser corrigida sem ela. A conferência avisa, sem travar.
+- **Teto da CMED.** Quadro na seção do preço de referência (`components/documentos/teto-da-cmed.tsx`): o servidor copia da lista oficial o PMVG da embalagem, as unidades e a data da lista, e o servidor da API calcula o teto por unidade. Preço apurado acima dele pede justificativa. É opcional: a tela não sabe quais itens são medicamento. Com o processo encerrado, só mostra.
+- **Preço por fração de centavo.** O preço de uma unidade abaixo de R$ 1,00 leva até quatro casas (`formatPrecoUnitario` e `MoneyInput unitario`); de R$ 1,00 em diante, duas. Subtotais e totais seguem em centavos. As casas são as do servidor da API: a tela mostra e envia o que ele grava.
+- **Onde fica:** `lib/dominio/fonte-publicada.ts`, `lib/dominio/teto-da-cmed.ts`, `lib/api/conferencia-da-pesquisa-client.ts` e os hooks `useGravarTetoDaCmed` e `useRetirarTetoDaCmed`.
+- **Fora desta decisão:** importar a planilha da CMED, ler as planilhas da SINAPI e da SICRO e capturar a página do sítio. O comprovante segue como anexo da coleta.
+- **Regressão:** preço de R$ 1,00 em diante, busca por código e busca por texto ficam como antes.
