@@ -52,7 +52,7 @@ export function NormaDaPesquisaDePrecos({ coordenador }: { coordenador: boolean 
         </div>
       ) : norma.isError ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="m-0 text-sm text-danger">Não foi possível ler a norma da pesquisa de preços.</p>
+          <p className="m-0 text-sm text-tint-danger-fg">Não foi possível ler a norma da pesquisa de preços.</p>
           <Button size="sm" variant="ghost" onClick={() => void norma.refetch()}>
             Tentar de Novo
           </Button>

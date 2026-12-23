@@ -188,6 +188,23 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("os padrões do órgão com a norma da pesquisa de preços em erro não têm violação grave (§172)", async ({ page }) => {
+  // Regressão do CI: sem API no ar o quadro caía neste estado, e o texto do erro não tinha contraste.
+  await comSessao(page, coordenador)
+  await comNormasGerais(page)
+  await page.route("**/api/v1/organizations/*/letterhead", (r) =>
+    r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
+  )
+  await page.route("**/api/v1/organization-sizing", (r) =>
+    r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
+  )
+  await page.route("**/api/v1/price-search/research-norm", (r) => r.abort())
+  await page.goto(rota("/configuracoes/orgao"))
+
+  await expect(page.getByText("Não foi possível ler a norma da pesquisa de preços.")).toBeVisible()
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("no alto das páginas com seções, as linhas coincidem com as do menu lateral, parada e rolada (§163)", async ({
   page,
 }) => {
