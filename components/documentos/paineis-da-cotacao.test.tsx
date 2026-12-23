@@ -12,6 +12,14 @@ import { Providers } from "@/components/shared/providers";
 import { chaves } from "@/lib/api/hooks";
 import { consultarPrecoDeReferencia } from "@/lib/api/procurement-client";
 import { secoesPorTipoBase } from "@/lib/documentos";
+import {
+  achadoApi,
+  comConferenciaDaPesquisa,
+  comConferenciaDaPesquisaEmErro,
+  conferenciaApi,
+  conferenciaComAchadosApi,
+  normaQueValeApi,
+} from "@/lib/teste/conferencia-da-pesquisa";
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa";
 import { problema, processoApi } from "@/lib/teste/fixtures-api";
 import { urlDaApi } from "@/lib/teste/handlers";
@@ -24,6 +32,7 @@ import {
 import {
   cleanup,
   clienteDeConsultas,
+  fireEvent,
   render,
   renderizar,
   renderizarCom,
@@ -355,7 +364,8 @@ describe("fornecedores e fontes consultadas", () => {
     expect(screen.getAllByText(/Parâmetro prioritário/)).toHaveLength(1);
   });
 
-  it("só com fornecedor e mídia, pede a justificativa citando o Art. 23, § 1º, da Lei", async () => {
+  it("sem a conferência do servidor, só com fornecedor e mídia pede a justificativa citando o Art. 23, § 1º, da Lei", async () => {
+    comConferenciaDaPesquisaEmErro();
     comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
     renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
@@ -413,7 +423,8 @@ describe("fornecedores e fontes consultadas", () => {
     expect(texto).not.toContain("justificar por que não foram utilizados");
   });
 
-  it("sem fonte prioritária, o rascunho deixa a justificativa entre colchetes", async () => {
+  it("sem a conferência do servidor e sem fonte prioritária, o rascunho deixa a justificativa entre colchetes", async () => {
+    comConferenciaDaPesquisaEmErro();
     comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
     const setRascunho = renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
@@ -1532,7 +1543,8 @@ describe("análise crítica", () => {
     expect(screen.getByText("R$ 40,00")).toBeInTheDocument();
   });
 
-  it("diz que não descarta preço sozinha: manter ou desconsiderar é de quem responde pelos autos", async () => {
+  it("sem a conferência do servidor, diz que não descarta preço sozinha: manter ou desconsiderar é de quem responde pelos autos", async () => {
+    comConferenciaDaPesquisaEmErro();
     comColetas([
       coleta("Papel A4", PAINEL, 24),
       coleta("Papel A4", MIDIA, 25),
@@ -1563,12 +1575,13 @@ describe("análise crítica", () => {
 
     const celulas = await celulasDaLinha(/Papel A4/);
     // Considerados, menor, média, mediana e maior: os R$ 300,00 não entram em nenhum.
-    expect(celulas.slice(1)).toEqual(["3", "R$ 28,00", "R$ 30,00", "R$ 30,00", "R$ 32,00"]);
+    expect(celulas.slice(1)).toEqual(["3", "R$ 28,00", "R$ 30,00", "R$ 30,00", "R$ 32,00", "-"]);
     expect(screen.getByText("1 desconsiderado(s)")).toBeInTheDocument();
     expect(screen.queryByText(/Há preços que destoam da mediana/)).not.toBeInTheDocument();
   });
 
   it("item com todos os preços desconsiderados fica sem estatística, e não com zeros", async () => {
+    comConferenciaDaPesquisaEmErro();
     comColetas([coleta("Caneta", FORNECEDORES, 2, desconsiderado("Proposta vencida."))]);
     // Sem preço considerado o servidor não manda série.
     comPrecoDeReferencia(
@@ -1591,13 +1604,14 @@ describe("análise crítica", () => {
     );
     renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
-    expect((await celulasDaLinha(/Caneta/)).slice(1)).toEqual(["0", "-", "-", "-", "-"]);
+    expect((await celulasDaLinha(/Caneta/)).slice(1)).toEqual(["0", "-", "-", "-", "-", "-"]);
     expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
     // Nenhum preço considerado também é menos de três.
     expect(screen.getByText(/Item com menos de três preços/)).toBeInTheDocument();
   });
 
-  it("avisa da série curta e escreve a análise", async () => {
+  it("sem a conferência do servidor, avisa da série curta e escreve a análise", async () => {
+    comConferenciaDaPesquisaEmErro();
     comColetas([coleta("Papel A4", PAINEL, 24)]);
     comPrecoDeReferencia(
       referenciaDoPapel(
@@ -1645,7 +1659,14 @@ describe("análise crítica", () => {
     const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
     // Considerados, menor, média, mediana e maior.
-    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["2", "R$ 10,00", "R$ 10,01", "R$ 10,01", "R$ 10,01"]);
+    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual([
+      "2",
+      "R$ 10,00",
+      "R$ 10,01",
+      "R$ 10,01",
+      "R$ 10,01",
+      "-",
+    ]);
     await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
     expect(setRascunho.mock.calls[0]?.[0]).toContain(
       "Papel A4 | 2 | R$ 10,00 | R$ 10,01 | R$ 10,01 | R$ 10,01 | 0,1%",
@@ -1678,7 +1699,14 @@ describe("análise crítica", () => {
     );
     const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
-    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["3", "R$ 1,20", "R$ 1,30", "R$ 1,20", "R$ 1,50"]);
+    expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual([
+      "3",
+      "R$ 1,20",
+      "R$ 1,30",
+      "R$ 1,20",
+      "R$ 1,50",
+      "-",
+    ]);
     expect(screen.queryByText(/Há preços que destoam da mediana/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
     expect(setRascunho.mock.calls[0]?.[0]).not.toContain("destoam da mediana");
@@ -1705,7 +1733,14 @@ describe("análise crítica", () => {
     );
     renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
 
-    expect((await celulasDaLinha(/Grampeador/)).slice(1)).toEqual(["3", "R$ 30,00", "R$ 34,00", "R$ 34,00", "R$ 38,00"]);
+    expect((await celulasDaLinha(/Grampeador/)).slice(1)).toEqual([
+      "3",
+      "R$ 30,00",
+      "R$ 34,00",
+      "R$ 34,00",
+      "R$ 38,00",
+      "-",
+    ]);
   });
 
   it("enquanto o cálculo carrega, não mostra número nem oferece escrever a análise", async () => {
@@ -2438,5 +2473,393 @@ describe("o campo do texto da seção", () => {
     renderizarPainel(Painel, titulo, "Texto da seção.");
 
     expect(await screen.findByRole("textbox", { name: titulo })).toHaveValue("Texto da seção.");
+  });
+});
+
+describe("a conferência da pesquisa nas seções (§172)", () => {
+  const FONTE_PRIORITARIA = achadoApi({
+    rule: "PRIORITY_SOURCES",
+    legalBasis: "IN 65/2021, art. 5º, § 1º",
+    message: "Nenhum preço veio de sistema oficial ou de contratação similar. Busque nessas fontes ou justifique.",
+  });
+  const JUSTIFICADO = {
+    open: false,
+    justification: { text: "Só dois fornecedores atendem a região", author: "Servidor de Teste", at: "2026-12-22T15:00:00Z" },
+  };
+
+  /** Guarda o corpo de cada gravação e responde com a conferência que o teste diz. */
+  function comGravacao(rota: "justifications" | "union-transfer", resposta: object) {
+    const corpos: unknown[] = [];
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-research/${rota}`, async ({ request }) => {
+        corpos.push(await request.json());
+        return HttpResponse.json(resposta);
+      }),
+    );
+    return corpos;
+  }
+
+  it("fontes: o item sem fonte prioritária pede a justificativa, que é gravada na hora", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([FONTE_PRIORITARIA]));
+    const corpos = comGravacao(
+      "justifications",
+      conferenciaApi({ findings: [{ ...FONTE_PRIORITARIA, ...JUSTIFICADO }] }),
+    );
+    renderizarComAvisos(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect(await screen.findByText(/Papel A4: Nenhum preço veio de sistema oficial/)).toHaveTextContent(
+      "(IN 65/2021, art. 5º, § 1º)",
+    );
+    // O aviso genérico de antes da conferência não aparece junto.
+    expect(screen.queryByText(/Se o regulamento do órgão as preferir/)).not.toBeInTheDocument();
+    const salvar = screen.getByRole("button", { name: "Salvar Justificativa" });
+    expect(salvar).toBeDisabled();
+    expect(salvar).toHaveAccessibleDescription("Escreva a justificativa para salvar.");
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Justificativa" }), "  Só dois fornecedores atendem a região ");
+    await userEvent.click(salvar);
+
+    expect(await screen.findByText("Justificativa salva.")).toBeInTheDocument();
+    expect(corpos).toEqual([
+      { rule: "PRIORITY_SOURCES", itemId: "item-papel-a4", text: "Só dois fornecedores atendem a região" },
+    ]);
+    expect(await screen.findByText(/Justificado por Servidor de Teste em/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Justificativa" })).toHaveValue("Só dois fornecedores atendem a região");
+    expect(screen.getByRole("button", { name: "Salvar Justificativa" })).toHaveAccessibleDescription(
+      "A justificativa já está salva.",
+    );
+  });
+
+  it("fontes: retirar a justificativa manda o texto vazio, e a escolha dos fornecedores vai sem item", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24)]);
+    const escolha = achadoApi({
+      rule: "SUPPLIER_CHOICE",
+      element: "VIII",
+      legalBasis: "IN 65/2021, art. 3º, VIII",
+      itemId: null,
+      item: null,
+      message: "Justifique a escolha dos fornecedores consultados na pesquisa direta.",
+      ...JUSTIFICADO,
+    });
+    comConferenciaDaPesquisa(conferenciaApi({ findings: [escolha] }));
+    const corpos = comGravacao(
+      "justifications",
+      conferenciaComAchadosApi([{ ...escolha, open: true, justification: null }]),
+    );
+    renderizarComAvisos(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect(await screen.findByText(/^Justifique a escolha dos fornecedores/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retirar" }));
+
+    expect(await screen.findByText("Justificativa retirada.")).toBeInTheDocument();
+    expect(corpos).toEqual([{ rule: "SUPPLIER_CHOICE", text: "" }]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retirar" })).not.toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: "Justificativa" })).toHaveValue("");
+  });
+
+  it("fontes: a justificativa longa demais não é enviada, e a recusa do servidor aparece", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24)]);
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([FONTE_PRIORITARIA]));
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-research/justifications`, () =>
+        HttpResponse.json(problema(400, "A pesquisa não pede esta justificativa agora."), { status: 400 }),
+      ),
+    );
+    renderizarComAvisos(PainelDasFontes, FONTES_CONSULTADAS);
+
+    const campo = await screen.findByRole("textbox", { name: "Justificativa" });
+    fireEvent.change(campo, { target: { value: "a".repeat(2001) } });
+    const salvar = screen.getByRole("button", { name: "Salvar Justificativa" });
+    expect(salvar).toBeDisabled();
+    expect(salvar).toHaveAccessibleDescription("A justificativa passa de 2.000 caracteres.");
+
+    fireEvent.change(campo, { target: { value: "Motivo" } });
+    await userEvent.click(salvar);
+    expect(await screen.findByText("A pesquisa não pede esta justificativa agora.")).toBeInTheDocument();
+  });
+
+  it("fontes: o rascunho leva a norma do processo e a justificativa gravada, sem o colchete genérico", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Caneta", MIDIA, 2)]);
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([
+        { ...FONTE_PRIORITARIA, ...JUSTIFICADO },
+        { ...FONTE_PRIORITARIA, itemId: "item-caneta", item: "Caneta" },
+      ]),
+    );
+    const setRascunho = renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain(
+      "Papel A4: os parâmetros dos incisos I e II do Art. 23, § 1º, não foram utilizados."
+        + " Justificativa: Só dois fornecedores atendem a região.",
+    );
+    expect(texto).toContain("Caneta: [Justificar por que os parâmetros dos incisos I e II do Art. 23, § 1º");
+    expect(texto).not.toContain("[Se o regulamento de pesquisa de preços do órgão");
+  });
+
+  it.each([
+    ["fontes", PainelDasFontes, FONTES_CONSULTADAS, FONTE_PRIORITARIA],
+    ["análise crítica", PainelDaAnaliseCritica, ANALISE_CRITICA, achadoApi()],
+  ] as const)(
+    "%s: o rascunho pedido logo depois de salvar já leva a justificativa recém-gravada",
+    async (_secao, Painel, titulo, achado) => {
+      // Regressão da homologação: o painel só lia a conferência dentro do clique. Sem lê-la ao desenhar, a
+      // gravação não redesenhava o painel, e o texto saía com o colchete da conferência de antes.
+      comColetas([coleta("Papel A4", FORNECEDORES, 24), coleta("Papel A4", MIDIA, 25)]);
+      comPrecoDeReferencia(
+        referenciaDoPapel({ count: 2, highest: 25, mean: 24.5, median: 24.5, shortSeries: true }, { quotes: 2, considered: 2 }),
+      );
+      comConferenciaDaPesquisa(conferenciaComAchadosApi([achado]));
+      comGravacao("justifications", conferenciaApi({ findings: [{ ...achado, ...JUSTIFICADO }] }));
+      const setRascunho = vi.fn();
+      render(
+        <Providers>
+          <Painel
+            secao={secao(titulo)}
+            processoId={PROCESSO}
+            rascunho=""
+            setRascunho={setRascunho}
+            gerando={false}
+            onGerarComIa={vi.fn()}
+          />
+        </Providers>,
+      );
+
+      await userEvent.type(await screen.findByRole("textbox", { name: "Justificativa" }), "Só dois fornecedores atendem a região");
+      await userEvent.click(screen.getByRole("button", { name: "Salvar Justificativa" }));
+      await screen.findByText(/Justificado por Servidor de Teste em/);
+      await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
+
+      const texto = setRascunho.mock.calls[0]?.[0] as string;
+      expect(texto).toContain("Justificativa: Só dois fornecedores atendem a região.");
+      expect(texto).not.toContain("[Justificar");
+    },
+  );
+
+  it("fontes: com o processo encerrado a justificativa só é lida", async () => {
+    comProcessoEncerrado();
+    comColetas([coleta("Papel A4", FORNECEDORES, 24)]);
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([{ ...FONTE_PRIORITARIA, ...JUSTIFICADO }, { ...FONTE_PRIORITARIA, itemId: "item-caneta", item: "Caneta" }]),
+    );
+    renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
+
+    expect(await screen.findByText("Só dois fornecedores atendem a região")).toBeInTheDocument();
+    expect(screen.getByText("Sem justificativa gravada.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Justificativa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar Justificativa" })).not.toBeInTheDocument();
+  });
+
+  it("preços coletados: o que impede a versão final aparece com a base legal", async () => {
+    comColetas([coleta("Papel A4", FORNECEDORES, 24)]);
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([
+        achadoApi({
+          rule: "NO_SUPPORT_DOCUMENT",
+          level: "BLOCK",
+          element: "VII",
+          legalBasis: "IN 65/2021, art. 3º, VII",
+          message: "1 preço sem documento de suporte: anexe o comprovante ou desconsidere o preço.",
+        }),
+      ]),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(/Papel A4: 1 preço sem documento de suporte/)).toHaveTextContent(
+      "(IN 65/2021, art. 3º, VII)",
+    );
+    // O que trava não tem campo de justificativa: corrige-se o dado.
+    expect(screen.queryByRole("textbox", { name: "Justificativa" })).not.toBeInTheDocument();
+  });
+
+  it("análise crítica: mostra o coeficiente de variação e os achados no lugar dos avisos de antes", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25)]);
+    comPrecoDeReferencia(
+      referenciaDoPapel(
+        { count: 2, highest: 25, mean: 24.5, median: 24.5, shortSeries: true, coefficientOfVariation: 47.1 },
+        { quotes: 2, considered: 2 },
+      ),
+    );
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([
+        achadoApi(),
+        achadoApi({
+          rule: "HIGH_VARIATION",
+          level: "WARN",
+          element: "V",
+          legalBasis: "IN 65/2021, art. 6º",
+          message: "Coeficiente de variação de 47,1%, acima de 25%: a mediana representa melhor a série.",
+          open: false,
+        }),
+      ]),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    expect((await celulasDaLinha(/Papel A4/)).at(-1)).toBe("47,1%");
+    expect(screen.getByRole("columnheader", { name: "Coef. de Variação" })).toBeInTheDocument();
+    expect(await screen.findByText(/Papel A4: 2 preços considerados; a norma pede ao menos 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Papel A4: Coeficiente de variação de 47,1%/)).toBeInTheDocument();
+    expect(screen.getAllByRole("textbox", { name: "Justificativa" })).toHaveLength(1);
+    expect(screen.queryByText(/Item com menos de três preços/)).not.toBeInTheDocument();
+  });
+
+  it("análise crítica: o rascunho sai com a justificativa gravada, o aviso de dispersão e a linha De acordo", async () => {
+    comColetas([
+      coleta("Papel A4", PAINEL, 24),
+      coleta("Papel A4", FORNECEDORES, 90, { id: "caro" }),
+    ]);
+    comPrecoDeReferencia(
+      referenciaDoPapel(
+        {
+          count: 2,
+          highest: 90,
+          mean: 57,
+          median: 57,
+          variationPercent: 275,
+          shortSeries: true,
+          deviatingQuoteIds: ["caro"],
+          coefficientOfVariation: 81.9,
+        },
+        { quotes: 2, considered: 2 },
+      ),
+    );
+    comConferenciaDaPesquisa(
+      conferenciaApi({
+        approvalLine: true,
+        findings: [
+          achadoApi(JUSTIFICADO),
+          achadoApi({
+            rule: "DEVIATING_KEPT",
+            legalBasis: "IN 65/2021, art. 6º, § 3º",
+            message: "1 preço a mais de 25% da mediana segue no cálculo. Desconsidere-o com o motivo ou justifique.",
+            open: false,
+            justification: { text: "Marca de referência do órgão.", author: null, at: "2026-12-22T15:00:00Z" },
+          }),
+          achadoApi({
+            rule: "HIGH_VARIATION",
+            level: "WARN",
+            element: "V",
+            message: "Coeficiente de variação de 81,9%, acima de 25%: a mediana representa melhor a série.",
+            open: false,
+          }),
+        ],
+      }),
+    );
+    const setRascunho = renderizarPainel(PainelDaAnaliseCritica, ANALISE_CRITICA);
+
+    expect(await screen.findByText(/Justificado em/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+    const texto = setRascunho.mock.calls[0]?.[0] as string;
+    expect(texto).toContain("Variação | Coef. de Variação");
+    expect(texto).toContain("| 275,0% | 81,9%");
+    expect(texto).toContain(
+      "Papel A4: apuração sobre menos preços que o mínimo da norma. Justificativa: Só dois fornecedores atendem a região.",
+    );
+    expect(texto).toContain("Mantidos na série. Justificativa: Marca de referência do órgão.");
+    expect(texto).toContain("Papel A4: Coeficiente de variação de 81,9%, acima de 25%");
+    expect(texto).toContain("De acordo com a pesquisa com menos de 3 preços, pela justificativa acima (IN SEGES/ME nº 65/2021).");
+    expect(texto).toContain("Autoridade competente: ____");
+    expect(texto).not.toContain("[Justificar");
+    expect(texto).not.toContain("[Descrever");
+  });
+
+  it("preço de referência: diz a norma do processo, grava a resposta do recurso da União e sugere a forma de cálculo", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    comConferenciaDaPesquisa(conferenciaApi({ suggestedMethod: "MEDIAN" }));
+    const corpos = comGravacao(
+      "union-transfer",
+      conferenciaApi({
+        unionVoluntaryTransfer: true,
+        norm: normaQueValeApi({ reason: "UNION_TRANSFER" }),
+        suggestedMethod: "MEDIAN",
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument();
+    expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument();
+    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a IN 65.")).toBeInTheDocument();
+    expect(screen.getByText(/Forma de cálculo sugerida pela dispersão dos preços/)).toHaveTextContent(
+      "Mediana dos preços obtidos",
+    );
+    const sim = screen.getByRole("button", { name: "Sim" });
+    expect(sim).toHaveAccessibleDescription("Sem resposta, vale a norma do órgão.");
+
+    await userEvent.click(sim);
+
+    expect(await screen.findByText("Respondido: sim.")).toBeInTheDocument();
+    expect(screen.getByText(/O processo usa recurso da União por transferência voluntária: vale a IN 65/)).toBeInTheDocument();
+    // Marcar de novo a resposta atual volta a "não respondido".
+    await userEvent.click(screen.getByRole("button", { name: "Sim" }));
+    await waitFor(() => expect(corpos).toEqual([{ unionVoluntaryTransfer: true }, { unionVoluntaryTransfer: null }]));
+  });
+
+  it("preço de referência: responder 'não' é gravado, e a recusa do servidor aparece", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    comConferenciaDaPesquisa(conferenciaApi({ unionVoluntaryTransfer: false }));
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-research/union-transfer`, () =>
+        HttpResponse.json(problema(400, PROCESSO_ENCERRADO), { status: 400 }),
+      ),
+    );
+    renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText("Respondido: não.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sim" }));
+
+    expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+  });
+
+  it("preço de referência: com o processo encerrado a pergunta fica travada, dizendo por quê", async () => {
+    comProcessoEncerrado();
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    const sim = await screen.findByRole("button", { name: "Sim" });
+    await waitFor(() => expect(sim).toBeDisabled());
+    expect(sim).toHaveAccessibleDescription("Processo encerrado.");
+    expect(screen.getByRole("button", { name: "Não" })).toBeDisabled();
+    expect(screen.queryByText(/Forma de cálculo sugerida/)).not.toBeInTheDocument();
+  });
+
+  it("preço de referência: mostra o teto do painel e o achado de regra que a tela ainda não conhece", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([
+        achadoApi({
+          rule: "PANEL_ABOVE_MEDIAN",
+          level: "BLOCK",
+          element: "V",
+          legalBasis: "IN 65/2021, art. 6º, § 6º",
+          message: "Só há preço de painel: o preço apurado (R$ 110,00) não pode passar da mediana (R$ 100,00).",
+        }),
+        achadoApi({ rule: "REGRA_NOVA", level: "NIVEL_NOVO", message: "Regra que só o servidor conhece." }),
+      ]),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(await screen.findByText(/Papel A4: Só há preço de painel/)).toBeInTheDocument();
+    expect(screen.getByText(/Papel A4: Regra que só o servidor conhece\./)).toBeInTheDocument();
+  });
+
+  it("preço de referência: sem a conferência, a seção diz que não pôde conferir e segue", async () => {
+    comColetas([coleta("Papel A4", PAINEL, 24)]);
+    comPrecoDeReferencia(referenciaApi());
+    comConferenciaDaPesquisaEmErro();
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    expect(
+      await screen.findByText("Não foi possível conferir a pesquisa de preços. A versão final é conferida pelo servidor."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Preço de referência total/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sim" })).not.toBeInTheDocument();
   });
 });

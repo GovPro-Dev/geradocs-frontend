@@ -20,6 +20,8 @@ import {
 } from "@/lib/dominio/pesquisa-de-precos"
 import type { ColetaDePreco, ItemDaReferencia, PrecoDeReferencia, SerieDePrecos } from "@/lib/api/procurement-client"
 import { partesDoTexto } from "@/lib/dominio/tabela"
+import { conferenciaDaApi } from "@/lib/api/conferencia-da-pesquisa-client"
+import { achadoApi, conferenciaApi, conferenciaComAchadosApi } from "@/lib/teste/conferencia-da-pesquisa"
 
 /** A primeira tabela do texto, como a prévia e os impressores a leem. */
 function tabelaDe(texto: string): string[][] | undefined {
@@ -899,5 +901,133 @@ describe("a frase da consulta em erro", () => {
 describe("a frase da demanda sem itens", () => {
   it("é uma só, para os painéis de quantidades, de valor e da Cotação", () => {
     expect(SEM_ITENS_NOS_DFDS).toBe("Nenhum item nos DFDs. Cadastre na Demanda Consolidada.")
+  })
+})
+
+describe("os textos com a conferência do servidor (§172)", () => {
+  const conferencia = (resposta: object) => conferenciaDaApi(resposta as never)
+  const justificado = (texto: string) => ({ open: false, justification: { text: texto, at: "2026-12-22T15:00:00Z" } })
+  const PRIORITARIA = { rule: "PRIORITY_SOURCES", legalBasis: "IN 65/2021, art. 5º, § 1º", itemId: chaveDoItem("Papel A4") }
+  const coletas = [coleta("Papel A4", "Pesquisa direta com fornecedores", "24,00", { fornecedor: "Papelaria Central" })]
+
+  it("fontes: sem achado da norma, o texto não pede justificativa, mesmo sem fonte prioritária", () => {
+    const texto = textoDasFontes(coletas, false, conferencia(conferenciaApi()))
+
+    expect(texto).toContain("- Pesquisa direta com fornecedores")
+    expect(texto).toContain("Foram identificados os seguintes fornecedores consultados:\n- Papelaria Central")
+    expect(texto).not.toContain("[")
+  })
+
+  it("fontes: o item sem fonte prioritária sai com a justificativa gravada, ou com a lacuna do item", () => {
+    const texto = textoDasFontes(
+      [coleta("Papel A4", "Mídia especializada", "24,00")],
+      false,
+      conferencia(
+        conferenciaComAchadosApi([
+          achadoApi({ ...PRIORITARIA, ...justificado("Não há contratação similar na região") }),
+          achadoApi({ ...PRIORITARIA, itemId: "item-caneta", item: "Caneta" }),
+        ]),
+      ),
+    )
+
+    expect(texto).toContain(
+      "Papel A4: os parâmetros dos incisos I e II do Art. 23, § 1º, não foram utilizados."
+        + " Justificativa: Não há contratação similar na região.",
+    )
+    expect(texto).toContain(
+      "Caneta: [Justificar por que os parâmetros dos incisos I e II do Art. 23, § 1º (sistemas oficiais de preços"
+        + " e contratações similares da Administração), não foram utilizados.]",
+    )
+    // Sem fornecedor identificado, o parágrafo deles não existe.
+    expect(texto).not.toContain("Foram identificados")
+  })
+
+  it("fontes: a escolha dos fornecedores da pesquisa direta sai justificada, ou com a lacuna", () => {
+    const escolha = { rule: "SUPPLIER_CHOICE", element: "VIII", itemId: null, item: null }
+
+    expect(
+      textoDasFontes(coletas, true, conferencia(conferenciaApi({ findings: [achadoApi({ ...escolha, ...justificado("São os três do cadastro municipal!") })] }))),
+    ).toContain("Escolha dos fornecedores consultados na pesquisa direta: São os três do cadastro municipal!")
+    expect(textoDasFontes(coletas, true, conferencia(conferenciaComAchadosApi([achadoApi(escolha)])))).toContain(
+      "[Justificar a escolha dos fornecedores consultados na pesquisa direta.]",
+    )
+  })
+
+  it("análise: o mínimo é o da norma do processo, e não os três preços de antes", () => {
+    const itens = porItem(
+      [coleta("Papel A4", "Painel", "24,00")],
+      comSeries({ "Papel A4": serieDoServidor({ precos: 1, menor: 24, maior: 24, media: 24, mediana: 24, variacaoPercentual: 0, curta: true }) }),
+    )
+
+    // Só a lei: um preço basta, e o servidor não manda o achado.
+    expect(textoDaAnaliseCritica(itens, conferencia(conferenciaApi()))).not.toContain("[Justificar")
+    expect(textoDaAnaliseCritica(itens, conferencia(conferenciaComAchadosApi([achadoApi({ itemId: chaveDoItem("Papel A4") })])))).toContain(
+      "Papel A4: [Justificar a apuração sobre conjunto de menos de três preços",
+    )
+  })
+
+  it("análise: as justificativas gravadas entram no texto, com o aviso de dispersão e a linha De acordo", () => {
+    const caro = coleta("Papel A4", "Fornecedor", "90,00")
+    const itemId = chaveDoItem("Papel A4")
+    const itens = porItem(
+      [coleta("Papel A4", "Painel", "24,00"), caro, coleta("Caneta", "Painel", "2,00")],
+      comSeries({
+        "Papel A4": serieDoServidor({
+          precos: 2,
+          menor: 24,
+          maior: 90,
+          media: 57,
+          mediana: 57,
+          variacaoPercentual: 275,
+          curta: true,
+          destoantes: [caro.id],
+          coeficienteDeVariacao: 81.9,
+        }),
+        Caneta: null,
+      }),
+    )
+    const texto = textoDaAnaliseCritica(
+      itens,
+      conferencia(
+        conferenciaApi({
+          approvalLine: true,
+          findings: [
+            achadoApi({ itemId, ...justificado("Só dois fornecedores atendem a região") }),
+            achadoApi({ rule: "DEVIATING_KEPT", itemId, ...justificado("Marca de referência do órgão.") }),
+            achadoApi({ rule: "HIGH_VARIATION", level: "WARN", itemId, open: false, message: "Coeficiente de variação de 81,9%, acima de 25%." }),
+            achadoApi({ rule: "HIGH_VARIATION", level: "WARN", itemId: "outro", open: false, message: "De outro item." }),
+          ],
+        }),
+      ),
+    )
+
+    const tabela = tabelaDe(texto)
+    expect(tabela?.[0]).toEqual(["Item", "Preços", "Menor", "Maior", "Média", "Mediana", "Variação", "Coef. de Variação"])
+    // A Caneta não tem preço considerado: a linha fica sem estatística também na coluna nova.
+    expect(tabela?.[1]).toEqual(["Caneta", "0", "", "", "", "", "", ""])
+    expect(tabela?.[2]).toEqual(["Papel A4", "2", "R$ 24,00", "R$ 90,00", "R$ 57,00", "R$ 57,00", "275,0%", "81,9%"])
+    expect(texto).toContain(
+      "Papel A4: apuração sobre menos preços que o mínimo da norma. Justificativa: Só dois fornecedores atendem a região.",
+    )
+    expect(texto).toContain("R$ 90,00 (Fornecedor). Mantidos na série. Justificativa: Marca de referência do órgão.")
+    expect(texto).toContain("Papel A4: Coeficiente de variação de 81,9%, acima de 25%.")
+    expect(texto).not.toContain("De outro item.")
+    expect(texto.endsWith("Autoridade competente: ______________________________")).toBe(true)
+  })
+
+  it("análise: o destoante sem justificativa segue com a lacuna, e a série sem coeficiente fica com a célula vazia", () => {
+    const caro = coleta("Papel A4", "Fornecedor", "90,00")
+    const itens = porItem(
+      [coleta("Papel A4", "Painel", "24,00"), coleta("Papel A4", "Notas", "25,00"), caro, coleta("Caneta", "Painel", "2,00")],
+      comSeries({
+        "Papel A4": serieDoServidor({ destoantes: [caro.id], coeficienteDeVariacao: 81.9 }),
+        Caneta: serieDoServidor({ precos: 1 }),
+      }),
+    )
+    const texto = textoDaAnaliseCritica(itens, conferencia(conferenciaApi()))
+
+    expect(texto).toContain("[Descrever, de forma fundamentada, o critério adotado para mantê-los ou desconsiderá-los.]")
+    expect(tabelaDe(texto)?.[1]?.at(-1)).toBe("")
+    expect(texto).not.toContain("Autoridade competente")
   })
 })

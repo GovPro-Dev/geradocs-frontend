@@ -32,9 +32,11 @@ import type {
   SerieDePrecos,
   TipoDaFonte,
 } from "@/lib/api/procurement-client"
+import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
 import { formatBRL, formatData, parseValorBR } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
+import { justificativaDaRegra, linhaDeAcordo, temAchado } from "./conferencia-da-pesquisa"
 import { tabelaEmTexto } from "./tabela"
 
 /** "2000" vira "2.000" e "12.5" vira "12,5": a quantidade como o documento escreve. */
@@ -252,6 +254,12 @@ function linhaDoDesconsiderado(item: string, coleta: ColetaDesconsiderada): stri
   )
 }
 
+/** O texto do servidor do órgão fechando a frase. */
+function comPonto(texto: string): string {
+  const aparado = texto.trim()
+  return /[.!?]$/.test(aparado) ? aparado : `${aparado}.`
+}
+
 /** As fontes efetivamente consultadas, sem repetição e na ordem em que aparecem. */
 export function fontesConsultadas(coletas: ColetaDePreco[]): string[] {
   return [...new Set(coletas.map((c) => c.fonte.trim()))].filter((f) => f !== "")
@@ -283,9 +291,15 @@ export function textoDasFontes(
   coletas: ColetaDePreco[],
   /** Se alguma das fontes usadas é um dos parâmetros prioritários (incisos I e II). */
   usouPrioritaria: boolean,
+  /**
+   * A conferência do servidor da API (§172). Com ela, a justificativa dos parâmetros prioritários é a que o
+   * servidor do órgão gravou, item a item, e só aparece onde a norma do processo a pede.
+   */
+  conferencia?: ConferenciaDaPesquisa,
 ): string {
   const fontes = fontesConsultadas(coletas)
   const fornecedores = fornecedoresIdentificados(coletas)
+  const escolha = justificativaDaRegra(conferencia, "SUPPLIER_CHOICE", null)
   return [
     "A pesquisa de preços foi realizada com base nos parâmetros do Art. 23, § 1º, da"
       + " Lei 14.133/21, tendo sido consultadas as seguintes fontes:",
@@ -296,13 +310,32 @@ export function textoDasFontes(
             + fornecedores.map((f) => `- ${f}`).join("\n"),
         ]
       : []),
-    ...(usouPrioritaria
-      ? []
-      : [
-          "[Se o regulamento de pesquisa de preços do órgão der preferência aos parâmetros dos"
-            + " incisos I e II do Art. 23, § 1º (sistemas oficiais de preços e contratações similares"
-            + " da Administração), justificar por que não foram utilizados.]",
-        ]),
+    ...(conferencia
+      ? [
+          ...conferencia.achados
+            .filter((achado) => achado.regra === "PRIORITY_SOURCES")
+            .map((achado) =>
+              achado.justificativa
+                ? `${achado.item}: os parâmetros dos incisos I e II do Art. 23, § 1º, não foram utilizados.`
+                  + ` Justificativa: ${comPonto(achado.justificativa.texto)}`
+                : `${achado.item}: [Justificar por que os parâmetros dos incisos I e II do Art. 23, § 1º (sistemas`
+                  + ` oficiais de preços e contratações similares da Administração), não foram utilizados.]`,
+            ),
+          ...(temAchado(conferencia, "SUPPLIER_CHOICE", null)
+            ? [
+                escolha !== null
+                  ? `Escolha dos fornecedores consultados na pesquisa direta: ${comPonto(escolha)}`
+                  : "[Justificar a escolha dos fornecedores consultados na pesquisa direta.]",
+              ]
+            : []),
+        ]
+      : usouPrioritaria
+        ? []
+        : [
+            "[Se o regulamento de pesquisa de preços do órgão der preferência aos parâmetros dos"
+              + " incisos I e II do Art. 23, § 1º (sistemas oficiais de preços e contratações similares"
+              + " da Administração), justificar por que não foram utilizados.]",
+          ]),
   ].join("\n")
 }
 
@@ -361,37 +394,65 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
  * <p>Os números são os da série do servidor da API ({@link porItem}): o texto não calcula, e
  * escreve o mesmo valor que a seção 5, o ETP, o TR e a capa do processo mostram.
  */
-export function textoDaAnaliseCritica(itens: ItemPesquisado[]): string {
+export function textoDaAnaliseCritica(
+  itens: ItemPesquisado[],
+  /**
+   * A conferência do servidor da API (§172). Com ela, o mínimo de preços é o da norma do processo, a
+   * justificativa é a que o servidor do órgão gravou e, quando a norma pede aprovação, o texto termina com a
+   * linha "De acordo". Sem ela vale o retrato de antes, com os colchetes.
+   */
+  conferencia?: ConferenciaDaPesquisa,
+): string {
   // A variação vem do servidor com uma casa; o texto a escreve como ele (PriceResearchContextAssembler.percentual).
-  const percentual = (serie: SerieDePrecos) => `${serie.variacaoPercentual.toFixed(1).replace(".", ",")}%`
+  const umaCasa = (valor: number) => `${valor.toFixed(1).replace(".", ",")}%`
+  const percentual = (serie: SerieDePrecos) => umaCasa(serie.variacaoPercentual)
+  // A coluna só existe quando o servidor mandou o coeficiente de algum item.
+  const comCoeficiente = itens.some((item) => item.serie?.coeficienteDeVariacao !== undefined)
+  const coeficiente = (serie: SerieDePrecos) =>
+    serie.coeficienteDeVariacao === undefined ? "" : umaCasa(serie.coeficienteDeVariacao)
+  const abaixoDoMinimo = (item: ItemPesquisado) =>
+    conferencia ? temAchado(conferencia, "BELOW_MINIMUM", item.itemId) : item.serieCurta
+  const justificativaDoMinimo = (item: ItemPesquisado) =>
+    justificativaDaRegra(conferencia, "BELOW_MINIMUM", item.itemId)
+  const justificativaDoDestoante = (item: ItemPesquisado) =>
+    justificativaDaRegra(conferencia, "DEVIATING_KEPT", item.itemId)
   // O retrato vai em tabela; o que pede juízo de quem assina vai em parágrafo,
   // item a item, porque colchete dentro de célula some na leitura.
   const notas = itens.flatMap((item) => [
     ...item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c)),
-    ...(item.serieCurta
+    ...(abaixoDoMinimo(item)
       ? [
-          `${item.item}: [Justificar a apuração sobre conjunto de menos de três preços, na forma`
-            + ` do regulamento de pesquisa de preços do órgão.]`,
+          justificativaDoMinimo(item) !== null
+            ? `${item.item}: apuração sobre menos preços que o mínimo da norma.`
+              + ` Justificativa: ${comPonto(String(justificativaDoMinimo(item)))}`
+            : `${item.item}: [Justificar a apuração sobre conjunto de menos de três preços, na forma`
+              + ` do regulamento de pesquisa de preços do órgão.]`,
         ]
       : []),
     ...(item.paraExame.length > 0
       ? [
           `${item.item}: preços que destoam da mediana e merecem exame: `
             + item.paraExame.map((c) => `${formatBRL(parseValorBR(c.valorUnitario))} (${c.fonte})`).join("; ")
-            + `. [Descrever, de forma fundamentada, o critério adotado para mantê-los ou`
-            + ` desconsiderá-los.]`,
+            + (justificativaDoDestoante(item) !== null
+              ? `. Mantidos na série. Justificativa: ${comPonto(String(justificativaDoDestoante(item)))}`
+              : `. [Descrever, de forma fundamentada, o critério adotado para mantê-los ou`
+                + ` desconsiderá-los.]`),
         ]
       : []),
+    // O aviso de dispersão é do servidor: a frase dele já traz o coeficiente.
+    ...(conferencia?.achados ?? [])
+      .filter((achado) => achado.regra === "HIGH_VARIATION" && achado.itemId === item.itemId)
+      .map((achado) => `${item.item}: ${achado.mensagem}`),
   ])
   return [
     // A mesma frase do servidor (PriceResearchContextAssembler.ABERTURA_DA_ANALISE_CRITICA, §146).
     "Procedeu-se à análise crítica dos preços obtidos, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
-      ["Item", "Preços", "Menor", "Maior", "Média", "Mediana", "Variação"],
+      ["Item", "Preços", "Menor", "Maior", "Média", "Mediana", "Variação", ...(comCoeficiente ? ["Coef. de Variação"] : [])],
       // Item com todos os preços desconsiderados não tem série: a linha diz zero, sem estatística.
       ...itens.map((item) =>
         item.serie === null
-          ? [item.item, "0", "", "", "", "", ""]
+          ? [item.item, "0", "", "", "", "", "", ...(comCoeficiente ? [""] : [])]
           : [
               item.item,
               String(item.serie.precos),
@@ -400,10 +461,12 @@ export function textoDaAnaliseCritica(itens: ItemPesquisado[]): string {
               formatBRL(item.serie.media),
               formatBRL(item.serie.mediana),
               percentual(item.serie),
+              ...(comCoeficiente ? [coeficiente(item.serie)] : []),
             ],
       ),
     ]),
     ...notas,
+    ...(conferencia?.linhaDeAcordo ? [linhaDeAcordo(conferencia)] : []),
   ].join("\n")
 }
 

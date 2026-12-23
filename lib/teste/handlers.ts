@@ -11,6 +11,38 @@ import {
 
 const API = "http://localhost:8080/api/v1"
 
+/** A conferência da pesquisa de preços sem nada a resolver, pela IN 65 (§172). */
+export const conferenciaNeutraApi = {
+  norm: {
+    label: "IN SEGES/ME nº 65/2021",
+    reason: "DEFAULT",
+    regulationCitation: null,
+    parameters: {
+      kind: "IN_65",
+      regulationId: null,
+      minimumPrices: 3,
+      similarContractMonths: 12,
+      directQuoteMonths: 6,
+      approvalWhenBelowMinimum: true,
+    },
+  },
+  unionVoluntaryTransfer: null,
+  suggestedMethod: null,
+  approvalLine: false,
+  canFinalize: true,
+  elements: [
+    ["I", "Descrição do objeto"],
+    ["II", "Agente ou equipe responsável"],
+    ["III", "Caracterização das fontes"],
+    ["IV", "Série de preços"],
+    ["V", "Método estatístico"],
+    ["VI", "Justificativas"],
+    ["VII", "Memória de cálculo e documentos de suporte"],
+    ["VIII", "Escolha dos fornecedores na pesquisa direta"],
+  ].map(([number, title]) => ({ number, title, applicable: number !== "VIII", pending: false })),
+  findings: [],
+}
+
 /** Caminho feliz. Cada teste sobrescreve o que precisa com `servidor.use`. */
 /** O quadro do caminho do processo novo: sem publicação, sem rodada, sem valor citado. */
 export const quadroVazioApi = {
@@ -90,6 +122,14 @@ export const handlers = [
   // Sem pesquisa de preços, o preço de referência vem vazio (§166); o teste que precisa dele o troca.
   http.get(`${API}/procurement-processes/:id/price-reference`, () =>
     HttpResponse.json({ items: [], total: 0, complete: false }),
+  ),
+  // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
+  // achado a troca (lib/teste/conferencia-da-pesquisa.ts).
+  http.get(`${API}/procurement-processes/:id/price-research/compliance`, () =>
+    HttpResponse.json(conferenciaNeutraApi),
+  ),
+  http.get(`${API}/price-search/research-norm`, () =>
+    HttpResponse.json({ configured: null, effective: conferenciaNeutraApi.norm }),
   ),
   http.patch(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   http.get(`${API}/procurement-processes/:id/documents/:tipo`, () => HttpResponse.json(documentoApi)),

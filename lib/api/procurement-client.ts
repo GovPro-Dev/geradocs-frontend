@@ -1524,6 +1524,11 @@ export interface SerieDePrecos {
   curta: boolean;
   /** As coletas que destoam da mediana, para exame. */
   destoantes: string[];
+  /**
+   * O coeficiente de variação, em porcentagem com uma casa (§172). Ausente com um preço só, e quando o
+   * servidor da API ainda não o calcula.
+   */
+  coeficienteDeVariacao?: number;
 }
 
 export interface ItemDaReferencia {
@@ -1610,6 +1615,9 @@ export function referenciaDaApi(resposta: ReferenciaDaApi): PrecoDeReferencia {
             variacaoPercentual: item.series.variationPercent,
             curta: item.series.shortSeries,
             destoantes: item.series.deviatingQuoteIds,
+            ...(item.series.coefficientOfVariation != null
+              ? { coeficienteDeVariacao: item.series.coefficientOfVariation }
+              : {}),
           }
         : null,
       precoUnitario: item.unitPrice ?? null,

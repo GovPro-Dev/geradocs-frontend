@@ -6,6 +6,7 @@ import { useState } from "react"
 import { Button, InfoBanner } from "@/components/ui"
 import { IconDownload, IconEye } from "@/components/ui/icons"
 import { AnexosDoArquivo } from "@/components/documentos/anexos-do-arquivo"
+import { ElementosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
 import { EstruturaDoDocumento } from "@/components/documentos/estrutura-do-documento"
 import {
@@ -33,7 +34,12 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
-import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import {
+  useApontamentosDoDocumento,
+  useAvisosDoDocumento,
+  useConferenciaDaPesquisa,
+  useVersaoZero,
+} from "@/lib/api/hooks"
 import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -134,7 +140,18 @@ export function EtapaFinal({
   // A v1 do documento com versão 0 feita fora diz se é incorporação ou
   // retificação (ADR-109 do back-end). Enquanto a situação não chega, o botão
   // espera: concluir sem a escolha seria recusado pelo servidor.
-  const situacao = useVersaoZero(processoId, tipo, !jaGerado && !retificacaoExigida)
+  // A Cotação lê a situação em toda versão: a feita fora não passa pela conferência da pesquisa (§172).
+  const situacao = useVersaoZero(processoId, tipo, (!jaGerado && !retificacaoExigida) || tipo === "Cotação")
+  /*
+    A Cotação nascida na plataforma só fecha com a pesquisa conferida (ADR-157 do back-end). O botão trava
+    aqui só quando as duas leituras chegaram; sem elas, quem confere é o servidor, que recusa dizendo o que falta.
+  */
+  const conferencia = useConferenciaDaPesquisa(processoId, tipo === "Cotação")
+  const pesquisa =
+    tipo === "Cotação" && conferencia.isSuccess && situacao.isSuccess && situacao.data.revisao === undefined
+      ? conferencia.data
+      : undefined
+  const pesquisaPendente = pesquisa !== undefined && !pesquisa.podeConcluir
   const daVersaoZero =
     !jaGerado && !retificacaoExigida && situacao.data?.escolhaExigida && situacao.data.revisao !== undefined
       ? { revisao: situacao.data.revisao, incorporacaoBloqueada: situacao.data.incorporacaoBloqueada }
@@ -146,7 +163,7 @@ export function EtapaFinal({
   const faltaNaVersao = pergunta ? faltaNaNovaVersao(novaVersao, daVersaoZero) : null
   const gerar = () => {
     setTentou(true)
-    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero) return
+    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero || pesquisaPendente) return
     if (versaoNova) onGerar(true, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao))
     else if (daVersaoZero)
       onGerar(false, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao), novaVersao.modo === "incorporacao")
@@ -223,6 +240,12 @@ export function EtapaFinal({
         </InfoBanner>
       )}
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
+      {tipo === "Cotação" && conferencia.isError && (
+        <InfoBanner tone="warning">
+          Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar.
+        </InfoBanner>
+      )}
       {avisosDoDocumento.data && (
         <>
           <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
@@ -290,7 +313,11 @@ export function EtapaFinal({
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         {/* O motivo já está no aviso acima; aqui é só para o leitor de tela. */}
         <p id="motivo-da-geracao" className="sr-only">
-          {pronto ? "Tudo certo para gerar." : `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`}
+          {!pronto
+            ? `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`
+            : pesquisaPendente
+              ? "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços."
+              : "Tudo certo para gerar."}
         </p>
         {versaoNova ? (
           <>
@@ -304,7 +331,7 @@ export function EtapaFinal({
             </Button>
             <Button
               variant="dark"
-              disabled={pendente || !pronto || faltaNaVersao != null}
+              disabled={pendente || !pronto || pesquisaPendente || faltaNaVersao != null}
               ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}
               onClick={gerar}
             >
@@ -327,7 +354,7 @@ export function EtapaFinal({
             <Button
               variant="success"
               icon={<IconDownload size={14} strokeWidth={2.5} />}
-              disabled={pendente || !pronto || lendoAVersaoZero || faltaNaVersao != null}
+              disabled={pendente || !pronto || pesquisaPendente || lendoAVersaoZero || faltaNaVersao != null}
               // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
               // que só existe para quem enxerga a tela.
               ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}

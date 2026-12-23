@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
+import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
@@ -30,6 +31,7 @@ import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
 import {
   useAtualizarColeta,
   useColetasDoProcesso,
+  useConferenciaDaPesquisa,
   useConsolidacaoDaDemanda,
   useDesconsiderarColeta,
   usePrecoDeReferencia,
@@ -46,6 +48,12 @@ import type {
   PrecoDeReferencia,
   TipoDaFonte,
 } from "@/lib/api/procurement-client";
+import {
+  REGRAS_DA_ANALISE,
+  REGRAS_DAS_COLETAS,
+  REGRAS_DAS_FONTES,
+  REGRAS_DO_PRECO_DE_REFERENCIA,
+} from "@/lib/dominio/conferencia-da-pesquisa";
 import {
   ajusteDaUnidade,
   avisoDoAjusteDaUnidade,
@@ -73,6 +81,7 @@ import {
   formatBRL,
   formatData,
   formatNumeroBR,
+  formatPercentualBR,
   paraCampoDataHora,
   parseValorBR,
   SEM_VALOR,
@@ -157,6 +166,11 @@ interface PropsDoPainel {
  */
 export function PainelDasFontes(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
+  // A conferência do servidor (§172): com ela, a justificativa é pedida item a item, pela norma do processo.
+  const conferencia = useConferenciaDaPesquisa(props.processoId);
+  // Lida ao desenhar, e não só no clique: é o que faz o painel redesenhar quando uma justificativa é gravada.
+  const conferida = conferencia.isSuccess ? conferencia.data : undefined;
+  const processo = useProcesso(props.processoId);
 
   if (coletas.isPending) {
     return (
@@ -201,11 +215,19 @@ export function PainelDasFontes(props: PropsDoPainel) {
                 );
               })}
             </Lista>
-            {!usouPrioritaria && (
-              <InfoBanner tone="warning">
-                Nenhuma fonte dos incisos I e II do Art. 23, § 1º, Lei 14.133/21 foi usada (sistemas oficiais de preços
-                e contratações similares). Se o regulamento do órgão as preferir, justifique nesta seção.
-              </InfoBanner>
+            {conferida ? (
+              <AchadosDaPesquisa
+                processoId={props.processoId}
+                regras={REGRAS_DAS_FONTES}
+                somenteLeitura={processo.data?.encerradoEm != null}
+              />
+            ) : (
+              !usouPrioritaria && (
+                <InfoBanner tone="warning">
+                  Nenhuma fonte dos incisos I e II do Art. 23, § 1º, Lei 14.133/21 foi usada (sistemas oficiais de
+                  preços e contratações similares). Se o regulamento do órgão as preferir, justifique nesta seção.
+                </InfoBanner>
+              )
             )}
             {fornecedores.length > 0 && (
               <p className="m-0 text-sm text-text-3">Fornecedores identificados: {fornecedores.join("; ")}.</p>
@@ -227,10 +249,11 @@ export function PainelDasFontes(props: PropsDoPainel) {
           texto={props.rascunho}
           setTexto={props.setRascunho}
           preenchimentos={
-            serie.length > 0
+            // Com a conferência em voo o texto esperaria a justificativa recém-gravada: não é oferecido.
+            serie.length > 0 && !conferencia.isFetching
               ? [
                   dadosDoProcesso("escreve a partir das fontes da pesquisa de preços.", () =>
-                    textoDasFontes(serie, usouPrioritaria),
+                    textoDasFontes(serie, usouPrioritaria, conferida),
                   ),
                 ]
               : []
@@ -326,6 +349,8 @@ export function PainelDasColetas(props: PropsDoPainel) {
         </div>
 
         {processo && encerrado && <AvisoDoProcessoEncerrado processo={processo} />}
+
+        <AchadosDaPesquisa processoId={props.processoId} regras={REGRAS_DAS_COLETAS} somenteLeitura={encerrado} />
 
         {referencia.isError && serie.length > 0 && (
           <p className="m-0 text-sm text-danger">
@@ -973,6 +998,11 @@ function FormularioDaColeta({
 export function PainelDaAnaliseCritica(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
   const referencia = usePrecoDeReferencia(props.processoId);
+  // A conferência do servidor (§172): o mínimo de preços é o da norma do processo, e a justificativa é gravada.
+  const conferencia = useConferenciaDaPesquisa(props.processoId);
+  // Lida ao desenhar, e não só no clique: é o que faz o painel redesenhar quando uma justificativa é gravada.
+  const conferida = conferencia.isSuccess ? conferencia.data : undefined;
+  const processo = useProcesso(props.processoId);
 
   if (coletas.isPending) {
     return (
@@ -1012,7 +1042,8 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                     <th className="py-2 pr-3 text-right font-semibold">Menor</th>
                     <th className="py-2 pr-3 text-right font-semibold">Média</th>
                     <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
-                    <th className="py-2 text-right font-semibold">Maior</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Maior</th>
+                    <th className="py-2 text-right font-semibold">Coef. de Variação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1033,23 +1064,38 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                         <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.menor)}</td>
                         <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.media)}</td>
                         <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.mediana)}</td>
-                        <td className="py-2 text-right font-mono text-text-3">{valor(item.serie?.maior)}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.maior)}</td>
+                        <td className="py-2 text-right font-mono text-text-3">
+                          {item.serie?.coeficienteDeVariacao === undefined
+                            ? SEM_VALOR
+                            : formatPercentualBR(item.serie.coeficienteDeVariacao)}
+                        </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            {itens.some((i) => i.serieCurta) && (
-              <InfoBanner tone="warning">
-                Item com menos de três preços: justifique a série curta nesta seção.
-              </InfoBanner>
-            )}
-            {itens.some((i) => i.paraExame.length > 0) && (
-              <InfoBanner tone="info">
-                Há preços que destoam da mediana. Mantenha-os, justificando nesta seção, ou desconsidere-os com o
-                motivo em <strong>Preços Coletados</strong>.
-              </InfoBanner>
+            {conferida ? (
+              <AchadosDaPesquisa
+                processoId={props.processoId}
+                regras={REGRAS_DA_ANALISE}
+                somenteLeitura={processo.data?.encerradoEm != null}
+              />
+            ) : (
+              <>
+                {itens.some((i) => i.serieCurta) && (
+                  <InfoBanner tone="warning">
+                    Item com menos de três preços: justifique a série curta nesta seção.
+                  </InfoBanner>
+                )}
+                {itens.some((i) => i.paraExame.length > 0) && (
+                  <InfoBanner tone="info">
+                    Há preços que destoam da mediana. Mantenha-os, justificando nesta seção, ou desconsidere-os com o
+                    motivo em <strong>Preços Coletados</strong>.
+                  </InfoBanner>
+                )}
+              </>
             )}
           </>
         )}
@@ -1069,8 +1115,12 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           setTexto={props.setRascunho}
           preenchimentos={
             // O texto escreve os números do servidor: sem eles, ou com a releitura em voo, não é oferecido.
-            itens.length > 0 && calculo !== undefined && !referencia.isFetching
-              ? [dadosDoProcesso("escreve a análise a partir da série de preços.", () => textoDaAnaliseCritica(itens))]
+            itens.length > 0 && calculo !== undefined && !referencia.isFetching && !conferencia.isFetching
+              ? [
+                  dadosDoProcesso("escreve a análise a partir da série de preços.", () =>
+                    textoDaAnaliseCritica(itens, conferida),
+                  ),
+                ]
               : []
           }
         />
@@ -1267,6 +1317,14 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
         ) : (
           <NumerosDoPrecoDeReferencia dados={referencia.data} processo={processo.data} />
         )}
+
+        <NormaDoProcesso processoId={props.processoId} somenteLeitura={processo.data?.encerradoEm != null} />
+        <AchadosDaPesquisa
+          processoId={props.processoId}
+          regras={REGRAS_DO_PRECO_DE_REFERENCIA}
+          comDesconhecidas
+          somenteLeitura={processo.data?.encerradoEm != null}
+        />
 
         <EstimativaDoProcesso
           processoId={props.processoId}

@@ -12,6 +12,7 @@ import {
   formatDataHora,
   formatContagemBR,
   formatNumeroBR,
+  formatPercentualBR,
   horaBrasilia,
   mascaraValorBR,
   normalizaValorBR,
@@ -50,6 +51,14 @@ describe("formatContagemBR", () => {
   it("conta sem casas decimais, com ponto de milhar", () => {
     expect(formatContagemBR(20000)).toBe("20.000")
     expect(formatContagemBR(7)).toBe("7")
+  })
+})
+
+describe("formatPercentualBR", () => {
+  it("escreve o percentual com uma casa e vírgula", () => {
+    expect(formatPercentualBR(47.1)).toBe("47,1%")
+    expect(formatPercentualBR(0)).toBe("0,0%")
+    expect(formatPercentualBR(1234.56)).toBe("1.234,6%")
   })
 })
 

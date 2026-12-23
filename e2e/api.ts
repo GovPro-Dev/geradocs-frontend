@@ -10,6 +10,38 @@ import { expect, type Page } from "@playwright/test"
 
 const API = "**/api/v1"
 
+/** A conferência da pesquisa de preços sem nada a resolver, pela IN 65 (§172). */
+export const CONFERENCIA_NEUTRA = {
+  norm: {
+    label: "IN SEGES/ME nº 65/2021",
+    reason: "DEFAULT",
+    regulationCitation: null,
+    parameters: {
+      kind: "IN_65",
+      regulationId: null,
+      minimumPrices: 3,
+      similarContractMonths: 12,
+      directQuoteMonths: 6,
+      approvalWhenBelowMinimum: true,
+    },
+  },
+  unionVoluntaryTransfer: null,
+  suggestedMethod: null,
+  approvalLine: false,
+  canFinalize: true,
+  elements: [
+    ["I", "Descrição do objeto"],
+    ["II", "Agente ou equipe responsável"],
+    ["III", "Caracterização das fontes"],
+    ["IV", "Série de preços"],
+    ["V", "Método estatístico"],
+    ["VI", "Justificativas"],
+    ["VII", "Memória de cálculo e documentos de suporte"],
+    ["VIII", "Escolha dos fornecedores na pesquisa direta"],
+  ].map(([number, title]) => ({ number, title, applicable: number !== "VIII", pending: false })),
+  findings: [] as object[],
+}
+
 /** Prefixo do app no GitHub Pages. Toda navegação do e2e passa por aqui. */
 export const APP = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
@@ -283,6 +315,14 @@ export async function comProcessoEDocumento(page: Page) {
   // depois desta, e a registrada por último vence.
   await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
     rota.fulfill({ json: { items: [], total: 0, complete: false } }),
+  )
+  // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
+  // achado registra a própria rota depois desta.
+  await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>
+    rota.fulfill({ json: CONFERENCIA_NEUTRA }),
+  )
+  await page.route(`${API}/price-search/research-norm`, (rota) =>
+    rota.fulfill({ json: { configured: null, effective: CONFERENCIA_NEUTRA.norm } }),
   )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
