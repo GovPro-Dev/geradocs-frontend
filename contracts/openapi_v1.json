@@ -1446,6 +1446,36 @@
         "required" : [ "clauses" ],
         "type" : "object"
       },
+      "ConfidentialBudgetRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ConfidentialBudgetResponse" : {
+        "properties" : {
+          "author" : {
+            "type" : "string"
+          },
+          "confidential" : {
+            "type" : "boolean"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "confidential" ],
+        "type" : "object"
+      },
       "ConfirmContextsRequest" : {
         "properties" : {
           "codes" : {
@@ -1669,6 +1699,28 @@
           }
         },
         "required" : [ "code", "confirmed", "description", "title", "topics" ],
+        "type" : "object"
+      },
+      "ContractValueResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "declared" : {
+            "type" : "number"
+          },
+          "declaredDiffers" : {
+            "type" : "boolean"
+          },
+          "researched" : {
+            "type" : "number"
+          },
+          "source" : {
+            "enum" : [ "DECLARED", "NONE", "PRICE_RESEARCH" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "declared", "declaredDiffers", "source" ],
         "type" : "object"
       },
       "ContractingContextsResponse" : {
@@ -4816,6 +4868,19 @@
         "required" : [ "createdAt", "description", "id", "name", "selected", "updatedAt" ],
         "type" : "object"
       },
+      "MarketExamplesResponse" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "text" ],
+        "type" : "object"
+      },
       "MembershipResponse" : {
         "properties" : {
           "active" : {
@@ -5566,6 +5631,9 @@
           },
           "plan" : {
             "$ref" : "#/components/schemas/PcaPlanResponse"
+          },
+          "valueComparison" : {
+            "$ref" : "#/components/schemas/ValueComparisonResponse"
           }
         },
         "required" : [ "citable", "exerciseYear", "findings", "foreseen" ],
@@ -9829,6 +9897,27 @@
         "required" : [ "email", "id", "memberships", "name", "profileAccess", "status" ],
         "type" : "object"
       },
+      "ValueComparisonResponse" : {
+        "properties" : {
+          "contract" : {
+            "type" : "number"
+          },
+          "difference" : {
+            "type" : "number"
+          },
+          "partial" : {
+            "type" : "boolean"
+          },
+          "percent" : {
+            "type" : "number"
+          },
+          "planned" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "contract", "difference", "partial", "planned" ],
+        "type" : "object"
+      },
       "Values" : {
         "properties" : {
           "cited" : {
@@ -11927,6 +12016,33 @@
         "tags" : [ "procurement-process-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{id}/contract-value" : {
+      "get" : {
+        "operationId" : "contractValue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContractValueResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-process-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{id}/demand-consolidation" : {
       "get" : {
         "operationId" : "consolidation",
@@ -13203,6 +13319,93 @@
           }
         },
         "tags" : [ "document-bundle-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/confidential-budget" : {
+      "delete" : {
+        "operationId" : "liftConfidentialBudget",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfidentialBudgetResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "confidential-budget-controller" ]
+      },
+      "get" : {
+        "operationId" : "confidentialBudget",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfidentialBudgetResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "confidential-budget-controller" ]
+      },
+      "put" : {
+        "operationId" : "declareConfidentialBudget",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfidentialBudgetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfidentialBudgetResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "confidential-budget-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/contracting-contexts" : {
@@ -17272,6 +17475,33 @@
           }
         },
         "tags" : [ "market-alternative-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-examples" : {
+      "get" : {
+        "operationId" : "marketExamples",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketExamplesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-examples-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/notice-publication" : {

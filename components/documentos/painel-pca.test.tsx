@@ -336,3 +336,40 @@ describe("painel de previsão no PCA", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("o previsto ao lado do valor da contratação (§175)", () => {
+  const comparacao = (extras: Record<string, unknown> = {}) => ({
+    planned: 28800,
+    contract: 36000,
+    difference: 7200,
+    percent: 25,
+    partial: false,
+    ...extras,
+  })
+
+  it.each([
+    ["acima", comparacao(), /R\$\s7\.200,00 \(25,0%\) acima do previsto\.$/],
+    ["abaixo", comparacao({ contract: 21600, difference: -7200, percent: -25 }), /R\$\s7\.200,00 \(25,0%\) abaixo do previsto\.$/],
+    ["igual", comparacao({ contract: 28800, difference: 0, percent: 0 }), /sem diferença\.$/],
+    ["parcial", comparacao({ partial: true }), /não cobre todos os itens da demanda\.$/],
+    ["previsto zero", comparacao({ planned: 0, difference: 36000, percent: null }), /R\$\s36\.000,00 acima do previsto\.$/],
+  ])("diz a diferença: %s", async (_caso, valueComparison, frase) => {
+    responder(verificacao({ valueComparison }))
+    renderizar(painel())
+    expect((await screen.findByText(/^Previsto no PCA/)).textContent).toMatch(frase)
+  })
+
+  it("diz quando o plano não traz o valor, e nada quando falta só o do processo", async () => {
+    const [achado] = verificacao().findings
+    responder(verificacao({ findings: [{ ...achado, estimatedValue: undefined }] }))
+    renderizar(painel())
+    expect(await screen.findByText(/O plano não traz o valor previsto/)).toBeInTheDocument()
+    cleanup()
+
+    responder(verificacao())
+    renderizar(painel())
+    expect(await screen.findByText("Papel A4 75 g/m2")).toBeInTheDocument()
+    expect(screen.queryByText(/O plano não traz o valor previsto/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Previsto no PCA/)).not.toBeInTheDocument()
+  })
+})

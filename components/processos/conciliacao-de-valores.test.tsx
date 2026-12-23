@@ -22,6 +22,7 @@ import {
   within,
 } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 
 /**
  * Os três valores do processo.
@@ -488,5 +489,35 @@ describe("conciliação de valores", () => {
     )
 
     await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+})
+
+describe("o valor que vale nos documentos (§175)", () => {
+  const valeNoCartaoDe = (rotulo: string) =>
+    within(screen.getByText(rotulo).parentElement!).queryByText("Vale nos Documentos")
+
+  it("é o apurado com a pesquisa completa, e o declarado sem ela", async () => {
+    comDemanda([item])
+    comPrecoDeReferencia(referenciaApi())
+    comValorDaContratacao(3000, "PRICE_RESEARCH")
+    const { unmount } = renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    expect(await screen.findByText("Vale nos Documentos")).toBeInTheDocument()
+    expect(valeNoCartaoDe("Apurado na pesquisa")).toBeInTheDocument()
+    unmount()
+
+    comPrecoDeReferencia(referenciaSemMetodoApi())
+    comValorDaContratacao(2500, "DECLARED")
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    expect(await screen.findByText("Vale nos Documentos")).toBeInTheDocument()
+    expect(valeNoCartaoDe("Declarado na abertura")).toBeInTheDocument()
+  })
+
+  it("sem valor nenhum não aponta nenhum dos três", async () => {
+    comDemanda([item])
+    comPrecoDeReferencia(referenciaSemMetodoApi())
+    comValorDaContratacao(0, "NONE")
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={0} />)
+    expect(await screen.findByText("Declarado na abertura")).toBeInTheDocument()
+    expect(screen.queryByText("Vale nos Documentos")).not.toBeInTheDocument()
   })
 })

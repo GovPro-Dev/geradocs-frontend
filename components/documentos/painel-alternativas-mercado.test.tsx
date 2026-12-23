@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
-import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -55,5 +55,17 @@ describe("PainelAlternativasMercado", () => {
     await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
     expect(screen.getByRole("textbox", { name: /Nome da alternativa/ })).toHaveValue("")
     expect(window.sessionStorage.getItem("geradocs:rascunho:alternativas:processo")).toBeNull()
+  })
+})
+
+describe("as contratações de outros órgãos no estudo de mercado (§175)", () => {
+  it("só são oferecidas quando a pesquisa achou alguma, e entram no fim do texto", () => {
+    expect(exemplosNaSecao(undefined)).toEqual([])
+    expect(exemplosNaSecao({ quantidade: 0, texto: "" })).toEqual([])
+    const [uma] = exemplosNaSecao({ quantidade: 1, texto: "tabela" })
+    expect(uma).toMatchObject({ modo: "acrescentar", botao: "Inserir Contratações de Outros Órgãos" })
+    expect(uma!.dica).toContain("a contratação semelhante")
+    expect(uma!.texto()).toBe("tabela")
+    expect(exemplosNaSecao({ quantidade: 3, texto: "t" })[0]!.dica).toContain("as 3 contratações semelhantes")
   })
 })

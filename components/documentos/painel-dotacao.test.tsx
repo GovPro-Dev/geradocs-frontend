@@ -1,10 +1,11 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
-import { PainelDotacao, textoDaDotacao } from "@/components/documentos/painel-dotacao"
+import { PainelDotacao, textoDaDotacao, textoDaDotacaoSemValor } from "@/components/documentos/painel-dotacao"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
+import { comOrcamentoSigiloso, comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { secoesPorTipoBase } from "@/lib/documentos"
 import type { DotacaoOrcamentaria } from "@/lib/api/procurement-client"
 
@@ -218,5 +219,69 @@ describe("o parágrafo montado dos créditos", () => {
 
     const comPrevisao = textoDaDotacao([credito], 1250000, 1250000, "Consta do PCA 2026, item 12.")
     expect(comPrevisao).toContain("Consta do PCA 2026, item 12.")
+  })
+})
+
+describe("o valor único e o orçamento sigiloso na dotação (§175)", () => {
+  const abrir = (tipo: "TR" | "Edital" | "Contrato", titulo: string) => {
+    const gravar = vi.fn()
+    renderizar(
+      <PainelDotacao
+        secao={secaoDe(tipo, titulo)}
+        processoId={PROCESSO}
+        rascunho=""
+        setRascunho={gravar}
+        gerando={false}
+        onGerarComIa={vi.fn()}
+        tipo={tipo}
+      />,
+    )
+    return gravar
+  }
+  const tituloDe = (tipo: "TR" | "Edital" | "Contrato") =>
+    secoesPorTipoBase[tipo].find((s) => s.painel === "dotacao")!.titulo
+
+  it("confronta o crédito com o valor da contratação, e não com o declarado", async () => {
+    comDotacoes([daApi])
+    comValorDaContratacao(900000, "PRICE_RESEARCH")
+    abrir("TR", tituloDe("TR"))
+    expect(await screen.findByText(/Faltam R\$\s50\.000,00/)).toBeInTheDocument()
+  })
+
+  it("com sigilo, o edital identifica o crédito sem montante e sem o valor estimado", async () => {
+    comDotacoes([daApi])
+    comValorDaContratacao(900000, "PRICE_RESEARCH")
+    comOrcamentoSigiloso()
+    const gravar = abrir("Edital", tituloDe("Edital"))
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
+    const texto = gravar.mock.calls[0]![0] as string
+    expect(texto).toContain("12.361.0004.2.045")
+    expect(texto).toContain("1245")
+    expect(texto).toContain("art. 24")
+    expect(texto).not.toContain("R$")
+  })
+
+  it("com sigilo, o contrato, que vem depois da disputa, mantém o valor", async () => {
+    comDotacoes([daApi])
+    comOrcamentoSigiloso()
+    const gravar = abrir("Contrato", tituloDe("Contrato"))
+    await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
+    expect(gravar.mock.calls[0]![0]).toContain("850.000,00")
+  })
+
+  it("o texto sem valor dispensa a coluna da ficha que ninguém informou e leva a previsão no PCA", () => {
+    const credito = {
+      id: "1",
+      unidadeOrcamentaria: "02.01",
+      programaDeTrabalho: "12.361",
+      naturezaDaDespesa: "3.3.90.30",
+      fonteDeRecurso: "1.500",
+      exercicio: 2026,
+      valor: "850.000,00",
+    } as DotacaoOrcamentaria
+    const texto = textoDaDotacaoSemValor([credito, { ...credito, id: "2", ficha: "9" }], "Previsto no PCA.")
+    expect(texto).toContain("Ficha")
+    expect(texto).toContain("Previsto no PCA.")
+    expect(textoDaDotacaoSemValor([credito])).not.toContain("Ficha")
   })
 })

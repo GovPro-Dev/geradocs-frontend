@@ -30,6 +30,8 @@ import {
   useTemSessao,
   useAvisosDoDocumento,
   useVersoesExternas,
+  useExemplosDeMercado,
+  useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
 import { CATALOGO, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
@@ -61,10 +63,11 @@ import {
   PainelDasFontes,
   PainelDoPrecoDeReferencia,
 } from "@/components/documentos/paineis-da-cotacao"
+import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
-import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import {
   foiDispensada,
   foiRetificado,
@@ -73,6 +76,7 @@ import {
 import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
 import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
+import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 
@@ -270,6 +274,10 @@ export default function EditorDocumento() {
 
   const naEtapaFinal = activeSection === ETAPA_FINAL
   const active: SecaoDocumento | undefined = lista.find((s) => s.id === activeSection)
+  // O estudo de mercado do ETP oferece as contratações achadas na pesquisa de preços (§175).
+  const exemplos = useExemplosDeMercado(active?.painel === "ata" ? processoId : "")
+  const sigilo = useOrcamentoSigiloso(processoId)
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
 
   const [secaoSincronizada, setSecaoSincronizada] = useState<string | null>(null)
   /** O texto do servidor que o campo recebeu por último. */
@@ -1044,6 +1052,14 @@ export default function EditorDocumento() {
             </InfoBanner>
           )}
 
+          {semOrcamento && (
+            <div className="mb-4">
+              <LinhaDeAtencao tom="neutro">
+                Orçamento sigiloso (Art. 24): não cite valores aqui. A versão gerada leva o bloco que informa o sigilo.
+              </LinhaDeAtencao>
+            </div>
+          )}
+
           {/*
             Os subtópicos dos contextos que alguém tirou (ADR-061): uma linha,
             só enquanto houver o que restaurar. Os demais entram sozinhos.
@@ -1166,6 +1182,7 @@ export default function EditorDocumento() {
                   setRascunho={setRascunho}
                   gerando={gerandoRascunho}
                   onGerarComIa={handleGerarIA}
+                  tipo={tipo}
                 />
               </>
             ) : !naEtapaFinal && active ? (
@@ -1195,6 +1212,7 @@ export default function EditorDocumento() {
                     onGerarComIa={handleGerarIA}
                     texto={rascunho}
                     setTexto={setRascunho}
+                    preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
                   />
                 </div>
               </SectionBlock>
@@ -1300,6 +1318,7 @@ export default function EditorDocumento() {
               // A alínea 'j' do TR pede a dotação **e** a previsão no PCA; o
               // Art. 150 e o Art. 92, VIII pedem só o crédito.
               comPrevisaoNoPca={tipo === "TR"}
+              tipo={tipo}
             />
           )}
 

@@ -42,8 +42,10 @@ import {
   useServidoresDoOrgao,
   useSessao,
   useVersoesExternas,
+  useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
@@ -183,6 +185,7 @@ export default function HubProcesso() {
   const processoId = searchParams.get("id") ?? ""
 
   const processo = useProcesso(processoId)
+  const valorDaContratacao = useValorDaContratacao(processoId)
   useRolarAteAReabertura(processo.data != null)
   const documentos = useDocumentos()
   const { data: tenant } = useConfigTenant()
@@ -1135,6 +1138,7 @@ export default function HubProcesso() {
         */}
         <ResumoDaEstimativa processo={proc} />
         <ConciliacaoDeValores processoId={processoId} valorDeclarado={proc.valorEstimado} />
+        <OrcamentoSigilosoDoProcesso processoId={processoId} somenteLeitura={encerrado} />
       </div>
 
       {/*
@@ -1167,7 +1171,7 @@ export default function HubProcesso() {
             do Edital e a cláusula do contrato — escrito à mão nas três, ele
             diverge em duas.
           */}
-          <DotacoesDoProcesso processoId={processoId} valorEstimado={proc.valorEstimado} />
+          <DotacoesDoProcesso processoId={processoId} valorEstimado={valorDaContratacao.data?.valor ?? proc.valorEstimado} />
         </div>
       </div>
 

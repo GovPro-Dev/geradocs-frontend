@@ -2235,3 +2235,16 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Proposta.** Preço por item, com o item não cotado em branco, data, quem assina, CNPJ ou CPF e o arquivo. O botão diz o que falta. O digitado volta depois de atualizar a página (§150); só o arquivo é escolhido de novo.
 - **Conferência e texto.** `DIRECT_FEWER_THAN_THREE` e `REQUEST_WITHOUT_OUTCOME` aparecem no próprio quadro. O texto da seção cita os pedidos enviados, o motivo de cada escolha e quem não mandou proposta. A revisão mostra o anexo da pesquisa direta antes do dos comprovantes (`ANEXOS_DA_COTACAO`).
 - **Fora desta decisão:** enviar e-mail pela plataforma, portal do fornecedor, cadastro de fornecedores e leitura automática da proposta.
+
+## 175. Valor da contratação único, orçamento sigiloso, exemplos no ETP e comparação com o PCA (23/12/2026)
+
+- **Contexto.** A capa, a dotação e os documentos liam valores diferentes, e a tela não tinha onde declarar o orçamento sigiloso do Art. 24. Contrato do back-end: ADR-160 (etapa 6 do plano da cotação).
+- **Um valor só.** `useValorDaContratacao` lê o valor que o servidor da API conta: o da pesquisa completa, senão o declarado. A capa marca qual dos três vale com a etiqueta "Vale nos Documentos". A cobertura da dotação, na capa e na seção, usa esse valor. "Adotar" continua, e concluir a Cotação adota sozinho.
+- **Valor desatualizado.** O aviso de coerência que já existe mostra a seção que cita o valor antigo. Mudar preço, forma de cálculo, índice ou demanda manda reler os avisos.
+- **Orçamento sigiloso.** Quadro na capa, abaixo dos valores (`components/processos/orcamento-sigiloso.tsx`): público por padrão; tornar sigiloso pede a justificativa, que fica nos autos. Dá para corrigir e desfazer. Ninguém aprova. Processo encerrado só lê. O texto lembra que no julgamento por maior desconto o valor precisa constar do edital.
+- **TR, edital e aviso com sigilo.** Uma linha no alto do editor pede para não citar valores. "Preencher com dados do processo" escreve o art. 24 no lugar da memória de cálculo, e a dotação sai sem o montante. A prévia já mostra o bloco que a versão leva. Se o texto citar o valor, o servidor recusa e diz a seção.
+- **ETP, Cotação e contrato** mantêm o valor: os dois primeiros ficam nos autos, e o contrato vem depois da disputa.
+- **Exemplos no ETP.** O estudo de mercado ganha "Inserir Contratações de Outros Órgãos" quando a pesquisa importou preço de base pública. Entra no fim do texto, com desfazer.
+- **PCA.** O painel do inciso II mostra o previsto, o valor da contratação e a diferença em reais e em porcentagem. Só informa. Sem valor no plano, diz isso.
+- **Onde fica:** `lib/api/valor-da-contratacao-client.ts`, `lib/dominio/orcamento-sigiloso.ts` e os hooks `useValorDaContratacao`, `useOrcamentoSigiloso`, `useDecidirOrcamentoSigiloso` e `useExemplosDeMercado`.
+- **Regressão:** sem sigilo e sem pesquisa completa, os textos e os números são os de antes.
