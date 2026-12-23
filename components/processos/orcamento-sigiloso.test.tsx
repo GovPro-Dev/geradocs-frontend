@@ -70,7 +70,9 @@ describe("orçamento sigiloso do processo", () => {
     await userEvent.type(screen.getByLabelText(/Justificativa do Sigilo/), "Poucos fornecedores")
     cleanup()
     renderizar(campo())
-    expect(await screen.findByLabelText(/Justificativa do Sigilo/)).toHaveValue("Poucos fornecedores")
+    const campoDeVolta = await screen.findByLabelText(/Justificativa do Sigilo/)
+    // O campo abre e, no desenho seguinte, recebe o texto guardado.
+    await waitFor(() => expect(campoDeVolta).toHaveValue("Poucos fornecedores"))
   })
 
   it("a recusa do servidor mantém o texto e diz o motivo", async () => {
