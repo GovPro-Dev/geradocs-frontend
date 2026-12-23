@@ -458,12 +458,13 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
         </a>
       )}
       {origem.conferencia === "CANCELLED" ? (
-        <Tag tone="warning">Resultado cancelado na fonte</Tag>
+        <Tag tone="warning">{origem.situacao ?? "Resultado cancelado na fonte"}</Tag>
       ) : origem.conferida ? (
         <Tag tone="info">Conferida</Tag>
       ) : (
         <Tag tone="neutral">Não conferida</Tag>
       )}
+      {origem.semSituacao && <span>Resultado confirmado. O PNCP não informou se a compra ainda vale: reconfira.</span>}
       {origem.ataEmVigor && <Tag tone="info">Ata em vigor na importação</Tag>}
       {!origem.precoConfere && <Tag tone="warning">Preço alterado depois da importação</Tag>}
     </p>
@@ -503,9 +504,12 @@ function LinhaDaColeta({
   const reconferir = useReconferirOrigem(processoId);
   const showToast = useToast();
   const fora = coleta.desconsiderada;
-  // A conferência que a fonte não respondeu pode ser refeita (§170). O cancelado e o conferido não.
+  // A conferência que a fonte não respondeu pode ser refeita (§170), e a da compra suspensa, que pode voltar a valer
+  // (§183). O cancelado e o conferido não.
   const podeReconferir =
-    coleta.origem !== undefined && !coleta.origem.conferida && coleta.origem.conferencia !== "CANCELLED";
+    coleta.origem !== undefined &&
+    !coleta.origem.conferida &&
+    (coleta.origem.conferencia !== "CANCELLED" || coleta.origem.situacao === "Compra suspensa");
   const aoFalhar = (padrao: string) => (erro: unknown) => showToast(erro instanceof Error ? erro.message : padrao);
   // O que falta para desconsiderar, lido pelo botão travado (guardrail 7).
   const faltaOMotivo = motivo.trim() === "";
@@ -1482,7 +1486,6 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
           regras={REGRAS_DO_PRECO_DE_REFERENCIA}
           comDesconhecidas
           somenteLeitura={processo.data?.encerradoEm != null}
-          itens={dados?.itens}
         />
 
         <EstimativaDoProcesso

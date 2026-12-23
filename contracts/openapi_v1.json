@@ -5114,6 +5114,9 @@
       },
       "MedicineCeilingView" : {
         "properties" : {
+          "compared" : {
+            "type" : "boolean"
+          },
           "itemId" : {
             "format" : "uuid",
             "type" : "string"
@@ -5139,7 +5142,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "itemId", "listDate", "packagePrice", "presentation", "unitCeiling", "unitsPerPackage" ],
+        "required" : [ "compared", "itemId", "listDate", "packagePrice", "presentation", "unitCeiling", "unitsPerPackage" ],
         "type" : "object"
       },
       "MembershipResponse" : {
@@ -6979,7 +6982,7 @@
           },
           "marks" : {
             "items" : {
-              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_FAR_FROM_ESTIMATE", "PRICE_FAR_FROM_OTHERS", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_BEFORE_PUBLICATION", "RESULT_DATE_OUTSIDE_WINDOW", "SITUATION_NOT_CHECKED", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
               "type" : "string"
             },
             "type" : "array"
@@ -8332,7 +8335,7 @@
             "type" : "boolean"
           },
           "rule" : {
-            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "CEILING_NOT_COMPARED", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           }
         },
@@ -8346,7 +8349,7 @@
             "type" : "string"
           },
           "rule" : {
-            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "CEILING_NOT_COMPARED", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           },
           "text" : {
@@ -9310,6 +9313,9 @@
           "description" : {
             "type" : "string"
           },
+          "estimatedUnitPrice" : {
+            "type" : "number"
+          },
           "importable" : {
             "type" : "boolean"
           },
@@ -9319,7 +9325,7 @@
           },
           "marks" : {
             "items" : {
-              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_FAR_FROM_ESTIMATE", "PRICE_FAR_FROM_OTHERS", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_BEFORE_PUBLICATION", "RESULT_DATE_OUTSIDE_WINDOW", "SITUATION_NOT_CHECKED", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
               "type" : "string"
             },
             "type" : "array"

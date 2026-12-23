@@ -6,7 +6,6 @@ import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
-import type { ItemDaReferencia } from "@/lib/api/procurement-client"
 import {
   useConferenciaDaPesquisa,
   useJustificarRegraDaPesquisa,
@@ -22,7 +21,6 @@ import {
   pendenciasDaVersaoFinal,
 } from "@/lib/dominio/conferencia-da-pesquisa"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
-import { mensagensDoTeto } from "@/lib/dominio/teto-da-cmed"
 import { formatDataHora } from "@/lib/format"
 
 /**
@@ -39,19 +37,16 @@ export function AchadosDaPesquisa({
   regras,
   comDesconhecidas = false,
   somenteLeitura = false,
-  itens,
 }: {
   processoId: string
   regras: readonly string[]
   /** Mostra também o achado de regra que esta versão da tela não conhece. */
   comDesconhecidas?: boolean
   somenteLeitura?: boolean
-  /** Os itens do preço de referência: pela unidade deles o achado do teto da CMED só compara o que se compara. */
-  itens?: readonly ItemDaReferencia[]
 }) {
   const conferencia = useConferenciaDaPesquisa(processoId)
   if (!conferencia.isSuccess) return null
-  const dados = mensagensDoTeto(conferencia.data, itens ?? [])
+  const dados = conferencia.data
   const achados = [
     ...achadosDasRegras(dados, regras),
     ...(comDesconhecidas ? achadosDeRegraDesconhecida(dados) : []),

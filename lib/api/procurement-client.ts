@@ -1338,6 +1338,10 @@ export interface OrigemDaColeta {
   tipoDoCatalogo: "MATERIAL" | "SERVICE" | null;
   /** Na importação, todas as Atas da compra estavam em vigor no PNCP (§182). */
   ataEmVigor?: true;
+  /** Por que o preço deixou de valer, quando foi a compra ou o item que caiu: "Compra revogada" (§183). */
+  situacao?: string;
+  /** O resultado foi confirmado, e o PNCP não disse a situação da compra (§183). */
+  semSituacao?: true;
 }
 
 export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
@@ -1489,6 +1493,7 @@ interface OrigemDaApi {
   publicLink: string;
   checkStatus: string;
   verified: boolean;
+  resultStatus?: string | null;
   priceMatchesOrigin: boolean;
   marks?: string[];
   catalogCode?: string | null;
@@ -1514,6 +1519,11 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
     codigoCatalogo: origem.catalogCode ?? null,
     tipoDoCatalogo: origem.catalogKind === "MATERIAL" || origem.catalogKind === "SERVICE" ? origem.catalogKind : null,
     ...(origem.marks?.includes("REGISTRY_IN_FORCE") ? { ataEmVigor: true as const } : {}),
+    // As demais situações são as do resultado, que a tela já diz por si.
+    ...(origem.checkStatus === "CANCELLED" && /^(Compra|Item) /.test(origem.resultStatus ?? "")
+      ? { situacao: origem.resultStatus as string }
+      : {}),
+    ...(origem.marks?.includes("SITUATION_NOT_CHECKED") ? { semSituacao: true as const } : {}),
   };
 }
 

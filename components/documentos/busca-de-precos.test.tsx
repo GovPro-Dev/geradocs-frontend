@@ -837,6 +837,23 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(pedidos[1]?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it("o preço distante do estimado mostra o estimado; sem a marca, o número não aparece (decisão 183)", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    comBuscaPorTexto(() =>
+      similares([
+        similar(1, { estimatedUnitPrice: 250, marks: ["PRICE_FAR_FROM_ESTIMATE"] }),
+        similar(2, { estimatedUnitPrice: 90 }),
+      ]),
+    );
+    await buscarPorTexto();
+
+    expect(await screen.findByText("Preço distante do estimado na compra")).toBeInTheDocument();
+    expect(screen.getAllByText(/estimado na compra: R\$/)).toHaveLength(1);
+    expect(screen.getByText(/estimado na compra: R\$\s250,00/)).toBeInTheDocument();
+  });
+
   it("sem texto vale a descrição do item no servidor; Enter no campo também busca", async () => {
     comItens(TONER);
     comSugestoes();

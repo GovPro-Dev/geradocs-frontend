@@ -1926,6 +1926,28 @@ describe("coletas de preço", () => {
   })
 
   it.each([
+    [{ checkStatus: "CANCELLED", resultStatus: "Compra revogada" }, { situacao: "Compra revogada" }],
+    [{ checkStatus: "CANCELLED", resultStatus: "Item deserto" }, { situacao: "Item deserto" }],
+    // A situação do próprio resultado já é dita pela etiqueta, e a de um preço que vale não interessa.
+    [{ checkStatus: "CANCELLED", resultStatus: "Cancelado" }, {}],
+    [{ checkStatus: "CANCELLED", resultStatus: null }, {}],
+    [{ checkStatus: "CONFIRMED", resultStatus: "Compra divulgada" }, {}],
+    [{ checkStatus: "CONFIRMED", verified: false, marks: ["SITUATION_NOT_CHECKED"] }, { semSituacao: true }],
+  ])("a situação da compra na origem %o (§183)", async (extras, esperado) => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, origin: { ...origemDaApi, ...extras } }]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+    const { situacao, semSituacao } = coleta?.origem ?? {}
+    expect({ situacao, semSituacao }).toEqual({ situacao: undefined, semSituacao: undefined, ...esperado })
+  })
+
+  it.each([
     [{ catalogCode: "2771", catalogKind: "SERVICE" }, "2771", "SERVICE"],
     // O tipo que a tela não conhece e o servidor anterior, que não mandava o código, ficam nulos.
     [{ catalogCode: "2771", catalogKind: "OBRA" }, "2771", null],

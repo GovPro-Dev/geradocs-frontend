@@ -133,6 +133,8 @@ export interface CandidatoDePreco {
   doOrgao?: true;
   /** Só quando a compra tem Ata vigente (§182). */
   atas?: AtasDaCompra;
+  /** O preço que o comprador estimou para o item, quando a compra o publica (§183). */
+  estimado?: number;
 }
 
 export interface Municipio {
@@ -275,6 +277,7 @@ function similarDaApi(candidato: SimilarApi): CandidatoDePreco {
     palavrasCasadas: candidato.matchedTerms,
     ...(candidato.ownPurchase ? { doOrgao: true as const } : {}),
     ...(candidato.registry ? { atas: atasDaApi(candidato.registry) } : {}),
+    ...(candidato.estimatedUnitPrice ? { estimado: candidato.estimatedUnitPrice } : {}),
   };
 }
 

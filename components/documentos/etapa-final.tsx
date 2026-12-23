@@ -43,12 +43,10 @@ import {
   useAvisosDoDocumento,
   useOrigensMudadas,
   useConferenciaDaPesquisa,
-  usePrecoDeReferencia,
   useVersaoZero,
 } from "@/lib/api/hooks"
 import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
-import { mensagensDoTeto } from "@/lib/dominio/teto-da-cmed"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
@@ -86,16 +84,13 @@ function ConferenciasDoDocumento({
 }) {
   const somenteLeitura = useSomenteLeitura()
   const { pesquisa, falhou } = usePesquisaDaCotacao(processoId, tipo)
-  // A unidade do item diz se o teto da CMED se compara com o preço (§183): só se lê quando há o achado dele.
-  const comTeto = pesquisa !== undefined && pesquisa.achados.some((achado) => achado.regra === "ABOVE_CMED_CEILING")
-  const referencia = usePrecoDeReferencia(processoId, comTeto)
   // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end).
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const origensMudadas = useOrigensMudadas(processoId, tipo)
   return (
     <>
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
-      {pesquisa && <ElementosDaPesquisa conferencia={mensagensDoTeto(pesquisa, referencia.data?.itens ?? [])} />}
+      {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
       {falhou && (
         <InfoBanner tone="warning">
           {somenteLeitura
