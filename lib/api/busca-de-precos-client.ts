@@ -34,6 +34,10 @@ export type Proximidade = "CITY" | "STATE" | "REGION" | "COUNTRY";
 /** As bases da busca por código: o Compras.gov.br e, para saúde, o Banco de Preços em Saúde (§176). */
 export type BaseDaBusca = "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK";
 
+/** Que compras a busca por texto olha (§182): as do próprio órgão ou só as com Ata vigente. */
+export type EscopoDaBusca = "OWN" | "REGISTRY";
+export type AdesaoDasAtas = "ACCEPTED" | "REFUSED" | "NOT_INFORMED" | "MIXED";
+
 /** O que a busca aceita. Sem as datas, o servidor usa os últimos 12 meses. */
 export interface FiltrosDaBusca {
   /** Sem base, o servidor usa o Compras.gov.br. */
@@ -49,6 +53,8 @@ export interface FiltrosDaBusca {
 
 /** O que a busca por texto aceita. Sem texto, o servidor usa a descrição do item. */
 export interface FiltrosDaBuscaPorTexto {
+  /** Sem ele, todas as compras. */
+  escopo?: EscopoDaBusca;
   texto?: string;
   tipo?: TipoDoCatalogo;
   /** Data AAAA-MM-DD. Vai sempre com `ate`. */
@@ -63,6 +69,33 @@ export interface MarcaDaIa {
   veredito: VereditoDaIa;
   motivo: string;
   nota: string | null;
+}
+
+/** Uma Ata de Registro de Preços da compra. */
+export interface AtaVigente {
+  controle: string;
+  /** O número e o ano, como "12/2026". */
+  rotulo: string;
+  /** Data AAAA-MM-DD do fim da vigência. */
+  ate: string;
+  link: string | null;
+}
+
+/** As Atas vigentes de uma compra. O PNCP não diz em qual delas está o item. */
+export interface AtasDaCompra {
+  total: number;
+  /** Data AAAA-MM-DD do fim de vigência mais próximo. */
+  primeiroFim: string;
+  /** Nula quando é uma resposta que a tela não conhece. */
+  adesao: AdesaoDasAtas | null;
+  /** Até 10 delas. */
+  lista: AtaVigente[];
+}
+
+/** O primeiro e o último dia de Atas que o servidor já leu do PNCP. */
+export interface LeituraDasAtas {
+  de: string;
+  ate: string;
 }
 
 export interface CandidatoDePreco {
@@ -96,6 +129,10 @@ export interface CandidatoDePreco {
   proximidade: Proximidade | null;
   /** Quantas palavras da busca por texto a descrição tem. Nulo na busca por código. */
   palavrasCasadas: number | null;
+  /** A compra é de um dos CNPJs do órgão (§182). */
+  doOrgao?: true;
+  /** Só quando a compra tem Ata vigente (§182). */
+  atas?: AtasDaCompra;
 }
 
 export interface Municipio {
@@ -117,6 +154,10 @@ export interface BuscaPorTexto {
   mensagem: string | null;
   /** Data AAAA-MM-DD até onde a carga do índice chegou. */
   carregadoAte: string | null;
+  /** O recorte que o servidor usou. Ausente em todas as compras. */
+  escopo?: EscopoDaBusca;
+  /** Ausente enquanto a leitura das Atas não fechou um dia. */
+  atasLidas?: LeituraDasAtas;
 }
 
 export interface FonteDaBusca {
@@ -187,6 +228,22 @@ function candidatoDaApi(candidato: CandidatoApi): CandidatoDePreco {
   };
 }
 
+const ADESOES: readonly string[] = ["ACCEPTED", "REFUSED", "NOT_INFORMED", "MIXED"];
+
+function atasDaApi(atas: NonNullable<SimilarApi["registry"]>): AtasDaCompra {
+  return {
+    total: atas.total,
+    primeiroFim: atas.firstEnd,
+    adesao: ADESOES.includes(atas.adhesion) ? atas.adhesion : null,
+    lista: atas.registries.map((ata) => ({
+      controle: ata.ataControlNumber,
+      rotulo: ata.label,
+      ate: ata.validUntil,
+      link: ata.link.startsWith("https://") ? ata.link : null,
+    })),
+  };
+}
+
 const PROXIMIDADES: readonly string[] = ["CITY", "STATE", "REGION", "COUNTRY"];
 
 function similarDaApi(candidato: SimilarApi): CandidatoDePreco {
@@ -216,6 +273,8 @@ function similarDaApi(candidato: SimilarApi): CandidatoDePreco {
     proximidade:
       candidato.proximity && PROXIMIDADES.includes(candidato.proximity) ? (candidato.proximity as Proximidade) : null,
     palavrasCasadas: candidato.matchedTerms,
+    ...(candidato.ownPurchase ? { doOrgao: true as const } : {}),
+    ...(candidato.registry ? { atas: atasDaApi(candidato.registry) } : {}),
   };
 }
 
@@ -272,6 +331,7 @@ export async function buscarPrecosPorTexto(
   const parametros = new URLSearchParams({ size: String(MAXIMO_DE_CANDIDATOS) });
   const texto = filtros.texto?.trim();
   if (texto) parametros.set("query", texto);
+  if (filtros.escopo) parametros.set("scope", filtros.escopo);
   if (filtros.tipo) parametros.set("kind", filtros.tipo);
   if (filtros.de && filtros.ate) {
     parametros.set("from", filtros.de);
@@ -292,6 +352,10 @@ export async function buscarPrecosPorTexto(
       indicePronto: busca.index.state === "READY",
       mensagem: busca.index.message ?? null,
       carregadoAte: busca.index.loadedThrough ?? null,
+      ...(busca.scope ? { escopo: busca.scope } : {}),
+      ...(busca.registriesSince && busca.registriesThrough
+        ? { atasLidas: { de: busca.registriesSince, ate: busca.registriesThrough } }
+        : {}),
     },
     triagemDisponivel: busca.triageAvailable,
     fontes: [],

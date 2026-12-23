@@ -67,7 +67,7 @@ export async function decidirOrcamentoSigiloso(
   );
 }
 
-/** As contratações de outros órgãos que a pesquisa de preços achou, para o estudo de mercado do ETP. */
+/** As contratações semelhantes que a pesquisa de preços achou, para o estudo de mercado do ETP. */
 export async function consultarExemplosDeMercado(processoId: string): Promise<ExemplosDeMercado> {
   const resposta = await requisicaoProtegida<ExemplosApi>(`${rota(processoId)}/market-examples`);
   return { quantidade: resposta.count, texto: resposta.text };

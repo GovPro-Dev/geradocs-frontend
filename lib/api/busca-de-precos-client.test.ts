@@ -541,6 +541,56 @@ describe("reconferir a origem", () => {
 
 /** A busca por texto nas compras do PNCP (§171; ADR-156 do back-end). */
 describe("busca por texto nas compras do PNCP", () => {
+  it("o recorte vai no pedido, e as Atas e a compra do órgão são lidas (§182)", async () => {
+    let escopo: string | null = null
+    const ata = (extras: Record<string, unknown> = {}) => ({
+      ataControlNumber: "27142058000126-1-000321/2026-000001",
+      label: "12/2026",
+      validFrom: "2026-01-11",
+      validUntil: "2027-01-10",
+      link: "https://pncp.gov.br/app/atas/27142058000126/2026/321/1",
+      ...extras,
+    })
+    const registro = { total: 2, firstEnd: "2027-01-10", lastEnd: "2027-06-30", adhesion: "MIXED", registries: [ata(), ata({ link: "http://x" })] }
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, ({ request }) => {
+        escopo = new URL(request.url).searchParams.get("scope")
+        return HttpResponse.json(
+          similaresApi({
+            scope: "REGISTRY",
+            registriesSince: "2026-10-01",
+            registriesThrough: "2026-12-22",
+            candidates: [
+              similarApi({ ownPurchase: true, registry: registro }),
+              similarApi({ ownPurchase: false, registry: { ...registro, adhesion: "TALVEZ" } }),
+            ],
+          }),
+        )
+      }),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    const busca = await buscarPrecosPorTexto(PROCESSO, ITEM, { escopo: "REGISTRY" })
+
+    expect(escopo).toBe("REGISTRY")
+    expect(busca.texto).toMatchObject({ escopo: "REGISTRY", atasLidas: { de: "2026-10-01", ate: "2026-12-22" } })
+    const lida = { controle: "27142058000126-1-000321/2026-000001", rotulo: "12/2026", ate: "2027-01-10" }
+    expect(busca.candidatos[0]).toMatchObject({
+      doOrgao: true,
+      atas: {
+        total: 2,
+        primeiroFim: "2027-01-10",
+        adesao: "MIXED",
+        lista: [
+          { ...lida, link: "https://pncp.gov.br/app/atas/27142058000126/2026/321/1" },
+          { ...lida, link: null },
+        ],
+      },
+    })
+    expect(busca.candidatos[1]).not.toHaveProperty("doOrgao")
+    expect(busca.candidatos[1]?.atas?.adesao).toBeNull()
+  })
+
   const REGISTRO = "27142058000126-1-000321/2026#4#1"
 
   const similarApi = (extras: Record<string, unknown> = {}) => ({

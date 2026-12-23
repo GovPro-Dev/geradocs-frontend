@@ -133,6 +133,8 @@ export const REGRAS_DAS_COLETAS = [
   "REFERENCE_NOT_IDENTIFIED",
   "PUBLISHED_REFERENCE_OLD",
   "POSSIBLE_SAME_PURCHASE",
+  // Todo o preço vem da Ata que se quer aderir (§182): resolve-se coletando outra fonte.
+  "PRICE_FROM_CHOSEN_REGISTRY",
 ] as const
 export const REGRAS_DA_ANALISE = ["BELOW_MINIMUM", "DEVIATING_KEPT", "HIGH_VARIATION"] as const
 // As duas da atualização pelo índice (§173) ficam junto do campo do índice, que é onde se resolvem.

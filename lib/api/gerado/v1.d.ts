@@ -644,6 +644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/price-search/own-buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ownBuyers"];
+        put: operations["changeOwnBuyers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/price-search/reference-city": {
         parameters: {
             query?: never;
@@ -1070,6 +1086,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/alternative-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alternativeSources"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2174,6 +2206,22 @@ export interface paths {
         get: operations["searchSimilarPurchases"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/alternative": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createAlternativeFromPurchase"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3409,6 +3457,57 @@ export interface components {
         };
         AiStatusResponse: {
             available: boolean;
+        };
+        AlternativeFromPurchaseRequest: {
+            ataControlNumber?: string;
+            recordId: string;
+        };
+        AlternativeSourceAtaView: {
+            adhesion?: boolean;
+            ataControlNumber: string;
+            label: string;
+            link: string;
+            /** @enum {string} */
+            status: "CANCELLED" | "EXPIRED" | "IN_FORCE" | "NOT_LISTED" | "NOT_STARTED" | "SUSPECT_PERIOD";
+            /** Format: date */
+            validUntil: string;
+        };
+        AlternativeSourceItemView: {
+            ata?: components["schemas"]["AlternativeSourceAtaView"];
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            limit?: number;
+            recordId: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice: number;
+        };
+        AlternativeSourceNoticeView: {
+            /** @enum {string} */
+            code: "ABOVE_MARKET" | "ADHESION_NOT_INFORMED" | "ADHESION_REFUSED" | "CANCELLED" | "CONSORTIUM" | "ENDS_SOON" | "ENTITY_SPHERE" | "EXPIRED" | "LIMIT" | "LIMIT_UNKNOWN" | "NOT_CHECKED" | "NOT_LISTED" | "OWN_REGISTRY" | "PARTIAL_COVERAGE" | "PERIOD_TO_CHECK" | "REMINDER" | "SPHERE_UNKNOWN" | "WHICH_REGISTRY" | "WITHOUT_BIDDING";
+            /** Format: uuid */
+            itemId?: string;
+            /** @enum {string} */
+            level: "INFO" | "WARN";
+            text: string;
+        };
+        AlternativeSourceResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            buyerName: string;
+            /** @enum {string} */
+            checkStatus: "CONFIRMED" | "PARTIAL" | "UNAVAILABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            city?: string;
+            items: components["schemas"]["AlternativeSourceItemView"][];
+            /** @enum {string} */
+            kind: "ADHESION" | "OWN_REGISTRY" | "PREVIOUS_PURCHASE";
+            notices: components["schemas"]["AlternativeSourceNoticeView"][];
+            purchaseControlNumber: string;
+            purchaseLink: string;
+            uf?: string;
         };
         AnnexVersionResponse: {
             /** @enum {string} */
@@ -5272,6 +5371,28 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        OwnBuyerSuggestionView: {
+            cnpj: string;
+            name?: string;
+            /** Format: int32 */
+            purchases: number;
+            sphere?: string;
+        };
+        OwnBuyerView: {
+            cnpj: string;
+            name?: string;
+            /** Format: int32 */
+            purchases: number;
+        };
+        OwnBuyersRequest: {
+            cnpjs: string[];
+        };
+        OwnBuyersResponse: {
+            buyers: components["schemas"]["OwnBuyerView"][];
+            /** Format: int32 */
+            max: number;
+            suggestions: components["schemas"]["OwnBuyerSuggestionView"][];
+        };
         PageProcurementProcessResponse: {
             content?: components["schemas"]["ProcurementProcessResponse"][];
             empty?: boolean;
@@ -5726,7 +5847,7 @@ export interface components {
             importable: boolean;
             /** Format: int32 */
             itemNumber: number;
-            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REGISTRY_IN_FORCE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
             /** Format: date */
             purchaseDate?: string;
             purchaseId?: string;
@@ -6204,13 +6325,13 @@ export interface components {
             message: string;
             open: boolean;
             /** @enum {string} */
-            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
         };
         ResearchJustificationRequest: {
             /** Format: uuid */
             itemId?: string;
             /** @enum {string} */
-            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
             text?: string;
         };
         ResearchNormRequest: {
@@ -6544,9 +6665,10 @@ export interface components {
             importable: boolean;
             /** Format: int32 */
             itemNumber: number;
-            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REGISTRY_IN_FORCE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_DATE_OUTSIDE_WINDOW" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
             /** Format: int32 */
             matchedTerms: number;
+            ownPurchase: boolean;
             /** @enum {string} */
             proximity?: "CITY" | "COUNTRY" | "REGION" | "STATE";
             publicLink: string;
@@ -6555,6 +6677,7 @@ export interface components {
             purchaseObject?: string;
             quantity?: number;
             recordId: string;
+            registry?: components["schemas"]["SimilarRegistryView"];
             /** Format: date */
             resultDate: string;
             sourcePrice: number;
@@ -6585,6 +6708,12 @@ export interface components {
             kind?: "MATERIAL" | "SERVICE";
             near?: components["schemas"]["MunicipalityView"];
             query: string;
+            /** Format: date */
+            registriesSince?: string;
+            /** Format: date */
+            registriesThrough?: string;
+            /** @enum {string} */
+            scope?: "OWN" | "REGISTRY";
             /** @enum {string} */
             sphere?: "FEDERAL" | "MUNICIPAL" | "STATE";
             terms: string[];
@@ -6596,6 +6725,27 @@ export interface components {
             totalCandidates: number;
             triageAvailable: boolean;
             uf?: string;
+        };
+        SimilarRegistryItemView: {
+            adhesion?: boolean;
+            ataControlNumber: string;
+            label: string;
+            link: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil: string;
+        };
+        SimilarRegistryView: {
+            /** @enum {string} */
+            adhesion: "ACCEPTED" | "MIXED" | "NOT_INFORMED" | "REFUSED";
+            /** Format: date */
+            firstEnd: string;
+            /** Format: date */
+            lastEnd: string;
+            registries: components["schemas"]["SimilarRegistryItemView"][];
+            /** Format: int32 */
+            total: number;
         };
         SolutionItemInput: {
             calculation?: string;
@@ -8191,6 +8341,50 @@ export interface operations {
             };
         };
     };
+    ownBuyers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OwnBuyersResponse"];
+                };
+            };
+        };
+    };
+    changeOwnBuyers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnBuyersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OwnBuyersResponse"];
+                };
+            };
+        };
+    };
     referenceCity: {
         parameters: {
             query?: never;
@@ -9133,6 +9327,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    alternativeSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativeSourceResponse"][];
+                };
             };
         };
     };
@@ -11184,6 +11400,7 @@ export interface operations {
                 from?: null | string;
                 kind?: "MATERIAL" | "SERVICE" | null;
                 query?: null | string;
+                scope?: "OWN" | "REGISTRY" | null;
                 size?: number | null;
                 sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
                 to?: null | string;
@@ -11205,6 +11422,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SimilarPurchasesResponse"];
+                };
+            };
+        };
+    };
+    createAlternativeFromPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlternativeFromPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativeSourceResponse"];
                 };
             };
         };

@@ -260,6 +260,149 @@
         "required" : [ "available" ],
         "type" : "object"
       },
+      "AlternativeFromPurchaseRequest" : {
+        "properties" : {
+          "ataControlNumber" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "recordId" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "recordId" ],
+        "type" : "object"
+      },
+      "AlternativeSourceAtaView" : {
+        "properties" : {
+          "adhesion" : {
+            "type" : "boolean"
+          },
+          "ataControlNumber" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "CANCELLED", "EXPIRED", "IN_FORCE", "NOT_LISTED", "NOT_STARTED", "SUSPECT_PERIOD" ],
+            "type" : "string"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "ataControlNumber", "label", "link", "status", "validUntil" ],
+        "type" : "object"
+      },
+      "AlternativeSourceItemView" : {
+        "properties" : {
+          "ata" : {
+            "$ref" : "#/components/schemas/AlternativeSourceAtaView"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "number"
+          },
+          "recordId" : {
+            "type" : "string"
+          },
+          "registeredQuantity" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "description", "itemId", "recordId", "unitPrice" ],
+        "type" : "object"
+      },
+      "AlternativeSourceNoticeView" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "ABOVE_MARKET", "ADHESION_NOT_INFORMED", "ADHESION_REFUSED", "CANCELLED", "CONSORTIUM", "ENDS_SOON", "ENTITY_SPHERE", "EXPIRED", "LIMIT", "LIMIT_UNKNOWN", "NOT_CHECKED", "NOT_LISTED", "OWN_REGISTRY", "PARTIAL_COVERAGE", "PERIOD_TO_CHECK", "REMINDER", "SPHERE_UNKNOWN", "WHICH_REGISTRY", "WITHOUT_BIDDING" ],
+            "type" : "string"
+          },
+          "itemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "level" : {
+            "enum" : [ "INFO", "WARN" ],
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "level", "text" ],
+        "type" : "object"
+      },
+      "AlternativeSourceResponse" : {
+        "properties" : {
+          "alternativeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "buyerName" : {
+            "type" : "string"
+          },
+          "checkStatus" : {
+            "enum" : [ "CONFIRMED", "PARTIAL", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AlternativeSourceItemView"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "enum" : [ "ADHESION", "OWN_REGISTRY", "PREVIOUS_PURCHASE" ],
+            "type" : "string"
+          },
+          "notices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AlternativeSourceNoticeView"
+            },
+            "type" : "array"
+          },
+          "purchaseControlNumber" : {
+            "type" : "string"
+          },
+          "purchaseLink" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "alternativeId", "buyerName", "checkStatus", "checkedAt", "items", "kind", "notices", "purchaseControlNumber", "purchaseLink" ],
+        "type" : "object"
+      },
       "AnnexVersionResponse" : {
         "properties" : {
           "documentType" : {
@@ -5530,6 +5673,75 @@
         },
         "type" : "object"
       },
+      "OwnBuyerSuggestionView" : {
+        "properties" : {
+          "cnpj" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "purchases" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sphere" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cnpj", "purchases" ],
+        "type" : "object"
+      },
+      "OwnBuyerView" : {
+        "properties" : {
+          "cnpj" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "purchases" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "cnpj", "purchases" ],
+        "type" : "object"
+      },
+      "OwnBuyersRequest" : {
+        "properties" : {
+          "cnpjs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "cnpjs" ],
+        "type" : "object"
+      },
+      "OwnBuyersResponse" : {
+        "properties" : {
+          "buyers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OwnBuyerView"
+            },
+            "type" : "array"
+          },
+          "max" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "suggestions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OwnBuyerSuggestionView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "buyers", "max", "suggestions" ],
+        "type" : "object"
+      },
       "PageProcurementProcessResponse" : {
         "properties" : {
           "content" : {
@@ -6767,7 +6979,7 @@
           },
           "marks" : {
             "items" : {
-              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
               "type" : "string"
             },
             "type" : "array"
@@ -8120,7 +8332,7 @@
             "type" : "boolean"
           },
           "rule" : {
-            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           }
         },
@@ -8134,7 +8346,7 @@
             "type" : "string"
           },
           "rule" : {
-            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
+            "enum" : [ "ABOVE_CMED_CEILING", "BELOW_MINIMUM", "DEVIATING_KEPT", "DIRECT_FEWER_THAN_THREE", "DIRECT_QUOTE_OLD", "HIGH_VARIATION", "INVOICE_BASE", "ITEM_NOT_PRICED", "NO_METHOD", "NO_SUPPORT_DOCUMENT", "PANEL_ABOVE_MEDIAN", "POSSIBLE_SAME_PURCHASE", "PRICE_FROM_CHOSEN_REGISTRY", "PRICE_UPDATE_OFF", "PRICE_UPDATE_UNAVAILABLE", "PRIORITY_SOURCES", "PUBLISHED_REFERENCE_OLD", "REFERENCE_NOT_IDENTIFIED", "REQUEST_WITHOUT_OUTCOME", "SIMILAR_CONTRACT_OLD", "SUPPLIER_CHOICE" ],
             "type" : "string"
           },
           "text" : {
@@ -9107,7 +9319,7 @@
           },
           "marks" : {
             "items" : {
-              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
+              "enum" : [ "HIGHEST_DISCOUNT", "JUDICIAL_PURCHASE", "NATURAL_PERSON_SUPPLIER", "NO_UNIT", "PRICE_ROUNDED_BY_SOURCE", "QUANTITY_ONE", "REGISTRY_IN_FORCE", "REPEATED_ITEM_IN_PURCHASE", "RESULT_DATE_OUTSIDE_WINDOW", "UNIT_DIFFERS_FROM_ITEM", "UNIT_WITHOUT_SIZE" ],
               "type" : "string"
             },
             "type" : "array"
@@ -9115,6 +9327,9 @@
           "matchedTerms" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "ownPurchase" : {
+            "type" : "boolean"
           },
           "proximity" : {
             "enum" : [ "CITY", "COUNTRY", "REGION", "STATE" ],
@@ -9135,6 +9350,9 @@
           },
           "recordId" : {
             "type" : "string"
+          },
+          "registry" : {
+            "$ref" : "#/components/schemas/SimilarRegistryView"
           },
           "resultDate" : {
             "format" : "date",
@@ -9162,7 +9380,7 @@
             "type" : "number"
           }
         },
-        "required" : [ "alreadyImported", "blockers", "buyerName", "catalogKind", "controlNumber", "importable", "itemNumber", "marks", "matchedTerms", "publicLink", "purchaseDate", "recordId", "resultDate", "sourcePrice", "unitPrice" ],
+        "required" : [ "alreadyImported", "blockers", "buyerName", "catalogKind", "controlNumber", "importable", "itemNumber", "marks", "matchedTerms", "ownPurchase", "publicLink", "purchaseDate", "recordId", "resultDate", "sourcePrice", "unitPrice" ],
         "type" : "object"
       },
       "SimilarPurchaseImportItem" : {
@@ -9237,6 +9455,18 @@
           "query" : {
             "type" : "string"
           },
+          "registriesSince" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "registriesThrough" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "scope" : {
+            "enum" : [ "OWN", "REGISTRY" ],
+            "type" : "string"
+          },
           "sphere" : {
             "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
             "type" : "string"
@@ -9267,6 +9497,60 @@
           }
         },
         "required" : [ "candidates", "from", "index", "item", "query", "terms", "termsRequired", "to", "totalCandidates", "triageAvailable" ],
+        "type" : "object"
+      },
+      "SimilarRegistryItemView" : {
+        "properties" : {
+          "adhesion" : {
+            "type" : "boolean"
+          },
+          "ataControlNumber" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "validFrom" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "ataControlNumber", "label", "link", "validFrom", "validUntil" ],
+        "type" : "object"
+      },
+      "SimilarRegistryView" : {
+        "properties" : {
+          "adhesion" : {
+            "enum" : [ "ACCEPTED", "MIXED", "NOT_INFORMED", "REFUSED" ],
+            "type" : "string"
+          },
+          "firstEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "lastEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "registries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SimilarRegistryItemView"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "adhesion", "firstEnd", "lastEnd", "registries", "total" ],
         "type" : "object"
       },
       "SolutionItemInput" : {
@@ -12049,6 +12333,50 @@
         "tags" : [ "reference-city-controller" ]
       }
     },
+    "/api/v1/price-search/own-buyers" : {
+      "get" : {
+        "operationId" : "ownBuyers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnBuyersResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "own-buyers-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeOwnBuyers",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OwnBuyersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnBuyersResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "own-buyers-controller" ]
+      }
+    },
     "/api/v1/price-search/reference-city" : {
       "get" : {
         "operationId" : "referenceCity",
@@ -13382,6 +13710,36 @@
           }
         },
         "tags" : [ "incorporation-ai-completion-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/alternative-sources" : {
+      "get" : {
+        "operationId" : "alternativeSources",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AlternativeSourceResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alternative-source-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/archive-suggestion/draft" : {
@@ -16890,6 +17248,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "scope",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OWN", "REGISTRY" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "size",
           "required" : false,
           "schema" : {
@@ -16933,6 +17299,51 @@
           }
         },
         "tags" : [ "similar-purchase-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/alternative" : {
+      "post" : {
+        "operationId" : "createAlternativeFromPurchase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AlternativeFromPurchaseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlternativeSourceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alternative-source-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/import" : {

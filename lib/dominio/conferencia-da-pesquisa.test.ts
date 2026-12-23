@@ -14,6 +14,7 @@ import {
   linhaDoAchado,
   pendenciasDaVersaoFinal,
   REGRAS_DA_ANALISE,
+  REGRAS_DAS_COLETAS,
   REGRAS_DAS_FONTES,
   REGRAS_DO_PRECO_DE_REFERENCIA,
   ROTULO_DO_TIPO_DA_NORMA,
@@ -166,6 +167,12 @@ describe("os achados", () => {
     // Conhecidas: não aparecem de novo como regra que a tela não sabe nomear.
     expect(achadosDeRegraDesconhecida(comAtualizacao)).toEqual([])
     expect(linhaDoAchado(comAtualizacao.achados[0]!)).toBe("Sem atualização.")
+  })
+
+  it("o preço que vem todo da Ata a aderir aparece em Preços Coletados (§182)", () => {
+    const daAta = conferencia(conferenciaComAchadosApi([achadoApi({ rule: "PRICE_FROM_CHOSEN_REGISTRY", level: "WARN" })]))
+    expect(achadosDasRegras(daAta, REGRAS_DAS_COLETAS)).toHaveLength(1)
+    expect(achadosDeRegraDesconhecida(daAta)).toEqual([])
   })
 
   it("a regra que a tela não conhece não se perde, e a forma de cálculo fica com o campo dela", () => {

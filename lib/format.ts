@@ -67,6 +67,13 @@ export function formatContagemBR(valor: number): string {
   return contagemBR.format(valor)
 }
 
+const quantidadeBR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 })
+
+/** 7200 → "7.200"; 2,5 → "2,5": a quantidade só mostra as casas que tem. */
+export function formatQuantidadeBR(valor: number): string {
+  return quantidadeBR.format(valor)
+}
+
 /** "485.000,00" → 485000. Aceita texto sujo ("R$ 485.000,00"); vazio ou inválido → 0. */
 export function parseValorBR(texto: string): number {
   const limpo = texto.replace(/[^\d,]/g, "").replace(",", ".")

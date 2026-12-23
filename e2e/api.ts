@@ -153,6 +153,10 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/price-search/research-norm`, (rota) =>
     rota.fulfill({ json: { configured: null, effective: CONFERENCIA_NEUTRA.norm } }),
   )
+  // Os CNPJs do órgão na busca de preços (§182): nenhum informado.
+  await page.route(`${API}/price-search/own-buyers`, (rota) =>
+    rota.fulfill({ json: { buyers: [], suggestions: [], max: 60 } }),
+  )
   await page.route(`${API}/procurement-processes**`, (rota) =>
     rota.fulfill({ json: { content: [], totalElements: 0, number: 0, totalPages: 1 } }),
   )
@@ -327,6 +331,8 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // Nenhuma alternativa de mercado (§181): sem a resposta, a memória das quantidades não é oferecida.
   await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhuma alternativa saiu de uma compra do PNCP (§182).
+  await page.route(`${API}/procurement-processes/*/alternative-sources`, (rota) => rota.fulfill({ json: [] }))
   // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
   await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
     rota.fulfill({

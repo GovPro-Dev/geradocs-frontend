@@ -220,6 +220,9 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/purchase-conditions`, () => HttpResponse.json([])),
   // As alternativas de mercado do ETP (§181): por padrão, nenhuma. Quem testa a solução escolhida declara a sua.
   http.get(`${API}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])),
+  // As alternativas que saíram de uma compra do PNCP e os CNPJs do órgão (§182): por padrão, nenhum.
+  http.get(`${API}/procurement-processes/:id/alternative-sources`, () => HttpResponse.json([])),
+  http.get(`${API}/price-search/own-buyers`, () => HttpResponse.json({ buyers: [], suggestions: [], max: 60 })),
 ]
 
 export const urlDaApi = API

@@ -11,6 +11,7 @@ import {
   formatarBytes,
   formatDataHora,
   formatContagemBR,
+  formatQuantidadeBR,
   formatNumeroBR,
   formatPercentualBR,
   horaBrasilia,
@@ -48,6 +49,14 @@ describe("formatBRL", () => {
 
   it("formata valor negativo sem perder o padrão", () => {
     expect(formatBRL(-1500)).toContain("1.500,00")
+  })
+})
+
+describe("formatQuantidadeBR", () => {
+  it("mostra só as casas que a quantidade tem", () => {
+    expect(formatQuantidadeBR(7200)).toBe("7.200")
+    expect(formatQuantidadeBR(2.5)).toBe("2,5")
+    expect(formatQuantidadeBR(0)).toBe("0")
   })
 })
 

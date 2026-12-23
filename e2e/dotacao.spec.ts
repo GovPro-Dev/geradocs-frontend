@@ -163,7 +163,7 @@ test.describe("dotação orçamentária", () => {
 
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
     await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
-    await page.getByRole("button", { name: "Inserir Contratações de Outros Órgãos" }).click()
+    await page.getByRole("button", { name: "Inserir Contratações Semelhantes" }).click()
     await expect(page.locator("main textarea").first()).toHaveValue(/Município de Teste \| R\$ 24,90/)
   })
 })

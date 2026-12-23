@@ -4,13 +4,17 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Button, Checkbox, Dropdown, FilterTabs, FormField, InfoBanner, Input, Tag } from "@/components/ui";
 import { IconSearch } from "@/components/ui/icons";
+import { CnpjsDoOrgao } from "@/components/documentos/cnpjs-do-orgao";
 import { InlineSpinner } from "@/components/shared/estados";
 import { Lista } from "@/components/shared/lista";
 import { useToast } from "@/components/shared/providers";
 import {
   LOTE_DA_TRIAGEM,
+  type AtasDaCompra,
+  type AtaVigente,
   type BuscaDePrecos as Busca,
   type CandidatoDePreco,
+  type EscopoDaBusca,
   type EsferaDoOrgao,
   type FiltrosDaBusca,
   type FiltrosDaBuscaPorTexto,
@@ -20,15 +24,32 @@ import {
 } from "@/lib/api/busca-de-precos-client";
 import {
   useBuscaDePrecos,
+  useCnpjsDoOrgao,
   useColetasDoProcesso,
   useConsolidacaoDaDemanda,
   useImportarPrecos,
   useMunicipioDeReferencia,
   useMunicipios,
+  useOrigensDasAlternativas,
+  useProcesso,
   useSugestoesDeCodigo,
   useTriarPrecos,
   useTrocarMunicipioDeReferencia,
+  useUsarComoAlternativa,
 } from "@/lib/api/hooks";
+import {
+  alcanceDasAtas,
+  ataPeloNumero,
+  comoRestringir,
+  comprasPesquisadas,
+  etiquetasDasAtas,
+  fraseDosCnpjs,
+  opcoesDeAta,
+  OUTRA_ATA,
+  podeVirarAlternativa,
+  situacaoDaAlternativa,
+  vazioDaBusca,
+} from "@/lib/dominio/atas";
 import {
   avisoDeAfrouxamento,
   casamentoParcial,
@@ -81,13 +102,27 @@ const INDICE_SEM_CARGA =
  *
  * <p>São dois caminhos na mesma tela (§171): pelo código do catálogo, no Compras.gov.br, e pelo texto, nas
  * compras de qualquer ente publicadas no PNCP, com as mais próximas da entidade primeiro.
+ *
+ * <p>Pelo texto dá para olhar só as compras com Ata vigente ou só as do próprio órgão (§182). No levantamento de
+ * mercado do ETP a busca é essa, sem os outros caminhos.
  */
-export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; onFechar: () => void }) {
+export function BuscaDePrecos({
+  processoId,
+  onFechar,
+  fixo,
+}: {
+  processoId: string;
+  onFechar: () => void;
+  /** Só as Atas vigentes e as compras do próprio órgão, para o ETP. */
+  fixo?: "ATAS_E_PROPRIAS";
+}) {
+  const soAtasEProprias = fixo === "ATAS_E_PROPRIAS";
+  const titulo = soAtasEProprias ? "Buscar Atas e Compras Anteriores" : "Buscar Preços em Base Pública";
   const consolidacao = useConsolidacaoDaDemanda(processoId);
   const coletas = useColetasDoProcesso(processoId);
   const itens = consolidacao.data?.itensCotados ?? [];
 
-  const [modo, setModo] = useState<ModoDaBusca>("CODIGO");
+  const [modo, setModo] = useState<ModoDaBusca>(soAtasEProprias ? "TEXTO" : "CODIGO");
   const porTexto = modo === "TEXTO";
   // O Banco de Preços em Saúde (§176): a mesma busca por código, em outra base e só de material.
   const deSaude = modo === "SAUDE";
@@ -121,6 +156,10 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
   const [uf, setUf] = useState("");
   const [periodo, setPeriodo] = useState("12");
   const [esfera, setEsfera] = useState("");
+  const [recorte, setRecorte] = useState<EscopoDaBusca | "">(soAtasEProprias ? "REGISTRY" : "");
+  const escopo = porTexto && recorte ? recorte : undefined;
+  const nasDoOrgao = escopo === "OWN";
+  const cnpjs = useCnpjsDoOrgao(nasDoOrgao);
 
   const [pedido, setPedido] = useState<{
     itemId: string;
@@ -140,11 +179,20 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
           ? "Escolha o item a pesquisar."
           : !porTexto && !codigoValido(codigo)
             ? "Informe o código do catálogo, ou escolha uma das sugestões."
-            : null;
+            : cnpjs.isLoading
+              ? "Carregando os CNPJs do órgão..."
+              : nasDoOrgao && cnpjs.data?.informados.length === 0
+                ? fraseDosCnpjs(0)
+                : null;
 
   // O resultado em tela é do caminho em que foi buscado: trocar de caminho o tira.
   const trocarDeModo = (novo: string) => {
     setModo(novo as ModoDaBusca);
+    setPedido(null);
+  };
+
+  const trocarDeRecorte = (novo: string) => {
+    setRecorte(novo as EscopoDaBusca | "");
     setPedido(null);
   };
 
@@ -163,14 +211,15 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
   const buscar = () => {
     const comuns = {
       ...(deSaude ? { tipo: "MATERIAL" as const } : tipo ? { tipo } : {}),
-      ...janelaDoPeriodo(periodo, dataBrasiliaISO()),
-      ...(uf ? { uf } : {}),
-      ...(esfera ? { esfera: esfera as EsferaDoOrgao } : {}),
+      // Só vai o filtro que o recorte mostra: o que ficou escolhido e saiu da tela não vale.
+      ...(escopo === "REGISTRY" ? {} : janelaDoPeriodo(periodo, dataBrasiliaISO())),
+      ...(uf && !nasDoOrgao ? { uf } : {}),
+      ...(esfera && !nasDoOrgao ? { esfera: esfera as EsferaDoOrgao } : {}),
     };
     setPedido((anterior) => ({
       itemId,
       filtros: porTexto
-        ? { ...(texto.trim() ? { texto: texto.trim() } : {}), ...comuns }
+        ? { ...(escopo ? { escopo } : {}), ...(texto.trim() ? { texto: texto.trim() } : {}), ...comuns }
         : { codigo: codigo.trim(), ...(deSaude ? { base: "HEALTH_PRICE_BANK" as const } : {}), ...comuns },
       vez: (anterior?.vez ?? 0) + 1,
     }));
@@ -181,12 +230,12 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
 
   return (
     <section
-      aria-label="Buscar Preços em Base Pública"
+      aria-label={titulo}
       className="flex flex-col gap-3.5 rounded-lg border border-royal bg-surface p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="m-0 font-display text-sm font-bold text-text-1">Buscar Preços em Base Pública</h4>
+          <h4 className="m-0 font-display text-sm font-bold text-text-1">{titulo}</h4>
           <p className="m-0 mt-0.5 text-xs text-text-3">
             {porTexto
               ? "Compras de todo o país publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
@@ -200,9 +249,11 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         </Button>
       </div>
 
-      <div>
-        <FilterTabs options={MODOS_DA_BUSCA} active={modo} onChange={trocarDeModo} />
-      </div>
+      {!soAtasEProprias && (
+        <div>
+          <FilterTabs options={MODOS_DA_BUSCA} active={modo} onChange={trocarDeModo} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <FormField label="Item Pesquisado" required>
@@ -360,19 +411,35 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         </div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
-        <FormField label="UF do Órgão Comprador">
-          <Dropdown value={uf} onChange={setUf} ariaLabel="UF do Órgão Comprador" options={UFS_DA_BUSCA} />
-        </FormField>
-        <FormField label="Período">
-          <Dropdown value={periodo} onChange={setPeriodo} ariaLabel="Período" options={[...PERIODOS_DA_BUSCA]} />
-        </FormField>
-        <FormField label="Esfera">
-          <Dropdown value={esfera} onChange={setEsfera} ariaLabel="Esfera" options={[...ESFERAS_DA_BUSCA]} />
-        </FormField>
+      <div className={`grid grid-cols-1 items-start gap-4 ${porTexto ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        {porTexto && (
+          <FormField label="Compras Pesquisadas">
+            <Dropdown
+              value={recorte}
+              onChange={trocarDeRecorte}
+              ariaLabel="Compras Pesquisadas"
+              options={comprasPesquisadas(soAtasEProprias)}
+            />
+          </FormField>
+        )}
+        {!nasDoOrgao && (
+          <FormField label="UF do Órgão Comprador">
+            <Dropdown value={uf} onChange={setUf} ariaLabel="UF do Órgão Comprador" options={UFS_DA_BUSCA} />
+          </FormField>
+        )}
+        {escopo !== "REGISTRY" && (
+          <FormField label="Período">
+            <Dropdown value={periodo} onChange={setPeriodo} ariaLabel="Período" options={[...PERIODOS_DA_BUSCA]} />
+          </FormField>
+        )}
+        {!nasDoOrgao && (
+          <FormField label="Esfera">
+            <Dropdown value={esfera} onChange={setEsfera} ariaLabel="Esfera" options={[...ESFERAS_DA_BUSCA]} />
+          </FormField>
+        )}
       </div>
 
-      {porTexto && <MunicipioDeReferencia />}
+      {nasDoOrgao ? <CnpjsDoOrgao /> : porTexto && <MunicipioDeReferencia />}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -396,7 +463,14 @@ export function BuscaDePrecos({ processoId, onFechar }: { processoId: string; on
         <p className="m-0 text-sm text-danger">{fraseDoErro("Não foi possível buscar os preços.", busca.error)}</p>
       )}
       {pedido && busca.isSuccess && (
-        <ResultadoDaBusca key={pedido.vez} processoId={processoId} itemId={pedido.itemId} busca={busca.data} deSaude={deSaude} />
+        <ResultadoDaBusca
+          key={pedido.vez}
+          processoId={processoId}
+          itemId={pedido.itemId}
+          busca={busca.data}
+          deSaude={deSaude}
+          cnpjs={cnpjs.data?.informados.length}
+        />
       )}
     </section>
   );
@@ -534,12 +608,15 @@ function ResultadoDaBusca({
   itemId,
   busca,
   deSaude,
+  cnpjs,
 }: {
   processoId: string;
   itemId: string;
   busca: Busca;
   /** O resultado é do Banco de Preços em Saúde, que diz a data da compra, e não a do resultado. */
   deSaude: boolean;
+  /** Quantos CNPJs do órgão estão informados. Indefinido quando não se sabe. */
+  cnpjs: number | undefined;
 }) {
   const importar = useImportarPrecos(processoId);
   const { triar, triando } = useTriarPrecos(processoId);
@@ -555,6 +632,23 @@ function ResultadoDaBusca({
   // O que já foi à IA nesta busca, e se ela parou: nenhum dos dois muda o que a tela desenha.
   const pedidos = useRef(new Set<string>());
   const parada = useRef(false);
+
+  const comEtp = useProcesso(processoId).data?.documentos.includes("ETP") === true;
+  // Sem Ata nem compra do órgão na lista não há alternativa a oferecer, e nada é perguntado ao servidor da API.
+  const origens = useOrigensDasAlternativas(processoId, comEtp && busca.candidatos.some(podeVirarAlternativa));
+  const usar = useUsarComoAlternativa(processoId);
+  const usarNoEtp = (registro: string, ata: string | null, aoTerminar?: () => void) =>
+    usar.mutate(
+      { itemId, registro, ata },
+      {
+        onSuccess: () => {
+          aoTerminar?.();
+          showToast("A compra está nas Alternativas Pesquisadas do ETP.");
+        },
+        onError: (erro) =>
+          showToast(erro instanceof Error ? erro.message : "Não foi possível usar a compra como alternativa."),
+      },
+    );
 
   const candidatos = busca.candidatos.slice(0, aVista);
   const { consulta, triagemDisponivel, texto } = busca;
@@ -663,8 +757,9 @@ function ResultadoDaBusca({
           Texto <span className="font-semibold text-text-1">{texto.procurado}</span>
           {` · ${contagem}`}
           {busca.total > busca.candidatos.length &&
-            ` A tela traz os ${busca.candidatos.length} primeiros: restrinja por UF, esfera ou período.`}
+            ` A tela traz os ${busca.candidatos.length} primeiros: ${comoRestringir(texto.escopo)}.`}
           {texto.carregadoAte && ` Compras lidas do PNCP até ${formatData(texto.carregadoAte)}.`}
+          {texto.escopo === "REGISTRY" && ` ${alcanceDasAtas(texto.atasLidas)}`}
         </p>
       )}
 
@@ -696,7 +791,7 @@ function ResultadoDaBusca({
         (!texto || texto.indicePronto) && (
           <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
             {texto
-              ? "Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."
+              ? vazioDaBusca(texto.escopo, cnpjs)
               : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
           </p>
         )
@@ -730,6 +825,15 @@ function ResultadoDaBusca({
                 deSaude={deSaude}
                 marcado={marcados.has(candidato.registro)}
                 onMarcar={(marcado) => marcar(candidato.registro, marcado)}
+                noEtp={
+                  comEtp && podeVirarAlternativa(candidato)
+                    ? {
+                        ...situacaoDaAlternativa(origens.data ?? [], candidato, itemId),
+                        isPending: usar.isPending,
+                        onUsar: (ata, aoTerminar) => usarNoEtp(candidato.registro, ata, aoTerminar),
+                      }
+                    : null
+                }
               />
             ))}
           </Lista>
@@ -780,6 +884,13 @@ function ResultadoDaBusca({
   );
 }
 
+interface NoEtp {
+  jaE: boolean;
+  faltaAAta: boolean;
+  isPending: boolean;
+  onUsar: (ata: string | null, aoTerminar?: () => void) => void;
+}
+
 function LinhaDoCandidato({
   candidato,
   ia,
@@ -787,6 +898,7 @@ function LinhaDoCandidato({
   deSaude,
   marcado,
   onMarcar,
+  noEtp,
 }: {
   candidato: CandidatoDePreco;
   ia: MarcaDaIa | null;
@@ -795,6 +907,8 @@ function LinhaDoCandidato({
   deSaude: boolean;
   marcado: boolean;
   onMarcar: (marcado: boolean) => void;
+  /** O que dá para fazer com a compra no ETP. Nulo quando ela não vira alternativa ou o processo não tem ETP. */
+  noEtp: NoEtp | null;
 }) {
   const preco = formatPrecoUnitario(candidato.precoUnitario);
   const orgao = orgaoDoCandidato(candidato, palavras !== null);
@@ -802,6 +916,7 @@ function LinhaDoCandidato({
   const impedimentos = impedimentosDoCandidato(candidato);
   const proximidade = etiquetaDaProximidade(candidato.proximidade);
   const parcial = palavras === null ? null : casamentoParcial(candidato, palavras);
+  const aUnica = candidato.atas?.total === 1 ? candidato.atas.lista[0] : undefined;
   return (
     <li className="flex items-start gap-3">
       <Checkbox
@@ -815,6 +930,12 @@ function LinhaDoCandidato({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-petroleum">{preco}</span>
           <span className="text-sm text-text-1">por {candidato.unidadeDaFonte ?? "unidade não informada"}</span>
+          {etiquetasDasAtas(candidato).map((etiqueta) => (
+            <Tag key={etiqueta} tone="info">
+              {etiqueta}
+            </Tag>
+          ))}
+          {noEtp?.jaE && <Tag tone="success">Já é Alternativa</Tag>}
           {proximidade && <Tag tone="info">{proximidade}</Tag>}
           {parcial && <Tag tone="neutral">{parcial}</Tag>}
           {etiqueta && <Tag tone={etiqueta.tom}>{etiqueta.texto}</Tag>}
@@ -847,12 +968,118 @@ function LinhaDoCandidato({
               </a>
             </>
           )}
+          {aUnica?.link && (
+            <>
+              {" · "}
+              <LinkDaAta ata={aUnica} />
+            </>
+          )}
         </p>
         {(candidato.detalhe ?? candidato.descricao) && (
           <p className="m-0 mt-0.5 line-clamp-2 text-xs text-text-muted">{candidato.detalhe ?? candidato.descricao}</p>
         )}
         {ia?.nota && <p className="m-0 mt-0.5 text-xs text-text-3">IA: {ia.nota}</p>}
+        {noEtp && (!noEtp.jaE || noEtp.faltaAAta) && (
+          <AlternativaDaCompra orgao={orgao} compra={candidato.compra} atas={candidato.atas} noEtp={noEtp} />
+        )}
       </div>
     </li>
+  );
+}
+
+function LinkDaAta({ ata }: { ata: Pick<AtaVigente, "rotulo" | "link"> }) {
+  if (!ata.link) return null;
+  return (
+    <a
+      className="text-xs font-semibold underline"
+      href={ata.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Ver a Ata ${ata.rotulo} (abre em outra aba)`}
+    >
+      Ver a Ata
+    </a>
+  );
+}
+
+/**
+ * A compra que vai para as alternativas do ETP (§182). O PNCP não diz em qual Ata está o item: com mais de uma, a
+ * tela pergunta, e "Ainda não sei" também vale. A que não veio na lista é informada pelo número.
+ */
+function AlternativaDaCompra({
+  orgao,
+  compra,
+  atas,
+  noEtp,
+}: {
+  orgao: string;
+  compra: string | null;
+  atas: AtasDaCompra | undefined;
+  noEtp: NoEtp;
+}) {
+  const [perguntando, setPerguntando] = useState(false);
+  const [escolhida, setEscolhida] = useState("");
+  const [numero, setNumero] = useState("");
+  const oQueFalta = useId();
+  const peloNumero = escolhida === OUTRA_ATA;
+  const ata = peloNumero ? ataPeloNumero(compra, numero) : atas?.lista.find((uma) => uma.controle === escolhida);
+  const semNumero = peloNumero && !ata;
+
+  if (atas && perguntando) {
+    return (
+      <div className="mt-2 flex flex-col gap-2 rounded-lg bg-ice p-3">
+        <FormField
+          label="Qual Ata?"
+          hint={
+            atas.total > atas.lista.length
+              ? `Aqui estão ${atas.lista.length} das ${atas.total}. Se a do item não está, escolha "Outra, pelo número".`
+              : "A que tem o item. Confira no PNCP."
+          }
+        >
+          <Dropdown value={escolhida} onChange={setEscolhida} ariaLabel="Qual Ata?" options={opcoesDeAta(atas)} />
+        </FormField>
+        {peloNumero && (
+          <FormField label="Número da Ata na Compra" hint="Os últimos números do código da Ata no PNCP. Confira no link.">
+            <Input
+              value={numero}
+              onChange={(e) => setNumero(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              placeholder="Ex: 25"
+              ariaLabel="Número da Ata na Compra"
+            />
+          </FormField>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={noEtp.isPending || semNumero}
+            ariaDescribedBy={oQueFalta}
+            onClick={() => noEtp.onUsar(ata?.controle ?? null, () => setPerguntando(false))}
+          >
+            {noEtp.isPending ? "Conferindo no PNCP..." : "Confirmar"}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setPerguntando(false)}>
+            Cancelar
+          </Button>
+          {ata && <LinkDaAta ata={ata} />}
+          <p id={oQueFalta} className={semNumero ? "m-0 text-xs text-text-muted" : "sr-only"}>
+            {semNumero ? "Informe o número da Ata na compra." : "Tudo certo para confirmar."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+  const pergunta = atas !== undefined && (atas.total > 1 || noEtp.jaE);
+  return (
+    <div className="mt-2">
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={noEtp.isPending}
+        onClick={() => (pergunta ? setPerguntando(true) : noEtp.onUsar(null))}
+      >
+        {noEtp.jaE ? "Informar a Ata" : "Usar como Alternativa"} <span className="sr-only">a compra de {orgao}</span>
+      </Button>
+    </div>
   );
 }

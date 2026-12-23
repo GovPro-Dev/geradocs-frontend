@@ -500,6 +500,7 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
       ) : (
         <Tag tone="neutral">Não conferida</Tag>
       )}
+      {origem.ataEmVigor && <Tag tone="info">Ata em vigor na importação</Tag>}
       {!origem.precoConfere && <Tag tone="warning">Preço alterado depois da importação</Tag>}
     </p>
   );
@@ -581,7 +582,8 @@ function LinhaDaColeta({
             <span className="text-sm text-text-1">{coleta.fonte}</span>
             {fora && <Tag tone="neutral">Desconsiderado no cálculo</Tag>}
             {!fora && paraExame && <Tag tone="warning">Destoa da mediana, examine</Tag>}
-            {coletaAntiga(dataQueConta(coleta)) && (
+            {/* A Ata em vigor é contratação em execução: o prazo de um ano não conta (§182). */}
+            {!coleta.origem?.ataEmVigor && coletaAntiga(dataQueConta(coleta)) && (
               <Tag tone="warning">{coleta.origem ? "Resultado há mais de um ano" : "Coletado há mais de um ano"}</Tag>
             )}
           </div>

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { Providers } from "@/components/shared/providers";
-import { problema } from "@/lib/teste/fixtures-api";
+import { problema, processoApi } from "@/lib/teste/fixtures-api";
 import { urlDaApi } from "@/lib/teste/handlers";
 import { render, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar";
 import { servidor } from "@/lib/teste/servidor-msw";
@@ -984,6 +984,371 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toHaveValue("461819");
     expect(screen.queryByRole("textbox", { name: "Texto da Busca" })).not.toBeInTheDocument();
     expect(screen.getByText(/Compras.gov.br, pelo código do catálogo/)).toBeInTheDocument();
+  });
+
+  describe("Atas vigentes e compras do órgão (§182)", () => {
+    const CNPJS = `${urlDaApi}/price-search/own-buyers`;
+    const FUNDO = { cnpj: "27142058000126", name: "FUNDO DE TESTE", sphere: "M", purchases: 40 };
+    const ata = (numero: number) => ({
+      ataControlNumber: `27142058000126-1-000321/2026-00000${numero}`,
+      label: `${numero}/2026`,
+      validFrom: "2026-01-11",
+      validUntil: "2027-01-10",
+      link: `https://pncp.gov.br/app/atas/27142058000126/2026/321/${numero}`,
+    });
+    const comAtas = (total: number, extras: Record<string, unknown> = {}) => ({
+      registry: {
+        total,
+        firstEnd: "2027-01-10",
+        lastEnd: "2027-06-30",
+        adhesion: "NOT_INFORMED",
+        registries: Array.from({ length: Math.min(total, 9) }, (_, i) => ata(i + 1)),
+      },
+      ...extras,
+    });
+
+    /** Os CNPJs do órgão: o que está gravado e as listas enviadas. */
+    function comCnpjs(iniciais: object[] = [], maximo = 60) {
+      const estado = { atuais: iniciais, listas: [] as string[][] };
+      const resposta = () => HttpResponse.json({ buyers: estado.atuais, suggestions: [FUNDO], max: maximo });
+      servidor.use(
+        http.get(CNPJS, resposta),
+        http.put(CNPJS, async ({ request }) => {
+          const { cnpjs } = (await request.json()) as { cnpjs: string[] };
+          estado.listas.push(cnpjs);
+          estado.atuais = cnpjs.map((cnpj) => ({ cnpj, purchases: 1 }));
+          return resposta();
+        }),
+      );
+      return estado;
+    }
+
+    /** As alternativas que saíram de uma compra, e o que foi pedido para criar cada uma. */
+    function comAlternativas(ataDepois: object | undefined = undefined) {
+      const estado = { origens: [] as object[], pedidos: [] as object[] };
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id/alternative-sources`, () => HttpResponse.json(estado.origens)),
+        http.post(`${DO_ITEM}/similar-purchases/alternative`, async ({ request }) => {
+          const pedido = (await request.json()) as { recordId: string; ataControlNumber?: string };
+          estado.pedidos.push(pedido);
+          const origem = {
+            alternativeId: "alt-1",
+            kind: "ADHESION",
+            purchaseControlNumber: "27142058000126-1-000321/2026",
+            buyerName: "MUNICIPIO 1",
+            purchaseLink: "https://pncp.gov.br/app/editais/27142058000126/2026/321",
+            checkStatus: "CONFIRMED",
+            checkedAt: "2026-12-23T12:00:00Z",
+            items: [
+              {
+                itemId: TONER.id,
+                recordId: pedido.recordId,
+                description: "TONER",
+                unitPrice: 301,
+                ...(pedido.ataControlNumber || ataDepois ? { ata: { ...ata(1), status: "IN_FORCE", ...ataDepois } } : {}),
+              },
+            ],
+            notices: [],
+          };
+          estado.origens = [origem];
+          return HttpResponse.json(origem, { status: 201 });
+        }),
+      );
+      return estado;
+    }
+
+    it("Com Ata Vigente esconde o período e não o envia; as etiquetas dizem o que o PNCP diz", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const pedidos = comBuscaPorTexto(() =>
+        similares(
+          [
+            similar(1, comAtas(1)),
+            similar(2, comAtas(3, { ownPurchase: true })),
+          ],
+          { scope: "REGISTRY", registriesSince: "2026-10-01", registriesThrough: "2026-12-22" },
+        ),
+      );
+      await abrirPorTexto();
+      await escolherNo("Período", "Últimos 3 meses");
+      await escolherNo("UF do Órgão Comprador", "ES");
+      await escolherNo("Compras Pesquisadas", "Com Ata Vigente");
+      expect(screen.queryByRole("button", { name: "Período" })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+      const primeira = await linhaDoPreco("R$ 301,00");
+      expect(pedidos).toEqual([{ query: "Toner para impressora", scope: "REGISTRY", uf: "ES", size: "500" }]);
+      expect(primeira.getByText("Ata vigente até 10/01/2027")).toBeInTheDocument();
+      expect(primeira.getByText("Adesão não informada")).toBeInTheDocument();
+      expect(primeira.getByRole("link", { name: "Ver a Ata 1/2026 (abre em outra aba)" })).toHaveAttribute(
+        "href",
+        "https://pncp.gov.br/app/atas/27142058000126/2026/321/1",
+      );
+      const propria = await linhaDoPreco("R$ 302,00");
+      expect(propria.getByText("Do seu órgão")).toBeInTheDocument();
+      expect(propria.getByText("3 Atas vigentes, até 10/01/2027")).toBeInTheDocument();
+      expect(propria.queryByText("Adesão não informada")).not.toBeInTheDocument();
+      expect(propria.queryByRole("link", { name: /Ver a Ata/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/Atas lidas do PNCP de 01\/10\/2026 a 22\/12\/2026\./)).toBeInTheDocument();
+    });
+
+    it("sem Ata com estas palavras, diz o que trocar e que a leitura ainda corre", async () => {
+      comItens(TONER);
+      comSugestoes();
+      comBuscaPorTexto(() => similares([], { scope: "REGISTRY" }));
+      await abrirPorTexto();
+      await escolherNo("Compras Pesquisadas", "Com Ata Vigente");
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+      expect(
+        await screen.findByText("Nenhuma Ata vigente com estas palavras. Troque as palavras ou a UF."),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/As Atas do PNCP ainda estão sendo lidas\. Pode faltar alguma\./)).toBeInTheDocument();
+      // Trocar de recorte tira o resultado do anterior.
+      await escolherNo("Compras Pesquisadas", "Todas");
+      expect(screen.queryByText(/Nenhuma Ata vigente/)).not.toBeInTheDocument();
+    });
+
+    it("Do Meu Órgão pede os CNPJs, confere os números, aceita a sugestão e busca só neles", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const cnpjs = comCnpjs();
+      const pedidos = comBuscaPorTexto(() => similares([], { scope: "OWN" }));
+      await abrirPorTexto();
+      await escolherNo("Esfera", "Federal");
+      await escolherNo("Compras Pesquisadas", "Do Meu Órgão");
+
+      for (const campo of ["UF do Órgão Comprador", "Esfera"]) {
+        expect(screen.queryByRole("button", { name: campo })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByText(/Vitória/)).not.toBeInTheDocument();
+      await userEvent.click(await screen.findByRole("button", { name: "Informar CNPJs" }));
+      expect(screen.getByRole("button", { name: "Buscar" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Buscar" })).toHaveAccessibleDescription(
+        "Informe os CNPJs do órgão para ver as compras dele.",
+      );
+      expect(screen.getByRole("checkbox", { name: /27\.142\.058\/0001-26/ })).not.toBeChecked();
+
+      const campo = screen.getByRole("textbox", { name: "CNPJ do Órgão" });
+      await userEvent.type(campo, "11.320.964/0001-34{Enter}");
+      expect(screen.getByRole("button", { name: "Adicionar" })).toHaveAccessibleDescription(
+        "CNPJ inválido: confira os 14 números.",
+      );
+      await userEvent.clear(campo);
+      await userEvent.type(campo, "11.320.964/0001-33{Enter}");
+      expect(screen.getByRole("checkbox", { name: /11\.320\.964\/0001-33/ })).toBeChecked();
+      expect(campo).toHaveValue("");
+      await userEvent.type(campo, "27142058000126");
+      await userEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+      expect(screen.queryByText(/Sugestões do município/)).not.toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: /FUNDO DE TESTE · 40 compras/ })).toBeChecked();
+      await userEvent.click(screen.getByRole("button", { name: "Salvar CNPJs" }));
+
+      expect(await screen.findByText("A busca é nas compras de 2 CNPJs do órgão.")).toBeInTheDocument();
+      expect(cnpjs.listas).toEqual([["11320964000133", "27142058000126"]]);
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      expect(await screen.findByText(/^Nenhuma compra do órgão com estas palavras neste período/)).toBeInTheDocument();
+      expect(pedidos).toEqual([{ query: "Toner para impressora", scope: "OWN", size: "500" }]);
+    });
+
+    it("Salvar CNPJs leva o que foi digitado sem Adicionar, e não grava com o campo incompleto", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const cnpjs = comCnpjs();
+      await abrirPorTexto();
+      await escolherNo("Compras Pesquisadas", "Do Meu Órgão");
+      await userEvent.click(await screen.findByRole("button", { name: "Informar CNPJs" }));
+      const campo = screen.getByRole("textbox", { name: "CNPJ do Órgão" });
+      const salvar = screen.getByRole("button", { name: "Salvar CNPJs" });
+      await userEvent.type(campo, "11.320.964/0001-3");
+      expect(salvar).toBeDisabled();
+      expect(salvar).toHaveAccessibleDescription("Complete ou apague o CNPJ digitado.");
+      expect(screen.getByText("Informe os 14 números do CNPJ.")).toBeInTheDocument();
+      await userEvent.type(campo, "3");
+      await userEvent.click(salvar);
+
+      expect(await screen.findByText("A busca é nas compras de 1 CNPJ do órgão.")).toBeInTheDocument();
+      expect(cnpjs.listas).toEqual([["11320964000133"]]);
+
+      // O que já está marcado na lista não impede de salvar, nem entra duas vezes.
+      await userEvent.click(screen.getByRole("button", { name: "Alterar CNPJs" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "CNPJ do Órgão" }), "11.320.964/0001-33");
+      await userEvent.click(screen.getByRole("button", { name: "Salvar CNPJs" }));
+      await waitFor(() => expect(cnpjs.listas).toEqual([["11320964000133"], ["11320964000133"]]));
+    });
+
+    it("sem CNPJ, a busca vazia não afirma que o órgão não comprou", async () => {
+      comItens(TONER);
+      comSugestoes();
+      comCnpjs([{ cnpj: "11320964000133", name: "MUNICIPIO DE TESTE", purchases: 1 }]);
+      comBuscaPorTexto(() => similares([], { scope: "OWN" }));
+      await abrirPorTexto();
+      await escolherNo("Compras Pesquisadas", "Do Meu Órgão");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      expect(await screen.findByText(/^Nenhuma compra do órgão/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Alterar CNPJs" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /MUNICIPIO DE TESTE/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Salvar CNPJs" }));
+      await screen.findByRole("button", { name: "Informar CNPJs" });
+      expect(screen.queryByText(/^Nenhuma compra do órgão/)).not.toBeInTheDocument();
+    });
+
+    it("os CNPJs podem ser retirados; acima do máximo o botão diz o limite, e a recusa do servidor aparece", async () => {
+      comItens(TONER);
+      comSugestoes();
+      comCnpjs([{ cnpj: "11320964000133", name: "MUNICIPIO DE TESTE", purchases: 1 }], 1);
+      await abrirPorTexto();
+      await escolherNo("Compras Pesquisadas", "Do Meu Órgão");
+      await userEvent.click(await screen.findByRole("button", { name: "Alterar CNPJs" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /FUNDO DE TESTE/ }));
+      const salvar = screen.getByRole("button", { name: "Salvar CNPJs" });
+      expect(salvar).toBeDisabled();
+      expect(salvar).toHaveAccessibleDescription("Informe até 1 CNPJs.");
+
+      await userEvent.click(screen.getByRole("checkbox", { name: /MUNICIPIO DE TESTE/ }));
+      servidor.use(
+        http.put(CNPJS, () => HttpResponse.json(problema(400, "CNPJ inválido: confira os 14 números."), { status: 400 })),
+      );
+      await userEvent.click(salvar);
+      expect(await screen.findByText("CNPJ inválido: confira os 14 números.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(screen.getByText("A busca é nas compras de 1 CNPJ do órgão.")).toBeInTheDocument();
+    });
+
+    it("sem conseguir ler os CNPJs, a tela diz e a busca não trava", async () => {
+      comItens(TONER);
+      comSugestoes();
+      servidor.use(http.get(CNPJS, () => HttpResponse.json(problema(500, "Erro interno."), { status: 500 })));
+      await abrirPorTexto();
+      await escolherNo("Compras Pesquisadas", "Do Meu Órgão");
+      const buscar = screen.getByRole("button", { name: "Buscar" });
+      expect(buscar).toBeDisabled();
+      expect(buscar).toHaveAccessibleDescription("Carregando os CNPJs do órgão...");
+      expect(await screen.findByText(/^Não foi possível ler os CNPJs do órgão/, {}, { timeout: 5000 })).toBeInTheDocument();
+      expect(buscar).toBeEnabled();
+      comBuscaPorTexto(() => similares([], { scope: "OWN" }));
+      await userEvent.click(buscar);
+      expect(await screen.findByText(/^Não deu para confirmar os CNPJs do órgão/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Nenhuma compra do órgão/)).not.toBeInTheDocument();
+    });
+
+    it("com uma Ata, vai para as alternativas num clique e passa a dizer que já é", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const estado = comAlternativas({});
+      comBuscaPorTexto(() => similares([similar(1, comAtas(1)), similar(2)]));
+      await buscarPorTexto();
+      const linha = await linhaDoPreco("R$ 301,00");
+      expect((await linhaDoPreco("R$ 302,00")).queryByRole("button")).not.toBeInTheDocument();
+
+      await userEvent.click(linha.getByRole("button", { name: /^Usar como Alternativa a compra de MUNICIPIO 1/ }));
+
+      expect(await screen.findByText("Já é Alternativa")).toBeInTheDocument();
+      expect(screen.getByText("A compra está nas Alternativas Pesquisadas do ETP.")).toBeInTheDocument();
+      expect(estado.pedidos).toEqual([{ recordId: "27142058000126-1-000321/2026#1#1" }]);
+      expect(screen.queryByRole("button", { name: /Usar como Alternativa|Informar a Ata/ })).not.toBeInTheDocument();
+    });
+
+    it("com várias, pergunta qual; 'Ainda não sei' vale, e a Ata pode ser informada depois", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const estado = comAlternativas();
+      comBuscaPorTexto(() => similares([similar(1, comAtas(40))]));
+      await buscarPorTexto();
+      await userEvent.click(await screen.findByRole("button", { name: /^Usar como Alternativa/ }));
+      expect(screen.getByText('Aqui estão 9 das 40. Se a do item não está, escolha "Outra, pelo número".')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Usar como Alternativa/ }));
+      expect(screen.getByRole("button", { name: "Qual Ata?" })).toHaveTextContent("Ainda não sei");
+      await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+      await userEvent.click(await screen.findByRole("button", { name: /^Informar a Ata/ }));
+      await escolherNo("Qual Ata?", "Ata 2/2026, até 10/01/2027");
+      expect(screen.getByRole("link", { name: /Ver a Ata 2\/2026/ })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: /Informar a Ata|Confirmar/ })).not.toBeInTheDocument());
+      expect(screen.getByText("Já é Alternativa")).toBeInTheDocument();
+      const recordId = "27142058000126-1-000321/2026#1#1";
+      expect(estado.pedidos).toEqual([{ recordId }, { recordId, ataControlNumber: "27142058000126-1-000321/2026-000002" }]);
+    });
+
+    it("a Ata que não veio na lista é informada pelo número, com o link para conferir", async () => {
+      comItens(TONER);
+      comSugestoes();
+      const estado = comAlternativas();
+      comBuscaPorTexto(() => similares([similar(1, comAtas(40))]));
+      await buscarPorTexto();
+      await userEvent.click(await screen.findByRole("button", { name: /^Usar como Alternativa/ }));
+      await escolherNo("Qual Ata?", "Outra, pelo número");
+      const confirmar = screen.getByRole("button", { name: "Confirmar" });
+      expect(confirmar).toBeDisabled();
+      expect(confirmar).toHaveAccessibleDescription("Informe o número da Ata na compra.");
+      await userEvent.type(screen.getByRole("textbox", { name: "Número da Ata na Compra" }), "25");
+      expect(screen.getByRole("link", { name: /Ver a Ata 000025/ })).toHaveAttribute(
+        "href",
+        "https://pncp.gov.br/app/atas/27142058000126/2026/321/25",
+      );
+      await userEvent.click(confirmar);
+
+      expect(await screen.findByText("Já é Alternativa")).toBeInTheDocument();
+      expect(estado.pedidos).toEqual([
+        { recordId: "27142058000126-1-000321/2026#1#1", ataControlNumber: "27142058000126-1-000321/2026-000025" },
+      ]);
+    });
+
+    it("a recusa do servidor aparece com a frase dele", async () => {
+      comItens(TONER);
+      comSugestoes();
+      servidor.use(
+        http.post(`${DO_ITEM}/similar-purchases/alternative`, () =>
+          HttpResponse.json(problema(400, "Esta Ata não é desta compra."), { status: 400 }),
+        ),
+      );
+      comBuscaPorTexto(() => similares([similar(1, { ownPurchase: true })]));
+      await buscarPorTexto();
+      await userEvent.click(await screen.findByRole("button", { name: /^Usar como Alternativa/ }));
+      expect(await screen.findByText("Esta Ata não é desta compra.")).toBeInTheDocument();
+    });
+
+    it("processo sem ETP não oferece alternativa nem pergunta por ela", async () => {
+      comItens(TONER);
+      comSugestoes();
+      let perguntou = false;
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id`, () => HttpResponse.json({ ...processoApi, documents: ["TR"] })),
+        http.get(`${urlDaApi}/procurement-processes/:id/alternative-sources`, () => {
+          perguntou = true;
+          return HttpResponse.json([]);
+        }),
+      );
+      comBuscaPorTexto(() => similares([similar(1, comAtas(1))]));
+      await buscarPorTexto();
+      expect((await linhaDoPreco("R$ 301,00")).getByText("Ata vigente até 10/01/2027")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Usar como Alternativa/ })).not.toBeInTheDocument();
+      expect(perguntou).toBe(false);
+    });
+
+    it("no ETP a busca abre nas Atas, sem os outros caminhos", async () => {
+      comItens(TONER);
+      const pedidos = comBuscaPorTexto(() => similares([similar(1, comAtas(1))], { scope: "REGISTRY" }));
+      render(
+        <Providers>
+          <BuscaDePrecos processoId={PROCESSO} fixo="ATAS_E_PROPRIAS" onFechar={() => {}} />
+        </Providers>,
+      );
+      expect(await screen.findByRole("region", { name: "Buscar Atas e Compras Anteriores" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Pelo Código do Catálogo" })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Compras Pesquisadas" }));
+      expect(screen.getAllByRole("option").map((opcao) => opcao.textContent)).toEqual(["Com Ata Vigente", "Do Meu Órgão"]);
+      await userEvent.click(screen.getByRole("option", { name: "Com Ata Vigente" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      await linhaDoPreco("R$ 301,00");
+      expect(pedidos[0]).toMatchObject({ scope: "REGISTRY" });
+    });
   });
 
   it("trocar de item troca o texto proposto", async () => {
