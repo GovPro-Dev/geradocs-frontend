@@ -111,7 +111,8 @@ test("a Ata vigente vira alternativa, e a Ata do item pode ser informada depois"
   await page.getByRole("button", { name: "Confirmar" }).click()
   await expect(page.getByText("Já é Alternativa")).toBeVisible()
   await expect(page.getByText("A compra tem 40 Atas. Confira em qual está o item.")).toBeVisible()
-  await expect(page.getByText(/Seu órgão pode pedir até 90 KG/)).toBeVisible()
+  await expect(page.getByText(/quantidade 180 · até 90 por adesão/)).toBeVisible()
+  await expect(page.getByText(/Seu órgão pode pedir até/)).toHaveCount(0)
   await semErroDeAcesso(page)
 
   await page.getByRole("button", { name: /^Informar a Ata/ }).click()
