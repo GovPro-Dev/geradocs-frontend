@@ -149,7 +149,7 @@ function JustificativaDoAchado({
                 Retirar
               </Button>
             )}
-            <span id={motivoId} className={`text-sm ${longo ? "text-danger" : "text-text-3"}`}>
+            <span id={motivoId} className={`text-sm ${longo ? "text-tint-danger-fg" : "text-text-3"}`}>
               {justificar.isPending ? "Gravando..." : (motivo ?? "")}
             </span>
           </div>
@@ -178,7 +178,7 @@ export function NormaDoProcesso({ processoId, somenteLeitura }: { processoId: st
   if (conferencia.isPending) return null
   if (conferencia.isError) {
     return (
-      <p className="m-0 text-sm text-danger">
+      <p className="m-0 text-sm text-tint-danger-fg">
         Não foi possível conferir a pesquisa de preços. A versão final é conferida pelo servidor.
       </p>
     )

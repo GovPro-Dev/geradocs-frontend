@@ -148,6 +148,11 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/auth/login`, (rota) => rota.fulfill({ json: autenticacao }))
   await page.route(`${API}/me`, (rota) => rota.fulfill({ json: sessao }))
   await page.route(`${API}/auth/logout`, (rota) => rota.fulfill({ status: 204, body: "" }))
+  // A norma da pesquisa de preços (§172) abre os Padrões do Órgão: sem a rota a consulta saía para a rede,
+  // e a tela era varrida no estado de erro só onde não há API no ar (o CI).
+  await page.route(`${API}/price-search/research-norm`, (rota) =>
+    rota.fulfill({ json: { configured: null, effective: CONFERENCIA_NEUTRA.norm } }),
+  )
   await page.route(`${API}/procurement-processes**`, (rota) =>
     rota.fulfill({ json: { content: [], totalElements: 0, number: 0, totalPages: 1 } }),
   )
@@ -320,9 +325,6 @@ export async function comProcessoEDocumento(page: Page) {
   // achado registra a própria rota depois desta.
   await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>
     rota.fulfill({ json: CONFERENCIA_NEUTRA }),
-  )
-  await page.route(`${API}/price-search/research-norm`, (rota) =>
-    rota.fulfill({ json: { configured: null, effective: CONFERENCIA_NEUTRA.norm } }),
   )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
