@@ -95,7 +95,7 @@ interface DocumentoApi {
   sections: SecaoApi[];
   pendingRequiredSections: string[];
   silentGaps: string[];
-  body: { sectionCode: string; title: string; text: string; dispensed: boolean; headingNumber?: string }[];
+  body: BlocoApi[];
   structureModel?: {
     code: string;
     version: string;
@@ -307,6 +307,33 @@ function mapearAbertura(abertura: NonNullable<DocumentoApi["opening"]>): Abertur
   };
 }
 
+/** O código do anexo dos comprovantes dos preços da Cotação (§173; ADR-158 do back-end). */
+export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
+
+interface BlocoApi {
+  sectionCode: string;
+  title: string;
+  text: string;
+  dispensed: boolean;
+  headingNumber?: string;
+}
+
+/**
+ * O bloco do documento como a tela o mostra. O número só vai quando difere do código: vazio é o bloco sem
+ * número, como o anexo dos comprovantes.
+ */
+function blocoDaApi(bloco: BlocoApi): BlocoDoDocumento {
+  return {
+    id: bloco.sectionCode,
+    titulo: bloco.title,
+    texto: bloco.text,
+    dispensada: bloco.dispensed,
+    ...(bloco.headingNumber === undefined || bloco.headingNumber === bloco.sectionCode
+      ? {}
+      : { numero: bloco.headingNumber }),
+  };
+}
+
 function mapear(documento: DocumentoApi, tipo: TipoDocumento): DocumentoEmElaboracao {
   const topicos = documento.contextTopics ?? [];
   const doContexto = new Set(topicos.flatMap((topico) => (topico.sectionCode ? [topico.sectionCode] : [])));
@@ -329,15 +356,7 @@ function mapear(documento: DocumentoApi, tipo: TipoDocumento): DocumentoEmElabor
       .map((secao) => mapearSecao(secao, tipo, doContexto)),
     pendentes: documento.pendingRequiredSections,
     lacunas: documento.silentGaps,
-    corpo: documento.body.map((bloco) => ({
-      id: bloco.sectionCode,
-      titulo: bloco.title,
-      texto: bloco.text,
-      dispensada: bloco.dispensed,
-      ...(bloco.headingNumber === undefined || bloco.headingNumber === bloco.sectionCode
-        ? {}
-        : { numero: bloco.headingNumber }),
-    })),
+    corpo: documento.body.map(blocoDaApi),
     estrutura: {
       titulo: documento.structureTitle ?? "Estrutura GeraDocs (Lei 14.133/21)",
       ...(documento.structureModel ? { codigoDoModelo: documento.structureModel.code } : {}),
@@ -974,7 +993,7 @@ interface VersaoApi {
   contentHash: string;
   preparedBy?: { name: string; cpf: string } | null;
   legalActCitation?: string | null;
-  body: { sectionCode: string; title: string; text: string; dispensed: boolean }[];
+  body: BlocoApi[];
 }
 
 /** Uma versão gerada, com o texto como ele saiu. */
@@ -999,12 +1018,7 @@ function mapearVersao(versao: VersaoApi): VersaoComTexto {
     hash: versao.contentHash,
     responsavel: versao.preparedBy ? { nome: versao.preparedBy.name, cpf: versao.preparedBy.cpf } : null,
     atoNormativo: versao.legalActCitation ?? null,
-    corpo: versao.body.map((bloco) => ({
-      id: bloco.sectionCode,
-      titulo: bloco.title,
-      texto: bloco.text,
-      dispensada: bloco.dispensed,
-    })),
+    corpo: versao.body.map(blocoDaApi),
   };
 }
 
@@ -1052,12 +1066,7 @@ export async function corpoDaVersaoVigente(
   const versoes = await requisicaoProtegida<VersaoApi[]>(`${rota(processoId, tipo)}/versions`);
   const vigente = versoes[0];
   if (!vigente) return [];
-  return vigente.body.map((bloco) => ({
-    id: bloco.sectionCode,
-    titulo: bloco.title,
-    texto: bloco.text,
-    dispensada: bloco.dispensed,
-  }));
+  return vigente.body.map(blocoDaApi);
 }
 
 /** O que aconteceu com uma seção entre duas versões. */

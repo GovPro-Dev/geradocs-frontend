@@ -126,7 +126,12 @@ export const REGRAS_DAS_FONTES = [
 ] as const
 export const REGRAS_DAS_COLETAS = ["ITEM_NOT_PRICED", "NO_SUPPORT_DOCUMENT"] as const
 export const REGRAS_DA_ANALISE = ["BELOW_MINIMUM", "DEVIATING_KEPT", "HIGH_VARIATION"] as const
-export const REGRAS_DO_PRECO_DE_REFERENCIA = ["PANEL_ABOVE_MEDIAN"] as const
+// As duas da atualização pelo índice (§173) ficam junto do campo do índice, que é onde se resolvem.
+export const REGRAS_DO_PRECO_DE_REFERENCIA = [
+  "PANEL_ABOVE_MEDIAN",
+  "PRICE_UPDATE_OFF",
+  "PRICE_UPDATE_UNAVAILABLE",
+] as const
 
 const DAS_SECOES: readonly string[] = [
   ...REGRAS_DAS_FONTES,

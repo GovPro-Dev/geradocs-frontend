@@ -916,6 +916,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/price-estimation/update-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["declarePriceUpdateIndex"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/price-quotes": {
         parameters: {
             query?: never;
@@ -3210,6 +3226,17 @@ export interface components {
             pieceNumber?: string;
             previous?: boolean;
         };
+        AtualizacaoDoPreco: {
+            baseIndex: number;
+            baseMonth: string;
+            factor: number;
+            /** @enum {string} */
+            index: "INPC" | "IPCA" | "IPCA_E" | "NONE";
+            indexLabel: string;
+            targetIndex: number;
+            targetMonth: string;
+            updatedPrice: number;
+        };
         AuditEntryResponse: {
             /** @enum {string} */
             action: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
@@ -5033,6 +5060,7 @@ export interface components {
             supplierDocument?: string;
             unit?: string;
             unitPrice: number;
+            update?: components["schemas"]["AtualizacaoDoPreco"];
         };
         PriceReferenceItem: {
             /** Format: int32 */
@@ -5058,6 +5086,13 @@ export interface components {
             /** @enum {string} */
             suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
             total: number;
+            /** Format: int32 */
+            updateEligible: number;
+            /** @enum {string} */
+            updateIndex: "INPC" | "IPCA" | "IPCA_E" | "NONE";
+            updateIndexLabel: string;
+            /** Format: int32 */
+            updateUnavailable: number;
         };
         PriceSeries: {
             coefficientOfVariation?: number;
@@ -5070,6 +5105,10 @@ export interface components {
             median: number;
             shortSeries: boolean;
             variationPercent: number;
+        };
+        PriceUpdateIndexRequest: {
+            /** @enum {string} */
+            index?: "INPC" | "IPCA" | "IPCA_E" | "NONE";
         };
         ProcessDfdResponse: {
             department: components["schemas"]["DepartmentView"];
@@ -5696,13 +5735,13 @@ export interface components {
             message: string;
             open: boolean;
             /** @enum {string} */
-            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
         };
         ResearchJustificationRequest: {
             /** Format: uuid */
             itemId?: string;
             /** @enum {string} */
-            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "BELOW_MINIMUM" | "DEVIATING_KEPT" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
             text?: string;
         };
         ResearchNormRequest: {
@@ -8129,6 +8168,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProcurementProcessResponse"];
+                };
+            };
+        };
+    };
+    declarePriceUpdateIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceUpdateIndexRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceReferenceResponse"];
                 };
             };
         };

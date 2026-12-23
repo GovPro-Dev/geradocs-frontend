@@ -1242,6 +1242,32 @@ export interface ColetaDePreco {
   desconsiderada: { motivo: string; em: string } | null;
   /** Só no preço importado de base pública (§169): de onde ele veio. O preço digitado não tem. */
   origem?: OrigemDaColeta;
+  /**
+   * A atualização do preço pelo índice do processo, com a memória da conta (§173). Só no preço importado de
+   * mês anterior ao da pesquisa; o valor que entra na série é o atualizado.
+   */
+  atualizacao?: AtualizacaoDoPreco;
+}
+
+/** Os índices que atualizam o preço importado (§173). `NONE` é a atualização dispensada pelo servidor do órgão. */
+export const INDICES_DE_ATUALIZACAO = ["IPCA_E", "IPCA", "INPC", "NONE"] as const;
+export type IndiceDeAtualizacao = (typeof INDICES_DE_ATUALIZACAO)[number];
+
+/**
+ * A memória da atualização de um preço (§173; ADR-158 do back-end): do mês do preço ao mês final, pela razão
+ * dos dois números-índice. A conta é do servidor da API; a tela só a mostra.
+ */
+export interface AtualizacaoDoPreco {
+  /** O nome do índice como o servidor o escreve ("IPCA-E"). */
+  indice: string;
+  /** Mês do preço na fonte, como "2026-03". */
+  mesBase: string;
+  /** Mês final da conta, como "2026-11". */
+  mesFinal: string;
+  indiceBase: number;
+  indiceFinal: number;
+  fator: number;
+  valorAtualizado: number;
 }
 
 /**
@@ -1345,6 +1371,17 @@ interface ColetaDaApi {
   disregardedAt?: string | null;
   disregardedReason?: string | null;
   origin?: OrigemDaApi | null;
+  /** A atualização pelo índice do processo (§173). Ausente no preço que não foi atualizado. */
+  update?: {
+    index: string;
+    indexLabel: string;
+    baseMonth: string;
+    targetMonth: string;
+    baseIndex: number;
+    targetIndex: number;
+    factor: number;
+    updatedPrice: number;
+  } | null;
 }
 
 interface OrigemDaApi {
@@ -1415,6 +1452,19 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
         ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
         : null,
     ...(coleta.origin ? { origem: origemDaApi(coleta.origin) } : {}),
+    ...(coleta.update
+      ? {
+          atualizacao: {
+            indice: coleta.update.indexLabel,
+            mesBase: coleta.update.baseMonth,
+            mesFinal: coleta.update.targetMonth,
+            indiceBase: coleta.update.baseIndex,
+            indiceFinal: coleta.update.targetIndex,
+            fator: coleta.update.factor,
+            valorAtualizado: coleta.update.updatedPrice,
+          },
+        }
+      : {}),
   };
 }
 
@@ -1578,6 +1628,23 @@ export interface PrecoDeReferencia {
    * do item (ADR-145 do back-end).
    */
   completo: boolean;
+  /**
+   * A atualização dos preços importados pelo índice do processo (§173). Ausente quando o servidor da API
+   * ainda não a informa.
+   */
+  atualizacao?: AtualizacaoDaReferencia;
+}
+
+/** O índice do processo e o que ele alcança (§173). */
+export interface AtualizacaoDaReferencia {
+  /** O índice que vale. Nulo quando esta versão da tela não o conhece (servidor da API mais novo). */
+  indice: IndiceDeAtualizacao | null;
+  /** O nome do índice como o servidor o escreve. */
+  rotulo: string;
+  /** Preços considerados de base pública de mês anterior ao da pesquisa: os que a norma manda atualizar. */
+  elegiveis: number;
+  /** Quantos desses seguem como vieram, por faltar o número do índice no mês deles. */
+  semIndice: number;
 }
 
 type ReferenciaDaApi = components["schemas"]["PriceReferenceResponse"];
@@ -1626,7 +1693,33 @@ export function referenciaDaApi(resposta: ReferenciaDaApi): PrecoDeReferencia {
     })),
     total: resposta.total,
     completo: resposta.complete,
+    ...(resposta.updateIndex
+      ? {
+          atualizacao: {
+            indice: INDICES_DE_ATUALIZACAO.find((indice) => indice === resposta.updateIndex) ?? null,
+            rotulo: resposta.updateIndexLabel,
+            elegiveis: resposta.updateEligible,
+            semIndice: resposta.updateUnavailable,
+          },
+        }
+      : {}),
   };
+}
+
+/**
+ * Escolhe o índice que atualiza os preços importados do processo (§173). Nulo volta ao padrão, o IPCA-E.
+ * A resposta é o preço de referência já refeito com o índice novo.
+ */
+export async function declararIndiceDeAtualizacao(
+  processoId: string,
+  indice: IndiceDeAtualizacao | null,
+): Promise<PrecoDeReferencia> {
+  return referenciaDaApi(
+    await requisicaoProtegida<ReferenciaDaApi>(
+      `/procurement-processes/${encodeURIComponent(processoId)}/price-estimation/update-index`,
+      { method: "PUT", body: JSON.stringify({ index: indice }) },
+    ),
+  );
 }
 
 /** O preço de referência do processo. */

@@ -595,6 +595,45 @@ describe("elaboração na conclusão", () => {
       { id: "3", titulo: "Requisitos", texto: "", dispensada: true },
     ])
   })
+
+  it("o anexo dos comprovantes da Cotação chega sem número, na versão e no texto vigente (§173)", async () => {
+    const ANEXO = {
+      sectionCode: "ANEXO_COMPROVANTES",
+      title: "Anexo: Comprovantes dos Preços",
+      text: "Item: Papel A4",
+      dispensed: false,
+      headingNumber: "",
+    }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions`, () =>
+        HttpResponse.json([
+          {
+            version: 1,
+            note: "Geração inicial",
+            generatedAt: "2026-12-22T12:00:00-03:00",
+            contentHash: "a".repeat(64),
+            body: [{ sectionCode: "5", title: "Preço de Referência", text: "Memória.", dispensed: false, headingNumber: "5" }, ANEXO],
+          },
+        ]),
+      ),
+    )
+    const { versoesComTexto, corpoDaVersaoVigente, ANEXO_DOS_COMPROVANTES } = await carregarClienteLimpo()
+    const anexoNaTela = {
+      id: ANEXO_DOS_COMPROVANTES,
+      titulo: "Anexo: Comprovantes dos Preços",
+      texto: "Item: Papel A4",
+      dispensada: false,
+      // Vazio é "sem número": sem ele a prévia imprimiria o código do bloco antes do título.
+      numero: "",
+    }
+
+    const [versao] = await versoesComTexto(PROCESSO, "Cotação")
+    expect(versao?.corpo).toEqual([
+      { id: "5", titulo: "Preço de Referência", texto: "Memória.", dispensada: false },
+      anexoNaTela,
+    ])
+    expect((await corpoDaVersaoVigente(PROCESSO, "Cotação")).at(-1)).toEqual(anexoNaTela)
+  })
 })
 
 describe("comparação entre versões", () => {

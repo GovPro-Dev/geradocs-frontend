@@ -24,6 +24,7 @@ import {
   pendenciasDaGeracao,
   podeGerar,
   pontosHerdadosAbertosPorExtenso,
+  type BlocoDoDocumento,
   type Retificacao,
 } from "@/lib/dominio"
 import {
@@ -69,6 +70,7 @@ export function EtapaFinal({
   alteradoDesdeAVersao = false,
   retificacaoExigida = false,
   abertura,
+  anexos = [],
   onEditarCapa,
   pendente,
   onGerar,
@@ -86,6 +88,8 @@ export function EtapaFinal({
   retificacaoExigida?: boolean
   /** O que sai antes da primeira seção (ADR-059 do back-end). */
   abertura?: AberturaDoDocumento
+  /** O que o servidor da API acrescenta depois da última seção: o anexo dos comprovantes da Cotação (§173). */
+  anexos?: BlocoDoDocumento[]
   /** Leva à capa do processo, onde se preenche o Objeto da Demanda. */
   onEditarCapa?: () => void
   pendente: boolean
@@ -217,7 +221,7 @@ export function EtapaFinal({
   return (
     <div className="flex flex-col gap-4">
       <EstruturaDoDocumento processoId={processoId} tipo={tipo} secoes={secoes} />
-      <PreviaDoDocumento blocos={corpoDoDocumento(secoes, tipo)} abertura={abertura} />
+      <PreviaDoDocumento blocos={[...corpoDoDocumento(secoes, tipo), ...anexos]} abertura={abertura} />
       {abertura?.objeto && abertura.objetoDaDescricao && (
         /*
           A descrição do processo costuma ser um título curto, digitado ao criar

@@ -2850,6 +2850,184 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     expect(screen.getByText(/Papel A4: Regra que só o servidor conhece\./)).toBeInTheDocument();
   });
 
+  describe("o índice de atualização dos preços (§173)", () => {
+    const ATUALIZACAO = {
+      update: {
+        index: "IPCA_E",
+        indexLabel: "IPCA-E",
+        baseMonth: "2026-03",
+        targetMonth: "2026-11",
+        baseIndex: 7400.12,
+        targetIndex: 7583.73,
+        factor: 1.024812,
+        updatedPrice: 24.6,
+      },
+    };
+    const comIndice = (indice: string, rotulo: string, extras: Record<string, unknown> = {}) =>
+      referenciaApi({
+        updateIndex: indice,
+        updateIndexLabel: rotulo,
+        updateEligible: 2,
+        updateUnavailable: 0,
+        ...extras,
+      });
+    const DISPENSA = achadoApi({
+      rule: "PRICE_UPDATE_OFF",
+      legalBasis: "Lei 14.133/2021, art. 23, § 1º, I e II; IN 65/2021, art. 5º, I e II",
+      itemId: null,
+      item: null,
+      message:
+        "2 preços de base pública de mês anterior ao da pesquisa, sem atualização pelo índice: justifique, ou escolha"
+        + " o índice de atualização.",
+    });
+
+    function comTrocaDoIndice(resposta: object) {
+      const corpos: unknown[] = [];
+      servidor.use(
+        http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, async ({ request }) => {
+          corpos.push(await request.json());
+          return HttpResponse.json(resposta);
+        }),
+      );
+      return corpos;
+    }
+
+    it("mostra o índice que vale e quantos preços ele alcança, e a troca grava e refaz o cálculo", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24, { ...origem(), ...ATUALIZACAO })]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E"));
+      const corpos = comTrocaDoIndice(comIndice("INPC", "INPC", { total: 3100 }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      const campo = await screen.findByRole("button", { name: "Índice de atualização dos preços" });
+      expect(campo).toHaveTextContent("IPCA-E (padrão)");
+      expect(screen.getByText(/2 preços de base pública são de mês anterior ao da pesquisa\./)).toBeInTheDocument();
+      expect(screen.getByText(/O valor atualizado é o que entra no cálculo \(Art\. 23, § 1º, I e II, Lei 14\.133\/21\)\./)).toBeInTheDocument();
+
+      await userEvent.click(campo);
+      await userEvent.click(screen.getByRole("option", { name: "INPC" }));
+
+      await waitFor(() => expect(corpos).toEqual([{ index: "INPC" }]));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Índice de atualização dos preços" })).toHaveTextContent("INPC"),
+      );
+      expect(await screen.findByText("R$ 3.100,00")).toBeInTheDocument();
+    });
+
+    it("escolher o índice que já vale não grava nada", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E", { updateEligible: 1 }));
+      const corpos = comTrocaDoIndice(comIndice("IPCA_E", "IPCA-E"));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      const campo = await screen.findByRole("button", { name: "Índice de atualização dos preços" });
+      expect(screen.getByText(/1 preço de base pública é de mês anterior ao da pesquisa\./)).toBeInTheDocument();
+      await userEvent.click(campo);
+      await userEvent.click(screen.getByRole("option", { name: "IPCA-E (padrão)" }));
+
+      expect(corpos).toEqual([]);
+    });
+
+    it("a recusa do servidor aparece, e o índice fica o de antes", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E"));
+      servidor.use(
+        http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, () =>
+          HttpResponse.json(problema(400, PROCESSO_ENCERRADO), { status: 400 }),
+        ),
+      );
+      renderizarComAvisos(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      await userEvent.click(await screen.findByRole("button", { name: "Índice de atualização dos preços" }));
+      await userEvent.click(screen.getByRole("option", { name: "Sem atualização" }));
+
+      expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Índice de atualização dos preços" })).toHaveTextContent(
+        "IPCA-E (padrão)",
+      );
+    });
+
+    it("sem preço de mês anterior ao da pesquisa, o campo não aparece: a escolha não mudaria número nenhum", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E", { updateEligible: 0 }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(await screen.findByText(/Preço de referência total/)).toBeInTheDocument();
+      expect(screen.queryByText("Índice de Atualização")).not.toBeInTheDocument();
+    });
+
+    it("com o processo encerrado, ou com índice que a tela não conhece, o índice só é lido", async () => {
+      comProcessoEncerrado();
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("INPC", "INPC"));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(await screen.findByText("Índice de Atualização")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Índice de atualização dos preços" })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByText("INPC")).toBeInTheDocument();
+    });
+
+    it("o índice que esta versão da tela não conhece aparece pelo nome do servidor, sem campo de troca", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("IGP_M", "IGP-M"));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(await screen.findByText("IGP-M")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Índice de atualização dos preços" })).not.toBeInTheDocument();
+    });
+
+    it("a dispensa da atualização pede a justificativa na seção, e ela é gravada sem item", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24)]);
+      comPrecoDeReferencia(comIndice("NONE", "sem atualização"));
+      comConferenciaDaPesquisa(conferenciaComAchadosApi([DISPENSA]));
+      const corpos = comGravacao("justifications", conferenciaApi({ findings: [{ ...DISPENSA, ...JUSTIFICADO }] }));
+      renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+      expect(await screen.findByText(/sem atualização pelo índice: justifique/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Índice de atualização dos preços" })).toHaveTextContent(
+        "Sem atualização",
+      );
+      // Com a atualização dispensada, a frase não promete valor atualizado.
+      expect(screen.getByText(/Sem atualização, eles entram no cálculo como vieram da fonte\./)).toBeInTheDocument();
+      expect(screen.queryByText(/O valor atualizado é o que entra no cálculo/)).not.toBeInTheDocument();
+      await userEvent.type(screen.getByRole("textbox", { name: "Justificativa" }), "Preços de ata vigente");
+      await userEvent.click(screen.getByRole("button", { name: "Salvar Justificativa" }));
+
+      await waitFor(() =>
+        expect(corpos).toEqual([{ rule: "PRICE_UPDATE_OFF", text: "Preços de ata vigente" }]),
+      );
+    });
+
+    it("'Preencher com dados do processo' escreve a memória da atualização de cada preço", async () => {
+      comEstimativaQueGrava({ priceEstimationMethod: "MEAN" });
+      comColetas([coleta("Papel A4", PAINEL, 24, { ...origem(), ...ATUALIZACAO }), coleta("Papel A4", FORNECEDORES, 26)]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E"));
+      const setRascunho = renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+      await screen.findByRole("button", { name: "Índice de atualização dos preços" });
+
+      await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }));
+
+      const texto = setRascunho.mock.calls[0]?.[0] as string;
+      expect(texto).toContain("foram atualizados pelo IPCA-E (IBGE)");
+      expect(texto).toContain("03/2026 (7.400,12)");
+      expect(texto).toContain("11/2026 (7.583,73)");
+      expect(texto).toContain("1,024812");
+      expect(texto).toContain("R$ 24,60");
+    });
+
+    it("preços coletados: o preço atualizado mostra o índice, os meses, o valor e o fator", async () => {
+      comColetas([coleta("Papel A4", PAINEL, 24, { ...origem(), ...ATUALIZACAO }), coleta("Papel A4", FORNECEDORES, 26)]);
+      comPrecoDeReferencia(comIndice("IPCA_E", "IPCA-E"));
+      renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+      expect(
+        await screen.findByText("Atualizado pelo IPCA-E de 03/2026 a 11/2026: R$ 24,60 (fator 1,024812)"),
+      ).toBeInTheDocument();
+      expect(screen.getAllByText(/Atualizado pelo/)).toHaveLength(1);
+    });
+  });
+
   it("preço de referência: sem a conferência, a seção diz que não pôde conferir e segue", async () => {
     comColetas([coleta("Papel A4", PAINEL, 24)]);
     comPrecoDeReferencia(referenciaApi());

@@ -33,7 +33,7 @@ import type {
   TipoDaFonte,
 } from "@/lib/api/procurement-client"
 import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
-import { formatBRL, formatData, parseValorBR } from "@/lib/format"
+import { formatBRL, formatData, formatNumeroBR, parseValorBR } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
 import { justificativaDaRegra, linhaDeAcordo, temAchado } from "./conferencia-da-pesquisa"
@@ -239,6 +239,31 @@ export function porItem(coletas: ColetaDePreco[], referencia?: PrecoDeReferencia
     .sort((a, b) => a.item.localeCompare(b.item, "pt-BR"))
 }
 
+/** O mês como o documento o escreve: "2026-03" vira "03/2026". O que não é mês sai como veio. */
+export function mesPorExtenso(mes: string): string {
+  const partes = /^(\d{4})-(\d{2})$/.exec(mes)
+  return partes ? `${partes[2]}/${partes[1]}` : mes
+}
+
+/** O valor que entra na série: o atualizado pelo índice quando houve atualização, senão o coletado (§173). */
+export function valorNaSerie(coleta: ColetaDePreco): number {
+  return coleta.atualizacao?.valorAtualizado ?? parseValorBR(coleta.valorUnitario)
+}
+
+/** O fator da atualização com as seis casas do servidor. */
+function fatorPorExtenso(fator: number): string {
+  return fator.toFixed(6).replace(".", ",")
+}
+
+/** A atualização de um preço dita numa linha, para a tela (§173). */
+export function fraseDaAtualizacao(atualizacao: NonNullable<ColetaDePreco["atualizacao"]>): string {
+  return (
+    `Atualizado pelo ${atualizacao.indice} de ${mesPorExtenso(atualizacao.mesBase)} a`
+    + ` ${mesPorExtenso(atualizacao.mesFinal)}: ${formatBRL(atualizacao.valorAtualizado)}`
+    + ` (fator ${fatorPorExtenso(atualizacao.fator)})`
+  )
+}
+
 /** O preço como o documento o mostra, em centavos. */
 function emCentavos(valor: number): number {
   return Math.round(valor * 100) / 100
@@ -352,6 +377,9 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
   // A série lista tudo o que foi coletado. A coluna da situação só entra quando
   // algum preço saiu do cálculo, e o motivo vem depois da tabela.
   const comDesconsiderado = itens.some((item) => item.desconsideradas.length > 0)
+  // A coluna do valor atualizado só entra quando o índice do processo mexeu em algum preço (§173).
+  const [atualizacao] = itens.flatMap((item) => item.coletas.flatMap((c) => (c.atualizacao ? [c.atualizacao] : [])))
+  const comAtualizacao = atualizacao !== undefined
   const linhas = itens.flatMap((item) =>
     item.coletas.map((c) => [
       item.item,
@@ -360,6 +388,7 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       formatData(c.coletadoEm),
       ...(comValidade ? [c.validaAte ? formatData(c.validaAte) : ""] : []),
       formatBRL(parseValorBR(c.valorUnitario)),
+      ...(comAtualizacao ? [c.atualizacao ? formatBRL(c.atualizacao.valorAtualizado) : ""] : []),
       ...(comDesconsiderado ? [c.desconsiderada ? "Desconsiderado" : "Considerado"] : []),
     ]),
   )
@@ -374,10 +403,18 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
         "Data da coleta",
         ...(comValidade ? ["Válida até"] : []),
         "Valor unitário",
+        ...(comAtualizacao ? ["Valor atualizado"] : []),
         ...(comDesconsiderado ? ["Situação"] : []),
       ],
       ...linhas,
     ]),
+    ...(atualizacao !== undefined
+      ? [
+          `O preço de base pública de mês anterior ao da pesquisa foi atualizado pelo ${atualizacao.indice}`
+            + " até o mês da pesquisa (Lei nº 14.133/2021, Art. 23, § 1º, I e II): é o valor atualizado que entra"
+            + " no cálculo. A memória da atualização está na seção do preço de referência.",
+        ]
+      : []),
     ...itens.flatMap((item) => item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c))),
   ].join("\n")
 }
@@ -432,7 +469,7 @@ export function textoDaAnaliseCritica(
     ...(item.paraExame.length > 0
       ? [
           `${item.item}: preços que destoam da mediana e merecem exame: `
-            + item.paraExame.map((c) => `${formatBRL(parseValorBR(c.valorUnitario))} (${c.fonte})`).join("; ")
+            + item.paraExame.map((c) => `${formatBRL(valorNaSerie(c))} (${c.fonte})`).join("; ")
             + (justificativaDoDestoante(item) !== null
               ? `. Mantidos na série. Justificativa: ${comPonto(String(justificativaDoDestoante(item)))}`
               : `. [Descrever, de forma fundamentada, o critério adotado para mantê-los ou`
@@ -499,7 +536,14 @@ export const PENDENCIA_DO_ITEM: Record<PendenciaRotulada, string> = {
  * <p>Os números vêm do servidor da API (§166): o texto não calcula. Assim o total
  * escrito é o mesmo que o ETP, o TR e a capa do processo mostram.
  */
-export function textoDoPrecoDeReferencia(referencia: PrecoDeReferencia): string {
+export function textoDoPrecoDeReferencia(
+  referencia: PrecoDeReferencia,
+  /**
+   * As coletas e a conferência do servidor da API (§173). Com elas a memória traz a atualização de cada preço
+   * pelo índice do processo e, quando a atualização foi dispensada, a justificativa gravada.
+   */
+  pesquisa?: { coletas?: ColetaDePreco[]; conferencia?: ConferenciaDaPesquisa },
+): string {
   const itens = referencia.itens
   // A forma que a tela não sabe nomear está declarada: os números do servidor valem, e nada é pedido.
   if (referencia.metodo == null && !referencia.formaDesconhecida) return textoSemMetodoDeclarado(itens)
@@ -530,7 +574,56 @@ export function textoDoPrecoDeReferencia(referencia: PrecoDeReferencia): string 
         : [],
     ),
     `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
+    ...memoriaDaAtualizacao(pesquisa?.coletas ?? [], pesquisa?.conferencia),
   ].join("\n")
+}
+
+/**
+ * A memória da atualização dos preços pelo índice (§173): de cada preço considerado que o servidor da API
+ * atualizou, o valor coletado, os dois meses com o número-índice de cada um, o fator e o valor atualizado.
+ * Com a atualização dispensada, a justificativa gravada, ou o pedido dela entre colchetes.
+ */
+function memoriaDaAtualizacao(coletas: ColetaDePreco[], conferencia?: ConferenciaDaPesquisa): string[] {
+  const numeroIndice = (valor: number) => formatNumeroBR(valor)
+  // Cada preço considerado com a atualização dele: o par evita reler um campo opcional linha a linha.
+  const atualizadas = coletas.flatMap((c) =>
+    c.atualizacao !== undefined && c.desconsiderada === null ? [{ coleta: c, atualizacao: c.atualizacao }] : [],
+  )
+  const [primeira] = atualizadas
+  const dispensa = conferencia !== undefined && temAchado(conferencia, "PRICE_UPDATE_OFF", null)
+  const justificativa = justificativaDaRegra(conferencia, "PRICE_UPDATE_OFF", null)
+  return [
+    ...(primeira !== undefined
+      ? [
+          `Os preços de base pública de mês anterior ao da pesquisa foram atualizados pelo`
+            + ` ${primeira.atualizacao.indice} (IBGE), pela razão entre o número-índice do mês final e o do`
+            + " mês do preço (Lei nº 14.133/2021, Art. 23, § 1º, I e II):",
+          tabelaEmTexto([
+            ["Item", "Fonte", "Valor coletado", "Mês do preço (índice)", "Mês final (índice)", "Fator", "Valor atualizado"],
+            ...atualizadas.map(({ coleta, atualizacao }) => [
+              coleta.item,
+              coleta.fonte,
+              formatBRL(parseValorBR(coleta.valorUnitario)),
+              `${mesPorExtenso(atualizacao.mesBase)} (${numeroIndice(atualizacao.indiceBase)})`,
+              `${mesPorExtenso(atualizacao.mesFinal)} (${numeroIndice(atualizacao.indiceFinal)})`,
+              fatorPorExtenso(atualizacao.fator),
+              formatBRL(atualizacao.valorAtualizado),
+            ]),
+          ]),
+        ]
+      : []),
+    ...(dispensa
+      ? [
+          justificativa !== null
+            ? `Os preços de base pública entraram sem atualização pelo índice. Justificativa: ${comPonto(justificativa)}`
+            : "[Justificar por que os preços de base pública de mês anterior ao da pesquisa entraram sem atualização"
+              + " pelo índice, ou escolher o índice de atualização.]",
+        ]
+      : []),
+    ...(conferencia?.achados ?? [])
+      .filter((achado) => achado.regra === "PRICE_UPDATE_UNAVAILABLE")
+      .map((achado) => achado.mensagem),
+  ]
 }
 
 /** O que o texto pede ao servidor quando um item fica sem valor total. */

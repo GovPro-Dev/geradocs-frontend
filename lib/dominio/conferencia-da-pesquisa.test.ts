@@ -15,6 +15,7 @@ import {
   pendenciasDaVersaoFinal,
   REGRAS_DA_ANALISE,
   REGRAS_DAS_FONTES,
+  REGRAS_DO_PRECO_DE_REFERENCIA,
   ROTULO_DO_TIPO_DA_NORMA,
   temAchado,
 } from "@/lib/dominio/conferencia-da-pesquisa"
@@ -148,6 +149,23 @@ describe("os achados", () => {
   it("cada seção mostra só os das regras dela, na ordem do servidor", () => {
     expect(achadosDasRegras(dados, REGRAS_DA_ANALISE).map((a) => a.regra)).toEqual(["BELOW_MINIMUM", "DEVIATING_KEPT"])
     expect(achadosDasRegras(dados, REGRAS_DAS_FONTES)).toEqual([])
+  })
+
+  it("as duas regras da atualização pelo índice ficam na seção do preço de referência, junto do campo do índice (§173)", () => {
+    const comAtualizacao = conferenciaDaApi(
+      conferenciaComAchadosApi([
+        achadoApi({ rule: "PRICE_UPDATE_OFF", itemId: null, item: null, message: "Sem atualização." }),
+        achadoApi({ rule: "PRICE_UPDATE_UNAVAILABLE", level: "WARN", itemId: null, item: null, open: false, message: "Sem índice." }),
+      ]) as never,
+    )
+
+    expect(achadosDasRegras(comAtualizacao, REGRAS_DO_PRECO_DE_REFERENCIA).map((a) => a.regra)).toEqual([
+      "PRICE_UPDATE_OFF",
+      "PRICE_UPDATE_UNAVAILABLE",
+    ])
+    // Conhecidas: não aparecem de novo como regra que a tela não sabe nomear.
+    expect(achadosDeRegraDesconhecida(comAtualizacao)).toEqual([])
+    expect(linhaDoAchado(comAtualizacao.achados[0]!)).toBe("Sem atualização.")
   })
 
   it("a regra que a tela não conhece não se perde, e a forma de cálculo fica com o campo dela", () => {

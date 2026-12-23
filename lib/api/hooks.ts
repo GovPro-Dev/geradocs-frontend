@@ -144,11 +144,13 @@ import {
   registrarDfd,
   removerColeta,
   consultarPrecoDeReferencia,
+  declararIndiceDeAtualizacao,
   desconsiderarColeta,
   reconsiderarColeta,
   removerDfd,
   removerDotacao,
   type DadosDaColeta,
+  type IndiceDeAtualizacao,
   type DadosDaAlternativaDeMercado,
   type DadosDaDotacao,
   type ItemDoDfd,
@@ -1885,6 +1887,9 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
   recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  // A Cotação leva o anexo dos comprovantes (§173): o preço ou o comprovante novo muda o anexo e, com
+  // versão já gerada, o aviso de que o documento mudou desde ela.
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
 }
 
 /**
@@ -1976,6 +1981,25 @@ export function usePrecoDeReferencia(processoId: string) {
     enabled: processoId !== "",
     staleTime: 0,
     refetchOnMount: "always",
+  })
+}
+
+/**
+ * Troca o índice que atualiza os preços importados do processo (§173). O preço de referência novo vale na
+ * hora; as coletas, a conferência e a trilha são relidas, porque mudam com ele.
+ */
+export function useDeclararIndiceDeAtualizacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (indice: IndiceDeAtualizacao | null) => declararIndiceDeAtualizacao(processoId, indice),
+    onSuccess: async (referencia) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima do cálculo novo.
+      await queryClient.cancelQueries({ queryKey: chaves.precoDeReferencia(processoId) })
+      queryClient.setQueryData(chaves.precoDeReferencia(processoId), referencia)
+      void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

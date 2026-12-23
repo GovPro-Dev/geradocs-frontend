@@ -40,6 +40,13 @@ describe("texto com tabelas", () => {
     ])
   })
 
+  it("o parágrafo quebra a palavra longa, como o código SHA-256 do anexo dos comprovantes (§173)", () => {
+    const codigo = "c4ce29ff35f2b392f33adf3ad83fb828feecc009ecf51cf6dbfb7f71190539af"
+    renderizar(<TextoComTabelas texto={`SHA-256: ${codigo}`} />)
+
+    expect(screen.getByText(`SHA-256: ${codigo}`)).toHaveClass("break-words", "min-w-0")
+  })
+
   it("a prévia do documento desenha a tabela da seção", () => {
     renderizar(
       <PreviaDoDocumento
