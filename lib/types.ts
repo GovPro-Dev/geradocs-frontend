@@ -475,6 +475,7 @@ export type EventoProcesso =
   | "peca_anexada"
   | "peca_corrigida"
   | "peca_retirada"
+  | "divergencia_justificada"
   | "base_documental_consultada"
   // A ciência do envio à IA de terceiro: da base documental (ADR-143) e das leituras, despachos e conferências
   // com IA. O comentário diz qual foi e o que foi.
@@ -1798,4 +1799,28 @@ export interface EscolhaDoCaminho {
   caminho: CaminhoDoProcesso
   avaliacaoId: string | null
   nota: string | null
+}
+
+/** O assunto comparado entre os documentos do processo (§179). */
+export interface DivergenciaDoProcesso {
+  /** Muda quando algum lado passa a dizer outra coisa. */
+  chave: string
+  /** "prazo de entrega", "vigência do contrato". */
+  assunto: string
+  /** O item da demanda, na divergência de quantidade. */
+  item?: string
+  lados: LadoDaDivergencia[]
+  /** Por que fica como está; ausente enquanto está aberta. */
+  justificativa?: { texto: string; em: string; por?: string }
+}
+
+/** O que um documento, ou o cadastro do processo, diz sobre o assunto. */
+export interface LadoDaDivergencia {
+  /** Ausente quando é o cadastro do processo. */
+  documento?: TipoDocumento
+  /** Ausente no cadastro e no arquivo feito fora que ainda não foi dividido. */
+  secao?: string
+  titulo?: string
+  valor: string
+  frase: string
 }

@@ -706,6 +706,7 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   FINDING_CHECKED: "apontamentos_conferidos",
   DOCUMENT_WARNING_ACKNOWLEDGED: "aviso_ciente",
   DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED: "coerencia_ciente",
+  PROCESS_CHECK_JUSTIFIED: "divergencia_justificada",
   OTHER_PIECE_ATTACHED: "peca_anexada",
   OTHER_PIECE_UPDATED: "peca_corrigida",
   OTHER_PIECE_RETIRED: "peca_retirada",

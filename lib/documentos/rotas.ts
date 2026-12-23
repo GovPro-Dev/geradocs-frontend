@@ -30,6 +30,11 @@ export function rotaDoEditor(processoId: string, tipo: TipoDocumento): string {
   return `/processos/documento?${new URLSearchParams({ id: processoId, tipo: CATALOGO[tipo].slug }).toString()}`
 }
 
+/** O editor do documento aberto na seção; sem ela, na primeira. */
+export function rotaDaSecao(processoId: string, tipo: TipoDocumento, secao?: string): string {
+  return secao ? `${rotaDoEditor(processoId, tipo)}&${new URLSearchParams({ secao }).toString()}` : rotaDoEditor(processoId, tipo)
+}
+
 /**
  * O editor aberto para retificar o apontamento (ADR-114 do back-end): na seção dele, ou na primeira quando ele só
  * aponta o documento. Apontamento do Processo não tem onde retificar.

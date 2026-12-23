@@ -44,6 +44,7 @@ import {
   useVersoesExternas,
   useValorDaContratacao,
 } from "@/lib/api/hooks"
+import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
 import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
@@ -1228,6 +1229,11 @@ export default function HubProcesso() {
           onFechar={() => setMontandoJuntada(false)}
         />
       )}
+
+      {/* Onde os documentos não dizem a mesma coisa (§179). Orienta, não trava. */}
+      <div className="mb-3 empty:hidden">
+        <ConferenciaDoProcesso processoId={processoId} comTexto={docsGerados.length > 1} />
+      </div>
 
       {/*
         Um cartão por documento, na ordem do fluxo, cada um com metade da

@@ -2736,6 +2736,7 @@ describe("processo incorporado", () => {
       ["OTHER_PIECE_UPDATED", "peca_corrigida"],
       ["OTHER_PIECE_RETIRED", "peca_retirada"],
       ["AI_DOCUMENTARY_BASE_USED", "base_documental_consultada"],
+      ["PROCESS_CHECK_JUSTIFIED", "divergencia_justificada"],
       ["AI_EXTERNAL_PROCESSING_ACKNOWLEDGED", "ciencia_envio_ia"],
       ["DOCUMENT_STRUCTURE_CHANGED", "modelo_trocado"],
       ["DOCUMENT_MODEL_JUSTIFIED", "minuta_justificada"],

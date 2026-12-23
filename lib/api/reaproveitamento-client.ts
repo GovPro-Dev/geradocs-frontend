@@ -18,7 +18,8 @@ const PARA_API: Record<TipoDocumento, TipoApi> = {
   Contrato: "CONTRATO",
 }
 
-const DA_API: Record<TipoApi, TipoDocumento> = {
+/** O documento como a tela o chama. */
+export const DA_API: Record<TipoApi, TipoDocumento> = {
   COTACAO: "Cotação",
   ETP: "ETP",
   MAPA: "Mapa",

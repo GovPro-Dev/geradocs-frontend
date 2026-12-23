@@ -96,6 +96,7 @@ describe("integridade da tabela", () => {
     expect(EVENTO_LABEL.peca_anexada).toBe("Peça dos Autos Anexada")
     expect(EVENTO_LABEL.peca_corrigida).toBe("Peça dos Autos Corrigida")
     expect(EVENTO_LABEL.peca_retirada).toBe("Peça dos Autos Retirada")
+    expect(EVENTO_LABEL.divergencia_justificada).toBe("Divergência entre Documentos Justificada")
     expect(EVENTO_LABEL.base_documental_consultada).toBe("Documentos Incorporados Consultados pela IA")
     expect(EVENTO_LABEL.ciencia_envio_ia).toBe("Ciência do Envio à IA")
     expect(EVENTO_LABEL.modelo_trocado).toBe("Modelo do Documento Trocado")

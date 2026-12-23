@@ -215,6 +215,7 @@ import {
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
+import { justificarDivergencia, lerConferenciaDoProcesso } from "@/lib/api/conferencia-client"
 import { lerOrigensDaSecao, lerOrigensMudadas, manterTextoDaOrigem } from "@/lib/api/reaproveitamento-client"
 import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
 import {
@@ -338,6 +339,8 @@ export const chaves = {
   avisosDosDocumentos: (processoId: string) => ["avisos-do-documento", processoId] as const,
   avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
   /** O que as seções trazem dos outros documentos (§178): muda com qualquer seção do processo. */
+  /** Dentro dos avisos do processo: relida sempre que um dado ou uma versão muda (§179). */
+  conferenciaDoProcesso: (processoId: string) => ["avisos-do-documento", processoId, "conferencia"] as const,
   origensDoProcesso: (processoId: string) => ["origens-das-secoes", processoId] as const,
   origensDaSecao: (processoId: string, tipo: TipoDocumento, secaoId: string) =>
     ["origens-das-secoes", processoId, tipo, "secao", secaoId] as const,
@@ -3191,6 +3194,29 @@ export function useOrigensMudadas(processoId: string, tipo: TipoDocumento) {
     queryFn: () => lerOrigensMudadas(processoId, tipo),
     enabled: processoId !== "",
     staleTime: 0,
+  })
+}
+
+/** Onde os documentos do processo não dizem a mesma coisa (§179). Relida a cada abertura: o texto muda noutra tela. */
+export function useConferenciaDoProcesso(processoId: string) {
+  return useQuery({
+    queryKey: chaves.conferenciaDoProcesso(processoId),
+    queryFn: () => lerConferenciaDoProcesso(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** A justificativa da divergência que fica como está; em branco, a retira. */
+export function useJustificarDivergencia(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { chave: string; texto: string }) => justificarDivergencia(processoId, input.chave, input.texto),
+    onSettled: () => {
+      // Também no erro: a divergência que já foi corrigida some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDoProcesso(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 
