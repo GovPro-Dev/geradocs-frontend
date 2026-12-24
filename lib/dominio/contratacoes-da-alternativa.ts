@@ -1,4 +1,5 @@
 import type { FaixaDePreco, PrecosDaAlternativa } from "@/lib/api/contratacoes-da-alternativa-client"
+import type { AlternativaDeMercado, DemandaConsolidada } from "@/lib/api/procurement-client"
 import { formatPrecoUnitario } from "@/lib/format"
 
 /** O que a tela diz das contratações ligadas a uma alternativa do estudo de mercado (§188). */
@@ -30,7 +31,14 @@ export function contaAOrigem({ contratacoes }: PrecosDaAlternativa, faixa: Faixa
   )
 }
 
-/** Os itens que podem ter contratação ligada, sem repetir: os que se cotam, os dos DFDs e os da própria alternativa. */
-export function itensParaLigar<T extends { id: string }>(...listas: readonly (readonly T[])[]): T[] {
-  return [...new Map(listas.flat().toReversed().map((item) => [item.id, item])).values()].toReversed()
+/**
+ * Se a alternativa compra algo que não se cota agora: o item próprio dela, ou o da demanda que outra solução escolhida
+ * substituiu. Os da escolhida são os que se cotam.
+ */
+export function temItemForaDaCotacao(
+  { itens, selecionada }: Pick<AlternativaDeMercado, "itens" | "selecionada">,
+  demanda: Pick<DemandaConsolidada, "itens" | "itensCotados">,
+): boolean {
+  const cotados = new Set(demanda.itensCotados.map(({ id }) => id))
+  return !selecionada && [...itens, ...demanda.itens].some(({ id }) => !cotados.has(id))
 }

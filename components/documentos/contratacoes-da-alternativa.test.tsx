@@ -13,7 +13,8 @@ vi.mock("@/components/shared/providers", () => ({ useToast: () => toast }))
 /** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§188). */
 const RAIZ = `${urlDaApi}/procurement-processes/:id`
 const PAPEL = { id: "papel", description: "Papel A4", unit: "Resma", total: 100, summable: true, byDepartment: [] }
-const IMPRESSAO = { id: "impressao", description: "Impressão sob demanda", unit: "Página", total: 9000, summable: true, byDepartment: [] }
+const CANETA = { ...PAPEL, id: "caneta", description: "Caneta", unit: "Unidade" }
+const LAPIS = { ...PAPEL, id: "lapis", description: "Lápis", unit: "Unidade" }
 const ALTERNATIVA = { id: "alt-1", name: "Compra", description: "Comprar o papel.", selected: false, items: [] }
 
 const compra = (numero: number, extras: object = {}) => ({
@@ -94,22 +95,35 @@ describe("ver as contratações da alternativa", () => {
     expect(within(lista).getAllByRole("listitem")).toHaveLength(5)
   })
 
-  it("com o quadro da origem na tela, a compra de origem não se repete, e a faixa diz que a conta", async () => {
+  function comOrigem() {
     const link = "https://pncp.gov.br/app/editais/11320964000133/2026/50"
     servidor.use(
       http.get(`${RAIZ}/alternative-sources`, () =>
         HttpResponse.json([{
           alternativeId: "alt-1", kind: "PREVIOUS_PURCHASE", purchaseControlNumber: "c", buyerName: "MUNICIPIO 0", purchaseLink: link,
           checkStatus: "CONFIRMED", notices: [],
-          items: [{ itemId: "papel", recordId: "r", description: "PAPEL SULFITE A4", unit: "Resma", unitPrice: 20 }],
+          items: [{ itemId: "papel", recordId: "r", description: "PAPEL SULFITE A4", unit: "Resma", unitPrice: 20, registeredQuantity: 180 }],
         }]),
       ),
     )
+  }
+
+  it("com o quadro da origem na tela, a compra de origem não se repete, e a faixa diz que a conta", async () => {
+    comOrigem()
     comAlternativa([compra(0, { id: undefined }), compra(1)], [faixa({ lowest: 20, highest: 21 })])
     expect(await screen.findByRole("link", { name: /Ver a compra de MUNICIPIO 0/ })).toBeInTheDocument()
     const quadro = await bloco()
     await waitFor(() => expect(within(quadro.getByRole("list", { name: "Contratações" })).getAllByRole("listitem")).toHaveLength(1))
     expect(quadro.getByRole("list", { name: "Faixa de Preço" })).toHaveTextContent("2 contratações, com a de origem")
+  })
+
+  it("com o orçamento sigiloso o quadro da origem também sai sem o preço", async () => {
+    comOrigem()
+    comAlternativa([compra(0, { id: undefined, unitPrice: undefined }), compra(1, { unitPrice: undefined })], [], { amountsHidden: true })
+    await bloco()
+    const origem = (await screen.findByText("PAPEL SULFITE A4")).closest("li")!
+    await waitFor(() => expect(origem).toHaveTextContent(/^PAPEL SULFITE A4: por Resma · quantidade 180$/))
+    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument()
   })
 
   it("sem contratação mostra só o botão de ligar", async () => {
@@ -215,7 +229,10 @@ describe("ligar pela busca de compras semelhantes", () => {
 
   it("busca em todas as compras, liga a escolhida e a marca como já ligada, sem importar preço", async () => {
     comAlternativa([])
-    const buscas = comBusca([candidato(1), candidato(2, { blockers: ["ALREADY_IMPORTED"], importable: false })])
+    const buscas = comBusca([
+      candidato(1, { marks: ["UNIT_DIFFERS_FROM_ITEM"] }),
+      candidato(2, { blockers: ["ALREADY_IMPORTED"], importable: false }),
+    ])
     const corpos = comLigacao()
     await userEvent.click((await bloco()).getByRole("button", { name: "Ligar Contratação a Compra" }))
 
@@ -227,6 +244,9 @@ describe("ligar pela busca de compras semelhantes", () => {
     const ligar = await busca.findByRole("button", { name: /^Ligar a contratação de R\$\s31,00 de ORGAO 1/ })
     expect(busca.getByRole("button", { name: /^Ligar a contratação de R\$\s32,00/ })).toBeEnabled()
     expect(busca.queryByRole("checkbox")).not.toBeInTheDocument()
+    // A faixa é por unidade: a que difere da do item não é problema aqui.
+    expect(busca.queryByText("Unidade diferente da do item")).not.toBeInTheDocument()
+    expect(busca.queryByText(/^A busca é pelos itens da cotação/)).not.toBeInTheDocument()
     expect(busca.queryByRole("button", { name: /^Importar/ })).not.toBeInTheDocument()
     expect(buscas).toEqual([{ item: "papel", texto: "Papel A4", escopo: null }])
 
@@ -240,23 +260,40 @@ describe("ligar pela busca de compras semelhantes", () => {
     expect(screen.queryByRole("region", { name: "Buscar Contratações para Ligar" })).not.toBeInTheDocument()
   })
 
-  it("o item da própria alternativa, que não se cota, é buscado pelo texto dele e ligado a ele", async () => {
-    comAlternativa([], [], { alternativa: { items: [{ id: "impressao", description: "Impressão sob demanda", unit: "Página", quantity: 9000, replaces: [], warnings: [], assumptions: [] }] } })
-    const buscas = comBusca([candidato(1, { marks: ["UNIT_DIFFERS_FROM_ITEM"] })])
+  it("só oferece os itens da cotação, e diz quando os da alternativa entram: a busca fica registrada no item pesquisado", async () => {
+    const semItens = { quantity: 9000, replaces: [], warnings: [], assumptions: [] }
+    comAlternativa([], [], { alternativa: { items: [{ id: "impressao", description: "Impressão sob demanda", unit: "Página", ...semItens }] } })
+    // A solução escolhida é outra e trocou a caneta do DFD: nem ela nem a impressão se cotam agora.
+    const buscas = comBusca([candidato(1)], { items: [PAPEL, CANETA], pricedItems: [PAPEL, LAPIS] })
     const corpos = comLigacao()
     await userEvent.click((await bloco()).getByRole("button", { name: "Ligar Contratação a Compra" }))
     const busca = within(await screen.findByRole("region", { name: "Buscar Contratações para Ligar" }))
+    expect(
+      await busca.findByText("A busca é pelos itens da cotação. Os outros desta alternativa entram quando ela é a escolhida."),
+    ).toBeInTheDocument()
     await userEvent.click(busca.getByRole("button", { name: "Item Pesquisado" }))
-    await userEvent.click(screen.getByRole("option", { name: `${IMPRESSAO.description} · Página` }))
-    await userEvent.clear(busca.getByRole("textbox", { name: "Texto da Busca" }))
+    expect(screen.getAllByRole("option").map((opcao) => opcao.textContent)).toEqual(["Papel A4 · Resma", "Lápis · Unidade"])
+    await userEvent.click(screen.getByRole("option", { name: "Lápis · Unidade" }))
+    await userEvent.click(busca.getByRole("button", { name: "Buscar" }))
+    await userEvent.click(await busca.findByRole("button", { name: /^Ligar a contratação/ }))
+    expect(buscas).toEqual([{ item: "lapis", texto: "Lápis", escopo: null }])
+    await waitFor(() => expect(corpos).toEqual([["alt-1", { itemId: "lapis", recordId: "27142058000126-1-000321/2026#1#1" }]]))
+  })
+
+  it("com o orçamento sigiloso a busca também não mostra preço, nem no nome do botão", async () => {
+    comAlternativa([], [], { amountsHidden: true })
+    comBusca([candidato(1, { estimatedUnitPrice: 90, marks: ["PRICE_FAR_FROM_ESTIMATE"] })])
+    await userEvent.click((await bloco()).getByRole("button", { name: "Ligar Contratação a Compra" }))
+    const busca = within(await screen.findByRole("region", { name: "Buscar Contratações para Ligar" }))
+    expect(
+      busca.getByText("Compras de todo o país publicadas no PNCP. Orçamento sigiloso: os preços não aparecem aqui."),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(busca.getByRole("textbox", { name: "Texto da Busca" })).toHaveValue("Papel A4"))
     await userEvent.click(busca.getByRole("button", { name: "Buscar" }))
 
-    await userEvent.click(await busca.findByRole("button", { name: /^Ligar a contratação/ }))
-    // A comparação de unidade é com o item da busca, e não com o escolhido: não é dita.
-    expect(busca.queryByText("Unidade diferente da do item")).not.toBeInTheDocument()
-    expect(buscas).toEqual([{ item: "papel", texto: "Impressão sob demanda", escopo: null }])
-    await waitFor(() => expect(corpos).toHaveLength(1))
-    expect(corpos[0]).toEqual(["alt-1", { itemId: "impressao", recordId: "27142058000126-1-000321/2026#1#1" }])
+    const ligar = await busca.findByRole("button", { name: "Ligar a contratação de ORGAO 1 (Vila Velha/ES): PAPEL SULFITE" })
+    expect(ligar.closest("li")).toHaveTextContent("por Resma")
+    expect(busca.queryByText(/R\$/)).not.toBeInTheDocument()
   })
 
   it("a recusa mostra o motivo e deixa tentar de novo", async () => {

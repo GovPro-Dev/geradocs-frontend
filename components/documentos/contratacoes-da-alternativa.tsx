@@ -11,7 +11,7 @@ import { BuscaDePrecos } from "@/components/documentos/busca-de-precos"
 import type { ContratacaoLigada, PrecosDaAlternativa } from "@/lib/api/contratacoes-da-alternativa-client"
 import { useConsolidacaoDaDemanda, useDesligarContratacao, useLigarContratacao } from "@/lib/api/hooks"
 import type { AlternativaDeMercado } from "@/lib/api/procurement-client"
-import { contaAOrigem, itensParaLigar, situacaoDaContratacao, textoDaFaixa } from "@/lib/dominio/contratacoes-da-alternativa"
+import { contaAOrigem, situacaoDaContratacao, temItemForaDaCotacao, textoDaFaixa } from "@/lib/dominio/contratacoes-da-alternativa"
 import { formatData, formatPrecoUnitario } from "@/lib/format"
 
 /** Quantas contratações aparecem antes de "Mostrar Todas". */
@@ -206,11 +206,8 @@ function LigarContratacao({
       itemInicial=""
       onFechar={onFechar}
       ligar={{
-        itens: itensParaLigar<{ id: string; descricao: string; unidade: string }>(
-          demanda?.itensCotados ?? [],
-          demanda?.itens ?? [],
-          alternativa.itens,
-        ),
+        sigilo: precos.sigilo,
+        temItemForaDaCotacao: demanda !== undefined && temItemForaDaCotacao(alternativa, demanda),
         ligada: (itemId, registro) =>
           precos.contratacoes.some((compra) => compra.itemId === itemId && compra.registro === registro),
         ligando: ligar.isPending,

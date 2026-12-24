@@ -95,8 +95,10 @@ const INDICE_SEM_CARGA =
 
 /** A busca que liga contratações a uma alternativa do estudo de mercado, em vez de importar preços (§188). */
 export interface LigacaoDaBusca {
-  /** O que pode ser pesquisado: o que se cota, o que os DFDs pedem e o que a própria alternativa compra. */
-  itens: { id: string; descricao: string; unidade: string }[];
+  /** Com o orçamento sigiloso nenhum preço aparece na busca. */
+  sigilo: boolean;
+  /** A alternativa tem item fora da cotação: ele não se pesquisa, e a tela diz quando passa a dar. */
+  temItemForaDaCotacao: boolean;
   ligada: (itemId: string, registro: string) => boolean;
   ligando: boolean;
   onLigar: (itemId: string, registro: string, aoTerminar: () => void) => void;
@@ -117,7 +119,8 @@ export interface LigacaoDaBusca {
  * mercado do ETP a busca é essa, sem os outros caminhos.
  *
  * <p>Com `ligar`, a mesma busca pelo texto serve à alternativa de mercado (§188): cada contratação é ligada, nenhum
- * preço entra na pesquisa e a IA não é chamada.
+ * preço entra na pesquisa e a IA não é chamada. Só o que se cota é pesquisado: a API registra a busca no item, e ela
+ * sai no anexo da Cotação.
  */
 export function BuscaDePrecos({
   processoId,
@@ -143,8 +146,7 @@ export function BuscaDePrecos({
       : "Buscar Preços em Base Pública";
   const consolidacao = useConsolidacaoDaDemanda(processoId);
   const coletas = useColetasDoProcesso(processoId);
-  const cotados = consolidacao.data?.itensCotados ?? [];
-  const itens = ligar && cotados.length > 0 ? ligar.itens : cotados;
+  const itens = consolidacao.data?.itensCotados ?? [];
 
   const [modo, setModo] = useState<ModoDaBusca>(soPeloTexto ? "TEXTO" : "CODIGO");
   const porTexto = modo === "TEXTO";
@@ -191,9 +193,7 @@ export function BuscaDePrecos({
     filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto;
     vez: number;
   } | null>(null);
-  // O servidor da API só busca a partir do que se cota: o item que só a alternativa tem vai pelo texto dele (§188).
-  const ancora = pedido && ligar && !cotados.some(({ id }) => id === pedido.itemId) ? cotados[0]?.id : pedido?.itemId;
-  const busca = useBuscaDePrecos(processoId, ancora ?? "", pedido?.filtros ?? null, pedido?.vez ?? 0);
+  const busca = useBuscaDePrecos(processoId, pedido?.itemId ?? "", pedido?.filtros ?? null, pedido?.vez ?? 0);
 
   const oQueFalta = useId();
   const impedimento = consolidacao.isError
@@ -236,7 +236,7 @@ export function BuscaDePrecos({
   };
 
   const buscar = () => {
-    const palavras = texto.trim() || (ligar && item ? textoInicial(item.descricao) : "");
+    const palavras = texto.trim();
     const comuns = {
       ...(deSaude ? { tipo: "MATERIAL" as const } : tipo ? { tipo } : {}),
       // Só vai o filtro que o recorte mostra: o que ficou escolhido e saiu da tela não vale.
@@ -281,7 +281,11 @@ export function BuscaDePrecos({
           <h4 className="m-0 font-display text-sm font-bold text-text-1">{titulo}</h4>
           <p className="m-0 mt-0.5 text-xs text-text-3">
             {ligar
-              ? "Compras de todo o país publicadas no PNCP. A ligada entra na faixa de preço da alternativa."
+              ? `Compras de todo o país publicadas no PNCP. ${
+                  ligar.sigilo
+                    ? "Orçamento sigiloso: os preços não aparecem aqui."
+                    : "A ligada entra na faixa de preço da alternativa."
+                }`
               : porTexto
                 ? "Compras de todo o país publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
                 : deSaude
@@ -301,7 +305,15 @@ export function BuscaDePrecos({
       )}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <FormField label="Item Pesquisado" required>
+        <FormField
+          label="Item Pesquisado"
+          required
+          hint={
+            ligar?.temItemForaDaCotacao
+              ? "A busca é pelos itens da cotação. Os outros desta alternativa entram quando ela é a escolhida."
+              : undefined
+          }
+        >
           <Dropdown
             value={itemId}
             onChange={trocarDeItem}
@@ -894,6 +906,7 @@ function ResultadoDaBusca({
                 onMarcar={(marcado) => marcar(candidato.registro, marcado)}
                 ligacao={
                   ligar && {
+                    sigilo: ligar.sigilo,
                     ligada: ligar.ligada(itemId, candidato.registro),
                     ligando: ligar.ligando,
                     onLigar: (aoTerminar) => ligar.onLigar(itemId, candidato.registro, aoTerminar),
@@ -987,10 +1000,11 @@ function LinhaDoCandidato({
   /** O que dá para fazer com a compra no ETP. Nulo quando ela não vira alternativa ou o processo não tem ETP. */
   noEtp: NoEtp | null;
   /** Na busca que liga contratações a uma alternativa (§188), no lugar da caixa de importar. */
-  ligacao: { ligada: boolean; ligando: boolean; onLigar: (aoTerminar: () => void) => void } | undefined;
+  ligacao: { sigilo: boolean; ligada: boolean; ligando: boolean; onLigar: (aoTerminar: () => void) => void } | undefined;
 }) {
   const linha = useRef<HTMLLIElement>(null);
-  const preco = formatPrecoUnitario(candidato.precoUnitario);
+  // Nulo com o orçamento sigiloso, na busca que liga contratações.
+  const preco = ligacao?.sigilo ? null : formatPrecoUnitario(candidato.precoUnitario);
   const orgao = orgaoDoCandidato(candidato, palavras !== null);
   const etiqueta = ia ? etiquetaDaIa(ia) : null;
   // O que impede a importação não impede a ligação, e a faixa é por unidade: nenhum dos dois é dito ali.
@@ -1016,7 +1030,7 @@ function LinhaDoCandidato({
       )}
       <div className={ligacao ? "min-w-0 flex-1 basis-64" : "min-w-0 flex-1"}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-semibold text-petroleum">{preco}</span>
+          {preco && <span className="font-mono text-sm font-semibold text-petroleum">{preco}</span>}
           <span className="text-sm text-text-1">por {candidato.unidadeDaFonte ?? "unidade não informada"}</span>
           {etiquetasDasAtas(candidato).map((etiqueta) => (
             <Tag key={etiqueta} tone="info">
@@ -1043,7 +1057,7 @@ function LinhaDoCandidato({
           {candidato.fornecedor ? ` · ${candidato.fornecedor}` : ""}
           {candidato.marca ? ` · marca ${candidato.marca}` : ""}
           {/* Só quando o resultado se afasta dele: nos demais o número não ajuda a decidir. */}
-          {candidato.estimado !== undefined && candidato.marcas.includes("PRICE_FAR_FROM_ESTIMATE")
+          {preco && candidato.estimado !== undefined && candidato.marcas.includes("PRICE_FAR_FROM_ESTIMATE")
             ? ` · estimado na compra: ${formatPrecoUnitario(candidato.estimado)}`
             : ""}
           {candidato.link && (
@@ -1088,7 +1102,8 @@ function LinhaDoCandidato({
           >
             Ligar{" "}
             <span className="sr-only">
-              a contratação de {preco} de {orgao}
+              {/* Sem o preço, a descrição separa duas compras do mesmo órgão. */}
+              {preco ? `a contratação de ${preco} de ${orgao}` : `a contratação de ${orgao}: ${candidato.descricao}`}
             </span>
           </Button>
         ))}

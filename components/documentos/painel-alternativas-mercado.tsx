@@ -198,7 +198,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
                   </>
                 )}
                 <div className="basis-full empty:hidden">
-                  {origem && <OrigemDaAlternativa origem={origem} />}
+                  {origem && <OrigemDaAlternativa origem={origem} sigilo={daAlternativa?.sigilo} />}
                   <SomenteLeitura value={encerrado}>
                     {daAlternativa && (
                       <ContratacoesDaAlternativa
