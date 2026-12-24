@@ -21,6 +21,7 @@ import {
   useFornecedoresSugeridos,
   useGerarDocumento,
   useNormas,
+  usePrevisaoNoPca,
   usePedidosDeCotacao,
   usePrecoDeReferencia,
   useProcesso,
@@ -1325,6 +1326,7 @@ describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
       ["/price-research/searches", { searches: [] }],
       ["/price-research/supplier-requests", []],
       ["/price-research/supplier-suggestions", { indexEmpty: false, suppliers: [] }],
+      ["/pca", { plan: null, exerciseYear: 2026, foreseen: false, citable: false, citation: null, findings: [] }],
     ]
     servidor.use(
       ...rotas.map(([caminho, resposta]) =>
@@ -1349,6 +1351,7 @@ describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
           useBuscasRealizadas(PROCESSO),
           usePedidosDeCotacao(PROCESSO),
           useFornecedoresSugeridos(PROCESSO, "item-papel-a4", true),
+          usePrevisaoNoPca(PROCESSO).verificacao,
         ]
         return { prontas: leituras.every((leitura) => leitura.isSuccess), gravacao: gravacao() }
       },
@@ -1356,7 +1359,7 @@ describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
     )
   }
 
-  it("a gravação do DFD relê os preços, a conferência, os pedidos, as buscas e a sugestão", async () => {
+  it("a gravação do DFD relê os preços, a conferência, os pedidos, as buscas, a sugestão e o PCA", async () => {
     const vezes = contando()
     rotaDeGravacao("put", "/dfds/:dfdId/items", { id: DFD })
     const { result } = telas(() => useAtualizarItensDoDfd(PROCESSO))
@@ -1364,7 +1367,7 @@ describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
 
     act(() => result.current.gravacao.mutate({ dfdId: DFD, itens: [], dataPrevista: null }))
 
-    await waitFor(() => expect(Object.values(vezes)).toEqual([2, 2, 2, 2, 2, 2, 2]))
+    await waitFor(() => expect(Object.values(vezes)).toEqual([2, 2, 2, 2, 2, 2, 2, 2]))
   })
 
   it("registrar um preço relê o valor da contratação e quem já deu preço", async () => {
@@ -1380,6 +1383,7 @@ describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
         "/price-quotes": 2,
         "/price-reference": 2,
         "/contract-value": 2,
+        "/pca": 2,
         "/price-research/compliance": 2,
         "/price-research/supplier-suggestions": 2,
       }),

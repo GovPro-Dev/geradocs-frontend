@@ -159,6 +159,38 @@ describe("o pedido de cotação", () => {
     expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("")
   })
 
+  it("o rascunho com item que saiu da demanda não leva o item antigo ao ofício (§188)", async () => {
+    const corpos = gravando("post", "", [], [pedidoApi()])
+    const rascunho = {
+      fornecedor: "Alfa Papéis Ltda",
+      documento: "",
+      email: "",
+      telefone: "",
+      motivos: ["SERVES_CITY"],
+      motivoLivre: "",
+      prazoDeResposta: "2026-12-30",
+      itens: ["item-que-saiu", "item-papel"],
+      localDeEntrega: "Almoxarifado",
+      prazoDeEntrega: "10 dias",
+      pagamento: "30 dias",
+      garantia: "",
+      outrasCondicoes: "",
+      responderPara: "compras@orgao.test",
+    }
+    sessionStorage.setItem(
+      `geradocs:rascunho:pedido-de-cotacao:${PROCESSO}:novo`,
+      JSON.stringify({ base: "{}", valores: rascunho }),
+    )
+    abrir()
+
+    // A saída de um item diz que a compra mudou: o que entrou no lugar dele também vai.
+    expect(await screen.findByText("Itens do Pedido * (2 de 2)")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Caneta azul/ }))
+    expect(screen.getByText("Itens do Pedido * (1 de 2)")).toBeInTheDocument()
+    await clicar("Gerar Ofício")
+    await waitFor(() => expect(corpos).toEqual([expect.objectContaining({ itemIds: ["item-papel"] })]))
+  })
+
   it("o pedido novo marca tudo o que se cota quando a solução trocou um item do anterior (decisão 181)", async () => {
     const pagina = { ...ITENS[1]!, id: "item-pagina", description: "Página impressa" }
     servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>

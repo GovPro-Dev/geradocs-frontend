@@ -65,6 +65,16 @@ import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 
 /**
+ * Os itens do pedido que ainda se cotam: o que saiu da demanda não pode ir no ofício. No pedido novo, a saída de um
+ * item diz que a compra mudou, e o que entrou no lugar dele não pode ficar de fora: vão todos.
+ */
+function itensQueSeCotam(itens: string[], demanda: { id: string }[], corrigindo: boolean): string[] {
+  const seguem = itens.filter((id) => demanda.some((item) => item.id === id))
+  if (seguem.length === itens.length) return itens
+  return corrigindo && seguem.length > 0 ? seguem : demanda.map((item) => item.id)
+}
+
+/**
  * A pesquisa direta com fornecedores, na seção das fontes da Cotação (§174; ADR-159 do back-end).
  *
  * <p>Um pedido de cotação por fornecedor. A plataforma gera o ofício; quem envia é o servidor, pelo e-mail ou
@@ -452,13 +462,13 @@ function CamposDoPedido({
   const gravar = useGravarPedidoDeCotacao(processoId)
   const [inicial] = useState<DadosDoPedido>(() => {
     const dados = pedido ? dadosDoPedido(pedido) : pedidoNovo(pedidos, dataBrasiliaISO(), condicoes)
-    // O item que saiu da demanda não pode ir no pedido. Sem nenhum marcado, vão todos.
-    const naDemanda = dados.itens.filter((id) => demanda.some((item) => item.id === id))
-    // No pedido novo, a saída de um item diz que a compra mudou: o que entrou no lugar dele não pode ficar de fora.
-    const mudou = !pedido && naDemanda.length < dados.itens.length
-    return { ...dados, itens: naDemanda.length > 0 && !mudou ? naDemanda : demanda.map((item) => item.id) }
+    // Sem nenhum item marcado, vão todos.
+    const itens = dados.itens.length === 0 ? demanda.map((item) => item.id) : dados.itens
+    return { ...dados, itens: itensQueSeCotam(itens, demanda, pedido !== undefined) }
   })
-  const [dados, setDados] = useState(inicial)
+  const [preenchido, setDados] = useState(inicial)
+  // O rascunho que volta da aba e a demanda que muda com o quadro aberto podem trazer item que já não se cota (§188).
+  const dados = { ...preenchido, itens: itensQueSeCotam(preenchido.itens, demanda, pedido !== undefined) }
   const [sugerindo, setSugerindo] = useState(false)
   const local = useRascunhoLocal(chaveDoPedido(processoId, pedido?.id), dados, inicial, setDados)
   const trocar = (mudanca: Partial<DadosDoPedido>) => setDados((atual) => ({ ...atual, ...mudanca }))

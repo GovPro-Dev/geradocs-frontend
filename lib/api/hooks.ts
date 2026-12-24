@@ -1992,6 +1992,8 @@ function recarregarValorDaContratacao(queryClient: QueryClient, processoId: stri
   // O limite da dispensa e o painel de caminhos conferem com o mesmo valor (§177).
   void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  // O PCA mostra o previsto ao lado do valor da contratação (§188).
+  void queryClient.invalidateQueries({ queryKey: ["previsao-pca", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
