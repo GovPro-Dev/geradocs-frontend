@@ -1947,9 +1947,6 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
   recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
-  // A Cotação leva o anexo dos comprovantes (§173): o preço ou o comprovante novo muda o anexo e, com
-  // versão já gerada, o aviso de que o documento mudou desde ela.
-  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
 }
 
 /**
@@ -1972,6 +1969,10 @@ function recarregarValorDaContratacao(queryClient: QueryClient, processoId: stri
   void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+  // A Cotação leva o anexo dos comprovantes (§173) e diz qual seção foi escrita com os preços de antes (§188).
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
+  // A lista de processos mostra o mesmo valor (§188).
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
 }
 
 /** O valor que todos os documentos do processo usam (§175). Relido a cada tela, como o preço de referência. */

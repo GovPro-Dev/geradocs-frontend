@@ -333,6 +333,8 @@ export interface SecaoDocumento {
    * criada por quem elabora o documento, e nunca é indispensável (ADR-018).
    */
   origem: "catalogo" | "servidor"
+  /** A pesquisa de preços mudou depois de a seção da Cotação ser escrita (§188). Salvar a seção tira o aviso. */
+  precosDesatualizados?: true
   /**
    * Seção do servidor incluída a partir de um tópico de contexto da
    * contratação (ADR-061 do back-end): tem fundamento e orientação do

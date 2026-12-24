@@ -636,6 +636,34 @@ describe("elaboração na conclusão", () => {
   })
 })
 
+describe("a Cotação com a pesquisa mudada depois de escrita (§188)", () => {
+  it("diz em cada seção se o texto é de antes dos preços de hoje", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>
+        HttpResponse.json({
+          ...documentoApi,
+          outdatedPriceSections: ["Seção 2"],
+          sections: documentoApi.sections.map((secao) => ({ ...secao, pricesOutdated: secao.sectionCode === "2" })),
+        }),
+      ),
+    )
+    const { abrirDocumento } = await carregarClienteLimpo()
+    const { secoes } = await abrirDocumento(PROCESSO, "Cotação")
+    expect(secoes.filter((secao) => secao.precosDesatualizados).map((secao) => secao.titulo)).toEqual(["Seção 2"])
+    expect(secoes[0]).not.toHaveProperty("precosDesatualizados")
+  })
+
+  it("os blocos depois das seções vêm na ordem do arquivo, com as justificativas antes dos outros anexos", async () => {
+    const { BLOCOS_DEPOIS_DAS_SECOES } = await carregarClienteLimpo()
+    expect(BLOCOS_DEPOIS_DAS_SECOES).toEqual([
+      "ANEXO_JUSTIFICATIVAS",
+      "ANEXO_PESQUISA_DIRETA",
+      "ANEXO_COMPROVANTES",
+      "ORCAMENTO_SIGILOSO",
+    ])
+  })
+})
+
 describe("comparação entre versões", () => {
   it("traduz o diff e a errata para o vocabulário da interface", async () => {
     servidor.use(

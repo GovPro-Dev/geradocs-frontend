@@ -315,6 +315,15 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalled()
   })
 
+  it("a seção escrita com preços antigos avisa na conclusão e não trava a geração (§188)", async () => {
+    const { gerar } = renderizarEtapa([
+      { ...secao("1", true, "Completo", "Preços."), precosDesatualizados: true },
+    ])
+    expect(await screen.findByRole("region", { name: "Seções com preços antigos" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
   it("se os avisos não carregam, diz e a geração segue", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>

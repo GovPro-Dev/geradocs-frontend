@@ -17,6 +17,7 @@ import {
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
+import { SecoesComPrecosAntigos } from "@/components/documentos/precos-antigos"
 import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
@@ -90,6 +91,7 @@ function ConferenciasDoDocumento({
   return (
     <>
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      <SecoesComPrecosAntigos secoes={secoes} onIrParaSecao={onIrParaSecao} />
       {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
       {falhou && (
         <InfoBanner tone="warning">

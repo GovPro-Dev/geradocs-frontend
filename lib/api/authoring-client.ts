@@ -71,6 +71,8 @@ interface SecaoApi {
   parentSectionCode?: string | null;
   /** As normas citadas que mudaram (ADR-100). */
   regulationNotices?: components["schemas"]["RegulationNoticeView"][];
+  /** A pesquisa de preços mudou depois de a seção ser escrita (ADR-174). */
+  pricesOutdated?: boolean;
 }
 
 interface ModeloApi {
@@ -294,6 +296,7 @@ function mapearSecao(secao: SecaoApi, tipo: TipoDocumento, doContexto: Set<strin
       : {}),
     ...(secao.modelDeviationJustification ? { justificativaDoDesvio: secao.modelDeviationJustification } : {}),
     ...(secao.regulationNotices?.length ? { avisosDeNorma: secao.regulationNotices.map(mapearAviso) } : {}),
+    ...(secao.pricesOutdated ? { precosDesatualizados: true as const } : {}),
   };
 }
 
@@ -313,10 +316,15 @@ function mapearAbertura(abertura: NonNullable<DocumentoApi["opening"]>): Abertur
 export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
 
 /**
- * Os anexos que o servidor da API monta na versão final da Cotação: a pesquisa direta com fornecedores
- * (§174; ADR-159 do back-end) e os comprovantes. A revisão os mostra depois das seções.
+ * Os anexos que o servidor da API monta na versão final da Cotação, na ordem do arquivo: as justificativas da
+ * pesquisa (§188; ADR-174 do back-end), a pesquisa direta com fornecedores (§174; ADR-159 do back-end) e os
+ * comprovantes. A revisão os mostra depois das seções.
  */
-export const ANEXOS_DA_COTACAO: readonly string[] = ["ANEXO_PESQUISA_DIRETA", ANEXO_DOS_COMPROVANTES];
+export const ANEXOS_DA_COTACAO: readonly string[] = [
+  "ANEXO_JUSTIFICATIVAS",
+  "ANEXO_PESQUISA_DIRETA",
+  ANEXO_DOS_COMPROVANTES,
+];
 
 /**
  * Tudo o que o servidor da API põe depois da última seção: os anexos da Cotação e, no TR, no edital e no aviso

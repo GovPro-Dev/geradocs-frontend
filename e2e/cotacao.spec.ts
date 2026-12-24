@@ -749,11 +749,20 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
             content: "Texto da seção.",
             dispensationJustification: null,
             resolved: true,
+            // O índice trocado mudou os preços das seções 3 a 5, escritas antes.
+            pricesOutdated: trocas.length > 0 && i > 0,
           })),
           pendingRequiredSections: [],
           silentGaps: [],
           body: [
             { sectionCode: "2", title: "Fornecedores e Fontes Consultadas", text: "Texto da seção.", dispensed: false },
+            {
+              sectionCode: "ANEXO_JUSTIFICATIVAS",
+              title: "Anexo: Justificativas da Pesquisa",
+              text: "Atualização pelo índice: Preço de ata vigente, sem reajuste previsto.",
+              dispensed: false,
+              headingNumber: "",
+            },
             ANEXO,
           ],
         },
@@ -800,8 +809,17 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
     await expect(page.getByText("Anexo: Comprovantes dos Preços")).toBeVisible()
     await expect(page.getByText(/Comprovante: registro na fonte pública, sem cópia guardada\./)).toBeVisible()
-    await expect(page.getByText(/ANEXO_COMPROVANTES/)).toHaveCount(0)
+    await expect(page.getByText("Anexo: Justificativas da Pesquisa")).toBeVisible()
+    await expect(page.getByText(/ANEXO_(COMPROVANTES|JUSTIFICATIVAS)/)).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
+
+    // As seções escritas antes da troca do índice avisam e levam a cada uma; nada trava (§188).
+    const antigas = page.getByRole("region", { name: "Seções com preços antigos" })
+    await expect(antigas).toContainText("A pesquisa de preços mudou desde que estas seções foram escritas.")
+    await expect(antigas.getByRole("button")).toHaveCount(3)
+    await antigas.getByRole("button", { name: "Ir para a Seção: Análise Crítica dos Preços Obtidos" }).click()
+    await expect(page.getByRole("heading", { name: "Análise Crítica dos Preços Obtidos", level: 2 })).toBeVisible()
+    await expect(page.getByText(/A pesquisa de preços mudou desde que esta seção foi escrita\./)).toBeVisible()
   })
 })
 
