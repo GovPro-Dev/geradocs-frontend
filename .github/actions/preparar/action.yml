@@ -1,0 +1,35 @@
+name: Preparar o Node e as dependências
+description: >-
+  Instala o Node e traz o node_modules pronto do cache (decisão 185). Sem cache, instala e guarda na hora,
+  antes que algum teste escreva dentro dele.
+
+inputs:
+  instalar:
+    description: Instala do zero mesmo havendo cache, com a conferência de integridade do npm. É o caso da publicação.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: node_modules
+        key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+        lookup-only: ${{ inputs.instalar }}
+
+    - if: inputs.instalar == 'true' || steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --no-audit --no-fund
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: node_modules
+        key: ${{ steps.cache.outputs.cache-primary-key }}
