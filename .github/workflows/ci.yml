@@ -21,37 +21,62 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+# Tudo em paralelo, para o PR esperar o mínimo, e nada repetido (decisões 165 e 184).
+# Repositório público roda de graça, com 4 vCPU; privado paga por job, arredondado para o
+# minuto de cima, com 2 vCPU. Por isso as partes dos testes dependem da visibilidade.
 jobs:
-  # Tudo em paralelo, para o PR esperar o mínimo: as conferências rápidas num job, e
-  # os testes e a jornada divididos em quatro partes cada (decisão 165).
-  verificar:
-    name: Segredos · Lint · Type-check · Build
-    runs-on: ubuntu-latest
+  # O PR `dev` → `main` testava de novo a mesma árvore que o PR para a `dev` acabara de
+  # aprovar. Se ela já passou inteira, os testes são pulados; os segredos e as
+  # vulnerabilidades são conferidos sempre.
+  arvore:
+    name: Árvore já testada?
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      testada: ${{ steps.procurar.outputs.testada }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Procurar execução verde da mesma árvore
+        id: procurar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "testada=$(scripts/ci/arvore_testada.sh procurar)" >> "$GITHUB_OUTPUT"
+
+  seguranca:
+    name: Segredos e dependências
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       # fetch-depth 0: o gitleaks varre todo o histórico, não só o último commit.
       # Segredo removido num commit posterior continua no histórico e continua vazado.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Instalar gitleaks
         run: |
           VERSAO=8.30.1
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz" \
-            | tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
+          SOMA=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz"
+          echo "$SOMA  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
 
       - name: Detectar segredos versionados
-        run: gitleaks detect --source . --redact --verbose --no-banner
+        run: '"$RUNNER_TEMP/gitleaks" detect --source . --redact --verbose --no-banner'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-
-      - name: Instalar dependências
-        run: npm ci
 
       # O gate só entrou depois que as cinco vulnerabilidades altas herdadas do
       # Next foram corrigidas: gate que nasce vermelho ninguém lê, todo mundo
@@ -68,6 +93,23 @@ jobs:
       - name: Dependência vulnerável
         run: node scripts/auditar-dependencias.mjs
 
+  verificar:
+    name: Lint · Type-check · Build
+    needs: arvore
+    if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci --prefer-offline --no-audit --no-fund
+
       - name: ESLint (eslint-config-next + aderência ao DS)
         run: npm run lint
 
@@ -83,10 +125,9 @@ jobs:
           git diff --exit-code lib/api/gerado/ \
             || { echo "::error::Tipos dessincronizados. Rode 'npm run contrato:sync && npm run tipos' e commite."; exit 1; }
 
-      - name: Type-check (tsc --noEmit, strict)
-        run: npm run typecheck
-
-      - name: Build de produção
+      # O build confere os tipos de tudo o que está no tsconfig, os testes inclusive:
+      # o `tsc --noEmit` que rodava antes dele repetia a mesma conferência.
+      - name: Type-check e build de produção
         run: npm run build
 
       # O app é static export servido pelo GitHub Pages. Sem 404.html, recarregar
@@ -98,39 +139,41 @@ jobs:
           test -f out/404.html   || { echo "::error::out/404.html ausente — rota recarregada devolveria 404"; exit 1; }
 
   testes:
-    name: Testes (${{ matrix.parte }}/4)
+    name: Testes (${{ matrix.parte }}/${{ strategy.job-total }})
+    needs: arvore
+    if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       # Uma parte vermelha não esconde o resultado das outras.
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4]
+        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # Uma parte sozinha nunca cobre a `lib` inteira: aqui os limiares ficam em
-      # zero, e quem cobra os 100% é o job "Cobertura", com as quatro partes juntas.
+      # zero, e quem cobra os 100% é o job "Cobertura", com todas as partes juntas.
       - name: Testes
         run: >-
-          npx vitest run --shard=${{ matrix.parte }}/4 --reporter=default --reporter=blob
+          npx vitest run --shard=${{ matrix.parte }}/${{ strategy.job-total }} --reporter=default --reporter=blob
           --coverage --coverage.reporter=json-summary
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
 
       - name: Guardar o resultado da parte
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: vitest-${{ matrix.parte }}
+          name: vitest-${{ matrix.parte }}-de-${{ strategy.job-total }}
           path: .vitest-reports
           include-hidden-files: true
           if-no-files-found: error
@@ -139,20 +182,21 @@ jobs:
   cobertura:
     name: Cobertura
     needs: testes
+    if: ${{ !cancelled() && needs.testes.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: vitest-*
           path: .vitest-reports
@@ -160,39 +204,60 @@ jobs:
 
       # O gate de cobertura é uma catraca: os limiares em vitest.config.mts são a
       # medição do dia, não uma meta. Sobem a cada bloco da ordem de implementação
-      # e nunca descem — remover teste reprova aqui.
+      # e nunca descem — remover teste reprova aqui. O nome de cada blob traz a parte
+      # e o total: a conta fecha sem repetir aqui o número de partes.
       - name: Gate de cobertura
         run: |
-          test "$(ls .vitest-reports/blob-*-4.json | wc -l)" -eq 4 \
+          total="$(ls .vitest-reports | sed -nE 's/^blob-[0-9]+-([0-9]+)\.json$/\1/p' | sort -u)"
+          test "$(ls .vitest-reports/blob-*.json | wc -l)" -eq "$total" \
             || { echo "::error::Falta o resultado de alguma parte dos testes"; exit 1; }
           npx vitest run --merge-reports --coverage
 
       - name: Publicar relatório de cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cobertura
           path: coverage
           if-no-files-found: ignore
           retention-days: 7
 
+      # O comprovante que o job "Árvore já testada?" procura. Ele só vale se a execução
+      # inteira terminar verde, e isso é conferido na procura.
+      - name: Nome do comprovante da árvore
+        id: comprovante
+        run: |
+          echo "nome=$(scripts/ci/arvore_testada.sh nome)" >> "$GITHUB_OUTPUT"
+          date -u > comprovante.txt
+
+      - name: Guardar o comprovante da árvore
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.comprovante.outputs.nome }}
+          path: comprovante.txt
+          overwrite: true
+          retention-days: 7
+
   e2e:
-    name: Jornada e acessibilidade (${{ matrix.parte }}/4)
+    name: Jornada e acessibilidade (${{ matrix.parte }}/${{ strategy.job-total }})
+    needs: arvore
+    if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4]
+        parte: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      - name: Instalar dependências
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # A versão do Playwright é fixada no package.json; o navegador que ele
       # baixa aqui é o mesmo revisão que roda nas máquinas de desenvolvimento.
@@ -224,9 +289,9 @@ jobs:
           E2E_PUBLICADO: "1"
         run: |
           npm run build
-          npm run e2e -- --shard=${{ matrix.parte }}/4
+          npm run e2e -- --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-${{ matrix.parte }}

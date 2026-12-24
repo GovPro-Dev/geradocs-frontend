@@ -2052,3 +2052,15 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Jornada em quatro partes** (`playwright --shard`).
 - **Chromium sem `apt`:** o runner já traz as bibliotecas. O passo passou de 26 s a 346 s num mesmo dia por causa do espelho do Ubuntu.
 - **Custo:** cada job arredonda os minutos para cima e repete a instalação. Em troca, o PR espera menos da metade. Substitui a escolha da decisão 164 de não dividir.
+
+## 184. CI que não repete trabalho (24/12/2026)
+
+- **Contexto.** Em dezembro os dois repositórios gastaram a franquia do GitHub Actions e o CI parou. Dividir em partes (§165) baixou a espera e subiu a conta: cada job é cobrado por minuto inteiro. Todas as medidas abaixo são de execuções reais no GitHub.
+- **Árvore já testada não roda de novo.** O PR `dev` → `main` tem a mesma árvore que o PR para a `dev` aprovou. O job "Cobertura" guarda um comprovante com o hash da árvore, por 7 dias, e o PR para a `main` o procura (`scripts/ci/arvore_testada.sh`). Só vale o de execução verde deste repositório, não o de um fork. Na dúvida, os testes rodam. Segredos e vulnerabilidades são conferidos sempre.
+- **Testes de lógica sem isolamento por arquivo** (`isolate: false`): os mesmos 1.809 testes em 4,5 s, e não 18. A tela segue isolada: sem isso, 27 testes de 425 falham.
+- **Tela em `threads`:** cerca de 10% mais rápida que em processos. `vmThreads` falha e ficou de fora.
+- **Tipos conferidos uma vez.** O `next build` já reprova erro de tipo, até em arquivo de teste (conferido com erro plantado). Saem o `tsc` repetido e a conferência de tipos dentro do build da jornada, que passa de cerca de 30 s para 10 s.
+- **Jornada em 3 partes**, com 3 workers: 262 testes, nenhum instável.
+- **Partes conforme a visibilidade.** Público roda de graça, com 4 vCPU: 6 partes de teste. Privado paga por job, com 2 vCPU: 4 partes.
+- **Segredos e auditoria no `ubuntu-slim`**, que custa um terço, com a soma do gitleaks conferida. O CI passa a declarar permissão só de leitura.
+- **Descartado:** cobertura só com os testes de `lib` (daria 94%), build único para a jornada (põe um job em fila) e cache do navegador (não ganha tempo).
