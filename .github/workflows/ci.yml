@@ -27,6 +27,10 @@ permissions:
 # Tudo em paralelo, para o PR esperar o mínimo, e nada repetido (decisões 165, 184 e 185).
 # Repositório público roda de graça, com 4 vCPU; privado paga por job, arredondado para o
 # minuto de cima, com 2 vCPU. Por isso as partes dos testes dependem da visibilidade.
+#
+# Máquina ARM em tudo o que instala o projeto: mais rápida que a x64 aqui, e mais barata se o
+# repositório voltar a ser privado (decisão 187). A varredura de segredos fica na x64, por causa do
+# binário dela. O `deploy.yml` usa a mesma, porque é ele que deixa o cache pronto para os PRs.
 jobs:
   # O PR `dev` → `main` testava de novo a mesma árvore que o PR para a `dev` acabara de
   # aprovar. Se ela já passou inteira, os testes são pulados; os segredos e as
@@ -97,7 +101,7 @@ jobs:
     name: Lint
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -114,7 +118,7 @@ jobs:
     name: Type-check · Build
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -150,7 +154,7 @@ jobs:
     name: Testes (${{ matrix.parte }}/${{ strategy.job-total }})
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     strategy:
       # Uma parte vermelha não esconde o resultado das outras.
@@ -192,7 +196,7 @@ jobs:
     # de um terço do preço.
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
-    runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 25
     permissions:
       contents: read
@@ -253,7 +257,7 @@ jobs:
     name: Jornada e acessibilidade (${{ matrix.parte }}/${{ strategy.job-total }})
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
