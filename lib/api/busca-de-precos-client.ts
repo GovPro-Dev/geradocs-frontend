@@ -544,18 +544,27 @@ export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): 
   };
 }
 
-/**
- * Refaz a conferência do resultado da compra de um preço importado. Não muda o preço.
- *
- * @returns quando a origem foi conferida. A data de antes quer dizer que a base não respondeu, e que segue valendo a
- *   última resposta dela (§188)
- */
-export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<string | null> {
-  const coleta = await requisicaoProtegida<{ origin?: { checkedAt?: string } | null }>(
+/** O que o servidor da API respondeu a uma reconferência (§188). */
+export interface Reconferencia {
+  /** A base não respondeu, e o preço segue sem conferência. */
+  semResposta: boolean;
+  /**
+   * Quando a origem foi conferida. Igual à de antes, a base também não respondeu: o servidor manteve a última
+   * resposta dela, a que invalidou o preço.
+   */
+  conferidaEm: string | null;
+}
+
+/** Refaz a conferência do resultado da compra de um preço importado. Não muda o preço. */
+export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<Reconferencia> {
+  const coleta = await requisicaoProtegida<{ origin?: { checkStatus?: string; checkedAt?: string } | null }>(
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-check`,
     { method: "PUT" },
   );
-  return coleta.origin?.checkedAt ?? null;
+  return {
+    semResposta: coleta.origin?.checkStatus === "UNAVAILABLE",
+    conferidaEm: coleta.origin?.checkedAt ?? null,
+  };
 }
 
 /**

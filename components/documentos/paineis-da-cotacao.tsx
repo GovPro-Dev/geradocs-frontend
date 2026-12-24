@@ -2,7 +2,7 @@
 
 import { coletaAntiga, dataQueConta, problemaDaColeta } from "@/lib/dominio/coleta-de-preco";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import {
   Button,
@@ -117,6 +117,8 @@ import {
   parseValorBR,
   SEM_VALOR,
 } from "@/lib/format";
+import type { Reconferencia } from "@/lib/api/busca-de-precos-client";
+import { useDevolverOFoco } from "@/lib/navegador/devolver-o-foco";
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
 import { rotaDoProcesso } from "@/lib/documentos/rotas";
 import type { Processo, SecaoDocumento } from "@/lib/types";
@@ -496,20 +498,13 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
   );
 }
 
-/** Ao fechar o quadro que o botão abriu, o foco volta a ele, se ficou sem dono. */
-function useDevolverOFoco(aberto: boolean, botao: RefObject<HTMLElement | null>) {
-  const abriu = useRef(false);
-  useEffect(() => {
-    if (aberto) {
-      abriu.current = true;
-      return;
-    }
-    if (!abriu.current) return;
-    abriu.current = false;
-    if (document.activeElement === null || document.activeElement === document.body) {
-      botao.current?.querySelector("button")?.focus();
-    }
-  }, [aberto, botao]);
+/** O que dizer depois de Reconferir (§188). */
+function avisoDaReconferencia({ semResposta, conferidaEm }: Reconferencia, antes: string | undefined): string {
+  if (semResposta) return "A base não respondeu agora. Tente mais tarde.";
+  // Com a data de antes, o servidor manteve a última resposta: a base não respondeu, e o preço segue sem valer.
+  return conferidaEm !== null && conferidaEm === antes
+    ? "A base não respondeu agora. Vale a última resposta dela."
+    : "Conferência refeita.";
 }
 
 /** Onde o preço por registrar, ou a correção de um registrado, fica na aba (§150). */
@@ -638,13 +633,7 @@ function LinhaDaColeta({
                 disabled={reconferir.isPending}
                 onClick={() =>
                   reconferir.mutate(coleta.id, {
-                    // A data de antes é a da base que não respondeu: o servidor manteve a última resposta (§188).
-                    onSuccess: (conferidaEm) =>
-                      showToast(
-                        conferidaEm !== null && conferidaEm === coleta.origem?.conferidaEm
-                          ? "A base não respondeu agora. Vale a última resposta dela."
-                          : "Conferência refeita.",
-                      ),
+                    onSuccess: (conferencia) => showToast(avisoDaReconferencia(conferencia, coleta.origem?.conferidaEm)),
                     onError: aoFalhar("Não foi possível reconferir o preço."),
                   })
                 }
@@ -828,6 +817,9 @@ function FormularioDaColeta({
         itensDaDemanda.find((item) => item.id === coleta.itemId),
       )
     : null;
+  // O preço novo vale pelo item de agora: o rascunho pode ser de antes de o DFD mudar a descrição ou a unidade (§188).
+  const itemAtual = coleta ? undefined : itensDaDemanda.find((item) => item.id === itemId);
+  const trocaDaUnidade = dados.unidade === "" ? null : ajusteDaUnidade(dados.unidade, itemAtual);
   // Sem item na demanda não há a que ligar o preço: a tela diz onde cadastrar, em vez de um campo morto (§166).
   // Só vale com a resposta do servidor: a consulta que falhou não prova que o processo está sem itens.
   const semItens = !coleta && consolidacao.isSuccess && itensDaDemanda.length === 0;
@@ -868,7 +860,8 @@ function FormularioDaColeta({
   const gravar = () => {
     const corpo = {
       ...dados,
-      unidade: ajuste ? "" : dados.unidade,
+      item: itemAtual?.descricao ?? dados.item,
+      unidade: ajuste ? "" : (itemAtual?.unidade ?? dados.unidade),
       coletadoEm: deCampoDataHora(dados.coletadoEm),
       referencia: guiada ? fonteDoFormulario(publicada) : undefined,
     };
@@ -917,6 +910,13 @@ function FormularioDaColeta({
       {ajuste && (
         <div className="mb-3.5">
           <InfoBanner tone="warning">{avisoDoAjusteDaUnidade(ajuste)}</InfoBanner>
+        </div>
+      )}
+      {trocaDaUnidade && (
+        <div className="mb-3.5">
+          <InfoBanner tone="warning">
+            O item passou de {trocaDaUnidade.de} para {trocaDaUnidade.para} na demanda: confira o valor.
+          </InfoBanner>
         </div>
       )}
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">

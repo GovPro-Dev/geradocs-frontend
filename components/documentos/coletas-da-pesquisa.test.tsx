@@ -150,6 +150,33 @@ describe("retirar um preço, com o motivo", () => {
     expect(corpos).toEqual([{ reason: "Preço repetido. Mesma compra." }])
   })
 
+  it("o motivo pronto não apaga o que já foi digitado, e troca o outro pronto", async () => {
+    abrir()
+    await clicar("Retirar")
+    const campo = screen.getByRole("textbox", { name: "Motivo (Opcional)" })
+    await clicar("Preço repetido.")
+    await clicar("É de outro item.")
+    expect(campo).toHaveValue("É de outro item.")
+
+    await userEvent.clear(campo)
+    await userEvent.type(campo, "O fornecedor pediu para retirar")
+    await clicar("É de outro item.")
+    expect(campo).toHaveValue("O fornecedor pediu para retirar. É de outro item.")
+    // Tocar de novo no mesmo motivo não o repete.
+    await clicar("É de outro item.")
+    expect(campo).toHaveValue("O fornecedor pediu para retirar. É de outro item.")
+  })
+
+  it("o motivo pronto que não cabe mais não corta o que foi digitado", async () => {
+    abrir()
+    await clicar("Retirar")
+    const campo = screen.getByRole("textbox", { name: "Motivo (Opcional)" })
+    await userEvent.click(campo)
+    await userEvent.paste("a".repeat(995))
+    await clicar("Preço repetido.")
+    expect(campo).toHaveValue("a".repeat(995))
+  })
+
   it("sem motivo, segue do mesmo jeito", async () => {
     const corpos = comRetirada()
     abrir()
@@ -186,10 +213,10 @@ describe("retirar um preço, com o motivo", () => {
 })
 
 describe("o preço importado de base pública", () => {
-  function comReconferencia(checkedAt: string) {
+  function comReconferencia(checkedAt: string, extras: Record<string, unknown> = {}) {
     servidor.use(
       http.put(`${COLETAS}/:coletaId/origin-check`, () =>
-        HttpResponse.json(coletaApi({ origin: origemApi({ checkedAt }) })),
+        HttpResponse.json(coletaApi({ origin: origemApi({ checkedAt, ...extras }) })),
       ),
     )
   }
@@ -201,6 +228,14 @@ describe("o preço importado de base pública", () => {
     await waitFor(() =>
       expect(avisar).toHaveBeenCalledWith("A base não respondeu agora. Vale a última resposta dela."),
     )
+  })
+
+  it("a base que segue fora do ar grava a data nova, e a tela diz que ela não respondeu", async () => {
+    comReconferencia("2026-12-24T15:00:00Z", { checkStatus: "UNAVAILABLE" })
+    abrir([coletaApi({ origin: origemApi({ checkStatus: "UNAVAILABLE" }) })])
+    await clicar("Reconferir")
+    await waitFor(() => expect(avisar).toHaveBeenCalledWith("A base não respondeu agora. Tente mais tarde."))
+    expect(avisar).not.toHaveBeenCalledWith("Conferência refeita.")
   })
 
   it("com a data nova, a conferência foi refeita", async () => {
@@ -266,26 +301,48 @@ describe("o preço importado de base pública", () => {
 })
 
 describe("o rascunho do preço digitado", () => {
-  it("o item que saiu da demanda depois do rascunho é pedido de novo, e não enviado (§188)", async () => {
-    const demanda = (id: string, description: string) =>
-      servidor.use(
-        http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => {
-          const itens = [{ id, description, unit: "RESMA", total: 100, summable: true, byDepartment: [] }]
-          return HttpResponse.json({ items: itens, pricedItems: itens, incongruences: [] })
-        }),
-      )
+  /** O preço digitado antes da mudança do DFD, e a demanda de agora com o item dado. */
+  function comRascunhoEDemanda(itemId: string, id: string, description: string, unit: string) {
     window.sessionStorage.setItem(
       "geradocs:rascunho:coleta:p1:nova",
       JSON.stringify({
         base: "{}",
-        valores: { itemId: "item-antigo", item: "Papel A4", unidade: "RESMA", fonte: "Compras.gov.br", valorUnitario: "24,00", coletadoEm: "" },
+        valores: { itemId, item: "Papel A4", unidade: "RESMA", fonte: "Compras.gov.br", valorUnitario: "24,00", coletadoEm: "" },
       }),
     )
-    demanda("item-novo", "Papel A4 branco")
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => {
+        const itens = [{ id, description, unit, total: 100, summable: true, byDepartment: [] }]
+        return HttpResponse.json({ items: itens, pricedItems: itens, incongruences: [] })
+      }),
+    )
+  }
+
+  it("o item que saiu da demanda depois do rascunho é pedido de novo, e não enviado (§188)", async () => {
+    comRascunhoEDemanda("item-antigo", "item-novo", "Papel A4 branco", "RESMA")
     abrir()
 
     const gravar = await screen.findByRole("button", { name: "Registrar Preço" })
     await waitFor(() => expect(gravar).toHaveAccessibleDescription("Informe a que item este preço se refere."))
     expect(gravar).toBeDisabled()
+  })
+
+  it("o item que mudou no DFD vai com a descrição e a unidade de agora, e a tela pede para conferir o valor", async () => {
+    comRascunhoEDemanda("item-papel-a4", "item-papel-a4", "Papel A4 branco", "CX")
+    abrir()
+    const corpos: unknown[] = []
+    servidor.use(
+      http.post(COLETAS, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json(coletaApi(), { status: 201 })
+      }),
+    )
+
+    expect(await screen.findByText("O item passou de RESMA para CX na demanda: confira o valor.")).toBeInTheDocument()
+    await clicar("Registrar Preço")
+    await waitFor(() => expect(avisar).toHaveBeenCalledWith("Preço registrado na pesquisa."))
+    expect(corpos).toEqual([
+      expect.objectContaining({ itemId: "item-papel-a4", item: "Papel A4 branco", unit: "CX", unitPrice: 24 }),
+    ])
   })
 })
