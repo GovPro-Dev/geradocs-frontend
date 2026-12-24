@@ -17,6 +17,10 @@ describe("o valor da contratação", () => {
   it("diz quando o valor ainda é preliminar (§188)", async () => {
     comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
     expect(await consultarValorDaContratacao("p")).toEqual({ valor: 3000, origem: "PRICE_RESEARCH", preliminar: true })
+
+    // O declarado não é da pesquisa: não há o que concluir na Cotação para ele valer.
+    comValorDaContratacao(3000, "DECLARED", { preliminary: true })
+    expect(await consultarValorDaContratacao("p")).toEqual({ valor: 3000, origem: "DECLARED" })
   })
 
   it("lê, declara e retira o sigilo do orçamento", async () => {

@@ -1750,6 +1750,21 @@ describe("análise crítica", () => {
     expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["R$ 10,01", "100,00", "R$ 1.001,00"]);
   });
 
+  it("o total é preliminar enquanto a Cotação não é concluída com estes preços (§188)", async () => {
+    const calculo = referenciaDoPapel({ lowest: 10, highest: 10, mean: 10, median: 10 });
+    comPrecoDeReferencia({ ...calculo, preliminary: true });
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    expect(
+      await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços."),
+    ).toBeInTheDocument();
+    cleanup();
+
+    comPrecoDeReferencia(calculo);
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    expect(await screen.findByText(/Preço de referência total/)).toBeInTheDocument();
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument();
+  });
+
   it("a variação é a do servidor: de R$ 20,00 a R$ 20,15 são 0,8%, e não os 0,7% da conta da tela", async () => {
     comColetas([coleta("Papel A4", PAINEL, 20), coleta("Papel A4", MIDIA, 20.15), coleta("Papel A4", NOTAS, 20.1)]);
     comPrecoDeReferencia(

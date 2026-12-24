@@ -11,6 +11,7 @@ import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { FORMA_DA_PREVISAO, type AchadoDoPca, type ComparacaoComOPca } from "@/lib/api/pca-client"
 import { usePrevisaoNoPca } from "@/lib/api/hooks"
@@ -204,7 +205,7 @@ export function PainelPca({
         )}
 
         {dados.comparacao ? (
-          <ValorNoPca comparacao={dados.comparacao} />
+          <ValorNoPca processoId={processoId} comparacao={dados.comparacao} />
         ) : (
           dados.achados.some((achado) => achado.previsto && achado.forma !== "DECLARADA" && achado.valorEstimado == null) && (
             <p className="m-0 text-sm text-text-muted">O plano não traz o valor previsto: não há o que comparar.</p>
@@ -254,23 +255,26 @@ export function PainelPca({
 }
 
 /** O previsto no plano ao lado do valor da contratação (§175). Só informa: a diferença não trava nada. */
-function ValorNoPca({ comparacao }: { comparacao: ComparacaoComOPca }) {
+function ValorNoPca({ processoId, comparacao }: { processoId: string; comparacao: ComparacaoComOPca }) {
   const { previsto, contratacao, diferenca, percentual, parcial } = comparacao
   return (
-    <p className="m-0 rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
-      Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
-      <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
-      {diferenca === 0 ? (
-        "sem diferença"
-      ) : (
-        <>
-          <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
-          {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
-          {diferenca > 0 ? "acima" : "abaixo"} do previsto
-        </>
-      )}
-      .{parcial && " A soma do plano não cobre todos os itens da demanda."}
-    </p>
+    <div className="rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
+      <p className="m-0">
+        Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
+        <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
+        {diferenca === 0 ? (
+          "sem diferença"
+        ) : (
+          <>
+            <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
+            {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
+            {diferenca > 0 ? "acima" : "abaixo"} do previsto
+          </>
+        )}
+        .{parcial && " A soma do plano não cobre todos os itens da demanda."}
+      </p>
+      <ContratacaoPreliminar processoId={processoId} />
+    </div>
   )
 }
 

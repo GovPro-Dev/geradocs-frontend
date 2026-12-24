@@ -6,6 +6,7 @@ import { InfoBanner, SectionBlock, Tag } from "@/components/ui"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useDotacoesDoProcesso,
@@ -113,6 +114,7 @@ export function PainelDotacao({
                 <strong className="font-mono text-base text-petroleum">
                   {formatBRL(estimado)}
                 </strong>
+                <ContratacaoPreliminar processoId={processoId} />
               </span>
               {falta > 0 ? (
                 <Tag tone="warning">Faltam {formatBRL(falta)} para cobrir a despesa</Tag>

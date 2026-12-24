@@ -6,6 +6,7 @@ import { Button, DateInput, FormField, InfoBanner, Tag, ValidationMsg } from "@/
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useDeclararPublicacaoDoEdital, useQuadroDoCaminho } from "@/lib/api/hooks"
 import { problemaNaDataDigitada } from "@/lib/calendario"
 import { dataBrasiliaISO, formatBRL, formatContagemBR, formatData } from "@/lib/format"
@@ -164,6 +165,7 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
           Valor da contratação:{" "}
           {valores.cadastro > 0 ? <span className="font-mono">{formatBRL(valores.cadastro)}</span> : "não informado"}.
         </p>
+        <ContratacaoPreliminar processoId={processoId} />
         {valores.citados.length > 0 && (
           <ul aria-label="Valores citados" className="m-0 mt-1 list-disc pl-5 text-sm text-text-3">
             {valores.citados.map((citado) => (

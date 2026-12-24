@@ -246,6 +246,14 @@ describe("o valor único e o orçamento sigiloso na dotação (§175)", () => {
     comValorDaContratacao(900000, "PRICE_RESEARCH")
     abrir("TR", tituloDe("TR"))
     expect(await screen.findByText(/Faltam R\$\s50\.000,00/)).toBeInTheDocument()
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
+  })
+
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§188)", async () => {
+    comDotacoes([daApi])
+    comValorDaContratacao(900000, "PRICE_RESEARCH", { preliminary: true })
+    abrir("TR", tituloDe("TR"))
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
   })
 
   it("com sigilo, o edital identifica o crédito sem montante e sem o valor estimado", async () => {

@@ -560,6 +560,21 @@ describe("o valor que vale nos documentos (§175)", () => {
     expect(valeNoCartaoDe("Declarado na abertura")).toBeInTheDocument()
   })
 
+  it("o apurado com a Cotação por concluir é preliminar, e sem item apurado nada é dito (§188)", async () => {
+    comDemanda([item])
+    comPrecoDeReferencia(referenciaApi({ preliminary: true }))
+    comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
+    const { unmount } = renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    const cartao = (await screen.findByText("Apurado na pesquisa")).parentElement!
+    expect(within(cartao).getByText("Valor Preliminar")).toBeInTheDocument()
+    unmount()
+
+    comPrecoDeReferencia(referenciaSemMetodoApi({ preliminary: true }))
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    expect(await screen.findByText("Apurado na pesquisa")).toBeInTheDocument()
+    expect(screen.queryByText("Valor Preliminar")).not.toBeInTheDocument()
+  })
+
   it("sem valor nenhum não aponta nenhum dos três", async () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaSemMetodoApi())

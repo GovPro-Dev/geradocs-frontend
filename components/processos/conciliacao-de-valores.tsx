@@ -8,6 +8,7 @@ import {
   usePrecoDeReferencia,
   useValorDaContratacao,
 } from "@/lib/api/hooks"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { compraDifereDaDemanda } from "@/lib/dominio/itens-da-solucao"
@@ -125,6 +126,7 @@ export function ConciliacaoDeValores({
           rotulo="Apurado na pesquisa"
           valor={calculo == null ? null : calculo.total}
           vale={origem === "PRICE_RESEARCH" && calculo != null}
+          preliminar={calculo?.preliminar === true && comPreco.length > 0}
           detalhe={
             calculo == null
               ? "Art. 23, Lei 14.133/21"
@@ -189,10 +191,13 @@ function Valor({
   valor,
   detalhe,
   vale = false,
+  preliminar = false,
 }: {
   rotulo: string
   /** É o valor que os documentos do processo usam agora. */
   vale?: boolean
+  /** É o da pesquisa, e falta concluir a Cotação com ele (§188). */
+  preliminar?: boolean
   /** `null` quando o valor não pôde ser lido: a capa não mostra zero no lugar dele. */
   valor: number | null
   detalhe: string
@@ -204,9 +209,10 @@ function Valor({
         {valor == null ? SEM_VALOR : formatBRL(valor)}
       </div>
       <div className="text-xs text-text-3">{detalhe}</div>
-      {vale && (
-        <div className="mt-1">
-          <Tag tone="info">Vale nos Documentos</Tag>
+      {(vale || preliminar) && (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {vale && <Tag tone="info">Vale nos Documentos</Tag>}
+          {preliminar && <ValorPreliminar compacta />}
         </div>
       )}
     </div>

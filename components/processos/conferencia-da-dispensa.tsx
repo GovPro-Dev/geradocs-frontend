@@ -1,6 +1,7 @@
 "use client"
 
 import { InfoBanner, Tag } from "@/components/ui"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useConferenciaDaDispensa, useValorDaContratacao } from "@/lib/api/hooks"
 import type { ConferenciaDaDispensa as ConferenciaDaDispensaDados } from "@/lib/api/procurement-client"
 import { formatBRL } from "@/lib/format"
@@ -59,11 +60,11 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
     )
   }
 
-  if (!dados.limiteDeExercicioAnterior) return <Estado dados={dados} daPesquisa={daPesquisa} />
+  if (!dados.limiteDeExercicioAnterior) return <Estado dados={dados} processoId={processoId} daPesquisa={daPesquisa} />
 
   return (
     <div className="flex flex-col gap-1">
-      <Estado dados={dados} daPesquisa={daPesquisa} />
+      <Estado dados={dados} processoId={processoId} daPesquisa={daPesquisa} />
       <p className="text-xs text-text-3">
         Limite de {dados.exercicioDoLimite} ({dados.decretoDoLimite}). O ato de atualização de {dados.exercicio} ainda
         não foi localizado; quando for, o limite é trocado sozinho.
@@ -72,7 +73,15 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
   )
 }
 
-function Estado({ dados, daPesquisa }: { dados: ConferenciaDaDispensaDados; daPesquisa: boolean }) {
+function Estado({
+  dados,
+  processoId,
+  daPesquisa,
+}: {
+  dados: ConferenciaDaDispensaDados
+  processoId: string
+  daPesquisa: boolean
+}) {
   /*
     O fracionamento: dez dispensas de vinte mil estouram um limite que nenhuma
     delas estoura sozinha. O Art. 75, § 1º manda somar o exercício, e é isso que
@@ -97,6 +106,7 @@ function Estado({ dados, daPesquisa }: { dados: ConferenciaDaDispensaDados; daPe
           {daPesquisa ? " da pesquisa de preços, limite" : ""} de {formatBRL(dados.limite ?? 0)} · {dados.fundamentoLegal}
           {dados.limiteDobrado ? " · em dobro (Art. 75, § 2º)" : ""}
         </span>
+        <ContratacaoPreliminar processoId={processoId} compacta />
       </div>
     )
   }
@@ -108,7 +118,8 @@ function Estado({ dados, daPesquisa }: { dados: ConferenciaDaDispensaDados; daPe
       {daPesquisa ? "," : ""} ultrapassa o limite de{" "}
       <strong>{formatBRL(dados.limite ?? 0)}</strong> da dispensa ({dados.fundamentoLegal},{" "}
       {dados.decretoDoLimite}
-      {dados.limiteDobrado ? ", em dobro" : ""}). Revise o fundamento ou o valor.
+      {dados.limiteDobrado ? ", em dobro" : ""}). Revise o fundamento ou o valor.{" "}
+      <ContratacaoPreliminar processoId={processoId} compacta />
     </InfoBanner>
   )
 }

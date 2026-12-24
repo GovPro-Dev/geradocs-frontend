@@ -14,6 +14,7 @@ import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminh
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { Th } from "@/components/shared/tabela"
@@ -638,6 +639,7 @@ function PainelValor({
             <ValorApurado
               rotulo="Total dos itens precificados"
               valor={total}
+              preliminar={dadosDaReferencia?.preliminar === true && daPesquisa.length > 0}
               detalhe={
                 apurados.length > 0 && formaDeclarada
                   ? `${apurados.length} de ${consolidados.length} ${consolidados.length === 1 ? "item" : "itens"} com preço apurado na pesquisa${metodoDaPesquisa == null ? "" : ` (${ROTULO_DO_METODO[metodoDaPesquisa].toLowerCase()})`}`
@@ -790,16 +792,20 @@ function ValorApurado({
   rotulo,
   valor,
   detalhe,
+  preliminar = false,
 }: {
   rotulo: string
   valor: number
   detalhe: string
+  /** Tem preço da pesquisa, e falta concluir a Cotação com ele (§188). */
+  preliminar?: boolean
 }) {
   return (
     <div className="rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</div>
       <div className="mt-1 font-mono text-lg font-bold text-petroleum">{formatBRL(valor)}</div>
       <div className="mt-0.5 text-xs text-text-3">{detalhe}</div>
+      {preliminar && <ValorPreliminar />}
     </div>
   )
 }

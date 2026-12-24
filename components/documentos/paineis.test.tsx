@@ -21,7 +21,7 @@ import {
   referenciaApi,
   referenciaSemMetodoApi,
 } from "@/lib/teste/preco-de-referencia"
-import { clienteDeConsultas, renderizar, renderizarCom, screen, userEvent } from "@/lib/teste/renderizar"
+import { cleanup, clienteDeConsultas, renderizar, renderizarCom, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import { comOrcamentoSigiloso } from "@/lib/teste/valor-da-contratacao"
 import type { SecaoDocumento } from "@/lib/types"
@@ -315,6 +315,19 @@ describe("painel de valor", () => {
     expect(screen.getByText(/R\$ 485\.000,00/)).toBeInTheDocument()
     // A diferença é dita: escondê-la deixaria a estimativa se contradizer.
     expect(screen.getByText(/Diferença de/)).toBeInTheDocument()
+  })
+
+  it("com a Cotação por concluir, o total apurado na pesquisa é preliminar; o dos DFDs, não (§188)", async () => {
+    comDfds([dfd("DFD 003/2026", "Educação", [papel])])
+    comPrecoDeReferencia(referenciaApi({ preliminary: true }))
+    renderizarPainel("valor")
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
+    cleanup()
+
+    comPrecoDeReferencia(referenciaApi({ preliminary: true, items: [], total: 0, complete: false }))
+    renderizarPainel("valor")
+    expect(await screen.findByText(/R\$ 2\.500,00/)).toBeInTheDocument()
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
   })
 
   it("item sem preço vira pendência, e não zero", async () => {

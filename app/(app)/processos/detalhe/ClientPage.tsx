@@ -46,6 +46,7 @@ import {
   useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
 import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
@@ -999,6 +1000,7 @@ export default function HubProcesso() {
                 <>
                   {formatBRL(valorDaContratacao.data.valor)}
                   <span className="mt-0.5 block text-xs font-normal text-text-3">Da pesquisa de preços</span>
+                  {valorDaContratacao.data.preliminar && <ValorPreliminar />}
                 </>
               ) : (
                 formatBRL(proc.valorEstimado)

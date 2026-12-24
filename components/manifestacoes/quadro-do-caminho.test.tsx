@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { quadroVazioApi, urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -95,6 +96,12 @@ describe("QuadroDoCaminho", () => {
     expect(screen.queryByRole("button", { name: "Limpar" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveAccessibleDescription("Escolha a data da publicação.")
+  })
+
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§188)", async () => {
+    comValorDaContratacao(12500, "PRICE_RESEARCH", { preliminary: true })
+    renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
   })
 
   it("mostra os sinais, o exercício, as rodadas, o que voltou, a modalidade, o alcance e a divergência", async () => {

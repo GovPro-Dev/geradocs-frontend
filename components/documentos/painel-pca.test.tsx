@@ -5,6 +5,7 @@ import { PainelPca } from "@/components/documentos/painel-pca"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -357,6 +358,13 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
     responder(verificacao({ valueComparison }))
     renderizar(painel())
     expect((await screen.findByText(/^Previsto no PCA/)).textContent).toMatch(frase)
+  })
+
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§188)", async () => {
+    comValorDaContratacao(36000, "PRICE_RESEARCH", { preliminary: true })
+    responder(verificacao({ valueComparison: comparacao() }))
+    renderizar(painel())
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
   })
 
   it("diz quando o plano não traz o valor, e nada quando falta só o do processo", async () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { ConferenciaDaDispensa } from "@/components/processos/conferencia-da-dispensa"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, waitFor } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -186,5 +187,20 @@ describe("conferência da dispensa", () => {
     // processo por vez não vê.
     expect(await screen.findByText(/já dispensou/)).toBeInTheDocument()
     expect(screen.getByText(/Art. 75, § 1º/)).toBeInTheDocument()
+  })
+})
+
+describe("o valor preliminar da pesquisa na dispensa (§188)", () => {
+  it("diz que é preliminar, dentro e acima do limite", async () => {
+    comValorDaContratacao(300000, "PRICE_RESEARCH", { preliminary: true })
+    comConferencia({})
+    const { unmount } = renderizar(<ConferenciaDaDispensa processoId={PROCESSO} />)
+    expect(await screen.findByText("Valor Preliminar")).toBeInTheDocument()
+    unmount()
+
+    comConferencia({ estimatedValue: 300000, exceeds: true })
+    renderizar(<ConferenciaDaDispensa processoId={PROCESSO} />)
+    expect(await screen.findByText(/ultrapassa o limite/)).toBeInTheDocument()
+    expect(screen.getByText("Valor Preliminar")).toBeInTheDocument()
   })
 })

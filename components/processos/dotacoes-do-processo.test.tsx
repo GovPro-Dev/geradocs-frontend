@@ -5,6 +5,7 @@ import { DotacoesDoProcesso } from "@/components/processos/dotacoes-do-processo"
 import { anoBrasilia } from "@/lib/format"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -208,5 +209,20 @@ describe("dotações do processo", () => {
     expect(
       await screen.findByText("Não foi possível listar a dotação orçamentária."),
     ).toBeInTheDocument()
+  })
+})
+
+describe("o valor preliminar da pesquisa na cobertura (§188)", () => {
+  it("diz que o valor a cobrir é preliminar enquanto a Cotação não é concluída", async () => {
+    comDotacoes([daApi])
+    comValorDaContratacao(1250000, "PRICE_RESEARCH", { preliminary: true })
+    const { unmount } = renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    expect(await screen.findByText("Valor Preliminar")).toBeInTheDocument()
+    unmount()
+
+    comValorDaContratacao(1250000, "PRICE_RESEARCH")
+    renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
+    expect(await screen.findByText(/Faltam/)).toBeInTheDocument()
+    expect(screen.queryByText("Valor Preliminar")).not.toBeInTheDocument()
   })
 })

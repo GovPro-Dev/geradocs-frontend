@@ -35,6 +35,7 @@ import { Lista } from "@/components/shared/lista";
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco";
 import { InlineSpinner } from "@/components/shared/estados";
 import { MAXIMO_DO_MOTIVO } from "@/components/shared/motivo-opcional";
+import { ValorPreliminar } from "@/components/shared/valor-preliminar";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
 import { useSomenteLeitura } from "@/components/shared/somente-leitura";
@@ -1340,6 +1341,7 @@ function NumerosDoPrecoDeReferencia({
           {dados.metodo != null && (
             <span className="ml-2 text-xs text-text-muted">{ROTULO_DO_METODO[dados.metodo]}</span>
           )}
+          {dados.preliminar && <ValorPreliminar />}
         </span>
         {/*
           Uma regra só: completo, no servidor da API, é todo item da demanda com subtotal (ADR-145 do
