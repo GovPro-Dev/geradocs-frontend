@@ -478,6 +478,7 @@ describe("a sugestão de fornecedores", () => {
           suppliers: [
             sugerido(),
             sugerido({ name: "Gama", document: "11222333000181", wins: 1, alreadyRequested: true, proximity: null, lastCity: null, lastUf: null }),
+            sugerido({ name: "Delta", document: "55666777000188", alreadyQuoted: true }),
           ],
         })
       }),
@@ -489,7 +490,12 @@ describe("a sugestão de fornecedores", () => {
     const lista = await screen.findByRole("list", { name: "Fornecedores sugeridos" })
     expect(within(lista).getByText(/11\.444\.777\/0001-61 · 3 vitórias, a última em 10\/11\/2026 · Prefeitura de Teste · Vitória\/ES/)).toBeInTheDocument()
     expect(within(lista).getByText(/1 vitória,/)).toBeInTheDocument()
-    expect(within(lista).getByText("Já Tem Pedido")).toBeInTheDocument()
+    // "Já Tem Pedido" virou "Já Consultado": vale a raiz do CNPJ, e o pedido pode ter sido para outra filial (§188).
+    const [, gama, delta] = within(lista).getAllByRole("listitem")
+    expect(within(gama!).getByText("Já Consultado")).toBeInTheDocument()
+    expect(within(gama!).queryByRole("button")).not.toBeInTheDocument()
+    expect(within(delta!).getByText("Já Deu Preço")).toBeInTheDocument()
+    expect(within(delta!).queryByRole("button")).not.toBeInTheDocument()
     expect(within(lista).getAllByRole("button", { name: "Usar" })).toHaveLength(1)
     expect(screen.getByText(/os mais próximos de Vitória\/ES primeiro/)).toBeInTheDocument()
 

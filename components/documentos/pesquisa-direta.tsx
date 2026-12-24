@@ -83,7 +83,7 @@ export function PesquisaDireta({ processoId, somenteLeitura }: { processoId: str
   useAbrirComRascunho(somenteLeitura ? null : chaveDoPedido(processoId), () => setCriando(true))
   const tituloId = useId()
   // "Pedir a Fornecedores" traz até aqui (§188).
-  const quadro = useChegada(useDestinoDaPesquisa("pedido") !== null)
+  const quadro = useChegada(useDestinoDaPesquisa("pedido"))
 
   return (
     <section
@@ -688,9 +688,10 @@ function Sugestoes({
                     </p>
                   </div>
                   {proximidade && <Tag tone="info">{proximidade}</Tag>}
-                  {fornecedor.jaPedido ? (
-                    <Tag tone="neutral">Já Tem Pedido</Tag>
-                  ) : (
+                  {/* As duas marcas valem pela raiz do CNPJ: a filial é a mesma empresa (§188). */}
+                  {fornecedor.jaPedido && <Tag tone="neutral">Já Consultado</Tag>}
+                  {fornecedor.jaDeuPreco && <Tag tone="neutral">Já Deu Preço</Tag>}
+                  {!fornecedor.jaPedido && !fornecedor.jaDeuPreco && (
                     <Button size="sm" variant="secondary" onClick={() => onUsar(fornecedor)}>
                       Usar
                     </Button>
