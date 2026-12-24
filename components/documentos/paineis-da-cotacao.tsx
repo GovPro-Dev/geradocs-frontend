@@ -1100,12 +1100,12 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
                             </span>
                           )}
                         </td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{item.serie?.precos ?? 0}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.menor)}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.media)}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.mediana)}</td>
-                        <td className="py-2 pr-3 text-right font-mono text-text-3">{valor(item.serie?.maior)}</td>
-                        <td className="py-2 text-right font-mono text-text-3">
+                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.serie?.precos ?? 0}</td>
+                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.menor)}</td>
+                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.media)}</td>
+                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.mediana)}</td>
+                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.maior)}</td>
+                        <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
                           {item.serie?.coeficienteDeVariacao === undefined
                             ? SEM_VALOR
                             : formatPercentualBR(item.serie.coeficienteDeVariacao)}
@@ -1253,14 +1253,14 @@ function NumerosDoPrecoDeReferencia({
                     {item.descricao}
                     {substituidos.has(item.itemId) && <MarcaDoSubstituido />}
                   </td>
-                  <td className="py-2 pr-3 text-right font-mono text-text-3">{item.considerados}</td>
-                  <td className="py-2 pr-3 text-right font-mono text-text-3">
+                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.considerados}</td>
+                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
                     {item.serie ? formatPrecoUnitario(item.serie.media) : SEM_VALOR}
                   </td>
-                  <td className="py-2 pr-3 text-right font-mono text-text-3">
+                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
                     {item.serie ? formatPrecoUnitario(item.serie.mediana) : SEM_VALOR}
                   </td>
-                  <td className="py-2 text-right font-mono text-text-3">
+                  <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
                     {item.serie ? formatPrecoUnitario(item.serie.menor) : SEM_VALOR}
                   </td>
                 </tr>
@@ -1296,10 +1296,10 @@ function NumerosDoPrecoDeReferencia({
                     )
                   )}
                 </td>
-                <td className="py-2 pr-3 text-right font-mono text-text-3">
+                <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
                   {item.precoUnitario == null ? SEM_VALOR : formatPrecoUnitario(item.precoUnitario)}
                 </td>
-                <td className="py-2 pr-3 text-right font-mono text-text-3">
+                <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
                   {item.quantidade == null ? SEM_VALOR : formatNumeroBR(item.quantidade)}
                 </td>
                 <td className="py-2 text-right font-mono font-semibold text-petroleum">

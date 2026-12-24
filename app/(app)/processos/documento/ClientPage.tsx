@@ -36,7 +36,7 @@ import {
   useExemplosDeMercado,
   useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
-import { CATALOGO, porSlug } from "@/lib/documentos"
+import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
 import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
@@ -957,7 +957,7 @@ export default function EditorDocumento() {
               </div>
             )}
           </div>
-          <ProgressBar percent={progress} label={`Progresso do ${tipo}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
+          <ProgressBar percent={progress} label={`Progresso ${doTipo(tipo)}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
         </div>
 
         {/*

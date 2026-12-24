@@ -161,6 +161,7 @@ async function comEstimativaQueGrava(page: import("@playwright/test").Page) {
 
 async function abrir(page: import("@playwright/test").Page, secao: string) {
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao`))
+  await expect(page.getByText("Progresso da Cotação")).toBeVisible()
   await page.getByRole("button", { name: new RegExp(secao) }).first().click()
 }
 
