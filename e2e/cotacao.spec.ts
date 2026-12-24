@@ -259,8 +259,7 @@ test.describe("pesquisa de preços", () => {
     expect(await retirar.evaluate(bordaDireita)).toBeLessThanOrEqual(daLinha)
     await retirar.click()
     await page.getByRole("button", { name: "Preço repetido." }).click()
-    // O botão vermelho claro é do sistema de design, igual em toda confirmação do produto: o contraste dele fica fora daqui.
-    const { violations } = await new AxeBuilder({ page }).exclude("button.text-danger").analyze()
+    const { violations } = await new AxeBuilder({ page }).analyze()
     expect(
       violations
         .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))

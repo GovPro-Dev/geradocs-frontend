@@ -25,7 +25,7 @@ const buttonVariants = {
   dark: "bg-navy text-surface disabled:bg-border disabled:text-text-muted",
   success: "bg-success text-surface disabled:bg-border disabled:text-text-muted",
   ghost: "bg-transparent text-royal hover:bg-tint-royal-bg",
-  "danger-soft": "bg-tint-danger-bg border-2 border-tint-danger-border-strong text-danger",
+  "danger-soft": "bg-tint-danger-bg border-2 border-tint-danger-border-strong text-tint-danger-fg-strong",
 } as const
 
 /** Botão de ação — alturas fixas sm 32 · md 36 · lg 40, raio 8, rótulo 13–14/600. */

@@ -79,7 +79,7 @@ Nenhum aviso trava a geração (§188):
 
 ### O estudo de mercado do ETP
 
-Cada alternativa mostra as contratações do PNCP ligadas a ela e a faixa de preço por item e unidade. O servidor liga outras pela busca de compras semelhantes e desliga as que não servem. Dá para pesquisar os itens da cotação; os próprios de uma alternativa entram quando ela é a escolhida. Com orçamento sigiloso, o quadro, a busca de ligar e a compra de origem saem sem preço (§188).
+Cada alternativa mostra as contratações do PNCP ligadas a ela e a faixa de preço por item e unidade. O servidor liga outras pela busca de compras semelhantes e desliga as que não servem. Dá para pesquisar os itens da alternativa, da cotação e da demanda, e essa busca não entra nas registradas da pesquisa de preços. Com orçamento sigiloso, o quadro, a busca de ligar e a compra de origem saem sem preço (§188).
 
 ## Matriz modalidade × documentos
 
