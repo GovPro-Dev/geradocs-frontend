@@ -2351,5 +2351,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Proposta da solução:** os avisos da IA (`warnings`) aparecem junto da proposta, como "leu só os primeiros itens".
 - **Dado do processo que a seção trouxe e deixou de valer** (proposta trocada, preço negociado): avisa sem oferecer "Trazer de Novo", porque não há texto novo. "Manter o Texto" encerra o aviso.
 - **"Mudou desde a última versão: texto ou dados do processo."** A API passou a contar o objeto do processo, e no TR o ETP que entrou ou saiu.
+- **Processo com muitos itens:** a tabela que a plataforma monta não vai à IA, e por isso as linhas de tabela não contam no limite de 40.000 caracteres (muda a §132). Antes, a seção com 200 itens não podia ser refeita nem revisada com IA. Se outra tabela não couber, a API diz em frase.
+- **Alternativa de compra do PNCP:** dois avisos novos, prontos do servidor: a compra que deixou de valer e a que o PNCP não informou se ainda vale.
 - **Onde fica:** `components/processos/aviso-do-processo-encerrado.tsx`, `components/documentos/campo-da-secao.tsx`, `lib/dominio/teto-da-cmed.ts` e `lib/dominio/busca-de-precos.ts`.
 - **Regressão:** com o processo aberto e a unidade que confere, as telas são as de antes.

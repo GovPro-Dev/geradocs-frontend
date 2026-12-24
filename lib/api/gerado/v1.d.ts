@@ -3485,7 +3485,7 @@ export interface components {
         };
         AlternativeSourceNoticeView: {
             /** @enum {string} */
-            code: "ABOVE_MARKET" | "ADHESION_NOT_INFORMED" | "ADHESION_REFUSED" | "CANCELLED" | "CONSORTIUM" | "ENDS_SOON" | "ENTITY_SPHERE" | "EXPIRED" | "LIMIT" | "LIMIT_UNKNOWN" | "NOT_CHECKED" | "NOT_LISTED" | "OWN_REGISTRY" | "PARTIAL_COVERAGE" | "PERIOD_TO_CHECK" | "REMINDER" | "SPHERE_UNKNOWN" | "WHICH_REGISTRY" | "WITHOUT_BIDDING";
+            code: "ABOVE_MARKET" | "ADHESION_NOT_INFORMED" | "ADHESION_REFUSED" | "CANCELLED" | "CONSORTIUM" | "ENDS_SOON" | "ENTITY_SPHERE" | "EXPIRED" | "LIMIT" | "LIMIT_UNKNOWN" | "NOT_CHECKED" | "NOT_LISTED" | "NO_LONGER_VALID" | "OWN_REGISTRY" | "PARTIAL_COVERAGE" | "PERIOD_TO_CHECK" | "REMINDER" | "SITUATION_NOT_CHECKED" | "SPHERE_UNKNOWN" | "WHICH_REGISTRY" | "WITHOUT_BIDDING";
             /** Format: uuid */
             itemId?: string;
             /** @enum {string} */

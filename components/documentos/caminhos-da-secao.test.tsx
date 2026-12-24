@@ -55,7 +55,7 @@ describe("caminhos da seção", () => {
     const botao = await screen.findByRole("button", { name: /Gerar com IA/ })
     await waitFor(() =>
       expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
-        "A IA lê seções de até 40.000 caracteres, e esta tem 40.001.",
+        "A IA lê seções de até 40.000 caracteres, sem contar tabelas, e esta tem 40.001.",
       ),
     )
     expect(botao).toBeDisabled()

@@ -18,7 +18,7 @@ import {
   useTrocarOndeSeLe,
 } from "@/lib/api/hooks"
 import { ehLimiteDaIa, MOTIVO_DO_LIMITE_ESGOTADO } from "@/lib/api/limite-da-ia"
-import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
+import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { compararRevisao, revisaoMudouOTexto } from "@/lib/documentos/revisao"
 import {
   abertos,
@@ -130,7 +130,7 @@ export function RevisaoComIa({
       sugestoes: [],
       semMudanca: 0,
       falhas: [],
-      grandes: grandes.map((secao) => ({ titulo: secao.titulo, tamanho: secao.conteudo.length })),
+      grandes: grandes.map((secao) => ({ titulo: secao.titulo, tamanho: tamanhoParaAIa(secao.conteudo) })),
       vazias: secoes.filter((secao) => secao.conteudo.trim() === "").map((secao) => secao.titulo),
     }
     for (const [indice, secao] of revisaveis.entries()) {
@@ -295,7 +295,7 @@ export function RevisaoComIa({
       )}
       {resultado && resultado.grandes.length > 0 && (
         <InfoBanner tone="info">
-          Não revisadas, porque a IA revisa seções de até {formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres:{" "}
+          Não revisadas, porque a IA revisa seções de até {formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas:{" "}
           {`${resultado.grandes.map((g) => `${g.titulo} tem ${formatContagemBR(g.tamanho)} caracteres`).join("; ")}.`}{" "}
           Revise à mão ou tire as alternativas da minuta que não se aplicam.
         </InfoBanner>

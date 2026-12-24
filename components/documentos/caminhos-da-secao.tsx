@@ -12,7 +12,7 @@ import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
 import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
-import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
+import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
 import type { OrigemUsada } from "@/lib/types"
 
@@ -95,7 +95,7 @@ export function CaminhosDaSecao({
   const semTeto = estado === "sem-teto"
   const origens = setTexto ? [...preenchimentos, ...(editor?.preenchimentos ?? [])] : []
   // A minuta da AGU de uma seção chega a 36 mil caracteres, e a IA recebe até
-  // 20 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
+  // 40 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
   const grandeDemais = textoGrandeDemaisParaAIa(texto)
 
   if (somenteLeitura) return null
@@ -110,7 +110,7 @@ export function CaminhosDaSecao({
         : semTeto
           ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
           : grandeDemais
-            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, e esta tem ${formatContagemBR(texto?.length ?? 0)}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
+            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas, e esta tem ${formatContagemBR(tamanhoParaAIa(texto))}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
             : null
   // De onde a IA tira o rascunho fica na dica do botão (§111): escrito no
   // cartão, repetia o que o próprio botão já diz.
