@@ -42,10 +42,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // O padrão do Playwright é metade das CPUs. No runner de 2 vCPU (repositório
-  // privado desde 19/12/2026) isso dá 1 worker, e as jornadas rodavam em fila
-  // com uma CPU parada: o passo passou de 2 para 5 minutos. No CI o piso é 2.
-  workers: process.env.CI ? Math.max(2, Math.floor(availableParallelism() / 2)) : undefined,
+  // O padrão do Playwright é metade das CPUs, e deixa máquina parada: o CI usa todas
+  // menos uma, com piso de 2 (o runner de repositório privado tem 2 vCPU).
+  workers: process.env.CI ? Math.max(2, availableParallelism() - 1) : undefined,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: ORIGEM,
