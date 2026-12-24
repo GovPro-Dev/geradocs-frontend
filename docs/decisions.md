@@ -2083,4 +2083,5 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O relatório de cobertura só é enviado quando o job falha**, que é quando alguém o abre.
 - **`overwrite` no resultado das partes:** repetir só a parte que falhou não esbarra no arquivo da tentativa anterior.
 - **Publicação num job só.** O segundo job esperava uns 8 s por outra máquina para um passo de 6 s. O artefato leva o número da tentativa no nome, porque a publicação recusa dois iguais.
-- **Descartado, com medida ou conferência:** navegador em cache (o download já acaba antes do build), telas sem isolamento (27 testes falham, e os outros poderiam passar pelo estado alheio) e dividir os arquivos de teste maiores (1 s, e quem fecha o PR passa a ser a jornada).
+- **Medido:** o PR fechou em 70 s, com a Cobertura pronta aos 54 s. Quem fecha agora é a jornada, e o piso dela são duas jornadas de 18 e 10 s que conferem espera de verdade (a análise de 6 s na tela e a CPU lenta).
+- **Descartado, com medida ou conferência:** 7 ou 8 partes de jornada no lugar de partes de teste (não encurtou), navegador em cache (o download já acaba antes do build), telas sem isolamento (27 testes falham, e os outros poderiam passar pelo estado alheio) e dividir os arquivos de teste maiores (1 s, e quem fecha o PR passa a ser a jornada).
