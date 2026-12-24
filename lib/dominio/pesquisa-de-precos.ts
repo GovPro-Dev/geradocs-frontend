@@ -422,6 +422,8 @@ function contratacoesDeOrigem(itens: ItemPesquisado[]): string[] {
         : [],
     ),
   )
+  // O Banco de Preços em Saúde guarda a data da compra, e não a do resultado.
+  const comDataDaCompra = itens.some((item) => item.coletas.some((c) => c.origem?.base === "HEALTH_PRICE_BANK"))
   return linhas.length === 0
     ? []
     : [
@@ -433,7 +435,7 @@ function contratacoesDeOrigem(itens: ItemPesquisado[]): string[] {
             "Comprador",
             "Município/UF",
             "Número de controle",
-            "Data do resultado",
+            comDataDaCompra ? "Data do resultado ou da compra" : "Data do resultado",
             "Data da consulta",
           ],
           ...linhas,

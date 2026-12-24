@@ -361,6 +361,15 @@ describe("quem comprou, na série de preços (§188)", () => {
     ])
   })
 
+  it("com preço do Banco de Preços em Saúde, a coluna diz que a data pode ser a da compra", () => {
+    const daSaude = coleta("Losartana", "Banco de Preços em Saúde", "0,0749", {
+      origem: origem({ base: "HEALTH_PRICE_BANK" }),
+    })
+    const tabela = segundaTabela(textoDaSerie(porItem([daSaude])))
+    expect(tabela?.[0]?.[5]).toBe("Data do resultado ou da compra")
+    expect(tabela?.[1]?.[5]).toBe("10/05/2026")
+  })
+
   it("sem preço importado, a tabela das contratações não aparece", () => {
     const texto = textoDaSerie(porItem([coleta("Papel A4", "Loja", "26,00")]))
     expect(segundaTabela(texto)).toBeUndefined()
