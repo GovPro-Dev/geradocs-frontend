@@ -967,3 +967,31 @@ describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
     expect(screen.queryByText("Anexo: Comprovantes dos Preços")).not.toBeInTheDocument()
   })
 })
+
+describe("a minuta da Ata na etapa final do Edital (§188)", () => {
+  it("no registro de preços, a dica aparece e a geração segue", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/contracting-contexts`, () =>
+        HttpResponse.json({
+          catalogVersion: "2026-11",
+          contexts: [
+            { code: "REGISTRO_DE_PRECOS", title: "Registro de preços", description: "", confirmed: true, topics: [] },
+          ],
+        }),
+      ),
+    )
+    renderizar(
+      <EtapaFinal
+        processoId={PROCESSO}
+        tipo="Edital"
+        secoes={[secao("1", true, "Completo", "Objeto.")]}
+        jaGerado={false}
+        pendente={false}
+        onGerar={vi.fn()}
+        onVisualizar={vi.fn()}
+      />,
+    )
+    expect(await screen.findByText(/anexe à parte a minuta da Ata/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
+  })
+})

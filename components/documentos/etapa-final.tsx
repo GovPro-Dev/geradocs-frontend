@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconDownload, IconEye } from "@/components/ui/icons"
-import { AnexosDoArquivo } from "@/components/documentos/anexos-do-arquivo"
+import { AnexosDoArquivo, DicaDaMinutaDaAta } from "@/components/documentos/anexos-do-arquivo"
 import { ElementosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
 import { EstruturaDoDocumento } from "@/components/documentos/estrutura-do-documento"
@@ -91,6 +91,7 @@ function ConferenciasDoDocumento({
   return (
     <>
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      <DicaDaMinutaDaAta processoId={processoId} tipo={tipo} />
       <SecoesComPrecosAntigos secoes={secoes} onIrParaSecao={onIrParaSecao} />
       {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
       {falhou && (

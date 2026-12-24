@@ -216,6 +216,10 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/check`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
+  // Os contextos da contratação (ADR-061): nenhum confirmado. O edital e o aviso perguntam na etapa final (§188).
+  http.get(`${API}/procurement-processes/:id/contracting-contexts`, () =>
+    HttpResponse.json({ catalogVersion: "2026-11", contexts: [], natures: [] }),
+  ),
   // As condições da compra que os documentos já dizem (§180): nenhum documento disse nada.
   http.get(`${API}/procurement-processes/:id/purchase-conditions`, () => HttpResponse.json([])),
   // As alternativas de mercado do ETP (§181): por padrão, nenhuma. Quem testa a solução escolhida declara a sua.
