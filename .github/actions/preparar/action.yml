@@ -17,11 +17,12 @@ runs:
         node-version-file: .nvmrc
         package-manager-cache: false
 
+    # O package.json entra na chave para o `npm ci` rodar, e reprovar, quando ele muda sem o lock.
     - id: cache
       uses: actions/cache/restore@v6
       with:
         path: node_modules
-        key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+        key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json') }}
         lookup-only: ${{ inputs.instalar }}
 
     - if: inputs.instalar == 'true' || steps.cache.outputs.cache-hit != 'true'

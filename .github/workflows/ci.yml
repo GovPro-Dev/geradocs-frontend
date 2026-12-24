@@ -157,7 +157,7 @@ jobs:
       # Uma parte vermelha não esconde o resultado das outras.
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6]') }}
+        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -247,7 +247,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5]') }}
+        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6]') }}
     steps:
       - uses: actions/checkout@v7
 
