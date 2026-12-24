@@ -624,7 +624,7 @@ function LinhaDaColeta({
           </div>
         </div>
         {!encerrado && !desconsiderando && !retirando && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             {/* O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido. */}
             {!coleta.origem && (
               <Button size="sm" variant="secondary" onClick={onEditar}>

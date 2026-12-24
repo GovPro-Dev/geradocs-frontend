@@ -252,7 +252,12 @@ test.describe("pesquisa de preços", () => {
     await verBuscas.click()
     await expect(page.getByRole("list", { name: "Buscas realizadas" })).toContainText("Ana Souza")
 
-    await page.getByRole("button", { name: /^Retirar/ }).first().click()
+    // Os botões do preço quebram de linha: nenhum passa da borda do quadro.
+    const retirar = page.getByRole("button", { name: /^Retirar/ }).first()
+    const bordaDireita = (el: Element) => el.getBoundingClientRect().right
+    const daLinha = await page.getByRole("listitem").filter({ has: retirar }).first().evaluate(bordaDireita)
+    expect(await retirar.evaluate(bordaDireita)).toBeLessThanOrEqual(daLinha)
+    await retirar.click()
     await page.getByRole("button", { name: "Preço repetido." }).click()
     // O botão vermelho claro é do sistema de design, igual em toda confirmação do produto: o contraste dele fica fora daqui.
     const { violations } = await new AxeBuilder({ page }).exclude("button.text-danger").analyze()
