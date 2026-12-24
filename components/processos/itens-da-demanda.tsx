@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 
 import { Button, Dropdown, FormField, Input, MoneyInput, QuantityInput } from "@/components/ui"
 import { IconCheck, IconPencil, IconPlus, IconTrash, IconX } from "@/components/ui/icons"
+import { SugestaoDoCodigo } from "@/components/processos/sugestao-do-codigo"
 import { CampoDeUnidade } from "@/components/shared/campo-de-unidade"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
@@ -340,6 +341,7 @@ function FormularioDoItem({
   const [quantidade, setQuantidade] = useState(inicial?.item.quantidade ?? "")
   const [valorUnitario, setValorUnitario] = useState(inicial?.item.valorUnitario ?? "")
   const [codigoCatalogo, setCodigoCatalogo] = useState(inicial?.item.codigoCatalogo ?? "")
+  const campoDoCodigo = useId()
   // Com um DFD só não há escolha a fazer, e deixar o campo em branco seria
   // pedir à pessoa que confirmasse o óbvio.
   const [dfdId, setDfdId] = useState(inicial?.dfd.id ?? (dfds.length === 1 ? dfds[0]!.id : ""))
@@ -422,6 +424,7 @@ function FormularioDoItem({
         */}
         <FormField label="CATMAT/CATSER">
           <Input
+            id={campoDoCodigo}
             value={codigoCatalogo}
             onChange={(e) => setCodigoCatalogo(e.target.value.replace(/\D/g, "").slice(0, 9))}
             inputMode="numeric"
@@ -429,6 +432,15 @@ function FormularioDoItem({
           />
         </FormField>
       </div>
+
+      <SugestaoDoCodigo
+        descricao={descricao}
+        onUsar={(codigo) => {
+          setCodigoCatalogo(codigo)
+          // O quadro fecha e leva o botão clicado: o foco vai ao campo que ele preencheu.
+          document.getElementById(campoDoCodigo)?.focus()
+        }}
+      />
 
       {/*
         Os botões vêm primeiro e o motivo ao lado deles: com o texto na frente,

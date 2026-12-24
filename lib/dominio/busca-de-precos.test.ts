@@ -13,6 +13,7 @@ import {
   municipioProcuravel,
   nomeDoMunicipio,
   orgaoDoCandidato,
+  procuravelNoCatalogo,
   textoInicial,
   ESFERAS_DA_BUSCA,
   etiquetaDaIa,
@@ -362,5 +363,12 @@ describe("busca por texto", () => {
       "MUNICIPIO DE TESTE",
     )
     expect(orgaoDoCandidato({ orgao: null, uf: "ES", municipio: "Vila Velha" }, true)).toBe("Órgão não informado")
+  })
+})
+
+describe("procuravelNoCatalogo", () => {
+  it("pede uma palavra com três letras ou um número, como o servidor", () => {
+    for (const texto of ["", "  ", "a", "de", "para", "dos", "kg", "-- .", "É um"]) expect(procuravelNoCatalogo(texto)).toBe(false)
+    for (const texto of ["pá 10", "Giz", "A4", "75g", "Óleo", "caneta azul"]) expect(procuravelNoCatalogo(texto)).toBe(true)
   })
 })

@@ -19,6 +19,7 @@ type FonteApi = components["schemas"]["PublicPriceSourceView"];
 type ImportacaoApi = components["schemas"]["PublicPriceImportResponse"];
 type TriagemApi = components["schemas"]["PublicPriceTriageResponse"];
 type SugestoesApi = components["schemas"]["CatalogSuggestionsResponse"];
+type CatalogoApi = components["schemas"]["CatalogItemsResponse"];
 type SimilaresApi = components["schemas"]["SimilarPurchasesResponse"];
 type SimilarApi = components["schemas"]["SimilarPurchaseCandidateView"];
 type MunicipioApi = components["schemas"]["MunicipalityView"];
@@ -508,6 +509,38 @@ export async function sugerirCodigosDoCatalogo(
     })),
     catalogoCarregado: resposta.mirror.some((espelho) => espelho.items > 0),
     usoPendente: resposta.usagePending === true,
+  };
+}
+
+export type ItemDoCatalogo = Pick<SugestaoDeCodigo, "tipo" | "codigo" | "nome" | "descricao">;
+
+export interface AchadosNoCatalogo {
+  itens: ItemDoCatalogo[];
+  /** Os catálogos que esta instalação ainda não carregou: sobre eles a busca vazia não diz nada. */
+  semCarga: TipoDoCatalogo[];
+}
+
+/** O servidor recusa a busca no catálogo com mais de 200 caracteres. */
+const MAXIMO_DA_BUSCA_NO_CATALOGO = 200;
+
+/**
+ * Procura no catálogo espelhado pelo texto (§188). Não depende de processo nem de item gravado, e não consulta a base
+ * pública: serve ao item da demanda, onde o código é só sugerido.
+ */
+export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): Promise<AchadosNoCatalogo> {
+  const parametros = new URLSearchParams({ query: texto.trim().slice(0, MAXIMO_DA_BUSCA_NO_CATALOGO).trim() });
+  if (tipo) parametros.set("kind", tipo);
+  const resposta = await requisicaoProtegida<CatalogoApi>(`/catalog-items?${parametros}`);
+  return {
+    itens: resposta.items.map((item) => ({
+      tipo: item.kind,
+      codigo: item.code,
+      nome: item.name,
+      descricao: item.description,
+    })),
+    semCarga: (["MATERIAL", "SERVICE"] as const).filter(
+      (catalogo) => !resposta.mirror.some((espelho) => espelho.kind === catalogo && espelho.items > 0),
+    ),
   };
 }
 

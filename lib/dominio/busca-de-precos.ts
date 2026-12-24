@@ -259,6 +259,19 @@ export function pendentesDeTriagem(
     .map((candidato) => candidato.registro)
 }
 
+/** As palavras que o servidor da API não procura no catálogo. */
+const VAZIAS_NO_CATALOGO = new Set(["das", "dos", "para", "com", "por", "uma", "nos", "nas"])
+
+/** Se o texto tem o que procurar no catálogo: uma palavra com três letras ou um número. Sem isso o servidor recusa. */
+export function procuravelNoCatalogo(texto: string): boolean {
+  return texto
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((palavra) => /\d/.test(palavra) || (palavra.length >= 3 && !VAZIAS_NO_CATALOGO.has(palavra)))
+}
+
 /** O texto por onde a busca por texto do item começa: a descrição dele, até o que o servidor lê. */
 export function textoInicial(descricao: string): string {
   return descricao.trim().slice(0, MAXIMO_DO_TEXTO_DA_BUSCA)

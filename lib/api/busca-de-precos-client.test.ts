@@ -523,6 +523,41 @@ describe("sugestão de código do catálogo", () => {
   })
 })
 
+/** O catálogo espelhado, sem processo nem item (§188): serve ao item da demanda, que ainda não foi gravado. */
+describe("procurar no catálogo", () => {
+  it("manda o texto e o tipo pedidos, e lê os itens e o que ainda não foi carregado", async () => {
+    const pedidos: Record<string, string>[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/catalog-items`, ({ request }) => {
+        pedidos.push(Object.fromEntries(new URL(request.url).searchParams))
+        return HttpResponse.json({
+          items: [
+            { kind: "MATERIAL", code: "461819", name: "PAPEL A4", description: "PAPEL A4, 75 G/M2", active: true, matched: 2, matchedInName: 2 },
+          ],
+          terms: ["papel", "a4"],
+          mirror: [{ kind: "MATERIAL", items: 347425 }, { kind: "SERVICE", items: 0 }],
+        })
+      }),
+    )
+    const { procurarNoCatalogo } = await cliente()
+
+    expect(await procurarNoCatalogo("  papel a4 ")).toEqual({
+      itens: [{ tipo: "MATERIAL", codigo: "461819", nome: "PAPEL A4", descricao: "PAPEL A4, 75 G/M2" }],
+      semCarga: ["SERVICE"],
+    })
+    await procurarNoCatalogo("x".repeat(250), "SERVICE")
+
+    expect(pedidos).toEqual([{ query: "papel a4" }, { query: "x".repeat(200), kind: "SERVICE" }])
+  })
+
+  it("o catálogo que o servidor não menciona também está sem carga", async () => {
+    servidor.use(http.get(`${urlDaApi}/catalog-items`, () => HttpResponse.json({ items: [], terms: [], mirror: [] })))
+    const { procurarNoCatalogo } = await cliente()
+
+    expect(await procurarNoCatalogo("papel")).toEqual({ itens: [], semCarga: ["MATERIAL", "SERVICE"] })
+  })
+})
+
 describe("reconferir a origem", () => {
   it("pede a conferência da coleta, sem corpo", async () => {
     let pedido = ""

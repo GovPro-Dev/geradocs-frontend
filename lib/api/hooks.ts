@@ -60,6 +60,7 @@ import {
   importarPrecosPublicos,
   lerMunicipioDeReferencia,
   procurarMunicipios,
+  procurarNoCatalogo,
   reconferirOrigemDaColeta,
   sugerirCodigosDoCatalogo,
   triarPrecosDoIndice,
@@ -68,6 +69,7 @@ import {
   type EscolhidoParaImportar,
   type FiltrosDaBusca,
   type FiltrosDaBuscaPorTexto,
+  type TipoDoCatalogo,
 } from "@/lib/api/busca-de-precos-client"
 import {
   consultarExemplosDeMercado,
@@ -306,6 +308,7 @@ export const chaves = {
   triagemDePrecos: (processoId: string) => ["triagem-de-precos", processoId] as const,
   sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
     ["sugestoes-de-codigo", processoId, itemId, texto] as const,
+  catalogo: (texto: string, tipo: TipoDoCatalogo | "") => ["catalogo", texto, tipo] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
@@ -2377,6 +2380,17 @@ export function useSugestoesDeCodigo(processoId: string, itemId: string, texto: 
     staleTime: 5 * 60 * 1000,
     // A base pode demorar para dizer o uso de uma família: o servidor da API responde logo e segue perguntando.
     refetchInterval: (consulta) => intervaloDaSugestao(consulta.state.data?.usoPendente, consulta.state.dataUpdateCount),
+  })
+}
+
+/** Os itens do catálogo que casam com o texto. Só procura quando a pessoa pede: sem texto, nada é consultado. */
+export function useProcurarNoCatalogo(texto: string, tipo: TipoDoCatalogo | "") {
+  return useQuery({
+    queryKey: chaves.catalogo(texto, tipo),
+    queryFn: () => procurarNoCatalogo(texto, tipo || undefined),
+    enabled: texto !== "",
+    retry: false,
+    staleTime: 5 * 60 * 1000,
   })
 }
 
