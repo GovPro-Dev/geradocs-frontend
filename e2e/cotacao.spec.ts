@@ -204,6 +204,73 @@ test.describe("pesquisa de preços", () => {
     await expect(page.getByText("R$ 15.000,00").first()).toBeVisible()
   })
 
+  test("as buscas ficam recolhidas, a retirada leva o motivo e o valor preliminar é dito, no celular (§188)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const precos = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 30)]
+    const serie = await comColetas(page, precos)
+    await comCotacao(page)
+    await comPrecoDeReferencia(page, () => ({ ...referenciaDoPapel(precos, true), preliminary: true }))
+    await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
+      rota.fulfill({
+        json: {
+          searches: [
+            {
+              itemId: ITEM_PESQUISADO,
+              item: "Papel A4",
+              source: "COMPRAS_GOV_PRICE_SEARCH",
+              sourceLabel: "Compras.gov.br",
+              catalogKind: "MATERIAL",
+              query: "461819",
+              uf: "ES",
+              sphere: "MUNICIPAL",
+              scope: null,
+              from: "2025-12-24",
+              to: "2026-12-24",
+              state: "ANSWERED",
+              found: 0,
+              searchedBy: "Ana Souza",
+              searchedAt: "2026-12-24T15:00:00Z",
+            },
+          ],
+        },
+      }),
+    )
+    const retiradas: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/price-quotes/*/removal`, async (rota) => {
+      retiradas.push(rota.request().postDataJSON())
+      serie.splice(0, 1)
+      await rota.fulfill({ status: 204 })
+    })
+
+    await abrir(page, "Preços Coletados")
+    const verBuscas = page.getByRole("button", { name: "Ver Buscas" })
+    await expect(verBuscas).toHaveAttribute("aria-expanded", "false")
+    await verBuscas.click()
+    await expect(page.getByRole("list", { name: "Buscas realizadas" })).toContainText("Ana Souza")
+
+    await page.getByRole("button", { name: /^Retirar/ }).first().click()
+    await page.getByRole("button", { name: "Preço repetido." }).click()
+    // O botão vermelho claro é do sistema de design, igual em toda confirmação do produto: o contraste dele fica fora daqui.
+    const { violations } = await new AxeBuilder({ page }).exclude("button.text-danger").analyze()
+    expect(
+      violations
+        .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))
+        .flatMap((v) => v.nodes.filter((no) => !/text-on-dark-\d+/.test(no.html)).map((no) => `${v.id}: ${no.html}`)),
+    ).toEqual([])
+    await page.getByRole("button", { name: "Confirmar" }).click()
+    await expect.poll(() => retiradas).toEqual([{ reason: "Preço repetido." }])
+    await expect(page.getByText("R$ 20,00")).toHaveCount(0)
+
+    await abrir(page, "Metodologia e Preço de Referência")
+    await expect(page.getByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeVisible()
+    // A tela não rola para o lado no celular.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
   test("o preço que destoa é apontado, e não descartado", async ({ page }) => {
     await comSessao(page)
     await comProcessoEDocumento(page)

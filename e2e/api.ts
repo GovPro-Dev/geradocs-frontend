@@ -323,7 +323,7 @@ export async function comProcessoEDocumento(page: Page) {
   // rota a consulta caía na listagem e virava erro. O teste que precisa do cálculo registra a própria
   // depois desta, e a registrada por último vence.
   await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
-    rota.fulfill({ json: { items: [], total: 0, complete: false } }),
+    rota.fulfill({ json: { items: [], total: 0, complete: false, preliminary: false } }),
   )
   // O que se cota (§181): sem outra solução escolhida, valem os itens dos DFDs.
   await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
@@ -341,6 +341,7 @@ export async function comProcessoEDocumento(page: Page) {
         source: "DECLARED",
         declared: processo.estimatedValue,
         declaredDiffers: false,
+        preliminary: false,
       },
     }),
   )
@@ -363,6 +364,10 @@ export async function comProcessoEDocumento(page: Page) {
   // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
   await page.route(`${API}/procurement-processes/*/price-research/supplier-requests`, (rota) =>
     rota.fulfill({ json: [] }),
+  )
+  // As buscas já feitas em base pública (§188): nenhuma.
+  await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
+    rota.fulfill({ json: { searches: [] } }),
   )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
