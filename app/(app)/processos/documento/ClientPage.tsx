@@ -846,7 +846,12 @@ export default function EditorDocumento() {
     texto: orientacaoDaSecao.texto,
     onTexto: (texto: string) => setOrientacao({ secao: activeSection, texto, avisos: [] }),
     avisos: orientacaoDaSecao.avisos,
-    fontes: fontesDaIa(tipo, activeSection),
+    fontes: fontesDaIa(tipo, active, {
+      comModelo: documento.data?.estrutura.codigoDoModelo !== undefined,
+      semOrcamento,
+      origens,
+      comExemplos: (exemplos.data?.quantidade ?? 0) > 0,
+    }),
     escrevendo: revelacao.escrevendo,
     // A base do rascunho fica no rodapé do bloco da IA, recolhida (§112).
     ...(fontesDoRascunho

@@ -22,7 +22,7 @@ export interface OrientacaoDaIa {
   avisos: string[]
   /** Por que a curadoria recusou a orientação. */
   erro?: string
-  /** O que a IA lê nesta seção, dito no cartão ("no DFD e no processo"). */
+  /** O que a IA lê nesta seção, dito na dica do botão ("no DFD, no processo e nas normas"). */
   fontes?: string
   /** A resposta chegou e o texto está sendo escrito no campo (§107). */
   escrevendo?: boolean
