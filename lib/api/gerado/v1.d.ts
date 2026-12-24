@@ -2694,6 +2694,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchase-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchAlternativePurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases": {
         parameters: {
             query?: never;
@@ -12537,6 +12553,39 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SolutionProposalResponse"];
+                };
+            };
+        };
+    };
+    searchAlternativePurchases: {
+        parameters: {
+            query: {
+                from?: null | string;
+                itemId: string;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                query?: null | string;
+                scope?: "OWN" | "REGISTRY" | null;
+                size?: number | null;
+                sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SimilarPurchasesResponse"];
                 };
             };
         };

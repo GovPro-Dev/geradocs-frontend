@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import { Button, Tag } from "@/components/ui"
@@ -7,7 +8,8 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
-import type { AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
+import { rotaDoEditor } from "@/lib/documentos/rotas"
+import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -200,6 +202,37 @@ export function AvisosDeCoerencia({
           </LinhaDeAtencao>
         )
       })}
+    </section>
+  )
+}
+
+/**
+ * Os avisos da pesquisa de preços (§188): o preço que venceu, no edital e no
+ * aviso, e a estimativa que a Cotação ainda não confirmou, no TR. Saem da
+ * pesquisa, e não do texto: não há "Ciente", e somem quando a Cotação é
+ * renovada ou a publicação é declarada.
+ */
+export function AvisosDaPesquisa({ processoId, avisos }: { processoId: string; avisos: AvisoDaPesquisa[] }) {
+  const podeMudar = !useSomenteLeitura()
+  if (avisos.length === 0) return null
+
+  return (
+    <section aria-label="Avisos da pesquisa de preços" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="m-0 font-display text-base font-bold text-text-1">
+          Avisos da Pesquisa de Preços ({avisos.length})
+        </h3>
+        {podeMudar && (
+          <Link href={rotaDoEditor(processoId, "Cotação")} className="text-sm font-semibold text-royal">
+            Abrir a Cotação
+          </Link>
+        )}
+      </div>
+      {avisos.map((aviso) => (
+        <LinhaDeAtencao key={aviso.codigo} fraseLonga>
+          {aviso.mensagem} <span className="text-xs">{aviso.fundamento}</span>
+        </LinhaDeAtencao>
+      ))}
     </section>
   )
 }

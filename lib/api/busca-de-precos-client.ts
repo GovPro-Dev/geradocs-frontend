@@ -54,6 +54,8 @@ export interface FiltrosDaBusca {
 
 /** O que a busca por texto aceita. Sem texto, o servidor usa a descrição do item. */
 export interface FiltrosDaBuscaPorTexto {
+  /** A alternativa a que se vai ligar a contratação: a busca não fica nas da pesquisa de preços (§188). */
+  alternativaId?: string;
   /** Sem ele, todas as compras. */
   escopo?: EscopoDaBusca;
   texto?: string;
@@ -343,7 +345,12 @@ export async function buscarPrecosPorTexto(
   }
   if (filtros.uf) parametros.set("uf", filtros.uf);
   if (filtros.esfera) parametros.set("sphere", filtros.esfera);
-  const busca = await requisicaoProtegida<SimilaresApi>(rota(processoId, itemId, `similar-purchases?${parametros}`));
+  if (filtros.alternativaId) parametros.set("itemId", itemId);
+  const busca = await requisicaoProtegida<SimilaresApi>(
+    filtros.alternativaId
+      ? `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(filtros.alternativaId)}/purchase-candidates?${parametros}`
+      : rota(processoId, itemId, `similar-purchases?${parametros}`),
+  );
   return {
     consulta: null,
     unidadeDoItem: busca.item.unit ?? null,

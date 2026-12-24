@@ -11,7 +11,11 @@ import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
-import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
+import {
+  DOCUMENTO_INCORPORADO,
+  documentosConsultados,
+  separarAvisosDoRascunho,
+} from "@/lib/documentos/avisos-do-rascunho"
 import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
 import type { OrigemUsada } from "@/lib/types"
@@ -395,9 +399,6 @@ function contagem(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
 }
 
-/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
-const DOCUMENTO_INCORPORADO = "Documento incorporado"
-
 /**
  * A base do rascunho da IA, no rodapé do bloco (§112).
  *
@@ -411,7 +412,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   const detalhesId = useId()
   const avisos = separarAvisosDoRascunho(fontes.warnings)
   // Os documentos incorporados que a IA consultou (§159) vêm entre os dados de origem; a seção os mostra à parte.
-  const consultados = fontes.evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
+  const consultados = documentosConsultados(fontes)
   const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
   const partes = [
     contagem(dados.length, "dado de origem", "dados de origem"),

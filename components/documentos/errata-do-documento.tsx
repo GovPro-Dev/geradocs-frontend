@@ -5,6 +5,7 @@ import { useState } from "react"
 import { TextoComTabelas } from "@/components/documentos/texto-com-tabelas"
 import { Button, Dropdown, InfoBanner } from "@/components/ui"
 import { Lista } from "@/components/shared/lista"
+import { BLOCOS_DEPOIS_DAS_SECOES } from "@/lib/api/authoring-client"
 import { useComparacaoDeVersoes, useVersaoZero, useVersoesComTexto } from "@/lib/api/hooks"
 import type { TipoDocumento } from "@/lib/types"
 
@@ -104,7 +105,10 @@ export function ErrataDoDocumento({
           {comparacao.data.errata.map((entrada) => (
             <li key={entrada.id}>
               <div className="text-base font-semibold text-text-1">
-                <span className="mr-1.5 font-mono text-xs text-text-muted">{entrada.id}.</span>
+                {/* O anexo não tem número: o código dele não é para ler. */}
+                {!BLOCOS_DEPOIS_DAS_SECOES.includes(entrada.id) && (
+                  <span className="mr-1.5 font-mono text-xs text-text-muted">{entrada.id}.</span>
+                )}
                 {entrada.titulo}
                 {entrada.paginaDoOriginal !== undefined && (
                   <span className="ml-2 text-sm font-normal text-text-muted">

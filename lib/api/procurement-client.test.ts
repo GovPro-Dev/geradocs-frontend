@@ -59,6 +59,23 @@ describe("listarProcessos", () => {
     expect(resultado.itens[0]?.valorEstimado).toBe(485000)
   })
 
+  it("traz o valor da contratação, que vem só na lista, ao lado do declarado (§188)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(
+          pagina([
+            { ...processoApi, contractValue: 512340.5, contractValueSource: "PRICE_RESEARCH" },
+            { ...processoApi, contractValue: null, contractValueSource: "NONE" },
+          ]),
+        ),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+    const { itens } = await listarProcessos({})
+    expect(itens[0]).toMatchObject({ valorEstimado: 485000, valorDaContratacao: 512340.5 })
+    expect(itens[1]).not.toHaveProperty("valorDaContratacao")
+  })
+
   it("mantém a ordem do servidor e traz a última movimentação da trilha", async () => {
     // O servidor ordena pela trilha; a interface não reordena por conta própria.
     const mexidoAgora = {

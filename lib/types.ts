@@ -217,6 +217,11 @@ export interface Processo {
   justificativaEncerramento?: string
   /** Valor estimado em centavos não — em reais (number); formatar com formatBRL. */
   valorEstimado: number
+  /**
+   * O valor da contratação, o da pesquisa de preços ou o declarado (§175), que o servidor manda só na lista (§188).
+   * A tela mostra ele e, na falta, o estimado.
+   */
+  valorDaContratacao?: number
   responsavel: string
   /** O id de quem responde pelo processo; a capa o troca (ADR-061). */
   responsavelId?: string
@@ -333,6 +338,8 @@ export interface SecaoDocumento {
    * criada por quem elabora o documento, e nunca é indispensável (ADR-018).
    */
   origem: "catalogo" | "servidor"
+  /** A pesquisa de preços mudou depois de a seção da Cotação ser escrita (§188). Salvar a seção tira o aviso. */
+  precosDesatualizados?: true
   /**
    * Seção do servidor incluída a partir de um tópico de contexto da
    * contratação (ADR-061 do back-end): tem fundamento e orientação do
@@ -1696,9 +1703,17 @@ export interface OrigemUsada {
   resumo: string
 }
 
+/** O que venceu na pesquisa de preços, no edital e no aviso, ou a estimativa preliminar, no TR (§188). */
+export interface AvisoDaPesquisa {
+  codigo: string
+  mensagem: string
+  fundamento: string
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
+  pesquisa: AvisoDaPesquisa[]
 }
 
 /** Uma manifestação na ordem das rodadas do quadro do caminho. */

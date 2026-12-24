@@ -439,11 +439,14 @@ describe("seções do documento", () => {
 
   it("revisar pede a revisão do texto e não grava a sugestão", async () => {
     const api = await fachadaLimpa()
-    const revisada = { texto: "Texto revisado.", consultados: ["TR, revisão 1 (vigente)"] }
-    vi.mocked(elaboracao.gerarSecaoComConsulta).mockResolvedValue(revisada)
+    const revisada = {
+      content: "Texto revisado.", missingFacts: [], warnings: [], guidanceWarnings: [],
+      evidence: [{ source: "Documento incorporado", fact: "TR, revisão 1 (vigente)" }],
+    }
+    vi.mocked(elaboracao.revisarSecaoComFontes).mockResolvedValue(revisada)
 
     await expect(api.revisarSecao(PROCESSO, "ETP", "1", "Texto.")).resolves.toEqual(revisada)
-    expect(elaboracao.gerarSecaoComConsulta).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "Texto.", "revisao")
+    expect(elaboracao.revisarSecaoComFontes).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "Texto.")
     expect(elaboracao.salvarSecao).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
+import { documentosConsultados } from "@/lib/documentos/avisos-do-rascunho"
 import { documentoApi, secaoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -248,23 +249,34 @@ describe("gerar texto da seção", () => {
   })
 
   it("a revisão devolve os documentos incorporados consultados, vazia quando o servidor não manda (§159)", async () => {
-    let consultados: string[] | undefined = ["TR, revisão 2 (vigente), p. 3"]
+    let evidence: object[] | undefined = [
+      { source: "Processo", fact: "Modalidade: pregão" },
+      { source: "Documento incorporado", fact: "TR, revisão 2 (vigente), p. 3" },
+    ]
+    const corpos: unknown[] = []
     servidor.use(
-      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
-        HttpResponse.json({ text: "Texto revisto.", ...(consultados ? { consultedDocuments: consultados } : {}) }),
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpos.push(await request.json())
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "1", content: "Texto revisto.", proposalId: "p-1",
+            missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."], ...(evidence ? { evidence } : {}),
+          })
+        },
       ),
     )
-    const { gerarSecaoComConsulta } = await carregarClienteLimpo()
+    const { revisarSecaoComFontes } = await carregarClienteLimpo()
 
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: ["TR, revisão 2 (vigente), p. 3"],
+    const revisada = await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto.")
+    expect(revisada).toMatchObject({
+      content: "Texto revisto.", proposalId: "p-1", missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."],
     })
-    consultados = undefined
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: [],
-    })
+    expect(documentosConsultados(revisada)).toEqual(["TR, revisão 2 (vigente), p. 3"])
+    evidence = undefined
+    expect(documentosConsultados(await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto."))).toEqual([])
+    // Sem apontamento, o pedido não leva o campo: é a revisão de sempre (§87).
+    expect(corpos[0]).toEqual({ draft: "Texto.", mode: "REVIEW" })
   })
 })
 
@@ -633,6 +645,34 @@ describe("elaboração na conclusão", () => {
       anexoNaTela,
     ])
     expect((await corpoDaVersaoVigente(PROCESSO, "Cotação")).at(-1)).toEqual(anexoNaTela)
+  })
+})
+
+describe("a Cotação com a pesquisa mudada depois de escrita (§188)", () => {
+  it("diz em cada seção se o texto é de antes dos preços de hoje", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>
+        HttpResponse.json({
+          ...documentoApi,
+          outdatedPriceSections: ["Seção 2"],
+          sections: documentoApi.sections.map((secao) => ({ ...secao, pricesOutdated: secao.sectionCode === "2" })),
+        }),
+      ),
+    )
+    const { abrirDocumento } = await carregarClienteLimpo()
+    const { secoes } = await abrirDocumento(PROCESSO, "Cotação")
+    expect(secoes.filter((secao) => secao.precosDesatualizados).map((secao) => secao.titulo)).toEqual(["Seção 2"])
+    expect(secoes[0]).not.toHaveProperty("precosDesatualizados")
+  })
+
+  it("os blocos depois das seções vêm na ordem do arquivo, com as justificativas antes dos outros anexos", async () => {
+    const { BLOCOS_DEPOIS_DAS_SECOES } = await carregarClienteLimpo()
+    expect(BLOCOS_DEPOIS_DAS_SECOES).toEqual([
+      "ANEXO_JUSTIFICATIVAS",
+      "ANEXO_PESQUISA_DIRETA",
+      "ANEXO_COMPROVANTES",
+      "ORCAMENTO_SIGILOSO",
+    ])
   })
 })
 

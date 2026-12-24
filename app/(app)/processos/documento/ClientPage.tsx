@@ -54,6 +54,7 @@ import { ClausulasCondicionais } from "@/components/documentos/clausulas-condici
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
+import { PrecosAntigosDaSecao } from "@/components/documentos/precos-antigos"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
@@ -1266,6 +1267,11 @@ export default function EditorDocumento() {
           {!naEtapaFinal && active?.avisosDeNorma?.length ? (
             <div className="mb-3">
               <AvisosDeNorma processoId={processoId} tipo={tipo} secao={active} onRetificar={retificarASecao} />
+            </div>
+          ) : null}
+          {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
+              <PrecosAntigosDaSecao secao={active} />
             </div>
           ) : null}
           {!naEtapaFinal && active ? (

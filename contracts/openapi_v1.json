@@ -19061,6 +19061,111 @@
         "tags" : [ "solution-proposal-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchase-candidates" : {
+      "get" : {
+        "operationId" : "searchAlternativePurchases",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alternativeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MATERIAL", "SERVICE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "scope",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OWN", "REGISTRY" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sphere",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "FEDERAL", "MUNICIPAL", "STATE" ],
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "null", "string" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : [ "null", "string" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SimilarPurchasesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alternative-purchase-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases" : {
       "post" : {
         "operationId" : "linkAlternativePurchase",

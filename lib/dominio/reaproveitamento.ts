@@ -8,9 +8,15 @@ export function jaEstaNoTexto(texto: string, trecho: string): boolean {
   return semLinhasEmBranco(texto).includes(semLinhasEmBranco(trecho).trim())
 }
 
-/** As origens que a seção pode trazer agora: com texto, e com um texto que ela ainda não tem. */
+/**
+ * As origens que a seção pode trazer agora: com texto, e com um texto que ela ainda não tem. A cópia que mudou tem o
+ * próprio aviso, que troca o trecho antigo: oferecê-la aqui deixaria os dois na seção (§188).
+ */
 export function origensParaTrazer(origens: OrigemDaSecao[], texto: string): OrigemDaSecao[] {
-  return origens.filter((origem) => origem.texto !== undefined && !jaEstaNoTexto(texto, origem.texto))
+  return origens.filter(
+    (origem) =>
+      origem.texto !== undefined && !(origem.mudou && !origem.lidaPelaIa) && !jaEstaNoTexto(texto, origem.texto),
+  )
 }
 
 /**

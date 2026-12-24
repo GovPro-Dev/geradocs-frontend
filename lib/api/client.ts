@@ -52,13 +52,13 @@ import {
   confirmarRetificacao,
   type ConfirmacaoDaRetificacao,
   corpoDaVersaoVigente,
-  gerarSecaoComConsulta,
-  type SecaoGerada,
   excluirSecao,
   historicoDeVersoes,
   previaDaTrocaDeModelo,
   reordenarSecoes,
   renomearSecao,
+  type RascunhoEtpComFontes,
+  revisarSecaoComFontes,
   salvarSecao,
   situacaoDaVersaoZero as situacaoDaVersaoZeroNaApi,
   trocarModeloDoDocumento,
@@ -395,16 +395,17 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
 /**
  * Pede ao servidor a revisão do texto da seção (§87).
  *
- * Devolve o texto revisado e os documentos incorporados consultados (§159), e
- * não grava nada: a sugestão só entra se quem assina aceitar.
+ * Devolve o texto revisado, os documentos incorporados consultados (§159), o
+ * que faltou à IA e os avisos dela (§188), e não grava nada: a sugestão só
+ * entra se quem assina aceitar.
  */
 export async function revisarSecao(
   processoId: string,
   tipo: TipoDocumento,
   secaoId: string,
   texto: string,
-): Promise<SecaoGerada> {
-  return gerarSecaoComConsulta(processoId, tipo, secaoId, texto, "revisao")
+): Promise<RascunhoEtpComFontes> {
+  return revisarSecaoComFontes(processoId, tipo, secaoId, texto)
 }
 
 /* ── Ciclo do processo ─────────────────────────────────────────────────────── */

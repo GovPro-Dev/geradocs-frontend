@@ -228,9 +228,9 @@ test("a revisão com IA para a seção da IA", async ({ page }) => {
     "3": "Os materiais devem atender às especificações do Termo de Referência, com entrega parcelada em lotes mensais.",
     "5": "Foram analisadas a aquisição direta e o registro de preços; o registro atende melhor à demanda variável das secretarias.",
   }
-  await page.route(`${API}/procurement-processes/*/documents/*/sections/*/generate`, (r) => {
+  await page.route(`${API}/procurement-processes/*/documents/*/sections/*/ai-draft-with-sources`, (r) => {
     const codigo = new URL(r.request().url()).pathname.split("/").at(-2) ?? "1"
-    return r.fulfill({ json: { text: SUGESTOES[codigo] ?? SUGESTOES["1"] } })
+    return r.fulfill({ json: { documentType: "ETP", sectionCode: codigo, content: SUGESTOES[codigo] ?? SUGESTOES["1"] } })
   })
   await page.goto(rota(`${EDITOR}&etapa=revisao`))
   await page.getByRole("button", { name: "Revisar com IA" }).click()

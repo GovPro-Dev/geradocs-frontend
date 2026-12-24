@@ -62,6 +62,8 @@ interface ProcessoApi {
   dispensationForm?: FormaDaDispensa | null;
   objectNature?: NaturezaDoObjeto | null;
   estimatedValue: number;
+  /** O valor da contratação, só na lista (ADR-172): sem pesquisa, o declarado. */
+  contractValue?: number | null;
   legalBasis?: string;
   urgency: boolean;
   documents: TipoDocumento[];
@@ -195,6 +197,7 @@ function mapear(item: ProcessoApi): Processo {
     encerradoEm: item.closedAt,
     justificativaEncerramento: item.closureNote,
     valorEstimado: Number(item.estimatedValue),
+    ...(item.contractValue == null ? {} : { valorDaContratacao: Number(item.contractValue) }),
     ...(item.dispensationGround
       ? { fundamentoDaDispensa: item.dispensationGround as FundamentoDaDispensa }
       : {}),
