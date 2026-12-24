@@ -2075,3 +2075,12 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **O Tailwind lê só `app`, `components` e `lib`.** Antes lia o projeto inteiro: 124 nomes que só existiam em documentação e skills iam para o CSS publicado. Nenhuma classe em uso saiu.
 - **Texto que nada lê não conta no comprovante da árvore** (`docs/**/*.md`, skills), e some do checkout antes dos testes: se um teste passar a ler algum, ele reprova.
 - **Descartado:** a "Cobertura" já ligada, esperando as partes. Pouparia uns 5 s em troca de lógica própria no gate dos 100%.
+
+## 186. Cobertura já ligada e publicação num job só (24/12/2026)
+
+- **Contexto.** Terceira análise do CI. Com a decisão 185 o PR fecha em 79 s em média (cinco execuções no GitHub), e nas cinco quem fechou foi a "Cobertura", de 22 a 28 s depois da última parte dos testes. Só uns 3 s disso eram a conta: o resto era esperar máquina, checkout, `node_modules` e envio.
+- **A "Cobertura" liga junto com os testes** e espera por eles já pronta (`scripts/ci/esperar_partes.sh`). Só segue com todas as partes verdes. Lista incompleta ou erro da API: espera. Parte com falha, cancelada ou pulada: reprova. A contagem dos resultados e o limiar de 100% não mudaram. Substitui o descarte da decisão 185, que estimava 5 s de ganho; medido, são uns 9 s.
+- **O relatório de cobertura só é enviado quando o job falha**, que é quando alguém o abre.
+- **`overwrite` no resultado das partes:** repetir só a parte que falhou não esbarra no arquivo da tentativa anterior.
+- **Publicação num job só.** O segundo job esperava uns 8 s por outra máquina para um passo de 6 s. O artefato leva o número da tentativa no nome, porque a publicação recusa dois iguais.
+- **Descartado, com medida ou conferência:** navegador em cache (o download já acaba antes do build), telas sem isolamento (27 testes falham, e os outros poderiam passar pelo estado alheio) e dividir os arquivos de teste maiores (1 s, e quem fecha o PR passa a ser a jornada).
