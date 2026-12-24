@@ -2085,3 +2085,10 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Publicação num job só.** O segundo job esperava uns 8 s por outra máquina para um passo de 6 s. O artefato leva o número da tentativa no nome, porque a publicação recusa dois iguais.
 - **Medido:** o PR fechou em 70 s, com a Cobertura pronta aos 54 s. Quem fecha agora é a jornada, e o piso dela são duas jornadas de 18 e 10 s que conferem espera de verdade (a análise de 6 s na tela e a CPU lenta).
 - **Descartado, com medida ou conferência:** 7 ou 8 partes de jornada no lugar de partes de teste (não encurtou), navegador em cache (o download já acaba antes do build), telas sem isolamento (27 testes falham, e os outros poderiam passar pelo estado alheio) e dividir os arquivos de teste maiores (1 s, e quem fecha o PR passa a ser a jornada).
+
+## 187. CI e publicação em máquina ARM (24/12/2026)
+
+- **Medido no GitHub, no mesmo horário:** com a máquina ARM (`ubuntu-24.04-arm`) o PR fecha em 53 a 55 s; com a x64, em 70 a 75 s. Os mesmos testes e jornadas, todos verdes. As partes da jornada ficam mais parelhas e a máquina chega antes (fila de 4 s, no lugar de 6, com picos de 21).
+- **Custo:** zero enquanto o repositório for público. Privado, o minuto custa 17% menos.
+- **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
+- **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
