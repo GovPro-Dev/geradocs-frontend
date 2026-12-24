@@ -421,7 +421,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
-      {avisos.federais.map((aviso) => (
+      {avisos.aVista.map((aviso) => (
         <InfoBanner key={aviso} tone="warning">
           {aviso}
         </InfoBanner>

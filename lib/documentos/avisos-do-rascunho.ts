@@ -6,17 +6,20 @@
  * integradas", com o nome errado, e no teste de tela em produção de 10/12/2026 ninguém o viu.
  */
 const INICIO_DO_AVISO_FEDERAL = "O texto traz referência do âmbito federal"
+/** O que a IA não trouxe nas duas tentativas: a frase do servidor ou o item que se compra (ADR-168 do back-end). */
+const INICIO_DO_QUE_FICOU_DE_FORA = "A IA deixou de fora"
 
 export interface AvisosDoRascunho {
-  /** Referências federais que ficaram no texto: aparecem logo abaixo da seção. */
-  federais: string[]
+  /** Referência federal que ficou no texto e o que a IA deixou de fora: aparecem logo abaixo da seção. */
+  aVista: string[]
   /** Os demais avisos da preparação, como as fontes que não entraram no pedido. */
   demais: string[]
 }
 
 export function separarAvisosDoRascunho(avisos: readonly string[]): AvisosDoRascunho {
-  const federais = avisos.filter((aviso) => aviso.startsWith(INICIO_DO_AVISO_FEDERAL))
-  return { federais, demais: avisos.filter((aviso) => !aviso.startsWith(INICIO_DO_AVISO_FEDERAL)) }
+  const ehAVista = (aviso: string) =>
+    aviso.startsWith(INICIO_DO_AVISO_FEDERAL) || aviso.startsWith(INICIO_DO_QUE_FICOU_DE_FORA)
+  return { aVista: avisos.filter(ehAVista), demais: avisos.filter((aviso) => !ehAVista(aviso)) }
 }
 
 /**
