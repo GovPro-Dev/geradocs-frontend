@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest"
 import { avisoDaGeracao, separarAvisosDoRascunho } from "./avisos-do-rascunho"
 
 describe("separarAvisosDoRascunho", () => {
-  it("deixa à vista a referência federal e o que a IA deixou de fora, separados dos demais", () => {
+  it("deixa à vista o que pede conferência, separado dos demais", () => {
     const federal =
       "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal; confira."
     const deFora = "A IA deixou de fora o que estava escrito. Se ainda vale, inclua de novo: “A entrega é central.”"
+    const lacuna = "Virou lacuna, porque o processo não registra o motivo. Se estiver certo, escreva de novo: “A.”"
+    const etp = "O texto cita o ETP, que não tem seção escrita para a IA consultar. Confira a citação."
     const fonte = "A pesquisa de preços não foi integrada ao pedido."
 
-    expect(separarAvisosDoRascunho([fonte, federal, deFora])).toEqual({
-      aVista: [federal, deFora],
+    expect(separarAvisosDoRascunho([fonte, federal, deFora, lacuna, etp])).toEqual({
+      aVista: [federal, deFora, lacuna, etp],
       demais: [fonte],
     })
   })
