@@ -848,6 +848,25 @@ describe("declararEstimativaReal", () => {
     expect(processo.estimativa).toEqual({ metodo: "mediana", fonte: "Painel de Preços" })
   })
 
+  it("o motivo da troca vai só quando há (§188)", async () => {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/${processoApi.id}/price-estimation`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json(processoApi)
+      }),
+    )
+    const { declararEstimativaReal } = await carregarClienteLimpo()
+
+    await declararEstimativaReal(processoApi.id, { metodo: "mediana", motivo: " Há preço muito acima dos outros. " })
+    await declararEstimativaReal(processoApi.id, { metodo: "media", motivo: " " })
+
+    expect(corpos).toEqual([
+      { method: "MEDIAN", source: null, reason: "Há preço muito acima dos outros." },
+      { method: "MEAN", source: null },
+    ])
+  })
+
   it("a forma que a tela não sabe nomear volta ao servidor como veio, e a forma escolhida passa na frente", async () => {
     const corpos: Record<string, unknown>[] = []
     servidor.use(
@@ -1649,22 +1668,49 @@ describe("coletas de preço", () => {
     expect(corpo.unit).toBe("")
   })
 
-  it("retirar a coleta chama a rota dela", async () => {
-    let chamada = ""
+  /* A rota passou do DELETE para o POST da retirada, que aceita o motivo (§188). */
+  it("retirar a coleta chama a rota da retirada, com o motivo quando há", async () => {
+    const pedidos: Array<{ coleta: string; corpo: unknown }> = []
     servidor.use(
-      http.delete(
-        `${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId`,
-        ({ params }) => {
-          chamada = String(params.coletaId)
-          return new HttpResponse(null, { status: 204 })
-        },
-      ),
+      http.post(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/removal`, async ({ params, request }) => {
+        pedidos.push({ coleta: String(params.coletaId), corpo: await request.json() })
+        return new HttpResponse(null, { status: 204 })
+      }),
     )
     const { removerColeta } = await carregarClienteLimpo()
 
     await removerColeta(PROCESSO_DA_COLETA, daApi.id)
+    await removerColeta(PROCESSO_DA_COLETA, daApi.id, "   ")
+    await removerColeta(PROCESSO_DA_COLETA, daApi.id, " Preço repetido. ")
 
-    expect(chamada).toBe(daApi.id)
+    expect(pedidos).toEqual([
+      { coleta: daApi.id, corpo: {} },
+      { coleta: daApi.id, corpo: {} },
+      { coleta: daApi.id, corpo: { reason: "Preço repetido." } },
+    ])
+  })
+
+  it("baixar a cópia do registro diz se o CPF saiu coberto (§188)", async () => {
+    let coberto = "true"
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/origin-record`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get("kind")).toBe("PRICE_RECORD")
+        return new HttpResponse("{}", {
+          headers: {
+            "Content-Disposition": 'attachment; filename="registro-1-item-30-cpf-coberto.json"',
+            "X-Record-Cpf-Masked": coberto,
+          },
+        })
+      }),
+    )
+    const { baixarCopiaDoRegistro } = await carregarClienteLimpo()
+
+    expect(await baixarCopiaDoRegistro(PROCESSO_DA_COLETA, daApi.id)).toMatchObject({
+      nomeSugerido: "registro-1-item-30-cpf-coberto.json",
+      cpfCoberto: true,
+    })
+    coberto = "false"
+    expect((await baixarCopiaDoRegistro(PROCESSO_DA_COLETA, daApi.id)).cpfCoberto).toBe(false)
   })
 
   /*
@@ -1814,10 +1860,27 @@ describe("coletas de preço", () => {
       precoConfere: true,
       codigoCatalogo: "461819",
       tipoDoCatalogo: "MATERIAL",
+      numeroDeControle: "49910813000108-1-000010/2025",
+      consultadaEm: "2026-12-22T21:59:00Z",
+      conferidaEm: "2026-12-22T22:00:00Z",
+      resumoDoRegistro: "a".repeat(64),
     })
     // Sem origem a coleta não ganha o campo: a tela decide por ele se mostra "Corrigir".
     expect(coletas[1]).not.toHaveProperty("origem")
     expect(coletas[2]).not.toHaveProperty("origem")
+  })
+
+  it("o inciso da fonte vem escrito pelo servidor; o preço sem ele fica sem o campo (§188)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, legalBasis: "Art. 23, § 1º, I, Lei 14.133/21" }, daApi]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [comInciso, semInciso] = await listarColetas(PROCESSO_DA_COLETA)
+    expect(comInciso?.baseLegal).toBe("Art. 23, § 1º, I, Lei 14.133/21")
+    expect(semInciso).not.toHaveProperty("baseLegal")
   })
 
   it("a atualização do preço pelo índice chega com a memória da conta, e o preço sem atualização fica sem o campo (§173)", async () => {
@@ -2116,7 +2179,7 @@ describe("coletas de preço", () => {
       servidor.use(
         http.post(base, recusar),
         http.put(`${base}/:coletaId`, recusar),
-        http.delete(`${base}/:coletaId`, recusar),
+        http.post(`${base}/:coletaId/removal`, recusar),
         http.put(`${base}/:coletaId/file`, recusar),
         http.put(`${base}/:coletaId/disregard`, recusar),
         http.delete(`${base}/:coletaId/disregard`, recusar),

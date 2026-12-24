@@ -14,6 +14,11 @@ describe("o valor da contratação", () => {
     expect(await consultarValorDaContratacao("proc/1")).toEqual({ valor: 3000, origem: "PRICE_RESEARCH" })
   })
 
+  it("diz quando o valor ainda é preliminar (§188)", async () => {
+    comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
+    expect(await consultarValorDaContratacao("p")).toEqual({ valor: 3000, origem: "PRICE_RESEARCH", preliminar: true })
+  })
+
   it("lê, declara e retira o sigilo do orçamento", async () => {
     const gravacoes = comOrcamentoSigiloso(null)
     const publico = { sigiloso: false, justificativa: null, autor: null, decididoEm: null }

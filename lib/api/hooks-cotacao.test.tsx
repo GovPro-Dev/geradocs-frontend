@@ -8,6 +8,7 @@ import {
   useAnexarDocumentoDaColeta,
   useAtualizarColeta,
   useAtualizarItensDoDfd,
+  useBuscasRealizadas,
   useColetasDoProcesso,
   useConferenciaDaPesquisa,
   useDeclararIndiceDeAtualizacao,
@@ -17,7 +18,10 @@ import {
   useEncerrarProcesso,
   useJustificarRegraDaPesquisa,
   useNormaDaPesquisa,
+  useFornecedoresSugeridos,
+  useGerarDocumento,
   useNormas,
+  usePedidosDeCotacao,
   usePrecoDeReferencia,
   useProcesso,
   useReabrirProcesso,
@@ -29,6 +33,7 @@ import {
   useResponderRecursoDaUniao,
   useTrilhaDoProcesso,
   useTrocarNormaDaPesquisa,
+  useValorDaContratacao,
 } from "@/lib/api/hooks"
 import {
   achadoApi,
@@ -37,6 +42,7 @@ import {
   normaDaPesquisaApi,
   normaQueValeApi,
 } from "@/lib/teste/conferencia-da-pesquisa"
+import { buscaRealizadaApi, comBuscasRealizadas } from "@/lib/teste/buscas-realizadas"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
 import { documentoApi, problema, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
@@ -393,14 +399,14 @@ describe("o preço de referência é lido de novo quando os preços coletados mu
   })
 
   it("retirar um preço: a tela passa a mostrar o total sem ele", async () => {
-    const pedidos = rotaDeGravacao("delete", "/price-quotes/:coletaId", null)
+    const pedidos = rotaDeGravacao("post", "/price-quotes/:coletaId/removal", null)
 
-    const { consultas, referencia } = await gravarComOPrecoAberto(() => useRemoverColeta(PROCESSO), COLETA, {
+    const { consultas, referencia } = await gravarComOPrecoAberto(() => useRemoverColeta(PROCESSO), { coletaId: COLETA }, {
       antes: referenciaApi(),
       depois: semOPrecoDeQuarenta(2),
     })
 
-    expect(pedidos).toEqual([{ caminho: `/price-quotes/${COLETA}` }])
+    expect(pedidos).toEqual([{ caminho: `/price-quotes/${COLETA}/removal`, corpo: {} }])
     expect(referencia()).toMatchObject({ total: 2500, itens: [{ coletados: 2, considerados: 2 }] })
     expect(consultas).toEqual([PROCESSO, PROCESSO])
   })
@@ -660,16 +666,18 @@ describe("a trilha do processo é lida de novo quando os preços coletados mudam
   })
 
   it("retirar um preço: a trilha passa a mostrar a retirada", async () => {
-    const pedidos = rotaDeGravacao("delete", "/price-quotes/:coletaId", null)
+    const pedidos = rotaDeGravacao("post", "/price-quotes/:coletaId/removal", null)
     const nota = `${RESUMO_DO_PRECO} · retirado da pesquisa`
 
     const { ultimoEvento } = await gravarComATrilhaAberta(
       () => useRemoverColeta(PROCESSO),
-      COLETA,
+      { coletaId: COLETA, motivo: "Preço repetido." },
       eventoNaTrilha("PRICE_QUOTE_REMOVED", nota),
     )
 
-    expect(pedidos).toEqual([{ caminho: `/price-quotes/${COLETA}` }])
+    expect(pedidos).toEqual([
+      { caminho: `/price-quotes/${COLETA}/removal`, corpo: { reason: "Preço repetido." } },
+    ])
     await waitFor(() => expect(ultimoEvento()).toMatchObject({ evento: "cotacao_retirada", comentario: nota }))
   })
 
@@ -1299,5 +1307,105 @@ describe("useDeclararIndiceDeAtualizacao: a troca do índice do processo", () =>
     await waitFor(() => expect(result.current.gravacao.isError).toBe(true))
     expect(result.current.gravacao.error?.message).toContain("O processo está encerrado.")
     expect(result.current.referencia.data?.atualizacao?.indice).toBe("IPCA_E")
+  })
+})
+
+/** O que cada gravação relê (§188): nenhum dado do item, do preço ou do valor fica como era antes dela. */
+describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
+  const VAZIA = { method: null, items: [], total: 0, complete: false, preliminary: false }
+
+  /** Conta as consultas de cada leitura da pesquisa. */
+  function contando() {
+    const vezes: Record<string, number> = {}
+    const rotas: Array<[string, object]> = [
+      ["/price-quotes", []],
+      ["/price-reference", VAZIA],
+      ["/contract-value", { amount: 0, source: "NONE", declared: 0, declaredDiffers: false, preliminary: false }],
+      ["/price-research/compliance", conferenciaApi()],
+      ["/price-research/searches", { searches: [] }],
+      ["/price-research/supplier-requests", []],
+      ["/price-research/supplier-suggestions", { indexEmpty: false, suppliers: [] }],
+    ]
+    servidor.use(
+      ...rotas.map(([caminho, resposta]) =>
+        http.get(`${urlDaApi}/procurement-processes/:id${caminho}`, () => {
+          vezes[caminho] = (vezes[caminho] ?? 0) + 1
+          return HttpResponse.json(resposta)
+        }),
+      ),
+    )
+    return vezes
+  }
+
+  function telas<T>(gravacao: () => T) {
+    const { wrapper } = ambiente({ staleTime: 30_000 })
+    return renderHook(
+      () => {
+        const leituras = [
+          useColetasDoProcesso(PROCESSO),
+          usePrecoDeReferencia(PROCESSO),
+          useValorDaContratacao(PROCESSO),
+          useConferenciaDaPesquisa(PROCESSO),
+          useBuscasRealizadas(PROCESSO),
+          usePedidosDeCotacao(PROCESSO),
+          useFornecedoresSugeridos(PROCESSO, "item-papel-a4", true),
+        ]
+        return { prontas: leituras.every((leitura) => leitura.isSuccess), gravacao: gravacao() }
+      },
+      { wrapper },
+    )
+  }
+
+  it("a gravação do DFD relê os preços, a conferência, os pedidos, as buscas e a sugestão", async () => {
+    const vezes = contando()
+    rotaDeGravacao("put", "/dfds/:dfdId/items", { id: DFD })
+    const { result } = telas(() => useAtualizarItensDoDfd(PROCESSO))
+    await waitFor(() => expect(result.current.prontas).toBe(true))
+
+    act(() => result.current.gravacao.mutate({ dfdId: DFD, itens: [], dataPrevista: null }))
+
+    await waitFor(() => expect(Object.values(vezes)).toEqual([2, 2, 2, 2, 2, 2, 2]))
+  })
+
+  it("registrar um preço relê o valor da contratação e quem já deu preço", async () => {
+    const vezes = contando()
+    rotaDeGravacao("post", "/price-quotes", coletaApi)
+    const { result } = telas(() => useRegistrarColeta(PROCESSO))
+    await waitFor(() => expect(result.current.prontas).toBe(true))
+
+    act(() => result.current.gravacao.mutate(dadosDaColeta))
+
+    await waitFor(() =>
+      expect(vezes).toMatchObject({
+        "/price-quotes": 2,
+        "/price-reference": 2,
+        "/contract-value": 2,
+        "/price-research/compliance": 2,
+        "/price-research/supplier-suggestions": 2,
+      }),
+    )
+  })
+
+  it("concluir a Cotação relê o preço de referência e o valor: eles deixam de ser preliminares", async () => {
+    const vezes = contando()
+    const { result } = telas(() => useGerarDocumento())
+    await waitFor(() => expect(result.current.prontas).toBe(true))
+
+    act(() => result.current.gravacao.mutate({ processoId: PROCESSO, tipo: "Cotação" }))
+
+    await waitFor(() => expect(vezes).toMatchObject({ "/price-reference": 2, "/contract-value": 2 }))
+  })
+})
+
+describe("useBuscasRealizadas", () => {
+  it("lê as buscas do processo; sem processo, não pergunta nada", async () => {
+    comBuscasRealizadas([buscaRealizadaApi()])
+    const { wrapper } = ambiente()
+
+    const vazio = renderHook(() => useBuscasRealizadas(""), { wrapper })
+    expect(vazio.result.current.fetchStatus).toBe("idle")
+
+    const { result } = renderHook(() => useBuscasRealizadas(PROCESSO), { wrapper })
+    await waitFor(() => expect(result.current.data?.[0]?.procurado).toBe("461819"))
   })
 })

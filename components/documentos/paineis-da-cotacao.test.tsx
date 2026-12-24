@@ -663,7 +663,7 @@ describe("preços coletados", () => {
     comColetas([coleta("Papel A4", PAINEL, 24)]);
     let removida = "";
     servidor.use(
-      http.delete(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId`, ({ params }) => {
+      http.post(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/removal`, ({ params }) => {
         removida = String(params.coletaId);
         return new HttpResponse(null, { status: 204 });
       }),

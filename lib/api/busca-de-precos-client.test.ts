@@ -564,13 +564,15 @@ describe("reconferir a origem", () => {
     servidor.use(
       http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coleta/origin-check`, ({ request, params }) => {
         pedido = `${request.method} ${String(params.id)} ${String(params.coleta)}`
-        return HttpResponse.json({ id: "coleta" })
+        return HttpResponse.json({ id: "coleta", ...(params.coleta === "coleta-1" ? { origin: { checkedAt: "2026-12-24T15:00:00Z" } } : {}) })
       }),
     )
     const { reconferirOrigemDaColeta } = await cliente()
 
-    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toBeUndefined()
+    // Passou a devolver a data da conferência: é por ela que a tela sabe se a base respondeu (§188).
+    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toBe("2026-12-24T15:00:00Z")
     expect(pedido).toBe(`PUT ${PROCESSO} coleta-1`)
+    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-2")).resolves.toBeNull()
   })
 })
 

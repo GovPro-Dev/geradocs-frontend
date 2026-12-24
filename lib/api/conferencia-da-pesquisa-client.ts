@@ -31,6 +31,8 @@ export interface ParametrosDaNorma {
   mesesDaSimilar: number;
   mesesDoOrcamento: number;
   aprovacaoAbaixoDoMinimo: boolean;
+  /** Por quantos meses a pesquisa concluída vale, quando a norma do órgão diz (§188). */
+  mesesDeValidade?: number;
 }
 
 export interface NormaQueVale {
@@ -57,6 +59,7 @@ export interface EscolhaDaNorma {
   mesesDaSimilar?: number;
   mesesDoOrcamento?: number;
   aprovacaoAbaixoDoMinimo?: boolean;
+  mesesDeValidade?: number;
 }
 
 export interface JustificativaDaRegra {
@@ -149,6 +152,7 @@ function parametrosDaApi(parametros: ParametrosApi): ParametrosDaNorma {
     mesesDaSimilar: parametros.similarContractMonths,
     mesesDoOrcamento: parametros.directQuoteMonths,
     aprovacaoAbaixoDoMinimo: parametros.approvalWhenBelowMinimum,
+    ...(parametros.researchValidityMonths ? { mesesDeValidade: parametros.researchValidityMonths } : {}),
   };
 }
 
@@ -314,6 +318,7 @@ export async function trocarNormaDaPesquisa(escolha: EscolhaDaNorma): Promise<No
               similarContractMonths: escolha.mesesDaSimilar,
               directQuoteMonths: escolha.mesesDoOrcamento,
               approvalWhenBelowMinimum: escolha.aprovacaoAbaixoDoMinimo,
+              researchValidityMonths: escolha.mesesDeValidade,
             }
           : { kind: escolha.tipo },
       ),

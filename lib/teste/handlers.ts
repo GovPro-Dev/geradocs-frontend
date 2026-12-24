@@ -122,7 +122,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   // Sem pesquisa de preços, o preço de referência vem vazio (§166); o teste que precisa dele o troca.
   http.get(`${API}/procurement-processes/:id/price-reference`, () =>
-    HttpResponse.json({ items: [], total: 0, complete: false }),
+    HttpResponse.json({ items: [], total: 0, complete: false, preliminary: false }),
   ),
   // O valor da contratação (§175): sem pesquisa, vale o declarado no processo do caminho feliz.
   http.get(`${API}/procurement-processes/:id/contract-value`, () =>
@@ -131,6 +131,7 @@ export const handlers = [
       source: "DECLARED",
       declared: processoApi.estimatedValue,
       declaredDiffers: false,
+      preliminary: false,
     }),
   ),
   http.get(`${API}/procurement-processes/:id/confidential-budget`, () => HttpResponse.json({ confidential: false })),
@@ -142,6 +143,8 @@ export const handlers = [
   ),
   // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
   http.get(`${API}/procurement-processes/:id/price-research/supplier-requests`, () => HttpResponse.json([])),
+  // As buscas de preço já feitas (§188): nenhuma.
+  http.get(`${API}/procurement-processes/:id/price-research/searches`, () => HttpResponse.json({ searches: [] })),
   http.get(`${API}/price-search/research-norm`, () =>
     HttpResponse.json({ configured: null, effective: conferenciaNeutraApi.norm }),
   ),

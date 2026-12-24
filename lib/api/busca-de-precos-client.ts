@@ -544,12 +544,18 @@ export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): 
   };
 }
 
-/** Refaz a conferência do resultado da compra de um preço importado. Não muda o preço. */
-export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<void> {
-  await requisicaoProtegida<unknown>(
+/**
+ * Refaz a conferência do resultado da compra de um preço importado. Não muda o preço.
+ *
+ * @returns quando a origem foi conferida. A data de antes quer dizer que a base não respondeu, e que segue valendo a
+ *   última resposta dela (§188)
+ */
+export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<string | null> {
+  const coleta = await requisicaoProtegida<{ origin?: { checkedAt?: string } | null }>(
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-check`,
     { method: "PUT" },
   );
+  return coleta.origin?.checkedAt ?? null;
 }
 
 /**

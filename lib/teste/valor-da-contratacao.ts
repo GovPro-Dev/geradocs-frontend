@@ -5,10 +5,14 @@ import { servidor } from "@/lib/teste/servidor-msw"
 
 /** O valor da contratação, o sigilo e os exemplos de mercado como o servidor da API os devolve (§175). */
 
-export function comValorDaContratacao(amount: number, source: "DECLARED" | "NONE" | "PRICE_RESEARCH") {
+export function comValorDaContratacao(
+  amount: number,
+  source: "DECLARED" | "NONE" | "PRICE_RESEARCH",
+  extras: { preliminary?: boolean } = {},
+) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/contract-value`, () =>
-      HttpResponse.json({ amount, source, declared: amount, declaredDiffers: false }),
+      HttpResponse.json({ amount, source, declared: amount, declaredDiffers: false, preliminary: false, ...extras }),
     ),
   )
 }

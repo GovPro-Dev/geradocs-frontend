@@ -71,6 +71,7 @@ import {
   type FiltrosDaBuscaPorTexto,
   type TipoDoCatalogo,
 } from "@/lib/api/busca-de-precos-client"
+import { listarBuscasRealizadas } from "@/lib/api/buscas-realizadas-client"
 import {
   consultarExemplosDeMercado,
   consultarOrcamentoSigiloso,
@@ -292,7 +293,9 @@ export const chaves = {
   conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
   condicoesDaCompra: (id: string) => ["condicoes-da-compra", id] as const,
   pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
+  todosOsFornecedoresSugeridos: (id: string) => ["fornecedores-sugeridos", id] as const,
   fornecedoresSugeridos: (id: string, itemId: string) => ["fornecedores-sugeridos", id, itemId] as const,
+  buscasRealizadas: (id: string) => ["buscas-realizadas", id] as const,
   todasAsConferenciasDaPesquisa: ["conferencia-da-pesquisa"] as const,
   normaDaPesquisa: ["norma-da-pesquisa"] as const,
   buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
@@ -898,6 +901,8 @@ export function useDeclararEstimativa() {
       processoId: string
       metodo?: MetodoDaEstimativa | null
       fonte?: string
+      /** Por que a forma já escolhida mudou (§188). */
+      motivo?: string
     }) => {
       const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
       // Sem mudança na forma, vai a gravada. A que a tela não sabe nomear vai pelo código do servidor.
@@ -905,7 +910,11 @@ export function useDeclararEstimativa() {
         input.metodo === undefined
           ? { metodo: gravada?.metodo, formaNoServidor: gravada?.formaNoServidor }
           : { metodo: input.metodo ?? undefined }
-      return api.declararEstimativa(input.processoId, { ...forma, fonte: input.fonte ?? gravada?.fonte })
+      return api.declararEstimativa(input.processoId, {
+        ...forma,
+        fonte: input.fonte ?? gravada?.fonte,
+        motivo: input.motivo,
+      })
     },
     onSuccess: (processo) => {
       queryClient.setQueryData(chaves.processo(processo.id), processo)
@@ -1221,16 +1230,15 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
   void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
-  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end).
-  void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processoId) })
+  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end), que deixa de ser preliminar (§188).
+  // Com ele voltam o quadro do caminho e os avisos: o que saiu do texto na versão nova vira aviso nos outros
+  // documentos (ADR-115 do back-end).
+  recarregarPrecoDeReferencia(queryClient, processoId)
   // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
   void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
-  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
-  // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
-  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
 
 /** As gerações do documento, cada uma com os seus arquivos — a mais recente primeiro. */
@@ -1581,13 +1589,16 @@ export function useRegistrarDfd(processoId: string) {
  *
  * <p>A consolidação sai dos itens dos DFDs, e é dela que saem o painel de
  * quantidades do ETP e a Cotação: mantê-la velha faria a tela mostrar um total
- * que já mudou.
+ * que já mudou. Os preços, os pedidos e as buscas apontam para o item, que pode
+ * ter saído ou trocado de id com a gravação: tudo que os lista é relido (§188).
  */
 function recarregarDemanda(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
   // A conta da solução escolhida é conferida contra os DFDs (§181).
   void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
-  recarregarPrecoDeReferencia(queryClient, processoId)
+  recarregarColetas(queryClient, processoId)
+  void queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["versoes-dfd", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
@@ -1950,6 +1961,17 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   // A Cotação leva o anexo dos comprovantes (§173): o preço ou o comprovante novo muda o anexo e, com
   // versão já gerada, o aviso de que o documento mudou desde ela.
   void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
+  // A sugestão de fornecedores diz quem já recebeu pedido e quem já deu preço (§188).
+  void queryClient.invalidateQueries({ queryKey: chaves.todosOsFornecedoresSugeridos(processoId) })
+}
+
+/** As buscas de preço já feitas no processo, da mais recente à mais antiga (§188). */
+export function useBuscasRealizadas(processoId: string) {
+  return useQuery({
+    queryKey: chaves.buscasRealizadas(processoId),
+    queryFn: () => listarBuscasRealizadas(processoId),
+    enabled: processoId !== "",
+  })
 }
 
 /**
@@ -2194,7 +2216,8 @@ export function useAnexarDocumentoDaColeta(processoId: string) {
 export function useRemoverColeta(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (coletaId: string) => removerColeta(processoId, coletaId),
+    mutationFn: (input: { coletaId: string; motivo?: string }) =>
+      removerColeta(processoId, input.coletaId, input.motivo),
     onSuccess: () => {
       recarregarColetas(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
@@ -2236,8 +2259,6 @@ export function useGravarPedidoDeCotacao(processoId: string) {
     mutationFn: (gravacao: GravacaoDoPedido) => gravarPedidoDeCotacao(processoId, gravacao),
     onSuccess: async (_, gravacao) => {
       recarregarColetas(queryClient, processoId)
-      // A sugestão diz quem já recebeu pedido: a próxima abertura relê.
-      void queryClient.invalidateQueries({ queryKey: ["fornecedores-sugeridos", processoId] })
       const lista = queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
       // Espera a lista nova: a tela fecha o formulário já com o pedido no lugar. Na exclusão não espera: a
       // linha sairia da tela antes de ela dizer que excluiu.
@@ -2269,13 +2290,18 @@ export function useBuscaDePrecos(
   filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto | null,
   vez: number,
 ) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: chaves.buscaDePrecos(processoId, itemId, filtros, vez),
     // Os filtros com código são da busca no Compras.gov.br; sem ele, da busca por texto no índice do PNCP (§171).
     queryFn: () =>
-      filtros !== null && "codigo" in filtros
+      (filtros !== null && "codigo" in filtros
         ? buscarPrecosPublicos(processoId, itemId, filtros)
-        : buscarPrecosPorTexto(processoId, itemId, filtros as FiltrosDaBuscaPorTexto),
+        : buscarPrecosPorTexto(processoId, itemId, filtros as FiltrosDaBuscaPorTexto)
+      ).finally(() => {
+        // A própria busca grava o critério no servidor da API (§188).
+        void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
+      }),
     enabled: filtros !== null && itemId !== "",
     retry: false,
     staleTime: Infinity,

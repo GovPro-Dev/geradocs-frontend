@@ -2,7 +2,7 @@
 
 import { coletaAntiga, dataQueConta, problemaDaColeta } from "@/lib/dominio/coleta-de-preco";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import {
   Button,
@@ -19,7 +19,10 @@ import {
 } from "@/components/ui";
 import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
-import { useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
+import { useChegada, useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
+import { BuscasRealizadas } from "@/components/documentos/buscas-realizadas";
+import { CopiaDoRegistro } from "@/components/documentos/copia-do-registro";
+import { RetiradaDoPreco } from "@/components/documentos/retirada-do-preco";
 import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao";
@@ -31,6 +34,7 @@ import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/es
 import { Lista } from "@/components/shared/lista";
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco";
 import { InlineSpinner } from "@/components/shared/estados";
+import { MAXIMO_DO_MOTIVO } from "@/components/shared/motivo-opcional";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
 import { useSomenteLeitura } from "@/components/shared/somente-leitura";
@@ -47,7 +51,6 @@ import {
   useReconferirOrigem,
   useReconsiderarColeta,
   useRegistrarColeta,
-  useRemoverColeta,
   useProcesso,
 } from "@/lib/api/hooks";
 import {
@@ -116,9 +119,6 @@ import {
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
 import { rotaDoProcesso } from "@/lib/documentos/rotas";
 import type { Processo, SecaoDocumento } from "@/lib/types";
-
-/** O motivo de tirar um preço do cálculo cabe em 1.000 caracteres, como no servidor da API. */
-const MAXIMO_DO_MOTIVO = 1000;
 
 /** A etiqueta do parâmetro da fonte: o tipo vem classificado do servidor da API (§166). */
 function etiquetaDoTipo(tipo: TipoDaFonte): { tom: "success" | "info"; rotulo: string } {
@@ -381,7 +381,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
               </p>
             )
           : itens.map((item) => (
-              <div key={item.item} className="flex flex-col gap-1.5">
+              <PrecosDoItem key={item.itemId} itemId={item.itemId} item={item.item}>
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="m-0 font-display text-sm font-bold text-text-1">{item.item}</h4>
                   {item.serieCurta && <Tag tone="warning">Menos de três preços: justifique</Tag>}
@@ -409,8 +409,10 @@ export function PainelDasColetas(props: PropsDoPainel) {
                     ),
                   )}
                 </Lista>
-              </div>
+              </PrecosDoItem>
             ))}
+
+        <BuscasRealizadas processoId={props.processoId} />
 
         <CampoDaSecao
           texto={props.rascunho}
@@ -432,6 +434,17 @@ export function PainelDasColetas(props: PropsDoPainel) {
         />
       </div>
     </SectionBlock>
+  );
+}
+
+/** Os preços de um item: é aonde o atalho do achado da conferência leva (§188). */
+function PrecosDoItem({ itemId, item, children }: { itemId: string; item: string; children: ReactNode }) {
+  const destino = useDestinoDaPesquisa("precos");
+  const quadro = useChegada<HTMLDivElement>(destino?.itemId === itemId ? destino : null);
+  return (
+    <div ref={quadro} tabIndex={-1} role="group" aria-label={`Preços de ${item}`} className="flex flex-col gap-1.5">
+      {children}
+    </div>
   );
 }
 
@@ -482,6 +495,22 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
   );
 }
 
+/** Ao fechar o quadro que o botão abriu, o foco volta a ele, se ficou sem dono. */
+function useDevolverOFoco(aberto: boolean, botao: RefObject<HTMLElement | null>) {
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (aberto) {
+      abriu.current = true;
+      return;
+    }
+    if (!abriu.current) return;
+    abriu.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) {
+      botao.current?.querySelector("button")?.focus();
+    }
+  }, [aberto, botao]);
+}
+
 /** Onde o preço por registrar, ou a correção de um registrado, fica na aba (§150). */
 const chaveDaColeta = (processoId: string, coletaId?: string) => `coleta:${processoId}:${coletaId ?? "nova"}`;
 
@@ -506,10 +535,9 @@ function LinhaDaColeta({
   encerrado: boolean;
   onEditar: () => void;
 }) {
-  const [confirmando, setConfirmando] = useState(false);
+  const [retirando, setRetirando] = useState(false);
   const [desconsiderando, setDesconsiderando] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const remover = useRemoverColeta(processoId);
   const desconsiderar = useDesconsiderarColeta(processoId);
   const reconsiderar = useReconsiderarColeta(processoId);
   const reconferir = useReconferirOrigem(processoId);
@@ -534,19 +562,12 @@ function LinhaDaColeta({
   */
   const campoDoMotivo = useRef<HTMLTextAreaElement>(null);
   const botaoDoMotivo = useRef<HTMLSpanElement>(null);
-  const abriuOMotivo = useRef(false);
+  const botaoDeRetirar = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (desconsiderando) {
-      abriuOMotivo.current = true;
-      campoDoMotivo.current?.focus();
-      return;
-    }
-    if (!abriuOMotivo.current) return;
-    abriuOMotivo.current = false;
-    if (document.activeElement === null || document.activeElement === document.body) {
-      botaoDoMotivo.current?.querySelector("button")?.focus();
-    }
+    if (desconsiderando) campoDoMotivo.current?.focus();
   }, [desconsiderando]);
+  useDevolverOFoco(desconsiderando, botaoDoMotivo);
+  useDevolverOFoco(retirando, botaoDeRetirar);
 
   return (
     <li className="flex flex-col gap-2.5">
@@ -587,6 +608,7 @@ function LinhaDaColeta({
             )}
           </p>
           {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
+          {coleta.origem?.resumoDoRegistro && <CopiaDoRegistro processoId={processoId} coletaId={coleta.id} />}
           {coleta.atualizacao && (
             <p className="m-0 mt-1 text-xs font-semibold text-text-1">{fraseDaAtualizacao(coleta.atualizacao)}</p>
           )}
@@ -600,86 +622,73 @@ function LinhaDaColeta({
             <DocumentoDaColeta processoId={processoId} coleta={coleta} somenteLeitura={encerrado} />
           </div>
         </div>
-        {!encerrado && !desconsiderando && (
+        {!encerrado && !desconsiderando && !retirando && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {confirmando ? (
-              <>
-                <span className="text-xs text-text-muted">Retirar da pesquisa?</span>
-                <Button
-                  size="sm"
-                  variant="danger-soft"
-                  disabled={remover.isPending}
-                  onClick={() =>
-                    remover.mutate(coleta.id, {
-                      onSuccess: () => showToast("Preço retirado da pesquisa."),
-                      onError: aoFalhar("Não foi possível retirar o preço."),
-                    })
-                  }
-                >
-                  {remover.isPending ? "Retirando..." : "Confirmar"}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => setConfirmando(false)}>
-                  Cancelar
-                </Button>
-              </>
-            ) : (
-              <>
-                {/* O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido. */}
-                {!coleta.origem && (
-                  <Button size="sm" variant="secondary" onClick={onEditar}>
-                    Corrigir
-                  </Button>
-                )}
-                {podeReconferir && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={reconferir.isPending}
-                    onClick={() =>
-                      reconferir.mutate(coleta.id, {
-                        onSuccess: () => showToast("Conferência refeita."),
-                        onError: aoFalhar("Não foi possível reconferir o preço."),
-                      })
-                    }
-                  >
-                    {reconferir.isPending ? "Reconferindo..." : "Reconferir"}
-                  </Button>
-                )}
-                {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}
-                <span ref={botaoDoMotivo} className="contents">
-                  {fora ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={reconsiderar.isPending}
-                      onClick={() =>
-                        reconsiderar.mutate(coleta.id, {
-                          onSuccess: () => showToast("Preço de volta ao cálculo."),
-                          onError: aoFalhar("Não foi possível reconsiderar o preço."),
-                        })
-                      }
-                    >
-                      {reconsiderar.isPending ? "Reconsiderando..." : "Reconsiderar"}
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="secondary" onClick={() => setDesconsiderando(true)}>
-                      Desconsiderar
-                    </Button>
-                  )}
-                </span>
+            {/* O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido. */}
+            {!coleta.origem && (
+              <Button size="sm" variant="secondary" onClick={onEditar}>
+                Corrigir
+              </Button>
+            )}
+            {podeReconferir && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={reconferir.isPending}
+                onClick={() =>
+                  reconferir.mutate(coleta.id, {
+                    // A data de antes é a da base que não respondeu: o servidor manteve a última resposta (§188).
+                    onSuccess: (conferidaEm) =>
+                      showToast(
+                        conferidaEm !== null && conferidaEm === coleta.origem?.conferidaEm
+                          ? "A base não respondeu agora. Vale a última resposta dela."
+                          : "Conferência refeita.",
+                      ),
+                    onError: aoFalhar("Não foi possível reconferir o preço."),
+                  })
+                }
+              >
+                {reconferir.isPending ? "Reconferindo..." : "Reconferir"}
+              </Button>
+            )}
+            {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}
+            <span ref={botaoDoMotivo} className="contents">
+              {fora ? (
                 <Button
                   size="sm"
                   variant="secondary"
-                  icon={<IconTrash size={13} />}
-                  onClick={() => setConfirmando(true)}
+                  disabled={reconsiderar.isPending}
+                  onClick={() =>
+                    reconsiderar.mutate(coleta.id, {
+                      onSuccess: () => showToast("Preço de volta ao cálculo."),
+                      onError: aoFalhar("Não foi possível reconsiderar o preço."),
+                    })
+                  }
                 >
-                  Retirar
+                  {reconsiderar.isPending ? "Reconsiderando..." : "Reconsiderar"}
                 </Button>
-              </>
-            )}
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => setDesconsiderando(true)}>
+                  Desconsiderar
+                </Button>
+              )}
+            </span>
+            <span ref={botaoDeRetirar} className="contents">
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<IconTrash size={13} />}
+                onClick={() => setRetirando(true)}
+              >
+                Retirar
+              </Button>
+            </span>
           </div>
         )}
       </div>
+      {retirando && !encerrado && (
+        <RetiradaDoPreco processoId={processoId} coletaId={coleta.id} onFechar={() => setRetirando(false)} />
+      )}
       {desconsiderando && !encerrado && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-ice p-3">
           <FormField
@@ -801,6 +810,9 @@ function FormularioDaColeta({
   const trocar = (campo: keyof DadosDaColeta, valor: string) => setDados((atual) => ({ ...atual, [campo]: valor }));
 
   const itensDaDemanda = consolidacao.data?.itensCotados ?? [];
+  // O DFD gravado depois pode ter tirado o item ou trocado o id dele: a escolha guardada é pedida de novo (§188).
+  const itemId =
+    coleta || !consolidacao.isSuccess || itensDaDemanda.some((item) => item.id === dados.itemId) ? dados.itemId : "";
   const pendente = registrar.isPending || atualizar.isPending;
   /*
     O preço sem unidade, ou em unidade diferente da do item, deixa o item sem preço de referência. A
@@ -826,7 +838,7 @@ function FormularioDaColeta({
       : "Informe a que item este preço se refere.";
   const impedimento = semItens
     ? "O processo ainda não tem itens na Demanda Consolidada."
-    : dados.itemId.trim() === ""
+    : itemId.trim() === ""
       ? faltaOItem
       : dados.fonte.trim() === ""
         ? "Escolha a fonte consultada."
@@ -913,7 +925,7 @@ function FormularioDaColeta({
             <FormField label="Item Pesquisado" required>
               {itensDaDemanda.length > 0 && !coleta ? (
                 <Dropdown
-                  value={dados.itemId}
+                  value={itemId}
                   onChange={(valor) => {
                     const item = itensDaDemanda.find((candidate) => candidate.id === valor);
                     setDados((atual) => ({

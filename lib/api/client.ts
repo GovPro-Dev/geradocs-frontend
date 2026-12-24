@@ -447,7 +447,7 @@ export async function encerrarProcesso(processoId: string, justificativa = ""): 
 /** Declara a forma de cálculo e a fonte da estimativa de valor do processo (ADR-051). */
 export async function declararEstimativa(
   processoId: string,
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string },
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string; motivo?: string },
 ): Promise<Processo> {
   return declararEstimativaReal(processoId, estimativa)
 }
