@@ -24,16 +24,17 @@ concurrency:
 permissions:
   contents: read
 
-# Tudo em paralelo, para o PR esperar o mínimo, e nada repetido (decisões 165 e 184).
+# Tudo em paralelo, para o PR esperar o mínimo, e nada repetido (decisões 165, 184 e 185).
 # Repositório público roda de graça, com 4 vCPU; privado paga por job, arredondado para o
 # minuto de cima, com 2 vCPU. Por isso as partes dos testes dependem da visibilidade.
 jobs:
   # O PR `dev` → `main` testava de novo a mesma árvore que o PR para a `dev` acabara de
   # aprovar. Se ela já passou inteira, os testes são pulados; os segredos e as
-  # vulnerabilidades são conferidos sempre.
+  # vulnerabilidades são conferidos sempre. Só procura onde a repetição acontece, para os
+  # outros PRs não esperarem por ele.
   arvore:
     name: Árvore já testada?
-    if: github.base_ref == 'main'
+    if: github.base_ref == 'main' || startsWith(github.head_ref, 'docs/')
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -52,7 +53,9 @@ jobs:
 
   seguranca:
     name: Segredos e dependências
-    runs-on: ubuntu-slim
+    # As duas máquinas já trazem o Node, e o script não instala nada. A maior varre o
+    # histórico em 5 s, contra 20 s da pequena, e só custa em repositório privado.
+    runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       # fetch-depth 0: o gitleaks varre todo o histórico, não só o último commit.
@@ -74,10 +77,6 @@ jobs:
       - name: Detectar segredos versionados
         run: '"$RUNNER_TEMP/gitleaks" detect --source . --redact --verbose --no-banner'
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
       # O gate só entrou depois que as cinco vulnerabilidades altas herdadas do
       # Next foram corrigidas: gate que nasce vermelho ninguém lê, todo mundo
       # aprende a ignorar. A partir daqui, dependência vulnerável barra a PR.
@@ -93,8 +92,9 @@ jobs:
       - name: Dependência vulnerável
         run: node scripts/auditar-dependencias.mjs
 
-  verificar:
-    name: Lint · Type-check · Build
+  # Separado do build: em série, os dois juntos demoravam mais que as jornadas.
+  lint:
+    name: Lint
     needs: arvore
     if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
     runs-on: ubuntu-latest
@@ -102,19 +102,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Instalar dependências
-        run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/preparar
 
       - name: ESLint (eslint-config-next + aderência ao DS)
         run: npm run lint
 
       - name: Lint de aderência (oxlint)
         run: npm run lint:ds
+
+  verificar:
+    name: Type-check · Build
+    needs: arvore
+    if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Retirar os textos que nenhum teste lê
+        run: scripts/ci/arvore_testada.sh retirar
+
+      - uses: ./.github/actions/preparar
 
       # Os tipos são gerados do contrato e commitados. Dessincronizados, o build
       # passaria com um tipo que envelheceu em silêncio — que é justamente o que
@@ -148,17 +156,14 @@ jobs:
       # Uma parte vermelha não esconde o resultado das outras.
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6]') }}
+        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+      - name: Retirar os textos que nenhum teste lê
+        run: scripts/ci/arvore_testada.sh retirar
 
-      - name: Instalar dependências
-        run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/preparar
 
       # Uma parte sozinha nunca cobre a `lib` inteira: aqui os limiares ficam em
       # zero, e quem cobra os 100% é o job "Cobertura", com todas as partes juntas.
@@ -188,13 +193,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Instalar dependências
-        run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/preparar
 
       - uses: actions/download-artifact@v8
         with:
@@ -247,17 +246,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: ${{ fromJSON(github.event.repository.private && '[1,2,3,4]' || '[1,2,3,4,5,6]') }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+      - name: Retirar os textos que nenhum teste lê
+        run: scripts/ci/arvore_testada.sh retirar
 
-      - name: Instalar dependências
-        run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/preparar
 
       # A versão do Playwright é fixada no package.json; o navegador que ele
       # baixa aqui é o mesmo revisão que roda nas máquinas de desenvolvimento.
@@ -267,8 +263,17 @@ jobs:
       # Só o Chromium sem janela, que é o que os testes usam, e sem `--with-deps`: o
       # runner do GitHub já traz as bibliotecas (tem o Chrome instalado), e o `apt`
       # levava 15 s num dia bom e quase 6 minutos num dia ruim (22/12/2026).
-      - name: Instalar o Chromium do Playwright
-        run: npx playwright install --only-shell chromium
+      #
+      # O navegador desce enquanto o site é construído. O `wait` devolve o resultado do
+      # download: se ele falhar, o passo reprova aqui.
+      - name: Construir o site e baixar o Chromium
+        env:
+          NEXT_PUBLIC_BASE_PATH: /geradocs-frontend
+          E2E_PUBLICADO: "1"
+        run: |
+          npx playwright install --only-shell chromium &
+          npm run build
+          wait $!
 
       # A jornada roda contra o export estático servido como o GitHub Pages o
       # serve, sob o prefixo do repositório: é o que vai para produção. O `next
@@ -287,9 +292,7 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /geradocs-frontend
           E2E_PUBLICADO: "1"
-        run: |
-          npm run build
-          npm run e2e -- --shard=${{ matrix.parte }}/${{ strategy.job-total }}
+        run: npm run e2e -- --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
       - uses: actions/upload-artifact@v7
         if: failure()
