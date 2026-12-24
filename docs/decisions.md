@@ -2090,5 +2090,5 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 
 - **Medido no GitHub, no mesmo horário:** com a máquina ARM (`ubuntu-24.04-arm`) o PR fecha em 53 a 55 s; com a x64, em 70 a 75 s. Os mesmos testes e jornadas, todos verdes. As partes da jornada ficam mais parelhas e a máquina chega antes (fila de 4 s, no lugar de 6, com picos de 21).
 - **Custo:** zero enquanto o repositório for público. Privado, o minuto custa 17% menos.
-- **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. O que vai para o ar são arquivos estáticos, iguais nas duas.
+- **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
 - **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
