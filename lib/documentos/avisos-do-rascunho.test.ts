@@ -16,6 +16,14 @@ describe("separarAvisosDoRascunho", () => {
     })
   })
 
+  it("o que ficou fora do que a IA leu aparece à vista, com a frase inteira como veio (§188)", () => {
+    const cortado =
+      "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização"
+      + " Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas"
+      + " “(Se for o caso)” ainda não escolhidas."
+    expect(separarAvisosDoRascunho([cortado])).toEqual({ aVista: [cortado], demais: [] })
+  })
+
   it("sem avisos, as duas listas ficam vazias", () => {
     expect(separarAvisosDoRascunho([])).toEqual({ aVista: [], demais: [] })
   })

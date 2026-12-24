@@ -335,6 +335,7 @@ describe("caminhos da seção", () => {
     it.each([
       "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal.",
       "A IA deixou de fora o item “Papel A4”, que se compra. Inclua o item e a quantidade.",
+      "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas “(Se for o caso)” ainda não escolhidas.",
     ])("o aviso que pede ação aparece aberto, e não como fonte não integrada: %s", async (aviso) => {
       comIa(true)
       renderizar(
