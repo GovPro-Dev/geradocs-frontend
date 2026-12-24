@@ -270,6 +270,7 @@ jobs:
       - name: Construir o site e baixar o Chromium
         env:
           NEXT_PUBLIC_BASE_PATH: /geradocs-frontend
+          E2E_PUBLICADO: "1"
         run: |
           npx playwright install --only-shell chromium &
           npm run build
