@@ -182,18 +182,30 @@ jobs:
           path: .vitest-reports
           include-hidden-files: true
           if-no-files-found: error
+          overwrite: true
           retention-days: 1
 
   cobertura:
     name: Cobertura
-    needs: testes
-    if: ${{ !cancelled() && needs.testes.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Liga junto com os testes e espera por eles já pronta: era sempre a última a acabar,
+    # e quase todo o tempo dela era fila e preparo. Privado, a espera é paga: vai na máquina
+    # de um terço do preço.
+    needs: arvore
+    if: ${{ !cancelled() && needs.arvore.outputs.testada != 'sim' }}
+    runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/preparar
+
+      - name: Esperar as partes dos testes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/esperar_partes.sh Testes
 
       - uses: actions/download-artifact@v8
         with:
@@ -213,7 +225,7 @@ jobs:
           npx vitest run --merge-reports --coverage
 
       - name: Publicar relatório de cobertura
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: cobertura
