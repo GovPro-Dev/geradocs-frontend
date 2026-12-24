@@ -28,6 +28,8 @@ test("a etapa final lista os avisos, leva a pendência ao painel e segue gerando
 
   await expect(page.getByRole("heading", { name: "Avisos do Texto (1)" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Avisos da Pesquisa de Preços (1)" })).toBeVisible()
+  await expect(page.getByText(/ainda não confirmou, e o valor pode mudar/)).toBeVisible()
   await expect(page.getByText(/Pendência interna · Seção 1 do ETP: “Verificar com o setor de compras\.”/)).toBeVisible()
 
   await page.getByRole("button", { name: "Levar ao Painel" }).click()

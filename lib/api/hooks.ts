@@ -2997,6 +2997,8 @@ export function useDeclararPublicacaoDoEdital(processoId: string) {
     mutationFn: (publicadoEm: string | null) => declararPublicacaoDoEdital(processoId, publicadoEm),
     onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
     onSettled: () => {
+      // Publicado o edital, os avisos de preço vencido saem; desfeita a publicação, voltam (§188).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })

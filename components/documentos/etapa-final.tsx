@@ -17,7 +17,7 @@ import {
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
-import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -100,6 +100,7 @@ function ConferenciasDoDocumento({
       )}
       {avisosDoDocumento.data && (
         <>
+          <AvisosDaPesquisa processoId={processoId} avisos={avisosDoDocumento.data.pesquisa} />
           <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
           <AvisosDeCoerencia
             processoId={processoId}

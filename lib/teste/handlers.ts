@@ -210,7 +210,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/archive-suggestions`, () => HttpResponse.json([])),
   // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
-    HttpResponse.json({ warnings: [], coherence: [] }),
+    HttpResponse.json({ warnings: [], coherence: [], research: [] }),
   ),
   // O texto de outros documentos na seção (ADR-163 do back-end): por padrão, nada a trazer nem mudado.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),

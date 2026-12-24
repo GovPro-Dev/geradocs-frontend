@@ -293,6 +293,28 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalled()
   })
 
+  it("os avisos da pesquisa de preços aparecem com os outros e não travam a geração (§188)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({
+          warnings: [],
+          coherence: [],
+          research: [
+            {
+              code: "RESEARCH_EXPIRED",
+              message: "A pesquisa de preços foi concluída em 02/01/2026, e a norma do órgão dá 6 meses de validade.",
+              legalBasis: "Decreto nº 10/2024",
+            },
+          ],
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText(/A pesquisa de preços foi concluída em 02\/01\/2026/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
   it("se os avisos não carregam, diz e a geração segue", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>

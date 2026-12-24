@@ -1696,9 +1696,17 @@ export interface OrigemUsada {
   resumo: string
 }
 
+/** O que venceu na pesquisa de preços, no edital e no aviso, ou a estimativa preliminar, no TR (§188). */
+export interface AvisoDaPesquisa {
+  codigo: string
+  mensagem: string
+  fundamento: string
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
+  pesquisa: AvisoDaPesquisa[]
 }
 
 /** Uma manifestação na ordem das rodadas do quadro do caminho. */
