@@ -817,7 +817,7 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
     const antigas = page.getByRole("region", { name: "Seções com preços antigos" })
     await expect(antigas).toContainText("A pesquisa de preços mudou desde que estas seções foram escritas.")
     await expect(antigas.getByRole("button")).toHaveCount(3)
-    await antigas.getByRole("button", { name: "Ir para a Seção: Análise Crítica dos Preços Obtidos" }).click()
+    await antigas.getByRole("button", { name: "Ir para a Seção Análise Crítica dos Preços Obtidos" }).click()
     await expect(page.getByRole("heading", { name: "Análise Crítica dos Preços Obtidos", level: 2 })).toBeVisible()
     await expect(page.getByText(/A pesquisa de preços mudou desde que esta seção foi escrita\./)).toBeVisible()
   })

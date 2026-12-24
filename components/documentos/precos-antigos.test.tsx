@@ -45,7 +45,7 @@ describe("seção escrita com preços antigos", () => {
       "A pesquisa de preços mudou desde que estas seções foram escritas. Preencha de novo ou confira o texto.",
     )
     expect(screen.queryByRole("button", { name: /Análise Crítica/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção: Preço de Referência" }))
+    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção Preço de Referência" }))
     expect(ir).toHaveBeenCalledWith("5")
   })
 

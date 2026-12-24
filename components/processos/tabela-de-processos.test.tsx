@@ -52,6 +52,20 @@ describe("TabelaDeProcessos", () => {
     expect(naCelula).toHaveTextContent(`${modalidade} · R$ 96.318,00`)
   })
 
+  it("mostra o valor da contratação, o mesmo da capa; sem ele, o declarado (§188)", () => {
+    const { container } = renderizar(
+      <TabelaDeProcessos
+        vazio="Nenhum processo aberto ainda"
+        processos={[processo({ valorDaContratacao: 101200 }), processo({ id: "p2", valorDaContratacao: 0 })]}
+        onAbrir={() => {}}
+      />,
+    )
+    const linhas = Array.from(container.querySelectorAll("tbody tr"))
+    expect(linhas[0]).not.toHaveTextContent("R$ 96.318,00")
+    expect(within(linhas[0] as HTMLElement).getAllByText("R$ 101.200,00")).toHaveLength(2)
+    expect(within(linhas[1] as HTMLElement).getAllByText("R$ 0,00")).toHaveLength(2)
+  })
+
   it("o processo incorporado leva a marca ao lado do número", () => {
     renderizar(
       <TabelaDeProcessos

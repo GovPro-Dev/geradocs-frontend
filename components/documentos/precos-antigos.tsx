@@ -43,7 +43,7 @@ export function SecoesComPrecosAntigos({
               <span className="min-w-0 font-semibold">{secao.titulo}</span>
               {onIrParaSecao && (
                 <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.id)}>
-                  Ir para a Seção<span className="sr-only">: {secao.titulo}</span>
+                  Ir para a Seção <span className="sr-only">{secao.titulo}</span>
                 </Button>
               )}
             </li>

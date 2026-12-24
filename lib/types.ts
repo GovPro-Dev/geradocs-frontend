@@ -217,6 +217,11 @@ export interface Processo {
   justificativaEncerramento?: string
   /** Valor estimado em centavos não — em reais (number); formatar com formatBRL. */
   valorEstimado: number
+  /**
+   * O valor da contratação, o da pesquisa de preços ou o declarado (§175), que o servidor manda só na lista (§188).
+   * A tela mostra ele e, na falta, o estimado.
+   */
+  valorDaContratacao?: number
   responsavel: string
   /** O id de quem responde pelo processo; a capa o troca (ADR-061). */
   responsavelId?: string
