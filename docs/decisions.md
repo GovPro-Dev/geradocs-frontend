@@ -2397,3 +2397,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Custo:** zero enquanto o repositório for público. Privado, o minuto custa 17% menos.
 - **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
 - **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
+
+## 188. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
+
+> Registro em andamento: os itens que dependem de rota nova da API entram aqui quando ela existir. O desenho a chamava de 184, número que o CI já tinha ocupado.
+
+- **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
+- **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.
+- **Atalhos de quem tem poucos preços.** No item com menos de três preços, "Buscar em Todo o País" abre a busca com o item escolhido e sem UF, e "Pedir a Fornecedores" leva ao quadro do pedido. Na busca vazia, o primeiro refaz a mesma busca sem a UF, e só aparece se havia UF. O que foi digitado é gravado na troca de seção. Processo encerrado e a busca aberta no ETP não mostram atalho sem destino.
+- **A dica do "Gerar com IA" diz as fontes da seção:** DFD, PCA, alternativas de mercado, pesquisa de preços, os documentos de origem, a minuta, o processo e as normas. Segue o que a API monta, na Estrutura GeraDocs e nos modelos da AGU. Orçamento sigiloso tira a pesquisa da frase.
+- **Fora da frase:** os documentos incorporados, que já aparecem na base usada pelo rascunho.
+- **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx` e `lib/documentos/fontes-da-ia.ts`.

@@ -545,6 +545,18 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     await abrir(page, "Análise Crítica")
     await expect(page.getByRole("columnheader", { name: "Coef. de Variação" })).toBeVisible()
     await expect(page.getByText("2,9%")).toBeVisible()
+
+    // Os atalhos do aviso (§188): ao quadro do pedido, na seção 2, e à busca com o item, na seção 3.
+    await page.getByRole("button", { name: "Pedir a Fornecedores" }).click()
+    await expect(page.getByRole("region", { name: "Pesquisa Direta com Fornecedores" })).toBeFocused()
+    await abrir(page, "Análise Crítica")
+    await page.getByRole("button", { name: "Buscar em Todo o País" }).click()
+    const busca = page.getByRole("region", { name: "Buscar Preços em Base Pública" })
+    await expect(busca).toBeFocused()
+    await expect(busca).toBeInViewport()
+    await expect(busca.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveText(/Todo o país/)
+    await abrir(page, "Análise Crítica")
+
     await page.getByRole("textbox", { name: "Justificativa" }).fill("Só dois fornecedores atendem a região.")
     await page.getByRole("button", { name: "Salvar Justificativa" }).click()
     await expect(page.getByText(/Justificado por Maria Costa Andrade em/)).toBeVisible()
