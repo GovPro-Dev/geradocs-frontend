@@ -34,6 +34,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "logica",
+          // Um módulo por processo, e não por arquivo: 4,5 s em vez de 18 no CI (decisão
+          // 184). Teste de lógica que mexa em global ou relógio desfaz no `afterEach`.
+          isolate: false,
           environment: "node",
           setupFiles: ["./lib/teste/setup.ts"],
           include: ["{app,components,lib}/**/*.{test,spec}.ts"],
@@ -43,6 +46,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "tela",
+          // Threads sobem mais rápido que processos, e cada arquivo segue isolado.
+          pool: "threads",
           environment: "jsdom",
           setupFiles: ["./lib/teste/setup.ts", "./lib/teste/setup-tela.ts"],
           include: ["{app,components,lib}/**/*.{test,spec}.tsx"],
