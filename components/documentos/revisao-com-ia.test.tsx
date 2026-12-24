@@ -368,20 +368,61 @@ describe("a sugestão com o que ela não resolve", () => {
     expect(sugestao.getByText("Avisos:").parentElement).toHaveTextContent("Avisos: O PCA não foi anexado.")
   })
 
-  it("aceita com a proposta da IA, e recusa a descartada e a que não mudou nada", async () => {
-    const chamadas = comIa((id) => ({ content: id === "3" ? "Três." : `Novo ${id}.`, proposalId: `p-${id}` }))
+  // O servidor da API não registra proposta na revisão, só ao atender apontamentos (ADR-066 e ADR-114).
+  it("a revisão não tem proposta: aceita só o texto, e descartar não recusa nada", async () => {
+    const chamadas = comIa((id) => ({ content: id === "3" ? "Três." : `Novo ${id}.` }))
     await revisar(secao("1", "Um."), secao("2", "Dois."), secao("3", "Três."))
-    await waitFor(() => expect(chamadas.rejeitadas).toEqual(["p-3"]))
     await userEvent.click(quadro("1").getByRole("button", { name: "Aceitar" }))
-    await waitFor(() => expect(chamadas.salvos).toEqual([expect.objectContaining({ content: "Novo 1.", aiProposalId: "p-1" })]))
+    await waitFor(() => expect(chamadas.salvos).toEqual([expect.objectContaining({ content: "Novo 1." })]))
+    expect(chamadas.salvos[0]).not.toHaveProperty("aiProposalId")
     await userEvent.click(quadro("2").getByRole("button", { name: "Descartar" }))
-    await waitFor(() => expect(chamadas.rejeitadas).toEqual(["p-3", "p-2"]))
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Seção 2" })).not.toBeInTheDocument())
+    expect(chamadas.rejeitadas).toEqual([])
+  })
+
+  it("o atender de uma seção só aceita com a proposta da IA, e descartar a recusa", async () => {
+    const chamadas = comIa(
+      (id, corpo) =>
+        corpo.findingIds
+          ? { content: `Atendido ${id}.`, findingIds: corpo.findingIds, proposalId: `atende-${id}` }
+          : { content: `Novo ${id}.` },
+      [apontamento("a-1", "1"), apontamento("a-2", "2")],
+    )
+    await revisar(secao("1", "Um."), secao("2", "Dois."))
+    for (const id of ["1", "2"]) {
+      await userEvent.click(await quadro(id).findByRole("button", { name: `Atender Apontamentos em Seção ${id}` }))
+      await waitFor(() => expect(quadro(id).getByText(/Atendido pela IA:/)).toBeInTheDocument())
+    }
+    await userEvent.click(quadro("1").getByRole("button", { name: "Aceitar" }))
+    await waitFor(() => expect(chamadas.salvos).toEqual([expect.objectContaining({ content: "Atendido 1.", aiProposalId: "atende-1" })]))
+    await userEvent.click(quadro("2").getByRole("button", { name: "Descartar" }))
+    await waitFor(() => expect(chamadas.rejeitadas).toEqual(["atende-2"]))
+  })
+
+  it("ao atender, os avisos dos apontamentos vêm em destaque, sem repetir", async () => {
+    const marca = "Indicação de marca só com justificativa técnica no processo (Art. 41, I, Lei 14.133/21)."
+    const lacuna = 'Virou lacuna a frase sem registro no processo: "entrega em 5 dias".'
+    comIa(
+      (_id, corpo) =>
+        corpo.findingIds
+          ? {
+              content: "Atendido.", findingIds: corpo.findingIds, proposalId: "atende-1",
+              guidanceWarnings: [marca, lacuna], warnings: [lacuna, marca, "O PCA não foi anexado."],
+            }
+          : { content: "Novo." },
+      [apontamento("a-1", "1")],
+    )
+    await revisar(secao("1", "Um."))
+    await userEvent.click(await quadro("1").findByRole("button", { name: "Atender Apontamentos em Seção 1" }))
+    expect(await quadro("1").findByText(marca)).toBeInTheDocument()
+    expect(quadro("1").getAllByText(lacuna)).toHaveLength(1)
+    expect(quadro("1").getByText("Avisos:").parentElement).toHaveTextContent(/^Avisos: O PCA não foi anexado\.$/)
+    expect(quadro("1").getByRole("button", { name: "Aceitar" })).toBeEnabled()
   })
 
   it("aceitar uma seção de apoio marca as outras como desatualizadas; refazer é só daquela, com o texto novo", async () => {
     const chamadas = comIa((id, _corpo, vez) => ({
       content: id === "1" ? "Prazo de 15 dias." : `Conforme o prazo de ${vez === 1 ? 30 : 15} dias, ${id}.`,
-      proposalId: `p-${id}-${vez}`,
     }))
     await revisar(secao("1", "Prazo de 30 dias."), secao("2", "Dois."), secao("3", "Três."))
     expect(screen.queryByText("Desatualizada")).not.toBeInTheDocument()
@@ -402,7 +443,7 @@ describe("a sugestão com o que ela não resolve", () => {
     expect(chamadas.pedidos.map((p) => p.secao)).toEqual(["1", "2", "3", "2"])
 
     await userEvent.click(quadro("2").getByRole("button", { name: "Aceitar" }))
-    await waitFor(() => expect(chamadas.salvos.at(-1)).toMatchObject({ aiProposalId: "p-2-2" }))
+    await waitFor(() => expect(chamadas.salvos.at(-1)).toMatchObject({ content: "Conforme o prazo de 15 dias, 2." }))
   })
 
   it("o refazer que falha mantém a sugestão e diz por quê; o que não muda nada a tira", async () => {
@@ -426,7 +467,7 @@ describe("a sugestão com o que ela não resolve", () => {
       (id, corpo) =>
         corpo.findingIds
           ? { content: `Atendido ${id}.`, findingIds: corpo.findingIds, proposalId: `atende-${id}` }
-          : { content: id === "1" ? "Novo um." : "Dois.", proposalId: `p-${id}` },
+          : { content: id === "1" ? "Novo um." : "Dois." },
       [apontamento("a-1", "1"), apontamento("a-2", "2"), apontamento("a-3", "2", { holdBack: "Já está nos autos." })],
     )
     await revisar(secao("1", "Um."), secao("2", "Dois."), secao("3", "  "))
@@ -452,7 +493,7 @@ describe("a sugestão com o que ela não resolve", () => {
     let falha = true
     const chamadas = comIa(
       (_id, corpo) => {
-        if (!corpo.findingIds) return { content: "Novo um.", proposalId: "p-1" }
+        if (!corpo.findingIds) return { content: "Novo um." }
         return falha ? null : { content: "Um.", proposalId: "atende-1" }
       },
       [apontamento("a-1", "1")],
@@ -467,7 +508,8 @@ describe("a sugestão com o que ela não resolve", () => {
     await userEvent.click(quadro("1").getByRole("button", atender))
     await waitFor(() => expect(toast).toHaveBeenLastCalledWith("A IA não mudou Seção 1."))
     expect(screen.getByText(/item 1: A IA não mudou o texto\. Retifique à mão no editor\./)).toBeInTheDocument()
-    // A proposta da revisão foi trocada pela do atender no servidor da API: o texto é aceito sem ela.
+    // A proposta do atender não muda nada e é recusada: o texto da revisão é aceito sem ela.
+    expect(chamadas.rejeitadas).toEqual(["atende-1"])
     await userEvent.click(quadro("1").getByRole("button", { name: "Aceitar" }))
     await waitFor(() => expect(chamadas.salvos).toHaveLength(1))
     expect(chamadas.salvos[0]).toMatchObject({ content: "Novo um." })

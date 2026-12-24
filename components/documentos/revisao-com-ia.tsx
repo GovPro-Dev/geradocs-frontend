@@ -57,14 +57,17 @@ type Resultado = {
 
 const VAZIO = { sugestoes: [], semMudanca: [], falhas: [], grandes: [], vazias: [], naoAtendidos: [] }
 
-/** O que veio da IA além do texto: o que faltou, os avisos, o que ela consultou e a proposta a aceitar ou recusar. */
+/**
+ * O que veio da IA além do texto: o que faltou, os avisos, o que ela consultou e, ao atender apontamentos, a proposta a
+ * aceitar ou recusar. Os avisos sobre os apontamentos atendidos (marca, urgência, fornecedor) vêm em campo próprio.
+ */
 function comFontes(revisao: RascunhoEtpComFontes): Partial<Sugestao> {
   const consultados = documentosConsultados(revisao)
   const { aVista, demais } = separarAvisosDoRascunho(revisao.warnings)
   return {
     ausentes: revisao.missingFacts,
-    aConferir: aVista,
-    avisos: demais,
+    aConferir: [...new Set([...revisao.guidanceWarnings, ...aVista])],
+    avisos: demais.filter((aviso) => !revisao.guidanceWarnings.includes(aviso)),
     ...(revisao.proposalId ? { propostaId: revisao.proposalId } : {}),
     ...(consultados.length > 0 ? { consultados } : {}),
   }
@@ -158,8 +161,8 @@ export function RevisaoComIa({
     // A troca literal não passa pela IA: a proposta que ela substitui fica sem quem a aceite.
     if (nova && antiga?.propostaId && !nova.propostaId) atender.rejeitar(secaoId, antiga.propostaId)
     const naoMudou = parcial.semMudanca.includes(secaoId) && !parcial.semResposta
-    // O pedido de atender que não muda nada não tira a revisão que já estava ali, mas a proposta dela já foi trocada.
-    const daRevisao = modo === "atender" && antiga && !antiga.atendidos ? { ...antiga, propostaId: undefined } : undefined
+    // O pedido de atender que não muda nada não tira a revisão que já estava ali.
+    const daRevisao = modo === "atender" && !antiga?.atendidos ? antiga : undefined
     const fica = nova ?? (naoMudou ? daRevisao : antiga)
     setResultado((atual) => {
       if (!atual || (antiga && !atual.sugestoes.includes(antiga))) return atual
@@ -213,8 +216,6 @@ export function RevisaoComIa({
           })
         } else {
           parcial.semMudanca.push(secao.id)
-          // A IA não mudou nada: a proposta não tem o que aceitar.
-          if (revisao.proposalId) atender.rejeitar(secao.id, revisao.proposalId)
         }
       } catch (erro) {
         parcial.falhas.push({ secaoId: secao.id, titulo: secao.titulo })
@@ -238,7 +239,7 @@ export function RevisaoComIa({
   const aceitar = (sugestao: Sugestao) => {
     if (atualizar.isPending) return
     atualizar.mutate(
-      // Aceitar a sugestão que veio da IA é aceitar a proposta dela (ADR-066).
+      // Só o atender apontamentos registra proposta: aceitar a sugestão é aceitá-la (ADR-066 e ADR-114 do back-end).
       { secaoId: sugestao.secaoId, conteudo: sugestao.sugerido, ...(sugestao.propostaId ? { propostaId: sugestao.propostaId } : {}) },
       {
         onSuccess: () => {

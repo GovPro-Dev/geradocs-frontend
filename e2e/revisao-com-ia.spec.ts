@@ -18,7 +18,7 @@ test("a revisão marca a sugestão e grava só a aceita", async ({ page }) => {
     pedidos.push(r.request().postDataJSON())
     await r.fulfill({
       json: {
-        documentType: "ETP", sectionCode: "1", proposalId: "p-1",
+        documentType: "ETP", sectionCode: "1",
         content: "Necessidade de 500 resmas descrita pela Secretaria de Educação.",
         missingFacts: ["Prazo de entrega"], warnings: ["O PCA não foi anexado."], evidence: [],
       },
@@ -45,10 +45,10 @@ test("a revisão marca a sugestão e grava só a aceita", async ({ page }) => {
     (req) => req.method() === "PUT" && /\/sections\/1$/.test(new URL(req.url()).pathname),
   )
   await page.getByRole("button", { name: "Aceitar" }).click()
-  expect((await salvo).postDataJSON()).toMatchObject({
-    content: "Necessidade de 500 resmas descrita pela Secretaria de Educação.",
-    aiProposalId: "p-1",
-  })
+  // A revisão não registra proposta no servidor da API: só o texto é gravado.
+  const corpo = (await salvo).postDataJSON() as Record<string, unknown>
+  expect(corpo).toMatchObject({ content: "Necessidade de 500 resmas descrita pela Secretaria de Educação." })
+  expect(corpo).not.toHaveProperty("aiProposalId")
   await expect(page.getByRole("button", { name: "Aceitar" })).toHaveCount(0)
 })
 
@@ -81,6 +81,8 @@ test("no celular, aceitar uma seção marca a outra como desatualizada, e refaze
   await expect(obrigacoes.getByText("Desatualizada")).toBeVisible()
   await expect(obrigacoes.getByText(/^A IA leu .* antes da mudança\.$/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  // A sugestão surge esmaecida por meio segundo: o contraste é medido com ela parada.
+  await obrigacoes.evaluate((el) => Promise.all(el.getAnimations().map((animacao) => animacao.finished)))
   const { violations } = await new AxeBuilder({ page }).include("main").analyze()
   expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([])
 

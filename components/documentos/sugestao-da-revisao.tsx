@@ -18,7 +18,7 @@ export interface Sugestao {
   sugerido: string
   /** O que a IA leu das outras seções ao escrever esta (§188). */
   apoio: ApoioDaSugestao
-  /** A proposta registrada no servidor da API: aceitar a sugestão é aceitar a proposta (ADR-066). */
+  /** A proposta que o servidor da API registra ao atender apontamentos: aceitar a sugestão é aceitá-la (ADR-066). */
   propostaId?: string
   /** No modo "atender apontamentos" (ADR-116 do back-end): os itens atendidos. */
   atendidos?: { trocados: string[]; porIa: string[] }
