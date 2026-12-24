@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button, Dropdown, FormField, InfoBanner } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
+import { MotivoOpcional } from "@/components/shared/motivo-opcional"
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useDeclararEstimativa,
   useDocumentos,
+  usePrecoDeReferencia,
   useProcesso,
 } from "@/lib/api/hooks"
 import {
@@ -23,6 +25,13 @@ import { ehFonteCanonica } from "@/lib/dominio/fontes-de-preco"
 import { useSegurarSaida } from "@/lib/navegador/rascunho-local"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
 import type { MetodoDaEstimativa } from "@/lib/types"
+
+/** Os motivos mais comuns de trocar a forma de cálculo, de um toque (§188). */
+const MOTIVOS_DA_TROCA = [
+  "Há preço muito acima ou abaixo dos outros.",
+  "Os preços da pesquisa são parecidos.",
+  "É a forma que a norma do órgão pede.",
+] as const
 
 /** O tempo sem digitar depois do qual a fonte digitada à mão é gravada. */
 const ESPERA_DA_FONTE_LIVRE_MS = 800
@@ -83,12 +92,17 @@ export function EstimativaDoProcesso({
     // depois, nem o espaço do fim antes da palavra seguinte.
     if (fonte === (fonteSincronizada ?? "")) setFonte(estimativa?.fonte ?? "")
   }
-  /** O método escolhido que espera a confirmação, quando há documento gerado. */
+  /** O método escolhido que espera a confirmação: há documento gerado, ou cabe dizer o motivo da troca. */
   const [metodoPendente, setMetodoPendente] = useState<MetodoDaEstimativa | null>(null)
+  const [motivo, setMotivo] = useState("")
+  // Trocar a forma com preço na pesquisa muda o valor apurado: a tela oferece dizer por quê (§188).
+  const jaTemForma = estimativa?.metodo !== undefined || formaDesconhecida
+  const referencia = usePrecoDeReferencia(processoId, aberto && jaTemForma)
+  const pedeMotivo = jaTemForma && (referencia.data?.itens.some((item) => item.coletados > 0) ?? false)
 
   const porGravar = fontePorGravar(fonte, estimativa?.fonte, aberto)
 
-  const gravar = (mudanca: { metodo?: MetodoDaEstimativa | null; fonte?: string }) => {
+  const gravar = (mudanca: { metodo?: MetodoDaEstimativa | null; fonte?: string; motivo?: string }) => {
     mutate(
       { processoId, ...mudanca },
       {
@@ -171,11 +185,16 @@ export function EstimativaDoProcesso({
   const escolherMetodo = (escolha: string) => {
     const metodo = escolha === "" ? null : (escolha as MetodoDaEstimativa)
     if (metodo === (estimativa?.metodo ?? null)) return
-    if (metodo && gerados.length > 0) {
+    if (metodo && (gerados.length > 0 || pedeMotivo)) {
       setMetodoPendente(metodo)
       return
     }
     gravar({ metodo })
+  }
+
+  const fecharTroca = () => {
+    setMetodoPendente(null)
+    setMotivo("")
   }
 
   return (
@@ -239,24 +258,27 @@ export function EstimativaDoProcesso({
       )}
 
       {metodoPendente && (
-        <InfoBanner tone="warning">
+        <InfoBanner tone={gerados.length > 0 ? "warning" : "info"}>
           <div className="flex flex-col gap-2">
-            <span>
-              {enumerar(gerados)} {gerados.length === 1 ? "já foi gerado" : "já foram gerados"} e não
-              muda{gerados.length === 1 ? "" : "m"} sozinho{gerados.length === 1 ? "" : "s"}: retifique
-              depois da troca.
-            </span>
+            {gerados.length > 0 && (
+              <span>
+                {enumerar(gerados)} {gerados.length === 1 ? "já foi gerado" : "já foram gerados"} e não
+                muda{gerados.length === 1 ? "" : "m"} sozinho{gerados.length === 1 ? "" : "s"}: retifique
+                depois da troca.
+              </span>
+            )}
+            {pedeMotivo && <MotivoOpcional prontos={MOTIVOS_DA_TROCA} valor={motivo} onChange={setMotivo} />}
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => {
-                  gravar({ metodo: metodoPendente })
-                  setMetodoPendente(null)
+                  gravar({ metodo: metodoPendente, ...(motivo.trim() ? { motivo } : {}) })
+                  fecharTroca()
                 }}
               >
                 Trocar a Forma de Cálculo
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setMetodoPendente(null)}>
+              <Button size="sm" variant="ghost" onClick={fecharTroca}>
                 Manter a Atual
               </Button>
             </div>

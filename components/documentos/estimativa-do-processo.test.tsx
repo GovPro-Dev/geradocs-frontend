@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
 import { processoApi } from "@/lib/teste/fixtures-api"
+import { comPrecoDeReferencia, itemDaReferenciaApi, referenciaApi } from "@/lib/teste/preco-de-referencia"
 import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 
 /**
@@ -82,5 +83,56 @@ describe("a forma de cálculo que a tela não conhece, no seletor da estimativa"
       "Selecione a forma de cálculo...",
     )
     expect(screen.queryByText(NAO_CONHECIDA)).not.toBeInTheDocument()
+  })
+})
+
+describe("o motivo de trocar a forma de cálculo (§188)", () => {
+  const trocarPara = async (forma: string) => {
+    await userEvent.click(await screen.findByRole("button", { name: "Forma de Cálculo" }))
+    await userEvent.click(await screen.findByRole("option", { name: forma }))
+  }
+  const abrir = (forma: string | null, comPreco = true) => {
+    const gravadas = comEstimativaQueGrava({ priceEstimationMethod: forma })
+    comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi({ quotes: comPreco ? 3 : 0 })] }))
+    renderizar(<EstimativaDoProcesso processoId={processoApi.id} comFonte={false} />)
+    return gravadas
+  }
+
+  it("com forma já escolhida e preço na pesquisa, oferece o motivo, de um toque", async () => {
+    const gravadas = abrir("MEAN")
+    await trocarPara("Mediana dos preços obtidos")
+
+    expect(gravadas).toEqual([])
+    await userEvent.click(screen.getByRole("button", { name: "Há preço muito acima ou abaixo dos outros." }))
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+    await vi.waitFor(() =>
+      expect(gravadas).toEqual([
+        { method: "MEDIAN", source: null, reason: "Há preço muito acima ou abaixo dos outros." },
+      ]),
+    )
+    expect(screen.queryByRole("textbox", { name: "Motivo (Opcional)" })).not.toBeInTheDocument()
+  })
+
+  it("sem motivo, a troca segue; e manter a atual não grava nem guarda o motivo", async () => {
+    const gravadas = abrir("MEAN")
+    await trocarPara("Mediana dos preços obtidos")
+    await userEvent.type(screen.getByRole("textbox", { name: "Motivo (Opcional)" }), "Rascunho")
+    await userEvent.click(screen.getByRole("button", { name: "Manter a Atual" }))
+    expect(gravadas).toEqual([])
+
+    await trocarPara("Menor dos preços obtidos")
+    expect(screen.getByRole("textbox", { name: "Motivo (Opcional)" })).toHaveValue("")
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: "LOWEST", source: null }]))
+  })
+
+  it.each([
+    ["na primeira escolha", null, true],
+    ["sem preço na pesquisa", "MEAN", false],
+  ] as const)("%s, grava na hora, sem perguntar", async (_, forma, comPreco) => {
+    const gravadas = abrir(forma, comPreco)
+    await trocarPara("Mediana dos preços obtidos")
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: "MEDIAN", source: null }]))
+    expect(screen.queryByRole("textbox", { name: "Motivo (Opcional)" })).not.toBeInTheDocument()
   })
 })
