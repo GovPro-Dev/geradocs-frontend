@@ -2408,3 +2408,16 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **A dica do "Gerar com IA" diz as fontes da seção:** DFD, PCA, alternativas de mercado, pesquisa de preços, os documentos de origem, a minuta, o processo e as normas. Segue o que a API monta, na Estrutura GeraDocs e nos modelos da AGU. Orçamento sigiloso tira a pesquisa da frase.
 - **Fora da frase:** os documentos incorporados, que já aparecem na base usada pelo rascunho.
 - **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx` e `lib/documentos/fontes-da-ia.ts`.
+
+### 188.1 Telas dos documentos, dos processos e do estudo de mercado
+
+- **Pesquisa de preços na etapa final** do edital, do aviso e do TR: os avisos vêm junto dos que já existiam, com "Abrir a Cotação", e são relidos quando a publicação do edital é declarada ou desfeita. Não têm "Ciente": somem quando a pesquisa é refeita.
+- **Seção escrita com preços antigos:** o aviso fica na seção da Cotação, e a conclusão lista as seções com atalho para cada uma. Concluir segue liberado.
+- **Lista de processos:** o mesmo valor da capa, o da contratação e, sem ele, o estimado.
+- **Contratações ligadas à alternativa do ETP:** faixa de preço por item e unidade, situação de cada compra e a busca que já existe para ligar outras, sem importar preço e sem IA. A compra de origem não se desliga. A que não vale mais continua na lista, fora da faixa. Com orçamento sigiloso não há preço nem faixa. A API só busca a partir do que se cota: o item que só a alternativa tem é buscado pelo texto dele e ligado a ele.
+- **Cópia que mudou:** só o aviso a traz de novo ou a mantém. A oferta não a repete.
+- **Revisão com IA:** passa a pedir a rota com fontes (`ai-draft-with-sources`, modo REVIEW), porque a `generate` não devolve o que faltou nem os avisos. A proposta da IA é aceita com o texto e recusada ao descartar ou quando nada muda.
+- **Apontamento aberto na revisão:** é dito na sugestão e na seção que ficou "sem alteração", com "Atender Apontamentos" só para ela. As outras sugestões continuam na tela.
+- **Sugestão desatualizada:** a tela guarda o que a IA leu das outras seções no pedido, pela mesma conta da API (1.500 caracteres por seção, 12 mil no total; no Mapa, todas inteiras). Se uma muda, a sugestão diz qual, e "Refazer" pede só ela. Pode ser aceita assim mesmo.
+- **Minuta da Ata:** com o contexto de registro de preços confirmado, a etapa final do edital e do aviso lembra de anexá-la à parte, porque a plataforma ainda não a gera.
+- **Onde fica:** `components/documentos/contratacoes-da-alternativa.tsx`, `precos-antigos.tsx`, `avisos-do-texto.tsx`, `revisao-com-ia.tsx`, `sugestao-da-revisao.tsx` e `lib/dominio/apoio-da-revisao.ts`.
