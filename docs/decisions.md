@@ -2400,11 +2400,21 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 
 ## 188. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
-> Registro em andamento: os itens que dependem de rota nova da API entram aqui quando ela existir. O desenho a chamava de 184, número que o CI já tinha ocupado.
+> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-173 e da ADR-174 do back-end.
 
 - **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
 - **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.
 - **Atalhos de quem tem poucos preços.** No item com menos de três preços, "Buscar em Todo o País" abre a busca com o item escolhido e sem UF, e "Pedir a Fornecedores" leva ao quadro do pedido. Na busca vazia, o primeiro refaz a mesma busca sem a UF, e só aparece se havia UF. O que foi digitado é gravado na troca de seção. Processo encerrado e a busca aberta no ETP não mostram atalho sem destino.
 - **A dica do "Gerar com IA" diz as fontes da seção:** DFD, PCA, alternativas de mercado, pesquisa de preços, os documentos de origem, a minuta, o processo e as normas. Segue o que a API monta, na Estrutura GeraDocs e nos modelos da AGU. Orçamento sigiloso tira a pesquisa da frase.
 - **Fora da frase:** os documentos incorporados, que já aparecem na base usada pelo rascunho.
-- **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx` e `lib/documentos/fontes-da-ia.ts`.
+- **Buscas realizadas.** Em Preços Coletados, uma linha recolhida diz quantas buscas foram feitas em base pública. Aberta, mostra o que se procurou, onde, quando, por quem e o que voltou, inclusive a que não achou nada. Sem busca, a linha não existe.
+- **O motivo é opcional.** Ao retirar um preço, e ao trocar a forma de cálculo já escolhida com preço na pesquisa, a tela oferece motivos prontos e um campo livre. Sem motivo, segue. Na primeira escolha da forma não se pergunta nada.
+- **Norma do órgão.** Ganhou a validade da pesquisa, de 1 a 12 meses ou em branco. Quando outra norma substituiu a escolhida, o quadro diz qual vale, e o formulário abre com a nova.
+- **Cada aviso leva aonde se resolve.** Preço que não vale na origem, não conferido ou sem fornecedor: aos preços do item. Fornecedores da mesma empresa: ao pedido. Exclusividade com mais de um fornecedor: à modalidade do processo. O preço que deixou de valer na origem aceita justificativa.
+- **Fornecedores sugeridos** levam "Já Consultado" e "Já Deu Preço". Vale a raiz do CNPJ.
+- **Valor preliminar.** Onde o valor da pesquisa aparece e falta concluir a Cotação com ele, a tela diz "Valor preliminar: falta concluir a Cotação com estes preços.". Na capa a frase sai uma vez, no Valor Estimado; os outros quadros da capa levam a etiqueta "Valor Preliminar". O valor declarado nunca é marcado.
+- **Reconferir sem resposta.** Se a data da conferência volta igual, a base não respondeu, e a tela diz que vale a última resposta.
+- **Cópia do registro.** O preço importado tem "Baixar Cópia do Registro". Com CPF no registro, avisa que ele saiu coberto e que o SHA-256 é o do original.
+- **Texto das seções.** A seção 2 traz as fontes em tabela, com o fundamento que a API deu a cada uma. A seção 3 traz, numa segunda tabela, de que contratação veio cada preço importado: comprador, município e UF, número de controle, data do resultado e da consulta. São duas tabelas porque numa só as colunas não cabem na folha. As frases das justificativas não mudam de palavras: por elas a API sabe que a justificativa já está no texto.
+- **Releitura.** A gravação do DFD relê a demanda, os preços e a conferência, e a tela não guarda o id do item entre elas. O rascunho do preço e o do pedido de cotação descartam o item que saiu da demanda. Mudança de preço, forma, índice ou conclusão relê o valor em todas as telas, inclusive no PCA.
+- **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx`, `buscas-realizadas.tsx`, `retirada-do-preco.tsx`, `copia-do-registro.tsx`, `components/shared/motivo-opcional.tsx`, `valor-preliminar.tsx` e `lib/documentos/fontes-da-ia.ts`.

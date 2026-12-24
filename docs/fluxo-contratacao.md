@@ -125,6 +125,15 @@ O par `fundamentoLegal` + `hint` de cada seção é o que orienta o servidor na 
 
 Uma seção pode declarar `painel` e o editor genérico renderiza um formulário no lugar do textarea simples. Hoje: `quantidades` (ETP, inciso IV), `valor` (ETP, inciso VI — com as fontes de pesquisa na ordem de preferência da IN SEGES 65/2021, Art. 5º) e `ata` (ETP, inciso V — adesão a Ata de Registro de Preços, Art. 86). Ver `components/documentos/paineis.tsx`.
 
+### A pesquisa de preços na Cotação
+
+1. **Preços Coletados:** o servidor busca em base pública, pede a fornecedores ou digita o preço. As buscas feitas ficam numa linha recolhida, inclusive as que não acharam nada. Retirar um preço oferece dizer o motivo, sem exigir.
+2. **Conferência:** cada aviso leva aonde se resolve. Nenhum impede de seguir escrevendo.
+3. **Forma de cálculo:** a primeira escolha grava na hora. A troca, com preço na pesquisa, oferece dizer o motivo.
+4. **Valor preliminar:** até a Cotação ser concluída com os preços de agora, o valor da pesquisa sai marcado na capa, no ETP, no TR, na dotação, no PCA e no quadro do caminho. Concluir de novo tira a marca.
+
+Detalhes na decisão [§188](decisions.md).
+
 ---
 
 ## Onde a plataforma termina
