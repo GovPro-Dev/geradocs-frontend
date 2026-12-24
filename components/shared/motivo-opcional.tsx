@@ -6,6 +6,18 @@ import { Button, FormField, Textarea } from "@/components/ui"
 export const MAXIMO_DO_MOTIVO = 1000
 
 /**
+ * O texto depois do toque num motivo pronto. O pronto troca outro pronto, e se junta ao que a pessoa digitou, que nunca
+ * se perde: o que já está no texto, ou não cabe mais, não entra.
+ */
+function comMotivoPronto(atual: string, pronto: string, prontos: readonly string[]): string {
+  const digitado = atual.trim()
+  if (digitado === "" || prontos.includes(digitado)) return pronto
+  if (digitado.includes(pronto)) return atual
+  const junto = `${digitado}${/[.!?]$/.test(digitado) ? "" : "."} ${pronto}`
+  return junto.length > MAXIMO_DO_MOTIVO ? atual : junto
+}
+
+/**
  * O motivo que ninguém é obrigado a dar (§188): os prontos, de um toque, enchem o campo, que pode ser completado ou
  * ficar vazio. O texto vai à trilha do processo.
  */
@@ -30,7 +42,13 @@ export function MotivoOpcional({
       </FormField>
       <div role="group" aria-label="Motivos prontos" className="flex flex-wrap gap-1.5">
         {prontos.map((motivo) => (
-          <Button key={motivo} size="sm" variant="secondary" onClick={() => onChange(motivo)}>
+          <Button
+            key={motivo}
+            size="sm"
+            variant="secondary"
+            quebraLinha
+            onClick={() => onChange(comMotivoPronto(valor, motivo, prontos))}
+          >
             {motivo}
           </Button>
         ))}

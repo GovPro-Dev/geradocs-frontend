@@ -144,8 +144,8 @@ async function comCotacao(page: import("@playwright/test").Page) {
 }
 
 /** O processo guarda a estimativa: o `PUT` grava e a leitura seguinte a devolve. */
-async function comEstimativaQueGrava(page: import("@playwright/test").Page) {
-  let estimativa: Record<string, unknown> = {}
+async function comEstimativaQueGrava(page: import("@playwright/test").Page, inicial: Record<string, unknown> = {}) {
+  let estimativa = inicial
   const gravadas: unknown[] = []
   await page.route(`${API}/procurement-processes/*`, (rota) =>
     rota.fulfill({ json: { ...processo, ...estimativa } }),
@@ -275,6 +275,51 @@ test.describe("pesquisa de preços", () => {
     // A tela não rola para o lado no celular.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
+
+  for (const largura of [375, 320]) {
+    test(`o motivo da troca da forma de cálculo cabe no quadro, em ${largura} px (§188)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 812 })
+      await comSessao(page)
+      await comProcessoEDocumento(page)
+      const precos = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", PAINEL, 30), coleta("Papel A4", PAINEL, 40)]
+      await comColetas(page, precos)
+      await comCotacao(page)
+      await comPrecoDeReferencia(page, () => referenciaDoPapel(precos, true))
+      const gravadas = await comEstimativaQueGrava(page, { priceEstimationMethod: "MEDIAN" })
+
+      await abrir(page, "Metodologia e Preço de Referência")
+      const forma = page.getByRole("button", { name: "Forma de Cálculo", exact: true })
+      await forma.click()
+      await page.getByRole("option", { name: "Média dos preços obtidos" }).click()
+
+      // A largura da página não denuncia o que passa do quadro: cada peça é medida contra a borda dele.
+      const quadro = page.getByRole("group", { name: "Trocar a Forma de Cálculo" })
+      const lados = (el: Element) => {
+        const { left, right } = el.getBoundingClientRect()
+        return { left, right }
+      }
+      const borda = await quadro.evaluate(lados)
+      expect(borda.left).toBeGreaterThanOrEqual(0)
+      expect(borda.right).toBeLessThanOrEqual(largura)
+      const pecas = [quadro.getByRole("textbox"), ...(await quadro.getByRole("button").all())]
+      expect(pecas).toHaveLength(6)
+      for (const peca of pecas) {
+        const { left, right } = await peca.evaluate(lados)
+        expect(left).toBeGreaterThanOrEqual(borda.left)
+        expect(right).toBeLessThanOrEqual(borda.right)
+        // O texto que quebra de linha não vaza do botão.
+        expect(await peca.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      }
+
+      await quadro.getByRole("button", { name: "Há preço muito acima ou abaixo dos outros." }).click()
+      await quadro.getByRole("button", { name: "Trocar a Forma de Cálculo" }).click()
+      await expect(quadro).toHaveCount(0)
+      await expect(forma).toBeFocused()
+      expect(gravadas).toEqual([
+        { method: "MEAN", source: null, reason: "Há preço muito acima ou abaixo dos outros." },
+      ])
+    })
+  }
 
   test("o preço que destoa é apontado, e não descartado", async ({ page }) => {
     await comSessao(page)

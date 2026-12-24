@@ -10,6 +10,13 @@ const buttonSizes = {
   lg: "h-10 px-5 text-md",
 } as const
 
+/** As mesmas alturas como mínimo, para o rótulo longo que pode ocupar mais de uma linha. */
+const buttonSizesComQuebra = {
+  sm: "min-h-8 px-3.5 py-1 text-base",
+  md: "min-h-9 px-4 py-1.5 text-base",
+  lg: "min-h-10 px-5 py-1.5 text-md",
+} as const
+
 const buttonVariants = {
   primary: "bg-royal text-surface hover:bg-royal-hover disabled:bg-border disabled:text-text-muted",
   secondary: "bg-surface border border-border text-text-3 hover:bg-ice",
@@ -36,6 +43,7 @@ export function Button({
   ariaDescribedBy,
   ariaExpanded,
   ariaControls,
+  quebraLinha = false,
 }: {
   variant?: keyof typeof buttonVariants
   size?: keyof typeof buttonSizes
@@ -59,6 +67,8 @@ export function Button({
   ariaExpanded?: boolean
   /** O `id` do trecho que o botão abre e fecha. */
   ariaControls?: string
+  /** O rótulo é uma frase, que quebra de linha quando não cabe (no celular). */
+  quebraLinha?: boolean
 }) {
   return (
     <button
@@ -70,7 +80,7 @@ export function Button({
       aria-controls={ariaControls}
       onClick={onClick}
       style={style}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.75 rounded-md font-body font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed ${buttonSizes[size]} ${buttonVariants[variant]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.75 rounded-md font-body font-semibold transition-colors disabled:cursor-not-allowed ${quebraLinha ? `text-left ${buttonSizesComQuebra[size]}` : `whitespace-nowrap ${buttonSizes[size]}`} ${buttonVariants[variant]} ${className}`}
     >
       {icon}
       {children}

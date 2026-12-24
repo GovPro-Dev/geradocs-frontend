@@ -1,10 +1,13 @@
+import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
 import { EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { comEstimativaQueGrava } from "@/lib/teste/estimativa"
-import { processoApi } from "@/lib/teste/fixtures-api"
+import { problema, processoApi } from "@/lib/teste/fixtures-api"
+import { urlDaApi } from "@/lib/teste/handlers"
 import { comPrecoDeReferencia, itemDaReferenciaApi, referenciaApi } from "@/lib/teste/preco-de-referencia"
 import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
+import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
  * O seletor da estimativa com a forma de cálculo que esta versão da tela não conhece.
@@ -124,6 +127,88 @@ describe("o motivo de trocar a forma de cálculo (§188)", () => {
     expect(screen.getByRole("textbox", { name: "Motivo (Opcional)" })).toHaveValue("")
     await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
     await vi.waitFor(() => expect(gravadas).toEqual([{ method: "LOWEST", source: null }]))
+  })
+
+  it("a troca recusada mantém a escolha e o motivo, e a tentativa seguinte grava os dois", async () => {
+    const gravadas = abrir("MEAN")
+    let recusas = 0
+    servidor.use(
+      http.put(
+        `${urlDaApi}/procurement-processes/:id/price-estimation`,
+        () => {
+          recusas += 1
+          return HttpResponse.json(problema(500, "Falha"), { status: 500 })
+        },
+        { once: true },
+      ),
+    )
+    await trocarPara("Mediana dos preços obtidos")
+    await userEvent.type(screen.getByRole("textbox", { name: "Motivo (Opcional)" }), "Há um preço fora")
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+
+    await vi.waitFor(() => expect(recusas).toBe(1))
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" })).toBeEnabled())
+    expect(screen.getByRole("textbox", { name: "Motivo (Opcional)" })).toHaveValue("Há um preço fora")
+    expect(screen.getByRole("button", { name: "Forma de Cálculo" })).toHaveTextContent("Mediana dos preços obtidos")
+    expect(gravadas).toEqual([])
+
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: "MEDIAN", source: null, reason: "Há um preço fora" }]))
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Motivo (Opcional)" })).not.toBeInTheDocument(),
+    )
+  })
+
+  it("outra forma escolhida enquanto a primeira grava segue esperando a confirmação", async () => {
+    const gravadas = abrir("MEAN")
+    let responder = () => {}
+    const espera = new Promise<void>((pronto) => {
+      responder = pronto
+    })
+    servidor.use(
+      http.put(
+        `${urlDaApi}/procurement-processes/:id/price-estimation`,
+        async () => {
+          await espera
+          return HttpResponse.json({ ...processoApi, priceEstimationMethod: "MEDIAN" })
+        },
+        { once: true },
+      ),
+    )
+    await trocarPara("Mediana dos preços obtidos")
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+    expect(await screen.findByRole("button", { name: "Gravando..." })).toBeDisabled()
+    await trocarPara("Menor dos preços obtidos")
+    responder()
+
+    const trocar = await screen.findByRole("button", { name: "Trocar a Forma de Cálculo" })
+    expect(screen.getByRole("button", { name: "Forma de Cálculo" })).toHaveTextContent("Menor dos preços obtidos")
+    await userEvent.click(trocar)
+    await vi.waitFor(() => expect(gravadas).toEqual([{ method: "LOWEST", source: null }]))
+  })
+
+  it("ao fechar o quadro, o foco volta à forma de cálculo", async () => {
+    abrir("MEAN")
+    await trocarPara("Mediana dos preços obtidos")
+    await userEvent.click(screen.getByRole("button", { name: "Manter a Atual" }))
+    const campo = screen.getByRole("button", { name: "Forma de Cálculo" })
+    expect(campo).toHaveFocus()
+
+    await trocarPara("Mediana dos preços obtidos")
+    await userEvent.click(screen.getByRole("button", { name: "Trocar a Forma de Cálculo" }))
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Motivo (Opcional)" })).not.toBeInTheDocument(),
+    )
+    expect(campo).toHaveFocus()
+  })
+
+  it("escolher de novo a forma gravada desfaz a troca pendente", async () => {
+    const gravadas = abrir("MEAN")
+    await trocarPara("Mediana dos preços obtidos")
+    await trocarPara("Média dos preços obtidos")
+    expect(screen.queryByRole("button", { name: "Trocar a Forma de Cálculo" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Forma de Cálculo" })).toHaveTextContent("Média dos preços obtidos")
+    expect(gravadas).toEqual([])
   })
 
   it.each([

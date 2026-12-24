@@ -22,6 +22,7 @@ import {
   resumoDaEstimativa,
 } from "@/lib/dominio/estimativa"
 import { ehFonteCanonica } from "@/lib/dominio/fontes-de-preco"
+import { useDevolverOFoco } from "@/lib/navegador/devolver-o-foco"
 import { useSegurarSaida } from "@/lib/navegador/rascunho-local"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
 import type { MetodoDaEstimativa } from "@/lib/types"
@@ -77,6 +78,8 @@ export function EstimativaDoProcesso({
   const documentos = useDocumentos()
   const declarar = useDeclararEstimativa()
   const { mutate } = declarar
+  /** A troca confirmada no quadro: só ela o fecha, e não a fonte gravada enquanto isso. */
+  const trocar = useDeclararEstimativa()
   const showToast = useToast()
 
   const estimativa = processo.data?.estimativa
@@ -100,9 +103,13 @@ export function EstimativaDoProcesso({
   const referencia = usePrecoDeReferencia(processoId, aberto && jaTemForma)
   const pedeMotivo = jaTemForma && (referencia.data?.itens.some((item) => item.coletados > 0) ?? false)
 
+  // Fechar o quadro desmonta o botão clicado: o foco volta ao campo da forma.
+  const campoDaForma = useRef<HTMLDivElement>(null)
+  useDevolverOFoco(metodoPendente !== null, campoDaForma)
+
   const porGravar = fontePorGravar(fonte, estimativa?.fonte, aberto)
 
-  const gravar = (mudanca: { metodo?: MetodoDaEstimativa | null; fonte?: string; motivo?: string }) => {
+  const gravar = (mudanca: { metodo?: MetodoDaEstimativa | null; fonte?: string }) => {
     mutate(
       { processoId, ...mudanca },
       {
@@ -182,19 +189,32 @@ export function EstimativaDoProcesso({
     )
   }
 
+  const fecharTroca = () => setMetodoPendente(null)
+
+  // Recusada, a troca segue no quadro, com a escolha e o motivo, para tentar de novo.
+  const confirmarTroca = (metodo: MetodoDaEstimativa) =>
+    trocar.mutate(
+      { processoId, metodo, ...(motivo.trim() ? { motivo } : {}) },
+      {
+        // Outra forma escolhida enquanto esta gravava segue esperando a confirmação.
+        onSuccess: () => setMetodoPendente((atual) => (atual === metodo ? null : atual)),
+        onError: (erro) =>
+          showToast(erro instanceof Error ? erro.message : "Não foi possível trocar a forma de cálculo."),
+      },
+    )
+
   const escolherMetodo = (escolha: string) => {
     const metodo = escolha === "" ? null : (escolha as MetodoDaEstimativa)
-    if (metodo === (estimativa?.metodo ?? null)) return
+    if (metodo === (estimativa?.metodo ?? null)) {
+      fecharTroca()
+      return
+    }
     if (metodo && (gerados.length > 0 || pedeMotivo)) {
+      if (metodoPendente === null) setMotivo("")
       setMetodoPendente(metodo)
       return
     }
     gravar({ metodo })
-  }
-
-  const fecharTroca = () => {
-    setMetodoPendente(null)
-    setMotivo("")
   }
 
   return (
@@ -202,7 +222,7 @@ export function EstimativaDoProcesso({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-sm font-semibold text-text-1">Estimativa do Processo</span>
         <span className="text-xs text-text-muted">
-          {declarar.isPending
+          {declarar.isPending || trocar.isPending
             ? "Gravando..."
             : `Vale para ${alcancados.length > 0 ? enumerar(alcancados) : "todo o processo"}`}
         </span>
@@ -213,23 +233,26 @@ export function EstimativaDoProcesso({
           required
           hint="Art. 23, Lei 14.133/21."
         >
-          <Dropdown
-            value={metodoPendente ?? estimativa?.metodo ?? ""}
-            onChange={escolherMetodo}
-            ariaLabel="Forma de Cálculo"
-            // Com a forma que a tela não conhece, o campo diz que há declaração, em vez de pedir a escolha.
-            placeholder="Forma declarada no processo"
-            options={[
-              // Nenhuma forma é assumida (§166): enquanto não há declaração, o campo pede a escolha.
-              ...((metodoPendente ?? estimativa?.metodo) || formaDesconhecida
-                ? []
-                : [{ value: "", label: "Selecione a forma de cálculo..." }]),
-              ...(Object.keys(ROTULO_DO_METODO) as MetodoDaEstimativa[]).map((metodo) => ({
-                value: metodo,
-                label: ROTULO_DO_METODO[metodo],
-              })),
-            ]}
-          />
+          {/* O invólucro não tem caixa (contents): só marca o campo que recebe o foco de volta. */}
+          <div ref={campoDaForma} className="contents">
+            <Dropdown
+              value={metodoPendente ?? estimativa?.metodo ?? ""}
+              onChange={escolherMetodo}
+              ariaLabel="Forma de Cálculo"
+              // Com a forma que a tela não conhece, o campo diz que há declaração, em vez de pedir a escolha.
+              placeholder="Forma declarada no processo"
+              options={[
+                // Nenhuma forma é assumida (§166): enquanto não há declaração, o campo pede a escolha.
+                ...((metodoPendente ?? estimativa?.metodo) || formaDesconhecida
+                  ? []
+                  : [{ value: "", label: "Selecione a forma de cálculo..." }]),
+                ...(Object.keys(ROTULO_DO_METODO) as MetodoDaEstimativa[]).map((metodo) => ({
+                  value: metodo,
+                  label: ROTULO_DO_METODO[metodo],
+                })),
+              ]}
+            />
+          </div>
         </FormField>
         {comFonte && (
           <FormField
@@ -259,7 +282,7 @@ export function EstimativaDoProcesso({
 
       {metodoPendente && (
         <InfoBanner tone={gerados.length > 0 ? "warning" : "info"}>
-          <div className="flex flex-col gap-2">
+          <div role="group" aria-label="Trocar a Forma de Cálculo" className="flex flex-col gap-2">
             {gerados.length > 0 && (
               <span>
                 {enumerar(gerados)} {gerados.length === 1 ? "já foi gerado" : "já foram gerados"} e não
@@ -271,14 +294,13 @@ export function EstimativaDoProcesso({
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                onClick={() => {
-                  gravar({ metodo: metodoPendente, ...(motivo.trim() ? { motivo } : {}) })
-                  fecharTroca()
-                }}
+                quebraLinha
+                disabled={trocar.isPending}
+                onClick={() => confirmarTroca(metodoPendente)}
               >
-                Trocar a Forma de Cálculo
+                {trocar.isPending ? "Gravando..." : "Trocar a Forma de Cálculo"}
               </Button>
-              <Button size="sm" variant="ghost" onClick={fecharTroca}>
+              <Button size="sm" variant="ghost" disabled={trocar.isPending} onClick={fecharTroca}>
                 Manter a Atual
               </Button>
             </div>
