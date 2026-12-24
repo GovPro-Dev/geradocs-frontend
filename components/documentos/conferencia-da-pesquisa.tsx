@@ -3,6 +3,7 @@
 import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
+import { AtalhosDoMinimo } from "@/components/documentos/atalhos-da-pesquisa"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
@@ -121,6 +122,7 @@ function JustificativaDoAchado({
         </p>
       ) : (
         <>
+          {achado.regra === "BELOW_MINIMUM" && <AtalhosDoMinimo itemId={achado.itemId} item={achado.item} />}
           <label htmlFor={campoId} className="mt-2 mb-1 block text-sm font-semibold text-text-1">
             Justificativa
           </label>

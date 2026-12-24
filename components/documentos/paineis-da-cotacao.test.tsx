@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { NavegacaoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
 import {
   PainelDaAnaliseCritica,
   PainelDasColetas,
@@ -2846,6 +2847,60 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     expect(screen.getByText(/Papel A4: Coeficiente de variação de 47,1%/)).toBeInTheDocument();
     expect(screen.getAllByRole("textbox", { name: "Justificativa" })).toHaveLength(1);
     expect(screen.queryByText(/Item com menos de três preços/)).not.toBeInTheDocument();
+  });
+
+  describe("os atalhos do item com menos de três preços (§188)", () => {
+    const BUSCAR = "Buscar em Todo o País";
+    const PEDIR = "Pedir a Fornecedores";
+
+    function renderizarAnalise(achados: object[], navegacao: { onIr: () => void } | null) {
+      comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25)]);
+      comPrecoDeReferencia(referenciaDoPapel({ count: 2, shortSeries: true }, { quotes: 2, considered: 2 }));
+      comConferenciaDaPesquisa(conferenciaComAchadosApi(achados));
+      renderizar(
+        <NavegacaoDaPesquisa value={navegacao && { destino: null, ...navegacao }}>
+          <PainelDaAnaliseCritica
+            secao={secao(ANALISE_CRITICA)}
+            processoId={PROCESSO}
+            rascunho=""
+            setRascunho={vi.fn()}
+            gerando={false}
+            onGerarComIa={vi.fn()}
+          />
+        </NavegacaoDaPesquisa>,
+      );
+    }
+
+    it("levam à busca com o item e ao pedido, e só neste aviso", async () => {
+      const onIr = vi.fn();
+      renderizarAnalise(
+        [achadoApi(), achadoApi({ rule: "DEVIATING_KEPT", message: "1 preço a mais de 25% da mediana." })],
+        { onIr },
+      );
+      const grupo = within(await screen.findByRole("group", { name: "Mais preços para Papel A4" }));
+
+      await userEvent.click(grupo.getByRole("button", { name: BUSCAR }));
+      await userEvent.click(grupo.getByRole("button", { name: PEDIR }));
+
+      expect(onIr.mock.calls).toEqual([[{ para: "busca", itemId: "item-papel-a4" }], [{ para: "pedido" }]]);
+      expect(screen.getAllByRole("button", { name: BUSCAR })).toHaveLength(1);
+      // A justificativa continua valendo.
+      expect(screen.getAllByRole("textbox", { name: "Justificativa" })).toHaveLength(2);
+    });
+
+    it("não aparecem com o processo encerrado, nem fora do editor", async () => {
+      comProcessoEncerrado();
+      renderizarAnalise([achadoApi()], { onIr: vi.fn() });
+      expect(await screen.findByText("Sem justificativa gravada.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: BUSCAR })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: PEDIR })).not.toBeInTheDocument();
+      cleanup();
+
+      servidor.resetHandlers();
+      renderizarAnalise([achadoApi()], null);
+      expect(await screen.findByRole("textbox", { name: "Justificativa" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: BUSCAR })).not.toBeInTheDocument();
+    });
   });
 
   it("análise crítica: o rascunho sai com a justificativa gravada, o aviso de dispersão e a linha De acordo", async () => {

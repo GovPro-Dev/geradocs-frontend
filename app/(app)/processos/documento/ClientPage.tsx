@@ -42,6 +42,11 @@ import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
+import {
+  NavegacaoDaPesquisa,
+  PAINEL_DO_DESTINO,
+  type DestinoDaPesquisa,
+} from "@/components/documentos/atalhos-da-pesquisa"
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
 import { EtapaFinal, LeituraDoDocumento } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
@@ -238,6 +243,8 @@ export default function EditorDocumento() {
     campo?.scrollIntoView({ block: "center", behavior: "smooth" })
     campo?.focus()
   }
+  /** Aonde um atalho da pesquisa de preços levou (§188): vale até a próxima troca de seção. */
+  const [destinoDaPesquisa, setDestinoDaPesquisa] = useState<DestinoDaPesquisa | null>(null)
   const irPara = (id: string) => {
     if (id !== secaoAtivaRef.current) {
       // O texto em escrita é da seção que ficou para trás.
@@ -255,6 +262,7 @@ export default function EditorDocumento() {
     }
     secaoAtivaRef.current = id
     setActiveSection(id)
+    setDestinoDaPesquisa(null)
   }
 
   const lista = secoes.data ?? []
@@ -481,6 +489,14 @@ export default function EditorDocumento() {
       )
     }
     irPara(id)
+  }
+
+  /** Da análise ou da busca vazia à seção em que se resolve, gravando o digitado como na troca de seção. */
+  const irNaPesquisa = (destino: DestinoDaPesquisa) => {
+    const alvo = lista.find((secao) => secao.painel === PAINEL_DO_DESTINO[destino.para])
+    if (!alvo) return
+    trocarSecao(alvo.id)
+    setDestinoDaPesquisa(destino)
   }
 
   const handleSave = (avancar = false, proxima?: string) => {
@@ -871,6 +887,9 @@ export default function EditorDocumento() {
 
   return (
     <SomenteLeitura value={encerrado}>
+    <NavegacaoDaPesquisa
+      value={tipo === "Cotação" && !encerrado ? { destino: destinoDaPesquisa, onIr: irNaPesquisa } : null}
+    >
     <OrientacaoDaIaContexto.Provider value={contextoDaOrientacao}>
     {/*
       A área inteira, e não só o campo: o primeiro clique ou tecla durante a
@@ -1538,6 +1557,7 @@ export default function EditorDocumento() {
       </div>
     </div>
     </OrientacaoDaIaContexto.Provider>
+    </NavegacaoDaPesquisa>
     </SomenteLeitura>
   )
 }

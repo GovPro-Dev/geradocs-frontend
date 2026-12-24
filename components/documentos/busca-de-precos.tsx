@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Button, Checkbox, Dropdown, FilterTabs, FormField, InfoBanner, Input, Tag } from "@/components/ui";
 import { IconSearch } from "@/components/ui/icons";
+import { PedirAFornecedores, useChegada } from "@/components/documentos/atalhos-da-pesquisa";
 import { CnpjsDoOrgao } from "@/components/documentos/cnpjs-do-orgao";
 import { InlineSpinner } from "@/components/shared/estados";
 import { Lista } from "@/components/shared/lista";
@@ -110,9 +111,12 @@ export function BuscaDePrecos({
   processoId,
   onFechar,
   fixo,
+  itemInicial,
 }: {
   processoId: string;
   onFechar: () => void;
+  /** O item do atalho que abriu a busca (§188), ou vazio sem item: a busca recebe o foco, já com ele escolhido. */
+  itemInicial?: string | undefined;
   /** Só as Atas vigentes e as compras do próprio órgão, para o ETP. */
   fixo?: "ATAS_E_PROPRIAS";
 }) {
@@ -127,7 +131,8 @@ export function BuscaDePrecos({
   // O Banco de Preços em Saúde (§176): a mesma busca por código, em outra base e só de material.
   const deSaude = modo === "SAUDE";
 
-  const [itemEscolhido, setItemEscolhido] = useState("");
+  const [itemEscolhido, setItemEscolhido] = useState(itemInicial ?? "");
+  const quadro = useChegada(itemInicial !== undefined);
   // Com um item só não há o que escolher.
   const itemId = itemEscolhido || (itens.length === 1 ? (itens[0]?.id ?? "") : "");
   const item = itens.find((candidato) => candidato.id === itemId);
@@ -225,11 +230,26 @@ export function BuscaDePrecos({
     }));
   };
 
+  /** A mesma busca que veio vazia, sem a UF: o que mudou nos campos depois dela não entra. */
+  const buscarNoPais = () => {
+    setUf("");
+    setPedido((anterior) => {
+      if (!anterior) return anterior;
+      const filtros = { ...anterior.filtros };
+      delete filtros.uf;
+      return { ...anterior, filtros, vez: anterior.vez + 1 };
+    });
+    // O resultado vazio sai da tela com o botão clicado.
+    quadro.current?.focus();
+  };
+
   const listadas = (sugestoes.data?.itens ?? []).filter((sugestao) => !deSaude || sugestao.tipo === "MATERIAL");
   const sugestoesAVista = todasAsSugestoes ? listadas : listadas.slice(0, SUGESTOES_A_VISTA);
 
   return (
     <section
+      ref={quadro}
+      tabIndex={-1}
       aria-label={titulo}
       className="flex flex-col gap-3.5 rounded-lg border border-royal bg-surface p-4"
     >
@@ -470,6 +490,16 @@ export function BuscaDePrecos({
           busca={busca.data}
           deSaude={deSaude}
           cnpjs={cnpjs.data?.informados.length}
+          atalhos={
+            <>
+              {pedido.filtros.uf && (
+                <Button size="sm" variant="secondary" onClick={buscarNoPais}>
+                  Buscar em Todo o País
+                </Button>
+              )}
+              <PedirAFornecedores />
+            </>
+          }
         />
       )}
     </section>
@@ -609,6 +639,7 @@ function ResultadoDaBusca({
   busca,
   deSaude,
   cnpjs,
+  atalhos,
 }: {
   processoId: string;
   itemId: string;
@@ -617,6 +648,8 @@ function ResultadoDaBusca({
   deSaude: boolean;
   /** Quantos CNPJs do órgão estão informados. Indefinido quando não se sabe. */
   cnpjs: number | undefined;
+  /** Os próximos passos de quem não achou preço (§188). */
+  atalhos: ReactNode;
 }) {
   const importar = useImportarPrecos(processoId);
   const { triar, triando } = useTriarPrecos(processoId);
@@ -789,11 +822,14 @@ function ResultadoDaBusca({
       {busca.candidatos.length === 0 ? (
         busca.fontes.every((fonte) => fonte.estado === "ANSWERED") &&
         (!texto || texto.indicePronto) && (
-          <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
-            {texto
-              ? vazioDaBusca(texto.escopo, cnpjs)
-              : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
-          </p>
+          <div className="flex flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3">
+            <p className="m-0 text-sm text-text-muted">
+              {texto
+                ? vazioDaBusca(texto.escopo, cnpjs)
+                : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">{atalhos}</div>
+          </div>
         )
       ) : (
         <>

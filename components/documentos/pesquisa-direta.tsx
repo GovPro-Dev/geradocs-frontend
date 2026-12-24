@@ -16,6 +16,7 @@ import {
   Textarea,
 } from "@/components/ui"
 import { IconDownload, IconPlus, IconSearch, IconTrash } from "@/components/ui/icons"
+import { useChegada, useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa"
 import { AchadosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { FORMATOS_DO_SUPORTE } from "@/components/documentos/documento-da-coleta"
 import { InlineSpinner } from "@/components/shared/estados"
@@ -81,9 +82,16 @@ export function PesquisaDireta({ processoId, somenteLeitura }: { processoId: str
   const [criando, setCriando] = useState(false)
   useAbrirComRascunho(somenteLeitura ? null : chaveDoPedido(processoId), () => setCriando(true))
   const tituloId = useId()
+  // "Pedir a Fornecedores" traz até aqui (§188).
+  const quadro = useChegada(useDestinoDaPesquisa("pedido") !== null)
 
   return (
-    <section aria-labelledby={tituloId} className="rounded-xl border border-border bg-surface px-3.5 py-3">
+    <section
+      ref={quadro}
+      tabIndex={-1}
+      aria-labelledby={tituloId}
+      className="rounded-xl border border-border bg-surface px-3.5 py-3"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <h4 id={tituloId} className="m-0 text-base font-semibold text-text-1">

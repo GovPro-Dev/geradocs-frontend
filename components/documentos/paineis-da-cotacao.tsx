@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
+import { useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
 import { AchadosDaPesquisa, NormaDoProcesso } from "@/components/documentos/conferencia-da-pesquisa";
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao";
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao";
@@ -275,7 +276,10 @@ export function PainelDasColetas(props: PropsDoPainel) {
   // O editor já diz no topo que o processo está encerrado (§183).
   const avisado = useSomenteLeitura();
   const [registrando, setRegistrando] = useState(false);
-  const [buscando, setBuscando] = useState(false);
+  // "Buscar em Todo o País" abre a busca com o item (§188). Fechada, ela não reabre sozinha.
+  const atalho = useDestinoDaPesquisa("busca");
+  const [buscando, setBuscando] = useState(atalho !== null);
+  const [itemDaBusca, setItemDaBusca] = useState(atalho ? (atalho.itemId ?? "") : undefined);
   const [editando, setEditando] = useState<string | null>(null);
   // O preço digitado e não gravado volta com o formulário aberto (§150).
   useAbrirComRascunho(chaveDaColeta(props.processoId), () => setRegistrando(true));
@@ -351,7 +355,14 @@ export function PainelDasColetas(props: PropsDoPainel) {
         )}
 
         {buscando && !encerrado && (
-          <BuscaDePrecos processoId={props.processoId} onFechar={() => setBuscando(false)} />
+          <BuscaDePrecos
+            processoId={props.processoId}
+            itemInicial={itemDaBusca}
+            onFechar={() => {
+              setBuscando(false);
+              setItemDaBusca(undefined);
+            }}
+          />
         )}
 
         {registrando && !encerrado && (
