@@ -34,6 +34,9 @@ export function fraseDosParametros(parametros: ParametrosDaNorma): string {
     parametros.aprovacaoAbaixoDoMinimo
       ? "aprovação da autoridade abaixo do mínimo"
       : "sem aprovação da autoridade abaixo do mínimo",
+    ...(parametros.mesesDeValidade
+      ? [`pesquisa concluída vale por ${plural(parametros.mesesDeValidade, "mês", "meses")}`]
+      : []),
   ].join(" · ")
 }
 
@@ -65,6 +68,8 @@ export interface FormularioDaNorma {
   mesesDaSimilar: string
   mesesDoOrcamento: string
   aprovacaoAbaixoDoMinimo: boolean
+  /** Em branco quando a norma não dá prazo à pesquisa inteira (§188). */
+  mesesDeValidade: string
 }
 
 /** O formulário a partir do que a entidade escolheu; sem escolha, a IN 65 com os parâmetros dela. */
@@ -76,6 +81,7 @@ export function formularioDaNorma(escolhida: ParametrosDaNorma | null): Formular
     mesesDaSimilar: String(escolhida?.mesesDaSimilar ?? 12),
     mesesDoOrcamento: String(escolhida?.mesesDoOrcamento ?? 6),
     aprovacaoAbaixoDoMinimo: escolhida?.aprovacaoAbaixoDoMinimo ?? true,
+    mesesDeValidade: String(escolhida?.mesesDeValidade ?? ""),
   }
 }
 
@@ -84,6 +90,7 @@ export interface ErrosDaNorma {
   minimoDePrecos?: string
   mesesDaSimilar?: string
   mesesDoOrcamento?: string
+  mesesDeValidade?: string
 }
 
 const inteiroEntre = (texto: string, minimo: number, maximo: number): number | null => {
@@ -104,6 +111,9 @@ export function errosDaNorma(formulario: FormularioDaNorma): ErrosDaNorma {
     ...(inteiroEntre(formulario.mesesDoOrcamento, 1, 6) === null
       ? { mesesDoOrcamento: "De 1 a 6 meses (Lei 14.133/21, art. 23, § 1º, IV)." }
       : {}),
+    ...(formulario.mesesDeValidade.trim() !== "" && inteiroEntre(formulario.mesesDeValidade, 1, 12) === null
+      ? { mesesDeValidade: "De 1 a 12 meses, ou em branco." }
+      : {}),
   }
 }
 
@@ -117,6 +127,7 @@ export function escolhaDaNorma(formulario: FormularioDaNorma): EscolhaDaNorma {
     mesesDaSimilar: Number(formulario.mesesDaSimilar.trim()),
     mesesDoOrcamento: Number(formulario.mesesDoOrcamento.trim()),
     aprovacaoAbaixoDoMinimo: formulario.aprovacaoAbaixoDoMinimo,
+    ...(formulario.mesesDeValidade.trim() ? { mesesDeValidade: Number(formulario.mesesDeValidade.trim()) } : {}),
   }
 }
 

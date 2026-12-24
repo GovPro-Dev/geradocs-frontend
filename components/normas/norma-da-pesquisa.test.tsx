@@ -207,6 +207,56 @@ describe("pesquisa de preços: a norma da entidade", () => {
     expect(corpos).toEqual([])
   })
 
+  it("a validade da pesquisa é opcional e vai de 1 a 12 meses (§188)", async () => {
+    comNormas([DECRETO])
+    comNormaDaPesquisa(
+      normaDaPesquisaApi({
+        configured: { ...parametrosDaIn65Api, kind: "ORGANIZATION", regulationId: DECRETO.id, researchValidityMonths: 6 },
+      }),
+    )
+    const corpos = comTroca(normaDaPesquisaApi())
+    renderizar(<NormaDaPesquisaDePrecos coordenador />)
+
+    await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
+    const campo = screen.getByRole("textbox", { name: "Validade da pesquisa, em meses" })
+    expect(campo).toHaveValue("6")
+    await userEvent.clear(campo)
+    await userEvent.type(campo, "13")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
+    expect(screen.getByText("De 1 a 12 meses, ou em branco.")).toBeInTheDocument()
+    expect(corpos).toEqual([])
+
+    await userEvent.clear(campo)
+    await userEvent.type(campo, "8")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
+    await waitFor(() => expect(corpos).toMatchObject([{ kind: "ORGANIZATION", researchValidityMonths: 8 }]))
+  })
+
+  it("a norma substituída: o quadro diz qual vale no lugar, e o formulário abre com a nova (§188)", async () => {
+    comNormas([DECRETO, REVOGADA])
+    const configured = { ...parametrosDaIn65Api, kind: "ORGANIZATION", regulationId: REVOGADA.id, minimumPrices: 2 }
+    comNormaDaPesquisa(
+      normaDaPesquisaApi({
+        configured,
+        effective: normaQueValeApi({
+          label: "Decreto nº 10.210, de 05/03/2025",
+          reason: "REGULATION_REPLACED",
+          regulationCitation: "Decreto nº 10.210, de 05/03/2025",
+          replacedCitation: "Decreto nº 8.000, de 05/03/2020",
+          parameters: { ...configured, regulationId: DECRETO.id },
+        }),
+      }),
+    )
+    renderizar(<NormaDaPesquisaDePrecos coordenador />)
+
+    expect(
+      await screen.findByText(/^Decreto nº 8\.000, de 05\/03\/2020: norma substituída por Decreto nº 10\.210/),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Alterar Norma" }))
+    expect(await screen.findByRole("button", { name: "Norma do órgão" })).toHaveTextContent("Decreto nº 10.210")
+    expect(screen.getByRole("textbox", { name: "Mínimo de preços por item" })).toHaveValue("2")
+  })
+
   it("sem norma em vigor no acervo, diz para cadastrar o regulamento antes", async () => {
     comNormas([REVOGADA])
     renderizar(<NormaDaPesquisaDePrecos coordenador />)

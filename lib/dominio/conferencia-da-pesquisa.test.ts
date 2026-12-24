@@ -86,6 +86,7 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "12",
       mesesDoOrcamento: "6",
       aprovacaoAbaixoDoMinimo: true,
+      mesesDeValidade: "",
     })
   })
 
@@ -107,9 +108,24 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "10",
       mesesDoOrcamento: "4",
       aprovacaoAbaixoDoMinimo: false,
+      mesesDeValidade: "",
     })
     // A lei não tem norma do órgão: o campo fica vazio.
     expect(formularioDaNorma({ ...escolhida, tipo: "LAW_ONLY", normaDoOrgaoId: null }).normaDoOrgaoId).toBe("")
+  })
+
+  it("a validade da pesquisa é opcional, de 1 a 12 meses, e sai na frase dos parâmetros (§188)", () => {
+    const parametros = { ...norma().parametros, tipo: "ORGANIZATION" as const, normaDoOrgaoId: "n" }
+    const comValidade = formularioDaNorma({ ...parametros, mesesDeValidade: 6 })
+    expect(comValidade.mesesDeValidade).toBe("6")
+    expect(escolhaDaNorma(comValidade).mesesDeValidade).toBe(6)
+    expect(escolhaDaNorma({ ...comValidade, mesesDeValidade: " " })).not.toHaveProperty("mesesDeValidade")
+    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "" })).toEqual({})
+    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "0" })).toEqual({
+      mesesDeValidade: "De 1 a 12 meses, ou em branco.",
+    })
+    expect(fraseDosParametros({ ...parametros, mesesDeValidade: 6 })).toMatch(/ · pesquisa concluída vale por 6 meses$/)
+    expect(fraseDosParametros({ ...parametros, mesesDeValidade: 1 })).toMatch(/ · pesquisa concluída vale por 1 mês$/)
   })
 
   it("a IN 65 e a lei não têm o que conferir, e vão ao servidor só com o tipo", () => {
