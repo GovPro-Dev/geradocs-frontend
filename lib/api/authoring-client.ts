@@ -748,25 +748,7 @@ export async function gerarTextoDaSecao(
   rascunho?: string,
   modo: "redacao" | "revisao" = "redacao",
 ): Promise<string> {
-  return (await gerarSecaoComConsulta(processoId, tipo, secaoId, rascunho, modo)).texto
-}
-
-/** O texto da seção e os documentos incorporados que a IA consultou para escrevê-lo (ADR-143 do back-end). */
-export interface SecaoGerada {
-  texto: string
-  /** As origens ("TR, revisão 2 (vigente), p. 3"); vazia sem documento incorporado consultado. */
-  consultados: string[]
-}
-
-/** {@link gerarTextoDaSecao} com as origens dos documentos incorporados consultados (§159). */
-export async function gerarSecaoComConsulta(
-  processoId: string,
-  tipo: TipoDocumento,
-  secaoId: string,
-  rascunho?: string,
-  modo: "redacao" | "revisao" = "redacao",
-): Promise<SecaoGerada> {
-  const gerada = await requisicaoProtegida<{ text: string; consultedDocuments?: string[] }>(
+  const gerada = await requisicaoProtegida<{ text: string }>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/generate`,
     {
       method: "POST",
@@ -778,7 +760,7 @@ export async function gerarSecaoComConsulta(
       ),
     },
   );
-  return { texto: gerada.text, consultados: gerada.consultedDocuments ?? [] };
+  return gerada.text;
 }
 
 /** Rascunho transitório da necessidade do ETP; não grava a seção. */
@@ -855,21 +837,38 @@ function rascunhoValido(resposta: RespostaDoRascunho, tipo: TipoDocumento, secao
 }
 
 /**
+ * A revisão do texto que a seção já tem, com o que faltou à IA, os avisos, o que ela consultou e a proposta registrada
+ * (§188). Nada é gravado na seção.
+ */
+export async function revisarSecaoComFontes(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  texto: string,
+  apontamentoIds?: string[],
+): Promise<RascunhoEtpComFontes> {
+  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
+    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
+    {
+      method: "POST",
+      body: JSON.stringify({ draft: texto, mode: "REVIEW", ...(apontamentoIds ? { findingIds: apontamentoIds } : {}) }),
+    },
+  );
+  return rascunhoValido(resposta, tipo, secaoId);
+}
+
+/**
  * Atender apontamentos com IA (ADR-114 do back-end): a IA revisa o texto da seção para atender os itens marcados,
  * que vão no lugar da orientação. A proposta volta ligada aos itens; nada é gravado na seção.
  */
-export async function atenderApontamentosComIa(
+export function atenderApontamentosComIa(
   processoId: string,
   tipo: TipoDocumento,
   secaoId: string,
   texto: string,
   apontamentoIds: string[],
 ): Promise<RascunhoEtpComFontes> {
-  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
-    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
-    { method: "POST", body: JSON.stringify({ draft: texto, mode: "REVIEW", findingIds: apontamentoIds }) },
-  );
-  return rascunhoValido(resposta, tipo, secaoId);
+  return revisarSecaoComFontes(processoId, tipo, secaoId, texto, apontamentoIds);
 }
 
 type ClausulaCondicionalApi = components["schemas"]["ConditionalClauseView"];

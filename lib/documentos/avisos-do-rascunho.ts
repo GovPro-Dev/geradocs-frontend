@@ -25,6 +25,14 @@ export function separarAvisosDoRascunho(avisos: readonly string[]): AvisosDoRasc
   return { aVista: avisos.filter(ehAVista), demais: avisos.filter((aviso) => !ehAVista(aviso)) }
 }
 
+/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
+export const DOCUMENTO_INCORPORADO = "Documento incorporado"
+
+/** Os documentos incorporados que a IA consultou (§159), que vêm entre os dados de origem. */
+export function documentosConsultados({ evidence }: { evidence: readonly { source: string; fact: string }[] }): string[] {
+  return evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
+}
+
 /**
  * O aviso depois de "Gerar com IA". Quando o texto volta igual ao que já estava na seção, dizer "Rascunho gerado"
  * faz parecer que a IA revisou e aprovou o texto. No reteste de 15/12/2026, sete em cada dez gerações sobre texto

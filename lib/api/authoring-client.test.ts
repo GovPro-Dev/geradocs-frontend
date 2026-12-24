@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
+import { documentosConsultados } from "@/lib/documentos/avisos-do-rascunho"
 import { documentoApi, secaoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -248,23 +249,34 @@ describe("gerar texto da seção", () => {
   })
 
   it("a revisão devolve os documentos incorporados consultados, vazia quando o servidor não manda (§159)", async () => {
-    let consultados: string[] | undefined = ["TR, revisão 2 (vigente), p. 3"]
+    let evidence: object[] | undefined = [
+      { source: "Processo", fact: "Modalidade: pregão" },
+      { source: "Documento incorporado", fact: "TR, revisão 2 (vigente), p. 3" },
+    ]
+    const corpos: unknown[] = []
     servidor.use(
-      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
-        HttpResponse.json({ text: "Texto revisto.", ...(consultados ? { consultedDocuments: consultados } : {}) }),
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpos.push(await request.json())
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "1", content: "Texto revisto.", proposalId: "p-1",
+            missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."], ...(evidence ? { evidence } : {}),
+          })
+        },
       ),
     )
-    const { gerarSecaoComConsulta } = await carregarClienteLimpo()
+    const { revisarSecaoComFontes } = await carregarClienteLimpo()
 
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: ["TR, revisão 2 (vigente), p. 3"],
+    const revisada = await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto.")
+    expect(revisada).toMatchObject({
+      content: "Texto revisto.", proposalId: "p-1", missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."],
     })
-    consultados = undefined
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: [],
-    })
+    expect(documentosConsultados(revisada)).toEqual(["TR, revisão 2 (vigente), p. 3"])
+    evidence = undefined
+    expect(documentosConsultados(await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto."))).toEqual([])
+    // Sem apontamento, o pedido não leva o campo: é a revisão de sempre (§87).
+    expect(corpos[0]).toEqual({ draft: "Texto.", mode: "REVIEW" })
   })
 })
 
