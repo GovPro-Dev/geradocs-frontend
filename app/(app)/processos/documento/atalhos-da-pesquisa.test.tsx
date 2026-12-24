@@ -7,7 +7,7 @@ import { documentoApi, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { comPedidosDeCotacao } from "@/lib/teste/pesquisa-direta"
 import { comPrecoDeReferencia, itemDaReferenciaApi, referenciaApi } from "@/lib/teste/preco-de-referencia"
-import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /** Da análise crítica à busca e ao pedido, dentro do editor da Cotação (§188). */
@@ -30,7 +30,7 @@ const CANETA = { ...PAPEL, id: "item-caneta", description: "Caneta azul", unit: 
 
 beforeEach(() => window.sessionStorage.clear())
 
-function abrirNaAnalise(processo: object = {}) {
+function abrirNaAnalise(processo: object = {}, achados: object[] = [achadoApi()]) {
   const gravacoes: Array<{ secao: string; corpo: unknown }> = []
   const documento = {
     ...documentoApi,
@@ -69,7 +69,7 @@ function abrirNaAnalise(processo: object = {}) {
   )
   comPedidosDeCotacao([])
   comPrecoDeReferencia(referenciaApi({ items: [itemDaReferenciaApi()] }))
-  comConferenciaDaPesquisa(conferenciaComAchadosApi([achadoApi()]))
+  comConferenciaDaPesquisa(conferenciaComAchadosApi(achados))
   renderizar(<EditorDocumento />)
   return gravacoes
 }
@@ -113,6 +113,53 @@ describe("os atalhos do item com menos de três preços", () => {
     abrirNaAnalise({ status: "CLOSED", closedAt: "2026-12-20T12:00:00Z" })
     expect(await screen.findByText("Sem justificativa gravada.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Pedir a Fornecedores" })).not.toBeInTheDocument()
+  })
+})
+
+describe("os atalhos dos achados da origem e dos fornecedores (§188)", () => {
+  const ACHADOS = [
+    achadoApi({ rule: "ORIGIN_NOT_VALID", message: "1 preço não achado na origem: desconsidere com motivo ou justifique por que fica." }),
+    achadoApi({ rule: "ORIGIN_NOT_CHECKED", level: "WARN", open: false, message: "1 preço ainda não conferido na origem." }),
+    achadoApi({ rule: "SUPPLIER_NOT_IDENTIFIED", level: "WARN", open: false, itemId: null, item: null, message: "1 preço sem fornecedor." }),
+    achadoApi({ rule: "SAME_COMPANY_SUPPLIERS", level: "WARN", open: false, itemId: null, item: null, message: "Têm a mesma raiz de CNPJ." }),
+    achadoApi({ rule: "SOLE_SOURCE_COMPETITION", level: "WARN", open: false, message: "2 fornecedores deram preço para este item." }),
+  ]
+
+  it("nos Preços Coletados, Ver os Preços leva aos preços do item quantas vezes for clicado", async () => {
+    abrirNaAnalise({}, ACHADOS)
+    await userEvent.click(await screen.findByRole("button", { name: /Preços Coletados/ }))
+
+    expect(await screen.findByText(/1 preço não achado na origem/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Justificativa" })).toBeInTheDocument()
+    // O aviso sem item não tem para onde levar.
+    const atalhos = screen.getAllByRole("button", { name: "Ver os Preços de Papel A4" })
+    expect(atalhos).toHaveLength(2)
+    for (const atalho of atalhos) {
+      await userEvent.click(atalho)
+      expect(await screen.findByRole("group", { name: "Preços de Papel A4" })).toHaveFocus()
+    }
+    expect(screen.getByRole("heading", { name: "Preços Coletados", level: 2 })).toBeInTheDocument()
+  })
+
+  it("no quadro dos fornecedores, um leva ao pedido e o outro à modalidade do processo", async () => {
+    abrirNaAnalise({}, ACHADOS)
+    await userEvent.click(await screen.findByRole("button", { name: /Fontes Consultadas/ }))
+
+    const quadro = await screen.findByRole("region", { name: "Pesquisa Direta com Fornecedores" })
+    expect(await within(quadro).findByRole("link", { name: "Conferir a Modalidade" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(processoApi.id),
+    )
+    await userEvent.click(within(quadro).getByRole("button", { name: "Pedir a Fornecedores" }))
+    expect(quadro).toHaveFocus()
+  })
+
+  it("com o processo encerrado, o achado fica sem atalho", async () => {
+    abrirNaAnalise({ status: "CLOSED", closedAt: "2026-12-20T12:00:00Z" }, ACHADOS)
+    await userEvent.click(await screen.findByRole("button", { name: /Fontes Consultadas/ }))
+    expect(await screen.findByText(/Têm a mesma raiz de CNPJ/)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Conferir a Modalidade" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Pedir a Fornecedores" })).not.toBeInTheDocument()
   })
 })

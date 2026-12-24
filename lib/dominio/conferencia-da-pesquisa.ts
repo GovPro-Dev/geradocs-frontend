@@ -129,7 +129,13 @@ export const REGRAS_DAS_FONTES = [
   "INVOICE_BASE",
 ] as const
 // As duas dos pedidos de cotação (§174) ficam no quadro da pesquisa direta, que é onde se resolvem.
-export const REGRAS_DA_PESQUISA_DIRETA = ["DIRECT_FEWER_THAN_THREE", "REQUEST_WITHOUT_OUTCOME"] as const
+export const REGRAS_DA_PESQUISA_DIRETA = [
+  "DIRECT_FEWER_THAN_THREE",
+  "REQUEST_WITHOUT_OUTCOME",
+  // As dos fornecedores (§188): resolvem-se consultando outro, ou conferindo a modalidade do processo.
+  "SAME_COMPANY_SUPPLIERS",
+  "SOLE_SOURCE_COMPETITION",
+] as const
 export const REGRAS_DAS_COLETAS = [
   "ITEM_NOT_PRICED",
   "NO_SUPPORT_DOCUMENT",
@@ -139,6 +145,10 @@ export const REGRAS_DAS_COLETAS = [
   "POSSIBLE_SAME_PURCHASE",
   // Todo o preço vem da Ata que se quer aderir (§182): resolve-se coletando outra fonte.
   "PRICE_FROM_CHOSEN_REGISTRY",
+  // As da origem e do fornecedor (§188): reconferir, corrigir, desconsiderar ou justificar o preço do item.
+  "ORIGIN_NOT_VALID",
+  "ORIGIN_NOT_CHECKED",
+  "SUPPLIER_NOT_IDENTIFIED",
 ] as const
 export const REGRAS_DA_ANALISE = ["BELOW_MINIMUM", "DEVIATING_KEPT", "HIGH_VARIATION"] as const
 // As duas da atualização pelo índice (§173) ficam junto do campo do índice, que é onde se resolvem.

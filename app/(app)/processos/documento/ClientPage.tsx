@@ -495,7 +495,8 @@ export default function EditorDocumento() {
   const irNaPesquisa = (destino: DestinoDaPesquisa) => {
     const alvo = lista.find((secao) => secao.painel === PAINEL_DO_DESTINO[destino.para])
     if (!alvo) return
-    trocarSecao(alvo.id)
+    // O achado dos Preços Coletados leva aos preços da própria seção: não há o que trocar.
+    if (alvo.id !== active?.id) trocarSecao(alvo.id)
     setDestinoDaPesquisa(destino)
   }
 

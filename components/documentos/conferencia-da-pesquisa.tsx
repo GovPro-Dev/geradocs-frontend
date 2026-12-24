@@ -1,9 +1,10 @@
 "use client"
 
+import Link from "next/link"
 import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
-import { AtalhosDoMinimo } from "@/components/documentos/atalhos-da-pesquisa"
+import { AtalhosDoMinimo, PedirAFornecedores, VerOsPrecos } from "@/components/documentos/atalhos-da-pesquisa"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
@@ -22,6 +23,7 @@ import {
   pendenciasDaVersaoFinal,
 } from "@/lib/dominio/conferencia-da-pesquisa"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
+import { rotaDoProcesso } from "@/lib/documentos/rotas"
 import { formatDataHora } from "@/lib/format"
 
 /**
@@ -31,6 +33,25 @@ import { formatDataHora } from "@/lib/format"
  * achados das regras dela, e a justificativa é gravada na hora: nada espera outra pessoa. Sem a conferência
  * (carregando, ou em erro) as seções seguem como eram, e a versão final é conferida pelo servidor.
  */
+
+const DOS_PRECOS_DO_ITEM = ["ORIGIN_NOT_VALID", "ORIGIN_NOT_CHECKED", "SUPPLIER_NOT_IDENTIFIED"]
+
+/** O atalho para onde o achado se resolve (§188). A regra que se resolve no próprio lugar não tem. */
+function AtalhoDoAchado({ processoId, achado }: { processoId: string; achado: AchadoDaPesquisa }) {
+  const { regra, itemId, item } = achado
+  if (regra === "BELOW_MINIMUM") return <AtalhosDoMinimo itemId={itemId} item={item} />
+  const atalho =
+    itemId !== null && DOS_PRECOS_DO_ITEM.includes(regra) ? (
+      <VerOsPrecos itemId={itemId} item={item} />
+    ) : regra === "SAME_COMPANY_SUPPLIERS" ? (
+      <PedirAFornecedores />
+    ) : regra === "SOLE_SOURCE_COMPETITION" ? (
+      <Link className="text-sm font-semibold underline" href={rotaDoProcesso(processoId)}>
+        Conferir a Modalidade
+      </Link>
+    ) : null
+  return atalho && <div className="mt-2 empty:hidden">{atalho}</div>
+}
 
 /** Os achados das regras de uma seção. Com o processo encerrado a justificativa só é lida. */
 export function AchadosDaPesquisa({
@@ -67,6 +88,7 @@ export function AchadosDaPesquisa({
         ) : (
           <InfoBanner key={`${achado.regra}:${achado.itemId ?? ""}`} tone={achado.nivel === "BLOCK" ? "danger" : "warning"}>
             {linhaDoAchado(achado)} <span className="text-sm opacity-80">({achado.baseLegal})</span>
+            {!somenteLeitura && <AtalhoDoAchado processoId={processoId} achado={achado} />}
           </InfoBanner>
         ),
       )}
@@ -122,7 +144,7 @@ function JustificativaDoAchado({
         </p>
       ) : (
         <>
-          {achado.regra === "BELOW_MINIMUM" && <AtalhosDoMinimo itemId={achado.itemId} item={achado.item} />}
+          <AtalhoDoAchado processoId={processoId} achado={achado} />
           <label htmlFor={campoId} className="mt-2 mb-1 block text-sm font-semibold text-text-1">
             Justificativa
           </label>
@@ -131,7 +153,7 @@ function JustificativaDoAchado({
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             rows={3}
-            placeholder="Escreva a justificativa. Ela vai para o texto da seção e para a trilha do processo."
+            placeholder="Escreva a justificativa. Ela vai para a Cotação e para a trilha do processo."
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
