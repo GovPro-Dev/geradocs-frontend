@@ -34,8 +34,7 @@ jobs:
   # outros PRs não esperarem por ele.
   arvore:
     name: Árvore já testada?
-    if: >-
-      github.base_ref == 'main' || startsWith(github.head_ref, 'chore/') || startsWith(github.head_ref, 'docs/')
+    if: github.base_ref == 'main' || startsWith(github.head_ref, 'docs/')
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
