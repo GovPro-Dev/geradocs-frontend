@@ -2064,3 +2064,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Partes conforme a visibilidade.** Público roda de graça, com 4 vCPU: 6 partes de teste. Privado paga por job, com 2 vCPU: 4 partes.
 - **Segredos e auditoria no `ubuntu-slim`**, que custa um terço, com a soma do gitleaks conferida. O CI passa a declarar permissão só de leitura.
 - **Descartado:** cobertura só com os testes de `lib` (daria 94%), build único para a jornada (põe um job em fila) e cache do navegador (não ganha tempo).
+
+## 185. CI sem preparo repetido (24/12/2026)
+
+- **Contexto.** Depois da decisão 184 o PR esperava de 101 a 119 s. Boa parte era preparo: cada job baixava 205 MB e instalava tudo de novo. Todas as medidas são de execuções reais no GitHub.
+- **`node_modules` pronto em cache** (`.github/actions/preparar`), guardado logo depois do `npm ci`, antes que um teste escreva nele. A chave inclui o `package.json`: mudar uma versão sem atualizar o lock reprova no PR. A publicação faz sempre `npm ci`, com a conferência de integridade, e deixa o cache da `main` para os PRs.
+- **Mais partes quando público:** 8 de testes e 6 de jornada, a mesma quantidade de testes. Privado continua com 4 de testes e passa a 4 de jornada.
+- **Lint em job próprio**, e o navegador desce enquanto o site é construído.
+- **Segredos sem instalar o Node**, que as máquinas do GitHub já trazem.
+- **O Tailwind lê só `app`, `components` e `lib`.** Antes lia o projeto inteiro: 124 nomes que só existiam em documentação e skills iam para o CSS publicado. Nenhuma classe em uso saiu.
+- **Texto que nada lê não conta no comprovante da árvore** (`docs/**/*.md`, skills), e some do checkout antes dos testes: se um teste passar a ler algum, ele reprova.
+- **Descartado:** a "Cobertura" já ligada, esperando as partes. Pouparia uns 5 s em troca de lógica própria no gate dos 100%.

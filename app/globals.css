@@ -10,7 +10,12 @@
    px inteiro do protótipo é expresso em passos de 0.25 (13px = p-3.25).
    ═══════════════════════════════════════════════════════════════════════════ */
 
-@import "tailwindcss";
+/* Só o código da tela gera classe. Sem isto o Tailwind lê o projeto inteiro, e um exemplo
+   num .md ou numa skill ia parar no CSS publicado. Pasta nova com tela entra aqui. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../lib";
 
 /* Fontes injetadas pelo next/font (app/layout.tsx) — @theme inline para as
    utilities referenciarem as variáveis de runtime. */
