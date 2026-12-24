@@ -149,7 +149,12 @@ export function useRascunhoLocal<T extends object>(
 
   // Recoloca o rascunho uma vez por chave, depois de montar: a página estática não tem a aba.
   useEffect(() => {
-    if (chave === null || lidoPara.current === chave) return
+    if (lidoPara.current === chave) return
+    // Desligado, esquece o que leu: religado com a mesma chave, lê de novo antes de o efeito abaixo guardar (§183).
+    if (chave === null) {
+      lidoPara.current = null
+      return
+    }
     lidoPara.current = chave
     const guardado = ler(chave)
     if (!guardado || JSON.stringify(guardado.valores) === textoDosValores) return

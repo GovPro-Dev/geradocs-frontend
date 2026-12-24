@@ -83,8 +83,8 @@ import {
 import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos";
 import { dataBrasiliaISO, formatData, formatPrecoUnitario } from "@/lib/format";
 
-/** Quantos candidatos entram na tela por vez: é também o lote que vai à IA. */
-const PASSO = LOTE_DA_TRIAGEM;
+/** Quantos candidatos entram na tela por vez. */
+const PASSO = 50;
 /** Quantas sugestões de código aparecem antes de "Mostrar todas". */
 const SUGESTOES_A_VISTA = 5;
 
@@ -954,6 +954,10 @@ function LinhaDoCandidato({
           {orgao} · {deSaude ? "compra" : "resultado"} em {formatData(candidato.dataDoResultado)}
           {candidato.fornecedor ? ` · ${candidato.fornecedor}` : ""}
           {candidato.marca ? ` · marca ${candidato.marca}` : ""}
+          {/* Só quando o resultado se afasta dele: nos demais o número não ajuda a decidir. */}
+          {candidato.estimado !== undefined && candidato.marcas.includes("PRICE_FAR_FROM_ESTIMATE")
+            ? ` · estimado na compra: ${formatPrecoUnitario(candidato.estimado)}`
+            : ""}
           {candidato.link && (
             <>
               {" · "}

@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, Tag } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
 import type { AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
 
@@ -29,14 +30,13 @@ export function AvisosDoTexto({
   processoId,
   tipo,
   avisos,
-  podeMudar = true,
 }: {
   processoId: string
   tipo: TipoDocumento
   avisos: AvisoDoTexto[]
-  podeMudar?: boolean
 }) {
   const showToast = useToast()
+  const podeMudar = !useSomenteLeitura()
   const ciente = useCienteDoAviso(processoId, tipo)
   const levar = useLevarAvisoAoPainel(processoId, tipo)
   const [cientes, setCientes] = useState<ReadonlySet<string>>(new Set())
@@ -49,7 +49,8 @@ export function AvisosDoTexto({
       <div>
         <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
         <p className="m-0 text-sm text-text-3">
-          Conferência sem IA. Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel.
+          Conferência sem IA.
+          {podeMudar && " Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel."}
         </p>
       </div>
       {visiveis.map((aviso) => {
@@ -138,7 +139,6 @@ export function AvisosDeCoerencia({
   tipo,
   avisos,
   comSecao = false,
-  podeMudar = true,
   onIrParaSecao,
 }: {
   processoId: string
@@ -146,11 +146,11 @@ export function AvisosDeCoerencia({
   avisos: AvisoDeCoerencia[]
   /** Na etapa final a lista é do documento inteiro: cada aviso diz a seção. */
   comSecao?: boolean
-  podeMudar?: boolean
   /** Abre a seção do aviso no editor; sem ele, o botão não aparece. */
   onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
+  const podeMudar = !useSomenteLeitura()
   const ciente = useCienteDaCoerencia(processoId, tipo)
   if (avisos.length === 0) return null
 

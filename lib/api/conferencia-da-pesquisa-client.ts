@@ -100,10 +100,12 @@ export interface TetoDaCmed {
   tetoPorUnidade: number;
   /** Data AAAA-MM-DD de publicação da lista. */
   dataDaLista: string;
+  /** Falso quando a unidade do item ou a quantidade contradiz a apresentação: o achado da conferência diz por quê. */
+  comparado: boolean;
 }
 
 /** O que o servidor do órgão copia da lista da CMED. */
-export type DadosDoTeto = Omit<TetoDaCmed, "itemId" | "tetoPorUnidade">;
+export type DadosDoTeto = Omit<TetoDaCmed, "itemId" | "tetoPorUnidade" | "comparado">;
 
 export interface ConferenciaDaPesquisa {
   norma: NormaQueVale;
@@ -201,6 +203,8 @@ function tetoDaApi(teto: TetoApi): TetoDaCmed {
     unidadesPorEmbalagem: teto.unitsPerPackage,
     tetoPorUnidade: teto.unitCeiling,
     dataDaLista: teto.listDate,
+    // O servidor da API anterior comparava sempre.
+    comparado: teto.compared !== false,
   };
 }
 

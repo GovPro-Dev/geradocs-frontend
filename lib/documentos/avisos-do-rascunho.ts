@@ -5,18 +5,24 @@
  * de um órgão municipal: quem redige precisa vê-lo sem abrir nada. Ele ia para a lista recolhida "fontes não
  * integradas", com o nome errado, e no teste de tela em produção de 10/12/2026 ninguém o viu.
  */
-const INICIO_DO_AVISO_FEDERAL = "O texto traz referência do âmbito federal"
+const INICIO_DOS_AVISOS_A_VISTA = [
+  "O texto traz referência do âmbito federal",
+  // ADR-168 do back-end: o que faltou, a frase sem registro que virou lacuna e a citação ao ETP que a IA não leu.
+  "A IA deixou de fora",
+  "Virou lacuna",
+  "O texto cita o ETP",
+]
 
 export interface AvisosDoRascunho {
-  /** Referências federais que ficaram no texto: aparecem logo abaixo da seção. */
-  federais: string[]
+  /** O que pede conferência antes de salvar: aparece logo abaixo da seção. */
+  aVista: string[]
   /** Os demais avisos da preparação, como as fontes que não entraram no pedido. */
   demais: string[]
 }
 
 export function separarAvisosDoRascunho(avisos: readonly string[]): AvisosDoRascunho {
-  const federais = avisos.filter((aviso) => aviso.startsWith(INICIO_DO_AVISO_FEDERAL))
-  return { federais, demais: avisos.filter((aviso) => !aviso.startsWith(INICIO_DO_AVISO_FEDERAL)) }
+  const ehAVista = (aviso: string) => INICIO_DOS_AVISOS_A_VISTA.some((inicio) => aviso.startsWith(inicio))
+  return { aVista: avisos.filter(ehAVista), demais: avisos.filter((aviso) => !ehAVista(aviso)) }
 }
 
 /**

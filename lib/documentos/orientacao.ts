@@ -11,15 +11,32 @@ export function sobraDaOrientacao(texto: string): number {
 }
 
 /**
- * O maior texto de seção que a IA recebe (ADR 132): é o limite do campo `draft`
- * no back-end (`GenerateSectionRequest`). Passado dele, o "Gerar com IA" voltava
+ * O maior texto de seção que a IA lê (ADR 132), sem contar a tabela grande, que
+ * a plataforma monta e a IA não recebe (ADR-168 do back-end). Passado dele, o "Gerar com IA" voltava
  * `400 Existem campos inválidos` — visto no TR e no Edital de serviços, em que a
  * minuta da AGU de uma seção chega a 36 mil caracteres. Era 20.000 até a §144 e
  * 30.000 até a §145, que trouxe essa minuta (36.298) para dentro do limite.
  */
 export const LIMITE_DO_TEXTO_PARA_A_IA = 40_000
 
-/** O texto da seção passou do que a IA recebe. */
+/** O maior texto de seção que o servidor grava e o pedido à IA aceita, com as tabelas. */
+const LIMITE_DA_SECAO = 100_000
+
+/**
+ * Quantos caracteres contam no limite da IA. O texto que só passa por causa das
+ * linhas de tabela vai ao servidor da API, que sabe qual tabela é dele e diz, em
+ * frase, quando outra não couber.
+ */
+export function tamanhoParaAIa(texto: string | undefined): number {
+  const inteiro = texto?.length ?? 0
+  if (!texto || inteiro <= LIMITE_DO_TEXTO_PARA_A_IA || inteiro > LIMITE_DA_SECAO) return inteiro
+  return texto
+    .split("\n")
+    .filter((linha) => !linha.includes(" | "))
+    .join("\n").length
+}
+
+/** O texto da seção passou do que a IA lê. */
 export function textoGrandeDemaisParaAIa(texto: string | undefined): boolean {
-  return (texto?.length ?? 0) > LIMITE_DO_TEXTO_PARA_A_IA
+  return tamanhoParaAIa(texto) > LIMITE_DO_TEXTO_PARA_A_IA
 }

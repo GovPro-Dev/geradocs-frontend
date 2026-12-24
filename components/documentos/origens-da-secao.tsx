@@ -2,9 +2,13 @@
 
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { Button } from "@/components/ui"
 import { useManterTextoDaOrigem } from "@/lib/api/hooks"
 import type { OrigemDaSecao, SecaoDocumento, TipoDocumento } from "@/lib/types"
+
+/** O dado do processo que saiu ou deixou de valer, como a proposta trocada, avisa sem texto novo (ADR-170 do back-end). */
+const SEM_TEXTO = "O dado saiu do processo ou não vale mais para esta seção."
 
 /**
  * A seção trouxe texto de outro documento, e ele mudou depois (§178).
@@ -31,6 +35,7 @@ export function MudancasNasOrigens({
   onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   const manter = useManterTextoDaOrigem(processoId, tipo)
   if (origens.length === 0) return null
 
@@ -39,7 +44,7 @@ export function MudancasNasOrigens({
       {secoes && (
         <div>
           <h3 className="m-0 font-display text-base font-bold text-text-1">Origens que Mudaram ({origens.length})</h3>
-          <p className="m-0 text-sm text-text-3">Seções escritas a partir de outro documento, que mudou depois.</p>
+          <p className="m-0 text-sm text-text-3">Seções escritas a partir de outro documento ou de um dado do processo, que mudou depois.</p>
         </div>
       )}
       {origens.map((origem) => {
@@ -56,7 +61,7 @@ export function MudancasNasOrigens({
                   {origem.textoTrazido && (
                     <Trecho rotulo={origem.lidaPelaIa ? "Quando a IA leu" : "Quando foi trazido"} texto={origem.textoTrazido} />
                   )}
-                  <Trecho rotulo="Agora" texto={origem.texto} />
+                  <Trecho rotulo="Agora" texto={origem.texto ?? SEM_TEXTO} />
                 </dl>
               ),
             }}
@@ -67,25 +72,27 @@ export function MudancasNasOrigens({
                     Ir para a Seção
                   </Button>
                 )}
-                {/* O que a IA redigiu a partir da origem não é o texto dela: trazê-lo só o repetiria. */}
-                {onTrazer && !origem.lidaPelaIa && (
+                {/* O que a IA redigiu a partir da origem não é o texto dela: trazê-lo só o repetiria. Sem texto, não há o que trazer. */}
+                {onTrazer && !somenteLeitura && !origem.lidaPelaIa && origem.texto && (
                   <Button size="sm" variant="ghost" onClick={() => onTrazer(origem)}>
                     Trazer de Novo
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={manter.isPending}
-                  onClick={() =>
-                    manter.mutate(origem, {
-                      onSuccess: () => showToast("Texto mantido. A decisão ficou na trilha do processo."),
-                      onError: (erro) => showToast(erro.message),
-                    })
-                  }
-                >
-                  {manter.isPending ? "Registrando..." : "Manter o Texto"}
-                </Button>
+                {!somenteLeitura && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={manter.isPending}
+                    onClick={() =>
+                      manter.mutate(origem, {
+                        onSuccess: () => showToast("Texto mantido. A decisão ficou na trilha do processo."),
+                        onError: (erro) => showToast(erro.message),
+                      })
+                    }
+                  >
+                    {manter.isPending ? "Registrando..." : "Manter o Texto"}
+                  </Button>
+                )}
               </>
             }
           >
@@ -98,7 +105,7 @@ export function MudancasNasOrigens({
   )
 }
 
-function Trecho({ rotulo, texto }: { rotulo: string; texto: string | undefined }) {
+function Trecho({ rotulo, texto }: { rotulo: string; texto: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</dt>

@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
 import {
   useConferenciaDaPesquisa,
@@ -45,9 +46,10 @@ export function AchadosDaPesquisa({
 }) {
   const conferencia = useConferenciaDaPesquisa(processoId)
   if (!conferencia.isSuccess) return null
+  const dados = conferencia.data
   const achados = [
-    ...achadosDasRegras(conferencia.data, regras),
-    ...(comDesconhecidas ? achadosDeRegraDesconhecida(conferencia.data) : []),
+    ...achadosDasRegras(dados, regras),
+    ...(comDesconhecidas ? achadosDeRegraDesconhecida(dados) : []),
   ]
   if (achados.length === 0) return null
   return (
@@ -245,6 +247,7 @@ export function NormaDoProcesso({ processoId, somenteLeitura }: { processoId: st
  */
 export function ElementosDaPesquisa({ conferencia }: { conferencia: ConferenciaDaPesquisa }) {
   const tituloId = useId()
+  const somenteLeitura = useSomenteLeitura()
   const pendencias = pendenciasDaVersaoFinal(conferencia)
   return (
     <section aria-labelledby={tituloId} className="rounded-card border border-border bg-surface p-5">
@@ -268,7 +271,9 @@ export function ElementosDaPesquisa({ conferencia }: { conferencia: ConferenciaD
       </ul>
       {pendencias.length > 0 && (
         <InfoBanner tone="danger" className="mt-3">
-          <strong>Para gerar a versão final, resolva nas seções da Cotação:</strong>
+          <strong>
+            {somenteLeitura ? "O que ficou pendente:" : "Para gerar a versão final, resolva nas seções da Cotação:"}
+          </strong>
           <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-4">
             {pendencias.map((pendencia) => (
               <li key={pendencia}>{pendencia}</li>

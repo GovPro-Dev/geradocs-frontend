@@ -6,6 +6,7 @@ import { Button, Dropdown, FormField, InfoBanner } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useDeclararEstimativa,
   useDocumentos,
@@ -287,8 +288,9 @@ export function AvisoDaMemoria({
   comPesquisa: boolean
 }) {
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   const divergencias = divergenciasDaMemoria(rascunho, estimativa, comPesquisa)
-  if (!estimativa || (!divergencias.fonte && !divergencias.metodo)) return null
+  if (somenteLeitura || !estimativa || (!divergencias.fonte && !divergencias.metodo)) return null
 
   const avisos: string[] = []
   if (divergencias.metodo === "diferente") {

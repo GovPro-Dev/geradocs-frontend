@@ -1155,6 +1155,28 @@ describe("preço importado de base pública", () => {
     expect(linha.queryAllByRole("button", { name: "Reconferir" })).toHaveLength(aparece ? 1 : 0);
   });
 
+  it.each([
+    [{ checkStatus: "CANCELLED", resultStatus: "Compra revogada" }, "Compra revogada", false],
+    [{ checkStatus: "CANCELLED", resultStatus: "Item fracassado" }, "Item fracassado", false],
+    // A compra suspensa pode voltar a valer.
+    [{ checkStatus: "CANCELLED", resultStatus: "Compra suspensa" }, "Compra suspensa", true],
+    [
+      { checkStatus: "CONFIRMED", marks: ["SITUATION_NOT_CHECKED"] },
+      "Resultado confirmado. O PNCP não informou se a compra ainda vale: reconfira.",
+      true,
+    ],
+  ])("a situação da compra na linha: %o (decisão 183)", async (extras, texto, reconfere) => {
+    comColetas([
+      coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem({ verified: false, ...extras }) }),
+    ]);
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    const linha = await linhaDe("R$ 19,30");
+    expect(linha.getByText(texto)).toBeInTheDocument();
+    expect(linha.queryByText("Resultado cancelado na fonte")).not.toBeInTheDocument();
+    expect(linha.queryAllByRole("button", { name: "Reconferir" })).toHaveLength(reconfere ? 1 : 0);
+  });
+
   it("o preço conferido e o digitado não têm Reconferir", async () => {
     comColetas([
       coleta("Papel A4", IMPORTADO, 19.3, { sourceKind: "OFFICIAL_SYSTEM", ...origem() }),
@@ -3536,6 +3558,20 @@ describe("o teto da CMED no preço de referência", () => {
     abrir();
     expect(await screen.findByText(/passa do teto da CMED/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salvar Justificativa" })).toBeInTheDocument();
+  });
+
+  it("o teto que não se compara avisa junto do quadro, sem pedir justificativa (decisão 183)", async () => {
+    const achado = achadoApi({
+      rule: "CEILING_NOT_COMPARED",
+      level: "WARN",
+      open: false,
+      itemId: "item-papel-a4",
+      message: "O preço não foi comparado com o teto da CMED: o item é pedido por CX. Confira a unidade.",
+    });
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([achado], { ceilings: [{ ...TETO, compared: false }] }));
+    abrir();
+    expect(await screen.findByText(/não foi comparado com o teto da CMED/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar Justificativa" })).not.toBeInTheDocument();
   });
 
   it("encerrado, mostra o que foi gravado sem botões; sem teto, o quadro não aparece", async () => {

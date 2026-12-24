@@ -142,6 +142,7 @@ export const REGRAS_DO_PRECO_DE_REFERENCIA = [
   "PANEL_ABOVE_MEDIAN",
   // O teto da CMED (§176) fica junto do quadro em que é informado.
   "ABOVE_CMED_CEILING",
+  "CEILING_NOT_COMPARED",
   "PRICE_UPDATE_OFF",
   "PRICE_UPDATE_UNAVAILABLE",
 ] as const

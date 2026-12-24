@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AvisosDeCoerencia, AvisosDoTexto, fraseDaCoerencia } from "@/components/documentos/avisos-do-texto"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -143,7 +144,11 @@ describe("avisos do texto", () => {
   })
 
   it("sem poder mudar, só lê", () => {
-    renderizar(<AvisosDoTexto processoId={PROCESSO} tipo="ETP" avisos={[PENDENCIA]} podeMudar={false} />)
+    renderizar(
+      <SomenteLeitura value>
+        <AvisosDoTexto processoId={PROCESSO} tipo="ETP" avisos={[PENDENCIA]} />
+      </SomenteLeitura>,
+    )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })
@@ -197,7 +202,11 @@ describe("avisos de coerência", () => {
   })
 
   it("sem poder mudar, só lê", () => {
-    renderizar(<AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} podeMudar={false} />)
+    renderizar(
+      <SomenteLeitura value>
+        <AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} />
+      </SomenteLeitura>,
+    )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 

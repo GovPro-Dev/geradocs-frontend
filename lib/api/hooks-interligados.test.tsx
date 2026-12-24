@@ -100,7 +100,7 @@ describe("o que muda no processo relê os avisos dos documentos", () => {
       { wrapper },
     )
     await act(async () => {
-      expect(await result.current.propor.mutateAsync("s1")).toEqual([])
+      expect(await result.current.propor.mutateAsync("s1")).toEqual({ itens: [], avisos: [] })
     })
     const relidas = () => invalidou.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey))
     expect(relidas().some((chave) => chave.includes(PROCESSO))).toBe(false)

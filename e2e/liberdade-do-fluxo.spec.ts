@@ -109,7 +109,7 @@ test.describe("liberdade no fluxo do processo", () => {
 
     // O arquivo anexado ao processo diz uma coisa e a tela mostra outra: o que
     // não pode é ninguém avisar.
-    await expect(page.getByText(/Alterado desde a última geração/)).toBeVisible()
+    await expect(page.getByText(/Mudou desde a última versão/)).toBeVisible()
   })
 
   test("o atalho de gerar leva à prévia, e não gera na hora", async ({ page }) => {

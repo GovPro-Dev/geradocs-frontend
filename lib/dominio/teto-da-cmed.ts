@@ -97,7 +97,7 @@ const comPonto = (texto: string) => (/[.!?]$/.test(texto.trim()) ? texto.trim() 
 
 /**
  * As linhas do teto na memória de cálculo: o teto de cada item e a comparação que o servidor da API fez. Acima
- * do teto vai a justificativa gravada, ou o pedido dela entre colchetes.
+ * do teto vai a justificativa gravada, ou o pedido dela entre colchetes. O que não se compara fica dito (§183).
  */
 export function linhasDoTeto(
   itens: readonly { itemId: string; descricao: string; precoUnitario: number | null }[],
@@ -115,7 +115,9 @@ export function linhasDoTeto(
         : " [Justificar o preço apurado acima do teto da CMED, ou rever os preços.]"
       : item.precoUnitario === null
         ? ""
-        : " O preço apurado não passa do teto."
+        : teto.comparado
+          ? " O preço apurado não passa do teto."
+          : " O preço apurado não foi comparado com o teto: a unidade do item ou a quantidade não confere com a da embalagem."
     return [
       `${item.descricao}: teto de preço da CMED para compra pública (PMVG) de ${fraseDoTeto(teto)}`
         + ` (${teto.apresentacao}).${comparacao}`,

@@ -5,6 +5,7 @@ import { useId, useState } from "react"
 import { Button, Textarea } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
@@ -39,6 +40,7 @@ export function DispensaDeSecao({
   onDispensar: (justificativa: string) => void
   onDesfazer: () => void
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const jaDispensada = (secao.justificativaDispensa ?? "").trim() !== ""
   const [aberto, setAberto] = useState(false)
   const [justificativa, setJustificativa] = useState(secao.justificativaDispensa ?? "")
@@ -50,7 +52,7 @@ export function DispensaDeSecao({
     volta aberto. Registrada, ela vira a salva e sai da aba; cancelar também a
     tira.
   */
-  const chave = processoId ? `dispensa:${processoId}:${tipo}:${secao.id}` : null
+  const chave = processoId && !somenteLeitura ? `dispensa:${processoId}:${tipo}:${secao.id}` : null
   const local = useRascunhoLocal(
     chave,
     { justificativa },
@@ -59,21 +61,25 @@ export function DispensaDeSecao({
   )
   useAbrirComRascunho(chave, () => setAberto(true))
 
+  if (somenteLeitura && !jaDispensada) return null
+
   // Dispensada, é uma linha de atenção neutra (§115): o registro e as ações,
   // com a justificativa inteira na dica e na leitura de tela.
-  if (jaDispensada && !aberto) {
+  if (jaDispensada && (!aberto || somenteLeitura)) {
     return (
       <LinhaDeAtencao
         tom="neutro"
         acoes={
-          <>
-            <Button size="sm" variant="ghost" disabled={pendente} onClick={() => setAberto(true)}>
-              Editar
-            </Button>
-            <Button size="sm" variant="ghost" disabled={pendente} onClick={onDesfazer}>
-              Desfazer dispensa
-            </Button>
-          </>
+          !somenteLeitura && (
+            <>
+              <Button size="sm" variant="ghost" disabled={pendente} onClick={() => setAberto(true)}>
+                Editar
+              </Button>
+              <Button size="sm" variant="ghost" disabled={pendente} onClick={onDesfazer}>
+                Desfazer dispensa
+              </Button>
+            </>
+          )
         }
       >
         <span className="block truncate" title={secao.justificativaDispensa}>

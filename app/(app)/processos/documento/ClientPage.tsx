@@ -4,12 +4,14 @@ import Link from "next/link"
 import { notFound, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
-import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/components/ui"
+import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
+import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-processo-encerrado"
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
@@ -34,13 +36,14 @@ import {
   useExemplosDeMercado,
   useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
-import { CATALOGO, porSlug } from "@/lib/documentos"
+import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
 import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
-import { EtapaFinal } from "@/components/documentos/etapa-final"
+import { EtapaFinal, LeituraDoDocumento } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
@@ -78,7 +81,6 @@ import {
 import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
 import { comAOrigemDeNovo, origensParaTrazer } from "@/lib/dominio/reaproveitamento"
 import type { OrigemDaSecao, OrigemUsada, SecaoDocumento, StatusDocumento, TipoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
@@ -149,6 +151,8 @@ export default function EditorDocumento() {
   const meta = CATALOGO[tipo]
 
   const processo = useProcesso(processoId)
+  // Encerrado, o servidor da API recusa toda escrita: o editor só mostra, e nada é gravado ao trocar de seção ou sair (§183).
+  const encerrado = processo.data?.status === "concluido"
   const documento = useDocumentoEmElaboracao(processoId, tipo)
   const secoes = useSecoes(processoId, tipo)
   // A coerência fica na seção onde o dado aparece (ADR-115 do back-end); a lista inteira, na etapa final.
@@ -175,7 +179,7 @@ export default function EditorDocumento() {
     (d) => d.processoId === processoId && d.tipo === tipo,
   )
   const jaGerado = documentoGerado != null
-  const retificando = jaGerado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
+  const retificando = jaGerado && !encerrado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
 
   const [activeSection, setActiveSection] = useState(
     searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL
@@ -190,7 +194,7 @@ export default function EditorDocumento() {
   const [atendidosNoTexto, setAtendidosNoTexto] = useState<{ secao: string; ids: string[] } | null>(null)
   /** Os itens trocados pelo "onde se lê" no texto da seção (ADR-116 do back-end): salvar oferece marcá-los. */
   const [itensDaTroca, setItensDaTroca] = useState<{ secao: string; ids: string[] } | null>(null)
-  const [rascunho, setRascunho] = useState("")
+  const [digitado, setRascunho] = useState("")
   /*
     A orientação à IA é da seção em que foi escrita (§91): trocar de seção a
     deixa para trás — e ela não vai a nenhuma outra.
@@ -223,8 +227,6 @@ export default function EditorDocumento() {
   const [rascunhoDaIaPendente, setRascunhoDaIaPendente] = useState(false)
   /** A proposta de IA registrada no servidor (ADR-066): salvar a aceita, descartar a rejeita. */
   const [propostaId, setPropostaId] = useState<string | null>(null)
-  const rascunhoAtualRef = useRef(rascunho)
-  useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
   const [saved, setSaved] = useState(false)
   const secaoAtivaRef = useRef(activeSection)
   /** Para o caminho manual levar o cursor ao campo, em vez de só apontá-lo. */
@@ -318,8 +320,12 @@ export default function EditorDocumento() {
   const textoDoServidor = semLinhasEmBranco(active?.conteudo ?? "")
   if (active && activeSection === secaoSincronizada && textoDoServidor !== textoSincronizado) {
     setTextoSincronizado(textoDoServidor)
-    if (semLinhasEmBranco(rascunho) === textoSincronizado) setRascunho(textoDoServidor)
+    if (semLinhasEmBranco(digitado) === textoSincronizado) setRascunho(textoDoServidor)
   }
+  // Encerrado com o editor aberto: a tela mostra o que está gravado, e o digitado volta se o processo reabrir (§183).
+  const rascunho = encerrado ? textoDoServidor : digitado
+  const rascunhoAtualRef = useRef(rascunho)
+  useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
 
   // O subtópico complementa a seção-mãe (ADR-061 do back-end): não conta no
   // "Seção N de M", mas conta no progresso, porque vai ao papel.
@@ -357,7 +363,7 @@ export default function EditorDocumento() {
   /** Há texto na tela que ainda não está gravado na seção. */
   // A linha em branco não conta (§102): o texto gravado antes dela continua o mesmo.
   const igualAoGravado = active != null && semLinhasEmBranco(rascunho) === semLinhasEmBranco(active.conteudo ?? "")
-  const naoGravado = active != null && !igualAoGravado
+  const naoGravado = !encerrado && active != null && !igualAoGravado
 
   /**
    * Vai para outra seção guardando antes o que estava escrito.
@@ -373,7 +379,7 @@ export default function EditorDocumento() {
     obrigava a pagar outra. Só se o campo continua como foi gravado — quem já
     digitou não tem o texto trocado por baixo.
   */
-  const propostaPendente = usePropostaPendente(processoId, tipo, naEtapaFinal ? null : activeSection)
+  const propostaPendente = usePropostaPendente(processoId, tipo, naEtapaFinal || encerrado ? null : activeSection)
   const propostaRestauravel = propostaPendente.data
   useEffect(() => {
     if (!propostaRestauravel?.proposalId || secaoSincronizada !== activeSection) return
@@ -422,7 +428,7 @@ export default function EditorDocumento() {
   const textoDaIaIntocado =
     rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection && rascunho === escrita.escrito
   const local = useRascunhoLocal(
-    active && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
+    active && !encerrado && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
       ? chaveDoRascunho(active.id)
       : null,
     {
@@ -478,7 +484,7 @@ export default function EditorDocumento() {
   }
 
   const handleSave = (avancar = false, proxima?: string) => {
-    if (!active) return
+    if (!active || encerrado) return
     salvar.mutate(
       {
         ...gravacaoDa(active),
@@ -767,6 +773,10 @@ export default function EditorDocumento() {
     )
   }
 
+  const avisoDoEncerrado = encerrado && (
+    <AvisoDoProcessoEncerrado processo={processo.data} oQue="alterar o documento" className="mb-4" />
+  )
+
   if (documento.data?.escolhaDeModeloPendente) {
     return (
       <div className="p-4 sm:p-5 lg:p-7">
@@ -779,13 +789,18 @@ export default function EditorDocumento() {
           </span>
           Voltar ao Processo
         </Link>
-        <EscolhaDoModelo processoId={processoId} tipo={tipo} modelos={documento.data.modelos} />
+        {avisoDoEncerrado || (
+          <EscolhaDoModelo processoId={processoId} tipo={tipo} modelos={documento.data.modelos} />
+        )}
       </div>
     )
   }
 
   const modelos = documento.data?.modelos ?? []
-  const podeTrocarModelo = modelos.some((modelo) => !modelo.atual)
+  const podeTrocarModelo = !encerrado && modelos.some((modelo) => !modelo.atual)
+
+  // O que o servidor da API acrescenta depois da última seção.
+  const anexosDoTexto = documento.data?.corpo.filter((bloco) => BLOCOS_DEPOIS_DAS_SECOES.includes(bloco.id))
 
   // A orientação da seção aberta, para o cartão "Gerar com IA" — esteja ele no
   // cartão genérico ou num painel especial.
@@ -850,6 +865,7 @@ export default function EditorDocumento() {
   }
 
   return (
+    <SomenteLeitura value={encerrado}>
     <OrientacaoDaIaContexto.Provider value={contextoDaOrientacao}>
     {/*
       A área inteira, e não só o campo: o primeiro clique ou tecla durante a
@@ -937,11 +953,11 @@ export default function EditorDocumento() {
             )}
             {documento.data?.alteradoDesdeAVersao && (
               <div className="mt-1.5 rounded-sm bg-tint-warning-bg px-2 py-1 text-2xs leading-snug text-tint-warning-fg">
-                Alterado desde a última geração.
+                Mudou desde a última versão: texto ou dados do processo.
               </div>
             )}
           </div>
-          <ProgressBar percent={progress} label={`Progresso do ${tipo}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
+          <ProgressBar percent={progress} label={`Progresso ${doTipo(tipo)}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
         </div>
 
         {/*
@@ -1083,7 +1099,7 @@ export default function EditorDocumento() {
           */}
           {/* O que a IA consulta do que veio de fora (§159): só aparece com documento incorporado. */}
           <DocumentosIncorporados processoId={processoId} />
-          {!naEtapaFinal && (
+          {!naEtapaFinal && !encerrado && (
             <span
               role="status"
               title="O texto é salvo ao avançar, ao trocar de seção e ao sair do editor. Ctrl+S salva sem avançar."
@@ -1095,6 +1111,7 @@ export default function EditorDocumento() {
         </div>
 
         <div className="relative flex-1 overflow-y-auto p-4 lg:p-6">
+          {avisoDoEncerrado}
 
           {documentoGerado && retificando && !naEtapaFinal && (
             <InfoBanner tone="warning" className="mb-4">
@@ -1112,7 +1129,7 @@ export default function EditorDocumento() {
             </InfoBanner>
           )}
 
-          {semOrcamento && (
+          {semOrcamento && !encerrado && (
             <div className="mb-4">
               <LinhaDeAtencao tom="neutro">{lembreteDoSigilo(tipo)}</LinhaDeAtencao>
             </div>
@@ -1122,7 +1139,7 @@ export default function EditorDocumento() {
             Os subtópicos dos contextos que alguém tirou (ADR-061): uma linha,
             só enquanto houver o que restaurar. Os demais entram sozinhos.
           */}
-          {documento.data && documento.data.topicosDoContexto.some((topico) => topico.secao === undefined) && (
+          {!encerrado && documento.data && documento.data.topicosDoContexto.some((topico) => topico.secao === undefined) && (
             <div className="mb-4">
               <TopicosDoContexto
                 processoId={processoId}
@@ -1137,7 +1154,7 @@ export default function EditorDocumento() {
             A revisão da IA vem antes do arquivo, e nunca grava sozinha: cada
             sugestão entra só se quem assina aceitar (§87).
           */}
-          {naEtapaFinal && (
+          {naEtapaFinal && !encerrado && (
             <div className="mb-4">
               <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} />
             </div>
@@ -1154,7 +1171,19 @@ export default function EditorDocumento() {
             </div>
           )}
 
-          {naEtapaFinal && (
+          {naEtapaFinal && encerrado && (
+            <LeituraDoDocumento
+              processoId={processoId}
+              tipo={tipo}
+              secoes={lista}
+              jaGerado={jaGerado}
+              abertura={documento.data?.abertura}
+              anexos={anexosDoTexto}
+              onIrParaSecao={trocarSecao}
+              onVisualizar={() => router.push(rotaDoDocumentoGerado(processoId, tipo))}
+            />
+          )}
+          {naEtapaFinal && !encerrado && (
             /*
               Uma etapa só para gerar, regerar e retificar. A retificação tinha
               painel próprio — na capa e, com o modelo trocado, aqui no lugar
@@ -1170,7 +1199,7 @@ export default function EditorDocumento() {
               alteradoDesdeAVersao={documento.data?.alteradoDesdeAVersao ?? false}
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
-              anexos={documento.data?.corpo.filter((bloco) => BLOCOS_DEPOIS_DAS_SECOES.includes(bloco.id))}
+              anexos={anexosDoTexto}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               onIrParaSecao={trocarSecao}
               pendente={gerarDocumento.isPending}
@@ -1268,15 +1297,14 @@ export default function EditorDocumento() {
                   aqui que o texto da minuta ficava fora de alcance (§114).
                 */}
                 <div className="flex flex-col gap-3">
-                  <Textarea
+                  <CampoDaSecao
                     ref={campoDoTexto}
-                    value={rascunho}
-                    onChange={(e) => setRascunho(e.target.value)}
+                    texto={rascunho}
+                    onChange={setRascunho}
                     rows={6}
                     ariaLabel={active.titulo}
                     placeholder="Preencha o conteúdo desta seção..."
                   />
-                  <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
                   <CaminhosDaSecao
                     gerando={gerandoRascunho}
                     onGerarComIa={handleGerarIA}
@@ -1293,7 +1321,7 @@ export default function EditorDocumento() {
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo
             `rascunho`, e quem decide quais tirar é quem assina (ADR 117).
           */}
-          {!naEtapaFinal && active && (
+          {!naEtapaFinal && !encerrado && active && (
             <div className="mb-4">
               <ApontamentosDaSecao
                 processoId={processoId}
@@ -1311,7 +1339,7 @@ export default function EditorDocumento() {
               />
             </div>
           )}
-          {!naEtapaFinal && active && (
+          {!naEtapaFinal && !encerrado && active && (
             <ClausulasCondicionais
               processoId={processoId}
               tipo={tipo}
@@ -1322,7 +1350,7 @@ export default function EditorDocumento() {
           )}
 
           {/* A adesão à ATA e as alternativas de mercado são ferramentas distintas da seção V. */}
-          {active?.painel === "ata" && <PainelATA processoId={processoId} />}
+          {active?.painel === "ata" && !encerrado && <PainelATA processoId={processoId} />}
           {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
 
           {/*
@@ -1447,7 +1475,7 @@ export default function EditorDocumento() {
             />
           )}
 
-          {trocandoModelo && documento.data && (
+          {trocandoModelo && !encerrado && documento.data && (
             <TrocaDeModelo
               processoId={processoId}
               tipo={tipo}
@@ -1492,10 +1520,12 @@ export default function EditorDocumento() {
                   const idx = lista.findIndex((s) => s.id === activeSection)
                   // Da última seção o avanço leva à etapa final: é o passo
                   // seguinte, e antes ele simplesmente não existia.
-                  handleSave(true, lista[idx + 1]?.id ?? ETAPA_FINAL)
+                  const proxima = lista[idx + 1]?.id ?? ETAPA_FINAL
+                  if (encerrado) irPara(proxima)
+                  else handleSave(true, proxima)
                 }}
               >
-                Salvar e Avançar →
+                {encerrado ? "Próxima Seção →" : "Salvar e Avançar →"}
               </Button>
             )}
           </div>
@@ -1503,6 +1533,7 @@ export default function EditorDocumento() {
       </div>
     </div>
     </OrientacaoDaIaContexto.Provider>
+    </SomenteLeitura>
   )
 }
 

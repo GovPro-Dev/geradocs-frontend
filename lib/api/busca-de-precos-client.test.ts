@@ -591,6 +591,22 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(busca.candidatos[1]?.atas?.adesao).toBeNull()
   })
 
+  it("traz o preço que o comprador estimou só quando a compra o publica (§183)", async () => {
+    servidor.use(
+      http.get(`${BASE}/similar-purchases`, () =>
+        HttpResponse.json(
+          similaresApi({ candidates: [similarApi({ estimatedUnitPrice: 12.5 }), similarApi({ estimatedUnitPrice: null })] }),
+        ),
+      ),
+    )
+    const { buscarPrecosPorTexto } = await cliente()
+
+    const { candidatos } = await buscarPrecosPorTexto(PROCESSO, ITEM, {})
+
+    expect(candidatos[0]?.estimado).toBe(12.5)
+    expect(candidatos[1]).not.toHaveProperty("estimado")
+  })
+
   const REGISTRO = "27142058000126-1-000321/2026#4#1"
 
   const similarApi = (extras: Record<string, unknown> = {}) => ({

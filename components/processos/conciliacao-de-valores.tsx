@@ -9,6 +9,7 @@ import {
   useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { compraDifereDaDemanda } from "@/lib/dominio/itens-da-solucao"
 import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
 import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
@@ -62,6 +63,7 @@ export function ConciliacaoDeValores({
   const vale = useValorDaContratacao(processoId)
   const atualizar = useAtualizarProcesso()
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
 
   if (dfds.isError) {
     return (
@@ -151,29 +153,31 @@ export function ConciliacaoDeValores({
             O valor declarado difere em {formatBRL(Math.abs(sugerido - valorDeclarado))} do que a
             demanda sustenta
           </Tag>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={atualizar.isPending || referencia.isFetching || consolidacao.isFetching}
-            onClick={() =>
-              atualizar.mutate(
-                { id: processoId, valorEstimado: formatNumeroBR(sugerido) },
-                {
-                  onSuccess: () => showToast("Valor estimado do processo atualizado."),
-                  onError: (erro) =>
-                    showToast(
-                      erro instanceof Error ? erro.message : "Não foi possível atualizar o valor.",
-                    ),
-                },
-              )
-            }
-          >
-            {atualizar.isPending
-              ? "Atualizando..."
-              : referencia.isFetching || consolidacao.isFetching
-                ? "Conferindo o valor..."
-                : `Adotar ${formatBRL(sugerido)}`}
-          </Button>
+          {!somenteLeitura && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={atualizar.isPending || referencia.isFetching || consolidacao.isFetching}
+              onClick={() =>
+                atualizar.mutate(
+                  { id: processoId, valorEstimado: formatNumeroBR(sugerido) },
+                  {
+                    onSuccess: () => showToast("Valor estimado do processo atualizado."),
+                    onError: (erro) =>
+                      showToast(
+                        erro instanceof Error ? erro.message : "Não foi possível atualizar o valor.",
+                      ),
+                  },
+                )
+              }
+            >
+              {atualizar.isPending
+                ? "Atualizando..."
+                : referencia.isFetching || consolidacao.isFetching
+                  ? "Conferindo o valor..."
+                  : `Adotar ${formatBRL(sugerido)}`}
+            </Button>
+          )}
         </div>
       )}
     </div>

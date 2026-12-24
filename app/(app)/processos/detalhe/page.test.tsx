@@ -142,6 +142,45 @@ describe("a capa do processo: quando oferece reabrir", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  it("encerrado, a capa é só leitura: um aviso no topo leva a reabrir, e nada do que grava é oferecido (decisão 183)", async () => {
+    comOProcesso(encerradoApi)
+    // A edição da capa que ficou na aba não abre: a API recusaria salvar.
+    window.sessionStorage.setItem(
+      `geradocs:rascunho:capa:${encerradoApi.id}`,
+      JSON.stringify({ base: "{}", valores: {} }),
+    )
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByRole("link", { name: "Reabrir Processo" })).toHaveAttribute("href", "#reabrir-processo")
+    expect((await screen.findAllByRole("button", { name: "Ver Seções" })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    const rotulos = screen.getAllByRole("button").map((botao) => botao.getAttribute("aria-label") ?? botao.textContent)
+    expect(rotulos.filter((rotulo) => /Editar|Adicionar|Anexar|Elaborar|Continuar|Revisar|Gerar|Retirar|Remover|Registrar|Declarar|Salvar|Justificar|Retificar|Encerrar/.test(rotulo ?? ""))).toEqual([])
+  })
+
+  it("encerrado, o documento com arquivo retificado fora leva a ele; o que não tem, não (decisão 183)", async () => {
+    comOProcesso(encerradoApi)
+    const gerado = (documentType: string) => ({
+      processId: PROCESSO, processNumber: processoApi.processNumber, processObject: processoApi.objectDescription,
+      documentType, documentVersion: 1, generatedAt: "2026-12-10T10:00:00Z", files: [],
+    })
+    servidor.use(
+      http.get(`${urlDaApi}/generated-documents`, () => HttpResponse.json(["ETP", "TR"].map(gerado))),
+      http.get(`${BASE}/documents/:tipo/external-rectifications`, ({ params }) =>
+        HttpResponse.json(
+          params.tipo === "ETP"
+            ? [{ documentType: "ETP", revision: 1, fileName: "ETP r1.pdf", mediaType: "application/pdf", byteSize: 1,
+                sha256: "0".repeat(64), textAvailable: true, basedOnVersion: 1, attachedBy: "Ana",
+                attachedAt: "2026-12-17T10:00:00Z", appliedVersion: null, appliedBy: null, appliedAt: null }]
+            : [],
+        ),
+      ),
+    )
+    renderizar(<PaginaDoProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: "Retificado Fora" }))
+    expect(push).toHaveBeenCalledExactlyOnceWith(`/processos/retificado-fora?id=${PROCESSO}&tipo=etp`)
+  })
+
   it("aberto, oferece encerrar, e reabrir não aparece", async () => {
     comOProcesso(processoApi)
     renderizar(<PaginaDoProcesso />)

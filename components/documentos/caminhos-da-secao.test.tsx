@@ -55,7 +55,7 @@ describe("caminhos da seção", () => {
     const botao = await screen.findByRole("button", { name: /Gerar com IA/ })
     await waitFor(() =>
       expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
-        "A IA lê seções de até 40.000 caracteres, e esta tem 40.001.",
+        "A IA lê seções de até 40.000 caracteres, sem contar tabelas, e esta tem 40.001.",
       ),
     )
     expect(botao).toBeDisabled()
@@ -332,10 +332,11 @@ describe("caminhos da seção", () => {
       expect(screen.queryByText("Consultou:")).not.toBeInTheDocument()
     })
 
-    it("o aviso de referência federal aparece aberto, e não como fonte não integrada (teste de tela, 10/12/2026)", async () => {
+    it.each([
+      "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal.",
+      "A IA deixou de fora o item “Papel A4”, que se compra. Inclua o item e a quantidade.",
+    ])("o aviso que pede ação aparece aberto, e não como fonte não integrada: %s", async (aviso) => {
       comIa(true)
-      const federal =
-        "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal."
       renderizar(
         <OrientacaoDaIaContexto.Provider
           value={{
@@ -343,7 +344,7 @@ describe("caminhos da seção", () => {
             onTexto: vi.fn(),
             avisos: [],
             rascunhoDaIa: {
-              fontes: { ...fontes, missingFacts: [], warnings: [federal], evidence: [fontes.evidence[0]!] },
+              fontes: { ...fontes, missingFacts: [], warnings: [aviso], evidence: [fontes.evidence[0]!] },
               onDescartar: vi.fn(),
               pedeConfirmacao: false,
             },
@@ -353,7 +354,7 @@ describe("caminhos da seção", () => {
         </OrientacaoDaIaContexto.Provider>,
       )
 
-      expect(await screen.findByText(federal)).toBeInTheDocument()
+      expect(await screen.findByText(aviso)).toBeInTheDocument()
       expect(screen.queryByText(/fonte não integrada/)).not.toBeInTheDocument()
     })
 

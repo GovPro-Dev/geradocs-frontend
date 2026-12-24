@@ -105,6 +105,14 @@ describe("o teto na memória de cálculo", () => {
     expect(linhasDoTeto([{ ...ITEM, precoUnitario: null }], conferencia([tetoApi()]))[0]).toMatch(/comprimidos\)\.$/)
   })
 
+  it("o que o servidor não comparou fica dito, sem afirmar que o preço cabe no teto (§183)", () => {
+    const semComparar = conferencia([tetoApi({ compared: false })])
+    expect(linhasDoTeto([ITEM], semComparar)[0]).toMatch(
+      /O preço apurado não foi comparado com o teto: a unidade do item ou a quantidade não confere com a da embalagem\.$/,
+    )
+    expect(linhasDoTeto([{ ...ITEM, precoUnitario: null }], semComparar)[0]).toMatch(/comprimidos\)\.$/)
+  })
+
   it("acima do teto, leva a justificativa gravada ou a pede entre colchetes", () => {
     expect(linhasDoTeto([ITEM], conferencia([tetoApi()], [acima(null)]))[0]).toContain(
       "[Justificar o preço apurado acima do teto da CMED, ou rever os preços.]",

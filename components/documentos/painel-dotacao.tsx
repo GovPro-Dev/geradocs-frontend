@@ -2,9 +2,11 @@
 
 import Link from "next/link"
 
-import { InfoBanner, SectionBlock, Tag, Textarea } from "@/components/ui"
+import { InfoBanner, SectionBlock, Tag } from "@/components/ui"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useDotacoesDoProcesso,
   useOrcamentoSigiloso,
@@ -17,7 +19,6 @@ import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatBRL, parseValorBR } from "@/lib/format"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
  * A dotação orçamentária, na seção que a pede.
@@ -58,6 +59,7 @@ export function PainelDotacao({
   /** O documento aberto: o TR, o edital e o aviso não levam o orçamento sigiloso (§175). */
   tipo?: TipoDocumento
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const dotacoes = useDotacoesDoProcesso(processoId)
   const processo = useProcesso(processoId)
   const { verificacao } = usePrevisaoNoPca(comPrevisaoNoPca ? processoId : "")
@@ -86,14 +88,19 @@ export function PainelDotacao({
       <div className="flex flex-col gap-3.5">
         {creditos.length === 0 ? (
           <InfoBanner tone="warning">
-            Nenhuma dotação declarada (Art. 150, Lei 14.133/21).{" "}
-            <Link
-              href={`/processos/detalhe?id=${encodeURIComponent(processoId)}`}
-              className="font-semibold underline"
-            >
-              Declare no processo
-            </Link>
-            .
+            Nenhuma dotação declarada (Art. 150, Lei 14.133/21).
+            {!somenteLeitura && (
+              <>
+                {" "}
+                <Link
+                  href={`/processos/detalhe?id=${encodeURIComponent(processoId)}`}
+                  className="font-semibold underline"
+                >
+                  Declare no processo
+                </Link>
+                .
+              </>
+            )}
           </InfoBanner>
         ) : (
           <>
@@ -133,14 +140,13 @@ export function PainelDotacao({
           </div>
         )}
 
-        <Textarea
-          value={rascunho}
-          onChange={(e) => setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={rascunho}
+          onChange={setRascunho}
           rows={6}
           ariaLabel={secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}

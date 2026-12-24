@@ -133,6 +133,8 @@ export interface CandidatoDePreco {
   doOrgao?: true;
   /** Só quando a compra tem Ata vigente (§182). */
   atas?: AtasDaCompra;
+  /** O preço que o comprador estimou para o item, quando a compra o publica (§183). */
+  estimado?: number;
 }
 
 export interface Municipio {
@@ -189,8 +191,8 @@ export interface BuscaDePrecos {
 export const MAXIMO_DE_CANDIDATOS = 500;
 /** A importação aceita 10 por pedido: cada um é conferido na fonte antes de gravar. */
 export const LOTE_DA_IMPORTACAO = 10;
-/** A triagem aceita 50 por pedido. */
-export const LOTE_DA_TRIAGEM = 50;
+/** A triagem aceita 50 por pedido; vai de 10 em 10 para caber no prazo da IA e as marcas chegarem aos poucos. */
+export const LOTE_DA_TRIAGEM = 10;
 
 const VEREDITOS: readonly string[] = ["COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE"];
 
@@ -275,6 +277,7 @@ function similarDaApi(candidato: SimilarApi): CandidatoDePreco {
     palavrasCasadas: candidato.matchedTerms,
     ...(candidato.ownPurchase ? { doOrgao: true as const } : {}),
     ...(candidato.registry ? { atas: atasDaApi(candidato.registry) } : {}),
+    ...(candidato.estimatedUnitPrice ? { estimado: candidato.estimatedUnitPrice } : {}),
   };
 }
 

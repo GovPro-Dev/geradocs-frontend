@@ -9,6 +9,7 @@ import { IconArrowRight, IconDownload } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
+import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-processo-encerrado"
 import { ConferenciaDaDivisao } from "@/components/processos/conferencia-da-divisao"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -19,6 +20,7 @@ import {
   useConfirmarRetificacaoExterna,
   useDocumentoEmElaboracao,
   useEnviarRetificacaoExterna,
+  useProcesso,
   usePropostaDaRetificacao,
   useRetificacoesExternas,
 } from "@/lib/api/hooks"
@@ -81,11 +83,32 @@ const TOM_DA_SITUACAO = {
 function Retificado({ processoId, tipo }: { processoId: string; tipo: TipoDocumento }) {
   const documento = useDocumentoEmElaboracao(processoId, tipo)
   const revisoes = useRetificacoesExternas(processoId, tipo)
+  const processo = useProcesso(processoId)
   const artigo = artigoDo(tipo)
   const versao = versaoVigenteDoRetificado(documento.data?.versao ?? 0, revisoes.data ?? [])
 
+  const encerrado = processo.data?.status === "concluido"
+
   const conteudo = () => {
-    if (documento.isPending || revisoes.isPending) return <LoadingState label="Carregando o documento..." />
+    if (documento.isPending || revisoes.isPending || processo.isPending) return <LoadingState label="Carregando o documento..." />
+    if (processo.data && encerrado) {
+      // Só esta tela baixa os arquivos enviados: encerrado o processo, eles seguem aqui (§183).
+      return (
+        <div className="flex flex-col gap-4">
+          <AvisoDoProcessoEncerrado processo={processo.data} oQue="anexar o documento retificado fora" />
+          {revisoes.isError ? (
+            <ErrorState message={revisoes.error.message} onRetry={() => void revisoes.refetch()} />
+          ) : (
+            revisoes.data.length > 0 && (
+              <section aria-label="Arquivos enviados" className="rounded-card border border-border bg-surface p-5">
+                <h2 className="m-0 font-display text-md font-bold text-text-1">Arquivos Enviados</h2>
+                <RevisoesEnviadas processoId={processoId} versao={versao} revisoes={revisoes.data} />
+              </section>
+            )
+          )}
+        </div>
+      )
+    }
     if (documento.isError) return <ErrorState message={documento.error.message} onRetry={() => void documento.refetch()} />
     if (revisoes.isError) return <ErrorState message={revisoes.error.message} onRetry={() => void revisoes.refetch()} />
     if (versao < 1) {
@@ -130,9 +153,11 @@ function Retificado({ processoId, tipo }: { processoId: string; tipo: TipoDocume
           Retificado Fora: {tipo}
         </h1>
         <p className="m-0 mt-1 text-base text-text-3">
-          {versao >= 1
-            ? `O arquivo é dividido nas seções da v${versao}, comparado seção a seção e, confirmado, vira a v${versao + 1} como retificação.`
-            : "O arquivo retificado fora vira a versão seguinte como retificação."}
+          {encerrado
+            ? "Os arquivos retificados fora da plataforma, como chegaram."
+            : versao >= 1
+              ? `O arquivo é dividido nas seções da v${versao}, comparado seção a seção e, confirmado, vira a v${versao + 1} como retificação.`
+              : "O arquivo retificado fora vira a versão seguinte como retificação."}
         </p>
       </div>
       {conteudo()}
@@ -140,7 +165,7 @@ function Retificado({ processoId, tipo }: { processoId: string; tipo: TipoDocume
   )
 }
 
-/** O envio do arquivo e as revisões já enviadas, cada uma com a situação diante da versão vigente. */
+/** O envio do arquivo, com as revisões já enviadas. */
 function EnvioDoArquivo({
   processoId,
   tipo,
@@ -203,38 +228,51 @@ function EnvioDoArquivo({
         </div>
       )}
 
-      {revisoes.length > 0 && (
-        <Lista dentro rotulo="Revisões enviadas" className="mt-4">
-          {revisoes.map((revisao) => {
-            const situacao = situacaoDaRevisao(revisao, versao)
-            return (
-              <li
-                key={revisao.revisao}
-                aria-label={`Revisão ${revisao.revisao}`}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold break-words text-text-1">
-                      Revisão {revisao.revisao} · {revisao.nomeDoArquivo}
-                    </span>
-                    <Tag tone={TOM_DA_SITUACAO[situacao.tipo]}>{situacao.rotulo}</Tag>
-                  </span>
-                  <span className="text-xs text-text-3">
-                    {formatarBytes(revisao.tamanho)} · sobre a v{revisao.sobreAVersao} · enviada por {revisao.enviadoPor}{" "}
-                    em {formatDataHora(revisao.enviadoEm)}
-                    {revisao.confirmadoPor && revisao.confirmadoEm
-                      ? ` · confirmada por ${revisao.confirmadoPor} em ${formatDataHora(revisao.confirmadoEm)}`
-                      : ""}
-                  </span>
-                </span>
-                <BaixarRetificacao processoId={processoId} revisao={revisao} />
-              </li>
-            )
-          })}
-        </Lista>
-      )}
+      {revisoes.length > 0 && <RevisoesEnviadas processoId={processoId} versao={versao} revisoes={revisoes} />}
     </section>
+  )
+}
+
+/** As revisões já enviadas, cada uma com a situação diante da versão vigente e o arquivo para baixar. */
+function RevisoesEnviadas({
+  processoId,
+  versao,
+  revisoes,
+}: {
+  processoId: string
+  versao: number
+  revisoes: RetificacaoExterna[]
+}) {
+  return (
+    <Lista dentro rotulo="Revisões enviadas" className="mt-4">
+      {revisoes.map((revisao) => {
+        const situacao = situacaoDaRevisao(revisao, versao)
+        return (
+          <li
+            key={revisao.revisao}
+            aria-label={`Revisão ${revisao.revisao}`}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold break-words text-text-1">
+                  Revisão {revisao.revisao} · {revisao.nomeDoArquivo}
+                </span>
+                <Tag tone={TOM_DA_SITUACAO[situacao.tipo]}>{situacao.rotulo}</Tag>
+              </span>
+              <span className="text-xs text-text-3">
+                {formatarBytes(revisao.tamanho)} · sobre a v{revisao.sobreAVersao} · enviada por {revisao.enviadoPor}{" "}
+                em {formatDataHora(revisao.enviadoEm)}
+                {revisao.confirmadoPor && revisao.confirmadoEm
+                  ? ` · confirmada por ${revisao.confirmadoPor} em ${formatDataHora(revisao.confirmadoEm)}`
+                  : ""}
+              </span>
+            </span>
+            <BaixarRetificacao processoId={processoId} revisao={revisao} />
+          </li>
+        )
+      })}
+    </Lista>
   )
 }
 

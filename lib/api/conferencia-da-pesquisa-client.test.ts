@@ -255,6 +255,7 @@ describe("o teto da CMED", () => {
     unidadesPorEmbalagem: 30,
     tetoPorUnidade: 0.0833,
     dataDaLista: "2026-12-10",
+    comparado: true,
   }
 
   it("a conferência traz o teto de cada item; o servidor que ainda não os manda dá lista vazia", () => {
@@ -266,6 +267,15 @@ describe("o teto da CMED", () => {
     const antiga: Record<string, unknown> = { ...conferenciaApi() }
     delete antiga.ceilings
     expect(conferenciaDaApi(antiga as never).tetos).toEqual([])
+  })
+
+  it("o teto que o servidor não comparou vem marcado; sem a resposta dele, vale como comparado", () => {
+    const tetos = [{ ...tetoApi, compared: false }, { ...tetoApi, compared: true }, tetoApi]
+    expect(conferenciaDaApi(conferenciaApi({ ceilings: tetos }) as never).tetos.map((lido) => lido.comparado)).toEqual([
+      false,
+      true,
+      true,
+    ])
   })
 
   it("gravar envia o que foi copiado da lista, e a conferência volta com o teto", async () => {

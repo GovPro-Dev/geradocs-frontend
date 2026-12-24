@@ -338,7 +338,7 @@ describe("alternativas de mercado", () => {
         HttpResponse.json({ items: [
           { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null },
           { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses." },
-        ] })),
+        ], warnings: ["A IA leu só os 100 primeiros itens da demanda."] })),
     )
     const { salvarItensDaSolucao, proporItensDaSolucao } = await carregarClienteLimpo()
     await salvarItensDaSolucao("processo", "alt-1", [
@@ -351,10 +351,20 @@ describe("alternativas de mercado", () => {
         calculation: "40 × 2.500 = 100.000", replaces: ["t1"] },
       { description: "Instalação", unit: "Serviço", quantity: 1, replaces: [] },
     ] })
-    await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual([
-      { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"] },
-      { descricao: "Mensalidade", unidade: "Mês", substitui: [], falta: "Informe os meses." },
-    ])
+    await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual({
+      itens: [
+        { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"] },
+        { descricao: "Mensalidade", unidade: "Mês", substitui: [], falta: "Informe os meses." },
+      ],
+      avisos: ["A IA leu só os 100 primeiros itens da demanda."],
+    })
+
+    // O servidor da API de antes não manda os avisos.
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/processo/market-alternatives/alt-1/items/proposal`, () =>
+        HttpResponse.json({ items: [] })),
+    )
+    await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual({ itens: [], avisos: [] })
   })
 
   it("o que se cota vem separado do que os DFDs pediram; o servidor antigo não o manda (decisão 181)", async () => {
@@ -1913,6 +1923,28 @@ describe("coletas de preço", () => {
       conferida: false,
       precoConfere: false,
     })
+  })
+
+  it.each([
+    [{ checkStatus: "CANCELLED", resultStatus: "Compra revogada" }, { situacao: "Compra revogada" }],
+    [{ checkStatus: "CANCELLED", resultStatus: "Item deserto" }, { situacao: "Item deserto" }],
+    // A situação do próprio resultado já é dita pela etiqueta, e a de um preço que vale não interessa.
+    [{ checkStatus: "CANCELLED", resultStatus: "Cancelado" }, {}],
+    [{ checkStatus: "CANCELLED", resultStatus: null }, {}],
+    [{ checkStatus: "CONFIRMED", resultStatus: "Compra divulgada" }, {}],
+    [{ checkStatus: "CONFIRMED", verified: false, marks: ["SITUATION_NOT_CHECKED"] }, { semSituacao: true }],
+  ])("a situação da compra na origem %o (§183)", async (extras, esperado) => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, origin: { ...origemDaApi, ...extras } }]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [coleta] = await listarColetas(PROCESSO_DA_COLETA)
+
+    const { situacao, semSituacao } = coleta?.origem ?? {}
+    expect({ situacao, semSituacao }).toEqual({ situacao: undefined, semSituacao: undefined, ...esperado })
   })
 
   it.each([

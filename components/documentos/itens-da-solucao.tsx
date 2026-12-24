@@ -8,6 +8,7 @@ import { CampoDeUnidade } from "@/components/shared/campo-de-unidade"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   useConsolidacaoDaDemanda,
   useEstadoDaIa,
@@ -49,19 +50,21 @@ const mensagem = (erro: unknown, padrao: string) => (erro instanceof Error && er
  * nenhum, valem os itens dos DFDs, e nada muda no processo.
  */
 export function ItensDaSolucao({ processoId, alternativa }: { processoId: string; alternativa: AlternativaDeMercado }) {
+  const somenteLeitura = useSomenteLeitura()
   const [editando, setEditando] = useState(false)
-  useAbrirComRascunho(alternativa.selecionada ? chaveDosItens(alternativa.id) : null, () => setEditando(true))
+  const podeEditar = alternativa.selecionada && !somenteLeitura
+  useAbrirComRascunho(podeEditar ? chaveDosItens(alternativa.id) : null, () => setEditando(true))
   const { itens } = alternativa
 
   if (!alternativa.selecionada && itens.length === 0) return null
-  if (editando && alternativa.selecionada) {
+  if (editando && podeEditar) {
     return <EditorDaSolucao processoId={processoId} alternativa={alternativa} onPronto={() => setEditando(false)} />
   }
   return (
     <div className="mt-3 flex flex-col gap-2 rounded-lg bg-ice p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="m-0 text-sm font-semibold text-text-1">O que se Cota</h4>
-        {alternativa.selecionada && (
+        {podeEditar && (
           <Button size="sm" variant="secondary" icon={<IconPencil size={13} />} onClick={() => setEditando(true)}>
             {itens.length === 0 ? "Cotar Outros Itens" : "Alterar Itens"}
           </Button>
@@ -69,7 +72,9 @@ export function ItensDaSolucao({ processoId, alternativa }: { processoId: string
       </div>
       {itens.length === 0 ? (
         <p className="m-0 text-sm text-text-3">
-          Os itens dos DFDs. Se esta solução compra outra coisa, como páginas impressas no lugar de toner, informe.
+          {podeEditar
+            ? "Os itens dos DFDs. Se esta solução compra outra coisa, como páginas impressas no lugar de toner, informe."
+            : "Os itens dos DFDs."}
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -143,6 +148,7 @@ function CamposDaSolucao({
   })
   const [naLista, setNaLista] = useState(() => naTela(base.linhas))
   const [antesDaIa, setAntesDaIa] = useState<LinhaNaTela[] | null>(null)
+  const [avisosDaIa, setAvisosDaIa] = useState<string[]>([])
   const linhas = naLista.map(({ linha }) => linha)
   // O DFD pode ter mudado depois do rascunho: a marca do item que saiu não aparece na tela e não pode voltar.
   const local = useRascunhoLocal(chaveDosItens(alternativa.id), { linhas }, base, (valores) =>
@@ -163,13 +169,14 @@ function CamposDaSolucao({
 
   const pedirProposta = () =>
     propor.mutate(alternativa.id, {
-      onSuccess: (proposta) => {
-        if (proposta.length === 0) {
+      onSuccess: ({ itens, avisos }) => {
+        setAvisosDaIa(avisos)
+        if (itens.length === 0) {
           showToast("A IA não achou outro item: esta solução compra o que os DFDs pediram.")
           return
         }
         setAntesDaIa(daChegada.current)
-        setNaLista(naTela(linhasDaProposta(proposta)))
+        setNaLista(naTela(linhasDaProposta(itens)))
       },
       onError: (erro) => {
         // O limite do plano abre o aviso próprio (ADR 109).
@@ -219,6 +226,7 @@ function CamposDaSolucao({
                 onClick={() => {
                   setNaLista(antesDaIa)
                   setAntesDaIa(null)
+                  setAvisosDaIa([])
                 }}
               >
                 Desfazer
@@ -226,6 +234,11 @@ function CamposDaSolucao({
             </span>
           </InfoBanner>
         )}
+        {avisosDaIa.map((aviso) => (
+          <InfoBanner key={aviso} tone="warning">
+            {aviso}
+          </InfoBanner>
+        ))}
 
         {linhas.length === 0 && (
           <p className="m-0 text-sm text-text-3">Sem itens aqui, o processo cota os itens dos DFDs.</p>

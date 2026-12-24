@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { dataBrasiliaISO } from "@/lib/format"
 import { useManterDianteDoAviso } from "@/lib/api/hooks"
 import { fraseDoAviso, podeComparar } from "@/lib/normas/aviso-de-norma"
@@ -49,6 +50,7 @@ export function AvisosDeNorma({
   secao: SecaoDocumento
   onRetificar: () => void
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const manter = useManterDianteDoAviso(processoId, tipo)
   const showToast = useToast()
   const avisos = secao.avisosDeNorma ?? []
@@ -67,28 +69,30 @@ export function AvisosDeNorma({
               : undefined
           }
           acoes={
-            <>
-              <Button size="sm" variant="ghost" onClick={onRetificar}>
-                Retificar a Seção
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  !manter.isPending &&
-                  manter.mutate(
-                    { secaoId: secao.id, avisoId: aviso.id },
-                    {
-                      onSuccess: () => showToast("Seção mantida como está. A decisão ficou na trilha do processo."),
-                      onError: (erro) =>
-                        showToast(erro instanceof Error ? erro.message : "Não foi possível registrar a decisão."),
-                    },
-                  )
-                }
-              >
-                {manter.isPending && manter.variables?.avisoId === aviso.id ? "Registrando..." : "Manter Como Está"}
-              </Button>
-            </>
+            !somenteLeitura && (
+              <>
+                <Button size="sm" variant="ghost" onClick={onRetificar}>
+                  Retificar a Seção
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    !manter.isPending &&
+                    manter.mutate(
+                      { secaoId: secao.id, avisoId: aviso.id },
+                      {
+                        onSuccess: () => showToast("Seção mantida como está. A decisão ficou na trilha do processo."),
+                        onError: (erro) =>
+                          showToast(erro instanceof Error ? erro.message : "Não foi possível registrar a decisão."),
+                      },
+                    )
+                  }
+                >
+                  {manter.isPending && manter.variables?.avisoId === aviso.id ? "Registrando..." : "Manter Como Está"}
+                </Button>
+              </>
+            )
           }
         >
           {fraseDoAviso(aviso, hoje)}

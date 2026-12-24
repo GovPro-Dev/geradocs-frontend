@@ -6,12 +6,13 @@ import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
 import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
-import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
+import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
 import type { OrigemUsada } from "@/lib/types"
 
@@ -85,6 +86,7 @@ export function CaminhosDaSecao({
   // O que a IA lê *nesta* seção: o editor sabe qual está aberta. Fora dele, o
   // mínimo que vale em toda seção.
   const editor = useContext(OrientacaoDaIaContexto)
+  const somenteLeitura = useSomenteLeitura()
   const fontes = editor?.fontes ?? FONTES_PADRAO
   // O campo só existe no editor, que é quem guarda a orientação da seção
   // aberta; sem IA disponível, não há a quem orientar.
@@ -93,8 +95,10 @@ export function CaminhosDaSecao({
   const semTeto = estado === "sem-teto"
   const origens = setTexto ? [...preenchimentos, ...(editor?.preenchimentos ?? [])] : []
   // A minuta da AGU de uma seção chega a 36 mil caracteres, e a IA recebe até
-  // 20 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
+  // 40 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
   const grandeDemais = textoGrandeDemaisParaAIa(texto)
+
+  if (somenteLeitura) return null
 
   // Enquanto a resposta não chega, o botão fica desabilitado com o motivo. O
   // contrário (habilitar por otimismo) devolveria o clique que dá erro.
@@ -106,7 +110,7 @@ export function CaminhosDaSecao({
         : semTeto
           ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
           : grandeDemais
-            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, e esta tem ${formatContagemBR(texto?.length ?? 0)}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
+            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas, e esta tem ${formatContagemBR(tamanhoParaAIa(texto))}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
             : null
   // De onde a IA tira o rascunho fica na dica do botão (§111): escrito no
   // cartão, repetia o que o próprio botão já diz.
@@ -417,7 +421,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
-      {avisos.federais.map((aviso) => (
+      {avisos.aVista.map((aviso) => (
         <InfoBanner key={aviso} tone="warning">
           {aviso}
         </InfoBanner>

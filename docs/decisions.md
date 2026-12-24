@@ -2337,6 +2337,27 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Onde fica:** `lib/dominio/atas.ts`, `lib/api/atas-client.ts` e os hooks `useCnpjsDoOrgao`, `useSalvarCnpjsDoOrgao`, `useOrigensDasAlternativas` e `useUsarComoAlternativa`.
 - **Regressão:** sem escolher as compras pesquisadas, sem CNPJ e sem Ata, o pedido e a tela são os de antes.
 
+## 183. Processo encerrado em leitura e teto da CMED que não se compara (23/12/2026)
+
+- **Contexto.** O servidor da API passou a recusar toda escrita em processo encerrado, e a tela ainda oferecia editar. E o teto da CMED era comparado mesmo quando a unidade do item era outra (etapa 8B do plano da cotação).
+- **Encerrado, a capa e o editor só mostram e baixam.** Um aviso no topo diz isso e leva a "Reabrir Processo". O encerrado por decisão da autoridade não reabre, e o aviso não oferece. Somem formulários, IA e botões que gravam. O digitado e não salvo sai da vista, mas volta se o processo reabrir, com a mesma tela aberta ou não.
+- **Um mecanismo só:** `SomenteLeitura`, de `components/shared/somente-leitura.tsx`. A capa e o editor dizem uma vez, e cada componente lê com `useSomenteLeitura()`. Sem ele, tudo edita como antes. O texto da seção passa por `CampoDaSecao`: campo com tabelas, ou o texto pronto para ler.
+- **No editor encerrado** a troca de seção não grava, e a última etapa mostra o documento, sem gerar, e segue com o que informa: anexos, conferência da pesquisa de preços, avisos do texto e divergências. As telas do retificado fora e da conferência da divisão mostram o aviso no lugar do formulário, e o que já foi enviado continua para baixar. A capa leva ao retificado fora só onde há arquivo. A página do documento diz "Ver Seções", sem convidar a elaborar nem a revisar.
+- **Fica como estava:** no órgão recém-implantado, só o coordenador cadastra secretaria. Foi decisão do cliente no planejamento da cotação.
+- **Teto da CMED:** quem diz se o teto se compara com o preço é o servidor da API (`compared` e o achado `CEILING_NOT_COMPARED`), que lê a apresentação e a unidade do item. A tela só mostra o aviso, junto do quadro, e a memória escreve que não comparou no lugar de dizer que o preço cabe no teto. Nada trava.
+- **Situação da compra:** o preço importado de compra revogada, anulada ou suspensa, ou de item cancelado, deserto ou fracassado, diz qual foi o caso. Só a suspensa pode ser reconferida, porque pode voltar a valer. Quando o PNCP confirma o resultado e não diz a situação da compra, a linha pede para reconferir.
+- **Avisos da busca:** resultado anterior à publicação, preço distante dos demais e preço distante do estimado na compra, este com o valor estimado ao lado.
+- **Triagem da IA de 10 em 10:** o modelo que raciocina demora mais por candidato. O lote menor cabe no prazo, e as marcas chegam aos poucos. A lista segue de 50 em 50.
+- **Proposta da solução:** os avisos da IA (`warnings`) aparecem junto da proposta, como "leu só os primeiros itens".
+- **Dado do processo que a seção trouxe e deixou de valer** (proposta trocada, preço negociado): avisa sem oferecer "Trazer de Novo", porque não há texto novo. "Manter o Texto" encerra o aviso.
+- **"Mudou desde a última versão: texto ou dados do processo."** A API passou a contar o objeto do processo, e no TR o ETP que entrou ou saiu.
+- **Processo com muitos itens:** a tabela que a plataforma monta não vai à IA, e por isso as linhas de tabela não contam no limite de 40.000 caracteres (muda a §132). Antes, a seção com 200 itens não podia ser refeita nem revisada com IA. Se outra tabela não couber, a API diz em frase.
+- **Alternativa de compra do PNCP:** dois avisos novos, prontos do servidor: a compra que deixou de valer e a que o PNCP não informou se ainda vale.
+- **O que conferir no texto da IA** (o que ficou de fora, a frase que virou lacuna e a citação ao ETP que ela não leu, ADR-168 da API) aparece logo abaixo da seção, como a referência federal, e não na lista recolhida. A plataforma não mexe no texto: o servidor decide se inclui de novo.
+- **Texto da tela:** "Progresso da Cotação", e o valor em reais não quebra entre o "R$" e o número.
+- **Onde fica:** `components/processos/aviso-do-processo-encerrado.tsx`, `components/documentos/campo-da-secao.tsx`, `lib/dominio/teto-da-cmed.ts` e `lib/dominio/busca-de-precos.ts`.
+- **Regressão:** com o processo aberto e a unidade que confere, as telas são as de antes.
+
 ## 184. CI que não repete trabalho (24/12/2026)
 
 - **Contexto.** Em dezembro os dois repositórios gastaram a franquia do GitHub Actions e o CI parou. Dividir em partes (§165) baixou a espera e subiu a conta: cada job é cobrado por minuto inteiro. Todas as medidas abaixo são de execuções reais no GitHub.
