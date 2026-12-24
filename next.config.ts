@@ -16,6 +16,9 @@ const prefixo = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
 const nextConfig: NextConfig = {
   output: "export",
+  // Só o build da jornada do e2e pula os tipos: o mesmo CI já os confere no build de
+  // produção (decisão 184). O deploy não define a variável e confere sempre.
+  typescript: { ignoreBuildErrors: process.env.E2E_PUBLICADO === "1" },
   ...(prefixo === "" ? {} : { basePath: prefixo }),
   /**
    * Cada rota vira uma pasta (`/login/index.html`), e os dados de navegação
