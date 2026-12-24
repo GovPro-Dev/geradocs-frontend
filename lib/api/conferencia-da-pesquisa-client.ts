@@ -19,7 +19,8 @@ type TetoApi = components["schemas"]["MedicineCeilingView"];
 type ParametrosApi = components["schemas"]["NormParameters"];
 
 export type TipoDaNorma = "IN_65" | "ORGANIZATION" | "LAW_ONLY";
-export type MotivoDaNorma = "DEFAULT" | "CONFIGURED" | "UNION_TRANSFER" | "REGULATION_NOT_IN_FORCE";
+export type MotivoDaNorma =
+  "DEFAULT" | "CONFIGURED" | "UNION_TRANSFER" | "REGULATION_NOT_IN_FORCE" | "REGULATION_REPLACED";
 export type NivelDaRegra = "BLOCK" | "JUSTIFY" | "WARN";
 
 export interface ParametrosDaNorma {
@@ -38,6 +39,8 @@ export interface NormaQueVale {
   motivo: MotivoDaNorma;
   /** A norma do órgão escolhida, mesmo que tenha deixado de valer. */
   citacaoDaNormaDoOrgao: string | null;
+  /** A norma escolhida que a de agora substituiu; nula nos outros casos. */
+  citacaoDaSubstituida?: string | null;
   parametros: ParametrosDaNorma;
 }
 
@@ -129,7 +132,13 @@ const METODOS: Record<NonNullable<ConferenciaApi["suggestedMethod"]>, MetodoDaEs
 
 const NIVEIS: readonly NivelDaRegra[] = ["BLOCK", "JUSTIFY", "WARN"];
 const TIPOS: readonly TipoDaNorma[] = ["IN_65", "ORGANIZATION", "LAW_ONLY"];
-const MOTIVOS: readonly MotivoDaNorma[] = ["DEFAULT", "CONFIGURED", "UNION_TRANSFER", "REGULATION_NOT_IN_FORCE"];
+const MOTIVOS: readonly MotivoDaNorma[] = [
+  "DEFAULT",
+  "CONFIGURED",
+  "UNION_TRANSFER",
+  "REGULATION_NOT_IN_FORCE",
+  "REGULATION_REPLACED",
+];
 
 function parametrosDaApi(parametros: ParametrosApi): ParametrosDaNorma {
   return {
@@ -149,6 +158,7 @@ function normaQueValeDaApi(norma: NormaQueValeApi): NormaQueVale {
     // O motivo desconhecido não tem frase própria: a tela mostra só a norma.
     motivo: (MOTIVOS as readonly string[]).includes(norma.reason) ? norma.reason : "CONFIGURED",
     citacaoDaNormaDoOrgao: norma.regulationCitation ?? null,
+    citacaoDaSubstituida: norma.replacedCitation ?? null,
     parametros: parametrosDaApi(norma.parameters),
   };
 }

@@ -65,6 +65,11 @@ describe("a norma dita em frase", () => {
     expect(fraseDoMotivo(norma({ reason: "REGULATION_NOT_IN_FORCE" }))).toBe(
       "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma.",
     )
+    const substituida = { reason: "REGULATION_REPLACED", regulationCitation: "Decreto nº 10/2026" }
+    expect(fraseDoMotivo(norma({ ...substituida, replacedCitation: "Decreto nº 9/2023" }))).toBe(
+      "Decreto nº 9/2023: norma substituída por Decreto nº 10/2026, que passou a valer nesta pesquisa. Os prazos e o mínimo do quadro foram mantidos.",
+    )
+    expect(fraseDoMotivo(norma(substituida))).toBeNull()
   })
 
   it("cada tipo de norma tem o nome que a tela mostra", () => {

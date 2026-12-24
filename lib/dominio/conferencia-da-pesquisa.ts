@@ -48,6 +48,10 @@ export function fraseDoMotivo(norma: NormaQueVale): string | null {
       return norma.citacaoDaNormaDoOrgao
         ? `${norma.citacaoDaNormaDoOrgao} não está mais em vigor: vale a IN 65 até o órgão escolher outra norma.`
         : "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma."
+    case "REGULATION_REPLACED":
+      return norma.citacaoDaSubstituida
+        ? `${norma.citacaoDaSubstituida}: norma substituída por ${norma.citacaoDaNormaDoOrgao}, que passou a valer nesta pesquisa. Os prazos e o mínimo do quadro foram mantidos.`
+        : null
     case "CONFIGURED":
       return null
   }

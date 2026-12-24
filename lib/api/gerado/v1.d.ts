@@ -1028,6 +1028,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/origin-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["originRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeQuoteWithReason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/price-reference": {
         parameters: {
             query?: never;
@@ -1086,6 +1118,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/alternative-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alternativePrices"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2646,6 +2694,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkAlternativePurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases/{purchaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unlinkAlternativePurchase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-examples": {
         parameters: {
             query?: never;
@@ -2879,6 +2959,22 @@ export interface paths {
         };
         get?: never;
         put: operations["justify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searches"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3462,6 +3558,48 @@ export interface components {
             ataControlNumber?: string;
             recordId: string;
         };
+        AlternativePricesResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            amountsHidden: boolean;
+            purchases: components["schemas"]["AlternativePurchaseView"][];
+            ranges: components["schemas"]["AlternativeRangeView"][];
+        };
+        AlternativePurchaseRequest: {
+            /** Format: uuid */
+            itemId: string;
+            recordId: string;
+        };
+        AlternativePurchaseView: {
+            buyerName: string;
+            city?: string;
+            description: string;
+            /** Format: uuid */
+            id?: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            purchaseControlNumber: string;
+            purchaseLink: string;
+            recordId: string;
+            /** Format: date */
+            resultDate: string;
+            /** @enum {string} */
+            situation: "NOT_INFORMED" | "NOT_RECORDED" | "NO_LONGER_VALID" | "VALID";
+            uf?: string;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AlternativeRangeView: {
+            /** Format: int32 */
+            count: number;
+            highest?: number;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            lowest?: number;
+            unit?: string;
+        };
         AlternativeSourceAtaView: {
             adhesion?: boolean;
             ataControlNumber: string;
@@ -4026,6 +4164,7 @@ export interface components {
             amount: number;
             declared: number;
             declaredDiffers: boolean;
+            preliminary: boolean;
             researched?: number;
             /** @enum {string} */
             source: "DECLARED" | "NONE" | "PRICE_RESEARCH";
@@ -4304,6 +4443,7 @@ export interface components {
             newerModel?: components["schemas"]["NewerModelView"];
             opening: components["schemas"]["OpeningView"];
             otherModelTexts: components["schemas"]["OtherModelTextView"][];
+            outdatedPriceSections: string[];
             pendingRequiredSections: string[];
             /** Format: uuid */
             processId: string;
@@ -4344,6 +4484,7 @@ export interface components {
         };
         DocumentWarningsResponse: {
             coherence: components["schemas"]["Coherence"][];
+            research: components["schemas"]["Research"][];
             warnings: components["schemas"]["Warning"][];
         };
         DocumentaryBaseAcknowledgementRequest: {
@@ -4389,8 +4530,9 @@ export interface components {
             label: string;
             parameters: components["schemas"]["NormParameters"];
             /** @enum {string} */
-            reason: "CONFIGURED" | "DEFAULT" | "REGULATION_NOT_IN_FORCE" | "UNION_TRANSFER";
+            reason: "CONFIGURED" | "DEFAULT" | "REGULATION_NOT_IN_FORCE" | "REGULATION_REPLACED" | "UNION_TRANSFER";
             regulationCitation?: string;
+            replacedCitation?: string;
         };
         ErrataEntryView: {
             leiaSe?: string;
@@ -5220,6 +5362,8 @@ export interface components {
             /** Format: uuid */
             regulationId?: string;
             /** Format: int32 */
+            researchValidityMonths?: number;
+            /** Format: int32 */
             similarContractMonths: number;
         };
         Note: {
@@ -5489,6 +5633,7 @@ export interface components {
         PriceEstimationRequest: {
             /** @enum {string} */
             method?: "LOWEST" | "MEAN" | "MEDIAN";
+            reason?: string;
             source?: string;
         };
         PriceQuoteDisregardRequest: {
@@ -5533,6 +5678,9 @@ export interface components {
             unitEquivalenceDeclared?: boolean;
             verified: boolean;
         };
+        PriceQuoteRemovalRequest: {
+            reason?: string;
+        };
         PriceQuoteRequest: {
             /** Format: date-time */
             collectedAt: string;
@@ -5563,6 +5711,7 @@ export interface components {
             item: string;
             /** Format: uuid */
             itemId: string;
+            legalBasis?: string;
             note?: string;
             origin?: components["schemas"]["PriceQuoteOriginResponse"];
             /** Format: date */
@@ -5600,6 +5749,7 @@ export interface components {
             items: components["schemas"]["PriceReferenceItem"][];
             /** @enum {string} */
             method?: "LOWEST" | "MEAN" | "MEDIAN";
+            preliminary: boolean;
             /** @enum {string} */
             suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
             total: number;
@@ -5610,6 +5760,9 @@ export interface components {
             updateIndexLabel: string;
             /** Format: int32 */
             updateUnavailable: number;
+        };
+        PriceSearchHistoryResponse: {
+            searches: components["schemas"]["Search"][];
         };
         PriceSeries: {
             coefficientOfVariation?: number;
@@ -5731,6 +5884,9 @@ export interface components {
             /** Format: date-time */
             closedAt?: string;
             closureNote?: string;
+            contractValue?: number;
+            /** @enum {string} */
+            contractValueSource?: "DECLARED" | "NONE" | "PRICE_RESEARCH";
             /** Format: date-time */
             createdAt: string;
             demandObject?: string;
@@ -6297,6 +6453,11 @@ export interface components {
             quantity: number;
             unit?: string;
         };
+        Research: {
+            code: string;
+            legalBasis: string;
+            message: string;
+        };
         ResearchComplianceResponse: {
             approvalLine: boolean;
             canFinalize: boolean;
@@ -6326,13 +6487,13 @@ export interface components {
             message: string;
             open: boolean;
             /** @enum {string} */
-            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "ORIGIN_NOT_CHECKED" | "ORIGIN_NOT_VALID" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SAME_COMPANY_SUPPLIERS" | "SIMILAR_CONTRACT_OLD" | "SOLE_SOURCE_COMPETITION" | "SUPPLIER_CHOICE" | "SUPPLIER_NOT_IDENTIFIED";
         };
         ResearchJustificationRequest: {
             /** Format: uuid */
             itemId?: string;
             /** @enum {string} */
-            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SIMILAR_CONTRACT_OLD" | "SUPPLIER_CHOICE";
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "ORIGIN_NOT_CHECKED" | "ORIGIN_NOT_VALID" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SAME_COMPANY_SUPPLIERS" | "SIMILAR_CONTRACT_OLD" | "SOLE_SOURCE_COMPETITION" | "SUPPLIER_CHOICE" | "SUPPLIER_NOT_IDENTIFIED";
             text?: string;
         };
         ResearchNormRequest: {
@@ -6345,6 +6506,8 @@ export interface components {
             minimumPrices?: number;
             /** Format: uuid */
             regulationId?: string;
+            /** Format: int32 */
+            researchValidityMonths?: number;
             /** Format: int32 */
             similarContractMonths?: number;
         };
@@ -6498,6 +6661,28 @@ export interface components {
             dispensationJustification?: string;
             reuses?: components["schemas"]["ReuseOrigin"][];
         };
+        Search: {
+            catalogKind?: string;
+            /** Format: int32 */
+            found: number;
+            /** Format: date */
+            from: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            query: string;
+            scope?: string;
+            /** Format: date-time */
+            searchedAt: string;
+            searchedBy?: string;
+            source: string;
+            sourceLabel: string;
+            sphere?: string;
+            state: string;
+            /** Format: date */
+            to: string;
+            uf?: string;
+        };
         Section: {
             code: string;
             hint: string;
@@ -6531,6 +6716,7 @@ export interface components {
             parentSectionCode?: string;
             /** Format: int32 */
             position: number;
+            pricesOutdated: boolean;
             regulationNotices: components["schemas"]["RegulationNoticeView"][];
             required: boolean;
             resolved: boolean;
@@ -6825,6 +7011,7 @@ export interface components {
             version: string;
         };
         SuggestedSupplier: {
+            alreadyQuoted: boolean;
             alreadyRequested: boolean;
             document: string;
             lastBuyer: string;
@@ -9239,6 +9426,56 @@ export interface operations {
             };
         };
     };
+    originRecord: {
+        parameters: {
+            query?: {
+                kind?: "PRICE_RECORD" | "RESULT_CHECK";
+            };
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    removeQuoteWithReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PriceQuoteRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     priceReference: {
         parameters: {
             query?: never;
@@ -9330,6 +9567,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    alternativePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativePricesResponse"][];
+                };
             };
         };
     };
@@ -12282,6 +12541,55 @@ export interface operations {
             };
         };
     };
+    linkAlternativePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlternativePurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativePricesResponse"];
+                };
+            };
+        };
+    };
+    unlinkAlternativePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     marketExamples: {
         parameters: {
             query?: never;
@@ -12720,6 +13028,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    searches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceSearchHistoryResponse"];
                 };
             };
         };

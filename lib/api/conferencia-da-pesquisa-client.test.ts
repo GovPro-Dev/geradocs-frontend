@@ -62,6 +62,7 @@ describe("a conferência da pesquisa", () => {
       rotulo: "IN SEGES/ME nº 65/2021",
       motivo: "DEFAULT",
       citacaoDaNormaDoOrgao: null,
+      citacaoDaSubstituida: null,
       parametros: {
         tipo: "IN_65",
         normaDoOrgaoId: null,
