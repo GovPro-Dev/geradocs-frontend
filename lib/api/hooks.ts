@@ -1964,9 +1964,6 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
   recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
-  // A Cotação leva o anexo dos comprovantes (§173): o preço ou o comprovante novo muda o anexo e, com
-  // versão já gerada, o aviso de que o documento mudou desde ela.
-  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
   // A sugestão de fornecedores diz quem já recebeu pedido e quem já deu preço (§188).
   void queryClient.invalidateQueries({ queryKey: chaves.todosOsFornecedoresSugeridos(processoId) })
 }

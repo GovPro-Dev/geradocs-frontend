@@ -101,7 +101,7 @@ export interface LigacaoDaBusca {
   /** O que se pesquisa: o que se cota, a demanda e os itens da própria alternativa. */
   itens: { id: string; descricao: string; unidade: string }[];
   ligada: (itemId: string, registro: string) => boolean;
-  ligando: boolean;
+  isPending: boolean;
   onLigar: (itemId: string, registro: string, aoTerminar: () => void) => void;
 }
 
@@ -902,7 +902,7 @@ function ResultadoDaBusca({
                   ligar && {
                     sigilo: ligar.sigilo,
                     ligada: ligar.ligada(itemId, candidato.registro),
-                    ligando: ligar.ligando,
+                    isPending: ligar.isPending,
                     onLigar: (aoTerminar) => ligar.onLigar(itemId, candidato.registro, aoTerminar),
                   }
                 }
@@ -994,7 +994,7 @@ function LinhaDoCandidato({
   /** O que dá para fazer com a compra no ETP. Nulo quando ela não vira alternativa ou o processo não tem ETP. */
   noEtp: NoEtp | null;
   /** Na busca que liga contratações a uma alternativa (§188), no lugar da caixa de importar. */
-  ligacao: { sigilo: boolean; ligada: boolean; ligando: boolean; onLigar: (aoTerminar: () => void) => void } | undefined;
+  ligacao: { sigilo: boolean; ligada: boolean; isPending: boolean; onLigar: (aoTerminar: () => void) => void } | undefined;
 }) {
   const linha = useRef<HTMLLIElement>(null);
   // Nulo com o orçamento sigiloso, na busca que liga contratações.
@@ -1090,7 +1090,7 @@ function LinhaDoCandidato({
           <Button
             size="sm"
             variant="secondary"
-            disabled={ligacao.ligando}
+            disabled={ligacao.isPending}
             // O botão dá lugar à etiqueta: o foco fica na linha.
             onClick={() => ligacao.onLigar(() => linha.current?.focus())}
           >

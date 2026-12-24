@@ -102,7 +102,7 @@ export function ContratacoesDaAlternativa({
             <LinhaDaContratacao
               key={compra.id ?? `${compra.itemId}:${compra.registro}`}
               compra={compra}
-              desligando={desligar.isPending}
+              pendente={desligar.isPending}
               onDesligar={somenteLeitura ? undefined : tirar}
             />
           ))}
@@ -133,11 +133,11 @@ export function ContratacoesDaAlternativa({
 
 function LinhaDaContratacao({
   compra,
-  desligando,
+  pendente,
   onDesligar,
 }: {
   compra: ContratacaoLigada
-  desligando: boolean
+  pendente: boolean
   onDesligar: ((ligacaoId: string) => void) | undefined
 }) {
   const situacao = situacaoDaContratacao(compra.situacao)
@@ -177,7 +177,7 @@ function LinhaDaContratacao({
         <p className="m-0 mt-0.5 line-clamp-2 text-xs text-text-muted">{compra.descricao}</p>
       </div>
       {id !== null && onDesligar && (
-        <Button size="sm" variant="ghost" disabled={desligando} onClick={() => onDesligar(id)}>
+        <Button size="sm" variant="ghost" disabled={pendente} onClick={() => onDesligar(id)}>
           Desligar <span className="sr-only">a contratação de {compra.orgao}</span>
         </Button>
       )}
@@ -211,7 +211,7 @@ function LigarContratacao({
         itens: demanda ? itensParaLigar(alternativa, demanda) : [],
         ligada: (itemId, registro) =>
           precos.contratacoes.some((compra) => compra.itemId === itemId && compra.registro === registro),
-        ligando: ligar.isPending,
+        isPending: ligar.isPending,
         onLigar: (itemId, registro, aoTerminar) =>
           ligar.mutate(
             { alternativaId: alternativa.id, itemId, registro },
