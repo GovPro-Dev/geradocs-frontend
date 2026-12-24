@@ -75,6 +75,22 @@ describe("documentos de fora", () => {
     ])
   })
 
+  it("anexar a Cotação feita fora relê o valor, que deixa de ser preliminar (§188)", async () => {
+    const { wrapper, invalidou } = ambiente()
+    vi.mocked(cliente.anexarVersaoExterna).mockResolvedValue({ revisao: 1 } as never)
+    const { result } = renderHook(() => useAnexarVersaoExterna(PROCESSO), { wrapper })
+    result.current.mutate({ tipo: "Cotação", arquivo: new File(["%PDF"], "cotacao.pdf") })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    for (const queryKey of [
+      chaves.valorDaContratacao(PROCESSO),
+      chaves.precoDeReferencia(PROCESSO),
+      chaves.conferenciaDaPesquisa(PROCESSO),
+    ]) {
+      expect(invalidou).toHaveBeenCalledWith({ queryKey })
+    }
+  })
+
   it("a recusa do anexo também relê o espaço: ela pode vir de um envio de outra pessoa", async () => {
     const { wrapper, invalidou } = ambiente()
     vi.mocked(cliente.anexarVersaoExterna).mockRejectedValue(new Error("Sem espaço"))

@@ -1777,13 +1777,17 @@ export function useDefinirNumeroDaPeca(processoId: string) {
   })
 }
 
-/** Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. */
+/**
+ * Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. A Cotação feita fora conta como
+ * concluída, e o valor da pesquisa deixa de ser preliminar (§188).
+ */
 export function useAnexarVersaoExterna(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { tipo: TipoDocumento } & AnexoExternoInput) =>
       anexarVersaoExterna(processoId, input.tipo, input),
-    onSuccess: () => {
+    onSuccess: (_versao, { tipo }) => {
+      if (tipo === "Cotação") recarregarPrecoDeReferencia(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
