@@ -226,6 +226,8 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])),
   // As alternativas que saíram de uma compra do PNCP e os CNPJs do órgão (§182): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/alternative-sources`, () => HttpResponse.json([])),
+  // As contratações ligadas a cada alternativa (§188): por padrão, nenhuma.
+  http.get(`${API}/procurement-processes/:id/alternative-prices`, () => HttpResponse.json([])),
   http.get(`${API}/price-search/own-buyers`, () => HttpResponse.json({ buyers: [], suggestions: [], max: 60 })),
 ]
 

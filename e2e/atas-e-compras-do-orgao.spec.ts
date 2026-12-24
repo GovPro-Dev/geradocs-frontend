@@ -154,3 +154,52 @@ test("no celular, os CNPJs, a escolha da Ata e a alternativa cabem na tela", asy
   expect(await sobra(page)).toBeLessThanOrEqual(0)
   expect(estado.buscas).toEqual(["OWN", "REGISTRY"])
 })
+
+test("no celular, a contratação é ligada à alternativa pela busca, entra na faixa de preço e se desliga (§188)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await abrirOLevantamento(page)
+  const ligada = (numero: number, preco: number) => ({
+    id: `lig-${numero}`, itemId: GAS.id, item: GAS.description, recordId: `${COMPRA}#${numero}#1`, purchaseControlNumber: COMPRA,
+    purchaseLink: LINK, buyerName: `MUNICIPIO DE TESTE COM NOME COMPRIDO ${numero}`, city: "Teste", uf: "PE",
+    description: "GÁS LIQUEFEITO, 13 KG", unit: "KG", unitPrice: preco, resultDate: "2026-06-20",
+    situation: numero === 1 ? "VALID" : "NOT_INFORMED",
+  })
+  let compras = [ligada(2, 18)]
+  const precos = () => ({
+    alternativeId: "alt-9", amountsHidden: false, purchases: compras,
+    ranges: [{ itemId: GAS.id, item: GAS.description, unit: "KG", lowest: Math.min(...compras.map((c) => c.unitPrice)), highest: 18, count: compras.length }],
+  })
+  await page.route(`${RAIZ}/market-alternatives`, (r) =>
+    r.fulfill({ json: [{ id: "alt-9", name: "Compra de Botijões", description: "Comprar cheios.", selected: false, items: [] }] }))
+  await page.route(`${RAIZ}/alternative-prices`, (r) => r.fulfill({ json: [precos()] }))
+  await page.route(`${RAIZ}/market-alternatives/alt-9/purchases`, (r) => {
+    expect(r.request().postDataJSON()).toEqual({ itemId: GAS.id, recordId: `${COMPRA}#1#1` })
+    compras = [...compras, ligada(1, 15)]
+    return r.fulfill({ status: 201, json: precos() })
+  })
+  await page.route(`${RAIZ}/market-alternatives/alt-9/purchases/*`, (r) => {
+    compras = compras.filter((c) => !r.request().url().endsWith(c.id))
+    return r.fulfill({ status: 204 })
+  })
+  await page.reload()
+  await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
+
+  const quadro = page.getByRole("region", { name: "Contratações Ligadas a Compra de Botijões" })
+  await expect(quadro.getByText("O PNCP não respondeu: confira")).toBeVisible()
+  await quadro.getByRole("button", { name: /^Ligar Contratação/ }).click()
+  const busca = page.getByRole("region", { name: "Buscar Contratações para Ligar" })
+  await expect(busca).toBeFocused()
+  await busca.getByRole("button", { name: "Compras Pesquisadas" }).click()
+  await page.getByRole("option", { name: "Com Ata Vigente" }).click()
+  await busca.getByRole("button", { name: "Buscar", exact: true }).click()
+  await busca.getByRole("button", { name: /^Ligar a contratação de/ }).click()
+  await expect(busca.getByText("Já Ligada")).toBeVisible()
+  await expect(quadro.getByRole("list", { name: "Faixa de Preço" })).toContainText(/R\$\s15,00 a R\$\s18,00 · 2 contratações/)
+  expect(await sobra(page)).toBeLessThanOrEqual(0)
+  await semErroDeAcesso(page)
+
+  await busca.getByRole("button", { name: "Fechar" }).click()
+  await quadro.getByRole("button", { name: /^Desligar a contratação de .* 2$/ }).click()
+  await expect(quadro.getByText("O PNCP não respondeu: confira")).toHaveCount(0)
+  await expect(quadro).toBeFocused()
+})

@@ -53,6 +53,7 @@ import {
   salvarCnpjsDoOrgao,
   usarComoAlternativa,
 } from "@/lib/api/atas-client"
+import { desligarContratacao, ligarContratacao, listarPrecosDasAlternativas } from "@/lib/api/contratacoes-da-alternativa-client"
 import {
   buscarPrecosPorTexto,
   buscarPrecosPublicos,
@@ -311,6 +312,7 @@ export const chaves = {
   catalogo: (texto: string, tipo: TipoDoCatalogo | "") => ["catalogo", texto, tipo] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
+  precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -1958,6 +1960,8 @@ function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: strin
   void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
   // Os avisos da alternativa comparam com o que se cota e com a mediana da pesquisa (§182).
   void queryClient.invalidateQueries({ queryKey: chaves.origensDasAlternativas(processoId) })
+  // A coleta que o PNCP diz que não vale mais sai também da faixa da alternativa (§188).
+  void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
   recarregarValorDaContratacao(queryClient, processoId)
 }
 
@@ -2007,6 +2011,8 @@ export function useDecidirOrcamentoSigiloso(processoId: string) {
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
       // O TR, o edital e o aviso ganham ou perdem o bloco do Art. 24, e a versão gerada passa a dizer que mudou.
       void queryClient.invalidateQueries({ queryKey: ["secoes", processoId] })
+      // Com o sigilo, a faixa de preço das alternativas vem sem valor (§188).
+      void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
     },
   })
 }
@@ -2368,6 +2374,43 @@ export function useUsarComoAlternativa(processoId: string) {
       recarregarAlternativas(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
+  })
+}
+
+/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§188). */
+export function usePrecosDasAlternativas(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.precosDasAlternativas(processoId),
+    queryFn: () => listarPrecosDasAlternativas(processoId),
+    enabled: ligada && processoId !== "",
+  })
+}
+
+/** As alternativas são origem do estudo de mercado do ETP: o que mudou nelas é oferecido na seção. */
+function recarregarContratacoesLigadas(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+}
+
+/** Liga a uma alternativa a contratação de um preço da busca (§188). */
+export function useLigarContratacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; itemId: string; registro: string }) =>
+      ligarContratacao(processoId, input.alternativaId, input.itemId, input.registro),
+    onSuccess: () => recarregarContratacoesLigadas(queryClient, processoId),
+  })
+}
+
+/** Desliga da alternativa uma contratação. A busca a liga de novo (§188). */
+export function useDesligarContratacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; ligacaoId: string }) =>
+      desligarContratacao(processoId, input.alternativaId, input.ligacaoId),
+    // A que outra pessoa já desligou também sai da lista.
+    onSettled: () => recarregarContratacoesLigadas(queryClient, processoId),
   })
 }
 
