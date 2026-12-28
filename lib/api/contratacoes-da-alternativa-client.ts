@@ -26,6 +26,8 @@ export interface ContratacaoLigada {
   preco: number | null;
   data: string;
   situacao: string;
+  /** O item saiu da demanda: a contratação continua ligada e não conta na faixa. */
+  foraDaDemanda: boolean;
 }
 
 export interface FaixaDePreco {
@@ -63,6 +65,7 @@ function precosDaApi(precos: PrecosApi): PrecosDaAlternativa {
       preco: compra.unitPrice ?? null,
       data: compra.resultDate,
       situacao: compra.situation,
+      foraDaDemanda: compra.outOfDemand,
     })),
     faixas: precos.ranges.map((faixa) => ({
       itemId: faixa.itemId,

@@ -344,6 +344,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "outOfDemand" : {
+            "type" : "boolean"
+          },
           "purchaseControlNumber" : {
             "type" : "string"
           },
@@ -371,7 +374,7 @@
             "type" : "number"
           }
         },
-        "required" : [ "buyerName", "description", "item", "itemId", "purchaseControlNumber", "purchaseLink", "recordId", "resultDate", "situation" ],
+        "required" : [ "buyerName", "description", "item", "itemId", "outOfDemand", "purchaseControlNumber", "purchaseLink", "recordId", "resultDate", "situation" ],
         "type" : "object"
       },
       "AlternativeRangeView" : {

@@ -26,8 +26,8 @@ export function textoDaFaixa({ menor, maior, contratacoes }: FaixaDePreco, comOr
 /** Se a faixa conta a compra de onde a alternativa nasceu, que a lista não repete. */
 export function contaAOrigem({ contratacoes }: PrecosDaAlternativa, faixa: FaixaDePreco): boolean {
   return contratacoes.some(
-    ({ id, itemId, unidade, situacao }) =>
-      id === null && itemId === faixa.itemId && unidade === faixa.unidade && situacao !== "NO_LONGER_VALID",
+    ({ id, itemId, unidade, situacao, foraDaDemanda }) =>
+      !foraDaDemanda && id === null && itemId === faixa.itemId && unidade === faixa.unidade && situacao !== "NO_LONGER_VALID",
   )
 }
 

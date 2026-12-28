@@ -22,7 +22,7 @@ const compra = (numero: number, extras: object = {}) => ({
   purchaseControlNumber: `11320964000133-1-00005${numero}/2026`,
   purchaseLink: `https://pncp.gov.br/app/editais/11320964000133/2026/5${numero}`,
   buyerName: `MUNICIPIO ${numero}`, city: "Teste", uf: "PE", description: "PAPEL SULFITE A4, 75 G", unit: "Resma",
-  unitPrice: 20 + numero, resultDate: "2026-06-20", situation: "VALID", ...extras,
+  unitPrice: 20 + numero, resultDate: "2026-06-20", situation: "VALID", outOfDemand: false, ...extras,
 })
 const faixa = (extras: object = {}) => ({ itemId: "papel", item: "Papel A4", unit: "Resma", lowest: 21, highest: 24.9, count: 2, ...extras })
 
@@ -67,6 +67,14 @@ describe("ver as contratações da alternativa", () => {
     expect(terceira).toHaveTextContent("Não vale mais, fora da faixa")
     expect(terceira).toHaveTextContent("MUNICIPIO 3 (PE)")
     expect(within(terceira!).queryByRole("link")).not.toBeInTheDocument()
+  })
+
+  it("a contratação de item que saiu da demanda continua na lista e diz que está fora da faixa", async () => {
+    comAlternativa([compra(1, { outOfDemand: true }), compra(2)], [faixa({ lowest: 22, highest: 22, count: 1 })])
+    const [fora, dentro] = within((await bloco()).getByRole("list", { name: "Contratações" })).getAllByRole("listitem")
+    expect(fora).toHaveTextContent("Item fora da demanda, fora da faixa")
+    expect(within(fora!).getByRole("button", { name: /^Desligar/ })).toBeEnabled()
+    expect(dentro).not.toHaveTextContent("fora da faixa")
   })
 
   it("a situação antiga e a que a tela não conhece são para conferir", async () => {

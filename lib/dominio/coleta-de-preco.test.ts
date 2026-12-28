@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coletaAntiga, dataQueConta, documentoDoFornecedorValido, problemaDaColeta } from "./coleta-de-preco";
+import { coletaAntiga, dataQueConta, documentoDoFornecedorValido, problemaDaColeta, semCpf } from "./coleta-de-preco";
 
 const agora = new Date("2026-12-18T13:00:00Z");
 const base = { valor: 5000, coletadoEm: "2026-12-18T12:00:00Z" };
@@ -67,3 +67,32 @@ describe("dataQueConta", () => {
     expect(coletaAntiga(de13Meses.coletadoEm, agora)).toBe(false);
   });
 });
+
+describe("o CPF no texto que vai ao documento", () => {
+  // A mesma tabela do servidor da API (SupplierDocumentTest).
+  it.each([
+    ["Maria 529.982.247-25", "Maria ***.982.247-**"],
+    ["52998224725", "***.982.247-**"],
+    ["Maria 529 982 247 25, autônoma", "Maria ***.982.247-**, autônoma"],
+    ["529982247-25.", "***.982.247-**."],
+    ["529.982.247/25", "***.982.247-**"],
+    ["proposta-52998224725_v2.pdf", "proposta-***.982.247-**_v2.pdf"],
+    ["529.982.247-25 e 52998224725", "***.982.247-** e ***.982.247-**"],
+    ["CPF 529.982.247-26", "CPF ***.982.247-**"],
+    ["***.982.247-**", "***.982.247-**"],
+    ["Protocolo 12345678901", "Protocolo 12345678901"],
+    ["Telefone 27999991234", "Telefone 27999991234"],
+    ["Telefone 27999990000", "Telefone ***.999.900-**"],
+    ["11111111111", "11111111111"],
+    ["Alfa 11.222.333/0001-81", "Alfa 11.222.333/0001-81"],
+    ["11222333000181", "11222333000181"],
+    ["Processo 52998224725/2026", "Processo 52998224725/2026"],
+    ["Processo 23000.529982/2026-25", "Processo 23000.529982/2026-25"],
+    ["0529982-24.2026.8.08.0001", "0529982-24.2026.8.08.0001"],
+    ["11222333000181-1-000029/2026", "11222333000181-1-000029/2026"],
+    ["CATMAT 461819", "CATMAT 461819"],
+    ["7891234567895", "7891234567895"],
+    ["52998224725,50", "52998224725,50"],
+    ["1.529.982.247-25", "1.529.982.247-25"],
+  ])("%s vira %s", (texto, esperado) => expect(semCpf(texto)).toBe(esperado))
+})

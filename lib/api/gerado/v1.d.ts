@@ -3596,6 +3596,7 @@ export interface components {
             item: string;
             /** Format: uuid */
             itemId: string;
+            outOfDemand: boolean;
             purchaseControlNumber: string;
             purchaseLink: string;
             recordId: string;

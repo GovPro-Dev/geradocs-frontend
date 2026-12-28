@@ -155,6 +155,7 @@ function LinhaDaContratacao({
           )}
           {id === null && <Tag tone="info">Compra de Origem</Tag>}
           <Tag tone={situacao.tom}>{situacao.texto}</Tag>
+          {compra.foraDaDemanda && <Tag tone="warning">Item fora da demanda, fora da faixa</Tag>}
         </div>
         <p className="m-0 mt-0.5 text-xs text-text-3">
           {compra.orgao}

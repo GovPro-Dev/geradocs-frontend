@@ -236,6 +236,19 @@ describe("as fontes consultadas", () => {
     ])
   })
 
+  it("o CPF do fornecedor pessoa física e o do motivo saem cobertos em todo texto do documento", () => {
+    const pessoa = [
+      coleta("Papel A4", "Proposta de 529.982.247-25", "24,00", {
+        fornecedor: "Oficina", documentoDoFornecedor: "529.982.247-25",
+        desconsiderada: { motivo: "Proposta de 52998224725 vencida", em: "2026-12-01T12:00:00Z" },
+      }),
+    ]
+    for (const texto of [textoDasFontes(pessoa, false), textoDaSerie(porItem(pessoa))]) {
+      expect(texto).toContain("***.982.247-**")
+      expect(texto).not.toMatch(/529\.?982/)
+    }
+  })
+
   it("sem parâmetro prioritário, o parágrafo cobra a justificativa pelo regulamento do órgão", () => {
     const texto = textoDasFontes(coletas, false)
 

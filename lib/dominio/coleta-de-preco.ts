@@ -28,6 +28,24 @@ export function documentoDoFornecedorValido(valor: string): boolean {
   return false;
 }
 
+/** O CPF com a pontuação inteira: escrito assim, é CPF mesmo com o dígito errado. */
+const CPF_PONTUADO = /(?<!\d)(?<!\d[.,])\d{3}\.(\d{3})\.(\d{3})-\d{2}(?!\d)/g;
+
+/** Onze dígitos soltos, ou com outra pontuação; seguidos de "/2026" ou de decimal, são outro número. */
+const ONZE_DIGITOS = /(?<!\d)(?<!\d[.,])\d{3}[. ]?(\d{3})[. ]?(\d{3})[-/. ]?\d{2}(?!\d)(?![.,/]\d)/g;
+
+/**
+ * O texto que vai ao documento, com o CPF na forma mascarada: a mesma regra do servidor da API
+ * (`SupplierDocument.coverCpf`, ADR-178). CNPJ, processo, telefone e código de catálogo ficam como estão.
+ */
+export function semCpf(texto: string): string {
+  return texto
+    .replace(CPF_PONTUADO, "***.$1.$2-**")
+    .replace(ONZE_DIGITOS, (achado: string, meio: string, fim: string) =>
+      cpfValido(achado.replace(/\D/g, "")) ? `***.${meio}.${fim}-**` : achado,
+    );
+}
+
 function cpfValido(d: string): boolean {
   if (/^(\d)\1{10}$/.test(d)) return false;
   const digito = (n: number) => {

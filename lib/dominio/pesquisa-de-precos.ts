@@ -35,6 +35,7 @@ import type {
 import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
 import type { PedidoDeCotacao } from "@/lib/api/pesquisa-direta-client"
 import { linhasDaPesquisaDireta } from "@/lib/dominio/pesquisa-direta"
+import { semCpf } from "@/lib/dominio/coleta-de-preco"
 import { valeAHoraDoAcesso } from "@/lib/dominio/fonte-publicada"
 import {
   formatBRL,
@@ -353,7 +354,7 @@ export function textoDasFontes(
   const fornecedores = fornecedoresIdentificados(coletas)
   const escolha = justificativaDaRegra(conferencia, "SUPPLIER_CHOICE", null)
   const poucos = justificativaDaRegra(conferencia, "DIRECT_FEWER_THAN_THREE", null)
-  return [
+  return semCpf([
     "A pesquisa de preços foi realizada com base nos parâmetros do Art. 23, § 1º, da"
       + " Lei 14.133/21, tendo sido consultadas as seguintes fontes:",
     tabelaDasFontes(coletas),
@@ -397,7 +398,7 @@ export function textoDasFontes(
               + " incisos I e II do Art. 23, § 1º (sistemas oficiais de preços e contratações similares"
               + " da Administração), justificar por que não foram utilizados.]",
           ]),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
@@ -472,7 +473,7 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       ...(comDesconsiderado ? [c.desconsiderada ? "Desconsiderado" : "Considerado"] : []),
     ]),
   )
-  return [
+  return semCpf([
     "Os preços a seguir foram obtidos das fontes consultadas, com a identificação da"
       + " origem e a data da coleta, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
@@ -497,7 +498,7 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       : []),
     ...contratacoesDeOrigem(itens),
     ...itens.flatMap((item) => item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c))),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
@@ -575,7 +576,7 @@ export function textoDaAnaliseCritica(
       .filter((achado) => achado.regra === "HIGH_VARIATION" && achado.itemId === item.itemId)
       .map((achado) => `${item.item}: ${achado.mensagem}`),
   ])
-  return [
+  return semCpf([
     // A mesma frase do servidor (PriceResearchContextAssembler.ABERTURA_DA_ANALISE_CRITICA, §146).
     "Procedeu-se à análise crítica dos preços obtidos, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
@@ -598,7 +599,7 @@ export function textoDaAnaliseCritica(
     ]),
     ...notas,
     ...(conferencia?.linhaDeAcordo ? [linhaDeAcordo(conferencia)] : []),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
@@ -659,7 +660,7 @@ export function textoDoPrecoDeReferencia(
     item.quantidade == null ? "" : formatQuantidade(item.quantidade),
     item.subtotal == null ? "" : formatBRL(item.subtotal),
   ])
-  return [
+  return semCpf([
     // A frase do método é a que a estimativa relê (metodoDeclarado): fica fora da tabela.
     // Sem o nome da forma (servidor da API mais novo), o texto abre sem a frase que a estimativa relê.
     referencia.metodo == null
@@ -681,7 +682,7 @@ export function textoDoPrecoDeReferencia(
     `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
     ...memoriaDaAtualizacao((pesquisa?.coletas ?? []).filter(seCompra), pesquisa?.conferencia),
     ...linhasDoTeto(itens, pesquisa?.conferencia),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
