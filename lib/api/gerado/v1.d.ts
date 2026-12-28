@@ -6780,7 +6780,7 @@ export interface components {
         };
         SegmentationAiDetection: {
             /** @enum {string} */
-            kind: "CPF" | "EMAIL" | "OAB" | "PHONE";
+            kind: "BANK_ACCOUNT" | "CPF" | "EMAIL" | "OAB" | "PHONE" | "REGISTRATION" | "RG";
             value: string;
         };
         SegmentationAiPreviewResponse: {

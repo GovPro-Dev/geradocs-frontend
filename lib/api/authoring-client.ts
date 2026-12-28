@@ -27,6 +27,7 @@ import type {
   TipoDocumento,
   VersaoDocumento,
 } from "@/lib/types";
+import { tipoDoDado } from "@/lib/dominio/dado-mascarado";
 
 /**
  * A elaboração de documento, servida pelo back-end.
@@ -587,8 +588,6 @@ export async function confirmarDivisao(
 type PreviaDaIaApi = components["schemas"]["SegmentationAiPreviewResponse"];
 type SugestoesDaIaApi = components["schemas"]["SegmentationAiSuggestionsResponse"];
 
-const dadosMascarados = { CPF: "cpf", EMAIL: "email", PHONE: "telefone", OAB: "oab" } as const;
-
 /**
  * O que iria à IA na sugestão da divisão (ADR-110 do back-end): o texto que a
  * divisão sem IA deixou sem lugar, o tamanho e o que a máscara tira. Não chama a IA.
@@ -614,7 +613,7 @@ export async function previaDaIaNaDivisao(
       inicio: b.start,
       fim: b.end,
       tamanho: b.length,
-      dados: b.detections.map((d) => ({ tipo: dadosMascarados[d.kind], valor: d.value })),
+      dados: b.detections.map((d) => ({ tipo: tipoDoDado(d.kind), valor: d.value })),
     })),
     foraDoEnvio: r.leftOut,
   };

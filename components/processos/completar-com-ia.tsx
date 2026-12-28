@@ -20,13 +20,7 @@ import {
   type ResultadoDoCompletar,
 } from "@/lib/dominio"
 import { formatContagemBR } from "@/lib/format"
-
-const ROTULO_DO_MARCADOR: Record<string, string> = {
-  "[CPF]": "CPF",
-  "[E-MAIL]": "E-mail",
-  "[TELEFONE]": "Telefone",
-  "[OAB]": "OAB",
-}
+import { rotuloDoMarcador } from "@/lib/dominio/dado-mascarado"
 
 function caracteres(total: number): string {
   return total === 1 ? "1 caractere" : `${formatContagemBR(total)} caracteres`
@@ -159,7 +153,7 @@ export function CompletarComIa({
       {aberta && (
         <>
           <p className="m-0 text-sm text-text-2">
-            Vão à IA os documentos vigentes, na ordem abaixo, com CPF, e-mail, telefone e OAB trocados por marcadores.
+            Vão à IA os documentos vigentes, na ordem abaixo, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB trocados por marcadores.
             Nomes de pessoas não são reconhecidos e vão como estão.
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-text-3">
@@ -186,9 +180,9 @@ export function CompletarComIa({
           <p className="m-0 text-sm text-text-3">
             {caracteres(aberta.previa.caracteres)} no envio.{" "}
             {aberta.previa.mascarados.length === 0
-              ? "Nenhum CPF, e-mail, telefone ou OAB reconhecido."
+              ? "Nenhum dado pessoal reconhecido."
               : `Trocados por marcadores: ${aberta.previa.mascarados
-                  .map((item) => `${ROTULO_DO_MARCADOR[item.marcador] ?? item.marcador} ${formatContagemBR(item.quantidade)}`)
+                  .map((item) => `${rotuloDoMarcador(item.marcador)} ${formatContagemBR(item.quantidade)}`)
                   .join(", ")}.`}
           </p>
           {naoCoube && (

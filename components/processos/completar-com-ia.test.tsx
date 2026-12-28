@@ -184,7 +184,7 @@ describe("CompletarComIa", () => {
     montar()
     await waitFor(() => expect(botao()).toBeEnabled())
     await userEvent.click(botao())
-    expect(await screen.findByText(/Nenhum CPF, e-mail, telefone ou OAB reconhecido/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum dado pessoal reconhecido/)).toBeInTheDocument()
     expect(screen.queryByText(/O texto passa do limite/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })

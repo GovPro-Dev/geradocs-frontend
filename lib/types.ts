@@ -706,7 +706,7 @@ export interface ComparacaoDaRetificacao {
 
 /** Um dado pessoal que a máscara tira antes do envio à IA (ADR-095 e ADR-110 do back-end). */
 export interface DadoMascarado {
-  tipo: "cpf" | "email" | "telefone" | "oab"
+  tipo: "cpf" | "rg" | "matricula" | "conta" | "email" | "telefone" | "oab" | "outro"
   valor: string
 }
 

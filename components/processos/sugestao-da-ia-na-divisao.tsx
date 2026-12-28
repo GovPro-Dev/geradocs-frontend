@@ -9,14 +9,8 @@ import { InlineSpinner } from "@/components/shared/estados"
 import { useEstadoDaIa, usePreviaDaIaNaDivisao, useSugerirDivisaoComIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { formatContagemBR } from "@/lib/format"
-import type { DadoMascarado, PreviaDaIaNaDivisao, PropostaDeDivisao, SugestoesDaIaNaDivisao } from "@/lib/types"
-
-const ROTULO_DO_DADO: Record<DadoMascarado["tipo"], string> = {
-  cpf: "CPF",
-  email: "E-mail",
-  telefone: "Telefone",
-  oab: "OAB",
-}
+import type { PreviaDaIaNaDivisao, PropostaDeDivisao, SugestoesDaIaNaDivisao } from "@/lib/types"
+import { ROTULO_DO_DADO } from "@/lib/dominio/dado-mascarado"
 
 function caracteres(total: number): string {
   return total === 1 ? "1 caractere" : `${formatContagemBR(total)} caracteres`
@@ -186,7 +180,7 @@ export function SugestaoDaIaNaDivisao({
               className="mt-0.5"
             />
             <span>
-              Estou ciente de que os trechos marcados vão para a IA de um terceiro. CPF, e-mail, telefone e OAB saem
+              Estou ciente de que os trechos marcados vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem
               mascarados; nomes de pessoas não são reconhecidos e vão como estão.
             </span>
           </label>

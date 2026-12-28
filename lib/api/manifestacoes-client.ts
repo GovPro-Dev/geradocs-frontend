@@ -10,7 +10,6 @@ import type {
   ConferenciaDosApontamentos,
   ConfirmacaoDaLeitura,
   ConfirmacaoDaLeituraDaImagem,
-  DadoMascarado,
   DadosDaManifestacao,
   DespachoDeResposta,
   DetalheDaManifestacao,
@@ -32,6 +31,7 @@ import type {
   TipoDocumento,
   TrocaNaSecao,
 } from "@/lib/types";
+import { tipoDoDado } from "@/lib/dominio/dado-mascarado";
 
 /**
  * As manifestações do processo e os apontamentos delas (ADR-111 do back-end).
@@ -491,14 +491,6 @@ export async function reabrirApontamento(processoId: string, apontamentoId: stri
 
 /* ── Leitura pela IA (ADR-112 do back-end) ───────────────────────────────── */
 
-/** O servidor só manda estes quatro (PersonalDataMask do back-end). */
-const dadosMascarados: Record<"CPF" | "EMAIL" | "PHONE" | "OAB", DadoMascarado["tipo"]> = {
-  CPF: "cpf",
-  EMAIL: "email",
-  PHONE: "telefone",
-  OAB: "oab",
-};
-
 function daLeitura(processoId: string, manifestacaoId: string): string {
   return `${daManifestacao(processoId, manifestacaoId)}/reading`;
 }
@@ -554,7 +546,7 @@ export async function previaDaLeitura(
       indice: p.index,
       ...(p.page ? { pagina: p.page } : {}),
       texto: p.text,
-      dadosMascarados: p.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+      dadosMascarados: p.detections.map(tipoDoDado),
     })),
     processo: paraProcessoCitado(r.processCheck),
     homologacaoJaLigada: r.linkedAlready,
@@ -819,7 +811,7 @@ export async function previaDaConferencia(
       ordem: item.position,
       resumo: item.summary,
       trecho: item.excerpt,
-      dadosMascarados: item.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+      dadosMascarados: item.detections.map(tipoDoDado),
       normas: item.regulations,
       semNorma: item.withoutRegulation,
       cabe: item.fits,

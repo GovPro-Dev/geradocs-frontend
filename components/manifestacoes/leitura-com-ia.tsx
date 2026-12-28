@@ -21,20 +21,13 @@ import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { chamadasDaLeitura, problemaNaConfirmacaoDaLeitura } from "@/lib/dominio"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
-  DadoMascarado,
   DadosDaManifestacao,
   LeituraDaIa,
   Manifestacao,
   PreviaDaLeitura,
   TipoDocumento,
 } from "@/lib/types"
-
-const ROTULO_DO_DADO: Record<DadoMascarado["tipo"], string> = {
-  cpf: "CPF",
-  email: "E-mail",
-  telefone: "Telefone",
-  oab: "OAB",
-}
+import { ROTULO_DO_DADO } from "@/lib/dominio/dado-mascarado"
 
 /** Onde a leitura parou: o que ainda falta ler. */
 type Sobra = NonNullable<LeituraDaIa["sobra"]>
@@ -385,7 +378,7 @@ function Previa({
               className="mt-0.5"
             />
             <span>
-              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, e-mail, telefone e OAB saem
+              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem
               mascarados; nomes de pessoas não são reconhecidos e vão como estão.
             </span>
           </label>

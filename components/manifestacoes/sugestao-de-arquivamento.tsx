@@ -324,7 +324,7 @@ function RedigirComIa({
         />
         <span>
           Estou ciente de que os vícios, o quadro, a minha nota e os dados do processo vão para a IA de um terceiro.
-          CPF, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={erro.message} />}

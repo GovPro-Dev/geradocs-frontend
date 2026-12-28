@@ -230,7 +230,7 @@ function PedirAvaliacao({ processoId, abertos }: { processoId: string; abertos: 
         />
         <span>
           Estou ciente de que os apontamentos, o quadro e os dados do processo vão para a IA de um terceiro. CPF,
-          e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={mensagemDoErro(erro)} />}

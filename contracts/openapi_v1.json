@@ -9333,7 +9333,7 @@
       "SegmentationAiDetection" : {
         "properties" : {
           "kind" : {
-            "enum" : [ "CPF", "EMAIL", "OAB", "PHONE" ],
+            "enum" : [ "BANK_ACCOUNT", "CPF", "EMAIL", "OAB", "PHONE", "REGISTRATION", "RG" ],
             "type" : "string"
           },
           "value" : {

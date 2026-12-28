@@ -20,16 +20,9 @@ import { formatContagemBR, formatDataHora } from "@/lib/format"
 import type {
   ConferenciaDoItem as Conferencia,
   ConferenciaDosApontamentos,
-  DadoMascarado,
   PreviaDaConferencia,
 } from "@/lib/types"
-
-const ROTULO_DO_DADO: Record<DadoMascarado["tipo"], string> = {
-  cpf: "CPF",
-  email: "E-mail",
-  telefone: "Telefone",
-  oab: "OAB",
-}
+import { ROTULO_DO_DADO } from "@/lib/dominio/dado-mascarado"
 
 function plural(total: number, um: string, varios: string): string {
   return total === 1 ? `1 ${um}` : `${formatContagemBR(total)} ${varios}`
@@ -301,7 +294,7 @@ function Previa({
           className="mt-0.5"
         />
         <span>
-          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, e-mail, telefone
+          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone
           e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
         </span>
       </label>
