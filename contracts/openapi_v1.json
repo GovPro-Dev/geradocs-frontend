@@ -205,6 +205,12 @@
           "sectionTitle" : {
             "type" : "string"
           },
+          "suggestions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "warnings" : {
             "items" : {
               "type" : "string"
@@ -212,7 +218,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "warnings" ],
+        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "suggestions", "warnings" ],
         "type" : "object"
       },
       "AiProposalSummaryResponse" : {
@@ -3379,7 +3385,7 @@
             "type" : "string"
           },
           "mode" : {
-            "enum" : [ "DRAFT", "REVIEW" ],
+            "enum" : [ "COMPLETE", "DRAFT", "REVIEW" ],
             "type" : "string"
           }
         },
@@ -3442,11 +3448,17 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "suggestions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "text" : {
             "type" : "string"
           }
         },
-        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "text" ],
+        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "suggestions", "text" ],
         "type" : "object"
       },
       "GenerationJobResponse" : {
@@ -7042,6 +7054,16 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "confirmedSuggestions" : {
+            "items" : {
+              "maxLength" : 4000,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
           "content" : {
             "maxLength" : 100000,
             "minLength" : 0,
@@ -7112,6 +7134,12 @@
       },
       "SectionResponseView" : {
         "properties" : {
+          "aiSuggestions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "content" : {
             "type" : "string"
           },
@@ -7178,7 +7206,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "modelNotes", "origin", "position", "regulationNotices", "required", "resolved", "sectionCode", "title", "topics" ],
+        "required" : [ "aiSuggestions", "content", "modelNotes", "origin", "position", "regulationNotices", "required", "resolved", "sectionCode", "title", "topics" ],
         "type" : "object"
       },
       "SectionText" : {
@@ -8209,7 +8237,7 @@
             "type" : "string"
           },
           "kind" : {
-            "enum" : [ "CHATBOT_TEXT", "INTERNAL_PENDING", "JURISPRUDENCE_OUTSIDE_COLLECTION", "OTHER_PROCESS_NUMBER", "REVOKED_FEDERAL_LAW", "REVOKED_ORGANIZATION_REGULATION", "UNFILLED_MARKER" ],
+            "enum" : [ "AI_SUGGESTION", "CHATBOT_TEXT", "INTERNAL_PENDING", "JURISPRUDENCE_OUTSIDE_COLLECTION", "OTHER_PROCESS_NUMBER", "REVOKED_FEDERAL_LAW", "REVOKED_ORGANIZATION_REGULATION", "UNFILLED_MARKER" ],
             "type" : "string"
           },
           "kindLabel" : {

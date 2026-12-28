@@ -550,6 +550,8 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       justificativaDispensa?: string
       /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
       propostaId?: string
+      /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
+      sugestoesConferidas?: string[]
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
@@ -640,10 +642,17 @@ export function useRejeitarPropostaDeIa(processoId: string, tipo: TipoDocumento)
  */
 export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
-    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string }) =>
+    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string; completar?: boolean }) =>
       comCienciaDaBase(processoId, () =>
         acompanharIa(() =>
-          gerarRascunhoDaSecaoComFontes(processoId, tipo, input.secaoId, input.rascunho, input.orientacao),
+          gerarRascunhoDaSecaoComFontes(
+            processoId,
+            tipo,
+            input.secaoId,
+            input.rascunho,
+            input.orientacao,
+            input.completar ? "completar" : "redigir",
+          ),
         ),
       ),
   })

@@ -422,7 +422,7 @@ describe("documento: seções, estrutura e geração", () => {
 
     await waitFor(() =>
       expect(authoring.gerarRascunhoDaSecaoComFontes).toHaveBeenCalledWith(
-        PROCESSO, "TR", "1", "texto anterior", "Enfatizar lotes.",
+        PROCESSO, "TR", "1", "texto anterior", "Enfatizar lotes.", "redigir",
       ),
     )
     expect(invalidadas(invalidou)).not.toContain(chave(chaves.secoes(PROCESSO, "TR")))
