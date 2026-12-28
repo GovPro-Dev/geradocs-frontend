@@ -11,7 +11,7 @@ import { useRemoverColeta } from "@/lib/api/hooks"
 const MOTIVOS = ["Registrado por engano.", "Preço repetido.", "É de outro item.", "É de outra unidade."] as const
 
 /**
- * A confirmação de retirar um preço da pesquisa, com o motivo (§189). O motivo é opcional e vai à trilha: sem ele, o
+ * A confirmação de retirar um preço da pesquisa, com o motivo (§199). O motivo é opcional e vai à trilha: sem ele, o
  * preço sai do mesmo jeito.
  */
 export function RetiradaDoPreco({

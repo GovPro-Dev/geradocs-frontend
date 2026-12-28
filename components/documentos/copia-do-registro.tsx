@@ -8,7 +8,7 @@ import { IconDownload } from "@/components/ui/icons"
 import { baixarCopiaDoRegistro } from "@/lib/api/procurement-client"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 
-/** Baixa a cópia do registro da base pública, a prova do preço importado (§189). Funciona no processo encerrado. */
+/** Baixa a cópia do registro da base pública, a prova do preço importado (§199). Funciona no processo encerrado. */
 export function CopiaDoRegistro({ processoId, coletaId }: { processoId: string; coletaId: string }) {
   const showToast = useToast()
   const [baixando, setBaixando] = useState(false)

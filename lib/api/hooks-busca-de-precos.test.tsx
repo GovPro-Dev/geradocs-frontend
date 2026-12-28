@@ -89,7 +89,7 @@ function comAPesquisa() {
 }
 
 describe("busca de preços", () => {
-  it("cada busca relê as buscas realizadas, porque ela mesma se grava; a que falhou também (§189)", async () => {
+  it("cada busca relê as buscas realizadas, porque ela mesma se grava; a que falhou também (§199)", async () => {
     const feitas: object[] = []
     servidor.use(
       http.get(`${DO_ITEM}/public-prices`, () => {

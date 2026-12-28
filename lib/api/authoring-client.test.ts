@@ -648,7 +648,7 @@ describe("elaboração na conclusão", () => {
   })
 })
 
-describe("a Cotação com a pesquisa mudada depois de escrita (§189)", () => {
+describe("a Cotação com a pesquisa mudada depois de escrita (§199)", () => {
   it("diz em cada seção se o texto é de antes dos preços de hoje", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>

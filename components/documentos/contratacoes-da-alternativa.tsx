@@ -20,7 +20,7 @@ const A_VISTA = 3
 const motivo = (erro: unknown, padrao: string) => (erro instanceof Error && erro.message ? erro.message : padrao)
 
 /**
- * As contratações do PNCP que mostram quanto custa uma alternativa do estudo de mercado (§189): a faixa de preço por
+ * As contratações do PNCP que mostram quanto custa uma alternativa do estudo de mercado (§199): a faixa de preço por
  * item e unidade, cada contratação com a situação dela, ligar outra pela busca e desligar.
  *
  * <p>Nada aqui trava: a alternativa vale sem nenhuma ligada. A compra de onde ela nasceu só sai com a alternativa.

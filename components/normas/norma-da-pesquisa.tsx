@@ -92,7 +92,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
   const { normas } = useNormas()
   const trocar = useTrocarNormaDaPesquisa()
   const [formulario, setFormulario] = useState<FormularioDaNorma>(() =>
-    // A escolhida que foi substituída não está mais na lista: o formulário abre com a que vale no lugar dela (§189).
+    // A escolhida que foi substituída não está mais na lista: o formulário abre com a que vale no lugar dela (§199).
     formularioDaNorma(norma.vigente.motivo === "REGULATION_REPLACED" ? norma.vigente.parametros : norma.escolhida),
   )
   const [tentou, setTentou] = useState(false)

@@ -143,7 +143,7 @@ export const handlers = [
   ),
   // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
   http.get(`${API}/procurement-processes/:id/price-research/supplier-requests`, () => HttpResponse.json([])),
-  // As buscas de preço já feitas (§189): nenhuma.
+  // As buscas de preço já feitas (§199): nenhuma.
   http.get(`${API}/procurement-processes/:id/price-research/searches`, () => HttpResponse.json({ searches: [] })),
   http.get(`${API}/price-search/research-norm`, () =>
     HttpResponse.json({ configured: null, effective: conferenciaNeutraApi.norm }),
@@ -219,7 +219,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/check`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
-  // Os contextos da contratação (ADR-061): nenhum confirmado. O edital e o aviso perguntam na etapa final (§189).
+  // Os contextos da contratação (ADR-061): nenhum confirmado. O edital e o aviso perguntam na etapa final (§199).
   http.get(`${API}/procurement-processes/:id/contracting-contexts`, () =>
     HttpResponse.json({ catalogVersion: "2026-11", contexts: [], natures: [] }),
   ),
@@ -229,7 +229,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])),
   // As alternativas que saíram de uma compra do PNCP e os CNPJs do órgão (§182): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/alternative-sources`, () => HttpResponse.json([])),
-  // As contratações ligadas a cada alternativa (§189): por padrão, nenhuma.
+  // As contratações ligadas a cada alternativa (§199): por padrão, nenhuma.
   http.get(`${API}/procurement-processes/:id/alternative-prices`, () => HttpResponse.json([])),
   http.get(`${API}/price-search/own-buyers`, () => HttpResponse.json({ buyers: [], suggestions: [], max: 60 })),
 ]

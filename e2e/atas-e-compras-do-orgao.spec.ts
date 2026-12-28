@@ -155,7 +155,7 @@ test("no celular, os CNPJs, a escolha da Ata e a alternativa cabem na tela", asy
   expect(estado.buscas).toEqual(["OWN", "REGISTRY"])
 })
 
-test("no celular, a contratação é ligada à alternativa pela busca, entra na faixa de preço e se desliga (§189)", async ({ page }) => {
+test("no celular, a contratação é ligada à alternativa pela busca, entra na faixa de preço e se desliga (§199)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await abrirOLevantamento(page)
   const ligada = (numero: number, preco: number) => ({

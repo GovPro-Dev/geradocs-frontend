@@ -2411,9 +2411,9 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Na etapa final**, a sugestão não conferida aparece entre os avisos do texto (`sugestao_da_ia`). "Ciente" a dá por conferida. Nada trava.
 - **"Completar com IA"** fica ao lado de "Gerar com IA" quando a seção tem texto. Ele pede o modo `COMPLETE`: o texto fica e a IA só acrescenta o que falta, com o acréscimo como sugestão a conferir. O resultado entra como o do "Gerar com IA", com "Desfazer"; salvar aceita.
 
-## 189. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
+## 199. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
-> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-177 e da ADR-178 do back-end.
+> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-187 e da ADR-188 do back-end.
 
 - **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
 - **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.

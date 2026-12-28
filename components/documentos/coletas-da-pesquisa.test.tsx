@@ -10,7 +10,7 @@ import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
-/** Preços Coletados depois da conferência final (§189): as buscas, o motivo da retirada, a base e a cópia do registro. */
+/** Preços Coletados depois da conferência final (§199): as buscas, o motivo da retirada, a base e a cópia do registro. */
 const avisar = vi.hoisted(() => vi.fn())
 vi.mock("@/components/shared/providers", async (original) => ({
   ...(await original<typeof import("@/components/shared/providers")>()),
@@ -318,7 +318,7 @@ describe("o rascunho do preço digitado", () => {
     )
   }
 
-  it("o item que saiu da demanda depois do rascunho é pedido de novo, e não enviado (§189)", async () => {
+  it("o item que saiu da demanda depois do rascunho é pedido de novo, e não enviado (§199)", async () => {
     comRascunhoEDemanda("item-antigo", "item-novo", "Papel A4 branco", "RESMA")
     abrir()
 

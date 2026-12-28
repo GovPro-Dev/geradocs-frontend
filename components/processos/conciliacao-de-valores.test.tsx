@@ -560,7 +560,7 @@ describe("o valor que vale nos documentos (§175)", () => {
     expect(valeNoCartaoDe("Declarado na abertura")).toBeInTheDocument()
   })
 
-  it("o apurado com a Cotação por concluir é preliminar, e sem item apurado nada é dito (§189)", async () => {
+  it("o apurado com a Cotação por concluir é preliminar, e sem item apurado nada é dito (§199)", async () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaApi({ preliminary: true }))
     comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })

@@ -4,7 +4,7 @@ import { apoioDaSugestao, motivoDaDesatualizada } from "@/lib/dominio/apoio-da-r
 
 const secao = (id: string, conteudo: string) => ({ id, titulo: `Seção ${id}`, conteudo })
 
-describe("o apoio da sugestão da IA (§189)", () => {
+describe("o apoio da sugestão da IA (§199)", () => {
   it("leva as outras escritas, na ordem, até o que o servidor da API manda à IA", () => {
     const longas = Array.from({ length: 10 }, (_, i) => secao(String(i + 1), `${i + 1}`.repeat(2_000).slice(0, 2_000)))
     // Cada corte leva " [...]", que também conta: são 1.506 por seção, e a oitava passa dos 12 mil. A revisada não conta.

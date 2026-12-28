@@ -266,7 +266,7 @@ describe("as fontes consultadas", () => {
     expect(texto).not.toContain("[")
   })
 
-  it("a tabela das fontes traz o inciso que o servidor deu e quantos preços vieram de cada uma (§189)", () => {
+  it("a tabela das fontes traz o inciso que o servidor deu e quantos preços vieram de cada uma (§199)", () => {
     const I = "Art. 23, § 1º, I, Lei 14.133/21"
     const texto = textoDasFontes(
       [
@@ -330,7 +330,7 @@ describe("o parágrafo da série de preços", () => {
   })
 })
 
-describe("quem comprou, na série de preços (§189)", () => {
+describe("quem comprou, na série de preços (§199)", () => {
   const origem = (extras: Partial<OrigemDaColeta> = {}): OrigemDaColeta => ({
     base: "COMPRAS_GOV_PRICE_SEARCH",
     registro: "1",
@@ -1036,7 +1036,7 @@ describe("os textos com a conferência do servidor (§172)", () => {
   it("fontes: sem achado da norma, o texto não pede justificativa, mesmo sem fonte prioritária", () => {
     const texto = textoDasFontes(coletas, false, conferencia(conferenciaApi()))
 
-    // A lista das fontes virou tabela, com o inciso e a conta de preços (§189).
+    // A lista das fontes virou tabela, com o inciso e a conta de preços (§199).
     expect(tabelaDe(texto)?.[1]).toEqual(["Pesquisa direta com fornecedores", "1"])
     expect(texto).toContain("Foram identificados os seguintes fornecedores consultados:\n- Papelaria Central")
     expect(texto).not.toContain("[")
@@ -1163,7 +1163,7 @@ describe("os textos com a conferência do servidor (§172)", () => {
     expect(texto.endsWith("Autoridade competente: ______________________________")).toBe(true)
   })
 
-  it("análise: o preço que deixou de valer na origem sai com a justificativa, nas palavras que o servidor reconhece (§189)", () => {
+  it("análise: o preço que deixou de valer na origem sai com a justificativa, nas palavras que o servidor reconhece (§199)", () => {
     const itens = porItem([coleta("Papel A4", "Painel", "24,00")], comSeries({ "Papel A4": serieDoServidor() }))
     const achado = { rule: "ORIGIN_NOT_VALID", itemId: chaveDoItem("Papel A4") }
 

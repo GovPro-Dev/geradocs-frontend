@@ -207,7 +207,7 @@ export function AvisosDeCoerencia({
 }
 
 /**
- * Os avisos da pesquisa de preços (§189): o preço que venceu, no edital e no
+ * Os avisos da pesquisa de preços (§199): o preço que venceu, no edital e no
  * aviso, e a estimativa que a Cotação ainda não confirmou, no TR. Saem da
  * pesquisa, e não do texto: não há "Ciente", e somem quando a Cotação é
  * renovada ou a publicação é declarada.

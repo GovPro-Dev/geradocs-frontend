@@ -36,7 +36,7 @@ import { formatDataHora } from "@/lib/format"
 
 const DOS_PRECOS_DO_ITEM = ["ORIGIN_NOT_VALID", "ORIGIN_NOT_CHECKED", "SUPPLIER_NOT_IDENTIFIED"]
 
-/** O atalho para onde o achado se resolve (§189). A regra que se resolve no próprio lugar não tem. */
+/** O atalho para onde o achado se resolve (§199). A regra que se resolve no próprio lugar não tem. */
 function AtalhoDoAchado({ processoId, achado }: { processoId: string; achado: AchadoDaPesquisa }) {
   const { regra, itemId, item } = achado
   if (regra === "BELOW_MINIMUM") return <AtalhosDoMinimo itemId={itemId} item={item} />

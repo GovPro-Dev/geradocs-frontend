@@ -37,7 +37,7 @@ test("a revisão marca a sugestão e grava só a aceita", async ({ page }) => {
   expect(pedidos).toEqual([{ draft: "Necessidade descrita pela secretaria.", mode: "REVIEW" }])
   await expect(page.locator("ins").filter({ hasText: "de 500 resmas" })).toBeVisible()
 
-  // O que faltou à IA e os avisos vêm junto da sugestão (§189).
+  // O que faltou à IA e os avisos vêm junto da sugestão (§199).
   await expect(page.getByText("Informações ausentes: Prazo de entrega")).toBeVisible()
   await expect(page.getByText("Avisos: O PCA não foi anexado.")).toBeVisible()
 
@@ -52,7 +52,7 @@ test("a revisão marca a sugestão e grava só a aceita", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Aceitar" })).toHaveCount(0)
 })
 
-test("no celular, aceitar uma seção marca a outra como desatualizada, e refazer é só dela (§189)", async ({ page }) => {
+test("no celular, aceitar uma seção marca a outra como desatualizada, e refazer é só dela (§199)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await comSessao(page)
   await comProcessoEDocumento(page)

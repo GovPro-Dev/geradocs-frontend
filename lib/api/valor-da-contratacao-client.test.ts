@@ -14,7 +14,7 @@ describe("o valor da contratação", () => {
     expect(await consultarValorDaContratacao("proc/1")).toEqual({ valor: 3000, origem: "PRICE_RESEARCH" })
   })
 
-  it("diz quando o valor ainda é preliminar (§189)", async () => {
+  it("diz quando o valor ainda é preliminar (§199)", async () => {
     comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
     expect(await consultarValorDaContratacao("p")).toEqual({ valor: 3000, origem: "PRICE_RESEARCH", preliminar: true })
 

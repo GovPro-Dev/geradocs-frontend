@@ -1750,7 +1750,7 @@ describe("análise crítica", () => {
     expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["R$ 10,01", "100,00", "R$ 1.001,00"]);
   });
 
-  it("o total é preliminar enquanto a Cotação não é concluída com estes preços (§189)", async () => {
+  it("o total é preliminar enquanto a Cotação não é concluída com estes preços (§199)", async () => {
     const calculo = referenciaDoPapel({ lowest: 10, highest: 10, mean: 10, median: 10 });
     comPrecoDeReferencia({ ...calculo, preliminary: true });
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
@@ -2864,7 +2864,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     expect(screen.queryByText(/Item com menos de três preços/)).not.toBeInTheDocument();
   });
 
-  describe("os atalhos do item com menos de três preços (§189)", () => {
+  describe("os atalhos do item com menos de três preços (§199)", () => {
     const BUSCAR = "Buscar em Todo o País";
     const PEDIR = "Pedir a Fornecedores";
 

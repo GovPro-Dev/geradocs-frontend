@@ -207,7 +207,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     expect(corpos).toEqual([])
   })
 
-  it("a validade da pesquisa é opcional e vai de 1 a 12 meses (§189)", async () => {
+  it("a validade da pesquisa é opcional e vai de 1 a 12 meses (§199)", async () => {
     comNormas([DECRETO])
     comNormaDaPesquisa(
       normaDaPesquisaApi({
@@ -232,7 +232,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     await waitFor(() => expect(corpos).toMatchObject([{ kind: "ORGANIZATION", researchValidityMonths: 8 }]))
   })
 
-  it("a norma substituída: o quadro diz qual vale no lugar, e o formulário abre com a nova (§189)", async () => {
+  it("a norma substituída: o quadro diz qual vale no lugar, e o formulário abre com a nova (§199)", async () => {
     comNormas([DECRETO, REVOGADA])
     const configured = { ...parametrosDaIn65Api, kind: "ORGANIZATION", regulationId: REVOGADA.id, minimumPrices: 2 }
     comNormaDaPesquisa(

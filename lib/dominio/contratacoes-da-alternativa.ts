@@ -2,7 +2,7 @@ import type { FaixaDePreco, PrecosDaAlternativa } from "@/lib/api/contratacoes-d
 import type { AlternativaDeMercado, DemandaConsolidada } from "@/lib/api/procurement-client"
 import { formatPrecoUnitario } from "@/lib/format"
 
-/** O que a tela diz das contratações ligadas a uma alternativa do estudo de mercado (§189). */
+/** O que a tela diz das contratações ligadas a uma alternativa do estudo de mercado (§199). */
 
 const CONFERIR = { texto: "Situação a conferir", tom: "neutral" } as const
 

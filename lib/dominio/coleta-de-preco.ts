@@ -36,7 +36,7 @@ const ONZE_DIGITOS = /(?<!\d)(?<!\d[.,])\d{3}[. ]?(\d{3})[. ]?(\d{3})[-/. ]?\d{2
 
 /**
  * O texto que vai ao documento, com o CPF na forma mascarada: a mesma regra do servidor da API
- * (`SupplierDocument.coverCpf`, ADR-178). CNPJ, processo, telefone e código de catálogo ficam como estão.
+ * (`SupplierDocument.coverCpf`, ADR-188). CNPJ, processo, telefone e código de catálogo ficam como estão.
  */
 export function semCpf(texto: string): string {
   return texto

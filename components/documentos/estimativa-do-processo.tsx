@@ -27,7 +27,7 @@ import { useSegurarSaida } from "@/lib/navegador/rascunho-local"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
-/** Os motivos mais comuns de trocar a forma de cálculo, de um toque (§189). */
+/** Os motivos mais comuns de trocar a forma de cálculo, de um toque (§199). */
 const MOTIVOS_DA_TROCA = [
   "Há preço muito acima ou abaixo dos outros.",
   "Os preços da pesquisa são parecidos.",
@@ -98,7 +98,7 @@ export function EstimativaDoProcesso({
   /** O método escolhido que espera a confirmação: há documento gerado, ou cabe dizer o motivo da troca. */
   const [metodoPendente, setMetodoPendente] = useState<MetodoDaEstimativa | null>(null)
   const [motivo, setMotivo] = useState("")
-  // Trocar a forma com preço na pesquisa muda o valor apurado: a tela oferece dizer por quê (§189).
+  // Trocar a forma com preço na pesquisa muda o valor apurado: a tela oferece dizer por quê (§199).
   const jaTemForma = estimativa?.metodo !== undefined || formaDesconhecida
   const referencia = usePrecoDeReferencia(processoId, aberto && jaTemForma)
   const pedeMotivo = jaTemForma && (referencia.data?.itens.some((item) => item.coletados > 0) ?? false)

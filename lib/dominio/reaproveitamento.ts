@@ -10,7 +10,7 @@ export function jaEstaNoTexto(texto: string, trecho: string): boolean {
 
 /**
  * As origens que a seção pode trazer agora: com texto, e com um texto que ela ainda não tem. A cópia que mudou tem o
- * próprio aviso, que troca o trecho antigo: oferecê-la aqui deixaria os dois na seção (§189).
+ * próprio aviso, que troca o trecho antigo: oferecê-la aqui deixaria os dois na seção (§199).
  */
 export function origensParaTrazer(origens: OrigemDaSecao[], texto: string): OrigemDaSecao[] {
   return origens.filter(

@@ -70,7 +70,7 @@ describe("anexos do arquivo do Edital", () => {
   })
 })
 
-describe("a minuta da Ata no registro de preços (§189)", () => {
+describe("a minuta da Ata no registro de preços (§199)", () => {
   const DICA = "Registro de preços: anexe à parte a minuta da Ata. A plataforma ainda não gera esse documento."
 
   function comRegistroDePrecos(confirmado: boolean) {

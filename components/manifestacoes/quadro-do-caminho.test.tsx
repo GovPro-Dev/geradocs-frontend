@@ -98,7 +98,7 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveAccessibleDescription("Escolha a data da publicação.")
   })
 
-  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§189)", async () => {
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§199)", async () => {
     comValorDaContratacao(12500, "PRICE_RESEARCH", { preliminary: true })
     renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
     expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()

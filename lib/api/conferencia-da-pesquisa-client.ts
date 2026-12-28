@@ -31,7 +31,7 @@ export interface ParametrosDaNorma {
   mesesDaSimilar: number;
   mesesDoOrcamento: number;
   aprovacaoAbaixoDoMinimo: boolean;
-  /** Por quantos meses a pesquisa concluída vale, quando a norma do órgão diz (§189). */
+  /** Por quantos meses a pesquisa concluída vale, quando a norma do órgão diz (§199). */
   mesesDeValidade?: number;
 }
 

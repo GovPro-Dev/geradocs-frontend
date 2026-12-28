@@ -1,7 +1,7 @@
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
- * As outras seções do documento que a IA leu para sugerir o texto de uma (§189). Se uma delas muda antes de a sugestão
+ * As outras seções do documento que a IA leu para sugerir o texto de uma (§199). Se uma delas muda antes de a sugestão
  * ser aceita, a sugestão pode repetir o que o documento já não diz.
  *
  * <p>É a mesma conta do servidor da API: as seções escritas, na ordem do documento, até 1.500 caracteres de cada uma e

@@ -10,7 +10,7 @@ import { formatContagemBR, formatData, formatDataHora } from "@/lib/format"
 const comMaiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
 /**
- * As buscas de preço já feitas no processo (§189): uma linha recolhida, que abre com o que se procurou e o que voltou.
+ * As buscas de preço já feitas no processo (§199): uma linha recolhida, que abre com o que se procurou e o que voltou.
  * A busca sem nenhum preço também aparece, porque prova a pesquisa. São as mesmas do anexo da Cotação.
  */
 export function BuscasRealizadas({ processoId }: { processoId: string }) {

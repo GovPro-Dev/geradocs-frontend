@@ -1,7 +1,7 @@
 import type { OrigemDaSecao, SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
- * O que a IA lê para redigir uma seção, dito como o servidor da API o faz (§189).
+ * O que a IA lê para redigir uma seção, dito como o servidor da API o faz (§199).
  *
  * <p>Prometer mais do que a IA viu leva a pessoa a confiar numa conferência que não houve; dizer menos esconde o que
  * foi lido. Estas fontes espelham `DocumentAuthoringUseCases.prepareSection` do back-end (`usesPriceResearch`,

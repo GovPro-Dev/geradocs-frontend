@@ -9,7 +9,7 @@ import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/rend
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
- * A sugestão do CATMAT ou CATSER no item da demanda (§189). O servidor pede, escolhe e salva: a tela não busca nem
+ * A sugestão do CATMAT ou CATSER no item da demanda (§199). O servidor pede, escolhe e salva: a tela não busca nem
  * grava sozinha, e o código digitado segue valendo com o catálogo vazio ou fora do ar.
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"

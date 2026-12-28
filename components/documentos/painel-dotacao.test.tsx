@@ -249,7 +249,7 @@ describe("o valor único e o orçamento sigiloso na dotação (§175)", () => {
     expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
   })
 
-  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§189)", async () => {
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§199)", async () => {
     comDotacoes([daApi])
     comValorDaContratacao(900000, "PRICE_RESEARCH", { preliminary: true })
     abrir("TR", tituloDe("TR"))

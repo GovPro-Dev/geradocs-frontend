@@ -283,7 +283,7 @@ describe("revisão com IA", () => {
 })
 
 /**
- * O que a revisão não pode calar (§189): o apontamento aberto que ela não atende, o que faltou à IA e a sugestão feita
+ * O que a revisão não pode calar (§199): o apontamento aberto que ela não atende, o que faltou à IA e a sugestão feita
  * com o texto que uma seção de apoio já não tem.
  */
 describe("a sugestão com o que ela não resolve", () => {

@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useRef } from "react"
 import { Button } from "@/components/ui"
 
 /**
- * Os próximos passos de quem tem poucos preços (§189): buscar no país todo ou pedir a fornecedores. E o caminho do
+ * Os próximos passos de quem tem poucos preços (§199): buscar no país todo ou pedir a fornecedores. E o caminho do
  * achado da conferência aos preços do item.
  *
  * <p>A busca, o pedido e os preços ficam em outras seções da Cotação. Quem sabe trocar de seção é o editor, que grava o que foi

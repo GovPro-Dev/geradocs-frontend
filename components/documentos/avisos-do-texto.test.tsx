@@ -231,7 +231,7 @@ describe("avisos de coerência", () => {
   })
 })
 
-describe("avisos da pesquisa de preços (§189)", () => {
+describe("avisos da pesquisa de preços (§199)", () => {
   const VENCIDO = {
     codigo: "SIMILAR_CONTRACT_OLD",
     mensagem: "Contratação similar com resultado de mais de 12 meses, em 2 itens. Renove os preços na Cotação antes de publicar.",

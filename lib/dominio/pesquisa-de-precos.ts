@@ -299,7 +299,7 @@ export function fontesConsultadas(coletas: ColetaDePreco[]): string[] {
 
 /**
  * A tabela das fontes, uma linha por fonte: o fundamento que o servidor da API deu à coleta e quantos preços
- * vieram dela (§189). Sem nenhum fundamento, a coluna não aparece.
+ * vieram dela (§199). Sem nenhum fundamento, a coluna não aparece.
  */
 function tabelaDasFontes(coletas: ColetaDePreco[]): string {
   const comFundamento = coletas.some((c) => c.baseLegal)
@@ -402,7 +402,7 @@ export function textoDasFontes(
 }
 
 /**
- * De que contratação veio cada preço importado (§189). Fica numa segunda tabela: na da série, as colunas a mais
+ * De que contratação veio cada preço importado (§199). Fica numa segunda tabela: na da série, as colunas a mais
  * não caberiam na folha. O item e o valor ligam uma linha à outra.
  */
 function contratacoesDeOrigem(itens: ItemPesquisado[]): string[] {
@@ -561,7 +561,7 @@ export function textoDaAnaliseCritica(
         ]
       : []),
     // As palavras do assunto são as do servidor da API (JustificationsAnnex): por elas ele sabe que a
-    // justificativa já está no texto e não a repete no anexo (§189).
+    // justificativa já está no texto e não a repete no anexo (§199).
     ...(conferencia && temAchado(conferencia, "ORIGIN_NOT_VALID", item.itemId)
       ? [
           justificativaDaOrigem(item) !== null

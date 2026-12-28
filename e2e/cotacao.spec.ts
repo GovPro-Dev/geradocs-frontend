@@ -204,7 +204,7 @@ test.describe("pesquisa de preços", () => {
     await expect(page.getByText("R$ 15.000,00").first()).toBeVisible()
   })
 
-  test("as buscas ficam recolhidas, a retirada leva o motivo e o valor preliminar é dito, no celular (§189)", async ({
+  test("as buscas ficam recolhidas, a retirada leva o motivo e o valor preliminar é dito, no celular (§199)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -276,7 +276,7 @@ test.describe("pesquisa de preços", () => {
   })
 
   for (const largura of [375, 320]) {
-    test(`o motivo da troca da forma de cálculo cabe no quadro, em ${largura} px (§189)`, async ({ page }) => {
+    test(`o motivo da troca da forma de cálculo cabe no quadro, em ${largura} px (§199)`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 812 })
       await comSessao(page)
       await comProcessoEDocumento(page)
@@ -662,7 +662,7 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     await expect(page.getByRole("columnheader", { name: "Coef. de Variação" })).toBeVisible()
     await expect(page.getByText("2,9%")).toBeVisible()
 
-    // Os atalhos do aviso (§189): ao quadro do pedido, na seção 2, e à busca com o item, na seção 3.
+    // Os atalhos do aviso (§199): ao quadro do pedido, na seção 2, e à busca com o item, na seção 3.
     await page.getByRole("button", { name: "Pedir a Fornecedores" }).click()
     await expect(page.getByRole("region", { name: "Pesquisa Direta com Fornecedores" })).toBeFocused()
     await abrir(page, "Análise Crítica")
@@ -929,7 +929,7 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
     await expect(page.getByText(/ANEXO_(COMPROVANTES|JUSTIFICATIVAS)/)).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
 
-    // As seções escritas antes da troca do índice avisam e levam a cada uma; nada trava (§189).
+    // As seções escritas antes da troca do índice avisam e levam a cada uma; nada trava (§199).
     const antigas = page.getByRole("region", { name: "Seções com preços antigos" })
     await expect(antigas).toContainText("A pesquisa de preços mudou desde que estas seções foram escritas.")
     await expect(antigas.getByRole("button")).toHaveCount(3)

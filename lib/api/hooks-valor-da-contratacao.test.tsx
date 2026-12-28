@@ -86,7 +86,7 @@ describe("o valor da contratação nas telas", () => {
     await waitFor(() => expect(result.current.valor.data?.valor).toBe(2000))
   })
 
-  it("o preço que muda relê as seções da Cotação, que podem ter ficado com o preço antigo, e a lista (§189)", async () => {
+  it("o preço que muda relê as seções da Cotação, que podem ter ficado com o preço antigo, e a lista (§199)", async () => {
     servidor.use(
       http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, () =>
         HttpResponse.json(referenciaApi()),

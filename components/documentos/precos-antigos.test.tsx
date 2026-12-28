@@ -5,7 +5,7 @@ import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { renderizar, screen, userEvent } from "@/lib/teste/renderizar"
 import type { SecaoDocumento } from "@/lib/types"
 
-/** A seção da Cotação escrita antes de a pesquisa mudar (§189): avisa, leva à seção e nada trava. */
+/** A seção da Cotação escrita antes de a pesquisa mudar (§199): avisa, leva à seção e nada trava. */
 const secao = (id: string, titulo: string, precosDesatualizados?: true): SecaoDocumento => ({
   id,
   titulo,

@@ -10,7 +10,7 @@ import { servidor } from "@/lib/teste/servidor-msw"
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }))
 vi.mock("@/components/shared/providers", () => ({ useToast: () => toast }))
 
-/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§189). */
+/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§199). */
 const RAIZ = `${urlDaApi}/procurement-processes/:id`
 const PAPEL = { id: "papel", description: "Papel A4", unit: "Resma", total: 100, summable: true, byDepartment: [] }
 const CANETA = { ...PAPEL, id: "caneta", description: "Caneta", unit: "Unidade" }

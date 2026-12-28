@@ -16,7 +16,7 @@ describe("separarAvisosDoRascunho", () => {
     })
   })
 
-  it("o que ficou fora do que a IA leu aparece à vista, com a frase inteira como veio (§189)", () => {
+  it("o que ficou fora do que a IA leu aparece à vista, com a frase inteira como veio (§199)", () => {
     const cortado =
       "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização"
       + " Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas"

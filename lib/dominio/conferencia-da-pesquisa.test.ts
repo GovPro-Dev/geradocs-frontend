@@ -114,7 +114,7 @@ describe("o formulário da norma", () => {
     expect(formularioDaNorma({ ...escolhida, tipo: "LAW_ONLY", normaDoOrgaoId: null }).normaDoOrgaoId).toBe("")
   })
 
-  it("a validade da pesquisa é opcional, de 1 a 12 meses, e sai na frase dos parâmetros (§189)", () => {
+  it("a validade da pesquisa é opcional, de 1 a 12 meses, e sai na frase dos parâmetros (§199)", () => {
     const parametros = { ...norma().parametros, tipo: "ORGANIZATION" as const, normaDoOrgaoId: "n" }
     const comValidade = formularioDaNorma({ ...parametros, mesesDeValidade: 6 })
     expect(comValidade.mesesDeValidade).toBe("6")

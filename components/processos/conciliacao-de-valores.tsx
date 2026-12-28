@@ -196,7 +196,7 @@ function Valor({
   rotulo: string
   /** É o valor que os documentos do processo usam agora. */
   vale?: boolean
-  /** É o da pesquisa, e falta concluir a Cotação com ele (§189). */
+  /** É o da pesquisa, e falta concluir a Cotação com ele (§199). */
   preliminar?: boolean
   /** `null` quando o valor não pôde ser lido: a capa não mostra zero no lugar dele. */
   valor: number | null

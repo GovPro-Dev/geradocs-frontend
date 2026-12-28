@@ -797,7 +797,7 @@ function ValorApurado({
   rotulo: string
   valor: number
   detalhe: string
-  /** Tem preço da pesquisa, e falta concluir a Cotação com ele (§189). */
+  /** Tem preço da pesquisa, e falta concluir a Cotação com ele (§199). */
   preliminar?: boolean
 }) {
   return (

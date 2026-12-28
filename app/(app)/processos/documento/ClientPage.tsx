@@ -248,7 +248,7 @@ export default function EditorDocumento() {
     campo?.scrollIntoView({ block: "center", behavior: "smooth" })
     campo?.focus()
   }
-  /** Aonde um atalho da pesquisa de preços levou (§189): vale até a próxima troca de seção. */
+  /** Aonde um atalho da pesquisa de preços levou (§199): vale até a próxima troca de seção. */
   const [destinoDaPesquisa, setDestinoDaPesquisa] = useState<DestinoDaPesquisa | null>(null)
   const irPara = (id: string) => {
     if (id !== secaoAtivaRef.current) {

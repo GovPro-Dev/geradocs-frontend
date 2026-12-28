@@ -212,7 +212,7 @@ describe("dotações do processo", () => {
   })
 })
 
-describe("o valor preliminar da pesquisa na cobertura (§189)", () => {
+describe("o valor preliminar da pesquisa na cobertura (§199)", () => {
   it("diz que o valor a cobrir é preliminar enquanto a Cotação não é concluída", async () => {
     comDotacoes([daApi])
     comValorDaContratacao(1250000, "PRICE_RESEARCH", { preliminary: true })

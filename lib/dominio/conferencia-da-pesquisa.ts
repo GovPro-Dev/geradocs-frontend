@@ -68,7 +68,7 @@ export interface FormularioDaNorma {
   mesesDaSimilar: string
   mesesDoOrcamento: string
   aprovacaoAbaixoDoMinimo: boolean
-  /** Em branco quando a norma não dá prazo à pesquisa inteira (§189). */
+  /** Em branco quando a norma não dá prazo à pesquisa inteira (§199). */
   mesesDeValidade: string
 }
 
@@ -143,7 +143,7 @@ export const REGRAS_DAS_FONTES = [
 export const REGRAS_DA_PESQUISA_DIRETA = [
   "DIRECT_FEWER_THAN_THREE",
   "REQUEST_WITHOUT_OUTCOME",
-  // As dos fornecedores (§189): resolvem-se consultando outro, ou conferindo a modalidade do processo.
+  // As dos fornecedores (§199): resolvem-se consultando outro, ou conferindo a modalidade do processo.
   "SAME_COMPANY_SUPPLIERS",
   "SOLE_SOURCE_COMPETITION",
 ] as const
@@ -156,7 +156,7 @@ export const REGRAS_DAS_COLETAS = [
   "POSSIBLE_SAME_PURCHASE",
   // Todo o preço vem da Ata que se quer aderir (§182): resolve-se coletando outra fonte.
   "PRICE_FROM_CHOSEN_REGISTRY",
-  // As da origem e do fornecedor (§189): reconferir, corrigir, desconsiderar ou justificar o preço do item.
+  // As da origem e do fornecedor (§199): reconferir, corrigir, desconsiderar ou justificar o preço do item.
   "ORIGIN_NOT_VALID",
   "ORIGIN_NOT_CHECKED",
   "SUPPLIER_NOT_IDENTIFIED",

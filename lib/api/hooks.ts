@@ -912,7 +912,7 @@ export function useDeclararEstimativa() {
       processoId: string
       metodo?: MetodoDaEstimativa | null
       fonte?: string
-      /** Por que a forma já escolhida mudou (§189). */
+      /** Por que a forma já escolhida mudou (§199). */
       motivo?: string
     }) => {
       const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
@@ -1241,7 +1241,7 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
   void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
-  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end), que deixa de ser preliminar (§189).
+  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end), que deixa de ser preliminar (§199).
   // Com ele voltam o quadro do caminho e os avisos: o que saiu do texto na versão nova vira aviso nos outros
   // documentos (ADR-115 do back-end).
   recarregarPrecoDeReferencia(queryClient, processoId)
@@ -1601,7 +1601,7 @@ export function useRegistrarDfd(processoId: string) {
  * <p>A consolidação sai dos itens dos DFDs, e é dela que saem o painel de
  * quantidades do ETP e a Cotação: mantê-la velha faria a tela mostrar um total
  * que já mudou. Os preços, os pedidos e as buscas apontam para o item, que pode
- * ter saído ou trocado de id com a gravação: tudo que os lista é relido (§189).
+ * ter saído ou trocado de id com a gravação: tudo que os lista é relido (§199).
  */
 function recarregarDemanda(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
@@ -1790,7 +1790,7 @@ export function useDefinirNumeroDaPeca(processoId: string) {
 
 /**
  * Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. A Cotação feita fora conta como
- * concluída, e o valor da pesquisa deixa de ser preliminar (§189).
+ * concluída, e o valor da pesquisa deixa de ser preliminar (§199).
  */
 export function useAnexarVersaoExterna(processoId: string) {
   const queryClient = useQueryClient()
@@ -1973,11 +1973,11 @@ function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
   recarregarPrecoDeReferencia(queryClient, processoId)
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
-  // A sugestão de fornecedores diz quem já recebeu pedido e quem já deu preço (§189).
+  // A sugestão de fornecedores diz quem já recebeu pedido e quem já deu preço (§199).
   void queryClient.invalidateQueries({ queryKey: chaves.todosOsFornecedoresSugeridos(processoId) })
 }
 
-/** As buscas de preço já feitas no processo, da mais recente à mais antiga (§189). */
+/** As buscas de preço já feitas no processo, da mais recente à mais antiga (§199). */
 export function useBuscasRealizadas(processoId: string) {
   return useQuery({
     queryKey: chaves.buscasRealizadas(processoId),
@@ -1995,7 +1995,7 @@ function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: strin
   void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
   // Os avisos da alternativa comparam com o que se cota e com a mediana da pesquisa (§182).
   void queryClient.invalidateQueries({ queryKey: chaves.origensDasAlternativas(processoId) })
-  // A coleta que o PNCP diz que não vale mais sai também da faixa da alternativa (§189).
+  // A coleta que o PNCP diz que não vale mais sai também da faixa da alternativa (§199).
   void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
   recarregarValorDaContratacao(queryClient, processoId)
 }
@@ -2006,13 +2006,13 @@ function recarregarValorDaContratacao(queryClient: QueryClient, processoId: stri
   // O limite da dispensa e o painel de caminhos conferem com o mesmo valor (§177).
   void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
-  // O PCA mostra o previsto ao lado do valor da contratação (§189).
+  // O PCA mostra o previsto ao lado do valor da contratação (§199).
   void queryClient.invalidateQueries({ queryKey: ["previsao-pca", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
-  // A Cotação leva o anexo dos comprovantes (§173) e diz qual seção foi escrita com os preços de antes (§189).
+  // A Cotação leva o anexo dos comprovantes (§173) e diz qual seção foi escrita com os preços de antes (§199).
   void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
-  // A lista de processos mostra o mesmo valor (§189).
+  // A lista de processos mostra o mesmo valor (§199).
   void queryClient.invalidateQueries({ queryKey: ["processos"] })
 }
 
@@ -2048,7 +2048,7 @@ export function useDecidirOrcamentoSigiloso(processoId: string) {
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
       // O TR, o edital e o aviso ganham ou perdem o bloco do Art. 24, e a versão gerada passa a dizer que mudou.
       void queryClient.invalidateQueries({ queryKey: ["secoes", processoId] })
-      // Com o sigilo, a faixa de preço das alternativas vem sem valor (§189).
+      // Com o sigilo, a faixa de preço das alternativas vem sem valor (§199).
       void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
     },
   })
@@ -2321,7 +2321,7 @@ export function useBuscaDePrecos(
         ? buscarPrecosPublicos(processoId, itemId, filtros)
         : buscarPrecosPorTexto(processoId, itemId, filtros as FiltrosDaBuscaPorTexto)
       ).finally(() => {
-        // A própria busca grava o critério no servidor da API (§189). A de ligar contratação, não.
+        // A própria busca grava o critério no servidor da API (§199). A de ligar contratação, não.
         if (filtros !== null && "alternativaId" in filtros) return
         void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
       }),
@@ -2419,7 +2419,7 @@ export function useUsarComoAlternativa(processoId: string) {
   })
 }
 
-/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§189). */
+/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§199). */
 export function usePrecosDasAlternativas(processoId: string, ligada: boolean) {
   return useQuery({
     queryKey: chaves.precosDasAlternativas(processoId),
@@ -2435,7 +2435,7 @@ function recarregarContratacoesLigadas(queryClient: QueryClient, processoId: str
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
 }
 
-/** Liga a uma alternativa a contratação de um preço da busca (§189). */
+/** Liga a uma alternativa a contratação de um preço da busca (§199). */
 export function useLigarContratacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -2445,7 +2445,7 @@ export function useLigarContratacao(processoId: string) {
   })
 }
 
-/** Desliga da alternativa uma contratação. A busca a liga de novo (§189). */
+/** Desliga da alternativa uma contratação. A busca a liga de novo (§199). */
 export function useDesligarContratacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -3083,7 +3083,7 @@ export function useDeclararPublicacaoDoEdital(processoId: string) {
     mutationFn: (publicadoEm: string | null) => declararPublicacaoDoEdital(processoId, publicadoEm),
     onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
     onSettled: () => {
-      // Publicado o edital, os avisos de preço vencido saem; desfeita a publicação, voltam (§189).
+      // Publicado o edital, os avisos de preço vencido saem; desfeita a publicação, voltam (§199).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })

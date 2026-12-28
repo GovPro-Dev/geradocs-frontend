@@ -92,7 +92,7 @@ export function PesquisaDireta({ processoId, somenteLeitura }: { processoId: str
   const [criando, setCriando] = useState(false)
   useAbrirComRascunho(somenteLeitura ? null : chaveDoPedido(processoId), () => setCriando(true))
   const tituloId = useId()
-  // "Pedir a Fornecedores" traz até aqui (§189).
+  // "Pedir a Fornecedores" traz até aqui (§199).
   const quadro = useChegada(useDestinoDaPesquisa("pedido"))
 
   return (
@@ -467,7 +467,7 @@ function CamposDoPedido({
     return { ...dados, itens: itensQueSeCotam(itens, demanda, pedido !== undefined) }
   })
   const [preenchido, setDados] = useState(inicial)
-  // O rascunho que volta da aba e a demanda que muda com o quadro aberto podem trazer item que já não se cota (§189).
+  // O rascunho que volta da aba e a demanda que muda com o quadro aberto podem trazer item que já não se cota (§199).
   const dados = { ...preenchido, itens: itensQueSeCotam(preenchido.itens, demanda, pedido !== undefined) }
   const [sugerindo, setSugerindo] = useState(false)
   const local = useRascunhoLocal(chaveDoPedido(processoId, pedido?.id), dados, inicial, setDados)
@@ -698,7 +698,7 @@ function Sugestoes({
                     </p>
                   </div>
                   {proximidade && <Tag tone="info">{proximidade}</Tag>}
-                  {/* As duas marcas valem pela raiz do CNPJ: a filial é a mesma empresa (§189). */}
+                  {/* As duas marcas valem pela raiz do CNPJ: a filial é a mesma empresa (§199). */}
                   {fornecedor.jaPedido && <Tag tone="neutral">Já Consultado</Tag>}
                   {fornecedor.jaDeuPreco && <Tag tone="neutral">Já Deu Preço</Tag>}
                   {!fornecedor.jaPedido && !fornecedor.jaDeuPreco && (
