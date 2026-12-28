@@ -10,9 +10,11 @@ import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
   useAlternativasDeMercado,
+  useAtualizarAlternativaDeMercado,
   useRegistrarAlternativaDeMercado,
   useRemoverAlternativaDeMercado,
 } from "@/lib/api/hooks"
+import type { AlternativaDeMercado } from "@/lib/api/procurement-client"
 import { useAbrirComRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const VAZIA = {
@@ -30,6 +32,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const query = useAlternativasDeMercado(processoId)
   const registrar = useRegistrarAlternativaDeMercado(processoId)
   const remover = useRemoverAlternativaDeMercado(processoId)
+  const atualizar = useAtualizarAlternativaDeMercado(processoId)
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState(VAZIA)
   // A alternativa digitada e não registrada volta aberta depois de atualizar (§150).
@@ -41,6 +44,15 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   if (query.isError) return <ErrorState message="Não foi possível carregar o levantamento de mercado." />
 
   const alternativas = query.data ?? []
+  const escolher = (alternativa: AlternativaDeMercado) =>
+    atualizar.mutate(
+      { id: alternativa.id, dados: { ...alternativa, selecionada: true } },
+      {
+        onSuccess: () => showToast(`${alternativa.nome} é a solução escolhida.`),
+        onError: (erro) =>
+          showToast(erro instanceof Error && erro.message ? erro.message : "Não foi possível escolher a solução."),
+      },
+    )
   return (
     <section className="mt-4 rounded-card border border-border bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -62,14 +74,19 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
       ) : (
         <Lista como="div" dentro className="mt-4">
           {alternativas.map((item) => (
-            <div key={item.id} className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
+            <div key={item.id} className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0 flex-1 basis-64">
                 <div className="font-semibold text-text-1">
                   {item.nome}{item.selecionada ? " · Solução Escolhida" : ""}
                 </div>
                 <p className="mb-0 mt-1 whitespace-pre-wrap text-sm text-text-2">{item.descricao}</p>
-                {item.fonte && <p className="mb-0 mt-1 text-xs text-text-muted">Fonte: {item.fonte}</p>}
+                {item.fonte && <p className="mb-0 mt-1 text-xs wrap-anywhere text-text-muted">Fonte: {item.fonte}</p>}
               </div>
+              {!item.selecionada && (
+                <Button size="sm" variant="secondary" disabled={atualizar.isPending} onClick={() => escolher(item)}>
+                  Escolher Esta Solução <span className="sr-only">{item.nome}</span>
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
