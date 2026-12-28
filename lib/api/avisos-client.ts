@@ -40,6 +40,7 @@ const TIPOS_DO_AVISO: Record<AvisoApi["kind"], TipoDeAvisoDoTexto> = {
   OTHER_PROCESS_NUMBER: "outro_processo",
   JURISPRUDENCE_OUTSIDE_COLLECTION: "acordao",
   CHATBOT_TEXT: "chatbot",
+  AI_SUGGESTION: "sugestao_da_ia",
 };
 
 function rota(processoId: string, tipo: TipoDocumento): string {
