@@ -333,7 +333,7 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
   // Nenhuma alternativa saiu de uma compra do PNCP (§182).
   await page.route(`${API}/procurement-processes/*/alternative-sources`, (rota) => rota.fulfill({ json: [] }))
-  // Nenhuma contratação ligada às alternativas (§188).
+  // Nenhuma contratação ligada às alternativas (§189).
   await page.route(`${API}/procurement-processes/*/alternative-prices`, (rota) => rota.fulfill({ json: [] }))
   // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
   await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
@@ -367,7 +367,7 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/price-research/supplier-requests`, (rota) =>
     rota.fulfill({ json: [] }),
   )
-  // As buscas já feitas em base pública (§188): nenhuma.
+  // As buscas já feitas em base pública (§189): nenhuma.
   await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
     rota.fulfill({ json: { searches: [] } }),
   )

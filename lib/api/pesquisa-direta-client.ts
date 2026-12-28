@@ -70,7 +70,7 @@ export interface FornecedorSugerido {
   proximidade: Proximidade | null;
   /** Já recebeu pedido de cotação neste processo. */
   jaPedido: boolean;
-  /** Já há preço dele nesta pesquisa (§188). */
+  /** Já há preço dele nesta pesquisa (§189). */
   jaDeuPreco: boolean;
 }
 

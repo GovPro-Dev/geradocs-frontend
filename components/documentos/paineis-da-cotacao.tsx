@@ -279,7 +279,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
   // O editor já diz no topo que o processo está encerrado (§183).
   const avisado = useSomenteLeitura();
   const [registrando, setRegistrando] = useState(false);
-  // "Buscar em Todo o País" abre a busca com o item (§188). Fechada, ela não reabre sozinha.
+  // "Buscar em Todo o País" abre a busca com o item (§189). Fechada, ela não reabre sozinha.
   const atalho = useDestinoDaPesquisa("busca");
   const [buscando, setBuscando] = useState(atalho !== null);
   const [itemDaBusca, setItemDaBusca] = useState(atalho ? (atalho.itemId ?? "") : undefined);
@@ -440,7 +440,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
   );
 }
 
-/** Os preços de um item: é aonde o atalho do achado da conferência leva (§188). */
+/** Os preços de um item: é aonde o atalho do achado da conferência leva (§189). */
 function PrecosDoItem({ itemId, item, children }: { itemId: string; item: string; children: ReactNode }) {
   const destino = useDestinoDaPesquisa("precos");
   const quadro = useChegada<HTMLDivElement>(destino?.itemId === itemId ? destino : null);
@@ -498,7 +498,7 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
   );
 }
 
-/** O que dizer depois de Reconferir (§188). */
+/** O que dizer depois de Reconferir (§189). */
 function avisoDaReconferencia({ semResposta, conferidaEm }: Reconferencia, antes: string | undefined): string {
   if (semResposta) return "A base não respondeu agora. Tente mais tarde.";
   // Com a data de antes, o servidor manteve a última resposta: a base não respondeu, e o preço segue sem valer.
@@ -800,7 +800,7 @@ function FormularioDaColeta({
   const trocar = (campo: keyof DadosDaColeta, valor: string) => setDados((atual) => ({ ...atual, [campo]: valor }));
 
   const itensDaDemanda = consolidacao.data?.itensCotados ?? [];
-  // O DFD gravado depois pode ter tirado o item ou trocado o id dele: a escolha guardada é pedida de novo (§188).
+  // O DFD gravado depois pode ter tirado o item ou trocado o id dele: a escolha guardada é pedida de novo (§189).
   const itemId =
     coleta || !consolidacao.isSuccess || itensDaDemanda.some((item) => item.id === dados.itemId) ? dados.itemId : "";
   const pendente = registrar.isPending || atualizar.isPending;
@@ -817,7 +817,7 @@ function FormularioDaColeta({
         itensDaDemanda.find((item) => item.id === coleta.itemId),
       )
     : null;
-  // O preço novo vale pelo item de agora: o rascunho pode ser de antes de o DFD mudar a descrição ou a unidade (§188).
+  // O preço novo vale pelo item de agora: o rascunho pode ser de antes de o DFD mudar a descrição ou a unidade (§189).
   const itemAtual = coleta ? undefined : itensDaDemanda.find((item) => item.id === itemId);
   const trocaDaUnidade = dados.unidade === "" ? null : ajusteDaUnidade(dados.unidade, itemAtual);
   // Sem item na demanda não há a que ligar o preço: a tela diz onde cadastrar, em vez de um campo morto (§166).

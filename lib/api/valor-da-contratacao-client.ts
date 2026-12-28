@@ -19,7 +19,7 @@ export type OrigemDoValor = ValorApi["source"];
 export interface ValorDaContratacao {
   valor: number;
   origem: OrigemDoValor;
-  /** O valor é da pesquisa, e a Cotação ainda não foi concluída com ela (§188). */
+  /** O valor é da pesquisa, e a Cotação ainda não foi concluída com ela (§189). */
   preliminar?: true;
 }
 

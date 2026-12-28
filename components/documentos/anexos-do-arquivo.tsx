@@ -54,7 +54,7 @@ export function AnexosDoArquivo({ processoId, tipo }: { processoId: string; tipo
 const REGISTRO_DE_PRECOS = "REGISTRO_DE_PRECOS"
 
 /**
- * No registro de preços, o Edital e o Aviso também levam a minuta da Ata, que a plataforma ainda não gera (§188). Só
+ * No registro de preços, o Edital e o Aviso também levam a minuta da Ata, que a plataforma ainda não gera (§189). Só
  * lembra: nada trava a geração.
  */
 export function DicaDaMinutaDaAta({ processoId, tipo }: { processoId: string; tipo: TipoDocumento }) {

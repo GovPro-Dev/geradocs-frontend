@@ -237,7 +237,7 @@ describe("a norma da pesquisa da entidade", () => {
     ])
   })
 
-  it("lê a validade da pesquisa quando a norma do órgão a fixa (§188)", async () => {
+  it("lê a validade da pesquisa quando a norma do órgão a fixa (§189)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/price-search/research-norm`, () =>
         HttpResponse.json(

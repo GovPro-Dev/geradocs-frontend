@@ -190,7 +190,7 @@ describe("conferência da dispensa", () => {
   })
 })
 
-describe("o valor preliminar da pesquisa na dispensa (§188)", () => {
+describe("o valor preliminar da pesquisa na dispensa (§189)", () => {
   it("diz que é preliminar, dentro e acima do limite", async () => {
     comValorDaContratacao(300000, "PRICE_RESEARCH", { preliminary: true })
     comConferencia({})

@@ -10,7 +10,7 @@ import { comPrecoDeReferencia, itemDaReferenciaApi, referenciaApi } from "@/lib/
 import { renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
-/** Da análise crítica à busca e ao pedido, dentro do editor da Cotação (§188). */
+/** Da análise crítica à busca e ao pedido, dentro do editor da Cotação (§189). */
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams({ id: processoApi.id, tipo: "cotacao", secao: "4" }),
@@ -117,7 +117,7 @@ describe("os atalhos do item com menos de três preços", () => {
   })
 })
 
-describe("os atalhos dos achados da origem e dos fornecedores (§188)", () => {
+describe("os atalhos dos achados da origem e dos fornecedores (§189)", () => {
   const ACHADOS = [
     achadoApi({ rule: "ORIGIN_NOT_VALID", message: "1 preço não achado na origem: desconsidere com motivo ou justifique por que fica." }),
     achadoApi({ rule: "ORIGIN_NOT_CHECKED", level: "WARN", open: false, message: "1 preço ainda não conferido na origem." }),

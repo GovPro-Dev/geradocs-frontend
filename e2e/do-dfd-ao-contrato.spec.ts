@@ -190,7 +190,7 @@ test("o objeto e o valor atravessam o processo sem ser digitados de novo", async
   await page.getByRole("button", { name: "Unidade", exact: true }).click()
   await page.getByRole("option", { name: /Resma/i }).first().click()
   await page.getByLabel("Quantidade").fill("500")
-  // O código é sugerido pela descrição e confirmado aqui: nada é gravado antes de salvar o item (§188).
+  // O código é sugerido pela descrição e confirmado aqui: nada é gravado antes de salvar o item (§189).
   await page.route("**/api/v1/catalog-items?*", (rota) =>
     rota.fulfill({
       json: {

@@ -520,7 +520,7 @@ describe("a capa do processo: o valor estimado (§177)", () => {
     expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
   })
 
-  it("com a Cotação por concluir, diz que o valor da pesquisa é preliminar (§188)", async () => {
+  it("com a Cotação por concluir, diz que o valor da pesquisa é preliminar (§189)", async () => {
     comOProcesso(processoApi)
     comValorDaContratacao(300000, "PRICE_RESEARCH", { preliminary: true })
     renderizar(<PaginaDoProcesso />)

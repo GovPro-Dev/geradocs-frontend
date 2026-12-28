@@ -89,7 +89,7 @@ describe("a forma de cálculo que a tela não conhece, no seletor da estimativa"
   })
 })
 
-describe("o motivo de trocar a forma de cálculo (§188)", () => {
+describe("o motivo de trocar a forma de cálculo (§189)", () => {
   const trocarPara = async (forma: string) => {
     await userEvent.click(await screen.findByRole("button", { name: "Forma de Cálculo" }))
     await userEvent.click(await screen.findByRole("option", { name: forma }))

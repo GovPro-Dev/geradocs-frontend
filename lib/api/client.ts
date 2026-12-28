@@ -396,7 +396,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
  * Pede ao servidor a revisão do texto da seção (§87).
  *
  * Devolve o texto revisado, os documentos incorporados consultados (§159), o
- * que faltou à IA e os avisos dela (§188), e não grava nada: a sugestão só
+ * que faltou à IA e os avisos dela (§189), e não grava nada: a sugestão só
  * entra se quem assina aceitar.
  */
 export async function revisarSecao(

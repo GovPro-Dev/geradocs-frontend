@@ -3,7 +3,7 @@ import { requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
 
 /**
- * As buscas de preço que o servidor da API fez para os itens do processo (§188; ADR-173 do back-end).
+ * As buscas de preço que o servidor da API fez para os itens do processo (§189; ADR-177 do back-end).
  *
  * <p>A própria busca grava o critério: a tela só lê. A busca sem nenhum preço também fica, porque prova que se
  * procurou.

@@ -568,7 +568,7 @@ export async function declararEstimativaReal(
           // A forma que a tela não sabe nomear volta como veio: gravar só a fonte não a apaga.
           method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : (estimativa.formaNoServidor ?? null),
           source: fonte === "" ? null : fonte,
-          // Por que a forma já escolhida mudou (§188): vai à trilha. Sem motivo, segue do mesmo jeito.
+          // Por que a forma já escolhida mudou (§189): vai à trilha. Sem motivo, segue do mesmo jeito.
           ...(motivo ? { reason: motivo } : {}),
         }),
       },
@@ -1258,7 +1258,7 @@ export interface ColetaDePreco {
    * A tela não deduz o inciso do texto da fonte.
    */
   tipoDaFonte: TipoDaFonte;
-  /** O inciso da fonte como o servidor da API o escreve: "Art. 23, § 1º, I, Lei 14.133/21" (§188). */
+  /** O inciso da fonte como o servidor da API o escreve: "Art. 23, § 1º, I, Lei 14.133/21" (§189). */
   baseLegal?: string;
   /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
   desconsiderada: { motivo: string; em: string } | null;
@@ -1350,7 +1350,7 @@ export interface OrigemDaColeta {
   situacao?: string;
   /** O resultado foi confirmado, e o PNCP não disse a situação da compra (§183). */
   semSituacao?: true;
-  /** O número de controle da compra no PNCP (§188). */
+  /** O número de controle da compra no PNCP (§189). */
   numeroDeControle?: string;
   /** Quando a base foi consultada, na importação. */
   consultadaEm?: string;
@@ -1651,7 +1651,7 @@ export async function atualizarColeta(
   );
 }
 
-/** Retira uma coleta da pesquisa. O motivo é opcional e vai à trilha (§188). */
+/** Retira uma coleta da pesquisa. O motivo é opcional e vai à trilha (§189). */
 export async function removerColeta(processoId: string, coletaId: string, motivo = ""): Promise<void> {
   const reason = motivo.trim();
   await requisicaoProtegida<unknown>(
@@ -1660,7 +1660,7 @@ export async function removerColeta(processoId: string, coletaId: string, motivo
   );
 }
 
-/** A cópia do registro da base pública, guardada na importação (§188). O CPF inteiro sai coberto. */
+/** A cópia do registro da base pública, guardada na importação (§189). O CPF inteiro sai coberto. */
 export async function baixarCopiaDoRegistro(processoId: string, coletaId: string) {
   const { cabecalhos, ...arquivo } = await baixarProtegido(
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-record?kind=PRICE_RECORD`,
@@ -1776,7 +1776,7 @@ export interface PrecoDeReferencia {
    * ainda não a informa.
    */
   atualizacao?: AtualizacaoDaReferencia;
-  /** Há preço na pesquisa e a Cotação ainda não foi concluída com ele (§188). */
+  /** Há preço na pesquisa e a Cotação ainda não foi concluída com ele (§189). */
   preliminar?: true;
 }
 

@@ -59,7 +59,7 @@ describe("listarProcessos", () => {
     expect(resultado.itens[0]?.valorEstimado).toBe(485000)
   })
 
-  it("traz o valor da contratação, que vem só na lista, ao lado do declarado (§188)", async () => {
+  it("traz o valor da contratação, que vem só na lista, ao lado do declarado (§189)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes`, () =>
         HttpResponse.json(
@@ -865,7 +865,7 @@ describe("declararEstimativaReal", () => {
     expect(processo.estimativa).toEqual({ metodo: "mediana", fonte: "Painel de Preços" })
   })
 
-  it("o motivo da troca vai só quando há (§188)", async () => {
+  it("o motivo da troca vai só quando há (§189)", async () => {
     const corpos: unknown[] = []
     servidor.use(
       http.put(`${urlDaApi}/procurement-processes/${processoApi.id}/price-estimation`, async ({ request }) => {
@@ -1685,7 +1685,7 @@ describe("coletas de preço", () => {
     expect(corpo.unit).toBe("")
   })
 
-  /* A rota passou do DELETE para o POST da retirada, que aceita o motivo (§188). */
+  /* A rota passou do DELETE para o POST da retirada, que aceita o motivo (§189). */
   it("retirar a coleta chama a rota da retirada, com o motivo quando há", async () => {
     const pedidos: Array<{ coleta: string; corpo: unknown }> = []
     servidor.use(
@@ -1707,7 +1707,7 @@ describe("coletas de preço", () => {
     ])
   })
 
-  it("baixar a cópia do registro diz se o CPF saiu coberto (§188)", async () => {
+  it("baixar a cópia do registro diz se o CPF saiu coberto (§189)", async () => {
     let coberto = "true"
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/origin-record`, ({ request }) => {
@@ -1887,7 +1887,7 @@ describe("coletas de preço", () => {
     expect(coletas[2]).not.toHaveProperty("origem")
   })
 
-  it("o inciso da fonte vem escrito pelo servidor; o preço sem ele fica sem o campo (§188)", async () => {
+  it("o inciso da fonte vem escrito pelo servidor; o preço sem ele fica sem o campo (§189)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
         HttpResponse.json([{ ...daApi, legalBasis: "Art. 23, § 1º, I, Lei 14.133/21" }, daApi]),

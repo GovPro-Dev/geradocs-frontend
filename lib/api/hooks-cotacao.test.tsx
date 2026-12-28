@@ -1311,8 +1311,8 @@ describe("useDeclararIndiceDeAtualizacao: a troca do índice do processo", () =>
   })
 })
 
-/** O que cada gravação relê (§188): nenhum dado do item, do preço ou do valor fica como era antes dela. */
-describe("as releituras da pesquisa depois de cada gravação (§188)", () => {
+/** O que cada gravação relê (§189): nenhum dado do item, do preço ou do valor fica como era antes dela. */
+describe("as releituras da pesquisa depois de cada gravação (§189)", () => {
   const VAZIA = { method: null, items: [], total: 0, complete: false, preliminary: false }
 
   /** Conta as consultas de cada leitura da pesquisa. */

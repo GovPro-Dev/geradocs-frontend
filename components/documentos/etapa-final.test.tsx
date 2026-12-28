@@ -293,7 +293,7 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalled()
   })
 
-  it("os avisos da pesquisa de preços aparecem com os outros e não travam a geração (§188)", async () => {
+  it("os avisos da pesquisa de preços aparecem com os outros e não travam a geração (§189)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
         HttpResponse.json({
@@ -315,7 +315,7 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalled()
   })
 
-  it("a seção escrita com preços antigos avisa na conclusão e não trava a geração (§188)", async () => {
+  it("a seção escrita com preços antigos avisa na conclusão e não trava a geração (§189)", async () => {
     const { gerar } = renderizarEtapa([
       { ...secao("1", true, "Completo", "Preços."), precosDesatualizados: true },
     ])
@@ -968,7 +968,7 @@ describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
   })
 })
 
-describe("a minuta da Ata na etapa final do Edital (§188)", () => {
+describe("a minuta da Ata na etapa final do Edital (§189)", () => {
   it("no registro de preços, a dica aparece e a geração segue", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/contracting-contexts`, () =>

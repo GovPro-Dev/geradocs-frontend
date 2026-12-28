@@ -9,7 +9,7 @@ import { comOrigens, origemApi, origemMudadaApi } from "@/lib/teste/reaproveitam
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
- * O reaproveitamento na seção que o servidor criou e na cópia que saiu da oferta e mudou (§188): as origens aparecem,
+ * O reaproveitamento na seção que o servidor criou e na cópia que saiu da oferta e mudou (§189): as origens aparecem,
  * a mudança pode ser trazida ou mantida, e a gravação leva de onde o texto veio.
  */
 vi.mock("next/navigation", () => ({
@@ -64,7 +64,7 @@ async function abrirSecaoDoServidor(conteudo: string) {
 
 const campo = () => screen.findByRole("textbox", { name: "Obrigações da Contratada" })
 
-describe("as origens na seção criada pelo servidor (§188)", () => {
+describe("as origens na seção criada pelo servidor (§189)", () => {
   it("oferece o texto do outro documento e grava de onde ele veio", async () => {
     comOrigens([origemApi({ sectionCode: "S1", sourceTitle: "Requisitos da Contratação" })])
     const gravacoes = await abrirSecaoDoServidor("")

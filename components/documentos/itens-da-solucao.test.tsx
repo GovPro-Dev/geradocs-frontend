@@ -278,7 +278,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     expect(screen.queryByText(/Proposta da IA/)).not.toBeInTheDocument()
   })
 
-  it("o que ficou fora do que a IA leu vem com a frase inteira, como o servidor a escreveu (§188)", async () => {
+  it("o que ficou fora do que a IA leu vem com a frase inteira, como o servidor a escreveu (§189)", async () => {
     const aviso = "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas “(Se for o caso)” ainda não escolhidas."
     comProposta(() => HttpResponse.json({ warnings: [aviso], items: [] }))
     abrir()

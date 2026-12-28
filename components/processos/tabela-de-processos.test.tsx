@@ -52,7 +52,7 @@ describe("TabelaDeProcessos", () => {
     expect(naCelula).toHaveTextContent(`${modalidade} · R$ 96.318,00`)
   })
 
-  it("mostra o valor da contratação, o mesmo da capa; sem ele, o declarado (§188)", () => {
+  it("mostra o valor da contratação, o mesmo da capa; sem ele, o declarado (§189)", () => {
     const { container } = renderizar(
       <TabelaDeProcessos
         vazio="Nenhum processo aberto ainda"

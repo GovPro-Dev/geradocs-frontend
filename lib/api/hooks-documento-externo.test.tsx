@@ -75,7 +75,7 @@ describe("documentos de fora", () => {
     ])
   })
 
-  it("anexar a Cotação feita fora relê o valor, que deixa de ser preliminar (§188)", async () => {
+  it("anexar a Cotação feita fora relê o valor, que deixa de ser preliminar (§189)", async () => {
     const { wrapper, invalidou } = ambiente()
     vi.mocked(cliente.anexarVersaoExterna).mockResolvedValue({ revisao: 1 } as never)
     const { result } = renderHook(() => useAnexarVersaoExterna(PROCESSO), { wrapper })

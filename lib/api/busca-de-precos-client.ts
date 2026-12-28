@@ -54,7 +54,7 @@ export interface FiltrosDaBusca {
 
 /** O que a busca por texto aceita. Sem texto, o servidor usa a descrição do item. */
 export interface FiltrosDaBuscaPorTexto {
-  /** A alternativa a que se vai ligar a contratação: a busca não fica nas da pesquisa de preços (§188). */
+  /** A alternativa a que se vai ligar a contratação: a busca não fica nas da pesquisa de preços (§189). */
   alternativaId?: string;
   /** Sem ele, todas as compras. */
   escopo?: EscopoDaBusca;
@@ -531,7 +531,7 @@ export interface AchadosNoCatalogo {
 const MAXIMO_DA_BUSCA_NO_CATALOGO = 200;
 
 /**
- * Procura no catálogo espelhado pelo texto (§188). Não depende de processo nem de item gravado, e não consulta a base
+ * Procura no catálogo espelhado pelo texto (§189). Não depende de processo nem de item gravado, e não consulta a base
  * pública: serve ao item da demanda, onde o código é só sugerido.
  */
 export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): Promise<AchadosNoCatalogo> {
@@ -551,7 +551,7 @@ export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): 
   };
 }
 
-/** O que o servidor da API respondeu a uma reconferência (§188). */
+/** O que o servidor da API respondeu a uma reconferência (§189). */
 export interface Reconferencia {
   /** A base não respondeu, e o preço segue sem conferência. */
   semResposta: boolean;

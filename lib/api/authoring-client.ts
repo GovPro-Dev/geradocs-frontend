@@ -71,7 +71,7 @@ interface SecaoApi {
   parentSectionCode?: string | null;
   /** As normas citadas que mudaram (ADR-100). */
   regulationNotices?: components["schemas"]["RegulationNoticeView"][];
-  /** A pesquisa de preços mudou depois de a seção ser escrita (ADR-174). */
+  /** A pesquisa de preços mudou depois de a seção ser escrita (ADR-178). */
   pricesOutdated?: boolean;
 }
 
@@ -317,7 +317,7 @@ export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
 
 /**
  * Os anexos que o servidor da API monta na versão final da Cotação, na ordem do arquivo: as justificativas da
- * pesquisa (§188; ADR-174 do back-end), a pesquisa direta com fornecedores (§174; ADR-159 do back-end) e os
+ * pesquisa (§189; ADR-178 do back-end), a pesquisa direta com fornecedores (§174; ADR-159 do back-end) e os
  * comprovantes. A revisão os mostra depois das seções.
  */
 export const ANEXOS_DA_COTACAO: readonly string[] = [
@@ -838,7 +838,7 @@ function rascunhoValido(resposta: RespostaDoRascunho, tipo: TipoDocumento, secao
 
 /**
  * A revisão do texto que a seção já tem, com o que faltou à IA, os avisos, o que ela consultou e a proposta registrada
- * (§188). Nada é gravado na seção.
+ * (§189). Nada é gravado na seção.
  */
 export async function revisarSecaoComFontes(
   processoId: string,

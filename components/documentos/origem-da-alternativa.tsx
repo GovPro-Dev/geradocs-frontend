@@ -5,7 +5,7 @@ import { formatPrecoUnitario, formatQuantidadeBR } from "@/lib/format"
 
 /**
  * De onde saiu a alternativa que nasceu de uma compra do PNCP, como está hoje (§182): o órgão, o preço, a Ata e o
- * que conferir. Os avisos vêm prontos do servidor da API, e nenhum trava. Com orçamento sigiloso sai sem o preço (§188).
+ * que conferir. Os avisos vêm prontos do servidor da API, e nenhum trava. Com orçamento sigiloso sai sem o preço (§189).
  */
 export function OrigemDaAlternativa({ origem, sigilo = false }: { origem: Origem; sigilo?: boolean | undefined }) {
   const lembretes = origem.avisos.filter((aviso) => aviso.lembrete)

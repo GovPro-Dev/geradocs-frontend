@@ -523,7 +523,7 @@ describe("sugestão de código do catálogo", () => {
   })
 })
 
-/** O catálogo espelhado, sem processo nem item (§188): serve ao item da demanda, que ainda não foi gravado. */
+/** O catálogo espelhado, sem processo nem item (§189): serve ao item da demanda, que ainda não foi gravado. */
 describe("procurar no catálogo", () => {
   it("manda o texto e o tipo pedidos, e lê os itens e o que ainda não foi carregado", async () => {
     const pedidos: Record<string, string>[] = []
@@ -569,7 +569,7 @@ describe("reconferir a origem", () => {
     )
     const { reconferirOrigemDaColeta } = await cliente()
 
-    // A data e o estado: é pelos dois que a tela sabe se a base respondeu (§188).
+    // A data e o estado: é pelos dois que a tela sabe se a base respondeu (§189).
     await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toEqual({
       semResposta: true,
       conferidaEm: "2026-12-24T15:00:00Z",

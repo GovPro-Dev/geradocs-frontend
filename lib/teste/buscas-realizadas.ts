@@ -3,7 +3,7 @@ import { HttpResponse, http } from "msw"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { servidor } from "@/lib/teste/servidor-msw"
 
-/** Uma busca de preço já feita, como o servidor da API a devolve (§188): o papel, sem nenhum preço achado. */
+/** Uma busca de preço já feita, como o servidor da API a devolve (§189): o papel, sem nenhum preço achado. */
 export const buscaRealizadaApi = (extras: Record<string, unknown> = {}) => ({
   itemId: "item-papel-a4",
   item: "Papel A4",

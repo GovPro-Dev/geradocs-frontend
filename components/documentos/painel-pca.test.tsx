@@ -360,7 +360,7 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
     expect((await screen.findByText(/^Previsto no PCA/)).textContent).toMatch(frase)
   })
 
-  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§188)", async () => {
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§189)", async () => {
     comValorDaContratacao(36000, "PRICE_RESEARCH", { preliminary: true })
     responder(verificacao({ valueComparison: comparacao() }))
     renderizar(painel())

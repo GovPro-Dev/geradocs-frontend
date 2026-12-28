@@ -18,7 +18,7 @@ function comMotivoPronto(atual: string, pronto: string, prontos: readonly string
 }
 
 /**
- * O motivo que ninguém é obrigado a dar (§188): os prontos, de um toque, enchem o campo, que pode ser completado ou
+ * O motivo que ninguém é obrigado a dar (§189): os prontos, de um toque, enchem o campo, que pode ser completado ou
  * ficar vazio. O texto vai à trilha do processo.
  */
 export function MotivoOpcional({

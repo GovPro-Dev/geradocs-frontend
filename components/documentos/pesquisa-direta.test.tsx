@@ -159,7 +159,7 @@ describe("o pedido de cotação", () => {
     expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("")
   })
 
-  it("o rascunho com item que saiu da demanda não leva o item antigo ao ofício (§188)", async () => {
+  it("o rascunho com item que saiu da demanda não leva o item antigo ao ofício (§189)", async () => {
     const corpos = gravando("post", "", [], [pedidoApi()])
     const rascunho = {
       fornecedor: "Alfa Papéis Ltda",
@@ -522,7 +522,7 @@ describe("a sugestão de fornecedores", () => {
     const lista = await screen.findByRole("list", { name: "Fornecedores sugeridos" })
     expect(within(lista).getByText(/11\.444\.777\/0001-61 · 3 vitórias, a última em 10\/11\/2026 · Prefeitura de Teste · Vitória\/ES/)).toBeInTheDocument()
     expect(within(lista).getByText(/1 vitória,/)).toBeInTheDocument()
-    // "Já Tem Pedido" virou "Já Consultado": vale a raiz do CNPJ, e o pedido pode ter sido para outra filial (§188).
+    // "Já Tem Pedido" virou "Já Consultado": vale a raiz do CNPJ, e o pedido pode ter sido para outra filial (§189).
     const [, gama, delta] = within(lista).getAllByRole("listitem")
     expect(within(gama!).getByText("Já Consultado")).toBeInTheDocument()
     expect(within(gama!).queryByRole("button")).not.toBeInTheDocument()

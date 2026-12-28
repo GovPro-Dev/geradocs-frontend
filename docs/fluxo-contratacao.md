@@ -67,11 +67,11 @@ A **minuta de contrato** consta obrigatoriamente como anexo do edital (Art. 18, 
 
 **O arquivo do Edital leva os anexos ao final**, cada um em folha nova (ADR-040 do back-end): o TR e a minuta que o processo contém e já foram gerados, numerados em romanos na ordem do fluxo. O anexo ainda não gerado fica de fora sem travar a geração, e a etapa final do Edital avisa antes do clique (`anexosDoArquivo()` e `AnexosDoArquivo`). O TR e a minuta continuam saindo também em arquivo próprio.
 
-**No registro de preços, a minuta da Ata é anexada à parte.** A plataforma ainda não a gera. Com o contexto confirmado no processo, a etapa final do Edital e do Aviso lembra disso, sem travar (§188).
+**No registro de preços, a minuta da Ata é anexada à parte.** A plataforma ainda não a gera. Com o contexto confirmado no processo, a etapa final do Edital e do Aviso lembra disso, sem travar (§189).
 
 ### O que a etapa final avisa
 
-Nenhum aviso trava a geração (§188):
+Nenhum aviso trava a geração (§189):
 
 - **Edital, Aviso e TR:** o que mudou nos outros documentos e o que conferir na pesquisa de preços, com o atalho para a Cotação.
 - **Cotação:** as seções escritas antes da última mudança de preço, com o atalho para cada uma.
@@ -79,7 +79,7 @@ Nenhum aviso trava a geração (§188):
 
 ### O estudo de mercado do ETP
 
-Cada alternativa mostra as contratações do PNCP ligadas a ela e a faixa de preço por item e unidade. O servidor liga outras pela busca de compras semelhantes e desliga as que não servem. Dá para pesquisar os itens da alternativa, da cotação e da demanda, e essa busca não entra nas registradas da pesquisa de preços. Com orçamento sigiloso, o quadro, a busca de ligar e a compra de origem saem sem preço (§188).
+Cada alternativa mostra as contratações do PNCP ligadas a ela e a faixa de preço por item e unidade. O servidor liga outras pela busca de compras semelhantes e desliga as que não servem. Dá para pesquisar os itens da alternativa, da cotação e da demanda, e essa busca não entra nas registradas da pesquisa de preços. Com orçamento sigiloso, o quadro, a busca de ligar e a compra de origem saem sem preço (§189).
 
 ## Matriz modalidade × documentos
 
@@ -146,7 +146,7 @@ Uma seção pode declarar `painel` e o editor genérico renderiza um formulário
 3. **Forma de cálculo:** a primeira escolha grava na hora. A troca, com preço na pesquisa, oferece dizer o motivo.
 4. **Valor preliminar:** até a Cotação ser concluída com os preços de agora, o valor da pesquisa sai marcado na capa, no ETP, no TR, na dotação, no PCA e no quadro do caminho. Concluir de novo tira a marca.
 
-Detalhes na decisão [§188](decisions.md).
+Detalhes na decisão [§189](decisions.md).
 
 ---
 

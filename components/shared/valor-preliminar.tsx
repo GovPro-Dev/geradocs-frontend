@@ -4,7 +4,7 @@ import { Tag } from "@/components/ui"
 import { useValorDaContratacao } from "@/lib/api/hooks"
 
 /**
- * A marca do valor da pesquisa de preços que a Cotação ainda não concluiu, ou que mudou depois de concluída (§188).
+ * A marca do valor da pesquisa de preços que a Cotação ainda não concluiu, ou que mudou depois de concluída (§189).
  *
  * <p>Só informa. A frase serve aos dois casos: não diz que a Cotação não foi concluída, porque ela pode ter sido.
  * A forma `compacta` é a etiqueta, para onde a frase inteira já está na mesma tela.

@@ -15,7 +15,7 @@ import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
 const A_VISTA = 5
 
 /**
- * O código CATMAT ou CATSER sugerido pela descrição do item da demanda (§188).
+ * O código CATMAT ou CATSER sugerido pela descrição do item da demanda (§189).
  *
  * <p>Só procura quando o servidor pede, e o que ele escolhe só preenche o campo: gravar continua sendo salvar o item.
  * Material e serviço vêm juntos, cada um com a sua etiqueta, porque a descrição sozinha não diz qual dos dois é. Com o

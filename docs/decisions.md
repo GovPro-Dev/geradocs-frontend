@@ -2398,9 +2398,9 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
 - **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
 
-## 188. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
+## 189. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
-> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-173 e da ADR-174 do back-end.
+> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-177 e da ADR-178 do back-end.
 
 - **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
 - **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.
@@ -2419,7 +2419,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Releitura.** A gravação do DFD relê a demanda, os preços e a conferência, e a tela não guarda o id do item entre elas. O rascunho do preço e o do pedido de cotação descartam o item que saiu da demanda. O item que só mudou vai com a descrição e a unidade de agora, e a tela pede para conferir o valor. Mudança de preço, forma, índice ou conclusão, inclusive a Cotação feita fora, relê o valor em todas as telas, inclusive no PCA.
 - **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx`, `buscas-realizadas.tsx`, `retirada-do-preco.tsx`, `copia-do-registro.tsx`, `components/shared/motivo-opcional.tsx`, `valor-preliminar.tsx` e `lib/documentos/fontes-da-ia.ts`.
 
-### 188.1 Telas dos documentos, dos processos e do estudo de mercado
+### 189.1 Telas dos documentos, dos processos e do estudo de mercado
 
 - **Pesquisa de preços na etapa final** do edital, do aviso e do TR: os avisos vêm junto dos que já existiam, com "Abrir a Cotação", e são relidos quando a publicação do edital é declarada ou desfeita. Não têm "Ciente": somem quando a pesquisa é refeita.
 - **Seção escrita com preços antigos:** o aviso fica na seção da Cotação, e a conclusão lista as seções com atalho para cada uma. Concluir segue liberado.

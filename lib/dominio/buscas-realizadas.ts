@@ -2,7 +2,7 @@ import type { BuscaRealizada } from "@/lib/api/buscas-realizadas-client"
 import { formatContagemBR } from "@/lib/format"
 
 /**
- * As palavras das buscas realizadas (§188), as mesmas do anexo da Cotação: o que se vê na tela é o que sai no
+ * As palavras das buscas realizadas (§189), as mesmas do anexo da Cotação: o que se vê na tela é o que sai no
  * documento.
  */
 

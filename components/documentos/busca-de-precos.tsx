@@ -93,7 +93,7 @@ const IA_SEM_RESPOSTA = "A IA não respondeu agora. A busca segue sem as marcas.
 const INDICE_SEM_CARGA =
   "As compras do PNCP ainda não foram carregadas nesta instalação. A busca pelo código e o preço digitado seguem funcionando.";
 
-/** A busca que liga contratações a uma alternativa do estudo de mercado, em vez de importar preços (§188). */
+/** A busca que liga contratações a uma alternativa do estudo de mercado, em vez de importar preços (§189). */
 export interface LigacaoDaBusca {
   /** Com o orçamento sigiloso nenhum preço aparece na busca. */
   sigilo: boolean;
@@ -119,7 +119,7 @@ export interface LigacaoDaBusca {
  * <p>Pelo texto dá para olhar só as compras com Ata vigente ou só as do próprio órgão (§182). No levantamento de
  * mercado do ETP a busca é essa, sem os outros caminhos.
  *
- * <p>Com `ligar`, a mesma busca pelo texto serve à alternativa de mercado (§188): cada contratação é ligada, nenhum
+ * <p>Com `ligar`, a mesma busca pelo texto serve à alternativa de mercado (§189): cada contratação é ligada, nenhum
  * preço entra na pesquisa e a IA não é chamada. A busca não fica nas da pesquisa de preços, que saem no anexo da
  * Cotação.
  */
@@ -132,7 +132,7 @@ export function BuscaDePrecos({
 }: {
   processoId: string;
   onFechar: () => void;
-  /** O item do atalho que abriu a busca (§188), ou vazio sem item: a busca recebe o foco, já com ele escolhido. */
+  /** O item do atalho que abriu a busca (§189), ou vazio sem item: a busca recebe o foco, já com ele escolhido. */
   itemInicial?: string | undefined;
   /** Só as Atas vigentes e as compras do próprio órgão, para o ETP. */
   fixo?: "ATAS_E_PROPRIAS";
@@ -682,7 +682,7 @@ function ResultadoDaBusca({
   /** Quantos CNPJs do órgão estão informados. Indefinido quando não se sabe. */
   cnpjs: number | undefined;
   ligar: LigacaoDaBusca | undefined;
-  /** Os próximos passos de quem não achou preço (§188). */
+  /** Os próximos passos de quem não achou preço (§189). */
   atalhos: ReactNode;
 }) {
   const importar = useImportarPrecos(processoId);
@@ -993,7 +993,7 @@ function LinhaDoCandidato({
   onMarcar: (marcado: boolean) => void;
   /** O que dá para fazer com a compra no ETP. Nulo quando ela não vira alternativa ou o processo não tem ETP. */
   noEtp: NoEtp | null;
-  /** Na busca que liga contratações a uma alternativa (§188), no lugar da caixa de importar. */
+  /** Na busca que liga contratações a uma alternativa (§189), no lugar da caixa de importar. */
   ligacao: { sigilo: boolean; ligada: boolean; isPending: boolean; onLigar: (aoTerminar: () => void) => void } | undefined;
 }) {
   const linha = useRef<HTMLLIElement>(null);

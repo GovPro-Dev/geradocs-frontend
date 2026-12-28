@@ -3,7 +3,7 @@ import { requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
 
 /**
- * As contratações do PNCP ligadas a cada alternativa do estudo de mercado, e a faixa de preço delas (§188; ADR-175 do
+ * As contratações do PNCP ligadas a cada alternativa do estudo de mercado, e a faixa de preço delas (§189; ADR-179 do
  * back-end).
  *
  * <p>O preço, a data e a situação saem do PNCP pelo servidor da API. A tela diz só qual preço da busca e de que item.

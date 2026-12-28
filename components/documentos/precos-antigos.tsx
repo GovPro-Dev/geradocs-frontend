@@ -6,7 +6,7 @@ import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { SecaoDocumento } from "@/lib/types"
 
 /**
- * A seção da Cotação escrita com preços que já mudaram (§188; ADR-174 do back-end). Só avisa: salvar a seção, com o
+ * A seção da Cotação escrita com preços que já mudaram (§189; ADR-178 do back-end). Só avisa: salvar a seção, com o
  * texto novo ou com o mesmo já conferido, tira o aviso.
  */
 export function PrecosAntigosDaSecao({ secao }: { secao: SecaoDocumento }) {

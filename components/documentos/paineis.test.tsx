@@ -317,7 +317,7 @@ describe("painel de valor", () => {
     expect(screen.getByText(/Diferença de/)).toBeInTheDocument()
   })
 
-  it("com a Cotação por concluir, o total apurado na pesquisa é preliminar; o dos DFDs, não (§188)", async () => {
+  it("com a Cotação por concluir, o total apurado na pesquisa é preliminar; o dos DFDs, não (§189)", async () => {
     comDfds([dfd("DFD 003/2026", "Educação", [papel])])
     comPrecoDeReferencia(referenciaApi({ preliminary: true }))
     renderizarPainel("valor")

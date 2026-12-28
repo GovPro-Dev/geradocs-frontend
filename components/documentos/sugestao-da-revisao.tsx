@@ -16,7 +16,7 @@ export interface Sugestao {
   titulo: string
   atual: string
   sugerido: string
-  /** O que a IA leu das outras seções ao escrever esta (§188). */
+  /** O que a IA leu das outras seções ao escrever esta (§189). */
   apoio: ApoioDaSugestao
   /** A proposta que o servidor da API registra ao atender apontamentos: aceitar a sugestão é aceitá-la (ADR-066). */
   propostaId?: string
@@ -24,9 +24,9 @@ export interface Sugestao {
   atendidos?: { trocados: string[]; porIa: string[] }
   /** Os documentos incorporados que a IA consultou para esta sugestão (§159). */
   consultados?: string[]
-  /** O que faltou à IA para escrever (§188). */
+  /** O que faltou à IA para escrever (§189). */
   ausentes?: string[]
-  /** Os avisos que pedem conferência antes de aceitar, e os demais (§188). */
+  /** Os avisos que pedem conferência antes de aceitar, e os demais (§189). */
   aConferir?: string[]
   avisos?: string[]
 }

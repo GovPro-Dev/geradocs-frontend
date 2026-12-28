@@ -81,7 +81,7 @@ export function TabelaDeProcessos({
         <tbody>
           {processos.map((p, i) => {
             const modalidade = rotuloDaModalidade(p.modalidade, p.formaDaDispensa)
-            // O mesmo valor da capa: o da contratação e, sem ele, o declarado (§188).
+            // O mesmo valor da capa: o da contratação e, sem ele, o declarado (§189).
             const valor = p.valorDaContratacao ?? p.valorEstimado
             return (
               <tr

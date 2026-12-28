@@ -80,7 +80,7 @@ function comFontes(revisao: RascunhoEtpComFontes): Partial<Sugestao> {
  * (ADR-054 do back-end). A sugestão aparece marcada sobre o texto atual e só
  * entra se quem assina aceitar — a revisão nunca grava sozinha.
  *
- * <p>Ela não atende apontamento, e diz quando a seção tem um aberto (§188). A sugestão feita com o texto que outra
+ * <p>Ela não atende apontamento, e diz quando a seção tem um aberto (§189). A sugestão feita com o texto que outra
  * seção já não tem fica marcada, e pode ser refeita sozinha.
  */
 export function RevisaoComIa({
