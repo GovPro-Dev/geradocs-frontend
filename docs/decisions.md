@@ -2105,3 +2105,13 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - O marca-texto dentro do campo foi descartado: mexeria na rolagem e na quebra de linha do editor.
 - **Na etapa final**, a sugestão não conferida aparece entre os avisos do texto (`sugestao_da_ia`). "Ciente" a dá por conferida. Nada trava.
 - **"Completar com IA"** fica ao lado de "Gerar com IA" quando a seção tem texto. Ele pede o modo `COMPLETE`: o texto fica e a IA só acrescenta o que falta, com o acréscimo como sugestão a conferir. O resultado entra como o do "Gerar com IA", com "Desfazer"; salvar aceita.
+
+## 189. Alternativas do ETP 5 propostas pela IA, num quadro próprio (28/12/2026)
+
+- **Contexto:** sem alternativa cadastrada, o ETP 5 saía com uma lacuna. A IA passa a propor alternativas, mas proposta não é pesquisa e não pode se misturar ao que o servidor registrou (ADR-177 do back-end).
+- **Quadro separado** (`AlternativasPropostas`), logo abaixo de "Alternativas Pesquisadas". É um componente à parte porque aquele painel também está mudando na branch da cotação.
+- **Três ações por proposta:** "Aceitar", "Editar Antes de Aceitar" e "Descartar". Aceitar acrescenta ao levantamento. Nada do que já está lá muda.
+- **A recomendação vem com o motivo e não escolhe.** A aceita entra sem ser a solução escolhida, mesmo a recomendada.
+- **"Escolher Esta Solução"** entra no painel das alternativas: antes só dava para marcar a escolhida ao cadastrar. É o mesmo botão que a branch da cotação já tem.
+- **Sem fonte, a tela diz.** Com contratação parecida no PNCP, a fonte vem preenchida com o endereço.
+- **Processo encerrado** não mostra o quadro.

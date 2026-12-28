@@ -1,6 +1,7 @@
 import "client-only";
 
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
+import type { components } from "@/lib/api/gerado/v1";
 import { ordenar } from "@/lib/documentos";
 import { formatNumeroBR, parseValorBR } from "@/lib/format";
 import type {
@@ -1416,6 +1417,66 @@ export async function removerAlternativaDeMercado(processoId: string, alternativ
   await requisicaoProtegida<unknown>(
     `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativeId)}`,
     { method: "DELETE" },
+  );
+}
+
+/** Alternativa que a IA propôs e o servidor ainda não decidiu: fora do cadastro e do documento (ADR-177 do back-end). */
+export type AlternativaProposta = Omit<AlternativaDeMercado, "selecionada">;
+
+export interface PropostasDeAlternativa {
+  propostas: AlternativaProposta[];
+  /** A que a IA recomenda, entre as propostas e as cadastradas. Não marca a solução escolhida. */
+  recomendacao?: { nome: string; motivo: string };
+}
+
+type PropostasDeAlternativaApi = components["schemas"]["MarketAlternativeProposalsResponse"];
+
+function propostasDaApi(value: PropostasDeAlternativaApi): PropostasDeAlternativa {
+  return {
+    propostas: value.proposals.map((proposta) => ({
+      id: proposta.id,
+      nome: proposta.name,
+      descricao: proposta.description,
+      vantagens: proposta.advantages ?? undefined,
+      limitacoes: proposta.disadvantages ?? undefined,
+      fonte: proposta.sourceReference ?? undefined,
+    })),
+    recomendacao: value.recommendation
+      ? { nome: value.recommendation.name, motivo: value.recommendation.reason }
+      : undefined,
+  };
+}
+
+function rotaDasPropostas(processoId: string, resto = "") {
+  return `/procurement-processes/${encodeURIComponent(processoId)}/market-alternative-proposals${resto}`;
+}
+
+export async function listarPropostasDeAlternativa(processoId: string) {
+  return propostasDaApi(await requisicaoProtegida<PropostasDeAlternativaApi>(rotaDasPropostas(processoId)));
+}
+
+export async function proporAlternativas(processoId: string) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(rotaDasPropostas(processoId), { method: "POST" }),
+  );
+}
+
+/** Leva a proposta ao cadastro, com o que o servidor ajustou. Nunca entra como a solução escolhida. */
+export async function aceitarProposta(processoId: string, { id, ...dados }: AlternativaProposta) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(
+      rotaDasPropostas(processoId, `/${encodeURIComponent(id)}/accept`),
+      { method: "POST", body: corpoDaAlternativa({ ...dados, selecionada: false }) },
+    ),
+  );
+}
+
+export async function descartarProposta(processoId: string, id: string) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(
+      rotaDasPropostas(processoId, `/${encodeURIComponent(id)}/discard`),
+      { method: "POST" },
+    ),
   );
 }
 
