@@ -75,6 +75,8 @@ import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
+import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
+import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -204,6 +206,8 @@ export default function EditorDocumento() {
   const [propostaId, setPropostaId] = useState<string | null>(null)
   const rascunhoAtualRef = useRef(rascunho)
   useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
+  /** As sugestões da IA que o servidor conferiu na seção aberta e a gravação ainda não levou (ADR 188). */
+  const [conferidas, setConferidas] = useState<{ secao: string; textos: string[] }>({ secao: "", textos: [] })
   const [saved, setSaved] = useState(false)
   const secaoAtivaRef = useRef(activeSection)
   /** Para o caminho manual levar o cursor ao campo, em vez de só apontá-lo. */
@@ -323,6 +327,7 @@ export default function EditorDocumento() {
     ...(rascunho.trim() === "" && foiDispensada(secao)
       ? { justificativaDispensa: secao.justificativaDispensa }
       : {}),
+    ...(conferidas.secao === secao.id && conferidas.textos.length > 0 ? { sugestoesConferidas: conferidas.textos } : {}),
   })
 
   /** Há texto na tela que ainda não está gravado na seção. */
@@ -630,7 +635,40 @@ export default function EditorDocumento() {
     showToast("Revisão da IA descartada.")
   }
 
-  const handleGerarIA = () => {
+  const handleGerarIA = () => gerarComIa(false)
+  /** "Completar com IA" (ADR 188): mantém o texto da seção e só acrescenta, com o acréscimo como sugestão. */
+  const handleCompletarIA = () => gerarComIa(true)
+
+  /*
+    As sugestões da IA ainda no texto (ADR 188): as que a seção guarda e as do rascunho da IA que salvar vai
+    aceitar. Editar o trecho tira a sugestão daqui, como no servidor da API.
+  */
+  const sugestoesNaTela = active
+    ? sugestoesPendentes(
+        [...(active.sugestoesDaIa ?? []), ...(rascunhoDaIaPendente ? (fontesDoRascunho?.sugestoes ?? []) : [])],
+        rascunho,
+        conferidas.secao === active.id ? conferidas.textos : [],
+      )
+    : []
+  const localizarSugestao = (sugestao: string) => {
+    const campo = campoDoTexto.current ?? areaDaSecao.current?.querySelector("textarea")
+    const trecho = trechoNoTexto(rascunho, sugestao)
+    if (!campo || !trecho) return
+    campo.focus()
+    campo.setSelectionRange(trecho.inicio, trecho.fim)
+    campo.scrollIntoView({ block: "center", behavior: "smooth" })
+  }
+  const conferirSugestao = (sugestao: string) => {
+    if (!active) return
+    const textos = [...(conferidas.secao === active.id ? conferidas.textos : []), sugestao]
+    setConferidas({ secao: active.id, textos })
+    // Com o texto já gravado, conferir grava na hora; com texto por salvar, vai junto no próximo salvamento.
+    if (!naoGravado && !rascunhoDaIaPendente) {
+      salvar.mutate({ ...gravacaoDa(active), sugestoesConferidas: textos })
+    }
+  }
+
+  const gerarComIa = (completar: boolean) => {
     if (!active) return
     if (gerandoRascunho) return
     const secaoId = active.id
@@ -672,7 +710,7 @@ export default function EditorDocumento() {
     // o mesmo contexto — preços, PCA, mercado, lacunas e evidências.
     const texto = orientacaoDaSecao.texto.trim() ? orientacaoDaSecao.texto : undefined
     gerar.mutate(
-      { secaoId, rascunho, orientacao: texto },
+      { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
       {
         onSuccess: (resultado) => {
           aplicarRascunho(resultado.content, resultado, resultado.proposalId)
@@ -773,6 +811,8 @@ export default function EditorDocumento() {
     preenchimentos: preenchimentosDoEditor,
     registrarEscrita: (nova: { anterior: string; escrito: string; rotulo: string }) =>
       setEscrita({ secao: activeSection, ...nova, ia: false }),
+    // Completar só faz sentido com texto na seção: sem ele, é a redação de sempre (ADR 188).
+    ...(rascunho.trim() ? { onCompletar: handleCompletarIA } : {}),
     ...(desfazerValido && escrita
       ? { desfazer: { rotulo: escrita.rotulo, ia: escrita.ia, onDesfazer: desfazerEscrita } }
       : {}),
@@ -1148,6 +1188,13 @@ export default function EditorDocumento() {
             </div>
           ) : null}
 
+          {!naEtapaFinal && active ? (
+            <SugestoesDaIa
+              sugestoes={sugestoesNaTela}
+              onLocalizar={localizarSugestao}
+              onConferir={conferirSugestao}
+            />
+          ) : null}
           {local.recuperado && !naEtapaFinal ? (
             <RascunhoRecuperado recuperado={local.recuperado} onDescartar={descartarRecuperado} className="mb-3" />
           ) : null}
