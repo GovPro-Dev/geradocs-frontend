@@ -30,5 +30,6 @@ describe("sugestões da IA a conferir (ADR 188)", () => {
     const comQuebra = "Use 150 mesas\n(300 pessoas)."
     expect(trechoNoTexto(comQuebra, "150 mesas (300 pessoas).")).toEqual({ inicio: 4, fim: comQuebra.length })
     expect(trechoNoTexto(texto, "2 garçons.")).toBeNull()
+    expect(trechoNoTexto(texto, "   ")).toBeNull()
   })
 })

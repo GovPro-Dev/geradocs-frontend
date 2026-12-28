@@ -32,7 +32,7 @@ export function trechoNoTexto(texto: string, sugestao: string): { inicio: number
   if (inicio >= 0) return { inicio, fim: inicio + sugestao.length }
   // O editor junta as linhas em branco e o espaço pode ter mudado: procura sem diferenciar espaço.
   const partes = sugestao.trim().split(/\s+/).map((parte) => parte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-  if (partes.length === 0 || partes[0] === "") return null
+  if (partes[0] === "") return null
   const achado = new RegExp(partes.join("\\s+"), "i").exec(texto)
   return achado ? { inicio: achado.index, fim: achado.index + achado[0].length } : null
 }
