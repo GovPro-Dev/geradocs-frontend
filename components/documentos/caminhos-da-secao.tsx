@@ -178,6 +178,21 @@ export function CaminhosDaSecao({
         >
           {gerando ? "Gerando com IA..." : "Gerar com IA"}
         </Button>
+        {editor?.onCompletar && (
+          // Completar (ADR 188): o texto da seção fica, e a IA só acrescenta o que falta, como sugestão a conferir.
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<IconSparkles size={13} />}
+            disabled={estado !== "disponivel" || gerando || grandeDemais}
+            ariaDescribedBy={motivo ? "motivo-da-ia" : undefined}
+            title={motivo ? undefined : "Mantém o texto da seção e acrescenta o que falta, como sugestão a conferir."}
+            className="max-xs:w-full"
+            onClick={editor.onCompletar}
+          >
+            Completar com IA
+          </Button>
+        )}
         {origens.length === 1 && (
           <Button
             size="sm"

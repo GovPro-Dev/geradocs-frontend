@@ -73,6 +73,8 @@ interface SecaoApi {
   regulationNotices?: components["schemas"]["RegulationNoticeView"][];
   /** A pesquisa de preços mudou depois de a seção ser escrita (ADR-178). */
   pricesOutdated?: boolean;
+  /** Os trechos sugeridos pela IA ainda não conferidos (ADR-174 do back-end). */
+  aiSuggestions?: string[];
 }
 
 interface ModeloApi {
@@ -297,6 +299,7 @@ function mapearSecao(secao: SecaoApi, tipo: TipoDocumento, doContexto: Set<strin
     ...(secao.modelDeviationJustification ? { justificativaDoDesvio: secao.modelDeviationJustification } : {}),
     ...(secao.regulationNotices?.length ? { avisosDeNorma: secao.regulationNotices.map(mapearAviso) } : {}),
     ...(secao.pricesOutdated ? { precosDesatualizados: true as const } : {}),
+    ...(secao.aiSuggestions?.length ? { sugestoesDaIa: secao.aiSuggestions } : {}),
   };
 }
 
@@ -715,6 +718,8 @@ export async function salvarSecao(
   propostaId?: string,
   /** De quais seções de outros documentos o texto foi trazido (§178). */
   origens: OrigemUsada[] = [],
+  /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
+  sugestoesConferidas: string[] = [],
 ): Promise<DocumentoEmElaboracao> {
   return mapear(
     await requisicaoProtegida<DocumentoApi>(
@@ -726,6 +731,7 @@ export async function salvarSecao(
           dispensationJustification: justificativaDispensa,
           ...(propostaId ? { aiProposalId: propostaId } : {}),
           ...(origens.length > 0 ? { reuses: origensParaApi(origens) } : {}),
+          ...(sugestoesConferidas.length > 0 ? { confirmedSuggestions: sugestoesConferidas } : {}),
         }),
       },
     ),
@@ -775,6 +781,8 @@ export interface RascunhoEtpComFontes {
   guidanceWarnings: string[];
   /** Os apontamentos que a revisão atendeu (ADR-114 do back-end); ausente no rascunho comum. */
   apontamentoIds?: string[];
+  /** Os trechos do texto que a IA propôs sem base no processo, já sem o rótulo "Sugestão:" (ADR 188). */
+  sugestoes?: string[];
 }
 
 type RespostaDoRascunho = {
@@ -787,6 +795,7 @@ type RespostaDoRascunho = {
   proposalId?: string;
   guidanceWarnings?: string[];
   findingIds?: string[];
+  suggestions?: string[];
 };
 
 function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
@@ -798,6 +807,7 @@ function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
     evidence: resposta.evidence ?? [],
     guidanceWarnings: resposta.guidanceWarnings ?? [],
     ...(resposta.findingIds?.length ? { apontamentoIds: resposta.findingIds } : {}),
+    ...(resposta.suggestions?.length ? { sugestoes: resposta.suggestions } : {}),
   };
 }
 
@@ -815,6 +825,11 @@ export async function gerarRascunhoDaSecaoComFontes(
   secaoId: string,
   rascunho: string,
   orientacao?: string,
+  /**
+   * `completar` mantém o texto que a seção tem e só acrescenta o que falta, com o acréscimo sem base no processo
+   * como sugestão a conferir (ADR 188; modo COMPLETE, ADR-174 do back-end).
+   */
+  modo: "redigir" | "completar" = "redigir",
 ): Promise<RascunhoEtpComFontes> {
   const resposta = await requisicaoProtegida<RespostaDoRascunho>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
@@ -822,6 +837,7 @@ export async function gerarRascunhoDaSecaoComFontes(
       method: "POST",
       body: JSON.stringify({
         draft: rascunho.trim() ? rascunho : null,
+        ...(modo === "completar" ? { mode: "COMPLETE" } : {}),
         ...(orientacao?.trim() ? { guidance: orientacao } : {}),
       }),
     },

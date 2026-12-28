@@ -394,6 +394,11 @@ export interface SecaoDocumento {
    * back-end). Só no documento em elaboração; nada trava.
    */
   avisosDeNorma?: AvisoDeNorma[]
+  /**
+   * Os trechos que a IA propôs sem base no processo e que o servidor ainda não conferiu (ADR 188; ADR-174 do
+   * back-end). A tela os destaca; editar o trecho ou marcá-lo conferido o tira.
+   */
+  sugestoesDaIa?: string[]
 }
 
 /**
@@ -1639,6 +1644,8 @@ export type TipoDeAvisoDoTexto =
   | "outro_processo"
   | "acordao"
   | "chatbot"
+  /** A sugestão da IA que o servidor ainda não conferiu; "Ciente" a dá por conferida (ADR 188). */
+  | "sugestao_da_ia"
 
 /**
  * Um aviso do texto, recalculado a cada leitura. Some com "Ciente" e volta se a

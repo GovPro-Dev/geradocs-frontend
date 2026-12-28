@@ -385,7 +385,7 @@ describe("seções do documento", () => {
     })
 
     expect(secao.id).toBe("1")
-    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined)
+    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined, undefined)
   })
 
   it("salvar leva a proposta de IA de onde o texto veio (ADR-066 do back-end)", async () => {
@@ -403,7 +403,7 @@ describe("seções do documento", () => {
 
     expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, "p-1", [
       { documento: "Cotação", secaoDeOrigem: "5", resumo: "r" },
-    ])
+    ], undefined)
   })
 
   it("seção que o documento não tem é erro, e não `undefined` na tela", async () => {

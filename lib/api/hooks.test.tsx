@@ -455,10 +455,24 @@ describe("documento: seções, estrutura e geração", () => {
 
     await waitFor(() =>
       expect(authoring.gerarRascunhoDaSecaoComFontes).toHaveBeenCalledWith(
-        PROCESSO, "TR", "1", "texto anterior", "Enfatizar lotes.",
+        PROCESSO, "TR", "1", "texto anterior", "Enfatizar lotes.", "redigir",
       ),
     )
     expect(invalidadas(invalidou)).not.toContain(chave(chaves.secoes(PROCESSO, "TR")))
+  })
+
+  it("completar pede o modo de completar o texto escrito", async () => {
+    const { wrapper } = ambiente()
+    vi.mocked(authoring.gerarRascunhoDaSecaoComFontes).mockResolvedValue({ content: "completo" } as never)
+
+    const { result } = renderHook(() => hooks.useGerarRascunhoDaSecao(PROCESSO, "ETP"), { wrapper })
+    result.current.mutate({ secaoId: "4", rascunho: "texto do servidor", completar: true })
+
+    await waitFor(() =>
+      expect(authoring.gerarRascunhoDaSecaoComFontes).toHaveBeenCalledWith(
+        PROCESSO, "ETP", "4", "texto do servidor", undefined, "completar",
+      ),
+    )
   })
 
   it("salvar seção repassa processo e tipo, que a tela não precisa repetir", async () => {

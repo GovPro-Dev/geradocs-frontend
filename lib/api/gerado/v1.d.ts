@@ -3549,6 +3549,7 @@ export interface components {
             proposalId: string;
             sectionCode: string;
             sectionTitle: string;
+            suggestions: string[];
             warnings: string[];
         };
         AiProposalSummaryResponse: {
@@ -4834,7 +4835,7 @@ export interface components {
             findingIds?: string[];
             guidance?: string;
             /** @enum {string} */
-            mode?: "DRAFT" | "REVIEW";
+            mode?: "COMPLETE" | "DRAFT" | "REVIEW";
         };
         GeneratedFileResponse: {
             /** Format: int64 */
@@ -4858,6 +4859,7 @@ export interface components {
             guidanceWarnings: string[];
             /** Format: uuid */
             proposalId: string;
+            suggestions: string[];
             text: string;
         };
         GenerationJobResponse: {
@@ -6673,6 +6675,7 @@ export interface components {
         SaveSectionRequest: {
             /** Format: uuid */
             aiProposalId?: string;
+            confirmedSuggestions?: string[];
             content?: string;
             dispensationJustification?: string;
             reuses?: components["schemas"]["ReuseOrigin"][];
@@ -6718,6 +6721,7 @@ export interface components {
             title: string;
         };
         SectionResponseView: {
+            aiSuggestions: string[];
             content: string;
             dispensationJustification?: string;
             hint?: string;
@@ -7338,7 +7342,7 @@ export interface components {
             findingId?: string;
             key: string;
             /** @enum {string} */
-            kind: "CHATBOT_TEXT" | "INTERNAL_PENDING" | "JURISPRUDENCE_OUTSIDE_COLLECTION" | "OTHER_PROCESS_NUMBER" | "REVOKED_FEDERAL_LAW" | "REVOKED_ORGANIZATION_REGULATION" | "UNFILLED_MARKER";
+            kind: "AI_SUGGESTION" | "CHATBOT_TEXT" | "INTERNAL_PENDING" | "JURISPRUDENCE_OUTSIDE_COLLECTION" | "OTHER_PROCESS_NUMBER" | "REVOKED_FEDERAL_LAW" | "REVOKED_ORGANIZATION_REGULATION" | "UNFILLED_MARKER";
             kindLabel: string;
             pending: boolean;
             sectionCode?: string;

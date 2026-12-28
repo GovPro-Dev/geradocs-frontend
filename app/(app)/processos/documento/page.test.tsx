@@ -36,7 +36,7 @@ async function abrirEditor() {
     ...documentoApi,
     // Códigos do ETP sem painel próprio: o campo é o texto da seção, e só.
     sections: documentoApi.sections.map((secao, i) => ({
-      ...secao, sectionCode: String(i + 8), title: `Seção ${i + 8}`, content: GRAVADO, resolved: true,
+      ...secao, sectionCode: String(i + 8), title: `Seção ${i + 8}`, content: GRAVADO, resolved: true, aiSuggestions: [GRAVADO],
     })),
   }
   servidor.use(
@@ -77,6 +77,15 @@ describe("o processo encerrado com o editor aberto", () => {
     await mudarPara("DRAFT")
     await waitFor(async () => expect(await campo()).toHaveValue(`${GRAVADO} Digitado.`))
     expect(gravacoes).toEqual([])
+  })
+
+  it("a sugestão da IA a conferir só aparece com o processo aberto (§188)", async () => {
+    const { mudarPara } = await abrirEditor()
+    expect(await screen.findByRole("region", { name: "1 Sugestão da IA para Conferir" })).toBeInTheDocument()
+    await mudarPara("CLOSED")
+    expect(await screen.findByText(/O processo está encerrado/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Conferi" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Localizar" })).not.toBeInTheDocument()
   })
 
   it("o digitado volta também quando, em leitura, a pessoa passou por outra seção", async () => {

@@ -2398,6 +2398,19 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
 - **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
 
+## 188. Sugestões da IA para conferir e "Completar com IA" (28/12/2026)
+
+- **Contexto:** a IA marca com "Sugestão:" o que propõe sem base no processo, como a quantidade com a conta ou a especificação mínima (ADR-173 do back-end). O rótulo ia para o arquivo exportado, e a tela não mostrava o que ainda era proposta.
+- **O servidor da API tira o rótulo** e manda o trecho à parte (ADR-174 do back-end): `suggestions` no rascunho da IA e `aiSuggestions` na seção gravada.
+- **Painel acima do texto** (`SugestoesDaIa`). O campo é simples e não colore um trecho, por isso o painel lista cada sugestão com dois botões:
+  - "Localizar" seleciona o trecho no campo;
+  - "Conferi" o tira da lista.
+  - Editar o trecho também conta como conferido, pela mesma conta do servidor (`lib/documentos/sugestoes-da-ia.ts`).
+  - Com o texto já gravado, "Conferi" grava na hora. Com texto por salvar, a conferência vai junto no próximo salvamento (`confirmedSuggestions`).
+  - O marca-texto dentro do campo foi descartado: mexeria na rolagem e na quebra de linha do editor.
+- **Na etapa final**, a sugestão não conferida aparece entre os avisos do texto (`sugestao_da_ia`). "Ciente" a dá por conferida. Nada trava.
+- **"Completar com IA"** fica ao lado de "Gerar com IA" quando a seção tem texto. Ele pede o modo `COMPLETE`: o texto fica e a IA só acrescenta o que falta, com o acréscimo como sugestão a conferir. O resultado entra como o do "Gerar com IA", com "Desfazer"; salvar aceita.
+
 ## 189. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
 > O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-177 e da ADR-178 do back-end.

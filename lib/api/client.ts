@@ -375,6 +375,8 @@ export interface AtualizarSecaoInput {
   propostaId?: string
   /** De quais seções de outros documentos o texto foi trazido (§178). */
   origens?: OrigemUsada[]
+  /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
+  sugestoesConferidas?: string[]
 }
 
 export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoDocumento> {
@@ -386,6 +388,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
     input.justificativaDispensa,
     input.propostaId,
     input.origens,
+    input.sugestoesConferidas,
   )
   const secao = documento.secoes.find((s) => s.id === input.secaoId)
   if (!secao) throw new Error(`Seção ${input.secaoId} não encontrada`)

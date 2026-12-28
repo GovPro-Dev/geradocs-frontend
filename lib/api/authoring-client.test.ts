@@ -1361,6 +1361,50 @@ describe("propostas de IA (ADR-066)", () => {
     expect(corpos[1]).not.toHaveProperty("aiProposalId")
   })
 
+  it("completar pede o modo COMPLETE e as sugestões da IA voltam à parte do texto (ADR 188)", async () => {
+    let corpo: Record<string, unknown> | undefined
+    servidor.use(
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpo = (await request.json()) as Record<string, unknown>
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "3", content: "Festa.\n- 150 mesas.", proposalId: "p-3",
+            suggestions: ["150 mesas."],
+          })
+        },
+      ),
+    )
+    const { gerarRascunhoDaSecaoComFontes } = await carregarClienteLimpo()
+
+    const rascunho = await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "3", "Festa.", undefined, "completar")
+
+    expect(corpo).toMatchObject({ draft: "Festa.", mode: "COMPLETE" })
+    expect(rascunho.sugestoes).toEqual(["150 mesas."])
+  })
+
+  it("salvar leva as sugestões conferidas, e a seção traz as que faltam conferir (ADR 188)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json({
+          ...documentoApi,
+          sections: documentoApi.sections.map((secao, i) => (i === 0 ? { ...secao, aiSuggestions: ["300 cadeiras."] } : secao)),
+        })
+      }),
+    )
+    const { salvarSecao } = await carregarClienteLimpo()
+
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], ["150 mesas."])
+    await salvarSecao(PROCESSO, "ETP", "1", "Texto.")
+
+    expect(corpos[0]).toMatchObject({ confirmedSuggestions: ["150 mesas."] })
+    expect(corpos[1]).not.toHaveProperty("confirmedSuggestions")
+    expect(documento.secoes[0]?.sugestoesDaIa).toEqual(["300 cadeiras."])
+    expect(documento.secoes[1]).not.toHaveProperty("sugestoesDaIa")
+  })
+
   it("lê a proposta pendente da seção e devolve nada quando não há (204)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-proposal`, ({ params }) =>
