@@ -83,7 +83,7 @@ const PROPOSTAS = [
     page: 2,
     targetDocument: "TR",
     conditionsProgress: false,
-    conditionedByHomologation: false,
+    conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
     inHomologation: false,
     alreadyRecordedItem: 1,
   },
@@ -93,7 +93,7 @@ const PROPOSTAS = [
     excerpt: "inclusão da matriz de riscos",
     page: 2,
     conditionsProgress: true,
-    conditionedByHomologation: true,
+    conditionedByHomologation: true, sectionSuggested: false, refersTo: [],
     inHomologation: false,
   },
   {
@@ -102,7 +102,7 @@ const PROPOSTAS = [
     excerpt: "Determino a republicação do aviso",
     page: 3,
     conditionsProgress: false,
-    conditionedByHomologation: false,
+    conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
     inHomologation: true,
   },
 ]
@@ -115,6 +115,8 @@ const LEITURA_COM_HOMOLOGACAO = {
   sentParagraphs: 2,
   calls: 1,
   moreFindings: false,
+  interrupted: false,
+  uncovered: [],
 }
 
 /** O apontamento como o servidor devolve depois de gravar. */
@@ -679,6 +681,61 @@ describe("o que não foi lido", () => {
     expect(screen.getByText(/O texto a partir do parágrafo 41 não foi lido\. Depois de confirmar/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Registrar 1 Apontamento" }))
     expect(await screen.findByText(/a partir do parágrafo 41 não foi lido\. Leia o resto/)).toBeInTheDocument()
+  })
+
+  it("a leitura interrompida diz por que parou", async () => {
+    await lerEConfirmar({ ...UMA, interrupted: true, leftOver: { paragraph: 1, page: 2 } })
+    expect(screen.getByText(/A IA falhou no meio da leitura\. O texto a partir da página 2/)).toBeInTheDocument()
+  })
+
+  it("o pedido sem proposta entra na lista para o servidor resumir, ou é descartado", async () => {
+    await lerEConfirmar({
+      ...UMA,
+      uncovered: [
+        { paragraph: 4, page: 2, excerpt: "inclusão da matriz de riscos" },
+        { paragraph: 7, excerpt: "Solicita-se cópia do parecer anterior." },
+      ],
+    })
+    expect(screen.getByText(/2 parágrafos parecem pedir algo e a IA não propôs/)).toBeInTheDocument()
+    expect(screen.getByText("Página 2")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Registrar Como Apontamento o parágrafo 5" }))
+    const itens = within(screen.getByRole("list", { name: "Propostas" })).getAllByRole("checkbox", {
+      name: /Registrar a proposta/,
+    })
+    expect(itens).toHaveLength(2)
+    expect(itens[1]).toBeChecked()
+    expect(screen.getByText(/Sem resumo/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Registrar 2 Apontamentos" })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Descartar o parágrafo 8" }))
+    expect(screen.queryByRole("region", { name: "Pedidos sem proposta" })).not.toBeInTheDocument()
+  })
+
+  it("cada proposta diz o documento fora do processo, a condição a conferir, a seção prevista e o item citado", async () => {
+    await lerEConfirmar({
+      ...UMA,
+      proposals: [
+        { ...PROPOSTAS[1], unplannedDocument: "EDITAL", conditionNotice: "O trecho não diz com clareza. Confira." },
+        {
+          ...PROPOSTAS[1],
+          index: 5,
+          targetDocument: "TR",
+          targetSectionCode: "5",
+          targetSectionTitle: "Execução",
+          sectionSuggested: true,
+          refersTo: [
+            { manifestation: "Parecer nº 9/2026", manifestationId: "m", item: "4", text: "Juntar a certidão", status: "ATTENDED" },
+            { manifestation: "Parecer nº 8/2026", manifestationId: "n", item: "2" },
+          ],
+        },
+      ],
+    })
+    expect(screen.getByText(/O pedido é sobre .*Edital.*, que não está previsto neste/)).toBeInTheDocument()
+    expect(screen.getByText("O trecho não diz com clareza. Confira.")).toBeInTheDocument()
+    expect(screen.getByText(/A seção é a prevista no modelo/)).toBeInTheDocument()
+    expect(screen.getByText("Cita o item 4 de Parecer nº 9/2026, atendido: “Juntar a certidão”")).toBeInTheDocument()
+    expect(screen.getByText("Cita o item 2 de Parecer nº 8/2026.")).toBeInTheDocument()
   })
 
   it("mais apontamentos sem sobra", async () => {

@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { problemaNaSugestaoDeArquivamento } from "@/lib/dominio"
+import { pedeCienciaDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type { ArquivoDoDespacho, SugestaoDeArquivamento as Sugestao, SugestaoRedigidaPelaIa } from "@/lib/types"
@@ -142,6 +143,8 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
   const confirmar = useConfirmarSugestaoDeArquivamento(processoId)
   const [digitado, setDigitado] = useState<string | null>(null)
   const [redacao, setRedacao] = useState<SugestaoRedigidaPelaIa | null>(null)
+  // O texto que o servidor recusou por citar valor sigiloso: mudou o texto, a ciência é pedida de novo.
+  const [comValor, setComValor] = useState<{ texto: string; aviso: string } | null>(null)
   const proposto = proposta.data?.texto ?? ""
   // O que foi digitado, e o que a IA redigiu, ficam na aba até confirmar (decisão 150). O proposto
   // entra na base: se os itens mudaram depois, o aviso pede para conferir.
@@ -162,6 +165,8 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
   const { vicios: total, versao } = proposta.data
   const texto = digitado ?? proposto
   const problema = problemaNaSugestaoDeArquivamento(texto)
+  const avisoDoSigilo = redacao?.avisoDoSigilo ?? proposta.data.avisoDoSigilo
+  const valorNoTexto = comValor?.texto === texto ? comValor.aviso : null
 
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
@@ -198,6 +203,9 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
         )}
       </div>
 
+      {avisoDoSigilo && <InfoBanner tone="warning">{avisoDoSigilo}</InfoBanner>}
+      {valorNoTexto && <InfoBanner tone="warning">{valorNoTexto}</InfoBanner>}
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         {problema && (
           <span id={problemaId} className="mr-auto text-sm text-text-3">
@@ -221,7 +229,7 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
           ariaDescribedBy={problema ? problemaId : undefined}
           onClick={() =>
             confirmar.mutate(
-              { texto, versaoEsperada: versao },
+              { texto, versaoEsperada: versao, cienteDoSigilo: valorNoTexto !== null },
               {
                 onSuccess: (gerado) => {
                   local.concluir()
@@ -229,6 +237,7 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
                   onFechar()
                 },
                 onError: (erro) => {
+                  if (pedeCienciaDoSigilo(erro)) return setComValor({ texto, aviso: erro.message })
                   showToast(mensagem(erro, "Não foi possível gerar o despacho."))
                   void proposta.refetch()
                 },
@@ -236,7 +245,7 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
             )
           }
         >
-          {confirmar.isPending ? "Gerando..." : "Confirmar e Gerar"}
+          {confirmar.isPending ? "Gerando..." : valorNoTexto ? "Confirmar Mesmo Assim" : "Confirmar e Gerar"}
         </Button>
       </div>
     </div>
@@ -362,6 +371,17 @@ function ResultadoDaRedacao({ redacao }: { redacao: SugestaoRedigidaPelaIa }) {
               </Tag>
             </div>
             {item.motivo && <p className="m-0 mt-1 text-text-3">{item.motivo}</p>}
+            {item.aviso && <p className="m-0 mt-1 text-text-3">{item.aviso}</p>}
+            {item.orientacoes && (
+              <ul aria-label="Origem das orientações" className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+                {item.orientacoes.map((orientacao, indice) => (
+                  <li key={indice} className="text-text-2">
+                    {orientacao.texto}
+                    <span className="text-text-3"> · {orientacao.origens.join("; ")}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {item.citacoes.length > 0 && (
               <ul aria-label={`Citações do item ${item.item}`} className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
                 {item.citacoes.map((citacao, indice) => (

@@ -3177,8 +3177,8 @@ export function useEscolherCaminho(processoId: string) {
 export function useConfirmarDespacho(processoId: string, manifestacaoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
-      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada),
+    mutationFn: (input: { texto: string; versaoEsperada: number; cienteDoSigilo: boolean }) =>
+      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada, input.cienteDoSigilo),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.despachosDaJuntada(processoId) })
@@ -3241,8 +3241,8 @@ export function useSugestoesDeArquivamento(processoId: string) {
 export function useConfirmarSugestaoDeArquivamento(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
-      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada),
+    mutationFn: (input: { texto: string; versaoEsperada: number; cienteDoSigilo: boolean }) =>
+      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada, input.cienteDoSigilo),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.sugestoesDeArquivamento(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })

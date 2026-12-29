@@ -11,7 +11,9 @@ import {
   HOMOLOGACAO_EM_BRANCO,
   HomologacaoNoArquivo,
   ListaDePropostas,
+  PedidosSemProposta,
   plural,
+  propostaDoPedido,
   type PropostaEmRevisao,
 } from "@/components/manifestacoes/propostas-da-ia"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -31,6 +33,7 @@ import type {
   LeituraDaImagem,
   Manifestacao,
   PaginaTranscrita,
+  PedidoSemProposta,
   PreviaDaLeituraDaImagem,
   TipoDocumento,
 } from "@/lib/types"
@@ -356,20 +359,23 @@ function TranscricaoDaImagem({
   const [paginas, setPaginas] = useState<PaginaTranscrita[]>(leitura.paginas)
   const [vista, setVista] = useState(leitura.paginaInicial)
   const [propostas, setPropostas] = useState<PropostaEmRevisao[]>(() => leitura.propostas.map(emRevisao))
+  const [pedidos, setPedidos] = useState(leitura.semProposta ?? [])
   const [registrarHomologacao, setRegistrarHomologacao] = useState(leitura.homologacao !== undefined)
   const [homologacao, setHomologacao] = useState<DadosDaManifestacao>(HOMOLOGACAO_EM_BRANCO)
   const local = useRascunhoLocal(
     `leitura-imagem:revisao:${manifestacaoId}`,
-    { paginas, propostas, registrarHomologacao, homologacao },
+    { paginas, propostas, pedidos, registrarHomologacao, homologacao },
     {
       paginas: leitura.paginas,
       propostas: leitura.propostas.map(emRevisao),
+      pedidos: leitura.semProposta ?? [],
       registrarHomologacao: leitura.homologacao !== undefined,
       homologacao: HOMOLOGACAO_EM_BRANCO,
     },
     (valores) => {
       setPaginas(valores.paginas)
       setPropostas(valores.propostas)
+      setPedidos(valores.pedidos ?? [])
       setRegistrarHomologacao(valores.registrarHomologacao)
       setHomologacao(valores.homologacao)
     },
@@ -392,8 +398,16 @@ function TranscricaoDaImagem({
   const mudar = (indice: number, mudanca: Partial<PropostaEmRevisao>) =>
     setPropostas((atuais) => atuais.map((p) => (p.proposta.indice === indice ? { ...p, ...mudanca } : p)))
 
+  const declararEmBranco = (pagina: number) =>
+    setPaginas((atuais) =>
+      atuais.map((p) => (p.pagina === pagina ? { pagina: p.pagina, texto: p.texto } : p)),
+    )
+
   const corrigir = (pagina: number, texto: string) =>
     setPaginas((atuais) => atuais.map((p) => (p.pagina === pagina ? { ...p, texto } : p)))
+
+  const tirarPedido = (pedido: PedidoSemProposta) =>
+    setPedidos((atuais) => atuais.filter((p) => p.paragrafo !== pedido.paragrafo))
 
   const gravar = () =>
     confirmar.mutate(
@@ -455,6 +469,13 @@ function TranscricaoDaImagem({
         </InfoBanner>
       )}
 
+      {leitura.interrompida && (
+        <InfoBanner tone="warning">
+          A IA falhou antes de ler todo o texto transcrito. Depois de gravar a transcrição, leia o texto com a IA para
+          ver o que falta.
+        </InfoBanner>
+      )}
+
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="flex flex-col gap-1.5 lg:sticky lg:top-4 lg:self-start">
           <p className="m-0 text-sm font-semibold text-text-2">Arquivo · página {vista}</p>
@@ -491,8 +512,16 @@ function TranscricaoDaImagem({
                 rows={8}
                 value={p.texto}
                 onChange={(e) => corrigir(p.pagina, e.target.value)}
-                placeholder="Página sem texto."
+                placeholder={p.naoLida ? "A IA não leu esta página. Transcreva-a." : "Página sem texto."}
               />
+              {p.naoLida && p.texto.trim() === "" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-danger">A IA não leu esta página.</span>
+                  <Button size="sm" variant="secondary" onClick={() => declararEmBranco(p.pagina)}>
+                    {`A Página ${p.pagina} Está em Branco`}
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ol>
@@ -517,6 +546,15 @@ function TranscricaoDaImagem({
         semLugar={semLugar}
         onMudar={mudar}
         vazio="A IA não achou apontamento nas páginas lidas. Grave a transcrição para seguir pelo texto."
+      />
+
+      <PedidosSemProposta
+        pedidos={pedidos}
+        onRegistrar={(pedido) => {
+          setPropostas((atuais) => [...atuais, propostaDoPedido(pedido, atuais)])
+          tirarPedido(pedido)
+        }}
+        onDescartar={tirarPedido}
       />
 
       {confirmar.isError && <ValidationMsg type="error" msg={mensagem(confirmar.error, "Não foi possível gravar.")} />}

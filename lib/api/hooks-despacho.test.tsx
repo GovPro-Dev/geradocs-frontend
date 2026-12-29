@@ -72,12 +72,12 @@ describe("o despacho de resposta", () => {
     vi.mocked(cliente.confirmarDespacho).mockRejectedValueOnce(new Error("versão velha"))
     const { result } = renderHook(() => useConfirmarDespacho(PROCESSO, MANIFESTACAO), { wrapper })
 
-    await act(() => result.current.mutateAsync({ texto: "DO: Secretaria", versaoEsperada: 1 }))
+    await act(() => result.current.mutateAsync({ texto: "DO: Secretaria", versaoEsperada: 1, cienteDoSigilo: false }))
     await act(async () => {
-      await expect(result.current.mutateAsync({ texto: "outro", versaoEsperada: 1 })).rejects.toThrow("versão velha")
+      await expect(result.current.mutateAsync({ texto: "outro", versaoEsperada: 1, cienteDoSigilo: false })).rejects.toThrow("versão velha")
     })
 
-    expect(cliente.confirmarDespacho).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, "DO: Secretaria", 1)
+    expect(cliente.confirmarDespacho).toHaveBeenCalledWith(PROCESSO, MANIFESTACAO, "DO: Secretaria", 1, false)
     // A oferta da juntada também muda: a versão nova é a que entra (ADR-120).
     const esperadas = [
       JSON.stringify(["despachos", PROCESSO, MANIFESTACAO]),

@@ -74,10 +74,12 @@ export function inicioDaHomologacao(transcricao: string, abertura: string): numb
  * só a transcrição vale: o despacho que não pede nada também precisa do texto.
  */
 export function problemaNaConfirmacaoDaImagem(
-  paginas: ReadonlyArray<Pick<PaginaTranscrita, "texto">>,
+  paginas: ReadonlyArray<Pick<PaginaTranscrita, "texto"> & Partial<PaginaTranscrita>>,
   itens: ReadonlyArray<{ numero: number; apontamento: ApontamentoInput; naHomologacao: boolean }>,
   homologacao: { abertura: string; dados: DadosDaManifestacao } | null,
 ): string | null {
+  const naoLida = paginas.find((p) => p.naoLida && p.texto.trim() === "")
+  if (naoLida) return `A IA não leu a página ${naoLida.pagina}. Transcreva-a ou diga que ela está em branco.`
   const transcricao = juntarPaginas(paginas)
   if (transcricao === "" || transcricao.length > TRANSCRICAO_MAXIMA) {
     return "A transcrição precisa ter texto, com até 200.000 caracteres."

@@ -22,6 +22,14 @@ export function lembreteDoSigilo(tipo: TipoDocumento | null | undefined): string
     : "Orçamento sigiloso (Art. 24): não cite valores aqui. A versão gerada leva o bloco que informa o sigilo."
 }
 
+/**
+ * O servidor recusou o despacho porque o texto cita valor em dinheiro com o orçamento sigiloso: a pessoa tira o valor
+ * ou confirma mesmo assim. Nada fica à espera de outra pessoa.
+ */
+export function pedeCienciaDoSigilo(erro: unknown): boolean {
+  return erro instanceof Error && /sigilos[oa].*confirme mesmo assim/i.test(erro.message)
+}
+
 /** O texto da estimativa do valor no documento que não leva o orçamento. */
 export const TEXTO_DO_ORCAMENTO_SIGILOSO =
   "O orçamento estimado desta contratação é sigiloso, nos termos do art. 24 da Lei nº 14.133/2021, com a"

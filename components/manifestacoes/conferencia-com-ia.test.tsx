@@ -95,7 +95,7 @@ const ATENDIDO = apontamento("ap-ok", 3, {
   resolvidoEm: "2026-12-16T10:00:00Z",
 })
 
-const semFatos = { requestedInRecord: [], appropriationInRecord: false, similarAttended: [] }
+const semFatos = { requestedInRecord: [], appropriationInRecord: false, similarAttended: [], otherPieces: [] }
 
 const DIVERGENCIA = {
   situation: "POSSIBLE_DIVERGENCE",
@@ -145,6 +145,7 @@ const COM_FATOS = consulta([
     facts: {
       requestedInRecord: [],
       appropriationInRecord: true,
+      otherPieces: ["Certidão nº 3"],
       similarAttended: [
         {
           findingId: "ap-velho",
@@ -168,7 +169,10 @@ const PREVIA = {
     estimatedValue: "R$ 45.939,66",
     documents: ["Termo de Referência (versão 0, peça 4)"],
     appropriation: true,
+    contexts: ["Serviço continuado"],
+    urgent: true,
   },
+  notice: "O valor do orçamento é sigiloso e não vai à IA.",
   items: [
     {
       findingId: "ap-tr",
@@ -177,6 +181,8 @@ const PREVIA = {
       excerpt: "juntar o termo de referência, com ciência de [CPF]",
       detections: ["CPF"],
       regulations: ["Lei nº 14.133/2021, art. 18"],
+      sections: ["TR, seção 2"],
+      facts: ["A peça pedida já está nos autos: TR."],
       withoutRegulation: false,
       fits: true,
     },
@@ -187,6 +193,8 @@ const PREVIA = {
       excerpt: "inclusão da matriz de riscos no edital",
       detections: [],
       regulations: [],
+      sections: [],
+      facts: [],
       withoutRegulation: true,
       fits: true,
     },
@@ -324,6 +332,32 @@ describe("os fatos dos autos e a última conferência", () => {
     expect(within(matriz).getByText("Indeterminada")).toBeInTheDocument()
     expect(within(matriz).getByText(/Não há norma cadastrada que trate deste ponto/)).toBeInTheDocument()
     expect(screen.queryByLabelText("Conferência do item 3")).not.toBeInTheDocument()
+  })
+
+  it("o que já está no texto mostra a seção e o trecho", async () => {
+    comConsulta(
+      consulta([
+        {
+          findingId: "ap-tr",
+          position: 1,
+          status: "OPEN",
+          facts: semFatos,
+          lastCheck: {
+            ...NOS_AUTOS,
+            situation: "ALREADY_IN_TEXT",
+            document: null,
+            explanation: "A seção já diz o prazo pedido.",
+            sectionOrigin: "Termo de Referência, seção 5",
+            sectionExcerpt: "O prazo de entrega é de 30 dias.",
+          },
+        },
+      ]),
+    )
+    montar()
+    const item = await screen.findByLabelText("Conferência do item 1")
+    expect(within(item).getByText("Já está no texto")).toBeInTheDocument()
+    expect(within(item).getByText(/Termo de Referência, seção 5:/)).toBeInTheDocument()
+    expect(within(item).getByText(/O prazo de entrega é de 30 dias/)).toBeInTheDocument()
   })
 
   it("aparecem também no processo encerrado, sem o botão; e o erro da consulta não esconde os itens", async () => {
