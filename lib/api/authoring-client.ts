@@ -942,6 +942,7 @@ export async function analisarClausulasCondicionais(
     linhaFinal: c.lastLine,
     paiId: c.parentId,
     alternativa: c.alternative,
+    ...(c.group ? { grupo: c.group } : {}),
   }));
 }
 
@@ -965,6 +966,8 @@ export async function sugerirClausulasCondicionais(
     clausulaId: s.clauseId,
     veredito: vereditos[s.verdict] ?? "indeterminada",
     motivo: s.reason,
+    ...(s.evidence ? { prova: s.evidence } : {}),
+    ...(s.byRule ? { porRegra: true } : {}),
   }));
 }
 

@@ -409,6 +409,14 @@ describe("marcas da IA", () => {
             { recordId: "1", verdict: "COMPATIBLE", reason: "SAME_OBJECT" },
             { recordId: "2", verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "É um kit." },
             { recordId: "3", verdict: "TALVEZ", reason: "SAME_OBJECT" },
+            {
+              recordId: "4",
+              verdict: "DOUBTFUL",
+              reason: "INSUFFICIENT_DESCRIPTION",
+              undetermined: true,
+              missing: "gramatura",
+              byRule: true,
+            },
           ],
         })
       }),
@@ -424,6 +432,14 @@ describe("marcas da IA", () => {
       vereditos: {
         "1": { veredito: "COMPATIBLE", motivo: "SAME_OBJECT", nota: null },
         "2": { veredito: "INCOMPATIBLE", motivo: "KIT_OR_BUNDLE", nota: "É um kit." },
+        "4": {
+          veredito: "DOUBTFUL",
+          motivo: "INSUFFICIENT_DESCRIPTION",
+          nota: null,
+          indeterminado: true,
+          falta: "gramatura",
+          porRegra: true,
+        },
       },
     })
   })

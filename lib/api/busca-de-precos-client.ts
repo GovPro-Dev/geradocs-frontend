@@ -18,6 +18,7 @@ type CandidatoApi = components["schemas"]["PublicPriceCandidateView"];
 type FonteApi = components["schemas"]["PublicPriceSourceView"];
 type ImportacaoApi = components["schemas"]["PublicPriceImportResponse"];
 type TriagemApi = components["schemas"]["PublicPriceTriageResponse"];
+type VereditoApi = Omit<components["schemas"]["PublicPriceVerdictView"], "verdict"> & { verdict: string };
 type SugestoesApi = components["schemas"]["CatalogSuggestionsResponse"];
 type CatalogoApi = components["schemas"]["CatalogItemsResponse"];
 type SimilaresApi = components["schemas"]["SimilarPurchasesResponse"];
@@ -72,6 +73,12 @@ export interface MarcaDaIa {
   veredito: VereditoDaIa;
   motivo: string;
   nota: string | null;
+  /** Falta dado para decidir: não é dúvida da IA, é descrição que não diz. */
+  indeterminado?: boolean;
+  /** O dado que falta para decidir. */
+  falta?: string;
+  /** A marca veio de regra da plataforma, sem IA. */
+  porRegra?: boolean;
 }
 
 /** Uma Ata de Registro de Preços da compra. */
@@ -200,9 +207,16 @@ export const LOTE_DA_TRIAGEM = 10;
 const VEREDITOS: readonly string[] = ["COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE"];
 
 /** O veredito que a tela não conhece fica sem marca: nada é presumido. */
-function marcaDaIa(marca: { verdict: string; reason: string; note?: string | null } | undefined): MarcaDaIa | null {
+function marcaDaIa(marca: Pick<VereditoApi, "verdict" | "reason" | "note" | "missing"> & Partial<Pick<VereditoApi, "byRule" | "undetermined">> | undefined): MarcaDaIa | null {
   if (!marca || !VEREDITOS.includes(marca.verdict)) return null;
-  return { veredito: marca.verdict as VereditoDaIa, motivo: marca.reason, nota: marca.note ?? null };
+  return {
+    veredito: marca.verdict as VereditoDaIa,
+    motivo: marca.reason,
+    nota: marca.note ?? null,
+    ...(marca.undetermined ? { indeterminado: true } : {}),
+    ...(marca.missing ? { falta: marca.missing } : {}),
+    ...(marca.byRule ? { porRegra: true } : {}),
+  };
 }
 
 function candidatoDaApi(candidato: CandidatoApi): CandidatoDePreco {

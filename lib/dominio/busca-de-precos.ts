@@ -179,9 +179,9 @@ export function impedimentosDoCandidato(
 }
 
 const ROTULO_DO_VEREDITO: Readonly<Record<MarcaDaIa["veredito"], string>> = {
-  COMPATIBLE: "IA: compatível",
-  DOUBTFUL: "IA: duvidoso",
-  INCOMPATIBLE: "IA: incompatível",
+  COMPATIBLE: "compatível",
+  DOUBTFUL: "duvidoso",
+  INCOMPATIBLE: "incompatível",
 }
 
 const TOM_DO_VEREDITO = { COMPATIBLE: "success", DOUBTFUL: "warning", INCOMPATIBLE: "danger" } as const
@@ -195,11 +195,17 @@ const ROTULO_DO_MOTIVO: ReadonlyMap<string, string> = new Map([
   ["INSUFFICIENT_DESCRIPTION", "descrição insuficiente"],
 ])
 
-/** A etiqueta da marca da IA: o veredito e, quando não é compatível, o motivo que a tela conhece. */
+/** De onde veio a marca: a regra da plataforma decide sem IA. */
+export function origemDaMarca(ia: Pick<MarcaDaIa, "porRegra">): string {
+  return ia.porRegra ? "Regra" : "IA"
+}
+
+/** A etiqueta da marca: o veredito e, quando não é compatível, o motivo que a tela conhece. */
 export function etiquetaDaIa(ia: MarcaDaIa): { texto: string; tom: "success" | "warning" | "danger" } {
+  if (ia.indeterminado) return { texto: `${origemDaMarca(ia)}: falta dado para decidir`, tom: "warning" }
   const motivo = ia.veredito === "COMPATIBLE" ? undefined : ROTULO_DO_MOTIVO.get(ia.motivo)
   return {
-    texto: motivo ? `${ROTULO_DO_VEREDITO[ia.veredito]}, ${motivo}` : ROTULO_DO_VEREDITO[ia.veredito],
+    texto: `${origemDaMarca(ia)}: ${ROTULO_DO_VEREDITO[ia.veredito]}${motivo ? `, ${motivo}` : ""}`,
     tom: TOM_DO_VEREDITO[ia.veredito],
   }
 }

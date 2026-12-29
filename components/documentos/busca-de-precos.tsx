@@ -58,6 +58,7 @@ import {
   codigoValido,
   ESFERAS_DA_BUSCA,
   etiquetaDaIa,
+  origemDaMarca,
   etiquetaDaProximidade,
   contagemDaBusca,
   impedimentoDaImportacao,
@@ -1078,7 +1079,8 @@ function LinhaDoCandidato({
         {(candidato.detalhe ?? candidato.descricao) && (
           <p className="m-0 mt-0.5 line-clamp-2 text-xs text-text-muted">{candidato.detalhe ?? candidato.descricao}</p>
         )}
-        {ia?.nota && <p className="m-0 mt-0.5 text-xs text-text-3">IA: {ia.nota}</p>}
+        {ia?.nota && <p className="m-0 mt-0.5 text-xs text-text-3">{origemDaMarca(ia)}: {ia.nota}</p>}
+        {ia?.falta && <p className="m-0 mt-0.5 text-xs text-text-3">Falta: {ia.falta}</p>}
         {noEtp && (!noEtp.jaE || noEtp.faltaAAta) && (
           <AlternativaDaCompra orgao={orgao} compra={candidato.compra} atas={candidato.atas} noEtp={noEtp} />
         )}

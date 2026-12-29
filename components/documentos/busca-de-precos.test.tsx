@@ -658,6 +658,7 @@ describe("marcas da IA", () => {
           candidato("2"),
           candidato("3"),
           candidato("4"),
+          candidato("5"),
         ],
         { triageAvailable: true },
       ),
@@ -667,6 +668,15 @@ describe("marcas da IA", () => {
       verdicts: [
         { recordId: "2", verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "É um kit com cilindro." },
         { recordId: "3", verdict: "DOUBTFUL", reason: "COMPATIBLE_PRODUCT" },
+        {
+          recordId: "4",
+          verdict: "DOUBTFUL",
+          reason: "INSUFFICIENT_DESCRIPTION",
+          note: "A fonte não diz.",
+          undetermined: true,
+          missing: "rendimento em páginas",
+          byRule: true,
+        },
       ],
     }));
     await buscarOToner();
@@ -678,10 +688,14 @@ describe("marcas da IA", () => {
     // A marca não impede: quem decide é o servidor.
     expect(kit.getByRole("checkbox")).toBeEnabled();
     expect((await linhaDoPreco("R$ 303,00")).getByText("IA: duvidoso, similar, e não o original")).toBeInTheDocument();
+    const semDado = await linhaDoPreco("R$ 304,00");
+    expect(semDado.getByText("Regra: falta dado para decidir")).toBeInTheDocument();
+    expect(semDado.getByText("Regra: A fonte não diz.")).toBeInTheDocument();
+    expect(semDado.getByText("Falta: rendimento em páginas")).toBeInTheDocument();
     // O que a IA não soube avaliar fica sem marca e não é pedido de novo.
-    expect((await linhaDoPreco("R$ 304,00")).queryByText(/^IA:/)).not.toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 305,00")).queryByText(/^(IA|Regra):/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("A IA está marcando os candidatos...")).not.toBeInTheDocument());
-    expect(pedidos).toEqual([["2", "3", "4"]]);
+    expect(pedidos).toEqual([["2", "3", "4", "5"]]);
   });
 
   it("no modo estrito do React a triagem termina: a frase some e as marcas aparecem", async () => {

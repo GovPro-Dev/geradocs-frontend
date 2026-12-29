@@ -243,6 +243,9 @@ describe("candidatos", () => {
     [{ veredito: "INCOMPATIBLE", motivo: "DIFFERENT_SCOPE", nota: null }, "IA: incompatível, outro escopo", "danger"],
     [{ veredito: "INCOMPATIBLE", motivo: "COMPATIBLE_PRODUCT", nota: null }, "IA: incompatível, similar, e não o original", "danger"],
     [{ veredito: "INCOMPATIBLE", motivo: "MOTIVO_NOVO", nota: null }, "IA: incompatível", "danger"],
+    [{ veredito: "INCOMPATIBLE", motivo: "DIFFERENT_UNIT", nota: null, porRegra: true }, "Regra: incompatível, outra unidade", "danger"],
+    // Falta dado: não é dúvida sobre o produto, e a etiqueta diz isso.
+    [{ veredito: "DOUBTFUL", motivo: "INSUFFICIENT_DESCRIPTION", nota: null, indeterminado: true }, "IA: falta dado para decidir", "warning"],
   ])("a etiqueta da IA para %o é '%s'", (ia, texto, tom) => {
     expect(etiquetaDaIa(ia)).toEqual({ texto, tom })
   })
