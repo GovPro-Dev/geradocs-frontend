@@ -2452,6 +2452,24 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Cópia que mudou:** só o aviso a traz de novo ou a mantém. A oferta não a repete.
 - **Revisão com IA:** passa a pedir a rota com fontes (`ai-draft-with-sources`, modo REVIEW), porque a `generate` não devolve o que faltou nem os avisos. A revisão não registra proposta na API. Só "Atender Apontamentos" registra: ali ela é aceita com o texto e recusada ao descartar ou quando nada muda, e os avisos dos apontamentos (`guidanceWarnings`) vêm em destaque na sugestão.
 - **Apontamento aberto na revisão:** é dito na sugestão e na seção que ficou "sem alteração", com "Atender Apontamentos" só para ela. As outras sugestões continuam na tela.
-- **Sugestão desatualizada:** a tela guarda o que a IA leu das outras seções no pedido, pela mesma conta da API (1.500 caracteres por seção e o " [...]" do corte, 12 mil no total; no Mapa, 6 mil na identificação dos riscos). Se uma muda, a sugestão diz qual, e "Refazer" pede só ela. Pode ser aceita assim mesmo.
+- **Sugestão desatualizada:** a tela guarda, no pedido, o texto das seções que a API diz que a IA leu (`sectionsRead`). Se uma muda, a sugestão diz qual, e "Refazer" pede só ela. Pode ser aceita assim mesmo.
 - **Minuta da Ata:** com o contexto de registro de preços confirmado, a etapa final do edital e do aviso lembra de anexá-la à parte, porque a plataforma ainda não a gera.
 - **Onde fica:** `components/documentos/contratacoes-da-alternativa.tsx`, `precos-antigos.tsx`, `avisos-do-texto.tsx`, `revisao-com-ia.tsx`, `sugestao-da-revisao.tsx` e `lib/dominio/apoio-da-revisao.ts`.
+
+### 199.2 O que a IA leu, deixou de fora e precisa de escolha (29/12/2026)
+
+> O contrato da API é o da ADR-190 do back-end.
+
+- **Contexto.** A API passou a conferir cada resposta da IA e a devolver o que ela não resolveu. Sem tela, isso se perdia, e a pessoa lia um resultado parcial como completo.
+- **Regra comum.** O que a IA não leu, não achou ou não pôde colocar é dito onde a pessoa trabalha, com a causa. Nada é escolhido por ela e nada trava à espera de outra pessoa.
+- **Conferência, leituras e despachos.** O pedido sem proposta, a página não lida e a leitura interrompida aparecem. O despacho que cita valor com orçamento sigiloso pede confirmação, e a pessoa pode seguir.
+- **Incorporação.** Onde os documentos divergem, os valores ficam embaixo do campo, e nenhum o preenche sozinho. O documento que diz ter orçamento sigiloso é avisado, com o trecho.
+- **Divisão em seções.** O trecho sem lugar fica sem destino, cortado do vizinho, com a causa. A confirmação espera a escolha.
+- **Triagem de preços.** A etiqueta diz se quem marcou foi a IA ou uma regra, e separa "falta dado para decidir" de "duvidoso", com o dado que falta.
+- **Cláusulas condicionais.** A sugestão traz o dado do processo que a sustenta. "Marcar as Sugeridas" nunca marca todas as alternativas do mesmo assunto; marcar todas à mão só avisa.
+- **Itens da solução.** Cada número da conta que não é da demanda mostra o trecho de onde veio.
+- **PCA.** "Procurar no Plano com IA" sugere o item de cada demanda sem previsão, com o motivo. O item parecido que a busca já viu aparece sem IA. Só a confirmação registra, e o registro diz que a IA sugeriu.
+- **Leitura da Ata.** Cada item do processo diante da Ata, com o que o PNCP registra dela. "Guardar na Alternativa" leva aos documentos só o que a pessoa conferiu. O item não comparado e sem marca não é guardado: guardá-lo diria que a Ata não o registra.
+- **Escolhas do edital e da ata.** Na capa do processo: hipótese do credenciamento, disputa, plataforma, orçamento publicado, registro de preços e regras da ata. Tudo opcional. "Não publicar" não é opção aqui: é o sigilo, que tem quadro próprio com justificativa.
+- **Seções lidas.** O rascunho e a revisão listam as seções em que a IA se apoiou, deste documento e dos outros.
+- **Onde fica:** `components/documentos/leitura-da-ata-na-alternativa.tsx`, `components/processos/escolhas-do-edital.tsx`, `lib/api/escolhas-do-edital-client.ts`, `lib/dominio/leitura-da-ata.ts` e `lib/dominio/escolhas-do-edital.ts`.

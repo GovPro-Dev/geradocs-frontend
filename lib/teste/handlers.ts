@@ -134,6 +134,7 @@ export const handlers = [
       preliminary: false,
     }),
   ),
+  http.get(`${API}/procurement-processes/:id/instrument-decisions`, () => HttpResponse.json({})),
   http.get(`${API}/procurement-processes/:id/confidential-budget`, () => HttpResponse.json({ confidential: false })),
   http.get(`${API}/procurement-processes/:id/market-examples`, () => HttpResponse.json({ count: 0, text: "" })),
   // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de

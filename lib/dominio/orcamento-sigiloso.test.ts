@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { documentoSemOrcamento, lembreteDoSigilo, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
+import { documentoSemOrcamento, lembreteDoSigilo, pedeCienciaDoSigilo, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 
 describe("o orçamento sigiloso nos documentos", () => {
   it("tira o valor só do que o fornecedor lê, e só com sigilo", () => {
@@ -22,5 +22,12 @@ describe("o orçamento sigiloso nos documentos", () => {
   it("cita o artigo e não traz valor", () => {
     expect(TEXTO_DO_ORCAMENTO_SIGILOSO).toContain("art. 24 da Lei nº 14.133/2021")
     expect(TEXTO_DO_ORCAMENTO_SIGILOSO).not.toContain("R$")
+  })
+
+  it("só a recusa do sigilo oferece confirmar mesmo assim", () => {
+    const recusa = "O orçamento é sigiloso e o texto cita valor. Tire o valor ou confirme mesmo assim."
+    expect(pedeCienciaDoSigilo(new Error(recusa))).toBe(true)
+    expect(pedeCienciaDoSigilo(new Error("O orçamento é sigiloso."))).toBe(false)
+    expect(pedeCienciaDoSigilo(recusa)).toBe(false)
   })
 })

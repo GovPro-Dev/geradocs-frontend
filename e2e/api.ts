@@ -348,6 +348,7 @@ export async function comProcessoEDocumento(page: Page) {
       },
     }),
   )
+  await page.route(`${API}/procurement-processes/*/instrument-decisions`, (rota) => rota.fulfill({ json: {} }))
   await page.route(`${API}/procurement-processes/*/confidential-budget`, (rota) =>
     rota.fulfill({ json: { confidential: false } }),
   )

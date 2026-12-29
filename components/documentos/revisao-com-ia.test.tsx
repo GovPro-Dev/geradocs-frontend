@@ -312,7 +312,14 @@ describe("a sugestão com o que ela não resolve", () => {
         pedidos.push(pedido)
         const resposta = responder(pedido.secao, pedido.corpo, pedidos.filter((p) => p.secao === pedido.secao).length)
         return resposta
-          ? HttpResponse.json({ documentType: "ETP", sectionCode: pedido.secao, ...resposta })
+          ? HttpResponse.json({
+              documentType: "ETP",
+              sectionCode: pedido.secao,
+              sectionsRead: ["1", "2", "3"]
+                .filter((codigo) => codigo !== pedido.secao)
+                .map((codigo) => ({ document: "ETP", sectionCode: codigo, title: `Seção ${codigo}`, hash: "h", partial: false })),
+              ...resposta,
+            })
           : HttpResponse.json({ detail: "A IA não respondeu." }, { status: 503 })
       }),
       http.post(`${DOC}/sections/:secao/ai-proposals/:proposta/reject`, ({ params }) => {

@@ -48,6 +48,7 @@ import {
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { EscolhasDoEditalDoProcesso } from "@/components/processos/escolhas-do-edital"
 import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
@@ -1194,6 +1195,12 @@ export default function HubProcesso() {
         <ResumoDaEstimativa processo={proc} />
         <ConciliacaoDeValores processoId={processoId} valorDeclarado={proc.valorEstimado} />
         <OrcamentoSigilosoDoProcesso processoId={processoId} somenteLeitura={encerrado} />
+        <EscolhasDoEditalDoProcesso
+          processoId={processoId}
+          modalidade={proc.modalidade}
+          documentos={proc.documentos}
+          somenteLeitura={encerrado}
+        />
       </div>
 
       {/*

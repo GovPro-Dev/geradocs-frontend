@@ -24,6 +24,8 @@ export interface Sugestao {
   atendidos?: { trocados: string[]; porIa: string[] }
   /** Os documentos incorporados que a IA consultou para esta sugestão (§159). */
   consultados?: string[]
+  /** As seções em que a IA se apoiou, deste documento e dos outros. */
+  lidas?: string[]
   /** O que faltou à IA para escrever (§199). */
   ausentes?: string[]
   /** Os avisos que pedem conferência antes de aceitar, e os demais (§199). */
@@ -102,6 +104,7 @@ export function SugestaoNaTela({
       )}
       {sugestao.atendidos && <ItensAtendidos atendidos={sugestao.atendidos} itens={itens} />}
       {sugestao.consultados && <Linha rotulo="Consultou" itens={sugestao.consultados} />}
+      <Linha rotulo="A IA leu" itens={sugestao.lidas} maximo={3} />
       {/* A tabela que a IA mexeu é o erro que não pode passar despercebido (§101). */}
       {tabelas && <InfoBanner tone="warning">{tabelas}</InfoBanner>}
       {sugestao.aConferir?.map((aviso) => (

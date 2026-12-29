@@ -31,7 +31,7 @@ import {
 } from "@/lib/dominio/atender-apontamentos"
 import { formatContagemBR } from "@/lib/format"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
-import { apoioDaSugestao, motivoDaDesatualizada } from "@/lib/dominio/apoio-da-revisao"
+import { apoioDaSugestao, motivoDaDesatualizada, nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { ApontamentoDoDocumento, SecaoDocumento, TipoDocumento } from "@/lib/types"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 
@@ -67,6 +67,7 @@ function comFontes(revisao: RascunhoEtpComFontes): Partial<Sugestao> {
   return {
     ausentes: revisao.missingFacts,
     aConferir: [...new Set([...revisao.guidanceWarnings, ...aVista])],
+    lidas: nomesDasLidas(revisao.secoesLidas),
     avisos: demais.filter((aviso) => !revisao.guidanceWarnings.includes(aviso)),
     ...(revisao.proposalId ? { propostaId: revisao.proposalId } : {}),
     ...(consultados.length > 0 ? { consultados } : {}),
@@ -201,7 +202,7 @@ export function RevisaoComIa({
     for (const [indice, secao] of revisaveis.entries()) {
       if (parar.current) break
       aoAndar({ indice: indice + 1, total: revisaveis.length, titulo: secao.titulo })
-      const apoio = apoioDaSugestao(atuais.current, secao.id, tipo)
+      const noPedido = atuais.current
       try {
         const revisao = await revisar.mutateAsync({ secaoId: secao.id, texto: secao.conteudo })
         if (revisaoMudouOTexto(secao.conteudo, revisao.content)) {
@@ -211,7 +212,7 @@ export function RevisaoComIa({
             titulo: secao.titulo,
             atual: secao.conteudo,
             sugerido: semLinhasEmBranco(revisao.content),
-            apoio,
+            apoio: apoioDaSugestao(noPedido, tipo, revisao.secoesLidas),
             ...comFontes(revisao),
           })
         } else {
@@ -428,7 +429,7 @@ export function RevisaoComIa({
           sugestao={sugestao}
           itens={atender.itens}
           abertos={sugestao.atendidos ? 0 : atender.abertosNa(sugestao.secaoId)}
-          desatualizada={motivoDaDesatualizada(sugestao, secoes, tipo)}
+          desatualizada={motivoDaDesatualizada(sugestao, secoes)}
           refazendo={refazendo.has(sugestao.secaoId)}
           onAceitar={() => aceitar(sugestao)}
           onDescartar={() => descartar(sugestao)}
@@ -474,7 +475,7 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
     for (const [indice, apontada] of daVez.entries()) {
       if (parar.current) break
       const secao = secoes.find((s) => s.id === apontada.secaoId)!
-      const apoio = apoioDaSugestao(secoes, secao.id, tipo)
+      let lidas: RascunhoEtpComFontes["secoesLidas"]
       setAndamento({ indice: indice + 1, total: daVez.length, titulo: secao.titulo, atendendo: true })
       const naoAtendido = (item: ApontamentoDoDocumento, motivo: string) =>
         parcial.naoAtendidos.push({ secaoId: secao.id, linha: `${secao.titulo}, ${rotuloDoItem(item)}: ${motivo}` })
@@ -518,6 +519,7 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
             texto = semLinhasEmBranco(revisao.content)
             porIa = revisao.apontamentoIds ?? []
             daIa = comFontes(revisao)
+            lidas = revisao.secoesLidas
           } else if (revisao.proposalId) {
             // A IA não mudou nada: a proposta não tem o que aceitar.
             rejeitar(secao.id, revisao.proposalId)
@@ -543,7 +545,7 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
           titulo: secao.titulo,
           atual: secao.conteudo,
           sugerido: texto,
-          apoio,
+          apoio: apoioDaSugestao(secoes, tipo, lidas),
           ...daIa,
           atendidos: { trocados, porIa },
         })

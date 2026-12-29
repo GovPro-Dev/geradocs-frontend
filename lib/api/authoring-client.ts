@@ -797,6 +797,16 @@ export interface RascunhoEtpComFontes {
   apontamentoIds?: string[];
   /** Os trechos do texto que a IA propôs sem base no processo, já sem o rótulo "Sugestão:" (ADR 188). */
   sugestoes?: string[];
+  /** As seções que a IA leu para escrever, deste documento e dos outros (ADR-190 do back-end). */
+  secoesLidas?: SecaoLida[];
+}
+
+export interface SecaoLida {
+  tipo: TipoDocumento;
+  secaoId: string;
+  titulo: string;
+  /** Algum trecho ficou de fora da leitura. */
+  parcial: boolean;
 }
 
 type RespostaDoRascunho = {
@@ -810,7 +820,10 @@ type RespostaDoRascunho = {
   guidanceWarnings?: string[];
   findingIds?: string[];
   suggestions?: string[];
+  sectionsRead?: components["schemas"]["SectionRead"][];
 };
+
+const documentoDaApi = new Map((Object.keys(tipos) as TipoDocumento[]).map((tipo) => [tipos[tipo], tipo]));
 
 function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
   return {
@@ -822,6 +835,14 @@ function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
     guidanceWarnings: resposta.guidanceWarnings ?? [],
     ...(resposta.findingIds?.length ? { apontamentoIds: resposta.findingIds } : {}),
     ...(resposta.suggestions?.length ? { sugestoes: resposta.suggestions } : {}),
+    ...(resposta.sectionsRead?.length
+      ? {
+          secoesLidas: resposta.sectionsRead.flatMap((lida) => {
+            const tipo = documentoDaApi.get(lida.document);
+            return tipo ? [{ tipo, secaoId: lida.sectionCode, titulo: lida.title, parcial: lida.partial }] : [];
+          }),
+        }
+      : {}),
   };
 }
 

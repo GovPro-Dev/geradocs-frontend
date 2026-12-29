@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
+import { nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
@@ -429,8 +430,10 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   // Os documentos incorporados que a IA consultou (§159) vêm entre os dados de origem; a seção os mostra à parte.
   const consultados = documentosConsultados(fontes)
   const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
+  const lidas = nomesDasLidas(fontes.secoesLidas)
   const partes = [
     contagem(dados.length, "dado de origem", "dados de origem"),
+    ...(lidas.length > 0 ? [contagem(lidas.length, "seção lida", "seções lidas")] : []),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
     ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
   ]
@@ -471,6 +474,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
           <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
           {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
+          {lidas.length > 0 && <ListaDaBase titulo="Seções lidas" itens={lidas} />}
           {dados.length > 0 && (
             <ListaDaBase titulo="Dados de origem" itens={dados.map((item) => `${item.source}: ${item.fact}`)} />
           )}

@@ -345,6 +345,10 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
           return HttpResponse.json({
             documentType: "ETP", sectionCode: "1", content: "Rascunho da necessidade.",
             missingFacts: ["Problema não informado."], evidence: [{ source: "DFD 1", fact: "10 notebooks" }],
+            sectionsRead: [
+              { document: "TR", sectionCode: "TC3", title: "Requisitos", hash: "h", partial: true },
+              { document: "NOVO", sectionCode: "1", title: "Outro", hash: "h", partial: false },
+            ],
           })
         },
       ),
@@ -358,6 +362,8 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
     expect(await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto atual.")).toEqual({
       content: "Rascunho da necessidade.", missingFacts: ["Problema não informado."],
       warnings: [], evidence: [{ source: "DFD 1", fact: "10 notebooks" }], guidanceWarnings: [],
+      // O documento que a tela não conhece fica de fora.
+      secoesLidas: [{ tipo: "TR", secaoId: "TC3", titulo: "Requisitos", parcial: true }],
     })
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "Enfatizar lotes.")
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "   ")

@@ -105,6 +105,11 @@ import {
   tirarLeituraDaAta,
   type LeituraParaGuardar,
 } from "@/lib/api/ata-client"
+import {
+  consultarEscolhasDoEdital,
+  gravarEscolhasDoEdital,
+  type EscolhasDoEdital,
+} from "@/lib/api/escolhas-do-edital-client"
 import { sugerirItensDoPca, type PrevisaoDeclarada } from "@/lib/api/pca-client"
 import {
   analisarClausulasCondicionais,
@@ -300,6 +305,7 @@ export const chaves = {
   coletas: (id: string) => ["coletas", id] as const,
   precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
   valorDaContratacao: (id: string) => ["valor-da-contratacao", id] as const,
+  escolhasDoEdital: (id: string) => ["escolhas-do-edital", id] as const,
   orcamentoSigiloso: (id: string) => ["orcamento-sigiloso", id] as const,
   exemplosDeMercado: (id: string) => ["exemplos-de-mercado", id] as const,
   todosOsExemplosDeMercado: ["exemplos-de-mercado"] as const,
@@ -2093,6 +2099,28 @@ export function useDecidirOrcamentoSigiloso(processoId: string) {
       void queryClient.invalidateQueries({ queryKey: ["secoes", processoId] })
       // Com o sigilo, a faixa de preço das alternativas vem sem valor (§199).
       void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
+    },
+  })
+}
+
+/** As escolhas do edital, do aviso e da ata; tudo opcional. */
+export function useEscolhasDoEdital(processoId: string) {
+  return useQuery({
+    queryKey: chaves.escolhasDoEdital(processoId),
+    queryFn: () => consultarEscolhasDoEdital(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+export function useGravarEscolhasDoEdital(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolhas: EscolhasDoEdital) => gravarEscolhasDoEdital(processoId, escolhas),
+    onSuccess: async (escolhas) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima dela.
+      await queryClient.cancelQueries({ queryKey: chaves.escolhasDoEdital(processoId) })
+      queryClient.setQueryData(chaves.escolhasDoEdital(processoId), escolhas)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
   })
 }

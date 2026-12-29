@@ -290,6 +290,7 @@ describe("caminhos da seção", () => {
             rascunhoDaIa: {
               fontes: {
                 ...fontes,
+                secoesLidas: [{ tipo: "TR", secaoId: "TC3", titulo: "Requisitos", parcial: true }],
                 missingFacts: [],
                 warnings: [],
                 evidence: [
@@ -307,7 +308,9 @@ describe("caminhos da seção", () => {
         </OrientacaoDaIaContexto.Provider>,
       )
 
-      expect(await screen.findByText(/^1 dado de origem$/)).toBeInTheDocument()
+      expect(await screen.findByText("1 dado de origem · 1 seção lida")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
+      expect(screen.getByText("TR: Requisitos (em parte)")).toBeInTheDocument()
       const consultou = screen.getByText("Consultou:").parentElement!
       expect(consultou).toHaveTextContent("Consultou: TR, revisão 2 (vigente), p. 3; Parecer: Parecer jurídico")
       await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
