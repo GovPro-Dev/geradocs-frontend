@@ -37,7 +37,8 @@ async function abrirOLevantamento(page: Page) {
       },
     })
   })
-  await page.route(/\/similar-purchases\?/, (r) => {
+  // A busca de ligar vai pela rota da alternativa.
+  await page.route(/\/(similar-purchases|purchase-candidates)\?/, (r) => {
     const escopo = new URL(r.request().url()).searchParams.get("scope") ?? ""
     estado.buscas.push(escopo)
     const candidato = {

@@ -63,7 +63,13 @@ test("no celular, aceitar uma seção marca a outra como desatualizada, e refaze
     const codigo = new URL(r.request().url()).pathname.split("/").at(-2)!
     pedidos.push(codigo)
     const prazo = codigo === "1" || pedidos.length > 2 ? 15 : 30
-    await r.fulfill({ json: { documentType: "TR", sectionCode: codigo, content: `Entregar em ${prazo} dias, conforme o pedido.` } })
+    const outra = codigo === "1" ? { sectionCode: "7", title: "Obrigações da Contratada" } : { sectionCode: "1", title: "Objeto" }
+    await r.fulfill({
+      json: {
+        documentType: "TR", sectionCode: codigo, content: `Entregar em ${prazo} dias, conforme o pedido.`,
+        sectionsRead: [{ document: "TR", hash: "h", partial: false, ...outra }],
+      },
+    })
   })
 
   const texto = page.getByRole("textbox").first()
