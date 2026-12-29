@@ -440,11 +440,20 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
-      {avisos.aVista.map((aviso) => (
-        <InfoBanner key={aviso} tone="warning">
-          {aviso}
+      {avisos.aVista.length > 0 && (
+        <InfoBanner tone="warning">
+          {avisos.aVista.length === 1 ? (
+            avisos.aVista[0]
+          ) : (
+            // Um quadro só: cada aviso em um quadro próprio empurrava o texto da seção para fora da tela.
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+              {avisos.aVista.map((aviso) => (
+                <li key={aviso}>{aviso}</li>
+              ))}
+            </ul>
+          )}
         </InfoBanner>
-      ))}
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <IconInfo size={13} />

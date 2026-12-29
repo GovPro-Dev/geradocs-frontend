@@ -361,6 +361,32 @@ describe("caminhos da seção", () => {
       expect(screen.queryByText(/fonte não integrada/)).not.toBeInTheDocument()
     })
 
+    it("vários avisos a conferir ficam em um quadro só, em lista", async () => {
+      comIa(true)
+      const warnings = [
+        "Acrescentado pela plataforma, de ETP: “Garantia de 36 meses.” Confira o lugar da frase.",
+        "Confira: O texto diz 10 postos de servente, e o DFD pede 12 postos.",
+      ]
+      renderizar(
+        <OrientacaoDaIaContexto.Provider
+          value={{
+            texto: "",
+            onTexto: vi.fn(),
+            avisos: [],
+            rascunhoDaIa: {
+              fontes: { ...fontes, missingFacts: [], warnings, evidence: [fontes.evidence[0]!] },
+              onDescartar: vi.fn(),
+              pedeConfirmacao: false,
+            },
+          }}
+        >
+          <CaminhosDaSecao gerando={false} onGerarComIa={vi.fn()} />
+        </OrientacaoDaIaContexto.Provider>,
+      )
+
+      expect((await screen.findAllByRole("listitem")).map((item) => item.textContent)).toEqual(warnings)
+    })
+
     it("enquanto a IA gera de novo, a base do rascunho anterior sai de cena", async () => {
       comIa(true)
       comRascunho({ gerando: true })

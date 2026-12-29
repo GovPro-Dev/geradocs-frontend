@@ -2473,3 +2473,10 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Escolhas do edital e da ata.** Na capa do processo: hipótese do credenciamento, disputa, plataforma, orçamento publicado, registro de preços e regras da ata. Tudo opcional. "Não publicar" não é opção aqui: é o sigilo, que tem quadro próprio com justificativa.
 - **Seções lidas.** O rascunho e a revisão listam as seções em que a IA se apoiou, deste documento e dos outros.
 - **Onde fica:** `components/documentos/leitura-da-ata-na-alternativa.tsx`, `components/processos/escolhas-do-edital.tsx`, `lib/api/escolhas-do-edital-client.ts`, `lib/dominio/leitura-da-ata.ts` e `lib/dominio/escolhas-do-edital.ts`.
+
+### 199.3 O que a plataforma acrescentou fica à vista (29/12/2026)
+
+O back completa o rascunho com o fato do processo que faltou e avisa de onde veio (ADR-190). O aviso caía em "fontes não integradas", recolhido.
+
+- Aparecem abertos: "Acrescentado pela plataforma", "Confira", "Divergência aberta" e "Falta decidir para esta seção".
+- Mais de um aviso fica em um quadro só, em lista.

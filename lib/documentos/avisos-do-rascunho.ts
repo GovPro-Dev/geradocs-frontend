@@ -11,6 +11,11 @@ const INICIO_DOS_AVISOS_A_VISTA = [
   "A IA deixou de fora",
   "Virou lacuna",
   "O texto cita o ETP",
+  // ADR-190 do back-end: o fato do processo que a plataforma pôs no texto, o que confere e o que ainda se decide.
+  "Acrescentado pela plataforma",
+  "Confira",
+  "Divergência aberta",
+  "Falta decidir para esta seção",
 ]
 
 export interface AvisosDoRascunho {
