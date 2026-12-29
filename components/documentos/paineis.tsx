@@ -13,6 +13,7 @@ import { IconFileText } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
+import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
 import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
@@ -980,6 +981,7 @@ export function PainelATA({ processoId }: { processoId: string }) {
           </FormField>
         </div>
       )}
+      <LeiturasDaAtaGuardadas processoId={processoId} />
     </div>
   )
 }

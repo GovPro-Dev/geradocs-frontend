@@ -331,6 +331,7 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // Nenhuma alternativa de mercado (§181): sem a resposta, a memória das quantidades não é oferecida.
   await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/ata-readings`, (rota) => rota.fulfill({ json: [] }))
   // Nenhuma alternativa saiu de uma compra do PNCP (§182).
   await page.route(`${API}/procurement-processes/*/alternative-sources`, (rota) => rota.fulfill({ json: [] }))
   // Nenhuma contratação ligada às alternativas (§199).

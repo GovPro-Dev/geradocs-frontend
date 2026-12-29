@@ -2033,6 +2033,9 @@ export async function proporItensDaSolucao(
     ...(item.calculation ? { conta: item.calculation } : {}),
     substitui: item.replaces,
     ...(item.note ? { falta: item.note } : {}),
+    ...(item.premises.length > 0
+      ? { origens: item.premises.map((premissa) => ({ numero: premissa.number, trecho: premissa.source })) }
+      : {}),
   }));
   return { itens, avisos: resposta.warnings ?? [] };
 }

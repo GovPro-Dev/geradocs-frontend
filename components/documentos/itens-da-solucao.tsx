@@ -172,7 +172,11 @@ function CamposDaSolucao({
       onSuccess: ({ itens, avisos }) => {
         setAvisosDaIa(avisos)
         if (itens.length === 0) {
-          showToast("A IA não achou outro item: esta solução compra o que os DFDs pediram.")
+          showToast(
+            avisos.length > 0
+              ? "A IA não propôs itens. Veja o motivo no aviso."
+              : "A IA não achou outro item: esta solução compra o que os DFDs pediram.",
+          )
           return
         }
         setAntesDaIa(daChegada.current)
@@ -365,6 +369,15 @@ function CamposDoItem({
           placeholder="Ex: 40 × 2.500 = 100.000 (toners vezes páginas por toner)"
         />
       </FormField>
+      {linha.origens && (
+        <ul aria-label="De onde vêm os números da conta" className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-text-3">
+          {linha.origens.map((origem) => (
+            <li key={`${origem.numero}-${origem.trecho}`} className="break-words">
+              {origem.numero}: “{origem.trecho}”
+            </li>
+          ))}
+        </ul>
+      )}
       <span>
         <Button size="sm" variant="ghost" icon={<IconTrash size={13} />} onClick={onRemover}>
           Remover Item <span className="sr-only">{numero}</span>

@@ -353,8 +353,9 @@ describe("alternativas de mercado", () => {
       }),
       http.post(`${urlDaApi}/procurement-processes/processo/market-alternatives/alt-1/items/proposal`, () =>
         HttpResponse.json({ items: [
-          { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null },
-          { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses." },
+          { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null,
+            premises: [{ number: "2.500", source: "rende 2.500 páginas" }] },
+          { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses.", premises: [] },
         ], warnings: ["A IA leu só os 100 primeiros itens da demanda."] })),
     )
     const { salvarItensDaSolucao, proporItensDaSolucao } = await carregarClienteLimpo()
@@ -370,7 +371,8 @@ describe("alternativas de mercado", () => {
     ] })
     await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual({
       itens: [
-        { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"] },
+        { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"],
+          origens: [{ numero: "2.500", trecho: "rende 2.500 páginas" }] },
         { descricao: "Mensalidade", unidade: "Mês", substitui: [], falta: "Informe os meses." },
       ],
       avisos: ["A IA leu só os 100 primeiros itens da demanda."],

@@ -98,7 +98,14 @@ import {
   darCienciaDaBaseDocumental,
   obterBaseDocumental,
 } from "@/lib/api/base-documental-client"
-import { revisarAta } from "@/lib/api/ata-client"
+import {
+  guardarLeituraDaAta,
+  listarLeiturasDaAta,
+  revisarAta,
+  tirarLeituraDaAta,
+  type LeituraParaGuardar,
+} from "@/lib/api/ata-client"
+import { sugerirItensDoPca, type PrevisaoDeclarada } from "@/lib/api/pca-client"
 import {
   analisarClausulasCondicionais,
   confirmarDivisao,
@@ -318,6 +325,7 @@ export const chaves = {
   sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
     ["sugestoes-de-codigo", processoId, itemId, texto] as const,
   catalogo: (texto: string, tipo: TipoDoCatalogo | "") => ["catalogo", texto, tipo] as const,
+  leiturasDaAta: (id: string) => ["leituras-da-ata", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
@@ -811,6 +819,30 @@ export function useRevisarAta(processoId: string) {
   return useMutation({ mutationFn: (arquivo: File) => acompanharIa(() => revisarAta(processoId, arquivo)) })
 }
 
+/** As leituras de Ata guardadas nas alternativas do processo. */
+export function useLeiturasDaAta(processoId: string) {
+  return useQuery({
+    queryKey: chaves.leiturasDaAta(processoId),
+    queryFn: () => listarLeiturasDaAta(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Guardar substitui a leitura da mesma alternativa; tirar a apaga. */
+export function useGuardarLeituraDaAta(processoId: string) {
+  const queryClient = useQueryClient()
+  const recarregar = () => queryClient.invalidateQueries({ queryKey: chaves.leiturasDaAta(processoId) })
+  const guardar = useMutation({
+    mutationFn: (leitura: LeituraParaGuardar) => guardarLeituraDaAta(processoId, leitura),
+    onSuccess: recarregar,
+  })
+  const tirar = useMutation({
+    mutationFn: (alternativaId: string) => tirarLeituraDaAta(processoId, alternativaId),
+    onSuccess: recarregar,
+  })
+  return { guardar, tirar }
+}
+
 /** O texto sem as cláusulas escolhidas. Não grava: quem escolheu confere e salva pelo caminho de sempre. */
 export function useTirarClausulas(processoId: string, tipo: TipoDocumento) {
   return useMutation({
@@ -1067,13 +1099,18 @@ export function usePrevisaoNoPca(processoId: string) {
     enabled: processoId !== "",
   })
   const marcar = useMutation({
-    mutationFn: (entrada: { demanda: string; codigo: string; nota?: string }) =>
+    mutationFn: (entrada: PrevisaoDeclarada) =>
       api.declararPrevisaoNoPca(processoId, entrada),
     // Aguarda a verificação recarregar (§139): sem isso o formulário fechava com a lista
     // ainda antiga, e o mesmo item podia ser informado de novo nesse intervalo.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chave }),
   })
   return { verificacao, marcar }
+}
+
+/** A IA procura no plano o item de cada demanda sem previsão. Não grava nada. */
+export function useSugerirItensDoPca(processoId: string) {
+  return useMutation({ mutationFn: () => acompanharIa(() => sugerirItensDoPca(processoId)) })
 }
 
 /** O PCA do órgão, na tela de configurações. */

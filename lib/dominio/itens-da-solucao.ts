@@ -32,6 +32,13 @@ export interface ItemProposto {
   conta?: string
   substitui: string[]
   falta?: string
+  /** De onde saiu cada número da conta que não é da demanda. */
+  origens?: OrigemDoNumero[]
+}
+
+export interface OrigemDoNumero {
+  numero: string
+  trecho: string
 }
 
 /** Uma linha do formulário, como a pessoa a digita. */
@@ -43,6 +50,7 @@ export interface LinhaDaSolucao {
   conta: string
   substitui: string[]
   falta?: string
+  origens?: OrigemDoNumero[]
 }
 
 export const LINHA_VAZIA: LinhaDaSolucao = {
@@ -80,6 +88,7 @@ export function linhasDaProposta(itens: readonly ItemProposto[]): LinhaDaSolucao
     conta: item.conta ?? "",
     substitui: item.substitui,
     ...(item.falta ? { falta: item.falta } : {}),
+    ...(item.origens ? { origens: item.origens } : {}),
   }))
 }
 

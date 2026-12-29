@@ -82,6 +82,7 @@ import {
 } from "@/lib/api/procurement-client"
 import {
   declararPrevisao,
+  type PrevisaoDeclarada,
   importarPlano,
   baixarPlano,
   planoVigente,
@@ -571,7 +572,7 @@ export async function getVerificacaoPca(processoId: string) {
 /** O servidor informa o item do PCA de uma demanda que a busca não encontrou. */
 export async function declararPrevisaoNoPca(
   processoId: string,
-  entrada: { demanda: string; codigo: string; nota?: string },
+  entrada: PrevisaoDeclarada,
 ) {
   return declararPrevisao(processoId, entrada)
 }

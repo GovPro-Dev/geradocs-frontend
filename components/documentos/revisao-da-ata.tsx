@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { GuardarLeituraDaAta } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { Lista } from "@/components/shared/lista"
 import { InlineSpinner } from "@/components/shared/estados"
 import type {
@@ -49,15 +50,17 @@ function textoDaVigencia(situacao: SituacaoDaVigencia, data: string | null): str
  * A leitura da ATA anexada na adesão pela IA (ADR 119; ADR-080 do back-end).
  *
  * <p>É apoio à conferência, e não parecer: a IA aponta o que a ATA diz, com o trecho que sustenta cada ponto, e quem
- * decide aderir é o servidor. A vigência é conferida pela data, no servidor. Nada é gravado: a leitura vale para o
- * arquivo que está na tela, e trocar o arquivo a descarta.
+ * decide aderir é o servidor. A vigência é conferida pela data, no servidor. A leitura vale para o arquivo que está na
+ * tela, e trocar o arquivo a descarta; guardar na alternativa é ato da pessoa, com o que ela conferiu.
  */
 export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arquivo: File | null }) {
   const revisar = useRevisarAta(processoId)
   const estadoDaIa = useEstadoDaIa()
   const motivoId = useId()
   // A leitura guarda o arquivo a que pertence: arquivo trocado, leitura descartada, sem efeito para limpar.
-  const [leitura, setLeitura] = useState<{ arquivo: File; dados: LeituraDaAta } | null>(null)
+  const [leitura, setLeitura] = useState<{ arquivo: File; dados: LeituraDaAta; vez: number } | null>(null)
+  // Cada leitura nova recomeça o formulário de guardar.
+  const vez = leitura?.vez ?? 0
   const atual = leitura && leitura.arquivo === arquivo ? leitura.dados : null
 
   const motivoDaIa =
@@ -67,12 +70,12 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
         ? "Nenhum modelo de IA configurado nesta instalação."
         : estadoDaIa === "sem-teto"
           ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA lê o texto da ATA e o compara com o objeto e os itens do processo. É apoio à conferência, e não parecer: nada é gravado."
+          : "A IA lê o texto da ATA e o compara com o objeto e os itens do processo. É apoio à conferência, e não parecer: nada é gravado sem você guardar."
   const iaIndisponivel = estadoDaIa !== "disponivel"
 
   if (!arquivo) return null
 
-  const pedir = () => revisar.mutate(arquivo, { onSuccess: (dados) => setLeitura({ arquivo, dados }) })
+  const pedir = () => revisar.mutate(arquivo, { onSuccess: (dados) => setLeitura({ arquivo, dados, vez: vez + 1 }) })
   // O limite do plano abre o aviso próprio (ADR 109): repetir aqui seria dizer a mesma coisa duas vezes.
   const erro = revisar.isError && !ehLimiteDaIa(revisar.error) ? revisar.error : null
 
@@ -138,9 +141,11 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
 
           {atual.textoCortado && (
             <InfoBanner tone="warning">
-              A ATA é longa e só o começo dela foi lido. Confira o restante no documento.
+              A ATA é longa, e a IA leu só as partes principais. Confira o restante no documento.
             </InfoBanner>
           )}
+
+          <GuardarLeituraDaAta key={vez} processoId={processoId} leitura={atual} />
 
           <p className="m-0 text-xs text-text-3">
             Leitura de apoio da IA, com o trecho da ATA que sustenta cada ponto. Não é parecer jurídico: a validade da

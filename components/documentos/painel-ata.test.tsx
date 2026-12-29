@@ -1,13 +1,31 @@
 import { HttpResponse, http } from "msw"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { PainelATA } from "@/components/documentos/paineis"
+import { Providers } from "@/components/shared/providers"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 const PROCESSO = documentoApi.processId
+
+const RAIZ = `${urlDaApi}/procurement-processes/${PROCESSO}`
+
+const ADESAO = { id: "alt-1", name: "Adesão à Ata", description: "Aderir", selected: false, items: [] }
+const COMPRA = { ...ADESAO, id: "alt-2", name: "Compra" }
+
+let guardadas: object[] = []
+let alternativas: object[] = []
+let gravada: unknown = null
+let recusa: string | null = null
+
+beforeEach(() => {
+  guardadas = []
+  alternativas = [COMPRA, ADESAO]
+  gravada = null
+  recusa = null
+})
 
 /** A resposta do servidor, com o que a IA leu na ATA; cada teste muda só o que importa para ele. */
 function leitura(parte: Record<string, unknown> = {}) {
@@ -23,6 +41,7 @@ function leitura(parte: Record<string, unknown> = {}) {
       { kind: "ITEMS", text: "A ATA registra pasta suspensa marmorizada.", quote: "Item 3 - Pasta suspensa marmorizada" },
     ],
     textTruncated: false,
+    items: [],
     ...parte,
   }
 }
@@ -30,6 +49,19 @@ function leitura(parte: Record<string, unknown> = {}) {
 function comServidor(resposta: () => Response | Promise<Response>, ia = true) {
   const pedidos: { arquivo: string | null; tipo: string | null }[] = []
   servidor.use(
+    http.get(`${RAIZ}/ata-readings`, () => HttpResponse.json(guardadas)),
+    http.get(`${RAIZ}/market-alternatives`, () => HttpResponse.json(alternativas)),
+    http.put(`${RAIZ}/market-alternatives/:a/ata-reading`, async ({ request, params }) => {
+      gravada = await request.json()
+      if (recusa) return HttpResponse.json({ title: "Falha", detail: recusa }, { status: 400 })
+      guardadas = [{ alternativeId: params.a, ...(gravada as object) }]
+      return HttpResponse.json(guardadas)
+    }),
+    http.delete(`${RAIZ}/market-alternatives/:a/ata-reading`, () => {
+      if (recusa) return HttpResponse.json({ title: "Falha", detail: recusa }, { status: 400 })
+      guardadas = []
+      return new HttpResponse(null, { status: 204 })
+    }),
     http.get(`${urlDaApi}/ai/status`, () => HttpResponse.json({ available: ia })),
     http.post(`${urlDaApi}/procurement-processes/:id/ata-review`, async ({ request }) => {
       const arquivo = (await request.formData()).get("file") as File | null
@@ -41,7 +73,7 @@ function comServidor(resposta: () => Response | Promise<Response>, ia = true) {
 }
 
 async function anexarAta(nome = "ata.pdf") {
-  renderizar(<PainelATA processoId={PROCESSO} />)
+  renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
   await userEvent.click(screen.getByRole("button", { name: "Anexar ATA" }))
   const arquivo = new File(["%PDF-1.4"], nome, { type: "application/pdf" })
   await userEvent.upload(document.querySelector("input[type=file]") as HTMLInputElement, arquivo)
@@ -56,7 +88,7 @@ async function anexarAta(nome = "ata.pdf") {
 describe("painel de adesão a ATA", () => {
   it("sem arquivo anexado não há botão de revisão", async () => {
     comServidor(() => HttpResponse.json(leitura()))
-    renderizar(<PainelATA processoId={PROCESSO} />)
+    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
     await userEvent.click(screen.getByRole("button", { name: "Anexar ATA" }))
 
     expect(screen.queryByRole("button", { name: /Revisar a ATA com IA/ })).not.toBeInTheDocument()
@@ -73,7 +105,7 @@ describe("painel de adesão a ATA", () => {
     expect(screen.getByText(/A vigência declarada vai até 30\/11\/2027: ainda não terminou\./)).toBeInTheDocument()
     expect(screen.getByText(/Como a ATA escreve: 30\/11\/2027/)).toBeInTheDocument()
     expect(screen.getByText("Prefeitura Municipal de Cidade Exemplo")).toBeInTheDocument()
-    expect(screen.getByText("registro de preços para aquisição de material de expediente")).toBeInTheDocument()
+    expect(screen.getAllByText("registro de preços para aquisição de material de expediente")).not.toHaveLength(0)
     expect(screen.getByText("Itens")).toBeInTheDocument()
     expect(screen.getByText("Item 3 - Pasta suspensa marmorizada")).toBeInTheDocument()
     // É apoio, e não parecer: a tela nunca diz que a ATA é válida.
@@ -138,7 +170,7 @@ describe("painel de adesão a ATA", () => {
     expect(screen.getByText("Outro Ponto")).toBeInTheDocument()
     expect(screen.queryByText(/Órgão gerenciador:/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Objeto da ATA:/)).not.toBeInTheDocument()
-    expect(screen.getByText(/só o começo dela foi lido/)).toBeInTheDocument()
+    expect(screen.getByText(/leu só as partes principais/)).toBeInTheDocument()
   })
 
   it("ATA sem achados mostra só a conclusão e a vigência", async () => {
@@ -197,5 +229,125 @@ describe("painel de adesão a ATA", () => {
     const botao = await screen.findByRole("button", { name: "Revisar a ATA com IA" })
     await waitFor(() => expect(botao).toBeDisabled())
     expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação.")
+  })
+
+  const ITENS = [
+    { description: "Papel A4", status: "COVERED", quote: "Item 1 papel A4", registeredQuantity: 500, unit: "Resma", unitPrice: 25.5 },
+    { description: "Caneta", status: "SHORT", registeredQuantity: 10 },
+    { description: "Grampo", status: "QUANTITY_TO_CHECK" },
+    { description: "Clipe", status: "NOT_FOUND" },
+    { description: "Pasta", status: "NOT_READ" },
+  ]
+  const REGISTRO = {
+    alternativeId: "alt-1",
+    label: "12/2026",
+    buyerName: "Município Gerenciador",
+    validUntil: "2027-11-30",
+    notices: ["A vigência do PNCP difere da do arquivo."],
+  }
+
+  async function lerAta(parte: Record<string, unknown>) {
+    comServidor(() => HttpResponse.json(leitura(parte)))
+    await anexarAta()
+    await userEvent.click(await screen.findByRole("button", { name: "Revisar a ATA com IA" }))
+  }
+
+  it("mostra cada item diante da ATA, e guarda na alternativa só o que a pessoa conferiu", async () => {
+    await lerAta({ items: ITENS, registry: REGISTRO })
+
+    expect(await screen.findByText("Na ATA")).toBeInTheDocument()
+    expect(screen.getByText("Quantidade Menor que a do Processo")).toBeInTheDocument()
+    expect(screen.getByText("Confira a Quantidade")).toBeInTheDocument()
+    expect(screen.getByText("Não Localizado na ATA")).toBeInTheDocument()
+    expect(screen.getByText("Não Comparado")).toBeInTheDocument()
+    expect(screen.getByText(/No PNCP: ATA 12\/2026, Município Gerenciador, vigente até 30\/11\/2027/)).toBeInTheDocument()
+    expect(screen.getByText("A vigência do PNCP difere da do arquivo.")).toBeInTheDocument()
+
+    // A alternativa que saiu desta ATA já vem escolhida.
+    expect(await screen.findByRole("button", { name: /Alternativa de Mercado/ })).toHaveTextContent("Adesão à Ata")
+    // A pessoa viu no arquivo que o grampo não está lá, e que o clipe está.
+    await userEvent.click(screen.getByRole("checkbox", { name: /Grampo/ }))
+    await userEvent.click(screen.getByRole("checkbox", { name: /Clipe/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Guardar na Alternativa" }))
+
+    const secao = await screen.findByRole("region", { name: "Leituras de ATA guardadas" })
+    expect(gravada).toEqual({
+      label: "12/2026",
+      managingBody: "Prefeitura Municipal de Cidade Exemplo",
+      validUntil: "2027-11-30",
+      ataObject: "registro de preços para aquisição de material de expediente",
+      items: [
+        { description: "Papel A4", covered: true, registeredQuantity: 500, unit: "Resma", unitPrice: 25.5 },
+        { description: "Caneta", covered: true, registeredQuantity: 10 },
+        { description: "Grampo", covered: false },
+        { description: "Clipe", covered: true },
+        // A pasta não foi comparada nem marcada: não é dita como ausente.
+      ],
+    })
+    expect(secao).toHaveTextContent("Adesão à Ata")
+    expect(secao).toHaveTextContent(/ATA 12\/2026, Prefeitura Municipal de Cidade Exemplo, vigente até 30\/11\/2027/)
+    expect(screen.getByText("Esta leitura substitui a que está guardada na alternativa.")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Tirar Leitura" }))
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Leituras de ATA guardadas" })).not.toBeInTheDocument())
+  })
+
+  it("sem a ATA no PNCP a pessoa escolhe a alternativa e completa o que a IA não leu", async () => {
+    await lerAta({ managingBody: undefined, ataObject: undefined, validityDate: undefined, validityStatus: "UNKNOWN" })
+    const guardar = await screen.findByRole("button", { name: "Guardar na Alternativa" })
+    expect(guardar).toBeDisabled()
+    expect(guardar).toHaveAccessibleDescription("Escolha a alternativa de mercado desta ATA.")
+
+    await userEvent.click(await screen.findByRole("button", { name: /Alternativa de Mercado/ }))
+    await userEvent.click(screen.getByRole("option", { name: "Adesão à Ata" }))
+    expect(guardar).toHaveAccessibleDescription("Informe o órgão gerenciador.")
+    await userEvent.type(screen.getByRole("textbox", { name: /Órgão Gerenciador/ }), "Município Vizinho")
+    await userEvent.type(screen.getByRole("textbox", { name: /Objeto da ATA/ }), "Papel")
+    recusa = "O processo está encerrado."
+    await userEvent.click(guardar)
+    expect(await screen.findByText("O processo está encerrado.")).toBeInTheDocument()
+
+    recusa = null
+    await userEvent.type(screen.getByRole("textbox", { name: /Número da ATA/ }), "7/2026")
+    await userEvent.click(guardar)
+    expect(await screen.findByText(/ATA 7\/2026, Município Vizinho, sem vigência informada/)).toBeInTheDocument()
+    expect(gravada).toEqual({ label: "7/2026", managingBody: "Município Vizinho", ataObject: "Papel", items: [] })
+
+    recusa = "Não foi possível tirar agora."
+    await userEvent.click(screen.getByRole("button", { name: "Tirar Leitura" }))
+    expect(await screen.findByText("Não foi possível tirar agora.")).toBeInTheDocument()
+  })
+
+  it("sem alternativa registrada, diz o que fazer antes de guardar", async () => {
+    alternativas = []
+    await lerAta({})
+    expect(await screen.findByText(/registre antes a adesão como alternativa de mercado/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Guardar na Alternativa" })).not.toBeInTheDocument()
+  })
+
+  it("as leituras guardadas aparecem sem anexar nada, e a falha ao carregá-las é dita", async () => {
+    guardadas = [
+      {
+        alternativeId: "alt-9",
+        managingBody: "Município Gerenciador",
+        items: [
+          { description: "Papel A4", covered: true, registeredQuantity: 500, unit: "Resma", unitPrice: 25.5 },
+          { description: "Clipe", covered: false },
+        ],
+      },
+    ]
+    comServidor(() => HttpResponse.json(leitura()))
+    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
+    const secao = await screen.findByRole("region", { name: "Leituras de ATA guardadas" })
+    expect(secao).toHaveTextContent("Alternativa de mercado")
+    expect(secao).toHaveTextContent(/Papel A4: 500 Resma · R\$\s25,50 por unidade/)
+    expect(secao).not.toHaveTextContent("Clipe")
+  })
+
+  it("a falha ao carregar as leituras guardadas é dita", async () => {
+    comServidor(() => HttpResponse.json(leitura()))
+    servidor.use(http.get(`${RAIZ}/ata-readings`, () => HttpResponse.json({}, { status: 500 })))
+    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
+    expect(await screen.findByText(/Não foi possível carregar as leituras de ATA guardadas/, {}, { timeout: 4000 })).toBeInTheDocument()
   })
 })
