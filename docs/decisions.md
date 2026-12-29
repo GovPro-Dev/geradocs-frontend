@@ -2421,6 +2421,13 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Sem fonte, a tela diz.** Com contratação parecida no PNCP, a fonte vem preenchida com o endereço.
 - **Processo encerrado** não mostra o quadro.
 
+## 190. A incorporação lê os dados só da versão vigente (29/12/2026)
+
+- **Contexto:** com duas versões do TR, o campo que a leitura não achava na vigente era preenchido com o texto da antiga. No teste de tela, a descrição veio de "Aquisição de cadeiras escolares", da versão 1, e a versão 2 já dizia "120 cadeiras giratórias".
+- **De cada tipo de documento conta só a versão vigente**, a última da lista (`fontesLidas`). O campo que ela não traz pode vir de outro documento vigente (o ETP, o DFD) ou fica vazio, para a IA ou para a pessoa completar.
+- **As versões antigas continuam incorporadas** e com a data lida, que serve para conferir a ordem.
+- **Vigente ainda em leitura, ou que não deu para ler:** a antiga não entra no lugar dela.
+
 ## 199. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
 > O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-187 e da ADR-188 do back-end.
