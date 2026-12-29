@@ -2196,6 +2196,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMarketAlternativeProposals"];
+        put?: never;
+        post: operations["proposeMarketAlternatives"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptMarketAlternativeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["discardMarketAlternativeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-alternatives": {
         parameters: {
             query?: never;
@@ -4293,6 +4341,17 @@ export interface components {
             rightMm: number;
             topMm: number;
         };
+        MarketAlternativeAcceptRequest: {
+            advantages?: string;
+            description: string;
+            disadvantages?: string;
+            name: string;
+            sourceReference?: string;
+        };
+        MarketAlternativeProposalsResponse: {
+            proposals: components["schemas"]["ProposedAlternative"][];
+            recommendation?: components["schemas"]["RecommendedAlternative"];
+        };
         MarketAlternativeRequest: {
             advantages?: string;
             description: string;
@@ -4786,6 +4845,15 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        ProposedAlternative: {
+            advantages?: string;
+            description: string;
+            disadvantages?: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sourceReference?: string;
+        };
         ProposedHomologation: {
             opening: string;
             /** Format: int32 */
@@ -4975,6 +5043,10 @@ export interface components {
         Reason: {
             findings: components["schemas"]["FindingLink"][];
             text: string;
+        };
+        RecommendedAlternative: {
+            name: string;
+            reason: string;
         };
         RecordFactsView: {
             appropriationInRecord: boolean;
@@ -9857,6 +9929,100 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationDetailResponse"];
+                };
+            };
+        };
+    };
+    listMarketAlternativeProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    proposeMarketAlternatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    acceptMarketAlternativeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketAlternativeAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    discardMarketAlternativeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
                 };
             };
         };

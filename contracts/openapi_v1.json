@@ -4539,6 +4539,52 @@
         "required" : [ "bottomMm", "leftMm", "rightMm", "topMm" ],
         "type" : "object"
       },
+      "MarketAlternativeAcceptRequest" : {
+        "properties" : {
+          "advantages" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "disadvantages" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "name" ],
+        "type" : "object"
+      },
+      "MarketAlternativeProposalsResponse" : {
+        "properties" : {
+          "proposals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProposedAlternative"
+            },
+            "type" : "array"
+          },
+          "recommendation" : {
+            "$ref" : "#/components/schemas/RecommendedAlternative"
+          }
+        },
+        "required" : [ "proposals" ],
+        "type" : "object"
+      },
       "MarketAlternativeRequest" : {
         "properties" : {
           "advantages" : {
@@ -5859,6 +5905,31 @@
         "required" : [ "createdAt", "documents", "id", "lastActivityAt", "modality", "objectDescription", "openConditioningFindings", "openFindings", "optionalDocuments", "optionalDocumentsDone", "organizationId", "origin", "processNumber", "requiredDocuments", "requiredDocumentsDone", "stage", "status", "updatedAt", "urgency", "version" ],
         "type" : "object"
       },
+      "ProposedAlternative" : {
+        "properties" : {
+          "advantages" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "disadvantages" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "id", "name" ],
+        "type" : "object"
+      },
       "ProposedHomologation" : {
         "properties" : {
           "opening" : {
@@ -6379,6 +6450,18 @@
           }
         },
         "required" : [ "findings", "text" ],
+        "type" : "object"
+      },
+      "RecommendedAlternative" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "reason" ],
         "type" : "object"
       },
       "RecordFactsView" : {
@@ -14713,6 +14796,138 @@
           }
         },
         "tags" : [ "manifestation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals" : {
+      "get" : {
+        "operationId" : "listMarketAlternativeProposals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      },
+      "post" : {
+        "operationId" : "proposeMarketAlternatives",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/accept" : {
+      "post" : {
+        "operationId" : "acceptMarketAlternativeProposal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "proposalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarketAlternativeAcceptRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/discard" : {
+      "post" : {
+        "operationId" : "discardMarketAlternativeProposal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "proposalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/market-alternatives" : {
