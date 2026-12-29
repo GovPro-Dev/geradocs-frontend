@@ -552,7 +552,7 @@ describe("a análise crítica", () => {
       ),
     )
 
-    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "1", "R$ 24,00", "R$ 24,00", "R$ 24,00", "R$ 24,00", "0,0%"])
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "1", "R$ 24,00", "R$ 24,00", "R$ 24,00", "R$ 24,00", ""])
     expect(texto).toContain("[Justificar a apuração sobre conjunto de menos de três preços")
     expect(texto).toContain("regulamento de pesquisa de preços do órgão")
   })

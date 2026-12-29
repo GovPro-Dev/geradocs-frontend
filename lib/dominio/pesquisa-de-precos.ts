@@ -524,7 +524,8 @@ export function textoDaAnaliseCritica(
 ): string {
   // A variação vem do servidor com uma casa; o texto a escreve como ele (PriceResearchContextAssembler.percentual).
   const umaCasa = (valor: number) => `${valor.toFixed(1).replace(".", ",")}%`
-  const percentual = (serie: SerieDePrecos) => umaCasa(serie.variacaoPercentual)
+  // Um preço só não varia: "0,0%" lê-se como série homogênea. A mesma regra do servidor (ADR-190).
+  const percentual = (serie: SerieDePrecos) => (serie.precos === 1 ? "" : umaCasa(serie.variacaoPercentual))
   // A coluna só existe quando o servidor mandou o coeficiente de algum item.
   const comCoeficiente = itens.some((item) => item.serie?.coeficienteDeVariacao !== undefined)
   const coeficiente = (serie: SerieDePrecos) =>

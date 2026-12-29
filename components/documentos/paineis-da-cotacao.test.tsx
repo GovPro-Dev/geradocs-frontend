@@ -1696,7 +1696,7 @@ describe("análise crítica", () => {
     await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
     const texto = setRascunho.mock.calls[0]?.[0] as string;
     expect(texto).toContain("na forma do Art. 23 da Lei nº 14.133/2021");
-    expect(texto).toContain("Papel A4 | 1 | R$ 24,00 | R$ 24,00 | R$ 24,00 | R$ 24,00 | 0,0%");
+    expect(texto).toContain("Papel A4 | 1 | R$ 24,00 | R$ 24,00 | R$ 24,00 | R$ 24,00 | ");
     expect(texto).toContain("Papel A4: [Justificar a apuração sobre conjunto de menos de três preços");
   });
 
