@@ -2115,3 +2115,10 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Escolher Esta Solução"** entra no painel das alternativas: antes só dava para marcar a escolhida ao cadastrar. É o mesmo botão que a branch da cotação já tem.
 - **Sem fonte, a tela diz.** Com contratação parecida no PNCP, a fonte vem preenchida com o endereço.
 - **Processo encerrado** não mostra o quadro.
+
+## 190. A incorporação lê os dados só da versão vigente (29/12/2026)
+
+- **Contexto:** com duas versões do TR, o campo que a leitura não achava na vigente era preenchido com o texto da antiga. No teste de tela, a descrição veio de "Aquisição de cadeiras escolares", da versão 1, e a versão 2 já dizia "120 cadeiras giratórias".
+- **De cada tipo de documento conta só a versão vigente**, a última da lista (`fontesLidas`). O campo que ela não traz pode vir de outro documento vigente (o ETP, o DFD) ou fica vazio, para a IA ou para a pessoa completar.
+- **As versões antigas continuam incorporadas** e com a data lida, que serve para conferir a ordem.
+- **Vigente ainda em leitura, ou que não deu para ler:** a antiga não entra no lugar dela.
