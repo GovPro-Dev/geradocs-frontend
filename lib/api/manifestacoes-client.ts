@@ -717,6 +717,7 @@ const SITUACOES_DA_CONFERENCIA: Record<
 > = {
   NO_DIVERGENCE: "sem_divergencia",
   ALREADY_IN_RECORD: "nos_autos",
+  ALREADY_IN_TEXT: "no_texto",
   POSSIBLE_DIVERGENCE: "possivel_divergencia",
   UNDETERMINED: "indeterminada",
 };

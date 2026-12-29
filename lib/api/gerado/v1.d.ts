@@ -1220,6 +1220,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/ata-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAtaReadings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/ata-review": {
         parameters: {
             query?: never;
@@ -2180,6 +2196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/instrument-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["instrumentDecisions"];
+        put: operations["saveInstrumentDecisions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/items/{itemId}/catalog-suggestions": {
         parameters: {
             query?: never;
@@ -2628,6 +2660,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMarketAlternativeProposals"];
+        put?: never;
+        post: operations["proposeMarketAlternatives"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptMarketAlternativeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["discardMarketAlternativeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/market-alternatives": {
         parameters: {
             query?: never;
@@ -2655,6 +2735,22 @@ export interface paths {
         put: operations["updateMarketAlternative"];
         post?: never;
         delete: operations["removeMarketAlternative"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/ata-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["acceptAtaReading"];
+        post?: never;
+        delete: operations["removeAtaReading"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2912,6 +3008,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["declare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/pca/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggestPcaItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3501,6 +3613,11 @@ export interface components {
             remainingAmount?: number;
             spentAmount: number;
         };
+        AiCompletionConflict: {
+            /** @enum {string} */
+            field: "DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER";
+            options: components["schemas"]["AiCompletionOption"][];
+        };
         AiCompletionDocument: {
             /** Format: int32 */
             characters: number;
@@ -3512,6 +3629,11 @@ export interface components {
             /** Format: int32 */
             count: number;
             marker: string;
+        };
+        AiCompletionOption: {
+            excerpt: string;
+            origin: string;
+            value: string;
         };
         AiCompletionSource: {
             current: boolean;
@@ -3534,6 +3656,12 @@ export interface components {
             origin: string;
             value: string;
         };
+        AiCompletionWarning: {
+            excerpt: string;
+            /** @enum {string} */
+            kind: "CONFIDENTIAL_BUDGET";
+            origin: string;
+        };
         AiDraftEvidence: {
             fact: string;
             source: string;
@@ -3549,6 +3677,7 @@ export interface components {
             proposalId: string;
             sectionCode: string;
             sectionTitle: string;
+            sectionsRead: components["schemas"]["SectionRead"][];
             suggestions: string[];
             warnings: string[];
         };
@@ -3685,12 +3814,15 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ArchiveSuggestionDraftSectionResponse: {
             citations: components["schemas"]["ResponseDispatchCitationResponse"][];
             drafted: boolean;
             /** Format: int32 */
             item: number;
+            lines: components["schemas"]["SourcedLine"][];
+            notice?: string;
             reason?: string;
         };
         ArchiveSuggestionProposalResponse: {
@@ -3699,8 +3831,10 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ArchiveSuggestionRequest: {
+            confidentialAcknowledged?: boolean;
             /** Format: int32 */
             expectedVersion?: number;
             text?: string;
@@ -3773,13 +3907,66 @@ export interface components {
             quote: string;
             text: string;
         };
+        AtaItemView: {
+            description: string;
+            quote?: string;
+            registeredQuantity?: number;
+            /** @enum {string} */
+            status: "COVERED" | "NOT_FOUND" | "NOT_READ" | "QUANTITY_TO_CHECK" | "SHORT";
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingItemRequest: {
+            covered: boolean;
+            description: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingItemView: {
+            covered: boolean;
+            description: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingRequest: {
+            ataObject?: string;
+            items: components["schemas"]["AtaReadingItemRequest"][];
+            label?: string;
+            managingBody: string;
+            /** Format: date */
+            validUntil?: string;
+        };
+        AtaReadingResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            ataObject?: string;
+            items: components["schemas"]["AtaReadingItemView"][];
+            label?: string;
+            managingBody: string;
+            /** Format: date */
+            validUntil?: string;
+        };
+        AtaRegistryView: {
+            adhesion?: boolean;
+            /** Format: uuid */
+            alternativeId: string;
+            buyerName: string;
+            label: string;
+            notices: string[];
+            /** Format: date */
+            validUntil: string;
+        };
         AtaReviewResponse: {
             ataObject?: string;
             /** @enum {string} */
             compatibility: "COMPATIBLE" | "INCOMPATIBLE" | "PARTIAL" | "UNDETERMINED";
             compatibilityReason: string;
             findings: components["schemas"]["AtaFindingView"][];
+            items: components["schemas"]["AtaItemView"][];
             managingBody?: string;
+            registry?: components["schemas"]["AtaRegistryView"];
             textTruncated: boolean;
             /** Format: date */
             validityDate?: string;
@@ -3959,6 +4146,10 @@ export interface components {
             /** Format: int32 */
             responseVersion: number;
         };
+        CalculationPremise: {
+            number: string;
+            source: string;
+        };
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
@@ -4043,7 +4234,9 @@ export interface components {
             sectionTitle: string;
         };
         ClauseSuggestionView: {
+            byRule: boolean;
             clauseId: string;
+            evidence?: string;
             reason: string;
             /** @enum {string} */
             verdict: "LIKELY_APPLICABLE" | "LIKELY_NOT_APPLICABLE" | "UNDETERMINED";
@@ -4086,6 +4279,7 @@ export interface components {
             alternative: boolean;
             /** Format: int32 */
             firstLine: number;
+            group?: string;
             id: string;
             /** Format: int32 */
             lastLine: number;
@@ -4144,6 +4338,7 @@ export interface components {
             /** Format: int32 */
             page?: number;
             text?: string;
+            unread?: boolean;
         };
         ConfirmedReadingItem: {
             finding?: components["schemas"]["ManifestationFindingRequest"];
@@ -4261,6 +4456,7 @@ export interface components {
             demand: string;
             itemCode: string;
             note?: string;
+            suggestedByAi?: boolean;
         };
         DefineAiBudgetRequest: {
             limitAmount: number;
@@ -4425,7 +4621,7 @@ export interface components {
         };
         DocumentFindingItem: {
             /** @enum {string} */
-            checkSituation?: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            checkSituation?: "ALREADY_IN_RECORD" | "ALREADY_IN_TEXT" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
             finding: components["schemas"]["ManifestationFindingResponse"];
             holdBack?: string;
             manifestation: string;
@@ -4688,12 +4884,14 @@ export interface components {
         FindingCheckPreviewItem: {
             detections: string[];
             excerpt: string;
+            facts: string[];
             /** Format: uuid */
             findingId: string;
             fits: boolean;
             /** Format: int32 */
             position: number;
             regulations: string[];
+            sections: string[];
             summary: string;
             withoutRegulation: boolean;
         };
@@ -4708,6 +4906,7 @@ export interface components {
             maxCalls: number;
             /** Format: int32 */
             maxTextLength: number;
+            notice?: string;
             process: components["schemas"]["ProcessSentView"];
         };
         FindingCheckRequestBody: {
@@ -4720,6 +4919,7 @@ export interface components {
             checked: string[];
             findings: components["schemas"]["FindingCheckItem"][];
             notChecked: string[];
+            notice?: string;
         };
         FindingLink: {
             /** Format: uuid */
@@ -4745,6 +4945,7 @@ export interface components {
             /** @enum {string} */
             kind?: "DECLARED" | "EXACT" | "TERMS" | "WIDENED";
             quantity?: number;
+            suggestion?: components["schemas"]["SimilarPlanItem"];
             unit?: string;
         };
         FontePublicada: {
@@ -4860,6 +5061,7 @@ export interface components {
             guidanceWarnings: string[];
             /** Format: uuid */
             proposalId: string;
+            sectionsRead: components["schemas"]["SectionRead"][];
             suggestions: string[];
             text: string;
         };
@@ -4905,18 +5107,37 @@ export interface components {
             acknowledged: boolean;
             documents: components["schemas"]["AiCompletionSource"][];
             fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** @enum {string} */
+            modality?: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
             /** Format: uuid */
             readingId?: string;
         };
         IncorporationAiCompletionResponse: {
             /** Format: int32 */
             characters: number;
+            conflicts: components["schemas"]["AiCompletionConflict"][];
             documents: components["schemas"]["AiCompletionDocument"][];
             masked: components["schemas"]["AiCompletionMasked"][];
             missing: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
             /** Format: uuid */
             readingId?: string;
             suggestions: components["schemas"]["AiCompletionSuggestion"][];
+            warnings: components["schemas"]["AiCompletionWarning"][];
+        };
+        InstrumentDecisionsBody: {
+            /** @enum {string} */
+            accreditationHypothesis?: "DYNAMIC_MARKET" | "PARALLEL_NON_EXCLUSIVE" | "THIRD_PARTY_SELECTION";
+            ataAdhesion?: boolean;
+            ataMinimumQuantity?: string;
+            ataRenewal?: boolean;
+            /** Format: int32 */
+            ataTermMonths?: number;
+            bidInterval?: string;
+            /** @enum {string} */
+            disputeMode?: "CLOSED" | "CLOSED_OPEN" | "OPEN" | "OPEN_CLOSED";
+            platform?: string;
+            priceRegistration?: boolean;
+            publicBudget?: boolean;
         };
         Item: {
             /** @enum {string} */
@@ -4951,8 +5172,10 @@ export interface components {
             /** @enum {string} */
             regulationScope?: "GENERAL" | "ORGANIZATION";
             regulationVersions?: string;
+            sectionExcerpt?: string;
+            sectionOrigin?: string;
             /** @enum {string} */
-            situation: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            situation: "ALREADY_IN_RECORD" | "ALREADY_IN_TEXT" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
             withoutRegulation: boolean;
         };
         LeadReceivedResponse: {
@@ -5150,6 +5373,7 @@ export interface components {
             /** Format: int32 */
             calls: number;
             homologation?: components["schemas"]["ImageHomologation"];
+            interrupted: boolean;
             linkedAlready: boolean;
             moreFindings: boolean;
             /** Format: int32 */
@@ -5163,6 +5387,7 @@ export interface components {
             revision: number;
             /** Format: int64 */
             sentBytes: number;
+            uncovered: components["schemas"]["UncoveredParagraph"][];
         };
         ManifestationReadingConfirmationRequest: {
             homologation?: components["schemas"]["ConfirmedHomologation"];
@@ -5209,6 +5434,7 @@ export interface components {
             /** Format: int32 */
             calls: number;
             homologation?: components["schemas"]["ProposedHomologation"];
+            interrupted: boolean;
             leftOver?: components["schemas"]["ReadingLeftOver"];
             linkedAlready: boolean;
             moreFindings: boolean;
@@ -5217,6 +5443,7 @@ export interface components {
             revision: number;
             /** Format: int32 */
             sentParagraphs: number;
+            uncovered: components["schemas"]["UncoveredParagraph"][];
         };
         ManifestationResponse: {
             /** Format: date-time */
@@ -5274,6 +5501,17 @@ export interface components {
             leftMm: number;
             rightMm: number;
             topMm: number;
+        };
+        MarketAlternativeAcceptRequest: {
+            advantages?: string;
+            description: string;
+            disadvantages?: string;
+            name: string;
+            sourceReference?: string;
+        };
+        MarketAlternativeProposalsResponse: {
+            proposals: components["schemas"]["ProposedAlternative"][];
+            recommendation?: components["schemas"]["RecommendedAlternative"];
         };
         MarketAlternativeRequest: {
             advantages?: string;
@@ -5629,6 +5867,18 @@ export interface components {
             /** Format: int32 */
             year: number;
         };
+        PcaSuggestionView: {
+            code?: string;
+            demand: string;
+            description: string;
+            itemCode: string;
+            reason: string;
+            unit?: string;
+        };
+        PcaSuggestionsResponse: {
+            items: components["schemas"]["PcaSuggestionView"][];
+            warnings: string[];
+        };
         PcaVerificationResponse: {
             citable: boolean;
             citation?: string;
@@ -5864,12 +6114,14 @@ export interface components {
         };
         ProcessSentView: {
             appropriation: boolean;
+            contexts: string[];
             documents: string[];
             estimatedValue: string;
             legalBasis?: string;
             modality: string;
             nature?: string;
             object: string;
+            urgent: boolean;
         };
         ProcessStatisticsResponse: {
             /** Format: int64 */
@@ -5973,6 +6225,15 @@ export interface components {
             itemId?: string;
             unitPrice?: number;
         };
+        ProposedAlternative: {
+            advantages?: string;
+            description: string;
+            disadvantages?: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sourceReference?: string;
+        };
         ProposedHomologation: {
             opening: string;
             /** Format: int32 */
@@ -5984,6 +6245,7 @@ export interface components {
             calculation?: string;
             description: string;
             note?: string;
+            premises: components["schemas"]["CalculationPremise"][];
             quantity?: number;
             replaces: string[];
             unit: string;
@@ -6135,17 +6397,23 @@ export interface components {
             verdicts: components["schemas"]["PublicPriceVerdictView"][];
         };
         PublicPriceTriageView: {
+            byRule: boolean;
+            missing?: string;
             note?: string;
             /** @enum {string} */
             reason: "COMPATIBLE_PRODUCT" | "DIFFERENT_SCOPE" | "DIFFERENT_SPECIFICATION" | "DIFFERENT_UNIT" | "INSUFFICIENT_DESCRIPTION" | "KIT_OR_BUNDLE" | "SAME_OBJECT";
+            undetermined: boolean;
             /** @enum {string} */
             verdict: "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
         };
         PublicPriceVerdictView: {
+            byRule: boolean;
+            missing?: string;
             note?: string;
             /** @enum {string} */
             reason: "COMPATIBLE_PRODUCT" | "DIFFERENT_SCOPE" | "DIFFERENT_SPECIFICATION" | "DIFFERENT_UNIT" | "INSUFFICIENT_DESCRIPTION" | "KIT_OR_BUNDLE" | "SAME_OBJECT";
             recordId: string;
+            undetermined: boolean;
             /** @enum {string} */
             verdict: "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
         };
@@ -6315,6 +6583,7 @@ export interface components {
         ReadingProposal: {
             /** Format: int32 */
             alreadyRecordedItem?: number;
+            conditionNotice?: string;
             conditionedByHomologation: boolean;
             conditionsProgress: boolean;
             excerpt: string;
@@ -6323,18 +6592,27 @@ export interface components {
             index: number;
             /** Format: int32 */
             page?: number;
+            refersTo: components["schemas"]["ReferredItem"][];
+            sectionSuggested: boolean;
             summary: string;
             /** @enum {string} */
             targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             targetSectionCode?: string;
             targetSectionTitle?: string;
+            /** @enum {string} */
+            unplannedDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
         };
         Reason: {
             findings: components["schemas"]["FindingLink"][];
             text: string;
         };
+        RecommendedAlternative: {
+            name: string;
+            reason: string;
+        };
         RecordFactsView: {
             appropriationInRecord: boolean;
+            otherPieces: string[];
             requestedInRecord: components["schemas"]["DocumentInRecordView"][];
             similarAttended: components["schemas"]["SimilarFindingView"][];
         };
@@ -6349,6 +6627,17 @@ export interface components {
         };
         ReferenceCityResponse: {
             city?: components["schemas"]["MunicipalityView"];
+        };
+        ReferredItem: {
+            item: string;
+            manifestation: string;
+            /** Format: uuid */
+            manifestationId: string;
+            /** Format: int32 */
+            position?: number;
+            /** @enum {string} */
+            status?: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            text?: string;
         };
         RefusedItem: {
             /** Format: uuid */
@@ -6568,9 +6857,11 @@ export interface components {
             /** Format: int32 */
             findingsTotal: number;
             items: components["schemas"]["ResponseDispatchDraftItemResponse"][];
+            notice?: string;
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ResponseDispatchFileResponse: {
             /** Format: int64 */
@@ -6589,8 +6880,10 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ResponseDispatchRequest: {
+            confidentialAcknowledged?: boolean;
             /** Format: int32 */
             expectedVersion?: number;
             text?: string;
@@ -6648,6 +6941,8 @@ export interface components {
             document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             documentLabel: string;
             earlierLabel: string;
+            /** @enum {string} */
+            earlierStatus: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
             findingId: string;
             label: string;
             sectionTitle: string;
@@ -6718,6 +7013,14 @@ export interface components {
             change: "ADDED" | "CHANGED" | "REMOVED" | "UNCHANGED";
             currentText?: string;
             previousText?: string;
+            sectionCode: string;
+            title: string;
+        };
+        SectionRead: {
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            hash: string;
+            partial: boolean;
             sectionCode: string;
             title: string;
         };
@@ -6817,6 +7120,15 @@ export interface components {
             sent: number[];
             suggestions: components["schemas"]["SegmentationAiSuggestion"][];
             truncated: number[];
+            unplaced: components["schemas"]["SegmentationAiUnplaced"][];
+        };
+        SegmentationAiUnplaced: {
+            /** Format: int32 */
+            block: number;
+            /** @enum {string} */
+            cause: "HAS_CONTENT" | "NOT_READ" | "NO_SUGGESTION" | "START_NOT_FOUND" | "SUBJECT_CONFLICT" | "UNKNOWN_SECTION";
+            /** Format: int32 */
+            start?: number;
         };
         SessionResponse: {
             activeMembership?: components["schemas"]["MembershipResponse"];
@@ -6858,6 +7170,11 @@ export interface components {
             message?: string;
             /** @enum {string} */
             state: "EMPTY" | "READY";
+        };
+        SimilarPlanItem: {
+            code?: string;
+            description: string;
+            itemCode: string;
         };
         SimilarPurchaseCandidateView: {
             alreadyImported: boolean;
@@ -6987,6 +7304,10 @@ export interface components {
             empty?: boolean;
             sorted?: boolean;
             unsorted?: boolean;
+        };
+        SourcedLine: {
+            sources: string[];
+            text: string;
         };
         StaffMemberResponse: {
             cpf: string;
@@ -7180,6 +7501,7 @@ export interface components {
             /** Format: int32 */
             page: number;
             text: string;
+            unread: boolean;
         };
         TransferUserOrganizationRequest: {
             confirmed: boolean;
@@ -7190,6 +7512,13 @@ export interface components {
             reason: string;
             /** Format: uuid */
             sourceOrganizationId: string;
+        };
+        UncoveredParagraph: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            paragraph: number;
         };
         UnionTransferRequest: {
             unionVoluntaryTransfer?: boolean;
@@ -9756,6 +10085,28 @@ export interface operations {
             };
         };
     };
+    listAtaReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AtaReadingResponse"][];
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -11564,6 +11915,54 @@ export interface operations {
             };
         };
     };
+    instrumentDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstrumentDecisionsBody"];
+                };
+            };
+        };
+    };
+    saveInstrumentDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstrumentDecisionsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstrumentDecisionsBody"];
+                };
+            };
+        };
+    };
     suggestCatalogCodes: {
         parameters: {
             query?: {
@@ -12416,6 +12815,100 @@ export interface operations {
             };
         };
     };
+    listMarketAlternativeProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    proposeMarketAlternatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    acceptMarketAlternativeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketAlternativeAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
+    discardMarketAlternativeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeProposalsResponse"];
+                };
+            };
+        };
+    };
     listMarketAlternatives: {
         parameters: {
             query?: never;
@@ -12505,6 +12998,54 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    acceptAtaReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtaReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AtaReadingResponse"][];
+                };
+            };
+        };
+    };
+    removeAtaReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12961,6 +13502,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PcaVerificationResponse"];
+                };
+            };
+        };
+    };
+    suggestPcaItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PcaSuggestionsResponse"];
                 };
             };
         };

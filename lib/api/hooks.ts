@@ -168,6 +168,10 @@ import {
   removerAlternativaDeMercado,
   proporItensDaSolucao,
   salvarItensDaSolucao,
+  aceitarProposta,
+  descartarProposta,
+  listarPropostasDeAlternativa,
+  proporAlternativas,
   registrarDfd,
   removerColeta,
   consultarPrecoDeReferencia,
@@ -178,6 +182,7 @@ import {
   removerDotacao,
   type DadosDaColeta,
   type IndiceDeAtualizacao,
+  type AlternativaProposta,
   type DadosDaAlternativaDeMercado,
   type DadosDaDotacao,
   type ItemDoDfd,
@@ -317,6 +322,7 @@ export const chaves = {
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
+  alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
   tetoDeIa: (entidadeId: string) => ["teto-de-ia", entidadeId] as const,
@@ -2587,6 +2593,45 @@ export function useRemoverAlternativaDeMercado(processoId: string) {
   return useMutation({
     mutationFn: (id: string) => removerAlternativaDeMercado(processoId, id),
     onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** As alternativas que a IA propôs e esperam decisão (ADR 189). */
+export function usePropostasDeAlternativa(processoId: string) {
+  return useQuery({
+    queryKey: chaves.alternativasPropostas(processoId),
+    queryFn: () => listarPropostasDeAlternativa(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+export function useProporAlternativas(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => proporAlternativas(processoId),
+    onSuccess: (propostas) => queryClient.setQueryData(chaves.alternativasPropostas(processoId), propostas),
+  })
+}
+
+export function useAceitarProposta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (proposta: AlternativaProposta) => aceitarProposta(processoId, proposta),
+    onSuccess: (propostas) => {
+      queryClient.setQueryData(chaves.alternativasPropostas(processoId), propostas)
+      recarregarAlternativas(queryClient, processoId)
+    },
+    // Outra aba pode ter decidido antes: a lista volta a ser a do servidor.
+    onError: () => void queryClient.invalidateQueries({ queryKey: chaves.alternativasPropostas(processoId) }),
+  })
+}
+
+export function useDescartarProposta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => descartarProposta(processoId, id),
+    onSuccess: (propostas) => queryClient.setQueryData(chaves.alternativasPropostas(processoId), propostas),
+    onError: () => void queryClient.invalidateQueries({ queryKey: chaves.alternativasPropostas(processoId) }),
   })
 }
 

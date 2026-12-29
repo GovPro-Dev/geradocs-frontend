@@ -2411,6 +2411,16 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Na etapa final**, a sugestão não conferida aparece entre os avisos do texto (`sugestao_da_ia`). "Ciente" a dá por conferida. Nada trava.
 - **"Completar com IA"** fica ao lado de "Gerar com IA" quando a seção tem texto. Ele pede o modo `COMPLETE`: o texto fica e a IA só acrescenta o que falta, com o acréscimo como sugestão a conferir. O resultado entra como o do "Gerar com IA", com "Desfazer"; salvar aceita.
 
+## 189. Alternativas do ETP 5 propostas pela IA, num quadro próprio (28/12/2026)
+
+- **Contexto:** sem alternativa cadastrada, o ETP 5 saía com uma lacuna. A IA passa a propor alternativas, mas proposta não é pesquisa e não pode se misturar ao que o servidor registrou (ADR-177 do back-end).
+- **Quadro separado** (`AlternativasPropostas`), logo abaixo de "Alternativas Pesquisadas". É um componente à parte porque aquele painel também está mudando na branch da cotação.
+- **Três ações por proposta:** "Aceitar", "Editar Antes de Aceitar" e "Descartar". Aceitar acrescenta ao levantamento. Nada do que já está lá muda.
+- **A recomendação vem com o motivo e não escolhe.** A aceita entra sem ser a solução escolhida, mesmo a recomendada.
+- **"Escolher Esta Solução"** entra no painel das alternativas: antes só dava para marcar a escolhida ao cadastrar. É o mesmo botão que a branch da cotação já tem.
+- **Sem fonte, a tela diz.** Com contratação parecida no PNCP, a fonte vem preenchida com o endereço.
+- **Processo encerrado** não mostra o quadro.
+
 ## 199. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
 
 > O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-187 e da ADR-188 do back-end.
@@ -2432,7 +2442,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Releitura.** A gravação do DFD relê a demanda, os preços e a conferência, e a tela não guarda o id do item entre elas. O rascunho do preço e o do pedido de cotação descartam o item que saiu da demanda. O item que só mudou vai com a descrição e a unidade de agora, e a tela pede para conferir o valor. Mudança de preço, forma, índice ou conclusão, inclusive a Cotação feita fora, relê o valor em todas as telas, inclusive no PCA.
 - **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx`, `buscas-realizadas.tsx`, `retirada-do-preco.tsx`, `copia-do-registro.tsx`, `components/shared/motivo-opcional.tsx`, `valor-preliminar.tsx` e `lib/documentos/fontes-da-ia.ts`.
 
-### 189.1 Telas dos documentos, dos processos e do estudo de mercado
+### 199.1 Telas dos documentos, dos processos e do estudo de mercado
 
 - **Pesquisa de preços na etapa final** do edital, do aviso e do TR: os avisos vêm junto dos que já existiam, com "Abrir a Cotação", e são relidos quando a publicação do edital é declarada ou desfeita. Não têm "Ciente": somem quando a pesquisa é refeita.
 - **Seção escrita com preços antigos:** o aviso fica na seção da Cotação, e a conclusão lista as seções com atalho para cada uma. Concluir segue liberado.

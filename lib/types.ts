@@ -1558,7 +1558,7 @@ export interface ConfirmacaoDaLeituraDaImagem {
 
 /* ── Conferência dos apontamentos (ADR-113 do back-end) ─────────────────── */
 
-export type SituacaoDaConferencia = "sem_divergencia" | "nos_autos" | "possivel_divergencia" | "indeterminada"
+export type SituacaoDaConferencia = "sem_divergencia" | "nos_autos" | "no_texto" | "possivel_divergencia" | "indeterminada"
 
 /** O que o código acha nos autos, sem IA. */
 export interface FatosDosAutos {

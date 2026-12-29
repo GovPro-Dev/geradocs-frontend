@@ -78,6 +78,7 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
+import { AlternativasPropostas } from "@/components/documentos/alternativas-propostas"
 import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import {
   foiDispensada,
@@ -1431,6 +1432,7 @@ export default function EditorDocumento() {
           {/* A adesão à ATA e as alternativas de mercado são ferramentas distintas da seção V. */}
           {active?.painel === "ata" && !encerrado && <PainelATA processoId={processoId} />}
           {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
+          {active?.painel === "ata" && <AlternativasPropostas processoId={processoId} />}
 
           {/*
             As seções da Cotação. A pesquisa de preços é uma só: fontes, preços

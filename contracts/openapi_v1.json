@@ -65,6 +65,22 @@
         "required" : [ "available", "defined", "spentAmount" ],
         "type" : "object"
       },
+      "AiCompletionConflict" : {
+        "properties" : {
+          "field" : {
+            "enum" : [ "DEMAND_OBJECT", "DEPARTMENT", "DESCRIPTION", "ESTIMATED_VALUE", "LEGAL_BASIS", "NATURE", "PROCESS_NUMBER" ],
+            "type" : "string"
+          },
+          "options" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionOption"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "field", "options" ],
+        "type" : "object"
+      },
       "AiCompletionDocument" : {
         "properties" : {
           "characters" : {
@@ -93,6 +109,21 @@
           }
         },
         "required" : [ "count", "marker" ],
+        "type" : "object"
+      },
+      "AiCompletionOption" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "origin", "value" ],
         "type" : "object"
       },
       "AiCompletionSource" : {
@@ -150,6 +181,22 @@
         "required" : [ "display", "excerpt", "field", "origin", "value" ],
         "type" : "object"
       },
+      "AiCompletionWarning" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "CONFIDENTIAL_BUDGET" ],
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "excerpt", "kind", "origin" ],
+        "type" : "object"
+      },
       "AiDraftEvidence" : {
         "properties" : {
           "fact" : {
@@ -205,6 +252,12 @@
           "sectionTitle" : {
             "type" : "string"
           },
+          "sectionsRead" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SectionRead"
+            },
+            "type" : "array"
+          },
           "suggestions" : {
             "items" : {
               "type" : "string"
@@ -218,7 +271,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "suggestions", "warnings" ],
+        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "sectionsRead", "suggestions", "warnings" ],
         "type" : "object"
       },
       "AiProposalSummaryResponse" : {
@@ -578,6 +631,9 @@
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "warning" : {
+            "type" : "string"
           }
         },
         "required" : [ "calls", "openFindings", "sections", "sentFindings", "text", "version" ],
@@ -598,11 +654,20 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SourcedLine"
+            },
+            "type" : "array"
+          },
+          "notice" : {
+            "type" : "string"
+          },
           "reason" : {
             "type" : "string"
           }
         },
-        "required" : [ "citations", "drafted", "item" ],
+        "required" : [ "citations", "drafted", "item", "lines" ],
         "type" : "object"
       },
       "ArchiveSuggestionProposalResponse" : {
@@ -617,6 +682,9 @@
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "warning" : {
+            "type" : "string"
           }
         },
         "required" : [ "openFindings", "text", "version" ],
@@ -624,6 +692,9 @@
       },
       "ArchiveSuggestionRequest" : {
         "properties" : {
+          "confidentialAcknowledged" : {
+            "type" : "boolean"
+          },
           "expectedVersion" : {
             "format" : "int32",
             "type" : "integer"
@@ -810,6 +881,170 @@
         "required" : [ "kind", "quote", "text" ],
         "type" : "object"
       },
+      "AtaItemView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          },
+          "registeredQuantity" : {
+            "type" : "number"
+          },
+          "status" : {
+            "enum" : [ "COVERED", "NOT_FOUND", "NOT_READ", "QUANTITY_TO_CHECK", "SHORT" ],
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "description", "status" ],
+        "type" : "object"
+      },
+      "AtaReadingItemRequest" : {
+        "properties" : {
+          "covered" : {
+            "type" : "boolean"
+          },
+          "description" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "registeredQuantity" : {
+            "exclusiveMinimum" : 0,
+            "type" : "number"
+          },
+          "unit" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "exclusiveMinimum" : 0,
+            "type" : "number"
+          }
+        },
+        "required" : [ "covered", "description" ],
+        "type" : "object"
+      },
+      "AtaReadingItemView" : {
+        "properties" : {
+          "covered" : {
+            "type" : "boolean"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "registeredQuantity" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "covered", "description" ],
+        "type" : "object"
+      },
+      "AtaReadingRequest" : {
+        "properties" : {
+          "ataObject" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AtaReadingItemRequest"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "label" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "managingBody" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "managingBody" ],
+        "type" : "object"
+      },
+      "AtaReadingResponse" : {
+        "properties" : {
+          "alternativeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ataObject" : {
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AtaReadingItemView"
+            },
+            "type" : "array"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "managingBody" : {
+            "type" : "string"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "alternativeId", "items", "managingBody" ],
+        "type" : "object"
+      },
+      "AtaRegistryView" : {
+        "properties" : {
+          "adhesion" : {
+            "type" : "boolean"
+          },
+          "alternativeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "buyerName" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "notices" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "validUntil" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "alternativeId", "buyerName", "label", "notices", "validUntil" ],
+        "type" : "object"
+      },
       "AtaReviewResponse" : {
         "properties" : {
           "ataObject" : {
@@ -828,8 +1063,17 @@
             },
             "type" : "array"
           },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AtaItemView"
+            },
+            "type" : "array"
+          },
           "managingBody" : {
             "type" : "string"
+          },
+          "registry" : {
+            "$ref" : "#/components/schemas/AtaRegistryView"
           },
           "textTruncated" : {
             "type" : "boolean"
@@ -846,7 +1090,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "compatibility", "compatibilityReason", "findings", "textTruncated", "validityStatus" ],
+        "required" : [ "compatibility", "compatibilityReason", "findings", "items", "textTruncated", "validityStatus" ],
         "type" : "object"
       },
       "AttachDfdRequest" : {
@@ -1305,6 +1549,18 @@
         "required" : [ "manifestationId", "manifestationLabel", "responseVersion" ],
         "type" : "object"
       },
+      "CalculationPremise" : {
+        "properties" : {
+          "number" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "number", "source" ],
+        "type" : "object"
+      },
       "Catalog" : {
         "properties" : {
           "agu" : {
@@ -1556,7 +1812,13 @@
       },
       "ClauseSuggestionView" : {
         "properties" : {
+          "byRule" : {
+            "type" : "boolean"
+          },
           "clauseId" : {
+            "type" : "string"
+          },
+          "evidence" : {
             "type" : "string"
           },
           "reason" : {
@@ -1567,7 +1829,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "clauseId", "reason", "verdict" ],
+        "required" : [ "byRule", "clauseId", "reason", "verdict" ],
         "type" : "object"
       },
       "ClauseSuggestionsResponse" : {
@@ -1672,6 +1934,9 @@
           "firstLine" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "group" : {
+            "type" : "string"
           },
           "id" : {
             "type" : "string"
@@ -1864,6 +2129,9 @@
           },
           "text" : {
             "type" : "string"
+          },
+          "unread" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -2253,7 +2521,7 @@
             "type" : "string"
           },
           "itemCode" : {
-            "maxLength" : 40,
+            "maxLength" : 500,
             "minLength" : 0,
             "type" : "string"
           },
@@ -2261,6 +2529,9 @@
             "maxLength" : 500,
             "minLength" : 0,
             "type" : "string"
+          },
+          "suggestedByAi" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "demand", "itemCode" ],
@@ -2749,7 +3020,7 @@
       "DocumentFindingItem" : {
         "properties" : {
           "checkSituation" : {
-            "enum" : [ "ALREADY_IN_RECORD", "NO_DIVERGENCE", "POSSIBLE_DIVERGENCE", "UNDETERMINED" ],
+            "enum" : [ "ALREADY_IN_RECORD", "ALREADY_IN_TEXT", "NO_DIVERGENCE", "POSSIBLE_DIVERGENCE", "UNDETERMINED" ],
             "type" : "string"
           },
           "finding" : {
@@ -3511,6 +3782,12 @@
           "excerpt" : {
             "type" : "string"
           },
+          "facts" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "findingId" : {
             "format" : "uuid",
             "type" : "string"
@@ -3528,6 +3805,12 @@
             },
             "type" : "array"
           },
+          "sections" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "summary" : {
             "type" : "string"
           },
@@ -3535,7 +3818,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "detections", "excerpt", "findingId", "fits", "position", "regulations", "summary", "withoutRegulation" ],
+        "required" : [ "detections", "excerpt", "facts", "findingId", "fits", "position", "regulations", "sections", "summary", "withoutRegulation" ],
         "type" : "object"
       },
       "FindingCheckPreviewRequestBody" : {
@@ -3569,6 +3852,9 @@
           "maxTextLength" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "notice" : {
+            "type" : "string"
           },
           "process" : {
             "$ref" : "#/components/schemas/ProcessSentView"
@@ -3617,6 +3903,9 @@
               "type" : "string"
             },
             "type" : "array"
+          },
+          "notice" : {
+            "type" : "string"
           }
         },
         "required" : [ "calls", "checked", "findings", "notChecked" ],
@@ -3681,6 +3970,9 @@
           },
           "quantity" : {
             "type" : "number"
+          },
+          "suggestion" : {
+            "$ref" : "#/components/schemas/SimilarPlanItem"
           },
           "unit" : {
             "type" : "string"
@@ -4001,6 +4293,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "sectionsRead" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SectionRead"
+            },
+            "type" : "array"
+          },
           "suggestions" : {
             "items" : {
               "type" : "string"
@@ -4011,7 +4309,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "suggestions", "text" ],
+        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "sectionsRead", "suggestions", "text" ],
         "type" : "object"
       },
       "GenerationJobResponse" : {
@@ -4151,6 +4449,10 @@
             "minItems" : 0,
             "type" : "array"
           },
+          "modality" : {
+            "enum" : [ "ACCREDITATION", "AUCTION", "COMPETITION", "COMPETITIVE_DIALOGUE", "CONTEST", "DIRECT_AWARD_ARTICLE_75", "ELECTRONIC_AUCTION", "SOLE_SOURCE" ],
+            "type" : "string"
+          },
           "readingId" : {
             "format" : "uuid",
             "type" : "string"
@@ -4164,6 +4466,12 @@
           "characters" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "conflicts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionConflict"
+            },
+            "type" : "array"
           },
           "documents" : {
             "items" : {
@@ -4193,9 +4501,53 @@
               "$ref" : "#/components/schemas/AiCompletionSuggestion"
             },
             "type" : "array"
+          },
+          "warnings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AiCompletionWarning"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "characters", "documents", "masked", "missing", "suggestions" ],
+        "required" : [ "characters", "conflicts", "documents", "masked", "missing", "suggestions", "warnings" ],
+        "type" : "object"
+      },
+      "InstrumentDecisionsBody" : {
+        "properties" : {
+          "accreditationHypothesis" : {
+            "enum" : [ "DYNAMIC_MARKET", "PARALLEL_NON_EXCLUSIVE", "THIRD_PARTY_SELECTION" ],
+            "type" : "string"
+          },
+          "ataAdhesion" : {
+            "type" : "boolean"
+          },
+          "ataMinimumQuantity" : {
+            "type" : "string"
+          },
+          "ataRenewal" : {
+            "type" : "boolean"
+          },
+          "ataTermMonths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "bidInterval" : {
+            "type" : "string"
+          },
+          "disputeMode" : {
+            "enum" : [ "CLOSED", "CLOSED_OPEN", "OPEN", "OPEN_CLOSED" ],
+            "type" : "string"
+          },
+          "platform" : {
+            "type" : "string"
+          },
+          "priceRegistration" : {
+            "type" : "boolean"
+          },
+          "publicBudget" : {
+            "type" : "boolean"
+          }
+        },
         "type" : "object"
       },
       "Item" : {
@@ -4282,8 +4634,14 @@
           "regulationVersions" : {
             "type" : "string"
           },
+          "sectionExcerpt" : {
+            "type" : "string"
+          },
+          "sectionOrigin" : {
+            "type" : "string"
+          },
           "situation" : {
-            "enum" : [ "ALREADY_IN_RECORD", "NO_DIVERGENCE", "POSSIBLE_DIVERGENCE", "UNDETERMINED" ],
+            "enum" : [ "ALREADY_IN_RECORD", "ALREADY_IN_TEXT", "NO_DIVERGENCE", "POSSIBLE_DIVERGENCE", "UNDETERMINED" ],
             "type" : "string"
           },
           "withoutRegulation" : {
@@ -4810,6 +5168,9 @@
           "homologation" : {
             "$ref" : "#/components/schemas/ImageHomologation"
           },
+          "interrupted" : {
+            "type" : "boolean"
+          },
           "linkedAlready" : {
             "type" : "boolean"
           },
@@ -4846,9 +5207,15 @@
           "sentBytes" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "uncovered" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UncoveredParagraph"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "calls", "linkedAlready", "moreFindings", "pageFrom", "pageTo", "pages", "processCheck", "proposals", "revision", "sentBytes" ],
+        "required" : [ "calls", "interrupted", "linkedAlready", "moreFindings", "pageFrom", "pageTo", "pages", "processCheck", "proposals", "revision", "sentBytes", "uncovered" ],
         "type" : "object"
       },
       "ManifestationReadingConfirmationRequest" : {
@@ -4971,6 +5338,9 @@
           "homologation" : {
             "$ref" : "#/components/schemas/ProposedHomologation"
           },
+          "interrupted" : {
+            "type" : "boolean"
+          },
           "leftOver" : {
             "$ref" : "#/components/schemas/ReadingLeftOver"
           },
@@ -4993,9 +5363,15 @@
           "sentParagraphs" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "uncovered" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UncoveredParagraph"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "calls", "linkedAlready", "moreFindings", "proposals", "revision", "sentParagraphs" ],
+        "required" : [ "calls", "interrupted", "linkedAlready", "moreFindings", "proposals", "revision", "sentParagraphs", "uncovered" ],
         "type" : "object"
       },
       "ManifestationResponse" : {
@@ -5141,6 +5517,52 @@
           }
         },
         "required" : [ "bottomMm", "leftMm", "rightMm", "topMm" ],
+        "type" : "object"
+      },
+      "MarketAlternativeAcceptRequest" : {
+        "properties" : {
+          "advantages" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "disadvantages" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "name" ],
+        "type" : "object"
+      },
+      "MarketAlternativeProposalsResponse" : {
+        "properties" : {
+          "proposals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProposedAlternative"
+            },
+            "type" : "array"
+          },
+          "recommendation" : {
+            "$ref" : "#/components/schemas/RecommendedAlternative"
+          }
+        },
+        "required" : [ "proposals" ],
         "type" : "object"
       },
       "MarketAlternativeRequest" : {
@@ -6096,6 +6518,48 @@
         "required" : [ "fileStored", "importedAt", "importedBy", "indexedItems", "sourceFileName", "year" ],
         "type" : "object"
       },
+      "PcaSuggestionView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "demand" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "itemCode" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "demand", "description", "itemCode", "reason" ],
+        "type" : "object"
+      },
+      "PcaSuggestionsResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PcaSuggestionView"
+            },
+            "type" : "array"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items", "warnings" ],
+        "type" : "object"
+      },
       "PcaVerificationResponse" : {
         "properties" : {
           "citable" : {
@@ -6777,6 +7241,12 @@
           "appropriation" : {
             "type" : "boolean"
           },
+          "contexts" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "documents" : {
             "items" : {
               "type" : "string"
@@ -6797,9 +7267,12 @@
           },
           "object" : {
             "type" : "string"
+          },
+          "urgent" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "appropriation", "documents", "estimatedValue", "modality", "object" ],
+        "required" : [ "appropriation", "contexts", "documents", "estimatedValue", "modality", "object", "urgent" ],
         "type" : "object"
       },
       "ProcessStatisticsResponse" : {
@@ -7040,6 +7513,31 @@
         },
         "type" : "object"
       },
+      "ProposedAlternative" : {
+        "properties" : {
+          "advantages" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "disadvantages" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "id", "name" ],
+        "type" : "object"
+      },
       "ProposedHomologation" : {
         "properties" : {
           "opening" : {
@@ -7068,6 +7566,12 @@
           "note" : {
             "type" : "string"
           },
+          "premises" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalculationPremise"
+            },
+            "type" : "array"
+          },
           "quantity" : {
             "type" : "number"
           },
@@ -7082,7 +7586,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "description", "replaces", "unit" ],
+        "required" : [ "description", "premises", "replaces", "unit" ],
         "type" : "object"
       },
       "ProposedSegment" : {
@@ -7499,6 +8003,12 @@
       },
       "PublicPriceTriageView" : {
         "properties" : {
+          "byRule" : {
+            "type" : "boolean"
+          },
+          "missing" : {
+            "type" : "string"
+          },
           "note" : {
             "type" : "string"
           },
@@ -7506,16 +8016,25 @@
             "enum" : [ "COMPATIBLE_PRODUCT", "DIFFERENT_SCOPE", "DIFFERENT_SPECIFICATION", "DIFFERENT_UNIT", "INSUFFICIENT_DESCRIPTION", "KIT_OR_BUNDLE", "SAME_OBJECT" ],
             "type" : "string"
           },
+          "undetermined" : {
+            "type" : "boolean"
+          },
           "verdict" : {
             "enum" : [ "COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE" ],
             "type" : "string"
           }
         },
-        "required" : [ "reason", "verdict" ],
+        "required" : [ "byRule", "reason", "undetermined", "verdict" ],
         "type" : "object"
       },
       "PublicPriceVerdictView" : {
         "properties" : {
+          "byRule" : {
+            "type" : "boolean"
+          },
+          "missing" : {
+            "type" : "string"
+          },
           "note" : {
             "type" : "string"
           },
@@ -7526,12 +8045,15 @@
           "recordId" : {
             "type" : "string"
           },
+          "undetermined" : {
+            "type" : "boolean"
+          },
           "verdict" : {
             "enum" : [ "COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE" ],
             "type" : "string"
           }
         },
-        "required" : [ "reason", "recordId", "verdict" ],
+        "required" : [ "byRule", "reason", "recordId", "undetermined", "verdict" ],
         "type" : "object"
       },
       "PublishTemplateRequest" : {
@@ -8003,6 +8525,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "conditionNotice" : {
+            "type" : "string"
+          },
           "conditionedByHomologation" : {
             "type" : "boolean"
           },
@@ -8023,6 +8548,15 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "refersTo" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReferredItem"
+            },
+            "type" : "array"
+          },
+          "sectionSuggested" : {
+            "type" : "boolean"
+          },
           "summary" : {
             "type" : "string"
           },
@@ -8035,9 +8569,13 @@
           },
           "targetSectionTitle" : {
             "type" : "string"
+          },
+          "unplannedDocument" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
           }
         },
-        "required" : [ "conditionedByHomologation", "conditionsProgress", "excerpt", "inHomologation", "index", "summary" ],
+        "required" : [ "conditionedByHomologation", "conditionsProgress", "excerpt", "inHomologation", "index", "refersTo", "sectionSuggested", "summary" ],
         "type" : "object"
       },
       "Reason" : {
@@ -8055,10 +8593,28 @@
         "required" : [ "findings", "text" ],
         "type" : "object"
       },
+      "RecommendedAlternative" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "reason" ],
+        "type" : "object"
+      },
       "RecordFactsView" : {
         "properties" : {
           "appropriationInRecord" : {
             "type" : "boolean"
+          },
+          "otherPieces" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "requestedInRecord" : {
             "items" : {
@@ -8073,7 +8629,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "appropriationInRecord", "requestedInRecord", "similarAttended" ],
+        "required" : [ "appropriationInRecord", "otherPieces", "requestedInRecord", "similarAttended" ],
         "type" : "object"
       },
       "RectificationDraftChange" : {
@@ -8107,6 +8663,33 @@
             "$ref" : "#/components/schemas/MunicipalityView"
           }
         },
+        "type" : "object"
+      },
+      "ReferredItem" : {
+        "properties" : {
+          "item" : {
+            "type" : "string"
+          },
+          "manifestation" : {
+            "type" : "string"
+          },
+          "manifestationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "position" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "ATTENDED", "NOT_ACCEPTED", "OPEN" ],
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "item", "manifestation", "manifestationId" ],
         "type" : "object"
       },
       "RefusedItem" : {
@@ -8715,12 +9298,18 @@
             },
             "type" : "array"
           },
+          "notice" : {
+            "type" : "string"
+          },
           "text" : {
             "type" : "string"
           },
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "warning" : {
+            "type" : "string"
           }
         },
         "required" : [ "board", "calls", "findingsOpen", "findingsTotal", "items", "text", "version" ],
@@ -8770,6 +9359,9 @@
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "warning" : {
+            "type" : "string"
           }
         },
         "required" : [ "board", "findingsOpen", "findingsTotal", "text", "version" ],
@@ -8777,6 +9369,9 @@
       },
       "ResponseDispatchRequest" : {
         "properties" : {
+          "confidentialAcknowledged" : {
+            "type" : "boolean"
+          },
           "expectedVersion" : {
             "format" : "int32",
             "type" : "integer"
@@ -8928,6 +9523,10 @@
           "earlierLabel" : {
             "type" : "string"
           },
+          "earlierStatus" : {
+            "enum" : [ "ATTENDED", "NOT_ACCEPTED", "OPEN" ],
+            "type" : "string"
+          },
           "findingId" : {
             "type" : "string"
           },
@@ -8938,7 +9537,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "document", "documentLabel", "earlierLabel", "findingId", "label", "sectionTitle" ],
+        "required" : [ "document", "documentLabel", "earlierLabel", "earlierStatus", "findingId", "label", "sectionTitle" ],
         "type" : "object"
       },
       "ReuseOrigin" : {
@@ -9154,6 +9753,28 @@
           }
         },
         "required" : [ "change", "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "SectionRead" : {
+        "properties" : {
+          "document" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          },
+          "hash" : {
+            "type" : "string"
+          },
+          "partial" : {
+            "type" : "boolean"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "document", "hash", "partial", "sectionCode", "title" ],
         "type" : "object"
       },
       "SectionResponseView" : {
@@ -9457,9 +10078,33 @@
               "type" : "integer"
             },
             "type" : "array"
+          },
+          "unplaced" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SegmentationAiUnplaced"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "leftOut", "revision", "sent", "suggestions", "truncated" ],
+        "required" : [ "leftOut", "revision", "sent", "suggestions", "truncated", "unplaced" ],
+        "type" : "object"
+      },
+      "SegmentationAiUnplaced" : {
+        "properties" : {
+          "block" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "cause" : {
+            "enum" : [ "HAS_CONTENT", "NOT_READ", "NO_SUGGESTION", "START_NOT_FOUND", "SUBJECT_CONFLICT", "UNKNOWN_SECTION" ],
+            "type" : "string"
+          },
+          "start" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "block", "cause" ],
         "type" : "object"
       },
       "SessionResponse" : {
@@ -9568,6 +10213,21 @@
           }
         },
         "required" : [ "state" ],
+        "type" : "object"
+      },
+      "SimilarPlanItem" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "itemCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "itemCode" ],
         "type" : "object"
       },
       "SimilarPurchaseCandidateView" : {
@@ -9974,6 +10634,21 @@
             "type" : "boolean"
           }
         },
+        "type" : "object"
+      },
+      "SourcedLine" : {
+        "properties" : {
+          "sources" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "sources", "text" ],
         "type" : "object"
       },
       "StaffMemberResponse" : {
@@ -10572,9 +11247,12 @@
           },
           "text" : {
             "type" : "string"
+          },
+          "unread" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "page", "text" ],
+        "required" : [ "page", "text", "unread" ],
         "type" : "object"
       },
       "TransferUserOrganizationRequest" : {
@@ -10601,6 +11279,23 @@
           }
         },
         "required" : [ "confirmed", "destinationOrganizationId", "reason", "sourceOrganizationId" ],
+        "type" : "object"
+      },
+      "UncoveredParagraph" : {
+        "properties" : {
+          "excerpt" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paragraph" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "excerpt", "paragraph" ],
         "type" : "object"
       },
       "UnionTransferRequest" : {
@@ -14332,6 +15027,36 @@
         "tags" : [ "archive-suggestion-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/ata-readings" : {
+      "get" : {
+        "operationId" : "listAtaReadings",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AtaReadingResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ata-reading-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/ata-review" : {
       "post" : {
         "operationId" : "review",
@@ -17377,6 +18102,68 @@
         "tags" : [ "manifestation-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/instrument-decisions" : {
+      "get" : {
+        "operationId" : "instrumentDecisions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InstrumentDecisionsBody"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "instrument-decisions-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveInstrumentDecisions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstrumentDecisionsBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InstrumentDecisionsBody"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "instrument-decisions-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/items/{itemId}/catalog-suggestions" : {
       "get" : {
         "operationId" : "suggestCatalogCodes",
@@ -18874,6 +19661,138 @@
         "tags" : [ "manifestation-controller" ]
       }
     },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals" : {
+      "get" : {
+        "operationId" : "listMarketAlternativeProposals",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      },
+      "post" : {
+        "operationId" : "proposeMarketAlternatives",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/accept" : {
+      "post" : {
+        "operationId" : "acceptMarketAlternativeProposal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "proposalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarketAlternativeAcceptRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternative-proposals/{proposalId}/discard" : {
+      "post" : {
+        "operationId" : "discardMarketAlternativeProposal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "proposalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarketAlternativeProposalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "market-alternative-proposal-controller" ]
+      }
+    },
     "/api/v1/procurement-processes/{processId}/market-alternatives" : {
       "get" : {
         "operationId" : "listMarketAlternatives",
@@ -19008,6 +19927,80 @@
           }
         },
         "tags" : [ "market-alternative-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/ata-reading" : {
+      "delete" : {
+        "operationId" : "removeAtaReading",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alternativeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "ata-reading-controller" ]
+      },
+      "put" : {
+        "operationId" : "acceptAtaReading",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alternativeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AtaReadingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AtaReadingResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ata-reading-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items" : {
@@ -19723,6 +20716,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PcaVerificationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "pca-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/pca/suggestions" : {
+      "post" : {
+        "operationId" : "suggestPcaItems",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PcaSuggestionsResponse"
                 }
               }
             },
