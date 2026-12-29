@@ -35,6 +35,10 @@ const modalidades: Record<Modalidade, string> = {
   Credenciamento: "ACCREDITATION",
 };
 
+export function modalidadeNaApi(modalidade: Modalidade): string {
+  return modalidades[modalidade];
+}
+
 const modalidadesDaApi = Object.fromEntries(
   Object.entries(modalidades).map(([chave, valor]) => [valor, chave]),
 ) as Record<string, Modalidade>;

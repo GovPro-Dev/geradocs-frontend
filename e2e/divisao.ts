@@ -153,6 +153,7 @@ export async function comIaNaDivisao(page: Page) {
         sent: [0, 2],
         leftOut: [],
         truncated: [],
+        unplaced: [],
       },
     })
   })

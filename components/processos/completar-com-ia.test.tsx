@@ -38,6 +38,8 @@ const RESPOSTA = {
   ],
   suggestions: [],
   missing: [],
+  conflicts: [],
+  warnings: [],
 }
 
 function comIa(disponivel = true) {
@@ -115,6 +117,41 @@ describe("CompletarComIa", () => {
     montar({ campos: [] })
     expect(await screen.findByText(/Todos os campos estão preenchidos/)).toBeInTheDocument()
     expect(botao()).toBeDisabled()
+  })
+
+  it("onde os documentos divergem, a pessoa escolhe; o documento sigiloso é avisado antes e depois do envio", async () => {
+    comIa()
+    const warnings = [{ kind: "CONFIDENTIAL_BUDGET", origin: "TR, revisão 1 (vigente)", excerpt: "orçamento sigiloso, art. 24" }]
+    comPrevia({ ...RESPOSTA, warnings })
+    servidor.use(
+      http.post(ENVIO, () =>
+        HttpResponse.json({
+          ...RESPOSTA,
+          readingId: LEITURA,
+          missing: ["DEPARTMENT", "ESTIMATED_VALUE"],
+          conflicts: [
+            {
+              field: "ESTIMATED_VALUE",
+              options: [
+                { value: "10.00", origin: "TR", excerpt: "R$ 10,00" },
+                { value: "12.00", origin: "ETP", excerpt: "R$ 12,00" },
+              ],
+            },
+          ],
+          warnings,
+        }),
+      ),
+    )
+    montar()
+    await waitFor(() => expect(botao()).toBeEnabled())
+    await userEvent.click(botao())
+    const sigilo = /TR, revisão 1 \(vigente\) diz que o orçamento é sigiloso: “orçamento sigiloso, art\. 24”/
+    expect(await screen.findByText(sigilo)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+    expect(await screen.findByText(/Os documentos divergem em: Valor de Referência Estimado\./)).toBeInTheDocument()
+    expect(screen.getByText(/Ficaram sem sugestão: Secretaria Requisitante\./)).toBeInTheDocument()
+    expect(screen.getByText(sigilo)).toBeInTheDocument()
   })
 
   it("a prévia mostra cada arquivo e o envio dele, a máscara e os campos, e só envia com a ciência", async () => {

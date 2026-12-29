@@ -739,6 +739,23 @@ export interface SugestaoDaIa {
   motivo: string
 }
 
+/** Por que um trecho ficou para o servidor colocar, depois da IA (ADR-190 do back-end). */
+export type CausaDoSemLugar =
+  | "comeco_nao_achado"
+  | "secao_inexistente"
+  | "sem_sugestao"
+  | "tem_conteudo"
+  | "assunto_de_outra"
+  | "nao_lido"
+
+/** O trecho que a conferência não deixou ir a lugar nenhum. */
+export interface TrechoParaColocar {
+  bloco: number
+  /** Onde ele começa, só no bloco 0; ausente é o começo do bloco. */
+  inicio?: number
+  causa: CausaDoSemLugar
+}
+
 /** O que a IA sugeriu, já conferido no servidor. Nada é gravado até a confirmação. */
 export interface SugestoesDaIaNaDivisao {
   revisao: number
@@ -747,6 +764,8 @@ export interface SugestoesDaIaNaDivisao {
   foraDoEnvio: number[]
   /** Os blocos maiores que uma chamada, que foram só em parte. */
   cortados: number[]
+  /** Os trechos que ficam para o servidor colocar. */
+  paraColocar: TrechoParaColocar[]
 }
 
 /** O documento feito fora, como a tela o envia. */

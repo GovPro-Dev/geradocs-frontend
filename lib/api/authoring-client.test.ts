@@ -1778,6 +1778,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
           sent: [0, 3],
           leftOut: [],
           truncated: [3],
+          unplaced: [
+            { block: 0, start: 40, cause: "NOT_READ" },
+            { block: 5, cause: "SUBJECT_CONFLICT" },
+          ],
         })
       }),
     )
@@ -1804,6 +1808,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
       enviados: [0, 3],
       foraDoEnvio: [],
       cortados: [3],
+      paraColocar: [
+        { bloco: 0, inicio: 40, causa: "nao_lido" },
+        { bloco: 5, causa: "assunto_de_outra" },
+      ],
     })
   })
 

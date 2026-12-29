@@ -10,6 +10,7 @@ import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import { origensParaApi } from "@/lib/api/reaproveitamento-client";
 import type {
+  CausaDoSemLugar,
   AvisoDeNorma,
   ComparacaoDaRetificacao,
   ConfirmacaoDaDivisao,
@@ -588,6 +589,15 @@ export async function confirmarDivisao(
 type PreviaDaIaApi = components["schemas"]["SegmentationAiPreviewResponse"];
 type SugestoesDaIaApi = components["schemas"]["SegmentationAiSuggestionsResponse"];
 
+const CAUSAS_DO_SEM_LUGAR: Record<SugestoesDaIaApi["unplaced"][number]["cause"], CausaDoSemLugar> = {
+  START_NOT_FOUND: "comeco_nao_achado",
+  UNKNOWN_SECTION: "secao_inexistente",
+  NO_SUGGESTION: "sem_sugestao",
+  HAS_CONTENT: "tem_conteudo",
+  SUBJECT_CONFLICT: "assunto_de_outra",
+  NOT_READ: "nao_lido",
+};
+
 /**
  * O que iria à IA na sugestão da divisão (ADR-110 do back-end): o texto que a
  * divisão sem IA deixou sem lugar, o tamanho e o que a máscara tira. Não chama a IA.
@@ -651,6 +661,11 @@ export async function sugerirDivisaoComIa(
     enviados: r.sent,
     foraDoEnvio: r.leftOut,
     cortados: r.truncated,
+    paraColocar: r.unplaced.map((u) => ({
+      bloco: u.block,
+      ...(u.start === undefined ? {} : { inicio: u.start }),
+      causa: CAUSAS_DO_SEM_LUGAR[u.cause],
+    })),
   };
 }
 

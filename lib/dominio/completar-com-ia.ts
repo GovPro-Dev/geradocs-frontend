@@ -83,6 +83,8 @@ export interface PreviaDoCompletar {
   arquivos: Array<{ origem: string; envio: EnvioDoArquivo; caracteres: number }>
   caracteres: number
   mascarados: Array<{ marcador: string; quantidade: number }>
+  /** Os documentos que dizem que o orçamento é sigiloso, com o trecho. */
+  sigilosos: Array<{ origem: string; trecho: string }>
 }
 
 /** Uma sugestão como o servidor a devolve, já com o campo da tela. */
@@ -99,6 +101,13 @@ export interface ResultadoDoCompletar extends PreviaDoCompletar {
   leitura: string
   sugestoes: SugestaoDaIa[]
   faltaram: CampoLido[]
+  /** Os campos em que os documentos divergem: a IA não escolhe, e a pessoa decide entre os valores. */
+  divergencias: DivergenciaDaIa[]
+}
+
+export interface DivergenciaDaIa {
+  campo: CampoLido
+  opcoes: Array<{ valor: string; origem: string; trecho: string }>
 }
 
 const NATUREZAS = Object.keys(NATUREZA_DO_OBJETO) as NaturezaDoObjeto[]
@@ -137,6 +146,23 @@ export function opcoesDaIa(sugestoes: SugestaoDaIa[]): SugestoesDosDados {
     if (opcoes[sugestao.campo]) continue
     const opcao = opcaoDaIa(sugestao)
     if (opcao) opcoes[sugestao.campo] = [opcao]
+  }
+  return opcoes
+}
+
+/** Os valores de cada campo em que os documentos divergem: entram na lista, e nenhum preenche o campo sozinho. */
+export function opcoesDasDivergencias(
+  divergencias: DivergenciaDaIa[],
+  secretarias: ReadonlyArray<{ id: string; nome: string }>,
+): SugestoesDosDados {
+  const opcoes: SugestoesDosDados = {}
+  for (const { campo, opcoes: valores } of divergencias) {
+    const validas = valores.flatMap((opcao) => {
+      const exibicao = campo === "secretaria" ? secretarias.find((s) => s.id === opcao.valor)?.nome : opcao.valor
+      const lida = exibicao === undefined ? null : opcaoDaIa({ campo, exibicao, ...opcao })
+      return lida ? [lida] : []
+    })
+    if (validas.length > 0) opcoes[campo] = validas
   }
   return opcoes
 }

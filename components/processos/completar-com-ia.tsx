@@ -20,10 +20,28 @@ import {
   type ResultadoDoCompletar,
 } from "@/lib/dominio"
 import { formatContagemBR } from "@/lib/format"
+import type { Modalidade } from "@/lib/types"
 import { rotuloDoMarcador } from "@/lib/dominio/dado-mascarado"
 
 function caracteres(total: number): string {
   return total === 1 ? "1 caractere" : `${formatContagemBR(total)} caracteres`
+}
+
+type Sigilosos = PreviaDoCompletar["sigilosos"]
+
+/** O documento diz que o orçamento é sigiloso: quem declara no processo é o servidor, depois de criá-lo. */
+function AvisoDoSigilo({ sigilosos }: { sigilosos: Sigilosos }) {
+  if (sigilosos.length === 0) return null
+  return (
+    <InfoBanner tone="warning">
+      {sigilosos.map((aviso) => (
+        <span key={`${aviso.origem}-${aviso.trecho}`} className="block break-words">
+          {aviso.origem} diz que o orçamento é sigiloso: “{aviso.trecho}”
+        </span>
+      ))}
+      <span className="block">Criado o processo, use “Tornar Sigiloso” para o valor não sair nos documentos.</span>
+    </InfoBanner>
+  )
 }
 
 function situacao(envio: EnvioDoArquivo, total: number): string {
@@ -52,6 +70,7 @@ export function CompletarComIa({
   campos,
   leitura,
   lendo,
+  modalidade,
   onSugestoes,
 }: {
   fontes: FonteDaIa[]
@@ -61,6 +80,7 @@ export function CompletarComIa({
   leitura: string
   /** Quantos arquivos ainda estão sendo lidos. */
   lendo: number
+  modalidade?: Modalidade
   onSugestoes: (resultado: ResultadoDoCompletar) => void
 }) {
   const id = useId()
@@ -69,7 +89,7 @@ export function CompletarComIa({
   const completar = useCompletarComIa()
   const [aberta, setAberta] = useState<{ pedido: PedidoDoCompletar; previa: PreviaDoCompletar } | null>(null)
   const [ciencia, setCiencia] = useState(false)
-  const [ultimo, setUltimo] = useState<{ sugeridos: number; pedidos: number; faltaram: CampoLido[] } | null>(null)
+  const [ultimo, setUltimo] = useState<{ sugeridos: number; pedidos: number; faltaram: CampoLido[]; divergem: CampoLido[]; sigilosos: Sigilosos } | null>(null)
 
   const temTexto = temTextoParaIa(fontes)
   const motivo =
@@ -90,7 +110,7 @@ export function CompletarComIa({
 
   const abrir = () => {
     completar.reset()
-    const pedido = { fontes, campos }
+    const pedido = { fontes, campos, ...(modalidade ? { modalidade } : {}) }
     previa.mutate(pedido, {
       onSuccess: (dados) => {
         setAberta({ pedido, previa: dados })
@@ -106,7 +126,14 @@ export function CompletarComIa({
       {
         onSuccess: (resultado) => {
           setAberta(null)
-          setUltimo({ sugeridos: resultado.sugestoes.length, pedidos: aberta.pedido.campos.length, faltaram: resultado.faltaram })
+          const divergem = resultado.divergencias.map((divergencia) => divergencia.campo)
+          setUltimo({
+            sugeridos: resultado.sugestoes.length,
+            pedidos: aberta.pedido.campos.length,
+            faltaram: resultado.faltaram.filter((campo) => !divergem.includes(campo)),
+            divergem,
+            sigilosos: resultado.sigilosos,
+          })
           onSugestoes(resultado)
         },
       },
@@ -146,6 +173,13 @@ export function CompletarComIa({
                 ` Ficaram sem sugestão: ${ultimo.faltaram.map((campo) => ROTULO_DO_CAMPO[campo]).join(", ")}.`}
             </p>
           )}
+          {ultimo && ultimo.divergem.length > 0 && (
+            <InfoBanner tone="warning">
+              Os documentos divergem em: {ultimo.divergem.map((campo) => ROTULO_DO_CAMPO[campo]).join(", ")}. Os valores
+              estão embaixo de cada campo: escolha o certo.
+            </InfoBanner>
+          )}
+          {ultimo && <AvisoDoSigilo sigilosos={ultimo.sigilosos} />}
           {erroDaPrevia && <ValidationMsg type="error" msg={erroDaPrevia.message} />}
         </>
       )}
@@ -185,6 +219,7 @@ export function CompletarComIa({
                   .map((item) => `${rotuloDoMarcador(item.marcador)} ${formatContagemBR(item.quantidade)}`)
                   .join(", ")}.`}
           </p>
+          <AvisoDoSigilo sigilosos={aberta.previa.sigilosos} />
           {naoCoube && (
             <InfoBanner tone="warning">
               O texto passa do limite de um envio: o que não coube fica de fora, e a IA lê só o que vai.

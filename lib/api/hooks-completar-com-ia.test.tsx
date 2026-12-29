@@ -22,11 +22,11 @@ const PEDIDO = { fontes: [], campos: ["objeto" as const] }
 
 describe("hooks do Completar com IA", () => {
   it("a prévia, o envio e o registro chamam o cliente com o que a tela manda", async () => {
-    vi.mocked(cliente.previaDoCompletar).mockResolvedValue({ arquivos: [], caracteres: 0, mascarados: [] })
+    vi.mocked(cliente.previaDoCompletar).mockResolvedValue({ arquivos: [], caracteres: 0, mascarados: [], sigilosos: [] })
     vi.mocked(cliente.completarComIa).mockResolvedValue({
       arquivos: [],
       caracteres: 0,
-      mascarados: [],
+      mascarados: [], sigilosos: [], divergencias: [],
       leitura: "l-1",
       sugestoes: [],
       faltaram: ["objeto"],
