@@ -1092,14 +1092,20 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
     const confirmada = await confirmarLeituraDaImagem(PROCESSO, MANIFESTACAO, {
       revisao: 1,
       versao: 0,
-      paginas: [{ pagina: 1, texto: "Despacho conferido." }],
+      paginas: [
+        { pagina: 1, texto: "Despacho conferido." },
+        { pagina: 2, texto: "", naoLida: true },
+      ],
       itens: [],
       homologacao: null,
     })
     expect(capturado.corpo).toEqual({
       revision: 1,
       version: 0,
-      pages: [{ page: 1, text: "Despacho conferido." }],
+      pages: [
+        { page: 1, text: "Despacho conferido." },
+        { page: 2, text: "", unread: true },
+      ],
       items: [],
       homologation: null,
     })
@@ -1175,6 +1181,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
                 regulationExcerpt: null,
                 regulationScope: null,
                 withoutRegulation: true,
+                sectionExcerpt: "O prazo é de 30 dias.",
               },
             },
             { findingId: "quarto", position: 4, status: "OPEN", facts: fatosVazios, lastCheck: null },
@@ -1228,6 +1235,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
     expect(lida.itens[2]?.ultima?.situacao).toBe("indeterminada")
     expect(lida.itens[2]?.ultima?.semNorma).toBe(true)
     expect(lida.itens[2]?.ultima).not.toHaveProperty("norma")
+    expect(lida.itens[2]?.ultima?.daSecao).toEqual({ origem: "Texto do documento", trecho: "O prazo é de 30 dias." })
     expect(lida.itens[3]).not.toHaveProperty("ultima")
     expect(lida).toMatchObject({ conferidos: [], naoConferidos: [], chamadas: 0 })
   })

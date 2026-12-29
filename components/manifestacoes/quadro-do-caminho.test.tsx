@@ -43,6 +43,7 @@ const quadroCheio = {
         findingId: "f3",
         label: "Parecer jurídico nº 2/2026 · PGM, item 1",
         earlierLabel: "Parecer jurídico nº 1/2026 · PGM, item 1",
+        earlierStatus: "ATTENDED",
         document: "ETP",
         documentLabel: "ETP",
         sectionTitle: "Estimativa do Valor da Contratação",
@@ -154,8 +155,8 @@ describe("QuadroDoCaminho", () => {
           rounds: {
             manifestations: [{ manifestationId: "m1", label: "Parecer · PGM", total: 0, open: 0 }],
             returned: [
-              { findingId: "a", label: "A", earlierLabel: "B", document: "TR", documentLabel: "TR", sectionTitle: "X" },
-              { findingId: "b", label: "C", earlierLabel: "D", document: "TR", documentLabel: "TR", sectionTitle: "Y" },
+              { findingId: "a", label: "A", earlierLabel: "B", earlierStatus: "NOT_ACCEPTED", document: "TR", documentLabel: "TR", sectionTitle: "X" },
+              { findingId: "b", label: "C", earlierLabel: "D", earlierStatus: "ATTENDED", document: "TR", documentLabel: "TR", sectionTitle: "Y" },
             ],
             modalityQuestioned: [],
           },
@@ -171,6 +172,8 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByText("1 manifestação.")).toBeInTheDocument()
     expect(screen.getByText("Parecer · PGM: 0 itens, 0 abertos")).toBeInTheDocument()
     expect(screen.getByText("2 itens voltaram ao mesmo ponto")).toBeInTheDocument()
+    expect(screen.getByText(/A: TR, X\. Não acolhido em B\./)).toBeInTheDocument()
+    expect(screen.getByText(/C: TR, Y\. Já atendido em D\./)).toBeInTheDocument()
     expect(screen.getByText("1 apontamento aberto, 0 condicionam o seguimento.")).toBeInTheDocument()
     expect(screen.getByText("Valor da contratação: não informado.")).toBeInTheDocument()
     expect(screen.getByLabelText("Edital Publicado em")).toHaveValue("01/10/2026")

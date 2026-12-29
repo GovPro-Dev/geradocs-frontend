@@ -112,7 +112,8 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
             <ul aria-label="Itens que voltaram" className="m-0 mt-1 list-disc pl-5 text-sm text-text-2">
               {rodadas.voltaram.map((ponto) => (
                 <li key={ponto.apontamentoId}>
-                  {ponto.rotulo}: {ponto.documento}, {ponto.secao}. Já atendido em {ponto.rotuloAnterior}.
+                  {ponto.rotulo}: {ponto.documento}, {ponto.secao}. {ponto.naoAcolhido ? "Não acolhido" : "Já atendido"} em{" "}
+                  {ponto.rotuloAnterior}.
                 </li>
               ))}
             </ul>

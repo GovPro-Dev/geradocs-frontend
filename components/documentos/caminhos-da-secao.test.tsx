@@ -309,11 +309,10 @@ describe("caminhos da seção", () => {
       )
 
       expect(await screen.findByText("1 dado de origem · 1 seção lida")).toBeInTheDocument()
-      await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
-      expect(screen.getByText("TR: Requisitos (em parte)")).toBeInTheDocument()
       const consultou = screen.getByText("Consultou:").parentElement!
       expect(consultou).toHaveTextContent("Consultou: TR, revisão 2 (vigente), p. 3; Parecer: Parecer jurídico")
       await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
+      expect(screen.getByText("TR: Requisitos (em parte)")).toBeInTheDocument()
       expect(screen.queryByText(/Documento incorporado:/)).not.toBeInTheDocument()
     })
 

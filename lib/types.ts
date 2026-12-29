@@ -1802,6 +1802,8 @@ export interface PontoQueVoltou {
   apontamentoId: string
   rotulo: string
   rotuloAnterior: string
+  /** O item anterior não foi acolhido, em vez de atendido. */
+  naoAcolhido: boolean
   documento: string
   secao: string
 }
