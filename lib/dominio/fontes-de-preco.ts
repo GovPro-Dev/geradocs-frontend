@@ -101,6 +101,13 @@ export function fonteDeclarada(memoria: string): string | null {
 /** Entre as fontes de uma pesquisa que usou mais de uma (§199.4). Nenhum rótulo da lista o traz. */
 const ENTRE_FONTES = "; ";
 
+/** Se o texto cita cada fonte do rótulo, em qualquer ordem e ligação: "o Painel de Preços… e contratações similares…". */
+export function citaAsFontes(texto: string, rotulo: string): boolean {
+  const semCaixa = (valor: string) => valor.toLowerCase().replace(/\s+/g, " ");
+  const lido = semCaixa(texto);
+  return rotulo.split(ENTRE_FONTES).every((fonte) => lido.includes(semCaixa(fonte)));
+}
+
 /** As fontes da lista que o rótulo reúne; vazia quando alguma delas não é da lista. */
 function daLista(rotulo: string): FonteDePreco[] {
   const partes = rotulo
