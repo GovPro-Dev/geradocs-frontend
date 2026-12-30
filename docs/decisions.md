@@ -2122,3 +2122,22 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **De cada tipo de documento conta só a versão vigente**, a última da lista (`fontesLidas`). O campo que ela não traz pode vir de outro documento vigente (o ETP, o DFD) ou fica vazio, para a IA ou para a pessoa completar.
 - **As versões antigas continuam incorporadas** e com a data lida, que serve para conferir a ordem.
 - **Vigente ainda em leitura, ou que não deu para ler:** a antiga não entra no lugar dela.
+
+## 200. No ETP, avançar é aprovar, e com pendência ele sai como minuta (30/12/2026)
+
+- **Contexto:** o manual da inteligência (v1.0, 28/12/2026) apontou que a seção salva aparecia como concluída, mesmo com colchete por preencher, pergunta ou sugestão por conferir. O back-end passou a calcular o estado de cada seção do ETP (ADR-191 de lá). A numeração pula de 190 para 200: as do meio estão na branch da cotação.
+- **O botão da seção vira "Aprovar e Avançar"** quando há texto por aprovar. Em branco ou já aprovada e sem mudança, ele só avança.
+- **Com pendência, o texto é salvo e a tela fica na seção**, com os motivos e "Localizar" em cada trecho. "Avançar sem Aprovar" aparece ao lado: nada trava.
+- **"Pedir Validação Técnica"** registra quem valida e o quê. Aprovar a seção encerra o pedido.
+- **A trilha e o progresso contam só o aprovado ou dispensado**, com o resumo por estado ("5 de 13 validadas, 3 aguardam dado do órgão"). A seção reaberta diz o que mudou depois da aprovação.
+- **Na etapa final, a lista de pendências leva a cada seção e oferece a minuta** em DOCX e PDF. O botão de gerar espera o ETP completo. A incorporação do texto feito fora não passa por isso.
+- **Os motivos vêm prontos do servidor da API.** A tela não repete as conferências; em `lib/dominio/verificacao.ts` ficam só os rótulos e as contas.
+- **Sem o campo `verification`** (os outros documentos, ou a API anterior), a tela se comporta como antes.
+
+## 201. A escolha do caminho pela natureza do objeto, e o leilão só para vender (30/12/2026)
+
+- **Contexto:** o manual da inteligência (módulo 1) apontou erros jurídicos na primeira tela: concorrência "para compras de grande vulto", credenciamento entre as modalidades, escolha "de acordo com os valores estimados" e leilão aceito para comprar veículos.
+- **Textos corrigidos** com o artigo de cada caminho, e três grupos: modalidades (Art. 28), contratação direta (Arts. 74 e 75) e procedimento auxiliar (Art. 78).
+- **Leilão com descrição de aquisição não avança** (`descreveAquisicao`). A tela diz o motivo e as duas saídas: trocar o caminho ou dizer na descrição que é venda. Qualquer sinal de alienação no texto desfaz o bloqueio.
+- **Sem "seguir mesmo assim":** é exceção à regra de não travar, porque a lei não admite o caso. O processo incorporado fica fora, porque já existe assim no órgão.
+- **Fica para a próxima etapa** começar pela necessidade e só depois mostrar os caminhos.

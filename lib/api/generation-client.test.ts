@@ -384,6 +384,22 @@ describe("juntadas exportadas", () => {
     expect(consulta.get("format")).toBe("DOCX")
   })
 
+  it("baixa a minuta do ETP no formato pedido (ADR-191 do back-end)", async () => {
+    let formato: string | null = null
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/generations/draft-file`, ({ request }) => {
+        formato = new URL(request.url).searchParams.get("format")
+        return HttpResponse.arrayBuffer(new TextEncoder().encode("%PDF").buffer as ArrayBuffer, {
+          headers: { "Content-Disposition": 'attachment; filename="PROC-2026-000001-ETP-minuta.pdf"' },
+        })
+      }),
+    )
+    const { baixarMinutaDoDocumento } = await carregarClienteLimpo()
+
+    expect((await baixarMinutaDoDocumento("p-1", "ETP", "PDF")).nomeSugerido).toBe("PROC-2026-000001-ETP-minuta.pdf")
+    expect(formato).toBe("PDF")
+  })
+
   it("baixa de novo pela rota da juntada, com o nome que o servidor manda", async () => {
     servidor.use(
       http.get(`${urlDaApi}/document-bundles/:id/file`, () =>
