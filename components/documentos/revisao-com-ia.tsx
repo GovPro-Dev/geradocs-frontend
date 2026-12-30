@@ -258,6 +258,9 @@ export function RevisaoComIa({
     retirar(sugestao.secaoId)
   }
 
+  // O texto aceito chega à lista antes de a sugestão sair da tela: ele mudou porque ela foi aceita, e não depois dela.
+  const aceitando = atualizar.isPending ? atualizar.variables.secaoId : null
+
   // O "sem alteração" não pode parecer aprovação de quem ainda tem apontamento a atender.
   const iguaisComAberto = (resultado?.modo === "revisar" ? secoes : []).filter(
     ({ id }) => resultado?.semMudanca.includes(id) && atender.abertosNa(id) > 0,
@@ -429,7 +432,7 @@ export function RevisaoComIa({
           sugestao={sugestao}
           itens={atender.itens}
           abertos={sugestao.atendidos ? 0 : atender.abertosNa(sugestao.secaoId)}
-          desatualizada={motivoDaDesatualizada(sugestao, secoes)}
+          desatualizada={sugestao.secaoId === aceitando ? null : motivoDaDesatualizada(sugestao, secoes)}
           refazendo={refazendo.has(sugestao.secaoId)}
           onAceitar={() => aceitar(sugestao)}
           onDescartar={() => descartar(sugestao)}

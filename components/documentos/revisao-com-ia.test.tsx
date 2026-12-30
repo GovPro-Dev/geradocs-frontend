@@ -453,6 +453,28 @@ describe("a sugestão com o que ela não resolve", () => {
     await waitFor(() => expect(chamadas.salvos.at(-1)).toMatchObject({ content: "Conforme o prazo de 15 dias, 2." }))
   })
 
+  it("a sugestão que está sendo aceita não se diz desatualizada enquanto as seções são relidas", async () => {
+    comIa((id) => ({ content: `Novo ${id}.` }))
+    let liberar = () => {}
+    const espera = new Promise<void>((resolve) => (liberar = resolve))
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/ETP/sections/1`, async () => {
+        // O texto novo chega à tela antes de o salvamento terminar, como no editor.
+        gravado.avisar?.("1", "Novo 1.")
+        await espera
+        return HttpResponse.json(documentoApi)
+      }),
+    )
+    await revisar(secao("1", "Um."), secao("2", "Dois."))
+    await userEvent.click(quadro("1").getByRole("button", { name: "Aceitar" }))
+
+    await waitFor(() => expect(quadro("2").getByText("Desatualizada")).toBeInTheDocument())
+    expect(quadro("1").queryByText("Desatualizada")).not.toBeInTheDocument()
+    liberar()
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Seção 1" })).not.toBeInTheDocument())
+    expect(quadro("2").getByText("Desatualizada")).toBeInTheDocument()
+  })
+
   it("o refazer que falha mantém a sugestão e diz por quê; o que não muda nada a tira", async () => {
     comIa((id, _corpo, vez) => {
       if (id === "1") return { content: "Novo um." }
