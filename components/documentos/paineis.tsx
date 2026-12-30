@@ -648,12 +648,14 @@ function PainelValor({
               }
             />
             <ValorApurado
-              rotulo="Valor declarado na abertura"
+              rotulo="Valor declarado no processo"
               valor={valorDeclarado}
               detalhe={
                 total === 0 || valorDeclarado === 0
                   ? "Sem base de comparação"
-                  : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
+                  : Math.abs(valorDeclarado - total) < 0.01
+                    ? "Igual ao total dos itens"
+                    : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
               }
             />
           </div>
@@ -922,11 +924,11 @@ export function memoriaDoValor(
     `${PREFIXO_DA_FONTE} ${fonte}${fundamento ? ` (${fundamento})` : ""}.`,
   )
   if (declarado > 0 && Math.abs(declarado - total) >= 0.01) {
-    // A divergência é dito, e não escondida: o valor da abertura consta do
+    // A divergência é dito, e não escondida: o valor declarado consta do
     // processo, e quem lê depois vai comparar os dois de qualquer forma.
     partes.push(
-      `O valor declarado na abertura do processo foi de ${formatBRL(declarado)}. `
-        + "[Justificar a diferença entre a estimativa apurada e o valor inicialmente declarado.]",
+      `O valor declarado no processo é de ${formatBRL(declarado)}. `
+        + "[Justificar a diferença entre a estimativa apurada e o valor declarado.]",
     )
   }
   // O vocabulário é o da Cotação: o preço é desconsiderado no cálculo, com o motivo (§166).

@@ -25,8 +25,8 @@ import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format
  *   <li>a <b>estimativa preliminar</b> de cada item no DFD — exigida pelo
  *       Decreto 10.947/2022, Art. 8º, IV, "por meio de procedimento
  *       simplificado", e que alimenta o PCA;</li>
- *   <li>o <b>valor declarado na abertura</b> do processo, que é a referência de
- *       planejamento e o único disponível antes dos DFDs;</li>
+ *   <li>o <b>valor declarado no processo</b>, que é a referência de planejamento e o único
+ *       disponível antes dos DFDs. Começa com o da abertura e muda na edição e na conclusão da Cotação;</li>
  *   <li>o <b>valor apurado na pesquisa de preços</b>, que é o valor da
  *       contratação do Art. 23 da Lei 14.133/21.</li>
  * </ul>
@@ -112,7 +112,7 @@ export function ConciliacaoDeValores({
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5">
         <Valor
-          rotulo="Declarado na abertura"
+          rotulo="Declarado no processo"
           valor={valorDeclarado}
           detalhe="Referência de planejamento"
           vale={origem === "DECLARED"}

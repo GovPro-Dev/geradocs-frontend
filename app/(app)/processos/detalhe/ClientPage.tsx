@@ -1189,7 +1189,7 @@ export default function HubProcesso() {
 
         {/*
           Os três valores do processo têm estatutos diferentes — preliminar do
-          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado na abertura e apurado
+          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado no processo e apurado
           na pesquisa (Art. 23) — e eram três números soltos (§75).
         */}
         <ResumoDaEstimativa processo={proc} />

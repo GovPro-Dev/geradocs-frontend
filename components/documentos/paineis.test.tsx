@@ -306,7 +306,7 @@ describe("painel de valor", () => {
     unitPrice: 25,
   }
 
-  it("soma os itens precificados e compara com o valor declarado na abertura", async () => {
+  it("soma os itens precificados e compara com o valor declarado no processo", async () => {
     comDfds([dfd("DFD 003/2026", "Educação", [papel])])
     renderizarPainel("valor")
 
@@ -315,6 +315,14 @@ describe("painel de valor", () => {
     expect(screen.getByText(/R\$ 485\.000,00/)).toBeInTheDocument()
     // A diferença é dita: escondê-la deixaria a estimativa se contradizer.
     expect(screen.getByText(/Diferença de/)).toBeInTheDocument()
+  })
+
+  it("com o valor declarado igual ao total, não fala em diferença (§199.4)", async () => {
+    comDfds([dfd("DFD 003/2026", "Educação", [{ ...papel, unitPrice: 4850 }])])
+    renderizarPainel("valor")
+
+    expect(await screen.findByText("Igual ao total dos itens")).toBeInTheDocument()
+    expect(screen.queryByText(/Diferença de/)).not.toBeInTheDocument()
   })
 
   it("com a Cotação por concluir, o total apurado na pesquisa é preliminar; o dos DFDs, não (§199)", async () => {
@@ -1393,7 +1401,7 @@ describe("o valor apurado na pesquisa", () => {
     expect(memoria).not.toContain("3.000,00")
   })
 
-  it("enquanto o processo carrega, não mostra R$ 0,00 como o valor declarado na abertura", async () => {
+  it("enquanto o processo carrega, não mostra R$ 0,00 como o valor declarado no processo", async () => {
     comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papelPesquisado])])
     comPrecoDeReferencia(referenciaApi())
     let liberar: () => void = () => {}
@@ -1408,7 +1416,7 @@ describe("o valor apurado na pesquisa", () => {
     // Os DFDs e o preço de referência já chegaram: só o processo ainda não.
     await new Promise((fim) => setTimeout(fim, 50))
     expect(screen.getByText("Somando os itens precificados...")).toBeInTheDocument()
-    expect(screen.queryByText("Valor declarado na abertura")).not.toBeInTheDocument()
+    expect(screen.queryByText("Valor declarado no processo")).not.toBeInTheDocument()
     expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument()
 
     liberar()
@@ -1745,7 +1753,7 @@ describe("a memória do valor", () => {
       "Fonte de pesquisa de preços: Painel de Preços do Governo Federal (Compras.gov.br)"
         + " (Art. 23, § 1º, I, Lei 14.133/21).",
     )
-    expect(texto).toContain("O valor declarado na abertura do processo foi de R$ 3.000,00.")
+    expect(texto).toContain("O valor declarado no processo é de R$ 3.000,00.")
     // Sem preço coletado não há forma de cálculo a declarar.
     expect(texto).not.toContain("[Declarar a forma de cálculo")
     expect(metodoCitado(texto)).toBeNull()
