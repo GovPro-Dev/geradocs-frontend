@@ -1326,6 +1326,52 @@ describe("propostas de IA (ADR-066)", () => {
     expect(documento.secoes[1]).not.toHaveProperty("sugestoesDaIa")
   })
 
+  it("lê o estado das seções do ETP e manda a aprovação e a validação técnica (ADR-191 do back-end)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    const verificadas = [
+      { state: "VALIDATED", issues: [], reopenedBy: [] },
+      {
+        state: "PENDING_ORGANIZATION_DATA",
+        issues: [{ kind: "UNFILLED_FIELD", passage: "[data]", message: "Preencha." }, { kind: "MISSING_DATA", message: "Informe." }],
+        reopenedBy: ["1"],
+        technicalReview: "Setor de TI",
+      },
+    ]
+    const resposta = (objectIssue: string | null) => ({
+      ...documentoApi,
+      sections: [secaoApi("1", 1, true, "Texto."), secaoApi("2", 2, false, "Texto [data].")].map((secao, i) => ({
+        ...secao,
+        verification: verificadas[i],
+      })),
+      verification: { complete: false, conclusion: "NOT_DEMONSTRATED", objectIssue, pending: [] },
+    })
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(resposta(corpos.length === 1 ? "O objeto não corresponde." : null))
+      }),
+    )
+    const { salvarSecao } = await carregarClienteLimpo()
+
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { aprovar: true })
+    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { validacaoTecnica: "" })
+
+    expect(corpos[0]).toMatchObject({ approve: true })
+    expect(corpos[0]).not.toHaveProperty("technicalReview")
+    expect(corpos[1]).toMatchObject({ technicalReview: "" })
+    expect(corpos[1]).not.toHaveProperty("approve")
+    expect(documento.verificacao).toEqual({ completo: false, objeto: "O objeto não corresponde." })
+    expect(semObjeto.verificacao).toEqual({ completo: false })
+    // Escrita, mas à espera de dado: não conta como concluída.
+    expect(documento.secoes.map((secao) => secao.status)).toEqual(["Completo", "Em revisão"])
+    expect(documento.secoes[1]?.verificacao).toEqual({
+      estado: "PENDING_ORGANIZATION_DATA",
+      motivos: [{ trecho: "[data]", mensagem: "Preencha." }, { mensagem: "Informe." }],
+      reabertaPor: ["1"],
+      validacaoTecnica: "Setor de TI",
+    })
+  })
+
   it("lê a proposta pendente da seção e devolve nada quando não há (204)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-proposal`, ({ params }) =>

@@ -1428,6 +1428,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/draft-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/files/{fileId}": {
         parameters: {
             query?: never;
@@ -3577,6 +3593,7 @@ export interface components {
             silentGaps: string[];
             structureModel?: components["schemas"]["StructureModelView"];
             structureTitle: string;
+            verification?: components["schemas"]["VerificationView"];
         };
         DocumentTemplate: {
             bodySizePt: number;
@@ -5288,9 +5305,11 @@ export interface components {
         SaveSectionRequest: {
             /** Format: uuid */
             aiProposalId?: string;
+            approve?: boolean;
             confirmedSuggestions?: string[];
             content?: string;
             dispensationJustification?: string;
+            technicalReview?: string;
         };
         Section: {
             code: string;
@@ -5309,6 +5328,12 @@ export interface components {
             previousText?: string;
             sectionCode: string;
             title: string;
+        };
+        SectionIssueView: {
+            /** @enum {string} */
+            kind: "ABSENCE_AS_CONTENT" | "CHATBOT_TEXT" | "CONTRADICTION" | "MISSING_DATA" | "NO_DECISION" | "QUESTION" | "SCRIPT_ECHO" | "UNCONFIRMED_SUGGESTION" | "UNFILLED_FIELD";
+            message: string;
+            passage?: string;
         };
         SectionResponseView: {
             aiSuggestions: string[];
@@ -5332,10 +5357,20 @@ export interface components {
             sectionCode: string;
             title: string;
             topics: string[];
+            verification?: components["schemas"]["SectionVerificationView"];
         };
         SectionText: {
             code: string;
             text?: string;
+        };
+        SectionVerificationView: {
+            /** Format: date-time */
+            approvedAt?: string;
+            issues: components["schemas"]["SectionIssueView"][];
+            reopenedBy: string[];
+            /** @enum {string} */
+            state: "DRAFT" | "JUSTIFIED_ABSENCE" | "NOT_STARTED" | "PENDING_ORGANIZATION_DATA" | "PENDING_TECHNICAL_VALIDATION" | "REOPENED" | "VALIDATED";
+            technicalReview?: string;
         };
         SegmentationAiBlock: {
             /** Format: int32 */
@@ -5645,6 +5680,13 @@ export interface components {
             cited: components["schemas"]["CitedValue"][];
             diverge: boolean;
             registered: number;
+        };
+        VerificationView: {
+            complete: boolean;
+            /** @enum {string} */
+            conclusion: "ADEQUATE" | "ADEQUATE_WITH_CONDITIONS" | "NOT_DEMONSTRATED";
+            objectIssue?: string;
+            pending: string[];
         };
         VersionComparisonResponse: {
             errata: components["schemas"]["ErrataEntryView"][];
@@ -8502,6 +8544,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GenerationJobResponse"];
+                };
+            };
+        };
+    };
+    downloadDraft: {
+        parameters: {
+            query: {
+                format: "DOCX" | "PDF";
+            };
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

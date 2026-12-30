@@ -37,6 +37,7 @@ import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
+import { EstadoDaSecaoDoEtp } from "@/components/documentos/estado-da-secao"
 import { EtapaFinal } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
@@ -71,7 +72,7 @@ import {
   foiRetificado,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
+import { concluidas, ESTADO_DA_SECAO_LABEL, progresso, resumoDaVerificacao, secoesPrincipais } from "@/lib/dominio"
 import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
@@ -335,6 +336,13 @@ export default function EditorDocumento() {
   // A linha em branco não conta (§102): o texto gravado antes dela continua o mesmo.
   const igualAoGravado = active != null && semLinhasEmBranco(rascunho) === semLinhasEmBranco(active.conteudo ?? "")
   const naoGravado = active != null && !igualAoGravado
+  /** Aprovação recusada nesta visita: mostra "Avançar sem Aprovar", com o destino que a pessoa pediu (decisão 200). */
+  const [naoAprovada, setNaoAprovada] = useState<{ secao: string; proxima: string } | null>(null)
+  const nadaAAprovar =
+    active?.verificacao !== undefined &&
+    !naoGravado &&
+    !rascunhoDaIaPendente &&
+    (active.status === "Completo" || rascunho.trim() === "")
 
   /**
    * Vai para outra seção guardando antes o que estava escrito.
@@ -451,17 +459,44 @@ export default function EditorDocumento() {
     irPara(id)
   }
 
+  /** Registra quem precisa validar a seção do ETP, salvando junto o texto da tela (decisão 200). */
+  const pedirValidacaoTecnica = (pedido: string) => {
+    if (!active) return
+    const secaoId = active.id
+    salvar.mutate(
+      {
+        ...gravacaoDa(active),
+        validacaoTecnica: pedido,
+        ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}),
+      },
+      {
+        onSuccess: () => {
+          setFontesDoRascunho(null)
+          setRascunhoDaIaPendente(false)
+          setPropostaId(null)
+          setEscrita(null)
+          limparPropostaPendente(secaoId)
+          esquecerRascunho(chaveDoRascunho(secaoId))
+          showToast(pedido ? "Validação técnica registrada." : "Pedido de validação técnica retirado.")
+        },
+        onError: (erro) => showToast(erro.message || "Não foi possível registrar o pedido."),
+      },
+    )
+  }
+
   const handleSave = (avancar = false, proxima?: string) => {
     if (!active) return
     salvar.mutate(
       {
         ...gravacaoDa(active),
         ...(avancar ? { status: "Completo" as const } : {}),
+        // No ETP, avançar é aprovar (decisão 200). A seção apagada não tem o que aprovar.
+        ...(avancar && active.verificacao && rascunho.trim() !== "" ? { aprovar: true } : {}),
         // Salvar é aceitar a proposta de IA de onde o texto veio (ADR-066).
         ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}),
       },
       {
-        onSuccess: () => {
+        onSuccess: (salva) => {
           // Salvar aceitou a revisão para atender apontamentos: a tela oferece marcá-los (ADR-114 do back-end).
           const itens = itensParaMarcar(active.id)
           if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
@@ -477,7 +512,15 @@ export default function EditorDocumento() {
           setTimeout(() => setSaved(false), 2500)
           // `irPara`, e não `trocarSecao`: o que havia na tela acabou de ser
           // gravado, e regravá-lo aqui devolveria a seção ao estado de rascunho.
-          if (avancar && proxima) irPara(proxima)
+          if (!avancar || !proxima) return
+          // O texto foi salvo, mas não aprovado: fica na seção, com os motivos à vista e a saída ao lado (decisão 200).
+          if (salva?.verificacao && salva.conteudo.trim() !== "" && salva.status !== "Completo") {
+            setNaoAprovada({ secao: active.id, proxima })
+            showToast("Texto salvo. A seção ainda tem pendências para aprovar.")
+            return
+          }
+          setNaoAprovada(null)
+          irPara(proxima)
         },
       }
     )
@@ -914,7 +957,7 @@ export default function EditorDocumento() {
               </div>
             )}
           </div>
-          <ProgressBar percent={progress} label={`Progresso do ${tipo}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
+          <ProgressBar percent={progress} label={`Progresso do ${tipo}`} sub={resumoDaVerificacao(lista) ?? `${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
         </div>
 
         {/*
@@ -993,6 +1036,11 @@ export default function EditorDocumento() {
                       !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opt.</span>
                     )}
                   </span>
+                  {s.verificacao && s.status === "Em revisão" && (
+                    <span className="block text-2xs font-semibold text-tint-warning-fg">
+                      {ESTADO_DA_SECAO_LABEL[s.verificacao.estado]}
+                    </span>
+                  )}
                 </span>
                 <span className={`size-1.5 shrink-0 rounded-full ${cfg.dot}`} />
               </button>
@@ -1137,6 +1185,8 @@ export default function EditorDocumento() {
               alteradoDesdeAVersao={documento.data?.alteradoDesdeAVersao ?? false}
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
+              verificacao={documento.data?.verificacao}
+              onAbrirSecao={trocarSecao}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               pendente={gerarDocumento.isPending}
               onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
@@ -1189,6 +1239,18 @@ export default function EditorDocumento() {
             </div>
           ) : null}
 
+          {!naEtapaFinal && active?.verificacao ? (
+            <EstadoDaSecaoDoEtp
+              key={active.id}
+              secao={active}
+              verificacao={active.verificacao}
+              secoes={lista}
+              alterado={naoGravado}
+              pendente={salvar.isPending}
+              onLocalizar={localizarSugestao}
+              onValidacaoTecnica={pedirValidacaoTecnica}
+            />
+          ) : null}
           {!naEtapaFinal && active ? (
             <SugestoesDaIa
               sugestoes={sugestoesNaTela}
@@ -1444,17 +1506,33 @@ export default function EditorDocumento() {
               ← Seção Anterior
             </Button>
             {!naEtapaFinal && (
-              <Button
-                disabled={salvar.isPending}
-                onClick={() => {
-                  const idx = lista.findIndex((s) => s.id === activeSection)
-                  // Da última seção o avanço leva à etapa final: é o passo
-                  // seguinte, e antes ele simplesmente não existia.
-                  handleSave(true, lista[idx + 1]?.id ?? ETAPA_FINAL)
-                }}
-              >
-                Salvar e Avançar →
-              </Button>
+              <div className="flex flex-wrap gap-2.5">
+                {active && naoAprovada?.secao === active.id && (
+                  <Button variant="secondary" disabled={salvar.isPending} onClick={() => trocarSecao(naoAprovada.proxima)}>
+                    Avançar sem Aprovar
+                  </Button>
+                )}
+                <Button
+                  disabled={salvar.isPending}
+                  onClick={() => {
+                    const idx = lista.findIndex((s) => s.id === activeSection)
+                    // Da última seção o avanço leva à etapa final: é o passo
+                    // seguinte, e antes ele simplesmente não existia.
+                    const proxima = lista[idx + 1]?.id ?? ETAPA_FINAL
+                    // No ETP, em branco ou já aprovada e sem mudança, não há o que aprovar: só avança.
+                    if (nadaAAprovar) irPara(proxima)
+                    else handleSave(true, proxima)
+                  }}
+                >
+                  {!active?.verificacao
+                    ? "Salvar e Avançar →"
+                    : nadaAAprovar
+                      ? "Avançar →"
+                      : rascunho.trim() === ""
+                        ? "Salvar e Avançar →"
+                        : "Aprovar e Avançar →"}
+                </Button>
+              </div>
             )}
           </div>
         </div>

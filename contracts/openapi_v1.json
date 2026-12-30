@@ -2409,6 +2409,9 @@
           },
           "structureTitle" : {
             "type" : "string"
+          },
+          "verification" : {
+            "$ref" : "#/components/schemas/VerificationView"
           }
         },
         "required" : [ "availableModels", "body", "canGenerate", "changedSinceVersion", "contextTopics", "currentVersion", "documentType", "finalized", "id", "modelChoiceRequired", "modelJustificationRequired", "opening", "otherModelTexts", "pendingRequiredSections", "processId", "progress", "rectificationRequired", "sections", "silentGaps", "structureTitle" ],
@@ -7137,6 +7140,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "approve" : {
+            "type" : "boolean"
+          },
           "confirmedSuggestions" : {
             "items" : {
               "maxLength" : 4000,
@@ -7154,6 +7160,11 @@
           },
           "dispensationJustification" : {
             "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "technicalReview" : {
+            "maxLength" : 300,
             "minLength" : 0,
             "type" : "string"
           }
@@ -7213,6 +7224,22 @@
           }
         },
         "required" : [ "change", "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "SectionIssueView" : {
+        "properties" : {
+          "kind" : {
+            "enum" : [ "ABSENCE_AS_CONTENT", "CHATBOT_TEXT", "CONTRADICTION", "MISSING_DATA", "NO_DECISION", "QUESTION", "SCRIPT_ECHO", "UNCONFIRMED_SUGGESTION", "UNFILLED_FIELD" ],
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "passage" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "message" ],
         "type" : "object"
       },
       "SectionResponseView" : {
@@ -7287,6 +7314,9 @@
               "type" : "string"
             },
             "type" : "array"
+          },
+          "verification" : {
+            "$ref" : "#/components/schemas/SectionVerificationView"
           }
         },
         "required" : [ "aiSuggestions", "content", "modelNotes", "origin", "position", "regulationNotices", "required", "resolved", "sectionCode", "title", "topics" ],
@@ -7306,6 +7336,35 @@
           }
         },
         "required" : [ "code" ],
+        "type" : "object"
+      },
+      "SectionVerificationView" : {
+        "properties" : {
+          "approvedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "issues" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SectionIssueView"
+            },
+            "type" : "array"
+          },
+          "reopenedBy" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "state" : {
+            "enum" : [ "DRAFT", "JUSTIFIED_ABSENCE", "NOT_STARTED", "PENDING_ORGANIZATION_DATA", "PENDING_TECHNICAL_VALIDATION", "REOPENED", "VALIDATED" ],
+            "type" : "string"
+          },
+          "technicalReview" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "issues", "reopenedBy", "state" ],
         "type" : "object"
       },
       "SegmentationAiBlock" : {
@@ -8241,6 +8300,28 @@
           }
         },
         "required" : [ "cited", "diverge", "registered" ],
+        "type" : "object"
+      },
+      "VerificationView" : {
+        "properties" : {
+          "complete" : {
+            "type" : "boolean"
+          },
+          "conclusion" : {
+            "enum" : [ "ADEQUATE", "ADEQUATE_WITH_CONDITIONS", "NOT_DEMONSTRATED" ],
+            "type" : "string"
+          },
+          "objectIssue" : {
+            "type" : "string"
+          },
+          "pending" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "complete", "conclusion", "pending" ],
         "type" : "object"
       },
       "VersionComparisonResponse" : {
@@ -12378,6 +12459,50 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/GenerationJobResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-generation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/draft-file" : {
+      "get" : {
+        "operationId" : "downloadDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "format",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "DOCX", "PDF" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },

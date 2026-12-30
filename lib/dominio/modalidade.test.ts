@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  descreveAquisicao,
   houveTroca,
   impactoTrocaModalidade,
   motivoDaTrocaDeModalidade,
@@ -139,5 +140,19 @@ describe("troca da forma da dispensa", () => {
     expect(rotuloDaModalidade("Dispensa Art. 75", "DIRECT")).toBe("Dispensa Direta")
     expect(rotuloDaModalidade("Dispensa Art. 75")).toBe("Dispensa de Licitação")
     expect(rotuloDaModalidade("Pregão Eletrônico", "DISPUTE")).toBe("Pregão Eletrônico")
+  })
+})
+
+describe("leilão é para alienar, nunca para comprar (Art. 6º, XL)", () => {
+  it.each([
+    ["Aquisição de veículos para a Secretaria de Saúde", true],
+    ["Precisamos comprar três carros", true],
+    ["Locação de veículos", true],
+    ["Alienação de veículos inservíveis", false],
+    ["Venda dos carros antigos após a compra dos novos", false],
+    ["Leilão de bens móveis", false],
+    ["Veículos da frota municipal", false],
+  ])("%s", (texto, compra) => {
+    expect(descreveAquisicao(texto)).toBe(compra)
   })
 })

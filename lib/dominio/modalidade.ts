@@ -115,3 +115,15 @@ export function motivoDaTrocaDeModalidade(
   }
   return partes.join(" ")
 }
+
+const AQUISICAO = /(?<!\p{L})(?:aquisi[çc](?:[ãa]o|[õo]es)|adquirir|compra(?:s|r)?|loca[çc](?:[ãa]o|[õo]es)|contrata[çc][ãa]o\s+de\s+(?:empresa|servi[çc]os?))(?!\p{L})/iu
+const ALIENACAO = /(?<!\p{L})(?:aliena|vend[aeiê]|leil|leiloar|desfazimento|inserv[íi]ve|desafeta|arremat|baixa\s+patrimonial)/iu
+
+/**
+ * O texto trata de adquirir, e não de alienar (Art. 6º, XL, Lei 14.133/21).
+ *
+ * Qualquer sinal de alienação desfaz a conclusão: "venda dos veículos após a compra dos novos" é leilão possível.
+ */
+export function descreveAquisicao(texto: string): boolean {
+  return AQUISICAO.test(texto) && !ALIENACAO.test(texto)
+}
