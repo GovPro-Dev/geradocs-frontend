@@ -2487,3 +2487,8 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 - Aparecem abertos: "Acrescentado pela plataforma", "Confira", "Divergência aberta" e "Falta decidir para esta seção".
 - Mais de um aviso fica em um quadro só, em lista.
+
+### 199.4 Ajustes da homologação na tela com IA real (30/12/2026)
+
+- O preço importado com a cópia do registro guardada não mostra "Sem documento de suporte": a cópia é a prova. Anexar outro arquivo continua possível.
+- A análise da IA sai um lote por vez: o pedido seguinte espera a resposta do anterior.
