@@ -125,6 +125,11 @@ export async function baixarArquivo(
   );
 }
 
+/** O ETP como está, identificado como minuta e com a lista do que falta (ADR-191). */
+export async function baixarMinutaDoDocumento(processoId: string, tipo: TipoDocumento, formato: FormatoArquivo) {
+  return baixarProtegido(`${rota(processoId, tipo)}/draft-file?format=${formato}`);
+}
+
 /**
  * A juntada dos documentos gerados, na ordem dada, num arquivo só (ADR-048).
  *
