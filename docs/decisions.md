@@ -2492,3 +2492,4 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 - O preço importado com a cópia do registro guardada não mostra "Sem documento de suporte": a cópia é a prova. Anexar outro arquivo continua possível.
 - A análise da IA sai um lote por vez: o pedido seguinte espera a resposta do anterior.
+- A etiqueta da série curta e o texto da análise usam o mínimo de preços da norma do processo ("Menos de cinco preços: justifique"), o mesmo que a conferência cobra. Com a justificativa gravada, a etiqueta sai. Sem a conferência, vale o mínimo de três da IN 65.

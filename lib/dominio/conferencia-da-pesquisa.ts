@@ -40,6 +40,14 @@ export function fraseDosParametros(parametros: ParametrosDaNorma): string {
   ].join(" · ")
 }
 
+const POR_EXTENSO = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"]
+
+/** O mínimo da norma do processo, por extenso (§199.4). Sem a conferência, vale o da IN 65. */
+export function menosQueOMinimo(conferencia?: ConferenciaDaPesquisa): string {
+  const minimo = conferencia?.norma.parametros.minimoDePrecos ?? 3
+  return `menos de ${POR_EXTENSO[minimo] ?? minimo} ${minimo === 1 ? "preço" : "preços"}`
+}
+
 /** Por que a norma vale, quando há o que dizer além do nome dela. */
 export function fraseDoMotivo(norma: NormaQueVale): string | null {
   switch (norma.motivo) {

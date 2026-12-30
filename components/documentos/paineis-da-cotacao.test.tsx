@@ -486,6 +486,46 @@ describe("preços coletados", () => {
     expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
   });
 
+  // A norma do órgão pode pedir dois preços ou cinco: a etiqueta cobra o mesmo que a conferência (§199.4).
+  it.each([
+    { minimo: 2, texto: "Menos de dois preços: justifique", quantas: 1, justificado: false },
+    { minimo: 5, texto: "Menos de cinco preços: justifique", quantas: 2, justificado: false },
+    { minimo: 5, texto: "Menos de cinco preços: justifique", quantas: 1, justificado: true },
+  ])("a série curta é a da norma do órgão: $minimo preços, justificada: $justificado", async ({ minimo, texto, quantas, justificado }) => {
+    // O papel tem dois preços e a caneta, um: a caneta sempre leva a etiqueta e prova que a conferência chegou.
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25), coleta("Caneta", PAINEL, 2)]);
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            quotes: 2,
+            considered: 2,
+            series: serieApi({ count: 2, highest: 25, mean: 24.5, median: 24.5, variationPercent: 4.2, shortSeries: true }),
+          }),
+          itemDaReferenciaApi({
+            itemId: "item-caneta",
+            description: "Caneta",
+            quotes: 1,
+            considered: 1,
+            series: serieApi({ count: 1, lowest: 2, highest: 2, mean: 2, median: 2, variationPercent: 0, shortSeries: true }),
+          }),
+        ],
+      }),
+    );
+    const norma = normaQueValeApi();
+    const justificativa = { text: "Só dois atendem.", at: "2026-12-30T12:00:00Z" };
+    comConferenciaDaPesquisa(
+      conferenciaApi({
+        norm: { ...norma, parameters: { ...norma.parameters, minimumPrices: minimo } },
+        findings: justificado ? [achadoApi({ open: false, justification: justificativa })] : [],
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findAllByText(texto)).toHaveLength(quantas);
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+  });
+
   it("marca o preço que o servidor apontou como destoante, sem tirá-lo da série", async () => {
     comColetas([
       coleta("Papel A4", PAINEL, 24),

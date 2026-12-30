@@ -1112,6 +1112,15 @@ describe("os textos com a conferência do servidor (§172)", () => {
     expect(textoDaAnaliseCritica(itens, conferencia(conferenciaComAchadosApi([achadoApi({ itemId: chaveDoItem("Papel A4") })])))).toContain(
       "Papel A4: [Justificar a apuração sobre conjunto de menos de três preços",
     )
+    // A norma do órgão pede cinco: o texto diz cinco.
+    const norma = conferenciaApi().norm
+    const deCinco = { norm: { ...norma, parameters: { ...norma.parameters, minimumPrices: 5 } } }
+    expect(
+      textoDaAnaliseCritica(
+        itens,
+        conferencia(conferenciaComAchadosApi([achadoApi({ itemId: chaveDoItem("Papel A4") })], deCinco)),
+      ),
+    ).toContain("Papel A4: [Justificar a apuração sobre conjunto de menos de cinco preços")
   })
 
   it("análise: as justificativas gravadas entram no texto, com o aviso de dispersão e a linha De acordo", () => {

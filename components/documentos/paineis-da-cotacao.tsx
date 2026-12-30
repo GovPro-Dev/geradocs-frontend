@@ -69,6 +69,7 @@ import {
   REGRAS_DAS_COLETAS,
   REGRAS_DAS_FONTES,
   REGRAS_DO_PRECO_DE_REFERENCIA,
+  menosQueOMinimo,
 } from "@/lib/dominio/conferencia-da-pesquisa";
 import {
   ajusteDaUnidade,
@@ -80,6 +81,7 @@ import {
   fraseDoErro,
   INCISO_DO_TIPO,
   metodoDeclarado,
+  pedeMaisPrecos,
   PENDENCIA_DO_ITEM,
   porItem,
   ROTULO_DO_METODO,
@@ -274,6 +276,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
 export function PainelDasColetas(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
   const referencia = usePrecoDeReferencia(props.processoId);
+  const conferencia = useConferenciaDaPesquisa(props.processoId);
   const processo = useProcesso(props.processoId).data;
   const encerrado = processo?.encerradoEm != null;
   // O editor já diz no topo que o processo está encerrado (§183).
@@ -387,7 +390,9 @@ export function PainelDasColetas(props: PropsDoPainel) {
               <PrecosDoItem key={item.itemId} itemId={item.itemId} item={item.item}>
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="m-0 font-display text-sm font-bold text-text-1">{item.item}</h4>
-                  {item.serieCurta && <Tag tone="warning">Menos de três preços: justifique</Tag>}
+                  {!conferencia.isPending && pedeMaisPrecos(item, conferencia.data) && (
+                    <Tag tone="warning">{menosQueOMinimo(conferencia.data).replace("menos", "Menos")}: justifique</Tag>
+                  )}
                 </div>
                 <Lista dentro>
                   {item.coletas.map((coleta) =>

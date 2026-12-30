@@ -47,7 +47,7 @@ import {
 } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
-import { justificativaDaRegra, linhaDeAcordo, temAchado } from "./conferencia-da-pesquisa"
+import { justificativaDaRegra, linhaDeAcordo, menosQueOMinimo, temAchado } from "./conferencia-da-pesquisa"
 import { tabelaEmTexto } from "./tabela"
 import { linhasDoTeto } from "./teto-da-cmed"
 
@@ -249,6 +249,18 @@ export function porItem(coletas: ColetaDePreco[], referencia?: PrecoDeReferencia
       }
     })
     .sort((a, b) => a.item.localeCompare(b.item, "pt-BR"))
+}
+
+/**
+ * O item com menos preços do que a norma do processo pede e ainda sem justificativa (§199.4). A norma do órgão pode
+ * pedir dois ou cinco. Sem a conferência, vale a série curta que o servidor aponta no preço de referência.
+ */
+export function pedeMaisPrecos(item: ItemPesquisado, conferencia?: ConferenciaDaPesquisa): boolean {
+  if (!conferencia || item.serie === null) return item.serieCurta
+  return (
+    item.serie.precos < conferencia.norma.parametros.minimoDePrecos
+    && justificativaDaRegra(conferencia, "BELOW_MINIMUM", item.itemId) === null
+  )
 }
 
 /** O mês como o documento o escreve: "2026-03" vira "03/2026". O que não é mês sai como veio. */
@@ -547,7 +559,7 @@ export function textoDaAnaliseCritica(
           justificativaDoMinimo(item) !== null
             ? `${item.item}: apuração sobre menos preços que o mínimo da norma.`
               + ` Justificativa: ${comPonto(String(justificativaDoMinimo(item)))}`
-            : `${item.item}: [Justificar a apuração sobre conjunto de menos de três preços, na forma`
+            : `${item.item}: [Justificar a apuração sobre conjunto de ${menosQueOMinimo(conferencia)}, na forma`
               + ` do regulamento de pesquisa de preços do órgão.]`,
         ]
       : []),
