@@ -1573,9 +1573,11 @@ export default function EditorDocumento() {
             se gera na etapa final, depois de a pessoa ver o todo (§69).
           */}
           <div className="mt-6 flex flex-wrap justify-between gap-2.5">
-            <p id="motivo-secao-anterior" className="sr-only">
-              Esta é a primeira seção do documento.
-            </p>
+            {activeSection === lista[0]?.id && (
+              <p id="motivo-secao-anterior" className="sr-only">
+                Esta é a primeira seção do documento.
+              </p>
+            )}
             <Button
               variant="secondary"
               disabled={activeSection === lista[0]?.id}
