@@ -17,11 +17,13 @@ import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-n
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
 import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { Th } from "@/components/shared/tabela"
 import {
   usePrecoDeReferencia,
   useAlternativasDeMercado,
+  useColetasDoProcesso,
   useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
   useOrcamentoSigiloso,
@@ -31,7 +33,7 @@ import {
 import type { DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { conversaoDaSolucao, cotadosDaSolucao, type ItemDaCompra, itensDaCompra } from "@/lib/dominio/itens-da-solucao"
 import { metodoCitado } from "@/lib/dominio/estimativa"
-import { fonteDeclarada, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
+import { fonteDeclarada, fontesDaPesquisa, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
 import {
   chaveDoItem,
   fraseDoErro,
@@ -530,6 +532,11 @@ function PainelValor({
     .reduce((soma, item) => soma + parseValorBR(item.quantidade) * parseValorBR(item.valorUnitario ?? "0"), 0)
   const total = (daPesquisa.length > 0 ? (dadosDaReferencia?.total ?? 0) : 0) + preliminarDoResto
   const valorDeclarado = processo.data?.valorEstimado ?? 0
+  // A Cotação concluída já diz de onde vieram os preços: o ETP e o TR não perguntam de novo (§199.4).
+  const coletas = useColetasDoProcesso(processoId)
+  const fontesDaCotacao = coletas.isSuccess && !coletas.isFetching ? fontesDaPesquisa(coletas.data) : null
+  const cotacaoConcluida = dadosDaReferencia?.completo === true && !dadosDaReferencia.preliminar
+  const somenteLeitura = useSomenteLeitura()
 
   /*
     A contagem é por item consolidado, como na capa do processo e no servidor da API: o mesmo item
@@ -708,8 +715,9 @@ function PainelValor({
           processoId={processoId}
           legado={{
             metodo: metodoCitado(memoriaDaCotacao) ?? metodoCitado(rascunho),
-            fonte: fonteDeclarada(rascunho),
+            fonte: fonteDeclarada(rascunho) ?? (cotacaoConcluida && !somenteLeitura ? fontesDaCotacao : null),
           }}
+          fontesDaCotacao={fontesDaCotacao}
         />
       </div>
 

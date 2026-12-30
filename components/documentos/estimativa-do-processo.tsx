@@ -69,9 +69,12 @@ export function EstimativaDoProcesso({
   processoId,
   comFonte = true,
   legado,
+  fontesDaCotacao,
 }: {
   processoId: string
   comFonte?: boolean
+  /** As fontes que a pesquisa usou, para o campo da fonte as oferecer juntas (§199.4). */
+  fontesDaCotacao?: string | null
   legado?: { metodo?: MetodoDaEstimativa | null; fonte?: string | null }
 }) {
   const processo = useProcesso(processoId)
@@ -262,6 +265,7 @@ export function EstimativaDoProcesso({
           >
             <CampoDeFonteDePreco
               value={fonte}
+              daPesquisa={fontesDaCotacao}
               onChange={(escolhida) => {
                 setFonte(escolhida)
                 // Da lista grava na hora; a digitada espera a pessoa parar ou sair do campo.
