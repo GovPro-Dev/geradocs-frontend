@@ -12,6 +12,7 @@ import {
   justificativaDaRegra,
   linhaDeAcordo,
   linhaDoAchado,
+  menosQueOMinimo,
   pendenciasDaVersaoFinal,
   REGRAS_DA_ANALISE,
   REGRAS_DAS_COLETAS,
@@ -32,6 +33,17 @@ const conferencia = (resposta: object): ConferenciaDaPesquisa => conferenciaDaAp
 const norma = (extras: Record<string, unknown> = {}) => conferencia(conferenciaApi({ norm: normaQueValeApi(extras) })).norma
 
 describe("a norma dita em frase", () => {
+  it("a série curta é dita pelo mínimo da norma do processo, e pelo da IN 65 sem a conferência", () => {
+    const com = (minimumPrices: number) =>
+      menosQueOMinimo(
+        conferencia(conferenciaApi({ norm: normaQueValeApi({ parameters: { ...parametrosDaIn65Api, minimumPrices } }) })),
+      )
+    expect(menosQueOMinimo()).toBe("menos de três preços")
+    expect(com(1)).toBe("menos de um preço")
+    expect(com(10)).toBe("menos de dez preços")
+    expect(com(12)).toBe("menos de 12 preços")
+  })
+
   it("os parâmetros saem na ordem em que a pesquisa os usa, com singular e plural", () => {
     expect(fraseDosParametros(norma().parametros)).toBe(
       "mínimo de 3 preços por item · contratação similar de até 12 meses · orçamento de fornecedor de até 6 meses"
