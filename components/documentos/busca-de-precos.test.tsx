@@ -722,6 +722,42 @@ describe("marcas da IA", () => {
     expect(pedidos).toEqual([["1", "2"]]);
   });
 
+  it("com mais de um lote, um pedido só sai depois que o anterior responde, também no modo estrito", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comBusca(() => busca(Array.from({ length: 12 }, (_, i) => candidato(String(i + 1))), { triageAvailable: true }));
+    let emCurso = 0;
+    const pedidos: string[][] = [];
+    servidor.use(
+      http.post(`${DO_ITEM}/public-prices/triage`, async ({ request }) => {
+        const { recordIds } = (await request.json()) as { recordIds: string[] };
+        pedidos.push(recordIds);
+        emCurso += 1;
+        const ocupada = emCurso > 1;
+        await new Promise((pronto) => setTimeout(pronto, ocupada ? 0 : 60));
+        emCurso -= 1;
+        return HttpResponse.json(
+          ocupada
+            ? { state: "BUSY", message: "A IA está ocupada. Peça a triagem de novo em instantes.", verdicts: [] }
+            : { state: "DONE", verdicts: recordIds.map((recordId) => ({ recordId, verdict: "COMPATIBLE", reason: "SAME_OBJECT" })) },
+        );
+      }),
+    );
+    render(
+      <StrictMode>
+        <Providers>
+          <BuscaDePrecos processoId={PROCESSO} onFechar={() => {}} />
+        </Providers>
+      </StrictMode>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+    await waitFor(() => expect(screen.getAllByText("IA: compatível")).toHaveLength(12));
+    expect(screen.queryByText(/A IA está ocupada/)).not.toBeInTheDocument();
+    expect(pedidos.map((lote) => lote.length)).toEqual([10, 2]);
+  });
+
   it("com o limite de IA esgotado, a busca segue sem as marcas: diz a frase, não pede de novo e importa", async () => {
     comItens(TONER);
     comSugestoes();

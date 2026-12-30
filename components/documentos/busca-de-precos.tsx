@@ -700,6 +700,8 @@ function ResultadoDaBusca({
   // O que já foi à IA nesta busca, e se ela parou: nenhum dos dois muda o que a tela desenha.
   const pedidos = useRef(new Set<string>());
   const parada = useRef(false);
+  // Um pedido por vez: o "em curso" da fila só chega no próximo desenho, e o efeito pode rodar de novo antes dele.
+  const pedindo = useRef(false);
 
   const comEtp = useProcesso(processoId).data?.documentos.includes("ETP") === true && !ligar;
   // Sem Ata nem compra do órgão na lista não há alternativa a oferecer, e nada é perguntado ao servidor da API.
@@ -731,13 +733,15 @@ function ResultadoDaBusca({
     responde, ou o limite da entidade esgotado, para os pedidos desta busca e deixa a frase na tela.
   */
   useEffect(() => {
-    if (!temRecorte || !triagemDisponivel || triando || parada.current) return;
+    if (!temRecorte || !triagemDisponivel || triando || pedindo.current || parada.current) return;
     const registros = pendentesDeTriagem(candidatos, vereditos, pedidos.current, LOTE_DA_TRIAGEM);
     if (registros.length === 0) return;
     registros.forEach((registro) => pedidos.current.add(registro));
+    pedindo.current = true;
     // A resposta vem pela promessa, e não pelo observador da tela (ver `useTriarPrecos`).
     void triar({ itemId, consulta, registros }).then(
       (triagem) => {
+        pedindo.current = false;
         setVereditos((atuais) => ({ ...atuais, ...triagem.vereditos }));
         if (triagem.estado !== "DONE") {
           parada.current = true;
@@ -745,6 +749,7 @@ function ResultadoDaBusca({
         }
       },
       () => {
+        pedindo.current = false;
         parada.current = true;
         setAvisoDaIa(IA_SEM_RESPOSTA);
       },
