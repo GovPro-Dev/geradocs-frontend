@@ -5,9 +5,9 @@ import { formatPrecoUnitario, formatQuantidadeBR } from "@/lib/format"
 
 /**
  * De onde saiu a alternativa que nasceu de uma compra do PNCP, como está hoje (§182): o órgão, o preço, a Ata e o
- * que conferir. Os avisos vêm prontos do servidor da API, e nenhum trava.
+ * que conferir. Os avisos vêm prontos do servidor da API, e nenhum trava. Com orçamento sigiloso sai sem o preço (§199).
  */
-export function OrigemDaAlternativa({ origem }: { origem: Origem }) {
+export function OrigemDaAlternativa({ origem, sigilo = false }: { origem: Origem; sigilo?: boolean | undefined }) {
   const lembretes = origem.avisos.filter((aviso) => aviso.lembrete)
   const aConferir = linhasDosAvisos(origem)
   return (
@@ -22,7 +22,7 @@ export function OrigemDaAlternativa({ origem }: { origem: Origem }) {
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {origem.itens.map((item) => (
-          <LinhaDoItem key={`${item.itemId}:${item.registro}`} item={item} />
+          <LinhaDoItem key={`${item.itemId}:${item.registro}`} item={item} sigilo={sigilo} />
         ))}
       </ul>
       {aConferir.length > 0 && (
@@ -43,14 +43,14 @@ export function OrigemDaAlternativa({ origem }: { origem: Origem }) {
   )
 }
 
-function LinhaDoItem({ item }: { item: ItemDaOrigem }) {
+function LinhaDoItem({ item, sigilo }: { item: ItemDaOrigem; sigilo: boolean }) {
   const { ata } = item
   return (
     <li>
       <span className="font-medium text-text-1">{nomeDoItem(item.descricao)}</span>
       {": "}
-      <span className="font-mono text-petroleum">{formatPrecoUnitario(item.preco)}</span>
-      {item.unidade ? ` por ${item.unidade}` : ""}
+      {!sigilo && <span className="font-mono text-petroleum">{formatPrecoUnitario(item.preco)}</span>}
+      {item.unidade ? `${sigilo ? "" : " "}por ${item.unidade}` : ""}
       {item.quantidade !== null && ` · quantidade ${formatQuantidadeBR(item.quantidade)}`}
       {item.limite !== null && ` · até ${formatQuantidadeBR(item.limite)} por adesão (Art. 86, § 4º)`}
       {ata && (

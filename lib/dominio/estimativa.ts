@@ -8,7 +8,7 @@
  * aconteceu e como pôr o texto em dia, sem reescrever o resto do que a pessoa
  * escreveu.
  */
-import { PREFIXO_DA_FONTE, fonteDeclarada, fundamentoDaFonte } from "@/lib/dominio/fontes-de-preco"
+import { PREFIXO_DA_FONTE, citaAsFontes, fonteDeclarada, fundamentoDaFonte } from "@/lib/dominio/fontes-de-preco"
 import {
   PREFIXO_DO_METODO,
   ROTULO_DO_METODO,
@@ -73,7 +73,9 @@ export function divergenciasDaMemoria(
   let fonte: Divergencia = null
   if (estimativa.fonte) {
     const declarada = fonteDeclarada(memoria)
-    fonte = declarada == null ? "ausente" : declarada === estimativa.fonte ? null : "diferente"
+    // Sem a linha da plataforma, vale a memória em prosa que cita todas as fontes, como a escrita com IA.
+    if (declarada == null) fonte = citaAsFontes(memoria, estimativa.fonte) ? null : "ausente"
+    else fonte = declarada === estimativa.fonte ? null : "diferente"
   }
   let metodo: Divergencia = null
   if (estimativa.metodo) {

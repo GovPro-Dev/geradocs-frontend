@@ -18,7 +18,9 @@ type CandidatoApi = components["schemas"]["PublicPriceCandidateView"];
 type FonteApi = components["schemas"]["PublicPriceSourceView"];
 type ImportacaoApi = components["schemas"]["PublicPriceImportResponse"];
 type TriagemApi = components["schemas"]["PublicPriceTriageResponse"];
+type VereditoApi = Omit<components["schemas"]["PublicPriceVerdictView"], "verdict"> & { verdict: string };
 type SugestoesApi = components["schemas"]["CatalogSuggestionsResponse"];
+type CatalogoApi = components["schemas"]["CatalogItemsResponse"];
 type SimilaresApi = components["schemas"]["SimilarPurchasesResponse"];
 type SimilarApi = components["schemas"]["SimilarPurchaseCandidateView"];
 type MunicipioApi = components["schemas"]["MunicipalityView"];
@@ -53,6 +55,8 @@ export interface FiltrosDaBusca {
 
 /** O que a busca por texto aceita. Sem texto, o servidor usa a descrição do item. */
 export interface FiltrosDaBuscaPorTexto {
+  /** A alternativa a que se vai ligar a contratação: a busca não fica nas da pesquisa de preços (§199). */
+  alternativaId?: string;
   /** Sem ele, todas as compras. */
   escopo?: EscopoDaBusca;
   texto?: string;
@@ -69,6 +73,12 @@ export interface MarcaDaIa {
   veredito: VereditoDaIa;
   motivo: string;
   nota: string | null;
+  /** Falta dado para decidir: não é dúvida da IA, é descrição que não diz. */
+  indeterminado?: boolean;
+  /** O dado que falta para decidir. */
+  falta?: string;
+  /** A marca veio de regra da plataforma, sem IA. */
+  porRegra?: boolean;
 }
 
 /** Uma Ata de Registro de Preços da compra. */
@@ -197,9 +207,16 @@ export const LOTE_DA_TRIAGEM = 10;
 const VEREDITOS: readonly string[] = ["COMPATIBLE", "DOUBTFUL", "INCOMPATIBLE"];
 
 /** O veredito que a tela não conhece fica sem marca: nada é presumido. */
-function marcaDaIa(marca: { verdict: string; reason: string; note?: string | null } | undefined): MarcaDaIa | null {
+function marcaDaIa(marca: Pick<VereditoApi, "verdict" | "reason" | "note" | "missing"> & Partial<Pick<VereditoApi, "byRule" | "undetermined">> | undefined): MarcaDaIa | null {
   if (!marca || !VEREDITOS.includes(marca.verdict)) return null;
-  return { veredito: marca.verdict as VereditoDaIa, motivo: marca.reason, nota: marca.note ?? null };
+  return {
+    veredito: marca.verdict as VereditoDaIa,
+    motivo: marca.reason,
+    nota: marca.note ?? null,
+    ...(marca.undetermined ? { indeterminado: true } : {}),
+    ...(marca.missing ? { falta: marca.missing } : {}),
+    ...(marca.byRule ? { porRegra: true } : {}),
+  };
 }
 
 function candidatoDaApi(candidato: CandidatoApi): CandidatoDePreco {
@@ -342,7 +359,12 @@ export async function buscarPrecosPorTexto(
   }
   if (filtros.uf) parametros.set("uf", filtros.uf);
   if (filtros.esfera) parametros.set("sphere", filtros.esfera);
-  const busca = await requisicaoProtegida<SimilaresApi>(rota(processoId, itemId, `similar-purchases?${parametros}`));
+  if (filtros.alternativaId) parametros.set("itemId", itemId);
+  const busca = await requisicaoProtegida<SimilaresApi>(
+    filtros.alternativaId
+      ? `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(filtros.alternativaId)}/purchase-candidates?${parametros}`
+      : rota(processoId, itemId, `similar-purchases?${parametros}`),
+  );
   return {
     consulta: null,
     unidadeDoItem: busca.item.unit ?? null,
@@ -511,12 +533,59 @@ export async function sugerirCodigosDoCatalogo(
   };
 }
 
+export type ItemDoCatalogo = Pick<SugestaoDeCodigo, "tipo" | "codigo" | "nome" | "descricao">;
+
+export interface AchadosNoCatalogo {
+  itens: ItemDoCatalogo[];
+  /** Os catálogos que esta instalação ainda não carregou: sobre eles a busca vazia não diz nada. */
+  semCarga: TipoDoCatalogo[];
+}
+
+/** O servidor recusa a busca no catálogo com mais de 200 caracteres. */
+const MAXIMO_DA_BUSCA_NO_CATALOGO = 200;
+
+/**
+ * Procura no catálogo espelhado pelo texto (§199). Não depende de processo nem de item gravado, e não consulta a base
+ * pública: serve ao item da demanda, onde o código é só sugerido.
+ */
+export async function procurarNoCatalogo(texto: string, tipo?: TipoDoCatalogo): Promise<AchadosNoCatalogo> {
+  const parametros = new URLSearchParams({ query: texto.trim().slice(0, MAXIMO_DA_BUSCA_NO_CATALOGO).trim() });
+  if (tipo) parametros.set("kind", tipo);
+  const resposta = await requisicaoProtegida<CatalogoApi>(`/catalog-items?${parametros}`);
+  return {
+    itens: resposta.items.map((item) => ({
+      tipo: item.kind,
+      codigo: item.code,
+      nome: item.name,
+      descricao: item.description,
+    })),
+    semCarga: (["MATERIAL", "SERVICE"] as const).filter(
+      (catalogo) => !resposta.mirror.some((espelho) => espelho.kind === catalogo && espelho.items > 0),
+    ),
+  };
+}
+
+/** O que o servidor da API respondeu a uma reconferência (§199). */
+export interface Reconferencia {
+  /** A base não respondeu, e o preço segue sem conferência. */
+  semResposta: boolean;
+  /**
+   * Quando a origem foi conferida. Igual à de antes, a base também não respondeu: o servidor manteve a última
+   * resposta dela, a que invalidou o preço.
+   */
+  conferidaEm: string | null;
+}
+
 /** Refaz a conferência do resultado da compra de um preço importado. Não muda o preço. */
-export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<void> {
-  await requisicaoProtegida<unknown>(
+export async function reconferirOrigemDaColeta(processoId: string, coletaId: string): Promise<Reconferencia> {
+  const coleta = await requisicaoProtegida<{ origin?: { checkStatus?: string; checkedAt?: string } | null }>(
     `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-check`,
     { method: "PUT" },
   );
+  return {
+    semResposta: coleta.origin?.checkStatus === "UNAVAILABLE",
+    conferidaEm: coleta.origin?.checkedAt ?? null,
+  };
 }
 
 /**

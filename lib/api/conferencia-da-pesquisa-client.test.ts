@@ -62,6 +62,7 @@ describe("a conferência da pesquisa", () => {
       rotulo: "IN SEGES/ME nº 65/2021",
       motivo: "DEFAULT",
       citacaoDaNormaDoOrgao: null,
+      citacaoDaSubstituida: null,
       parametros: {
         tipo: "IN_65",
         normaDoOrgaoId: null,
@@ -219,6 +220,7 @@ describe("a norma da pesquisa da entidade", () => {
       mesesDoOrcamento: 4,
       aprovacaoAbaixoDoMinimo: false,
     })
+    await trocarNormaDaPesquisa({ tipo: "ORGANIZATION", normaDoOrgaoId: "norma-1", mesesDeValidade: 6 })
 
     expect(corpos).toEqual([
       { kind: "IN_65" },
@@ -231,7 +233,23 @@ describe("a norma da pesquisa da entidade", () => {
         directQuoteMonths: 4,
         approvalWhenBelowMinimum: false,
       },
+      { kind: "ORGANIZATION", regulationId: "norma-1", researchValidityMonths: 6 },
     ])
+  })
+
+  it("lê a validade da pesquisa quando a norma do órgão a fixa (§199)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/price-search/research-norm`, () =>
+        HttpResponse.json(
+          normaDaPesquisaApi({
+            effective: normaQueValeApi({
+              parameters: { ...normaQueValeApi().parameters, kind: "ORGANIZATION", researchValidityMonths: 6 },
+            }),
+          }),
+        ),
+      ),
+    )
+    expect((await lerNormaDaPesquisa()).vigente.parametros.mesesDeValidade).toBe(6)
   })
 })
 

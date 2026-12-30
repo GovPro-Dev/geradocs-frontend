@@ -105,7 +105,7 @@ const PROPOSTAS = [
     page: 3,
     targetDocument: "TR",
     conditionsProgress: false,
-    conditionedByHomologation: false,
+    conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
     inHomologation: false,
   },
   {
@@ -114,7 +114,7 @@ const PROPOSTAS = [
     excerpt: "inclusão da matriz de riscos",
     page: 4,
     conditionsProgress: true,
-    conditionedByHomologation: true,
+    conditionedByHomologation: true, sectionSuggested: false, refersTo: [],
     inHomologation: false,
   },
   {
@@ -123,7 +123,7 @@ const PROPOSTAS = [
     excerpt: "Determino a republicação do aviso",
     page: 5,
     conditionsProgress: false,
-    conditionedByHomologation: false,
+    conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
     inHomologation: true,
   },
 ]
@@ -143,6 +143,8 @@ const LEITURA = {
   calls: 1,
   sentBytes: 1536,
   moreFindings: false,
+  interrupted: false,
+  uncovered: [],
   processCheck: { cited: ["4321/2026"], expected: "4321/2026", matches: true, mismatch: false },
 }
 
@@ -507,11 +509,45 @@ describe("a transcrição", () => {
       homologation: undefined,
       calls: 1,
       moreFindings: true,
+      interrupted: false,
+      uncovered: [],
       processCheck: { cited: ["7788/2025"], expected: "4321/2026", matches: false, mismatch: true },
     })
     expect(screen.getByText(/Página 3 lida em 1 chamada/)).toBeInTheDocument()
     expect(screen.getByText(/cita o processo 7788\/2025, e este é o 4321\/2026\. Confira se o arquivo é deste processo/)).toBeInTheDocument()
     expect(screen.getByText(/A IA achou mais apontamentos do que cabem numa leitura/)).toBeInTheDocument()
+  })
+
+  it("a página que a IA não leu trava a gravação até ser transcrita ou declarada em branco", async () => {
+    comArquivo()
+    await lerAte({
+      ...LEITURA,
+      homologation: undefined,
+      proposals: [PROPOSTAS[0]],
+      interrupted: true,
+      uncovered: [{ paragraph: 2, excerpt: "Solicita-se a certidão." }],
+      pages: [
+        { page: 3, text: DESPACHO },
+        { page: 4, text: "", unread: true },
+      ],
+    })
+    expect(screen.getByText(/A IA falhou antes de ler todo o texto transcrito/)).toBeInTheDocument()
+    const gravar = screen.getByRole("button", { name: "Gravar a Transcrição e 1 Apontamento" })
+    expect(gravar).toBeDisabled()
+    expect(gravar).toHaveAccessibleDescription(
+      "A IA não leu a página 4. Transcreva-a ou diga que ela está em branco.",
+    )
+    // Escrita, ela vale; apagada de novo, volta a travar.
+    await userEvent.type(screen.getByLabelText("Página 4"), "x")
+    expect(gravar).toBeEnabled()
+    await userEvent.clear(screen.getByLabelText("Página 4"))
+    expect(gravar).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "A Página 4 Está em Branco" }))
+    expect(gravar).toBeEnabled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Registrar Como Apontamento o parágrafo 3" }))
+    expect(screen.getByText(/Sem resumo/)).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Pedidos sem proposta" })).not.toBeInTheDocument()
   })
 
   it("vários processos citados vêm no plural", async () => {

@@ -323,7 +323,7 @@ export async function comProcessoEDocumento(page: Page) {
   // rota a consulta caía na listagem e virava erro. O teste que precisa do cálculo registra a própria
   // depois desta, e a registrada por último vence.
   await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
-    rota.fulfill({ json: { items: [], total: 0, complete: false } }),
+    rota.fulfill({ json: { items: [], total: 0, complete: false, preliminary: false } }),
   )
   // O que se cota (§181): sem outra solução escolhida, valem os itens dos DFDs.
   await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
@@ -331,8 +331,11 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // Nenhuma alternativa de mercado (§181): sem a resposta, a memória das quantidades não é oferecida.
   await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/ata-readings`, (rota) => rota.fulfill({ json: [] }))
   // Nenhuma alternativa saiu de uma compra do PNCP (§182).
   await page.route(`${API}/procurement-processes/*/alternative-sources`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhuma contratação ligada às alternativas (§199).
+  await page.route(`${API}/procurement-processes/*/alternative-prices`, (rota) => rota.fulfill({ json: [] }))
   // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
   await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
     rota.fulfill({
@@ -341,9 +344,11 @@ export async function comProcessoEDocumento(page: Page) {
         source: "DECLARED",
         declared: processo.estimatedValue,
         declaredDiffers: false,
+        preliminary: false,
       },
     }),
   )
+  await page.route(`${API}/procurement-processes/*/instrument-decisions`, (rota) => rota.fulfill({ json: {} }))
   await page.route(`${API}/procurement-processes/*/confidential-budget`, (rota) =>
     rota.fulfill({ json: { confidential: false } }),
   )
@@ -363,6 +368,10 @@ export async function comProcessoEDocumento(page: Page) {
   // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
   await page.route(`${API}/procurement-processes/*/price-research/supplier-requests`, (rota) =>
     rota.fulfill({ json: [] }),
+  )
+  // As buscas já feitas em base pública (§199): nenhuma.
+  await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
+    rota.fulfill({ json: { searches: [] } }),
   )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
@@ -397,7 +406,7 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // E nenhum aviso sem IA no texto (ADR-115).
   await page.route(`${API}/procurement-processes/*/documents/*/warnings`, (rota) =>
-    rota.fulfill({ json: { warnings: [], coherence: [] } }),
+    rota.fulfill({ json: { warnings: [], coherence: [], research: [] } }),
   )
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),

@@ -16,6 +16,7 @@ import {
   Textarea,
 } from "@/components/ui"
 import { IconDownload, IconPlus, IconSearch, IconTrash } from "@/components/ui/icons"
+import { useChegada, useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa"
 import { AchadosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { FORMATOS_DO_SUPORTE } from "@/components/documentos/documento-da-coleta"
 import { InlineSpinner } from "@/components/shared/estados"
@@ -64,6 +65,16 @@ import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 
 /**
+ * Os itens do pedido que ainda se cotam: o que saiu da demanda não pode ir no ofício. No pedido novo, a saída de um
+ * item diz que a compra mudou, e o que entrou no lugar dele não pode ficar de fora: vão todos.
+ */
+function itensQueSeCotam(itens: string[], demanda: { id: string }[], corrigindo: boolean): string[] {
+  const seguem = itens.filter((id) => demanda.some((item) => item.id === id))
+  if (seguem.length === itens.length) return itens
+  return corrigindo && seguem.length > 0 ? seguem : demanda.map((item) => item.id)
+}
+
+/**
  * A pesquisa direta com fornecedores, na seção das fontes da Cotação (§174; ADR-159 do back-end).
  *
  * <p>Um pedido de cotação por fornecedor. A plataforma gera o ofício; quem envia é o servidor, pelo e-mail ou
@@ -81,9 +92,16 @@ export function PesquisaDireta({ processoId, somenteLeitura }: { processoId: str
   const [criando, setCriando] = useState(false)
   useAbrirComRascunho(somenteLeitura ? null : chaveDoPedido(processoId), () => setCriando(true))
   const tituloId = useId()
+  // "Pedir a Fornecedores" traz até aqui (§199).
+  const quadro = useChegada(useDestinoDaPesquisa("pedido"))
 
   return (
-    <section aria-labelledby={tituloId} className="rounded-xl border border-border bg-surface px-3.5 py-3">
+    <section
+      ref={quadro}
+      tabIndex={-1}
+      aria-labelledby={tituloId}
+      className="rounded-xl border border-border bg-surface px-3.5 py-3"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <h4 id={tituloId} className="m-0 text-base font-semibold text-text-1">
@@ -444,13 +462,13 @@ function CamposDoPedido({
   const gravar = useGravarPedidoDeCotacao(processoId)
   const [inicial] = useState<DadosDoPedido>(() => {
     const dados = pedido ? dadosDoPedido(pedido) : pedidoNovo(pedidos, dataBrasiliaISO(), condicoes)
-    // O item que saiu da demanda não pode ir no pedido. Sem nenhum marcado, vão todos.
-    const naDemanda = dados.itens.filter((id) => demanda.some((item) => item.id === id))
-    // No pedido novo, a saída de um item diz que a compra mudou: o que entrou no lugar dele não pode ficar de fora.
-    const mudou = !pedido && naDemanda.length < dados.itens.length
-    return { ...dados, itens: naDemanda.length > 0 && !mudou ? naDemanda : demanda.map((item) => item.id) }
+    // Sem nenhum item marcado, vão todos.
+    const itens = dados.itens.length === 0 ? demanda.map((item) => item.id) : dados.itens
+    return { ...dados, itens: itensQueSeCotam(itens, demanda, pedido !== undefined) }
   })
-  const [dados, setDados] = useState(inicial)
+  const [preenchido, setDados] = useState(inicial)
+  // O rascunho que volta da aba e a demanda que muda com o quadro aberto podem trazer item que já não se cota (§199).
+  const dados = { ...preenchido, itens: itensQueSeCotam(preenchido.itens, demanda, pedido !== undefined) }
   const [sugerindo, setSugerindo] = useState(false)
   const local = useRascunhoLocal(chaveDoPedido(processoId, pedido?.id), dados, inicial, setDados)
   const trocar = (mudanca: Partial<DadosDoPedido>) => setDados((atual) => ({ ...atual, ...mudanca }))
@@ -680,9 +698,10 @@ function Sugestoes({
                     </p>
                   </div>
                   {proximidade && <Tag tone="info">{proximidade}</Tag>}
-                  {fornecedor.jaPedido ? (
-                    <Tag tone="neutral">Já Tem Pedido</Tag>
-                  ) : (
+                  {/* As duas marcas valem pela raiz do CNPJ: a filial é a mesma empresa (§199). */}
+                  {fornecedor.jaPedido && <Tag tone="neutral">Já Consultado</Tag>}
+                  {fornecedor.jaDeuPreco && <Tag tone="neutral">Já Deu Preço</Tag>}
+                  {!fornecedor.jaPedido && !fornecedor.jaDeuPreco && (
                     <Button size="sm" variant="secondary" onClick={() => onUsar(fornecedor)}>
                       Usar
                     </Button>

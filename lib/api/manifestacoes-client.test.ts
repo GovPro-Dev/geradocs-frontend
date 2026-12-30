@@ -677,9 +677,14 @@ describe("a leitura pela IA (ADR-112)", () => {
           targetSectionCode: "COT-02",
           targetSectionTitle: "Metodologia",
           conditionsProgress: true,
-          conditionedByHomologation: true,
+          conditionedByHomologation: true, sectionSuggested: true, refersTo: [
+            { manifestation: "Parecer 9", manifestationId: "m-9", item: "4", text: "Juntar a certidão", status: "ATTENDED" },
+            { manifestation: "Parecer 8", manifestationId: "m-8", item: "2" },
+          ],
           inHomologation: false,
           alreadyRecordedItem: 1,
+          unplannedDocument: "EDITAL",
+          conditionNotice: "Confira.",
         },
         {
           index: 1,
@@ -688,7 +693,7 @@ describe("a leitura pela IA (ADR-112)", () => {
           // Código sem título não vira seção.
           targetSectionCode: "X",
           conditionsProgress: false,
-          conditionedByHomologation: false,
+          conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
           inHomologation: true,
         },
       ],
@@ -697,6 +702,11 @@ describe("a leitura pela IA (ADR-112)", () => {
       sentParagraphs: 6,
       calls: 1,
       moreFindings: true,
+      interrupted: true,
+      uncovered: [
+        { paragraph: 3, page: 2, excerpt: "Solicita-se a certidão." },
+        { paragraph: 5, excerpt: "Requer-se cópia." },
+      ],
       leftOver: { paragraph: 7, page: 4 },
     })
     const { lerComIa } = await cliente()
@@ -730,6 +740,13 @@ describe("a leitura pela IA (ADR-112)", () => {
           citadoPelaHomologacao: true,
           naHomologacao: false,
           itemJaRegistrado: 1,
+          documentoForaDoProcesso: "Edital",
+          avisoDaCondicao: "Confira.",
+          secaoPrevista: true,
+          refereA: [
+            { manifestacao: "Parecer 9", item: "4", texto: "Juntar a certidão", situacao: "atendido" },
+            { manifestacao: "Parecer 8", item: "2" },
+          ],
         },
         {
           indice: 1,
@@ -746,6 +763,11 @@ describe("a leitura pela IA (ADR-112)", () => {
       chamadas: 1,
       maisApontamentos: true,
       sobra: { paragrafo: 7, pagina: 4 },
+      interrompida: true,
+      semProposta: [
+        { paragrafo: 3, pagina: 2, trecho: "Solicita-se a certidão." },
+        { paragrafo: 5, trecho: "Requer-se cópia." },
+      ],
     })
   })
 
@@ -758,6 +780,8 @@ describe("a leitura pela IA (ADR-112)", () => {
       sentParagraphs: 2,
       calls: 1,
       moreFindings: false,
+      interrupted: false,
+      uncovered: [],
       leftOver: { paragraph: 3 },
     })
     const { lerComIa } = await cliente()
@@ -773,6 +797,8 @@ describe("a leitura pela IA (ADR-112)", () => {
       sentParagraphs: 2,
       calls: 1,
       moreFindings: false,
+      interrupted: false,
+      uncovered: [],
     })
     const semNada = await lerComIa(PROCESSO, MANIFESTACAO, envio)
     expect(semNada).not.toHaveProperty("homologacao")
@@ -881,7 +907,7 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
       pageTo: 4,
       pages: [
         { page: 3, text: "DESPACHO" },
-        { page: 4, text: "" },
+        { page: 4, text: "", unread: true },
       ],
       proposals: [
         {
@@ -893,17 +919,19 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
           targetSectionCode: "TR-05",
           targetSectionTitle: "Habilitação",
           conditionsProgress: true,
-          conditionedByHomologation: false,
+          conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
           inHomologation: false,
           alreadyRecordedItem: 2,
         },
-        { index: 1, summary: "Ajustar", excerpt: "ajustar o objeto", conditionsProgress: false, conditionedByHomologation: true, inHomologation: true },
+        { index: 1, summary: "Ajustar", excerpt: "ajustar o objeto", conditionsProgress: false, conditionedByHomologation: true, sectionSuggested: false, refersTo: [], inHomologation: true },
       ],
       homologation: { page: 4, opening: "DESPACHO DE HOMOLOGAÇÃO" },
       linkedAlready: false,
       calls: 1,
       sentBytes: 400_000,
       moreFindings: true,
+      interrupted: false,
+      uncovered: [],
       processCheck: { cited: ["7788/2025"], expected: "3150/2026", matches: false, mismatch: true },
     })
     const { lerImagemComIa } = await cliente()
@@ -922,7 +950,7 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
       paginaFinal: 4,
       paginas: [
         { pagina: 3, texto: "DESPACHO" },
-        { pagina: 4, texto: "" },
+        { pagina: 4, texto: "", naoLida: true },
       ],
       propostas: [
         {
@@ -968,6 +996,8 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
           calls: 1,
           sentBytes: 10,
           moreFindings: false,
+          interrupted: false,
+          uncovered: [],
           processCheck: { cited: [], matches: false, mismatch: false },
         }),
       ),
@@ -992,6 +1022,8 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
           calls: 1,
           sentBytes: 10,
           moreFindings: false,
+          interrupted: false,
+          uncovered: [],
           processCheck: { cited: [], matches: false, mismatch: false },
         }),
       ),
@@ -1060,14 +1092,20 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
     const confirmada = await confirmarLeituraDaImagem(PROCESSO, MANIFESTACAO, {
       revisao: 1,
       versao: 0,
-      paginas: [{ pagina: 1, texto: "Despacho conferido." }],
+      paginas: [
+        { pagina: 1, texto: "Despacho conferido." },
+        { pagina: 2, texto: "", naoLida: true },
+      ],
       itens: [],
       homologacao: null,
     })
     expect(capturado.corpo).toEqual({
       revision: 1,
       version: 0,
-      pages: [{ page: 1, text: "Despacho conferido." }],
+      pages: [
+        { page: 1, text: "Despacho conferido." },
+        { page: 2, text: "", unread: true },
+      ],
       items: [],
       homologation: null,
     })
@@ -1077,7 +1115,7 @@ describe("a leitura da imagem pela IA (ADR-127)", () => {
 
 describe("a conferência dos apontamentos (ADR-113)", () => {
   const CONFERENCIA = `${BASE}/manifestations/${MANIFESTACAO}/check`
-  const fatosVazios = { requestedInRecord: [], appropriationInRecord: false, similarAttended: [] }
+  const fatosVazios = { requestedInRecord: [], appropriationInRecord: false, similarAttended: [], otherPieces: [] }
   const completa = {
     situation: "POSSIBLE_DIVERGENCE",
     explanation: "O pedido e a norma não batem neste ponto.",
@@ -1106,6 +1144,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
               facts: {
                 requestedInRecord: [{ document: "COTACAO", where: "v2" }],
                 appropriationInRecord: true,
+                otherPieces: ["Certidão nº 3"],
                 similarAttended: [{ findingId: "a", manifestationId: "m", manifestation: "Parecer", position: 4 }],
               },
               lastCheck: completa,
@@ -1142,6 +1181,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
                 regulationExcerpt: null,
                 regulationScope: null,
                 withoutRegulation: true,
+                sectionExcerpt: "O prazo é de 30 dias.",
               },
             },
             { findingId: "quarto", position: 4, status: "OPEN", facts: fatosVazios, lastCheck: null },
@@ -1161,6 +1201,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
       fatos: {
         documentosNosAutos: [{ documento: "Cotação", onde: "v2" }],
         dotacaoNosAutos: true,
+        outrasPecas: ["Certidão nº 3"],
         parecidosAtendidos: [{ apontamentoId: "a", manifestacaoId: "m", manifestacao: "Parecer", ordem: 4 }],
       },
       ultima: {
@@ -1194,6 +1235,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
     expect(lida.itens[2]?.ultima?.situacao).toBe("indeterminada")
     expect(lida.itens[2]?.ultima?.semNorma).toBe(true)
     expect(lida.itens[2]?.ultima).not.toHaveProperty("norma")
+    expect(lida.itens[2]?.ultima?.daSecao).toEqual({ origem: "Texto do documento", trecho: "O prazo é de 30 dias." })
     expect(lida.itens[3]).not.toHaveProperty("ultima")
     expect(lida).toMatchObject({ conferidos: [], naoConferidos: [], chamadas: 0 })
   })
@@ -1205,6 +1247,8 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
       estimatedValue: "R$ 10,00",
       documents: [],
       appropriation: false,
+      contexts: ["Serviço continuado"],
+      urgent: true,
     }
     const capturado = capturarJson("post", `${CONFERENCIA}/preview`, {
       process: { ...processo, nature: "Bens", legalBasis: "Lei 14.133/2021, art. 75, II" },
@@ -1216,6 +1260,8 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
           excerpt: "Joana, CPF [CPF], [E-MAIL], [TELEFONE], [OAB]",
           detections: ["CPF", "EMAIL", "PHONE", "OAB"],
           regulations: ["Lei nº 14.133/2021, art. 18"],
+          sections: ["TR, seção 2"],
+          facts: ["Prazo: 30 dias"],
           withoutRegulation: false,
           fits: false,
         },
@@ -1223,6 +1269,7 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
       calls: 3,
       maxCalls: 3,
       maxTextLength: 60000,
+      notice: "O valor é sigiloso.",
     })
     const { previaDaConferencia } = await cliente()
     const previa = await previaDaConferencia(PROCESSO, MANIFESTACAO, ["x"])
@@ -1236,7 +1283,10 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
         valor: "R$ 10,00",
         documentos: [],
         dotacao: false,
+        contextos: ["Serviço continuado"],
+        urgente: true,
       },
+      aviso: "O valor é sigiloso.",
       itens: [
         {
           apontamentoId: APONTAMENTO,
@@ -1245,6 +1295,8 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
           trecho: "Joana, CPF [CPF], [E-MAIL], [TELEFONE], [OAB]",
           dadosMascarados: ["cpf", "email", "telefone", "oab"],
           normas: ["Lei nº 14.133/2021, art. 18"],
+          secoes: ["TR, seção 2"],
+          autos: ["Prazo: 30 dias"],
           semNorma: false,
           cabe: false,
         },
@@ -1272,11 +1324,12 @@ describe("a conferência dos apontamentos (ADR-113)", () => {
       checked: [APONTAMENTO],
       notChecked: ["outro"],
       calls: 2,
+      notice: "O valor é sigiloso.",
     })
     const { conferirComIa } = await cliente()
     const feita = await conferirComIa(PROCESSO, MANIFESTACAO, { tirados: ["x"], ciencia: true })
     expect(capturado.corpo).toEqual({ excludedFindings: ["x"], acknowledged: true })
-    expect(feita).toEqual({ itens: [], conferidos: [APONTAMENTO], naoConferidos: ["outro"], chamadas: 2 })
+    expect(feita).toEqual({ itens: [], conferidos: [APONTAMENTO], naoConferidos: ["outro"], chamadas: 2, aviso: "O valor é sigiloso." })
   })
 })
 
@@ -1395,9 +1448,9 @@ describe("o despacho de resposta", () => {
     servidor.use(http.get(`${ROTA}/responses`, () => HttpResponse.json([despachoApi])))
     const { confirmarDespacho, listarDespachos } = await cliente()
 
-    const confirmado = await confirmarDespacho(PROCESSO, MANIFESTACAO, "DO: Secretaria\nTexto.", 1)
+    const confirmado = await confirmarDespacho(PROCESSO, MANIFESTACAO, "DO: Secretaria\nTexto.", 1, false)
 
-    expect(capturado.corpo).toEqual({ text: "DO: Secretaria\nTexto.", expectedVersion: 1 })
+    expect(capturado.corpo).toEqual({ text: "DO: Secretaria\nTexto.", expectedVersion: 1, confidentialAcknowledged: false })
     expect(confirmado).toEqual({
       id: despachoApi.id,
       versao: 2,

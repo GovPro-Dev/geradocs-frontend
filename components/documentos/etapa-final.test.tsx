@@ -293,6 +293,37 @@ describe("etapa final do documento", () => {
     expect(gerar).toHaveBeenCalled()
   })
 
+  it("os avisos da pesquisa de preços aparecem com os outros e não travam a geração (§199)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({
+          warnings: [],
+          coherence: [],
+          research: [
+            {
+              code: "RESEARCH_EXPIRED",
+              message: "A pesquisa de preços foi concluída em 02/01/2026, e a norma do órgão dá 6 meses de validade.",
+              legalBasis: "Decreto nº 10/2024",
+            },
+          ],
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText(/A pesquisa de preços foi concluída em 02\/01\/2026/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("a seção escrita com preços antigos avisa na conclusão e não trava a geração (§199)", async () => {
+    const { gerar } = renderizarEtapa([
+      { ...secao("1", true, "Completo", "Preços."), precosDesatualizados: true },
+    ])
+    expect(await screen.findByRole("region", { name: "Seções com preços antigos" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
   it("se os avisos não carregam, diz e a geração segue", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
@@ -934,5 +965,33 @@ describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
 
     expect(await screen.findByText("Objeto da pesquisa.")).toBeInTheDocument()
     expect(screen.queryByText("Anexo: Comprovantes dos Preços")).not.toBeInTheDocument()
+  })
+})
+
+describe("a minuta da Ata na etapa final do Edital (§199)", () => {
+  it("no registro de preços, a dica aparece e a geração segue", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/contracting-contexts`, () =>
+        HttpResponse.json({
+          catalogVersion: "2026-11",
+          contexts: [
+            { code: "REGISTRO_DE_PRECOS", title: "Registro de preços", description: "", confirmed: true, topics: [] },
+          ],
+        }),
+      ),
+    )
+    renderizar(
+      <EtapaFinal
+        processoId={PROCESSO}
+        tipo="Edital"
+        secoes={[secao("1", true, "Completo", "Objeto.")]}
+        jaGerado={false}
+        pendente={false}
+        onGerar={vi.fn()}
+        onVisualizar={vi.fn()}
+      />,
+    )
+    expect(await screen.findByText(/anexe à parte a minuta da Ata/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
   })
 })

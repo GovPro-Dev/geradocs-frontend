@@ -66,7 +66,7 @@ describe("arquivoLegivel", () => {
 })
 
 describe("fontesLidas", () => {
-  it("ordena do TR vigente ao mais antigo, depois o ETP, os DFDs, os outros tipos e as outras peças", () => {
+  it("ordena o TR, o ETP, os DFDs, os outros tipos e as outras peças", () => {
     const versoes = {
       Edital: [versao("ed", "edital.pdf")],
       ETP: [versao("etp", "etp.pdf")],
@@ -86,7 +86,6 @@ describe("fontesLidas", () => {
     }
     expect(fontesLidas(versoes, dfds, outras, leituras).map((fonte) => fonte.id)).toEqual([
       "tr2",
-      "tr1",
       "etp",
       "dfd",
       "cot",
@@ -103,6 +102,17 @@ describe("fontesLidas", () => {
       c: { estado: "fora" },
     }
     expect(fontesLidas(versoes, [{ id: "d", arquivo: arquivo("d.pdf") }], [{ id: "p", arquivo: arquivo("p.pdf") }], leituras)).toEqual([])
+  })
+
+  it("de duas versões, só a vigente preenche: a antiga não completa o campo que falta nem entra enquanto ela é lida", () => {
+    const versoes = { TR: [versao("v1", "tr-v1.pdf"), versao("v2", "tr-v2.pdf")] }
+    const antiga = lido(leitura({ numero: achado("2025/001") }))
+    const comAsDuas = fontesLidas(versoes, [], [], { v1: antiga, v2: lido(leitura()) })
+
+    expect(comAsDuas.map((fonte) => fonte.lugar)).toEqual([{ lista: "Tipo", tipo: "TR", versao: 2, de: 2 }])
+    expect(sugestoesDosDados(comAsDuas).numeroNoOrgao).toBeUndefined()
+    expect(sugestoesDosDados(fontesLidas(versoes, [], [], { v2: antiga })).numeroNoOrgao).toHaveLength(1)
+    expect(fontesLidas(versoes, [], [], { v1: antiga, v2: { estado: "lendo" } })).toEqual([])
   })
 
   it("guarda o lugar de cada fonte: a versão e quantas há, o DFD entre vários, a peça", () => {

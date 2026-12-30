@@ -144,8 +144,8 @@ async function comCotacao(page: import("@playwright/test").Page) {
 }
 
 /** O processo guarda a estimativa: o `PUT` grava e a leitura seguinte a devolve. */
-async function comEstimativaQueGrava(page: import("@playwright/test").Page) {
-  let estimativa: Record<string, unknown> = {}
+async function comEstimativaQueGrava(page: import("@playwright/test").Page, inicial: Record<string, unknown> = {}) {
+  let estimativa = inicial
   const gravadas: unknown[] = []
   await page.route(`${API}/procurement-processes/*`, (rota) =>
     rota.fulfill({ json: { ...processo, ...estimativa } }),
@@ -203,6 +203,122 @@ test.describe("pesquisa de preços", () => {
     // Com a forma declarada, o total é o que o servidor apurou: a tela não refaz a conta.
     await expect(page.getByText("R$ 15.000,00").first()).toBeVisible()
   })
+
+  test("as buscas ficam recolhidas, a retirada leva o motivo e o valor preliminar é dito, no celular (§199)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    const precos = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", "Base nacional de notas fiscais eletrônicas", 30)]
+    const serie = await comColetas(page, precos)
+    await comCotacao(page)
+    await comPrecoDeReferencia(page, () => ({ ...referenciaDoPapel(precos, true), preliminary: true }))
+    await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
+      rota.fulfill({
+        json: {
+          searches: [
+            {
+              itemId: ITEM_PESQUISADO,
+              item: "Papel A4",
+              source: "COMPRAS_GOV_PRICE_SEARCH",
+              sourceLabel: "Compras.gov.br",
+              catalogKind: "MATERIAL",
+              query: "461819",
+              uf: "ES",
+              sphere: "MUNICIPAL",
+              scope: null,
+              from: "2025-12-24",
+              to: "2026-12-24",
+              state: "ANSWERED",
+              found: 0,
+              searchedBy: "Ana Souza",
+              searchedAt: "2026-12-24T15:00:00Z",
+            },
+          ],
+        },
+      }),
+    )
+    const retiradas: unknown[] = []
+    await page.route(`${API}/procurement-processes/*/price-quotes/*/removal`, async (rota) => {
+      retiradas.push(rota.request().postDataJSON())
+      serie.splice(0, 1)
+      await rota.fulfill({ status: 204 })
+    })
+
+    await abrir(page, "Preços Coletados")
+    const verBuscas = page.getByRole("button", { name: "Ver Buscas" })
+    await expect(verBuscas).toHaveAttribute("aria-expanded", "false")
+    await verBuscas.click()
+    await expect(page.getByRole("list", { name: "Buscas realizadas" })).toContainText("Ana Souza")
+
+    // Os botões do preço quebram de linha: nenhum passa da borda do quadro.
+    const retirar = page.getByRole("button", { name: /^Retirar/ }).first()
+    const bordaDireita = (el: Element) => el.getBoundingClientRect().right
+    const daLinha = await page.getByRole("listitem").filter({ has: retirar }).first().evaluate(bordaDireita)
+    expect(await retirar.evaluate(bordaDireita)).toBeLessThanOrEqual(daLinha)
+    await retirar.click()
+    await page.getByRole("button", { name: "Preço repetido." }).click()
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(
+      violations
+        .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))
+        .flatMap((v) => v.nodes.filter((no) => !/text-on-dark-\d+/.test(no.html)).map((no) => `${v.id}: ${no.html}`)),
+    ).toEqual([])
+    await page.getByRole("button", { name: "Confirmar" }).click()
+    await expect.poll(() => retiradas).toEqual([{ reason: "Preço repetido." }])
+    await expect(page.getByText("R$ 20,00")).toHaveCount(0)
+
+    await abrir(page, "Metodologia e Preço de Referência")
+    await expect(page.getByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeVisible()
+    // A tela não rola para o lado no celular.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  for (const largura of [375, 320]) {
+    test(`o motivo da troca da forma de cálculo cabe no quadro, em ${largura} px (§199)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 812 })
+      await comSessao(page)
+      await comProcessoEDocumento(page)
+      const precos = [coleta("Papel A4", PAINEL, 20), coleta("Papel A4", PAINEL, 30), coleta("Papel A4", PAINEL, 40)]
+      await comColetas(page, precos)
+      await comCotacao(page)
+      await comPrecoDeReferencia(page, () => referenciaDoPapel(precos, true))
+      const gravadas = await comEstimativaQueGrava(page, { priceEstimationMethod: "MEDIAN" })
+
+      await abrir(page, "Metodologia e Preço de Referência")
+      const forma = page.getByRole("button", { name: "Forma de Cálculo", exact: true })
+      await forma.click()
+      await page.getByRole("option", { name: "Média dos preços obtidos" }).click()
+
+      // A largura da página não denuncia o que passa do quadro: cada peça é medida contra a borda dele.
+      const quadro = page.getByRole("group", { name: "Trocar a Forma de Cálculo" })
+      const lados = (el: Element) => {
+        const { left, right } = el.getBoundingClientRect()
+        return { left, right }
+      }
+      const borda = await quadro.evaluate(lados)
+      expect(borda.left).toBeGreaterThanOrEqual(0)
+      expect(borda.right).toBeLessThanOrEqual(largura)
+      const pecas = [quadro.getByRole("textbox"), ...(await quadro.getByRole("button").all())]
+      expect(pecas).toHaveLength(6)
+      for (const peca of pecas) {
+        const { left, right } = await peca.evaluate(lados)
+        expect(left).toBeGreaterThanOrEqual(borda.left)
+        expect(right).toBeLessThanOrEqual(borda.right)
+        // O texto que quebra de linha não vaza do botão.
+        expect(await peca.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      }
+
+      await quadro.getByRole("button", { name: "Há preço muito acima ou abaixo dos outros." }).click()
+      await quadro.getByRole("button", { name: "Trocar a Forma de Cálculo" }).click()
+      await expect(quadro).toHaveCount(0)
+      await expect(forma).toBeFocused()
+      expect(gravadas).toEqual([
+        { method: "MEAN", source: null, reason: "Há preço muito acima ou abaixo dos outros." },
+      ])
+    })
+  }
 
   test("o preço que destoa é apontado, e não descartado", async ({ page }) => {
     await comSessao(page)
@@ -545,6 +661,18 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     await abrir(page, "Análise Crítica")
     await expect(page.getByRole("columnheader", { name: "Coef. de Variação" })).toBeVisible()
     await expect(page.getByText("2,9%")).toBeVisible()
+
+    // Os atalhos do aviso (§199): ao quadro do pedido, na seção 2, e à busca com o item, na seção 3.
+    await page.getByRole("button", { name: "Pedir a Fornecedores" }).click()
+    await expect(page.getByRole("region", { name: "Pesquisa Direta com Fornecedores" })).toBeFocused()
+    await abrir(page, "Análise Crítica")
+    await page.getByRole("button", { name: "Buscar em Todo o País" }).click()
+    const busca = page.getByRole("region", { name: "Buscar Preços em Base Pública" })
+    await expect(busca).toBeFocused()
+    await expect(busca).toBeInViewport()
+    await expect(busca.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveText(/Todo o país/)
+    await abrir(page, "Análise Crítica")
+
     await page.getByRole("textbox", { name: "Justificativa" }).fill("Só dois fornecedores atendem a região.")
     await page.getByRole("button", { name: "Salvar Justificativa" }).click()
     await expect(page.getByText(/Justificado por Maria Costa Andrade em/)).toBeVisible()
@@ -737,11 +865,20 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
             content: "Texto da seção.",
             dispensationJustification: null,
             resolved: true,
+            // O índice trocado mudou os preços das seções 3 a 5, escritas antes.
+            pricesOutdated: trocas.length > 0 && i > 0,
           })),
           pendingRequiredSections: [],
           silentGaps: [],
           body: [
             { sectionCode: "2", title: "Fornecedores e Fontes Consultadas", text: "Texto da seção.", dispensed: false },
+            {
+              sectionCode: "ANEXO_JUSTIFICATIVAS",
+              title: "Anexo: Justificativas da Pesquisa",
+              text: "Atualização pelo índice: Preço de ata vigente, sem reajuste previsto.",
+              dispensed: false,
+              headingNumber: "",
+            },
             ANEXO,
           ],
         },
@@ -788,8 +925,17 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
     await expect(page.getByText("Anexo: Comprovantes dos Preços")).toBeVisible()
     await expect(page.getByText(/Comprovante: registro na fonte pública, sem cópia guardada\./)).toBeVisible()
-    await expect(page.getByText(/ANEXO_COMPROVANTES/)).toHaveCount(0)
+    await expect(page.getByText("Anexo: Justificativas da Pesquisa")).toBeVisible()
+    await expect(page.getByText(/ANEXO_(COMPROVANTES|JUSTIFICATIVAS)/)).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
+
+    // As seções escritas antes da troca do índice avisam e levam a cada uma; nada trava (§199).
+    const antigas = page.getByRole("region", { name: "Seções com preços antigos" })
+    await expect(antigas).toContainText("A pesquisa de preços mudou desde que estas seções foram escritas.")
+    await expect(antigas.getByRole("button")).toHaveCount(3)
+    await antigas.getByRole("button", { name: "Ir para a Seção Análise Crítica dos Preços Obtidos" }).click()
+    await expect(page.getByRole("heading", { name: "Análise Crítica dos Preços Obtidos", level: 2 })).toBeVisible()
+    await expect(page.getByText(/A pesquisa de preços mudou desde que esta seção foi escrita\./)).toBeVisible()
   })
 })
 

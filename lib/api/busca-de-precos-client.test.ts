@@ -409,6 +409,14 @@ describe("marcas da IA", () => {
             { recordId: "1", verdict: "COMPATIBLE", reason: "SAME_OBJECT" },
             { recordId: "2", verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "É um kit." },
             { recordId: "3", verdict: "TALVEZ", reason: "SAME_OBJECT" },
+            {
+              recordId: "4",
+              verdict: "DOUBTFUL",
+              reason: "INSUFFICIENT_DESCRIPTION",
+              undetermined: true,
+              missing: "gramatura",
+              byRule: true,
+            },
           ],
         })
       }),
@@ -424,6 +432,14 @@ describe("marcas da IA", () => {
       vereditos: {
         "1": { veredito: "COMPATIBLE", motivo: "SAME_OBJECT", nota: null },
         "2": { veredito: "INCOMPATIBLE", motivo: "KIT_OR_BUNDLE", nota: "É um kit." },
+        "4": {
+          veredito: "DOUBTFUL",
+          motivo: "INSUFFICIENT_DESCRIPTION",
+          nota: null,
+          indeterminado: true,
+          falta: "gramatura",
+          porRegra: true,
+        },
       },
     })
   })
@@ -523,19 +539,59 @@ describe("sugestão de código do catálogo", () => {
   })
 })
 
+/** O catálogo espelhado, sem processo nem item (§199): serve ao item da demanda, que ainda não foi gravado. */
+describe("procurar no catálogo", () => {
+  it("manda o texto e o tipo pedidos, e lê os itens e o que ainda não foi carregado", async () => {
+    const pedidos: Record<string, string>[] = []
+    servidor.use(
+      http.get(`${urlDaApi}/catalog-items`, ({ request }) => {
+        pedidos.push(Object.fromEntries(new URL(request.url).searchParams))
+        return HttpResponse.json({
+          items: [
+            { kind: "MATERIAL", code: "461819", name: "PAPEL A4", description: "PAPEL A4, 75 G/M2", active: true, matched: 2, matchedInName: 2 },
+          ],
+          terms: ["papel", "a4"],
+          mirror: [{ kind: "MATERIAL", items: 347425 }, { kind: "SERVICE", items: 0 }],
+        })
+      }),
+    )
+    const { procurarNoCatalogo } = await cliente()
+
+    expect(await procurarNoCatalogo("  papel a4 ")).toEqual({
+      itens: [{ tipo: "MATERIAL", codigo: "461819", nome: "PAPEL A4", descricao: "PAPEL A4, 75 G/M2" }],
+      semCarga: ["SERVICE"],
+    })
+    await procurarNoCatalogo("x".repeat(250), "SERVICE")
+
+    expect(pedidos).toEqual([{ query: "papel a4" }, { query: "x".repeat(200), kind: "SERVICE" }])
+  })
+
+  it("o catálogo que o servidor não menciona também está sem carga", async () => {
+    servidor.use(http.get(`${urlDaApi}/catalog-items`, () => HttpResponse.json({ items: [], terms: [], mirror: [] })))
+    const { procurarNoCatalogo } = await cliente()
+
+    expect(await procurarNoCatalogo("papel")).toEqual({ itens: [], semCarga: ["MATERIAL", "SERVICE"] })
+  })
+})
+
 describe("reconferir a origem", () => {
   it("pede a conferência da coleta, sem corpo", async () => {
     let pedido = ""
     servidor.use(
       http.put(`${urlDaApi}/procurement-processes/:id/price-quotes/:coleta/origin-check`, ({ request, params }) => {
         pedido = `${request.method} ${String(params.id)} ${String(params.coleta)}`
-        return HttpResponse.json({ id: "coleta" })
+        return HttpResponse.json({ id: "coleta", ...(params.coleta === "coleta-1" ? { origin: { checkStatus: "UNAVAILABLE", checkedAt: "2026-12-24T15:00:00Z" } } : {}) })
       }),
     )
     const { reconferirOrigemDaColeta } = await cliente()
 
-    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toBeUndefined()
+    // A data e o estado: é pelos dois que a tela sabe se a base respondeu (§199).
+    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-1")).resolves.toEqual({
+      semResposta: true,
+      conferidaEm: "2026-12-24T15:00:00Z",
+    })
     expect(pedido).toBe(`PUT ${PROCESSO} coleta-1`)
+    await expect(reconferirOrigemDaColeta(PROCESSO, "coleta-2")).resolves.toEqual({ semResposta: false, conferidaEm: null })
   })
 })
 

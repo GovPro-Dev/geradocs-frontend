@@ -103,6 +103,7 @@ import {
   fontesDaIa,
   juntarSugestoes,
   opcoesDaIa,
+  opcoesDasDivergencias,
   type ResultadoDoCompletar,
   type SugestoesDosDados,
   comDataLida,
@@ -766,8 +767,7 @@ export function AssistenteDeAbertura(
   const usarLido = (campo: CampoLido) => (valor: string) => {
     definir[campo](valor);
     // Escolher a sugestão da IA conta como campo da IA no registro do processo.
-    const daIaNoCampo = daIa[campo]?.[0];
-    if (daIaNoCampo && daIaNoCampo.valor === valor) {
+    if (daIa[campo]?.some((opcao) => opcao.valor === valor)) {
       setEscritosPelaIa((atuais) => ({ ...atuais, [campo]: valor }));
     }
     setAutomaticos((atuais) => {
@@ -797,7 +797,9 @@ export function AssistenteDeAbertura(
   const receberDaIa = (resultado: ResultadoDoCompletar) => {
     setIaUsada(true);
     const opcoes = opcoesDaIa(resultado.sugestoes);
-    setDaIa((atuais) => ({ ...atuais, ...opcoes }));
+    // Onde os documentos divergem, os valores só aparecem embaixo do campo: quem escolhe é a pessoa.
+    const divergentes = opcoesDasDivergencias(resultado.divergencias, tenant?.secretarias ?? []);
+    setDaIa((atuais) => ({ ...atuais, ...opcoes, ...divergentes }));
     const escritos = aplicarDaIa(valoresDosCampos, opcoes);
     for (const [campo, valor] of Object.entries(escritos) as Array<[CampoLido, string]>) definir[campo](valor);
     setEscritosPelaIa((atuais) => ({ ...atuais, ...escritos }));
@@ -1133,6 +1135,7 @@ export function AssistenteDeAbertura(
                   campos={camposVazios(valoresDosCampos)}
                   leitura={leituraDaIa}
                   lendo={lendo}
+                  {...(modalidadeSel ? { modalidade: modalidadeSel.valor } : {})}
                   onSugestoes={receberDaIa}
                 />
               )}

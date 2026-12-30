@@ -19,7 +19,8 @@ type TetoApi = components["schemas"]["MedicineCeilingView"];
 type ParametrosApi = components["schemas"]["NormParameters"];
 
 export type TipoDaNorma = "IN_65" | "ORGANIZATION" | "LAW_ONLY";
-export type MotivoDaNorma = "DEFAULT" | "CONFIGURED" | "UNION_TRANSFER" | "REGULATION_NOT_IN_FORCE";
+export type MotivoDaNorma =
+  "DEFAULT" | "CONFIGURED" | "UNION_TRANSFER" | "REGULATION_NOT_IN_FORCE" | "REGULATION_REPLACED";
 export type NivelDaRegra = "BLOCK" | "JUSTIFY" | "WARN";
 
 export interface ParametrosDaNorma {
@@ -30,6 +31,8 @@ export interface ParametrosDaNorma {
   mesesDaSimilar: number;
   mesesDoOrcamento: number;
   aprovacaoAbaixoDoMinimo: boolean;
+  /** Por quantos meses a pesquisa concluída vale, quando a norma do órgão diz (§199). */
+  mesesDeValidade?: number;
 }
 
 export interface NormaQueVale {
@@ -38,6 +41,8 @@ export interface NormaQueVale {
   motivo: MotivoDaNorma;
   /** A norma do órgão escolhida, mesmo que tenha deixado de valer. */
   citacaoDaNormaDoOrgao: string | null;
+  /** A norma escolhida que a de agora substituiu; nula nos outros casos. */
+  citacaoDaSubstituida?: string | null;
   parametros: ParametrosDaNorma;
 }
 
@@ -54,6 +59,7 @@ export interface EscolhaDaNorma {
   mesesDaSimilar?: number;
   mesesDoOrcamento?: number;
   aprovacaoAbaixoDoMinimo?: boolean;
+  mesesDeValidade?: number;
 }
 
 export interface JustificativaDaRegra {
@@ -129,7 +135,13 @@ const METODOS: Record<NonNullable<ConferenciaApi["suggestedMethod"]>, MetodoDaEs
 
 const NIVEIS: readonly NivelDaRegra[] = ["BLOCK", "JUSTIFY", "WARN"];
 const TIPOS: readonly TipoDaNorma[] = ["IN_65", "ORGANIZATION", "LAW_ONLY"];
-const MOTIVOS: readonly MotivoDaNorma[] = ["DEFAULT", "CONFIGURED", "UNION_TRANSFER", "REGULATION_NOT_IN_FORCE"];
+const MOTIVOS: readonly MotivoDaNorma[] = [
+  "DEFAULT",
+  "CONFIGURED",
+  "UNION_TRANSFER",
+  "REGULATION_NOT_IN_FORCE",
+  "REGULATION_REPLACED",
+];
 
 function parametrosDaApi(parametros: ParametrosApi): ParametrosDaNorma {
   return {
@@ -140,6 +152,7 @@ function parametrosDaApi(parametros: ParametrosApi): ParametrosDaNorma {
     mesesDaSimilar: parametros.similarContractMonths,
     mesesDoOrcamento: parametros.directQuoteMonths,
     aprovacaoAbaixoDoMinimo: parametros.approvalWhenBelowMinimum,
+    ...(parametros.researchValidityMonths ? { mesesDeValidade: parametros.researchValidityMonths } : {}),
   };
 }
 
@@ -149,6 +162,7 @@ function normaQueValeDaApi(norma: NormaQueValeApi): NormaQueVale {
     // O motivo desconhecido não tem frase própria: a tela mostra só a norma.
     motivo: (MOTIVOS as readonly string[]).includes(norma.reason) ? norma.reason : "CONFIGURED",
     citacaoDaNormaDoOrgao: norma.regulationCitation ?? null,
+    citacaoDaSubstituida: norma.replacedCitation ?? null,
     parametros: parametrosDaApi(norma.parameters),
   };
 }
@@ -304,6 +318,7 @@ export async function trocarNormaDaPesquisa(escolha: EscolhaDaNorma): Promise<No
               similarContractMonths: escolha.mesesDaSimilar,
               directQuoteMonths: escolha.mesesDoOrcamento,
               approvalWhenBelowMinimum: escolha.aprovacaoAbaixoDoMinimo,
+              researchValidityMonths: escolha.mesesDeValidade,
             }
           : { kind: escolha.tipo },
       ),

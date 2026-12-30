@@ -16,6 +16,25 @@ describe("separarAvisosDoRascunho", () => {
     })
   })
 
+  it("o que ficou fora do que a IA leu aparece à vista, com a frase inteira como veio (§199)", () => {
+    const cortado =
+      "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização"
+      + " Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas"
+      + " “(Se for o caso)” ainda não escolhidas."
+    expect(separarAvisosDoRascunho([cortado])).toEqual({ aVista: [cortado], demais: [] })
+  })
+
+  it("o que a plataforma acrescentou ou mandou conferir aparece à vista (ADR-190 do back-end)", () => {
+    const avisos = [
+      "Acrescentado pela plataforma, de ETP, seção “Requisitos”: “Garantia de 36 meses.” Confira o lugar da frase.",
+      "Confira o número: TR, seção “Pagamento”, diz “20 dias”, e o texto traz outro.",
+      "Confira: O texto diz 10 postos de servente, e o DFD pede 12 postos.",
+      "Divergência aberta sobre objeto: o cadastro do processo diz outro.",
+      "Falta decidir para esta seção: modo de disputa.",
+    ]
+    expect(separarAvisosDoRascunho(avisos)).toEqual({ aVista: avisos, demais: [] })
+  })
+
   it("sem avisos, as duas listas ficam vazias", () => {
     expect(separarAvisosDoRascunho([])).toEqual({ aVista: [], demais: [] })
   })

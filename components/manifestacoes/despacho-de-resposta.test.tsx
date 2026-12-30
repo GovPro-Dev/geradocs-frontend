@@ -151,7 +151,7 @@ describe("o despacho de resposta", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
 
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
-    expect(recebido).toEqual({ text: `${TEXTO_PROPOSTO} Ajustado.`, expectedVersion: 0 })
+    expect(recebido).toEqual({ text: `${TEXTO_PROPOSTO} Ajustado.`, expectedVersion: 0, confidentialAcknowledged: false })
     expect(screen.queryByLabelText("Texto do despacho")).not.toBeInTheDocument()
     expect(await screen.findByText("Versão 1")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Redigir Nova Versão" })).toBeInTheDocument()
@@ -204,6 +204,38 @@ describe("o despacho de resposta", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 3 gerado."))
     expect(versoes).toEqual([1, 2])
+  })
+
+  it("com o orçamento sigiloso, o texto com valor pede a ciência; mudado o texto, pede de novo", async () => {
+    const recusa =
+      "O orçamento é sigiloso e o despacho é público, mas o texto cita valor em dinheiro. Tire o valor ou confirme mesmo assim, se ele não revelar o orçamento."
+    const cientes: unknown[] = []
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () =>
+        HttpResponse.json(proposta({ warning: "Um valor do texto foi coberto pelo sigilo." })),
+      ),
+      http.post(`${ROTA}/responses`, async ({ request }) => {
+        const ciente = ((await request.json()) as { confidentialAcknowledged: boolean }).confidentialAcknowledged
+        cientes.push(ciente)
+        return ciente
+          ? HttpResponse.json(despacho(1), { status: 201 })
+          : HttpResponse.json({ detail: recusa }, { status: 400 })
+      }),
+    )
+    renderizarDespacho()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    const texto = await screen.findByLabelText("Texto do despacho")
+    expect(screen.getByText("Um valor do texto foi coberto pelo sigilo.")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    expect(await screen.findByText(recusa)).toBeInTheDocument()
+    expect(avisos).not.toHaveBeenCalled()
+    await userEvent.type(texto, " R$ 10,00.")
+    expect(screen.queryByText(recusa)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar Mesmo Assim" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
+    expect(cientes).toEqual([false, false, true])
   })
 
   it("cancelar fecha sem gravar; a falha da proposta mostra o erro com nova tentativa", async () => {
@@ -403,7 +435,7 @@ describe("a redação do despacho pela IA", () => {
       http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ findingsOpen: 0 }))),
       http.post(`${ROTA}/response/draft`, async ({ request }) => {
         pedidos.push(await request.json())
-        return HttpResponse.json(redacao())
+        return HttpResponse.json(redacao({ notice: "1 seção ficou de fora: passa do limite." }))
       }),
       http.post(`${ROTA}/responses`, async ({ request }) => {
         confirmado = await request.json()
@@ -439,8 +471,9 @@ describe("a redação do despacho pela IA", () => {
     ])
     expect(within(resultado).getByText(/A IA citou "art\. 92"/)).toBeInTheDocument()
 
+    expect(screen.getByText("1 seção ficou de fora: passa do limite.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
-    await waitFor(() => expect(confirmado).toEqual({ text: TEXTO_REDIGIDO, expectedVersion: 1 }))
+    await waitFor(() => expect(confirmado).toEqual({ text: TEXTO_REDIGIDO, expectedVersion: 1, confidentialAcknowledged: false }))
   })
 
   it("tudo redigido numa chamada; voltar ao proposto tira o resultado", async () => {

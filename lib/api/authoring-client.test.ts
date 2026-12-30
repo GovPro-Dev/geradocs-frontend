@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
+import { documentosConsultados } from "@/lib/documentos/avisos-do-rascunho"
 import { documentoApi, secaoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -248,23 +249,34 @@ describe("gerar texto da seção", () => {
   })
 
   it("a revisão devolve os documentos incorporados consultados, vazia quando o servidor não manda (§159)", async () => {
-    let consultados: string[] | undefined = ["TR, revisão 2 (vigente), p. 3"]
+    let evidence: object[] | undefined = [
+      { source: "Processo", fact: "Modalidade: pregão" },
+      { source: "Documento incorporado", fact: "TR, revisão 2 (vigente), p. 3" },
+    ]
+    const corpos: unknown[] = []
     servidor.use(
-      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
-        HttpResponse.json({ text: "Texto revisto.", ...(consultados ? { consultedDocuments: consultados } : {}) }),
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpos.push(await request.json())
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "1", content: "Texto revisto.", proposalId: "p-1",
+            missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."], ...(evidence ? { evidence } : {}),
+          })
+        },
       ),
     )
-    const { gerarSecaoComConsulta } = await carregarClienteLimpo()
+    const { revisarSecaoComFontes } = await carregarClienteLimpo()
 
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: ["TR, revisão 2 (vigente), p. 3"],
+    const revisada = await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto.")
+    expect(revisada).toMatchObject({
+      content: "Texto revisto.", proposalId: "p-1", missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."],
     })
-    consultados = undefined
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: [],
-    })
+    expect(documentosConsultados(revisada)).toEqual(["TR, revisão 2 (vigente), p. 3"])
+    evidence = undefined
+    expect(documentosConsultados(await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto."))).toEqual([])
+    // Sem apontamento, o pedido não leva o campo: é a revisão de sempre (§87).
+    expect(corpos[0]).toEqual({ draft: "Texto.", mode: "REVIEW" })
   })
 })
 
@@ -333,6 +345,10 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
           return HttpResponse.json({
             documentType: "ETP", sectionCode: "1", content: "Rascunho da necessidade.",
             missingFacts: ["Problema não informado."], evidence: [{ source: "DFD 1", fact: "10 notebooks" }],
+            sectionsRead: [
+              { document: "TR", sectionCode: "TC3", title: "Requisitos", hash: "h", partial: true },
+              { document: "NOVO", sectionCode: "1", title: "Outro", hash: "h", partial: false },
+            ],
           })
         },
       ),
@@ -346,6 +362,8 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
     expect(await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto atual.")).toEqual({
       content: "Rascunho da necessidade.", missingFacts: ["Problema não informado."],
       warnings: [], evidence: [{ source: "DFD 1", fact: "10 notebooks" }], guidanceWarnings: [],
+      // O documento que a tela não conhece fica de fora.
+      secoesLidas: [{ tipo: "TR", secaoId: "TC3", titulo: "Requisitos", parcial: true }],
     })
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "Enfatizar lotes.")
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "   ")
@@ -633,6 +651,34 @@ describe("elaboração na conclusão", () => {
       anexoNaTela,
     ])
     expect((await corpoDaVersaoVigente(PROCESSO, "Cotação")).at(-1)).toEqual(anexoNaTela)
+  })
+})
+
+describe("a Cotação com a pesquisa mudada depois de escrita (§199)", () => {
+  it("diz em cada seção se o texto é de antes dos preços de hoje", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>
+        HttpResponse.json({
+          ...documentoApi,
+          outdatedPriceSections: ["Seção 2"],
+          sections: documentoApi.sections.map((secao) => ({ ...secao, pricesOutdated: secao.sectionCode === "2" })),
+        }),
+      ),
+    )
+    const { abrirDocumento } = await carregarClienteLimpo()
+    const { secoes } = await abrirDocumento(PROCESSO, "Cotação")
+    expect(secoes.filter((secao) => secao.precosDesatualizados).map((secao) => secao.titulo)).toEqual(["Seção 2"])
+    expect(secoes[0]).not.toHaveProperty("precosDesatualizados")
+  })
+
+  it("os blocos depois das seções vêm na ordem do arquivo, com as justificativas antes dos outros anexos", async () => {
+    const { BLOCOS_DEPOIS_DAS_SECOES } = await carregarClienteLimpo()
+    expect(BLOCOS_DEPOIS_DAS_SECOES).toEqual([
+      "ANEXO_JUSTIFICATIVAS",
+      "ANEXO_PESQUISA_DIRETA",
+      "ANEXO_COMPROVANTES",
+      "ORCAMENTO_SIGILOSO",
+    ])
   })
 })
 
@@ -1321,6 +1367,50 @@ describe("propostas de IA (ADR-066)", () => {
     expect(corpos[1]).not.toHaveProperty("aiProposalId")
   })
 
+  it("completar pede o modo COMPLETE e as sugestões da IA voltam à parte do texto (ADR 188)", async () => {
+    let corpo: Record<string, unknown> | undefined
+    servidor.use(
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpo = (await request.json()) as Record<string, unknown>
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "3", content: "Festa.\n- 150 mesas.", proposalId: "p-3",
+            suggestions: ["150 mesas."],
+          })
+        },
+      ),
+    )
+    const { gerarRascunhoDaSecaoComFontes } = await carregarClienteLimpo()
+
+    const rascunho = await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "3", "Festa.", undefined, "completar")
+
+    expect(corpo).toMatchObject({ draft: "Festa.", mode: "COMPLETE" })
+    expect(rascunho.sugestoes).toEqual(["150 mesas."])
+  })
+
+  it("salvar leva as sugestões conferidas, e a seção traz as que faltam conferir (ADR 188)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json({
+          ...documentoApi,
+          sections: documentoApi.sections.map((secao, i) => (i === 0 ? { ...secao, aiSuggestions: ["300 cadeiras."] } : secao)),
+        })
+      }),
+    )
+    const { salvarSecao } = await carregarClienteLimpo()
+
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], ["150 mesas."])
+    await salvarSecao(PROCESSO, "ETP", "1", "Texto.")
+
+    expect(corpos[0]).toMatchObject({ confirmedSuggestions: ["150 mesas."] })
+    expect(corpos[1]).not.toHaveProperty("confirmedSuggestions")
+    expect(documento.secoes[0]?.sugestoesDaIa).toEqual(["300 cadeiras."])
+    expect(documento.secoes[1]).not.toHaveProperty("sugestoesDaIa")
+  })
+
   it("lê a proposta pendente da seção e devolve nada quando não há (204)", async () => {
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-proposal`, ({ params }) =>
@@ -1694,6 +1784,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
           sent: [0, 3],
           leftOut: [],
           truncated: [3],
+          unplaced: [
+            { block: 0, start: 40, cause: "NOT_READ" },
+            { block: 5, cause: "SUBJECT_CONFLICT" },
+          ],
         })
       }),
     )
@@ -1720,6 +1814,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
       enviados: [0, 3],
       foraDoEnvio: [],
       cortados: [3],
+      paraColocar: [
+        { bloco: 0, inicio: 40, causa: "nao_lido" },
+        { bloco: 5, causa: "assunto_de_outra" },
+      ],
     })
   })
 

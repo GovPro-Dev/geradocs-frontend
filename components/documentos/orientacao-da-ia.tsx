@@ -22,7 +22,7 @@ export interface OrientacaoDaIa {
   avisos: string[]
   /** Por que a curadoria recusou a orientação. */
   erro?: string
-  /** O que a IA lê nesta seção, dito no cartão ("no DFD e no processo"). */
+  /** O que a IA lê nesta seção, dito na dica do botão ("no DFD, no processo e nas normas"). */
   fontes?: string
   /** A resposta chegou e o texto está sendo escrito no campo (§107). */
   escrevendo?: boolean
@@ -37,6 +37,11 @@ export interface OrientacaoDaIa {
   registrarEscrita?: (escrita: { anterior: string; escrito: string; rotulo: string; origem?: OrigemUsada }) => void
   /** A última escrita automática, enquanto o texto continua como ela deixou (§114). */
   desfazer?: { rotulo: string; ia: boolean; onDesfazer: () => void }
+  /**
+   * "Completar com IA" (ADR 188): mantém o texto da seção e só acrescenta o que falta, com o acréscimo sem base
+   * no processo como sugestão a conferir. Ausente quando a seção não tem texto.
+   */
+  onCompletar?: () => void
   /** As notas da minuta para a seção aberta, mostradas recolhidas na barra do texto (§114). */
   notasDaMinuta?: string[]
   /** Onde o editor de tabela guarda na aba a grade aberta e ainda fora do texto (§150). */

@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconDownload, IconEye } from "@/components/ui/icons"
-import { AnexosDoArquivo } from "@/components/documentos/anexos-do-arquivo"
+import { AnexosDoArquivo, DicaDaMinutaDaAta } from "@/components/documentos/anexos-do-arquivo"
 import { ElementosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
 import { EstruturaDoDocumento } from "@/components/documentos/estrutura-do-documento"
@@ -17,7 +17,8 @@ import {
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
-import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { SecoesComPrecosAntigos } from "@/components/documentos/precos-antigos"
+import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -90,6 +91,8 @@ function ConferenciasDoDocumento({
   return (
     <>
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      <DicaDaMinutaDaAta processoId={processoId} tipo={tipo} />
+      <SecoesComPrecosAntigos secoes={secoes} onIrParaSecao={onIrParaSecao} />
       {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
       {falhou && (
         <InfoBanner tone="warning">
@@ -100,6 +103,7 @@ function ConferenciasDoDocumento({
       )}
       {avisosDoDocumento.data && (
         <>
+          <AvisosDaPesquisa processoId={processoId} avisos={avisosDoDocumento.data.pesquisa} />
           <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
           <AvisosDeCoerencia
             processoId={processoId}

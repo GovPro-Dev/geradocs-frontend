@@ -68,7 +68,10 @@ export interface FornecedorSugerido {
   /** "Vitória/ES", quando a compra diz o município. */
   local: string | null;
   proximidade: Proximidade | null;
+  /** Já recebeu pedido de cotação neste processo. */
   jaPedido: boolean;
+  /** Já há preço dele nesta pesquisa (§199). */
+  jaDeuPreco: boolean;
 }
 
 export interface SugestoesDeFornecedores {
@@ -261,6 +264,8 @@ export async function sugerirFornecedores(processoId: string, itemId: string): P
       // A proximidade que a tela não conhece fica sem marca: nada é presumido.
       proximidade: PROXIMIDADES.includes(String(fornecedor.proximity)) ? (fornecedor.proximity as Proximidade) : null,
       jaPedido: fornecedor.alreadyRequested,
+      // O servidor da API anterior não manda a marca.
+      jaDeuPreco: fornecedor.alreadyQuoted === true,
     })),
   };
 }

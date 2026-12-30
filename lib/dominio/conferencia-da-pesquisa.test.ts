@@ -12,6 +12,7 @@ import {
   justificativaDaRegra,
   linhaDeAcordo,
   linhaDoAchado,
+  menosQueOMinimo,
   pendenciasDaVersaoFinal,
   REGRAS_DA_ANALISE,
   REGRAS_DAS_COLETAS,
@@ -32,6 +33,17 @@ const conferencia = (resposta: object): ConferenciaDaPesquisa => conferenciaDaAp
 const norma = (extras: Record<string, unknown> = {}) => conferencia(conferenciaApi({ norm: normaQueValeApi(extras) })).norma
 
 describe("a norma dita em frase", () => {
+  it("a série curta é dita pelo mínimo da norma do processo, e pelo da IN 65 sem a conferência", () => {
+    const com = (minimumPrices: number) =>
+      menosQueOMinimo(
+        conferencia(conferenciaApi({ norm: normaQueValeApi({ parameters: { ...parametrosDaIn65Api, minimumPrices } }) })),
+      )
+    expect(menosQueOMinimo()).toBe("menos de três preços")
+    expect(com(1)).toBe("menos de um preço")
+    expect(com(10)).toBe("menos de dez preços")
+    expect(com(12)).toBe("menos de 12 preços")
+  })
+
   it("os parâmetros saem na ordem em que a pesquisa os usa, com singular e plural", () => {
     expect(fraseDosParametros(norma().parametros)).toBe(
       "mínimo de 3 preços por item · contratação similar de até 12 meses · orçamento de fornecedor de até 6 meses"
@@ -65,6 +77,11 @@ describe("a norma dita em frase", () => {
     expect(fraseDoMotivo(norma({ reason: "REGULATION_NOT_IN_FORCE" }))).toBe(
       "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma.",
     )
+    const substituida = { reason: "REGULATION_REPLACED", regulationCitation: "Decreto nº 10/2026" }
+    expect(fraseDoMotivo(norma({ ...substituida, replacedCitation: "Decreto nº 9/2023" }))).toBe(
+      "Decreto nº 9/2023: norma substituída por Decreto nº 10/2026, que passou a valer nesta pesquisa. Os prazos e o mínimo do quadro foram mantidos.",
+    )
+    expect(fraseDoMotivo(norma(substituida))).toBeNull()
   })
 
   it("cada tipo de norma tem o nome que a tela mostra", () => {
@@ -81,6 +98,7 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "12",
       mesesDoOrcamento: "6",
       aprovacaoAbaixoDoMinimo: true,
+      mesesDeValidade: "",
     })
   })
 
@@ -102,9 +120,24 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "10",
       mesesDoOrcamento: "4",
       aprovacaoAbaixoDoMinimo: false,
+      mesesDeValidade: "",
     })
     // A lei não tem norma do órgão: o campo fica vazio.
     expect(formularioDaNorma({ ...escolhida, tipo: "LAW_ONLY", normaDoOrgaoId: null }).normaDoOrgaoId).toBe("")
+  })
+
+  it("a validade da pesquisa é opcional, de 1 a 12 meses, e sai na frase dos parâmetros (§199)", () => {
+    const parametros = { ...norma().parametros, tipo: "ORGANIZATION" as const, normaDoOrgaoId: "n" }
+    const comValidade = formularioDaNorma({ ...parametros, mesesDeValidade: 6 })
+    expect(comValidade.mesesDeValidade).toBe("6")
+    expect(escolhaDaNorma(comValidade).mesesDeValidade).toBe(6)
+    expect(escolhaDaNorma({ ...comValidade, mesesDeValidade: " " })).not.toHaveProperty("mesesDeValidade")
+    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "" })).toEqual({})
+    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "0" })).toEqual({
+      mesesDeValidade: "De 1 a 12 meses, ou em branco.",
+    })
+    expect(fraseDosParametros({ ...parametros, mesesDeValidade: 6 })).toMatch(/ · pesquisa concluída vale por 6 meses$/)
+    expect(fraseDosParametros({ ...parametros, mesesDeValidade: 1 })).toMatch(/ · pesquisa concluída vale por 1 mês$/)
   })
 
   it("a IN 65 e a lei não têm o que conferir, e vão ao servidor só com o tipo", () => {

@@ -75,8 +75,8 @@ function NormaQueVale({ norma, coordenador }: { norma: Norma; coordenador: boole
       </p>
       <p className="m-0 mt-0.5 text-sm text-text-3">{fraseDosParametros(norma.vigente.parametros)}</p>
       {motivo &&
-        (norma.vigente.motivo === "REGULATION_NOT_IN_FORCE" ? (
-          <InfoBanner tone="warning" className="mt-2">
+        (norma.vigente.motivo === "REGULATION_NOT_IN_FORCE" || norma.vigente.motivo === "REGULATION_REPLACED" ? (
+          <InfoBanner tone={norma.vigente.motivo === "REGULATION_REPLACED" ? "info" : "warning"} className="mt-2">
             {motivo}
           </InfoBanner>
         ) : (
@@ -91,7 +91,10 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
   const showToast = useToast()
   const { normas } = useNormas()
   const trocar = useTrocarNormaDaPesquisa()
-  const [formulario, setFormulario] = useState<FormularioDaNorma>(() => formularioDaNorma(norma.escolhida))
+  const [formulario, setFormulario] = useState<FormularioDaNorma>(() =>
+    // A escolhida que foi substituída não está mais na lista: o formulário abre com a que vale no lugar dela (§199).
+    formularioDaNorma(norma.vigente.motivo === "REGULATION_REPLACED" ? norma.vigente.parametros : norma.escolhida),
+  )
   const [tentou, setTentou] = useState(false)
   const aprovacaoId = useId()
 
@@ -158,7 +161,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
             )}
             {tentou && erros.normaDoOrgaoId && <ValidationMsg type="error" msg={erros.normaDoOrgaoId} />}
           </FormField>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <FormField label="Mínimo de preços por item" required>
               <Input
                 value={formulario.minimoDePrecos}
@@ -185,6 +188,16 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
                 ariaLabel="Orçamento de fornecedor, em meses"
               />
               {tentou && erros.mesesDoOrcamento && <ValidationMsg type="error" msg={erros.mesesDoOrcamento} />}
+            </FormField>
+            <FormField label="Validade da pesquisa, em meses">
+              <Input
+                value={formulario.mesesDeValidade}
+                onChange={(e) => alterar("mesesDeValidade", e.target.value)}
+                inputMode="numeric"
+                ariaLabel="Validade da pesquisa, em meses"
+                placeholder="Em branco, sem prazo próprio"
+              />
+              {tentou && erros.mesesDeValidade && <ValidationMsg type="error" msg={erros.mesesDeValidade} />}
             </FormField>
           </div>
           <label htmlFor={aprovacaoId} className="flex cursor-pointer items-start gap-2 text-sm text-text-1">

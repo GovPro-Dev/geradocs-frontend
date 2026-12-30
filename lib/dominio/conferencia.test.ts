@@ -32,11 +32,12 @@ describe("conferência dos apontamentos", () => {
   })
 
   it("diz os fatos dos autos em frases curtas, e nada quando não há", () => {
-    expect(frasesDosFatos({ documentosNosAutos: [], dotacaoNosAutos: false, parecidosAtendidos: [] })).toEqual([])
+    expect(frasesDosFatos({ documentosNosAutos: [], dotacaoNosAutos: false, outrasPecas: [], parecidosAtendidos: [] })).toEqual([])
     expect(
       frasesDosFatos({
         documentosNosAutos: [{ documento: "TR", onde: "versão 0, peça 12" }],
         dotacaoNosAutos: true,
+        outrasPecas: ["Certidão nº 3, de 02/12/2026"],
         parecidosAtendidos: [
           { apontamentoId: "a", manifestacaoId: "m", manifestacao: "Parecer jurídico nº 149/2026 · PGM", ordem: 3 },
         ],
@@ -44,6 +45,7 @@ describe("conferência dos apontamentos", () => {
     ).toEqual([
       "Termo de Referência já está no processo (versão 0, peça 12).",
       "A dotação orçamentária já está informada no processo.",
+      "Já está nos autos: Certidão nº 3, de 02/12/2026.",
       "Item parecido já atendido: item 3 de Parecer jurídico nº 149/2026 · PGM.",
     ])
   })

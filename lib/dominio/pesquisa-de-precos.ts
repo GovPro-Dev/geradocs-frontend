@@ -35,6 +35,7 @@ import type {
 import type { ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
 import type { PedidoDeCotacao } from "@/lib/api/pesquisa-direta-client"
 import { linhasDaPesquisaDireta } from "@/lib/dominio/pesquisa-direta"
+import { semCpf } from "@/lib/dominio/coleta-de-preco"
 import { valeAHoraDoAcesso } from "@/lib/dominio/fonte-publicada"
 import {
   formatBRL,
@@ -46,7 +47,7 @@ import {
 } from "@/lib/format"
 import type { MetodoDaEstimativa } from "@/lib/types"
 
-import { justificativaDaRegra, linhaDeAcordo, temAchado } from "./conferencia-da-pesquisa"
+import { justificativaDaRegra, linhaDeAcordo, menosQueOMinimo, temAchado } from "./conferencia-da-pesquisa"
 import { tabelaEmTexto } from "./tabela"
 import { linhasDoTeto } from "./teto-da-cmed"
 
@@ -250,6 +251,18 @@ export function porItem(coletas: ColetaDePreco[], referencia?: PrecoDeReferencia
     .sort((a, b) => a.item.localeCompare(b.item, "pt-BR"))
 }
 
+/**
+ * O item com menos preços do que a norma do processo pede e ainda sem justificativa (§199.4). A norma do órgão pode
+ * pedir dois ou cinco. Sem a conferência, vale a série curta que o servidor aponta no preço de referência.
+ */
+export function pedeMaisPrecos(item: ItemPesquisado, conferencia?: ConferenciaDaPesquisa): boolean {
+  if (!conferencia || item.serie === null) return item.serieCurta
+  return (
+    item.serie.precos < conferencia.norma.parametros.minimoDePrecos
+    && justificativaDaRegra(conferencia, "BELOW_MINIMUM", item.itemId) === null
+  )
+}
+
 /** O mês como o documento o escreve: "2026-03" vira "03/2026". O que não é mês sai como veio. */
 export function mesPorExtenso(mes: string): string {
   const partes = /^(\d{4})-(\d{2})$/.exec(mes)
@@ -296,6 +309,26 @@ export function fontesConsultadas(coletas: ColetaDePreco[]): string[] {
   return [...new Set(coletas.map((c) => c.fonte.trim()))].filter((f) => f !== "")
 }
 
+/**
+ * A tabela das fontes, uma linha por fonte: o fundamento que o servidor da API deu à coleta e quantos preços
+ * vieram dela (§199). Sem nenhum fundamento, a coluna não aparece.
+ */
+function tabelaDasFontes(coletas: ColetaDePreco[]): string {
+  const comFundamento = coletas.some((c) => c.baseLegal)
+  const linhas = new Map<string, { fonte: string; fundamento: string; precos: number }>()
+  for (const coleta of coletas) {
+    const fonte = coleta.fonte.trim()
+    if (fonte === "") continue
+    const fundamento = coleta.baseLegal ?? ""
+    const chave = `${fonte}\n${fundamento}`
+    linhas.set(chave, { fonte, fundamento, precos: (linhas.get(chave)?.precos ?? 0) + 1 })
+  }
+  return tabelaEmTexto([
+    ["Fonte", ...(comFundamento ? ["Fundamento legal"] : []), "Preços coletados"],
+    ...[...linhas.values()].map((l) => [l.fonte, ...(comFundamento ? [l.fundamento] : []), String(l.precos)]),
+  ])
+}
+
 /** Quem deu os preços, quando a fonte identificou alguém. */
 export function fornecedoresIdentificados(coletas: ColetaDePreco[]): string[] {
   return [
@@ -330,14 +363,13 @@ export function textoDasFontes(
   /** Os pedidos de cotação do processo (§174): os enviados entram com o envio, o prazo e o desfecho. */
   pedidos: PedidoDeCotacao[] = [],
 ): string {
-  const fontes = fontesConsultadas(coletas)
   const fornecedores = fornecedoresIdentificados(coletas)
   const escolha = justificativaDaRegra(conferencia, "SUPPLIER_CHOICE", null)
   const poucos = justificativaDaRegra(conferencia, "DIRECT_FEWER_THAN_THREE", null)
-  return [
+  return semCpf([
     "A pesquisa de preços foi realizada com base nos parâmetros do Art. 23, § 1º, da"
       + " Lei 14.133/21, tendo sido consultadas as seguintes fontes:",
-    fontes.map((fonte) => `- ${fonte}`).join("\n"),
+    tabelaDasFontes(coletas),
     ...(fornecedores.length > 0
       ? [
           "Foram identificados os seguintes fornecedores consultados:\n"
@@ -378,7 +410,50 @@ export function textoDasFontes(
               + " incisos I e II do Art. 23, § 1º (sistemas oficiais de preços e contratações similares"
               + " da Administração), justificar por que não foram utilizados.]",
           ]),
-  ].join("\n")
+  ].join("\n"))
+}
+
+/**
+ * De que contratação veio cada preço importado (§199). Fica numa segunda tabela: na da série, as colunas a mais
+ * não caberiam na folha. O item e o valor ligam uma linha à outra.
+ */
+function contratacoesDeOrigem(itens: ItemPesquisado[]): string[] {
+  const linhas = itens.flatMap((item) =>
+    item.coletas.flatMap(({ origem, valorUnitario }) =>
+      origem
+        ? [
+            [
+              item.item,
+              formatPrecoUnitario(parseValorBR(valorUnitario)),
+              origem.orgao ?? "",
+              [origem.municipio, origem.uf].filter(Boolean).join("/"),
+              origem.numeroDeControle ?? "",
+              formatData(origem.dataDoResultado),
+              origem.consultadaEm ? formatDataHora(origem.consultadaEm) : "",
+            ],
+          ]
+        : [],
+    ),
+  )
+  // O Banco de Preços em Saúde guarda a data da compra, e não a do resultado.
+  const comDataDaCompra = itens.some((item) => item.coletas.some((c) => c.origem?.base === "HEALTH_PRICE_BANK"))
+  return linhas.length === 0
+    ? []
+    : [
+        "Os preços importados das bases públicas são destas contratações:",
+        tabelaEmTexto([
+          [
+            "Item",
+            "Valor unitário",
+            "Comprador",
+            "Município/UF",
+            "Número de controle",
+            comDataDaCompra ? "Data do resultado ou da compra" : "Data do resultado",
+            "Data da consulta",
+          ],
+          ...linhas,
+        ]),
+      ]
 }
 
 /**
@@ -410,7 +485,7 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
       ...(comDesconsiderado ? [c.desconsiderada ? "Desconsiderado" : "Considerado"] : []),
     ]),
   )
-  return [
+  return semCpf([
     "Os preços a seguir foram obtidos das fontes consultadas, com a identificação da"
       + " origem e a data da coleta, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
@@ -433,8 +508,9 @@ export function textoDaSerie(itens: ItemPesquisado[]): string {
             + " no cálculo. A memória da atualização está na seção do preço de referência.",
         ]
       : []),
+    ...contratacoesDeOrigem(itens),
     ...itens.flatMap((item) => item.desconsideradas.map((c) => linhaDoDesconsiderado(item.item, c))),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
@@ -460,7 +536,8 @@ export function textoDaAnaliseCritica(
 ): string {
   // A variação vem do servidor com uma casa; o texto a escreve como ele (PriceResearchContextAssembler.percentual).
   const umaCasa = (valor: number) => `${valor.toFixed(1).replace(".", ",")}%`
-  const percentual = (serie: SerieDePrecos) => umaCasa(serie.variacaoPercentual)
+  // Um preço só não varia: "0,0%" lê-se como série homogênea. A mesma regra do servidor (ADR-190).
+  const percentual = (serie: SerieDePrecos) => (serie.precos === 1 ? "" : umaCasa(serie.variacaoPercentual))
   // A coluna só existe quando o servidor mandou o coeficiente de algum item.
   const comCoeficiente = itens.some((item) => item.serie?.coeficienteDeVariacao !== undefined)
   const coeficiente = (serie: SerieDePrecos) =>
@@ -471,6 +548,8 @@ export function textoDaAnaliseCritica(
     justificativaDaRegra(conferencia, "BELOW_MINIMUM", item.itemId)
   const justificativaDoDestoante = (item: ItemPesquisado) =>
     justificativaDaRegra(conferencia, "DEVIATING_KEPT", item.itemId)
+  const justificativaDaOrigem = (item: ItemPesquisado) =>
+    justificativaDaRegra(conferencia, "ORIGIN_NOT_VALID", item.itemId)
   // O retrato vai em tabela; o que pede juízo de quem assina vai em parágrafo,
   // item a item, porque colchete dentro de célula some na leitura.
   const notas = itens.flatMap((item) => [
@@ -480,7 +559,7 @@ export function textoDaAnaliseCritica(
           justificativaDoMinimo(item) !== null
             ? `${item.item}: apuração sobre menos preços que o mínimo da norma.`
               + ` Justificativa: ${comPonto(String(justificativaDoMinimo(item)))}`
-            : `${item.item}: [Justificar a apuração sobre conjunto de menos de três preços, na forma`
+            : `${item.item}: [Justificar a apuração sobre conjunto de ${menosQueOMinimo(conferencia)}, na forma`
               + ` do regulamento de pesquisa de preços do órgão.]`,
         ]
       : []),
@@ -494,12 +573,23 @@ export function textoDaAnaliseCritica(
                 + ` desconsiderá-los.]`),
         ]
       : []),
+    // As palavras do assunto são as do servidor da API (JustificationsAnnex): por elas ele sabe que a
+    // justificativa já está no texto e não a repete no anexo (§199).
+    ...(conferencia && temAchado(conferencia, "ORIGIN_NOT_VALID", item.itemId)
+      ? [
+          justificativaDaOrigem(item) !== null
+            ? `${item.item}: preços que deixaram de valer na origem e seguem na série.`
+              + ` Justificativa: ${comPonto(String(justificativaDaOrigem(item)))}`
+            : `${item.item}: [Justificar os preços que deixaram de valer na origem e seguem na série,`
+              + " ou desconsiderá-los.]",
+        ]
+      : []),
     // O aviso de dispersão é do servidor: a frase dele já traz o coeficiente.
     ...(conferencia?.achados ?? [])
       .filter((achado) => achado.regra === "HIGH_VARIATION" && achado.itemId === item.itemId)
       .map((achado) => `${item.item}: ${achado.mensagem}`),
   ])
-  return [
+  return semCpf([
     // A mesma frase do servidor (PriceResearchContextAssembler.ABERTURA_DA_ANALISE_CRITICA, §146).
     "Procedeu-se à análise crítica dos preços obtidos, na forma do Art. 23 da Lei nº 14.133/2021:",
     tabelaEmTexto([
@@ -522,7 +612,7 @@ export function textoDaAnaliseCritica(
     ]),
     ...notas,
     ...(conferencia?.linhaDeAcordo ? [linhaDeAcordo(conferencia)] : []),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**
@@ -583,7 +673,7 @@ export function textoDoPrecoDeReferencia(
     item.quantidade == null ? "" : formatQuantidade(item.quantidade),
     item.subtotal == null ? "" : formatBRL(item.subtotal),
   ])
-  return [
+  return semCpf([
     // A frase do método é a que a estimativa relê (metodoDeclarado): fica fora da tabela.
     // Sem o nome da forma (servidor da API mais novo), o texto abre sem a frase que a estimativa relê.
     referencia.metodo == null
@@ -605,7 +695,7 @@ export function textoDoPrecoDeReferencia(
     `Preço de referência total da contratação: ${formatBRL(referencia.total)}.`,
     ...memoriaDaAtualizacao((pesquisa?.coletas ?? []).filter(seCompra), pesquisa?.conferencia),
     ...linhasDoTeto(itens, pesquisa?.conferencia),
-  ].join("\n")
+  ].join("\n"))
 }
 
 /**

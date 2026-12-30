@@ -8,6 +8,7 @@ import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import {
   useAtualizarDotacao,
   useDeclararDotacao,
@@ -130,7 +131,7 @@ export function DotacoesDoProcesso({
               ),
             )}
           </Lista>
-          <Cobertura total={total} valorEstimado={valorEstimado} />
+          <Cobertura processoId={processoId} total={total} valorEstimado={valorEstimado} />
         </>
       )}
     </div>
@@ -144,7 +145,15 @@ export function DotacoesDoProcesso({
  * crédito e não confrontá-lo com a despesa deixa a seção afirmar adequação que
  * ninguém verificou.
  */
-function Cobertura({ total, valorEstimado }: { total: number; valorEstimado: number }) {
+function Cobertura({
+  processoId,
+  total,
+  valorEstimado,
+}: {
+  processoId: string
+  total: number
+  valorEstimado: number
+}) {
   const falta = valorEstimado - total
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
@@ -152,7 +161,8 @@ function Cobertura({ total, valorEstimado }: { total: number; valorEstimado: num
         Total declarado{" "}
         <strong className="font-mono text-base text-petroleum">{formatBRL(total)}</strong> · valor
         estimado do processo{" "}
-        <strong className="font-mono text-base text-petroleum">{formatBRL(valorEstimado)}</strong>
+        <strong className="font-mono text-base text-petroleum">{formatBRL(valorEstimado)}</strong>{" "}
+        <ContratacaoPreliminar processoId={processoId} compacta />
       </span>
       {falta > 0 ? (
         <Tag tone="warning">Faltam {formatBRL(falta)} para cobrir a despesa</Tag>

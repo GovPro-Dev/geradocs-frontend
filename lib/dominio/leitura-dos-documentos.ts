@@ -109,9 +109,10 @@ export function arquivoLegivel(arquivo: { name: string; size: number }): boolean
 }
 
 /**
- * Os arquivos lidos, da fonte que mais vale para a que menos vale: o TR, da
- * versão vigente à mais antiga; o ETP, do mesmo jeito; os DFDs, na ordem da
- * lista; os outros tipos, na ordem do fluxo; e as outras peças por último.
+ * Os arquivos lidos, da fonte que mais vale para a que menos vale: o TR, o ETP,
+ * os DFDs, na ordem da lista, os outros tipos, na ordem do fluxo, e as outras
+ * peças por último. De cada tipo conta só a versão vigente, a última da lista: o
+ * que só a versão antiga diz pode ter sido mudado de propósito (decisão 190).
  */
 export function fontesLidas(
   versoes: VersoesPorTipo,
@@ -125,15 +126,11 @@ export function fontesLidas(
   }
   const daLista = (tipo: TipoDocumento): FonteLida[] => {
     const lista = versoes[tipo] ?? []
-    return lista
-      .map((versao, i) => ({ versao, numero: i + 1 }))
-      .reverse()
-      .flatMap(({ versao, numero }) => {
-        const leitura = lida(versao.id)
-        return leitura
-          ? [{ id: versao.id, lugar: { lista: "Tipo" as const, tipo, versao: numero, de: lista.length }, leitura }]
-          : []
-      })
+    const vigente = lista.at(-1)
+    const leitura = vigente && lida(vigente.id)
+    return leitura
+      ? [{ id: vigente.id, lugar: { lista: "Tipo", tipo, versao: lista.length, de: lista.length }, leitura }]
+      : []
   }
   const outrosTipos = ordenar(Object.keys(versoes) as TipoDocumento[]).filter((tipo) => tipo !== "TR" && tipo !== "ETP")
   return [

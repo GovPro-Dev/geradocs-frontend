@@ -40,6 +40,7 @@ const TIPOS_DO_AVISO: Record<AvisoApi["kind"], TipoDeAvisoDoTexto> = {
   OTHER_PROCESS_NUMBER: "outro_processo",
   JURISPRUDENCE_OUTSIDE_COLLECTION: "acordao",
   CHATBOT_TEXT: "chatbot",
+  AI_SUGGESTION: "sugestao_da_ia",
 };
 
 function rota(processoId: string, tipo: TipoDocumento): string {
@@ -86,10 +87,19 @@ function paraCoerencia(item: CoerenciaApi): AvisoDeCoerencia {
   };
 }
 
-/** Os avisos do rascunho do documento e os de coerência. */
+/** Os avisos do rascunho do documento, os de coerência e os da pesquisa de preços. */
 export async function lerAvisosDoDocumento(processoId: string, tipo: TipoDocumento): Promise<AvisosDoDocumento> {
   const r = await requisicaoProtegida<AvisosApi>(`${rota(processoId, tipo)}/warnings`);
-  return { avisos: r.warnings.map(paraAvisoDoTexto), coerencia: r.coherence.map(paraCoerencia) };
+  return {
+    avisos: r.warnings.map(paraAvisoDoTexto),
+    coerencia: r.coherence.map(paraCoerencia),
+    // O servidor de antes não mandava os avisos da pesquisa.
+    pesquisa: ((r.research as AvisosApi["research"] | undefined) ?? []).map((aviso) => ({
+      codigo: aviso.code,
+      mensagem: aviso.message,
+      fundamento: aviso.legalBasis,
+    })),
+  };
 }
 
 /** Dá ciência do aviso naquele trecho: some da lista e volta se a frase mudar. */

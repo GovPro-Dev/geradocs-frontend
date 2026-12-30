@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
+import { nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
@@ -11,7 +12,11 @@ import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
-import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
+import {
+  DOCUMENTO_INCORPORADO,
+  documentosConsultados,
+  separarAvisosDoRascunho,
+} from "@/lib/documentos/avisos-do-rascunho"
 import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
 import type { OrigemUsada } from "@/lib/types"
@@ -174,6 +179,21 @@ export function CaminhosDaSecao({
         >
           {gerando ? "Gerando com IA..." : "Gerar com IA"}
         </Button>
+        {editor?.onCompletar && (
+          // Completar (ADR 188): o texto da seção fica, e a IA só acrescenta o que falta, como sugestão a conferir.
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<IconSparkles size={13} />}
+            disabled={estado !== "disponivel" || gerando || grandeDemais}
+            ariaDescribedBy={motivo ? "motivo-da-ia" : undefined}
+            title={motivo ? undefined : "Mantém o texto da seção e acrescenta o que falta, como sugestão a conferir."}
+            className="max-xs:w-full"
+            onClick={editor.onCompletar}
+          >
+            Completar com IA
+          </Button>
+        )}
         {origens.length === 1 && (
           <Button
             size="sm"
@@ -395,9 +415,6 @@ function contagem(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
 }
 
-/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
-const DOCUMENTO_INCORPORADO = "Documento incorporado"
-
 /**
  * A base do rascunho da IA, no rodapé do bloco (§112).
  *
@@ -411,21 +428,32 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   const detalhesId = useId()
   const avisos = separarAvisosDoRascunho(fontes.warnings)
   // Os documentos incorporados que a IA consultou (§159) vêm entre os dados de origem; a seção os mostra à parte.
-  const consultados = fontes.evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
+  const consultados = documentosConsultados(fontes)
   const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
+  const lidas = nomesDasLidas(fontes.secoesLidas)
   const partes = [
     contagem(dados.length, "dado de origem", "dados de origem"),
+    ...(lidas.length > 0 ? [contagem(lidas.length, "seção lida", "seções lidas")] : []),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
     ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
   ]
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
-      {avisos.aVista.map((aviso) => (
-        <InfoBanner key={aviso} tone="warning">
-          {aviso}
+      {avisos.aVista.length > 0 && (
+        <InfoBanner tone="warning">
+          {avisos.aVista.length === 1 ? (
+            avisos.aVista[0]
+          ) : (
+            // Um quadro só: cada aviso em um quadro próprio empurrava o texto da seção para fora da tela.
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+              {avisos.aVista.map((aviso) => (
+                <li key={aviso}>{aviso}</li>
+              ))}
+            </ul>
+          )}
         </InfoBanner>
-      ))}
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <IconInfo size={13} />
@@ -455,6 +483,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
           <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
           {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
+          {lidas.length > 0 && <ListaDaBase titulo="Seções lidas" itens={lidas} />}
           {dados.length > 0 && (
             <ListaDaBase titulo="Dados de origem" itens={dados.map((item) => `${item.source}: ${item.fact}`)} />
           )}

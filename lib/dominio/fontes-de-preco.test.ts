@@ -4,9 +4,11 @@ import {
   ehFonteCanonica,
   FONTES_DE_PRECO,
   fonteDeclarada,
+  fontesDaPesquisa,
   fundamentoDaFonte,
   PREFIXO_DA_FONTE,
 } from "@/lib/dominio/fontes-de-preco"
+import type { TipoDaFonte } from "@/lib/api/procurement-client"
 
 /**
  * As fontes de pesquisa de preços.
@@ -68,5 +70,70 @@ describe("fontes de pesquisa de preços", () => {
     const primeira = FONTES_DE_PRECO[0]!
     expect(ehFonteCanonica(primeira.rotulo)).toBe(true)
     expect(fundamentoDaFonte(primeira.rotulo)).toBe(primeira.fundamento)
+  })
+})
+
+describe("as fontes que a pesquisa usou (§199.4)", () => {
+  const preco = (tipoDaFonte: TipoDaFonte, fonte: string, fornecedor = "", desconsiderada = false) => ({
+    tipoDaFonte,
+    fonte,
+    fornecedor,
+    desconsiderada: desconsiderada ? { motivo: "Fora do padrão", em: "2026-12-30" } : null,
+  })
+  const PAINEL = "Painel de Preços do Governo Federal (Compras.gov.br)"
+  const SIMILARES =
+    "Contratações similares da Administração Pública, em execução ou concluídas no último ano"
+
+  it("junta as duas bases públicas, na ordem da lei, com os dois incisos", () => {
+    const fontes = fontesDaPesquisa([
+      preco("contratacao-similar", "Contratações similares (PNCP) - compra 1/2026, item 7"),
+      preco("sistema-oficial", `${PAINEL} - CATMAT 461828 - compra 9/2026, item 1`),
+      preco("contratacao-similar", "Contratações similares (PNCP) - compra 2/2026, item 1"),
+    ])
+
+    expect(fontes).toBe(`${PAINEL}; ${SIMILARES}`)
+    expect(ehFonteCanonica(fontes!)).toBe(true)
+    expect(fundamentoDaFonte(fontes!)).toBe("Art. 23, § 1º, I e II, Lei 14.133/21")
+    // Escrita na memória e lida de volta, é a mesma.
+    expect(fonteDeclarada(`${PREFIXO_DA_FONTE} ${fontes} (${fundamentoDaFonte(fontes!)}).`)).toBe(fontes)
+  })
+
+  it("todas as fontes da lista juntas cabem no processo e citam os incisos em ordem", () => {
+    const fontes = fontesDaPesquisa([
+      preco("fornecedor", "Pesquisa direta", "A"),
+      preco("fornecedor", "Pesquisa direta", "B"),
+      preco("fornecedor", "Pesquisa direta", "C"),
+      preco("notas-fiscais", "Base nacional de notas fiscais eletrônicas"),
+      preco("referencia-publicada", "Sítio eletrônico: loja.exemplo.com.br"),
+      preco("referencia-publicada", "Tabela de referência: SINAPI 87529, ES, 10/2026"),
+      preco("sistema-oficial", "Banco de Preços em Saúde (BPS) - CATMAT 267778"),
+      preco("sistema-oficial", PAINEL),
+      preco("contratacao-similar", "Contrato 1/2026"),
+    ])
+
+    expect(fontes?.split("; ")).toEqual(FONTES_DE_PRECO.map((fonte) => fonte.rotulo))
+    expect(fontes!.length).toBeLessThanOrEqual(500)
+    expect(fundamentoDaFonte(fontes!)).toBe("Art. 23, § 1º, I, II, III, IV e V, Lei 14.133/21")
+  })
+
+  it("o preço desconsiderado não é fonte da estimativa", () => {
+    expect(
+      fontesDaPesquisa([
+        preco("sistema-oficial", PAINEL),
+        preco("contratacao-similar", "Contrato 1/2026", "", true),
+      ]),
+    ).toBe(PAINEL)
+  })
+
+  it.each([
+    ["sem preço", []],
+    ["com fonte que a lista não nomeia", [preco("sistema-oficial", PAINEL), preco("outra", "Laudo da comissão")]],
+    [
+      "com menos de três fornecedores",
+      [preco("fornecedor", "Pesquisa direta", "A"), preco("fornecedor", "Pesquisa direta", " a "),
+        preco("fornecedor", "Pesquisa direta", "B")],
+    ],
+  ])("%s, não diz nada: quem escolhe é o servidor", (_, coletas) => {
+    expect(fontesDaPesquisa(coletas)).toBeNull()
   })
 })

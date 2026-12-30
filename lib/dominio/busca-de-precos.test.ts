@@ -13,6 +13,7 @@ import {
   municipioProcuravel,
   nomeDoMunicipio,
   orgaoDoCandidato,
+  procuravelNoCatalogo,
   textoInicial,
   ESFERAS_DA_BUSCA,
   etiquetaDaIa,
@@ -242,6 +243,9 @@ describe("candidatos", () => {
     [{ veredito: "INCOMPATIBLE", motivo: "DIFFERENT_SCOPE", nota: null }, "IA: incompatível, outro escopo", "danger"],
     [{ veredito: "INCOMPATIBLE", motivo: "COMPATIBLE_PRODUCT", nota: null }, "IA: incompatível, similar, e não o original", "danger"],
     [{ veredito: "INCOMPATIBLE", motivo: "MOTIVO_NOVO", nota: null }, "IA: incompatível", "danger"],
+    [{ veredito: "INCOMPATIBLE", motivo: "DIFFERENT_UNIT", nota: null, porRegra: true }, "Regra: incompatível, outra unidade", "danger"],
+    // Falta dado: não é dúvida sobre o produto, e a etiqueta diz isso.
+    [{ veredito: "DOUBTFUL", motivo: "INSUFFICIENT_DESCRIPTION", nota: null, indeterminado: true }, "IA: falta dado para decidir", "warning"],
   ])("a etiqueta da IA para %o é '%s'", (ia, texto, tom) => {
     expect(etiquetaDaIa(ia)).toEqual({ texto, tom })
   })
@@ -362,5 +366,12 @@ describe("busca por texto", () => {
       "MUNICIPIO DE TESTE",
     )
     expect(orgaoDoCandidato({ orgao: null, uf: "ES", municipio: "Vila Velha" }, true)).toBe("Órgão não informado")
+  })
+})
+
+describe("procuravelNoCatalogo", () => {
+  it("pede uma palavra com três letras ou um número, como o servidor", () => {
+    for (const texto of ["", "  ", "a", "de", "para", "dos", "kg", "-- .", "É um"]) expect(procuravelNoCatalogo(texto)).toBe(false)
+    for (const texto of ["pá 10", "Giz", "A4", "75g", "Óleo", "caneta azul"]) expect(procuravelNoCatalogo(texto)).toBe(true)
   })
 })

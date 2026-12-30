@@ -10,12 +10,14 @@ import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos"
+import { ContratacoesDaAlternativa } from "@/components/documentos/contratacoes-da-alternativa"
 import { ItensDaSolucao } from "@/components/documentos/itens-da-solucao"
 import { OrigemDaAlternativa } from "@/components/documentos/origem-da-alternativa"
 import {
   useAlternativasDeMercado,
   useAtualizarAlternativaDeMercado,
   useOrigensDasAlternativas,
+  usePrecosDasAlternativas,
   useProcesso,
   useRegistrarAlternativaDeMercado,
   useRemoverAlternativaDeMercado,
@@ -67,6 +69,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const atualizar = useAtualizarAlternativaDeMercado(processoId)
   const encerrado = useProcesso(processoId).data?.encerradoEm != null
   const origens = useOrigensDasAlternativas(processoId, (query.data ?? []).length > 0)
+  const precos = usePrecosDasAlternativas(processoId, (query.data ?? []).length > 0)
   const [buscando, setBuscando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
   const [aberto, setAberto] = useState(false)
@@ -128,6 +131,12 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         </p>
       )}
 
+      {precos.isError && (
+        <p className="mb-0 mt-4 text-sm text-danger">
+          Não foi possível carregar as contratações ligadas. Recarregue a página.
+        </p>
+      )}
+
       {alternativas.length === 0 ? (
         <p className="mt-4 rounded-lg bg-ice p-3 text-sm text-text-muted">
           Nenhuma alternativa cadastrada.
@@ -137,6 +146,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         <Lista como="div" dentro className="mt-4">
           {alternativas.map((item) => {
             const origem = origens.data?.find((uma) => uma.alternativaId === item.id)
+            const daAlternativa = precos.data?.find((uma) => uma.alternativaId === item.id)
             return item.id === editando && !encerrado ? (
               <EditorDaAlternativa
                 key={item.id}
@@ -188,8 +198,16 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
                   </>
                 )}
                 <div className="basis-full empty:hidden">
-                  {origem && <OrigemDaAlternativa origem={origem} />}
+                  {origem && <OrigemDaAlternativa origem={origem} sigilo={daAlternativa?.sigilo} />}
                   <SomenteLeitura value={encerrado}>
+                    {daAlternativa && (
+                      <ContratacoesDaAlternativa
+                        processoId={processoId}
+                        alternativa={item}
+                        precos={daAlternativa}
+                        origemAVista={origem !== undefined}
+                      />
+                    )}
                     <ItensDaSolucao processoId={processoId} alternativa={item} />
                   </SomenteLeitura>
                 </div>

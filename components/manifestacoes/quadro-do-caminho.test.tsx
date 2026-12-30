@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { quadroVazioApi, urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -42,6 +43,7 @@ const quadroCheio = {
         findingId: "f3",
         label: "Parecer jurídico nº 2/2026 · PGM, item 1",
         earlierLabel: "Parecer jurídico nº 1/2026 · PGM, item 1",
+        earlierStatus: "ATTENDED",
         document: "ETP",
         documentLabel: "ETP",
         sectionTitle: "Estimativa do Valor da Contratação",
@@ -97,6 +99,12 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveAccessibleDescription("Escolha a data da publicação.")
   })
 
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§199)", async () => {
+    comValorDaContratacao(12500, "PRICE_RESEARCH", { preliminary: true })
+    renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
+  })
+
   it("mostra os sinais, o exercício, as rodadas, o que voltou, a modalidade, o alcance e a divergência", async () => {
     servidor.use(http.get(`${ROTA}/path-board`, () => HttpResponse.json(quadroCheio)))
     renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura />)
@@ -147,8 +155,8 @@ describe("QuadroDoCaminho", () => {
           rounds: {
             manifestations: [{ manifestationId: "m1", label: "Parecer · PGM", total: 0, open: 0 }],
             returned: [
-              { findingId: "a", label: "A", earlierLabel: "B", document: "TR", documentLabel: "TR", sectionTitle: "X" },
-              { findingId: "b", label: "C", earlierLabel: "D", document: "TR", documentLabel: "TR", sectionTitle: "Y" },
+              { findingId: "a", label: "A", earlierLabel: "B", earlierStatus: "NOT_ACCEPTED", document: "TR", documentLabel: "TR", sectionTitle: "X" },
+              { findingId: "b", label: "C", earlierLabel: "D", earlierStatus: "ATTENDED", document: "TR", documentLabel: "TR", sectionTitle: "Y" },
             ],
             modalityQuestioned: [],
           },
@@ -164,6 +172,8 @@ describe("QuadroDoCaminho", () => {
     expect(screen.getByText("1 manifestação.")).toBeInTheDocument()
     expect(screen.getByText("Parecer · PGM: 0 itens, 0 abertos")).toBeInTheDocument()
     expect(screen.getByText("2 itens voltaram ao mesmo ponto")).toBeInTheDocument()
+    expect(screen.getByText(/A: TR, X\. Não acolhido em B\./)).toBeInTheDocument()
+    expect(screen.getByText(/C: TR, Y\. Já atendido em D\./)).toBeInTheDocument()
     expect(screen.getByText("1 apontamento aberto, 0 condicionam o seguimento.")).toBeInTheDocument()
     expect(screen.getByText("Valor da contratação: não informado.")).toBeInTheDocument()
     expect(screen.getByLabelText("Edital Publicado em")).toHaveValue("01/10/2026")

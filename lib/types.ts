@@ -217,6 +217,11 @@ export interface Processo {
   justificativaEncerramento?: string
   /** Valor estimado em centavos não — em reais (number); formatar com formatBRL. */
   valorEstimado: number
+  /**
+   * O valor da contratação, o da pesquisa de preços ou o declarado (§175), que o servidor manda só na lista (§199).
+   * A tela mostra ele e, na falta, o estimado.
+   */
+  valorDaContratacao?: number
   responsavel: string
   /** O id de quem responde pelo processo; a capa o troca (ADR-061). */
   responsavelId?: string
@@ -333,6 +338,8 @@ export interface SecaoDocumento {
    * criada por quem elabora o documento, e nunca é indispensável (ADR-018).
    */
   origem: "catalogo" | "servidor"
+  /** A pesquisa de preços mudou depois de a seção da Cotação ser escrita (§199). Salvar a seção tira o aviso. */
+  precosDesatualizados?: true
   /**
    * Seção do servidor incluída a partir de um tópico de contexto da
    * contratação (ADR-061 do back-end): tem fundamento e orientação do
@@ -387,6 +394,11 @@ export interface SecaoDocumento {
    * back-end). Só no documento em elaboração; nada trava.
    */
   avisosDeNorma?: AvisoDeNorma[]
+  /**
+   * Os trechos que a IA propôs sem base no processo e que o servidor ainda não conferiu (ADR 188; ADR-174 do
+   * back-end). A tela os destaca; editar o trecho ou marcá-lo conferido o tira.
+   */
+  sugestoesDaIa?: string[]
 }
 
 /**
@@ -694,7 +706,7 @@ export interface ComparacaoDaRetificacao {
 
 /** Um dado pessoal que a máscara tira antes do envio à IA (ADR-095 e ADR-110 do back-end). */
 export interface DadoMascarado {
-  tipo: "cpf" | "email" | "telefone" | "oab"
+  tipo: "cpf" | "rg" | "matricula" | "conta" | "email" | "telefone" | "oab" | "outro"
   valor: string
 }
 
@@ -727,6 +739,23 @@ export interface SugestaoDaIa {
   motivo: string
 }
 
+/** Por que um trecho ficou para o servidor colocar, depois da IA (ADR-190 do back-end). */
+export type CausaDoSemLugar =
+  | "comeco_nao_achado"
+  | "secao_inexistente"
+  | "sem_sugestao"
+  | "tem_conteudo"
+  | "assunto_de_outra"
+  | "nao_lido"
+
+/** O trecho que a conferência não deixou ir a lugar nenhum. */
+export interface TrechoParaColocar {
+  bloco: number
+  /** Onde ele começa, só no bloco 0; ausente é o começo do bloco. */
+  inicio?: number
+  causa: CausaDoSemLugar
+}
+
 /** O que a IA sugeriu, já conferido no servidor. Nada é gravado até a confirmação. */
 export interface SugestoesDaIaNaDivisao {
   revisao: number
@@ -735,6 +764,8 @@ export interface SugestoesDaIaNaDivisao {
   foraDoEnvio: number[]
   /** Os blocos maiores que uma chamada, que foram só em parte. */
   cortados: number[]
+  /** Os trechos que ficam para o servidor colocar. */
+  paraColocar: TrechoParaColocar[]
 }
 
 /** O documento feito fora, como a tela o envia. */
@@ -1161,6 +1192,8 @@ export interface PropostaDoDespacho {
   abertos: number
   /** A última versão confirmada, que a confirmação manda de volta; 0 quando não há. */
   versao: number
+  /** O sigilo do orçamento cobriu valor no texto. */
+  avisoDoSigilo?: string
 }
 
 /** Um dispositivo que a IA citou no parágrafo e onde ele foi achado nas fontes do item. */
@@ -1184,6 +1217,8 @@ export interface ItemRedigido {
 export interface RedacaoPelaIa extends PropostaDoDespacho {
   itens: ItemRedigido[]
   chamadas: number
+  /** O que do processo não foi à IA, e por quê. */
+  naoEnviado?: string
 }
 
 export interface ArquivoDoDespacho {
@@ -1214,6 +1249,8 @@ export interface PropostaDaSugestaoDeArquivamento {
   vicios: number
   /** A última versão confirmada, que a confirmação leva de volta. */
   versao: number
+  /** O sigilo do orçamento cobriu valor no texto. */
+  avisoDoSigilo?: string
 }
 
 /** Como ficou o item 3 ou o item 6 na redação pela IA (ADR-124 do back-end). */
@@ -1223,6 +1260,10 @@ export interface ItemDaSugestaoRedigido {
   redigido: boolean
   /** Por que ficou o texto proposto; nulo quando a IA redigiu. */
   motivo: string | null
+  /** O que a IA orientou e ficou de fora do texto. */
+  aviso?: string
+  /** As orientações do item 6, cada uma com a origem. */
+  orientacoes?: { texto: string; origens: string[] }[]
   citacoes: CitacaoConferida[]
 }
 
@@ -1447,6 +1488,21 @@ export interface PropostaDaLeitura {
   naHomologacao: boolean
   /** O item já registrado com o mesmo trecho: a proposta vem desmarcada. */
   itemJaRegistrado?: number
+  /** O pedido é sobre um documento que o processo não prevê: não há alvo a escolher. */
+  documentoForaDoProcesso?: TipoDocumento
+  /** O que conferir na marca de condição, quando o texto não é claro. */
+  avisoDaCondicao?: string
+  /** A seção é a do modelo que o documento usaria: ele ainda não foi aberto ou dividido. */
+  secaoPrevista?: boolean
+  /** Os itens de outras manifestações que o pedido cita, com o que dizem e a situação de cada um. */
+  refereA?: { manifestacao: string; item: string; texto?: string; situacao?: SituacaoDoApontamento }[]
+}
+
+/** O parágrafo lido que parece pedir algo e ficou sem proposta. */
+export interface PedidoSemProposta {
+  paragrafo: number
+  pagina?: number
+  trecho: string
 }
 
 export interface LeituraDaIa {
@@ -1461,6 +1517,9 @@ export interface LeituraDaIa {
   maisApontamentos: boolean
   /** O primeiro parágrafo que não foi lido. */
   sobra?: { paragrafo: number; pagina?: number }
+  /** A IA falhou no meio: o que ela leu antes está aqui. */
+  interrompida?: boolean
+  semProposta?: PedidoSemProposta[]
 }
 
 export interface EnvioDaLeitura {
@@ -1515,6 +1574,8 @@ export interface EnvioDaLeituraDaImagem {
 export interface PaginaTranscrita {
   pagina: number
   texto: string
+  /** A IA não a devolveu: sem texto, o servidor transcreve ou diz que está em branco. */
+  naoLida?: boolean
 }
 
 /** A transcrição e as propostas da IA. Nada está gravado: o servidor confere cada página com o arquivo. */
@@ -1531,6 +1592,9 @@ export interface LeituraDaImagem {
   bytesEnviados: number
   /** A IA achou mais do que o limite: o resto se lê pelo texto, depois de gravar a transcrição. */
   maisApontamentos: boolean
+  /** A IA falhou no meio da leitura do texto: o que ela propôs antes está aqui. */
+  interrompida?: boolean
+  semProposta?: PedidoSemProposta[]
   /** O número do processo citado na transcrição, comparado com o do processo. */
   processo: { citados: string[]; esperado?: string; confere: boolean; diverge: boolean }
 }
@@ -1546,7 +1610,7 @@ export interface ConfirmacaoDaLeituraDaImagem {
 
 /* ── Conferência dos apontamentos (ADR-113 do back-end) ─────────────────── */
 
-export type SituacaoDaConferencia = "sem_divergencia" | "nos_autos" | "possivel_divergencia" | "indeterminada"
+export type SituacaoDaConferencia = "sem_divergencia" | "nos_autos" | "no_texto" | "possivel_divergencia" | "indeterminada"
 
 /** O que o código acha nos autos, sem IA. */
 export interface FatosDosAutos {
@@ -1554,6 +1618,8 @@ export interface FatosDosAutos {
   documentosNosAutos: { documento: TipoDocumento; onde: string }[]
   /** O item pede a dotação orçamentária, e ela está informada. */
   dotacaoNosAutos: boolean
+  /** As outras peças pedidas pelo nome que já estão nos autos ("Parecer nº 1, de 02/12/2026"). */
+  outrasPecas: string[]
   /** Itens já atendidos com o mesmo alvo e um artigo citado em comum. */
   parecidosAtendidos: { apontamentoId: string; manifestacaoId: string; manifestacao: string; ordem: number }[]
 }
@@ -1566,6 +1632,8 @@ export interface ConferenciaDoApontamento {
   /** Na possível divergência: o trecho do pedido e o da norma, ambos literais. */
   trechoDoPedido?: string
   norma?: { citacao: string; dispositivo?: string; trecho?: string; doOrgao: boolean }
+  /** Já está no texto: de que seção é o trecho que atende ao pedido. */
+  daSecao?: { origem: string; trecho: string }
   /** Não há norma cadastrada que trate do ponto. */
   semNorma: boolean
   /** O resumo, o trecho ou o documento alvo mudou depois da conferência. */
@@ -1588,6 +1656,8 @@ export interface ConferenciaDosApontamentos {
   conferidos: string[]
   naoConferidos: string[]
   chamadas: number
+  /** O que do processo não foi à IA, e por quê. */
+  aviso?: string
 }
 
 /** O que vai à IA, sem chamá-la. */
@@ -1600,7 +1670,11 @@ export interface PreviaDaConferencia {
     valor: string
     documentos: string[]
     dotacao: boolean
+    contextos: string[]
+    urgente: boolean
   }
+  /** O que do processo não vai à IA, e por quê. */
+  aviso?: string
   itens: {
     apontamentoId: string
     ordem: number
@@ -1608,6 +1682,9 @@ export interface PreviaDaConferencia {
     trecho: string
     dadosMascarados: DadoMascarado["tipo"][]
     normas: string[]
+    /** As seções e o que o processo já diz do item, que vão junto. */
+    secoes: string[]
+    autos: string[]
     /** Sem norma no acervo: não vai, e fica indeterminado. */
     semNorma: boolean
     /** Cabe nas chamadas. */
@@ -1632,6 +1709,8 @@ export type TipoDeAvisoDoTexto =
   | "outro_processo"
   | "acordao"
   | "chatbot"
+  /** A sugestão da IA que o servidor ainda não conferiu; "Ciente" a dá por conferida (ADR 188). */
+  | "sugestao_da_ia"
 
 /**
  * Um aviso do texto, recalculado a cada leitura. Some com "Ciente" e volta se a
@@ -1696,9 +1775,17 @@ export interface OrigemUsada {
   resumo: string
 }
 
+/** O que venceu na pesquisa de preços, no edital e no aviso, ou a estimativa preliminar, no TR (§199). */
+export interface AvisoDaPesquisa {
+  codigo: string
+  mensagem: string
+  fundamento: string
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
+  pesquisa: AvisoDaPesquisa[]
 }
 
 /** Uma manifestação na ordem das rodadas do quadro do caminho. */
@@ -1715,6 +1802,8 @@ export interface PontoQueVoltou {
   apontamentoId: string
   rotulo: string
   rotuloAnterior: string
+  /** O item anterior não foi acolhido, em vez de atendido. */
+  naoAcolhido: boolean
   documento: string
   secao: string
 }

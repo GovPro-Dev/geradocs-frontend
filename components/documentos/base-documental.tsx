@@ -258,7 +258,7 @@ export function DocumentosIncorporados({ processoId }: { processoId: string }) {
       {aberto && base.data && (
         <Janela
           titulo="Documentos Incorporados"
-          descricao="A IA consulta trechos destes documentos ao redigir e revisar as seções, com CPF, e-mail, telefone e OAB mascarados. A seção mostra o que foi consultado."
+          descricao="A IA consulta trechos destes documentos ao redigir e revisar as seções, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB mascarados. A seção mostra o que foi consultado."
           lateral
           onFechar={() => setAberto(false)}
         >
@@ -310,7 +310,7 @@ function DialogoDaCiencia({ processoId, onResponder }: { processoId: string; onR
   return (
     <Janela
       titulo="Ciência dos Documentos Incorporados"
-      descricao="Para redigir esta seção, a IA consulta trechos dos documentos incorporados ao processo. O texto deles vai ao provedor de IA, com CPF, e-mail, telefone e OAB mascarados. A ciência vale para este processo até entrar documento novo."
+      descricao="Para redigir esta seção, a IA consulta trechos dos documentos incorporados ao processo. O texto deles vai ao provedor de IA, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB mascarados. A ciência vale para este processo até entrar documento novo."
       onFechar={() => onResponder(false)}
     >
       {base.isPending && <p className="m-0 text-sm text-text-muted">Carregando os documentos...</p>}

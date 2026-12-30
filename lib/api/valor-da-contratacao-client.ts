@@ -19,6 +19,8 @@ export type OrigemDoValor = ValorApi["source"];
 export interface ValorDaContratacao {
   valor: number;
   origem: OrigemDoValor;
+  /** O valor é da pesquisa, e a Cotação ainda não foi concluída com ela (§199). */
+  preliminar?: true;
 }
 
 export interface OrcamentoSigiloso {
@@ -45,7 +47,9 @@ const sigiloDaApi = (resposta: SigiloApi): OrcamentoSigiloso => ({
 
 export async function consultarValorDaContratacao(processoId: string): Promise<ValorDaContratacao> {
   const resposta = await requisicaoProtegida<ValorApi>(`${rota(processoId)}/contract-value`);
-  return { valor: resposta.amount, origem: resposta.source };
+  // Só o valor da pesquisa espera a conclusão da Cotação; o declarado não muda com ela.
+  const preliminar = resposta.source === "PRICE_RESEARCH" && resposta.preliminary;
+  return { valor: resposta.amount, origem: resposta.source, ...(preliminar ? { preliminar: true } : {}) };
 }
 
 export async function consultarOrcamentoSigiloso(processoId: string): Promise<OrcamentoSigiloso> {

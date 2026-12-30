@@ -205,7 +205,7 @@ describe("a redação", () => {
     await userEvent.click(confirmar)
 
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho de sugestão versão 1 gerado."))
-    expect(enviados).toEqual([{ text: pronto, expectedVersion: 0 }])
+    expect(enviados).toEqual([{ text: pronto, expectedVersion: 0, confidentialAcknowledged: false }])
     expect(await screen.findByText("Versão 1")).toBeInTheDocument()
     expect(screen.queryByLabelText("Texto do despacho")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Redigir Nova Versão" })).toBeInTheDocument()
@@ -252,6 +252,38 @@ describe("a redação", () => {
     )
     await waitFor(() => expect(leituras).toBe(2))
     expect(screen.getByLabelText("Texto do despacho")).toHaveValue("Texto. Meu acréscimo.")
+  })
+
+  it("com o orçamento sigiloso, o texto com valor pede a ciência antes de gerar", async () => {
+    comCaminho("RESTART")
+    const recusa =
+      "O orçamento é sigiloso e o despacho é público, mas o texto cita valor em dinheiro. Tire o valor ou confirme mesmo assim, se ele não revelar o orçamento."
+    const cientes: unknown[] = []
+    servidor.use(
+      http.get(`${ROTA}/archive-suggestion/proposal`, () =>
+        HttpResponse.json({
+          text: "Texto de R$ 5,00.",
+          openFindings: 2,
+          version: 0,
+          warning: "Um valor do texto foi coberto pelo sigilo.",
+        }),
+      ),
+      http.post(`${ROTA}/archive-suggestions`, async ({ request }) => {
+        const ciente = ((await request.json()) as { confidentialAcknowledged: boolean }).confidentialAcknowledged
+        cientes.push(ciente)
+        return ciente
+          ? HttpResponse.json(sugestao(1), { status: 201 })
+          : HttpResponse.json({ detail: recusa }, { status: 400 })
+      }),
+    )
+    montar()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    expect(await screen.findByText("Um valor do texto foi coberto pelo sigilo.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    expect(await screen.findByText(recusa)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar Mesmo Assim" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho de sugestão versão 1 gerado."))
+    expect(cientes).toEqual([false, true])
   })
 
   it("a proposta com erro deixa tentar de novo", async () => {
@@ -358,6 +390,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
       sections: [
         {
           item: 3,
+          lines: [],
           drafted: true,
           reason: null,
           citations: [
@@ -367,6 +400,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
         },
         {
           item: 6,
+          lines: [],
           drafted: false,
           reason: 'A IA citou "art. 999", que não está nas fontes enviadas, mesmo na segunda tentativa: ficou o texto proposto.',
           citations: [],
@@ -479,7 +513,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     await userEvent.clear(texto)
     await userEvent.type(texto, final.replaceAll("[", "[["))
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
-    await waitFor(() => expect(confirmado).toEqual({ text: final, expectedVersion: 1 }))
+    await waitFor(() => expect(confirmado).toEqual({ text: final, expectedVersion: 1, confidentialAcknowledged: false }))
   })
 
   it("os dois itens numa chamada, sem citação; voltar ao proposto tira o resultado", async () => {
@@ -493,8 +527,8 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
             sentFindings: 1,
             calls: 1,
             sections: [
-              { item: 3, drafted: true, reason: null, citations: [] },
-              { item: 6, drafted: true, reason: null, citations: [] },
+              { item: 3, lines: [], drafted: true, reason: null, citations: [] },
+              { item: 6, lines: [], drafted: true, reason: null, citations: [] },
             ],
           }),
         ),
@@ -517,10 +551,44 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     expect(screen.queryByRole("region", { name: "Redação pela IA" })).not.toBeInTheDocument()
   })
 
+  it("cada orientação traz a origem, e o que ficou de fora é dito", async () => {
+    comCaminho("RESTART")
+    comIa()
+    comProposta()
+    servidor.use(
+      http.post(`${ROTA}/archive-suggestion/draft`, () =>
+        HttpResponse.json(
+          redacao({
+            warning: "Um valor do texto foi coberto pelo sigilo.",
+            sections: [
+              {
+                item: 6,
+                drafted: true,
+                reason: null,
+                notice: "1 orientação ficou de fora: não estava nas fontes.",
+                lines: [{ text: "Refazer a pesquisa de preços.", sources: ["Parecer nº 2/2026, item 1", "a sua nota"] }],
+                citations: [],
+              },
+            ],
+          }),
+        ),
+      ),
+    )
+    await abrirRedacao()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir com IA" }))
+    await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+    const resultado = await screen.findByRole("region", { name: "Redação pela IA" })
+    expect(within(resultado).getByText("1 orientação ficou de fora: não estava nas fontes.")).toBeInTheDocument()
+    const origem = within(resultado).getByRole("list", { name: "Origem das orientações" })
+    expect(origem).toHaveTextContent("Refazer a pesquisa de preços. · Parecer nº 2/2026, item 1; a sua nota")
+    expect(screen.getByText("Um valor do texto foi coberto pelo sigilo.")).toBeInTheDocument()
+  })
+
   it("nenhum item da IA passou: o texto proposto fica e o aviso diz isso", async () => {
     comIa()
     comProposta()
-    const caiu = (item: number) => ({ item, drafted: false, reason: "A IA não redigiu este item: ficou o texto proposto.", citations: [] })
+    const caiu = (item: number) => ({ item, lines: [], drafted: false, reason: "A IA não redigiu este item: ficou o texto proposto.", citations: [] })
     servidor.use(
       http.post(`${ROTA}/archive-suggestion/draft`, () =>
         HttpResponse.json(redacao({ text: PROPOSTO, sections: [caiu(3), caiu(6)] })),

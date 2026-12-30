@@ -52,13 +52,13 @@ import {
   confirmarRetificacao,
   type ConfirmacaoDaRetificacao,
   corpoDaVersaoVigente,
-  gerarSecaoComConsulta,
-  type SecaoGerada,
   excluirSecao,
   historicoDeVersoes,
   previaDaTrocaDeModelo,
   reordenarSecoes,
   renomearSecao,
+  type RascunhoEtpComFontes,
+  revisarSecaoComFontes,
   salvarSecao,
   situacaoDaVersaoZero as situacaoDaVersaoZeroNaApi,
   trocarModeloDoDocumento,
@@ -82,6 +82,7 @@ import {
 } from "@/lib/api/procurement-client"
 import {
   declararPrevisao,
+  type PrevisaoDeclarada,
   importarPlano,
   baixarPlano,
   planoVigente,
@@ -375,6 +376,8 @@ export interface AtualizarSecaoInput {
   propostaId?: string
   /** De quais seções de outros documentos o texto foi trazido (§178). */
   origens?: OrigemUsada[]
+  /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
+  sugestoesConferidas?: string[]
 }
 
 export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoDocumento> {
@@ -386,6 +389,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
     input.justificativaDispensa,
     input.propostaId,
     input.origens,
+    input.sugestoesConferidas,
   )
   const secao = documento.secoes.find((s) => s.id === input.secaoId)
   if (!secao) throw new Error(`Seção ${input.secaoId} não encontrada`)
@@ -395,16 +399,17 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
 /**
  * Pede ao servidor a revisão do texto da seção (§87).
  *
- * Devolve o texto revisado e os documentos incorporados consultados (§159), e
- * não grava nada: a sugestão só entra se quem assina aceitar.
+ * Devolve o texto revisado, os documentos incorporados consultados (§159), o
+ * que faltou à IA e os avisos dela (§199), e não grava nada: a sugestão só
+ * entra se quem assina aceitar.
  */
 export async function revisarSecao(
   processoId: string,
   tipo: TipoDocumento,
   secaoId: string,
   texto: string,
-): Promise<SecaoGerada> {
-  return gerarSecaoComConsulta(processoId, tipo, secaoId, texto, "revisao")
+): Promise<RascunhoEtpComFontes> {
+  return revisarSecaoComFontes(processoId, tipo, secaoId, texto)
 }
 
 /* ── Ciclo do processo ─────────────────────────────────────────────────────── */
@@ -447,7 +452,7 @@ export async function encerrarProcesso(processoId: string, justificativa = ""): 
 /** Declara a forma de cálculo e a fonte da estimativa de valor do processo (ADR-051). */
 export async function declararEstimativa(
   processoId: string,
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string },
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string; motivo?: string },
 ): Promise<Processo> {
   return declararEstimativaReal(processoId, estimativa)
 }
@@ -567,7 +572,7 @@ export async function getVerificacaoPca(processoId: string) {
 /** O servidor informa o item do PCA de uma demanda que a busca não encontrou. */
 export async function declararPrevisaoNoPca(
   processoId: string,
-  entrada: { demanda: string; codigo: string; nota?: string },
+  entrada: PrevisaoDeclarada,
 ) {
   return declararPrevisao(processoId, entrada)
 }

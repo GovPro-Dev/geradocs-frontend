@@ -39,6 +39,19 @@ describe("documento de suporte da coleta", () => {
     expect(screen.getByRole("button", { name: /Anexar comprovante/ })).toBeEnabled()
   })
 
+  it("o preço importado já tem a cópia do registro: não há pendência, e anexar outro arquivo continua possível", () => {
+    const importada = (resumoDoRegistro?: string) =>
+      ({ ...coleta(null), origem: { ...(resumoDoRegistro ? { resumoDoRegistro } : {}) } }) as ColetaDePreco
+    const { unmount } = renderizar(<DocumentoDaColeta processoId={PROCESSO} coleta={importada("a".repeat(64))} />)
+    expect(screen.queryByText("Sem documento de suporte")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Anexar comprovante/ })).toBeEnabled()
+    unmount()
+
+    // Sem a cópia guardada, a pendência continua dita.
+    renderizar(<DocumentoDaColeta processoId={PROCESSO} coleta={importada()} />)
+    expect(screen.getByText("Sem documento de suporte")).toBeInTheDocument()
+  })
+
   it("com documento, mostra o nome, o tamanho e oferece baixar e substituir", () => {
     renderizar(
       <DocumentoDaColeta

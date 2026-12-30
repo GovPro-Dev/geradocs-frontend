@@ -21,7 +21,7 @@ import {
   referenciaApi,
   referenciaSemMetodoApi,
 } from "@/lib/teste/preco-de-referencia"
-import { clienteDeConsultas, renderizar, renderizarCom, screen, userEvent } from "@/lib/teste/renderizar"
+import { cleanup, clienteDeConsultas, renderizar, renderizarCom, screen, userEvent } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 import { comOrcamentoSigiloso } from "@/lib/teste/valor-da-contratacao"
 import type { SecaoDocumento } from "@/lib/types"
@@ -306,7 +306,7 @@ describe("painel de valor", () => {
     unitPrice: 25,
   }
 
-  it("soma os itens precificados e compara com o valor declarado na abertura", async () => {
+  it("soma os itens precificados e compara com o valor declarado no processo", async () => {
     comDfds([dfd("DFD 003/2026", "Educação", [papel])])
     renderizarPainel("valor")
 
@@ -315,6 +315,91 @@ describe("painel de valor", () => {
     expect(screen.getByText(/R\$ 485\.000,00/)).toBeInTheDocument()
     // A diferença é dita: escondê-la deixaria a estimativa se contradizer.
     expect(screen.getByText(/Diferença de/)).toBeInTheDocument()
+  })
+
+  describe("as fontes que a Cotação usou (§199.4)", () => {
+    const AS_DUAS =
+      "Painel de Preços do Governo Federal (Compras.gov.br); "
+      + "Contratações similares da Administração Pública, em execução ou concluídas no último ano"
+
+    function comPrecosColetados(...tipos: { source: string; sourceKind: string }[]) {
+      servidor.use(
+        http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+          HttpResponse.json(tipos.map((tipo, i) => ({
+            id: `c-${i}`, itemId: "i-1", item: "Papel A4", unit: "RESMA", unitPrice: 20, collectedAt: "2026-12-30",
+            registeredAt: "2026-12-30T12:00:00Z", file: null, ...tipo,
+          }))),
+        ),
+      )
+    }
+    const daPesquisa = [
+      { source: "Contratações similares (PNCP) - compra 1/2026, item 7", sourceKind: "SIMILAR_CONTRACT" },
+      { source: "Painel de Preços do Governo Federal (Compras.gov.br) - CATMAT 1", sourceKind: "OFFICIAL_SYSTEM" },
+    ]
+
+    it("concluída a Cotação, elas chegam sozinhas, com os dois incisos na memória", async () => {
+      comDfds([dfd("DFD 003/2026", "Educação", [papel])])
+      comPrecoDeReferencia(referenciaApi())
+      comPrecosColetados(...daPesquisa)
+      const gravadas = comEstimativaQueGrava()
+      const { setRascunho } = renderizarPainel("valor")
+
+      await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
+      expect(gravadas).toEqual([expect.objectContaining({ source: AS_DUAS })])
+      expect(setRascunho.mock.calls[0]?.[0]).toContain(
+        `Fonte de pesquisa de preços: ${AS_DUAS} (Art. 23, § 1º, I e II, Lei 14.133/21).`,
+      )
+      // A escolha fica na lista, e não no campo de digitar.
+      expect(screen.queryByRole("textbox", { name: /informe qual/ })).not.toBeInTheDocument()
+    })
+
+    it("com a Cotação por concluir, só oferece as duas na lista", async () => {
+      comDfds([dfd("DFD 003/2026", "Educação", [papel])])
+      comPrecoDeReferencia(referenciaApi({ preliminary: true }))
+      comPrecosColetados(...daPesquisa)
+      const gravadas = comEstimativaQueGrava()
+      renderizarPainel("valor")
+
+      await screen.findByText(/falta concluir a Cotação/)
+      await userEvent.click(await screen.findByRole("button", { name: /Fonte de pesquisa de preços/ }))
+      expect(gravadas).toEqual([])
+      await userEvent.click(await screen.findByRole("option", { name: `${AS_DUAS} (Art. 23, § 1º, I e II, Lei 14.133/21)` }))
+      await vi.waitFor(() => expect(gravadas).toEqual([expect.objectContaining({ source: AS_DUAS })]))
+    })
+
+    it("a fonte já declarada no processo não é trocada", async () => {
+      comDfds([dfd("DFD 003/2026", "Educação", [papel])])
+      comPrecoDeReferencia(referenciaApi())
+      comPrecosColetados(...daPesquisa)
+      const gravadas = comEstimativaQueGrava({ priceResearchSource: "Consórcio intermunicipal" })
+      renderizarPainel("valor")
+
+      const campo = await screen.findByRole("textbox", { name: /informe qual/ })
+      await vi.waitFor(() => expect(campo).toHaveValue("Consórcio intermunicipal"))
+      await new Promise((fim) => setTimeout(fim, 100))
+      expect(gravadas).toEqual([])
+    })
+  })
+
+  it("com o valor declarado igual ao total, não fala em diferença (§199.4)", async () => {
+    comDfds([dfd("DFD 003/2026", "Educação", [{ ...papel, unitPrice: 4850 }])])
+    renderizarPainel("valor")
+
+    expect(await screen.findByText("Igual ao total dos itens")).toBeInTheDocument()
+    expect(screen.queryByText(/Diferença de/)).not.toBeInTheDocument()
+  })
+
+  it("com a Cotação por concluir, o total apurado na pesquisa é preliminar; o dos DFDs, não (§199)", async () => {
+    comDfds([dfd("DFD 003/2026", "Educação", [papel])])
+    comPrecoDeReferencia(referenciaApi({ preliminary: true }))
+    renderizarPainel("valor")
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
+    cleanup()
+
+    comPrecoDeReferencia(referenciaApi({ preliminary: true, items: [], total: 0, complete: false }))
+    renderizarPainel("valor")
+    expect(await screen.findByText(/R\$ 2\.500,00/)).toBeInTheDocument()
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
   })
 
   it("item sem preço vira pendência, e não zero", async () => {
@@ -1380,7 +1465,7 @@ describe("o valor apurado na pesquisa", () => {
     expect(memoria).not.toContain("3.000,00")
   })
 
-  it("enquanto o processo carrega, não mostra R$ 0,00 como o valor declarado na abertura", async () => {
+  it("enquanto o processo carrega, não mostra R$ 0,00 como o valor declarado no processo", async () => {
     comDfds([dfd("DFD 003/2026", "Secretaria de Educação", [papelPesquisado])])
     comPrecoDeReferencia(referenciaApi())
     let liberar: () => void = () => {}
@@ -1395,7 +1480,7 @@ describe("o valor apurado na pesquisa", () => {
     // Os DFDs e o preço de referência já chegaram: só o processo ainda não.
     await new Promise((fim) => setTimeout(fim, 50))
     expect(screen.getByText("Somando os itens precificados...")).toBeInTheDocument()
-    expect(screen.queryByText("Valor declarado na abertura")).not.toBeInTheDocument()
+    expect(screen.queryByText("Valor declarado no processo")).not.toBeInTheDocument()
     expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument()
 
     liberar()
@@ -1732,7 +1817,7 @@ describe("a memória do valor", () => {
       "Fonte de pesquisa de preços: Painel de Preços do Governo Federal (Compras.gov.br)"
         + " (Art. 23, § 1º, I, Lei 14.133/21).",
     )
-    expect(texto).toContain("O valor declarado na abertura do processo foi de R$ 3.000,00.")
+    expect(texto).toContain("O valor declarado no processo é de R$ 3.000,00.")
     // Sem preço coletado não há forma de cálculo a declarar.
     expect(texto).not.toContain("[Declarar a forma de cálculo")
     expect(metodoCitado(texto)).toBeNull()

@@ -39,8 +39,8 @@ async function comAlternativas(page: Page, ia: boolean) {
     return r.fulfill({ json: alternativa("a2", "Outsourcing") })
   })
   await page.route(`${RAIZ}/market-alternatives/a2/items/proposal`, (r) => r.fulfill({ json: { items: [
-    { description: "Página impressa", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null },
-  ] } }))
+    { description: "Página impressa", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null, premises: [] },
+  ], warnings: [] } }))
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
   await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
   return estado

@@ -13,13 +13,17 @@ import { IconFileText } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
+import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { Th } from "@/components/shared/tabela"
 import {
   usePrecoDeReferencia,
   useAlternativasDeMercado,
+  useColetasDoProcesso,
   useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
   useOrcamentoSigiloso,
@@ -29,7 +33,7 @@ import {
 import type { DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { conversaoDaSolucao, cotadosDaSolucao, type ItemDaCompra, itensDaCompra } from "@/lib/dominio/itens-da-solucao"
 import { metodoCitado } from "@/lib/dominio/estimativa"
-import { fonteDeclarada, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
+import { fonteDeclarada, fontesDaPesquisa, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
 import {
   chaveDoItem,
   fraseDoErro,
@@ -528,6 +532,11 @@ function PainelValor({
     .reduce((soma, item) => soma + parseValorBR(item.quantidade) * parseValorBR(item.valorUnitario ?? "0"), 0)
   const total = (daPesquisa.length > 0 ? (dadosDaReferencia?.total ?? 0) : 0) + preliminarDoResto
   const valorDeclarado = processo.data?.valorEstimado ?? 0
+  // A Cotação concluída já diz de onde vieram os preços: o ETP e o TR não perguntam de novo (§199.4).
+  const coletas = useColetasDoProcesso(processoId)
+  const fontesDaCotacao = coletas.isSuccess && !coletas.isFetching ? fontesDaPesquisa(coletas.data) : null
+  const cotacaoConcluida = dadosDaReferencia?.completo === true && !dadosDaReferencia.preliminar
+  const somenteLeitura = useSomenteLeitura()
 
   /*
     A contagem é por item consolidado, como na capa do processo e no servidor da API: o mesmo item
@@ -638,6 +647,7 @@ function PainelValor({
             <ValorApurado
               rotulo="Total dos itens precificados"
               valor={total}
+              preliminar={dadosDaReferencia?.preliminar === true && daPesquisa.length > 0}
               detalhe={
                 apurados.length > 0 && formaDeclarada
                   ? `${apurados.length} de ${consolidados.length} ${consolidados.length === 1 ? "item" : "itens"} com preço apurado na pesquisa${metodoDaPesquisa == null ? "" : ` (${ROTULO_DO_METODO[metodoDaPesquisa].toLowerCase()})`}`
@@ -645,12 +655,14 @@ function PainelValor({
               }
             />
             <ValorApurado
-              rotulo="Valor declarado na abertura"
+              rotulo="Valor declarado no processo"
               valor={valorDeclarado}
               detalhe={
                 total === 0 || valorDeclarado === 0
                   ? "Sem base de comparação"
-                  : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
+                  : Math.abs(valorDeclarado - total) < 0.01
+                    ? "Igual ao total dos itens"
+                    : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
               }
             />
           </div>
@@ -703,8 +715,9 @@ function PainelValor({
           processoId={processoId}
           legado={{
             metodo: metodoCitado(memoriaDaCotacao) ?? metodoCitado(rascunho),
-            fonte: fonteDeclarada(rascunho),
+            fonte: fonteDeclarada(rascunho) ?? (cotacaoConcluida && !somenteLeitura ? fontesDaCotacao : null),
           }}
+          fontesDaCotacao={fontesDaCotacao}
         />
       </div>
 
@@ -790,16 +803,20 @@ function ValorApurado({
   rotulo,
   valor,
   detalhe,
+  preliminar = false,
 }: {
   rotulo: string
   valor: number
   detalhe: string
+  /** Tem preço da pesquisa, e falta concluir a Cotação com ele (§199). */
+  preliminar?: boolean
 }) {
   return (
     <div className="rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</div>
       <div className="mt-1 font-mono text-lg font-bold text-petroleum">{formatBRL(valor)}</div>
       <div className="mt-0.5 text-xs text-text-3">{detalhe}</div>
+      {preliminar && <ValorPreliminar />}
     </div>
   )
 }
@@ -915,11 +932,11 @@ export function memoriaDoValor(
     `${PREFIXO_DA_FONTE} ${fonte}${fundamento ? ` (${fundamento})` : ""}.`,
   )
   if (declarado > 0 && Math.abs(declarado - total) >= 0.01) {
-    // A divergência é dito, e não escondida: o valor da abertura consta do
+    // A divergência é dito, e não escondida: o valor declarado consta do
     // processo, e quem lê depois vai comparar os dois de qualquer forma.
     partes.push(
-      `O valor declarado na abertura do processo foi de ${formatBRL(declarado)}. `
-        + "[Justificar a diferença entre a estimativa apurada e o valor inicialmente declarado.]",
+      `O valor declarado no processo é de ${formatBRL(declarado)}. `
+        + "[Justificar a diferença entre a estimativa apurada e o valor declarado.]",
     )
   }
   // O vocabulário é o da Cotação: o preço é desconsiderado no cálculo, com o motivo (§166).
@@ -974,6 +991,7 @@ export function PainelATA({ processoId }: { processoId: string }) {
           </FormField>
         </div>
       )}
+      <LeiturasDaAtaGuardadas processoId={processoId} />
     </div>
   )
 }

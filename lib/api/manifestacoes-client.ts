@@ -10,7 +10,6 @@ import type {
   ConferenciaDosApontamentos,
   ConfirmacaoDaLeitura,
   ConfirmacaoDaLeituraDaImagem,
-  DadoMascarado,
   DadosDaManifestacao,
   DespachoDeResposta,
   DetalheDaManifestacao,
@@ -25,6 +24,7 @@ import type {
   PropostaDoDespacho,
   PreviaDaLeitura,
   PreviaDaLeituraDaImagem,
+  PedidoSemProposta,
   PropostaDaLeitura,
   RedacaoPelaIa,
   SituacaoDaConferencia,
@@ -32,6 +32,7 @@ import type {
   TipoDocumento,
   TrocaNaSecao,
 } from "@/lib/types";
+import { tipoDoDado } from "@/lib/dominio/dado-mascarado";
 
 /**
  * As manifestações do processo e os apontamentos delas (ADR-111 do back-end).
@@ -366,6 +367,7 @@ export async function redigirDespachoComIa(processoId: string, manifestacaoId: s
       citacoes: item.citations.map((citacao) => ({ texto: citacao.text, origem: citacao.origin })),
     })),
     chamadas: redacao.calls,
+    ...(redacao.notice ? { naoEnviado: redacao.notice } : {}),
   };
 }
 
@@ -383,6 +385,7 @@ function paraProposta(proposta: PropostaApi): PropostaDoDespacho {
     total: proposta.findingsTotal,
     abertos: proposta.findingsOpen,
     versao: proposta.version,
+    ...(proposta.warning ? { avisoDoSigilo: proposta.warning } : {}),
   };
 }
 
@@ -395,18 +398,20 @@ export async function listarDespachos(processoId: string, manifestacaoId: string
 /**
  * Confirma o texto: o servidor grava a versão seguinte com o quadro de agora
  * e imprime o PDF e o DOCX. A versão esperada é a última que a tela leu; se
- * outra confirmação passou antes, o servidor recusa (412).
+ * outra confirmação passou antes, o servidor recusa (412). Sem a ciência, ele
+ * também recusa o texto que cita valor com o orçamento sigiloso.
  */
 export async function confirmarDespacho(
   processoId: string,
   manifestacaoId: string,
   texto: string,
   versaoEsperada: number,
+  cienteDoSigilo: boolean,
 ): Promise<DespachoDeResposta> {
   return paraDespacho(
     await requisicaoProtegida<DespachoApi>(`${daManifestacao(processoId, manifestacaoId)}/responses`, {
       method: "POST",
-      body: JSON.stringify({ text: texto, expectedVersion: versaoEsperada }),
+      body: JSON.stringify({ text: texto, expectedVersion: versaoEsperada, confidentialAcknowledged: cienteDoSigilo }),
     }),
   );
 }
@@ -491,14 +496,6 @@ export async function reabrirApontamento(processoId: string, apontamentoId: stri
 
 /* ── Leitura pela IA (ADR-112 do back-end) ───────────────────────────────── */
 
-/** O servidor só manda estes quatro (PersonalDataMask do back-end). */
-const dadosMascarados: Record<"CPF" | "EMAIL" | "PHONE" | "OAB", DadoMascarado["tipo"]> = {
-  CPF: "cpf",
-  EMAIL: "email",
-  PHONE: "telefone",
-  OAB: "oab",
-};
-
 function daLeitura(processoId: string, manifestacaoId: string): string {
   return `${daManifestacao(processoId, manifestacaoId)}/reading`;
 }
@@ -527,7 +524,28 @@ function paraPropostaDaLeitura(p: PropostaDaLeituraApi): PropostaDaLeitura {
     citadoPelaHomologacao: p.conditionedByHomologation,
     naHomologacao: p.inHomologation,
     ...(p.alreadyRecordedItem ? { itemJaRegistrado: p.alreadyRecordedItem } : {}),
+    ...(p.unplannedDocument ? { documentoForaDoProcesso: tiposDaApi[p.unplannedDocument] } : {}),
+    ...(p.conditionNotice ? { avisoDaCondicao: p.conditionNotice } : {}),
+    ...(p.sectionSuggested ? { secaoPrevista: true } : {}),
+    ...(p.refersTo.length > 0
+      ? {
+          refereA: p.refersTo.map((citado) => ({
+            manifestacao: citado.manifestation,
+            item: citado.item,
+            ...(citado.text ? { texto: citado.text } : {}),
+            ...(citado.status ? { situacao: SITUACOES[citado.status] } : {}),
+          })),
+        }
+      : {}),
   };
+}
+
+function paraPedidosSemProposta(paragrafos: LeituraApi["uncovered"]): PedidoSemProposta[] {
+  return paragrafos.map((p) => ({
+    paragrafo: p.paragraph,
+    ...(p.page ? { pagina: p.page } : {}),
+    trecho: p.excerpt,
+  }));
 }
 
 function paraLeituraConfirmada(r: ConfirmacaoApi): LeituraConfirmada {
@@ -554,7 +572,7 @@ export async function previaDaLeitura(
       indice: p.index,
       ...(p.page ? { pagina: p.page } : {}),
       texto: p.text,
-      dadosMascarados: p.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+      dadosMascarados: p.detections.map(tipoDoDado),
     })),
     processo: paraProcessoCitado(r.processCheck),
     homologacaoJaLigada: r.linkedAlready,
@@ -595,6 +613,8 @@ export async function lerComIa(processoId: string, manifestacaoId: string, envio
     ...(r.leftOver
       ? { sobra: { paragrafo: r.leftOver.paragraph, ...(r.leftOver.page ? { pagina: r.leftOver.page } : {}) } }
       : {}),
+    ...(r.interrupted ? { interrompida: true } : {}),
+    ...(r.uncovered.length > 0 ? { semProposta: paraPedidosSemProposta(r.uncovered) } : {}),
   };
 }
 
@@ -672,7 +692,7 @@ export async function lerImagemComIa(
     revisao: r.revision,
     paginaInicial: r.pageFrom,
     paginaFinal: r.pageTo,
-    paginas: r.pages.map((p) => ({ pagina: p.page, texto: p.text })),
+    paginas: r.pages.map((p) => ({ pagina: p.page, texto: p.text, ...(p.unread ? { naoLida: true } : {}) })),
     propostas: r.proposals.map(paraPropostaDaLeitura),
     ...(r.homologation
       ? {
@@ -686,6 +706,8 @@ export async function lerImagemComIa(
     chamadas: r.calls,
     bytesEnviados: r.sentBytes,
     maisApontamentos: r.moreFindings,
+    ...(r.interrupted ? { interrompida: true } : {}),
+    ...(r.uncovered.length > 0 ? { semProposta: paraPedidosSemProposta(r.uncovered) } : {}),
     processo: paraProcessoCitado(r.processCheck),
   };
 }
@@ -703,7 +725,7 @@ export async function confirmarLeituraDaImagem(
       body: JSON.stringify({
         revision: confirmacao.revisao,
         version: confirmacao.versao,
-        pages: confirmacao.paginas.map((p) => ({ page: p.pagina, text: p.texto })),
+        pages: confirmacao.paginas.map((p) => ({ page: p.pagina, text: p.texto, ...(p.naoLida ? { unread: true } : {}) })),
         items: confirmacao.itens.map((item) => ({
           finding: corpoDoApontamento(item.apontamento),
           inHomologation: item.naHomologacao,
@@ -725,6 +747,7 @@ const SITUACOES_DA_CONFERENCIA: Record<
 > = {
   NO_DIVERGENCE: "sem_divergencia",
   ALREADY_IN_RECORD: "nos_autos",
+  ALREADY_IN_TEXT: "no_texto",
   POSSIBLE_DIVERGENCE: "possivel_divergencia",
   UNDETERMINED: "indeterminada",
 };
@@ -747,6 +770,7 @@ function paraConferencia(r: ConferenciaApi): ConferenciaDosApontamentos {
             onde: d.where,
           })),
           dotacaoNosAutos: item.facts.appropriationInRecord,
+          outrasPecas: item.facts.otherPieces,
           parecidosAtendidos: item.facts.similarAttended.map((o) => ({
             apontamentoId: o.findingId,
             manifestacaoId: o.manifestationId,
@@ -771,6 +795,9 @@ function paraConferencia(r: ConferenciaApi): ConferenciaDosApontamentos {
                       },
                     }
                   : {}),
+                ...(ultima.sectionExcerpt
+                  ? { daSecao: { origem: ultima.sectionOrigin ?? "Texto do documento", trecho: ultima.sectionExcerpt } }
+                  : {}),
                 semNorma: ultima.withoutRegulation,
                 desatualizada: ultima.outdated,
                 conferidaPor: ultima.checkedBy,
@@ -783,6 +810,7 @@ function paraConferencia(r: ConferenciaApi): ConferenciaDosApontamentos {
     conferidos: r.checked,
     naoConferidos: r.notChecked,
     chamadas: r.calls,
+    ...(r.notice ? { aviso: r.notice } : {}),
   };
 }
 
@@ -813,20 +841,25 @@ export async function previaDaConferencia(
       valor: r.process.estimatedValue,
       documentos: r.process.documents,
       dotacao: r.process.appropriation,
+      contextos: r.process.contexts,
+      urgente: r.process.urgent,
     },
     itens: r.items.map((item) => ({
       apontamentoId: item.findingId,
       ordem: item.position,
       resumo: item.summary,
       trecho: item.excerpt,
-      dadosMascarados: item.detections.map((tipo) => dadosMascarados[tipo as keyof typeof dadosMascarados]),
+      dadosMascarados: item.detections.map(tipoDoDado),
       normas: item.regulations,
+      secoes: item.sections,
+      autos: item.facts,
       semNorma: item.withoutRegulation,
       cabe: item.fits,
     })),
     chamadas: r.calls,
     maxChamadas: r.maxCalls,
     tamanhoDaChamada: r.maxTextLength,
+    ...(r.notice ? { aviso: r.notice } : {}),
   };
 }
 

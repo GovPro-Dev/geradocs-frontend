@@ -229,7 +229,7 @@ describe("a sugestão de fornecedores", () => {
           indexEmpty: false,
           nearCity: "Vitória/ES",
           suppliers: [
-            sugerido({ lastCity: "Vitória", lastUf: "ES", proximity: "CITY", alreadyRequested: true }),
+            sugerido({ lastCity: "Vitória", lastUf: "ES", proximity: "CITY", alreadyRequested: true, alreadyQuoted: true }),
             sugerido({ lastCity: "Vitória" }),
             sugerido({ lastUf: "ES", proximity: "PLANETA" }),
             sugerido({}),
@@ -242,11 +242,11 @@ describe("a sugestão de fornecedores", () => {
 
     expect(item).toBe("item-papel")
     expect(sugestoes).toMatchObject({ indiceVazio: false, perto: "Vitória/ES" })
-    expect(sugestoes.fornecedores.map((f) => [f.local, f.proximidade, f.jaPedido])).toEqual([
-      ["Vitória/ES", "CITY", true],
-      ["Vitória", null, false],
-      ["ES", null, false],
-      [null, null, false],
+    expect(sugestoes.fornecedores.map((f) => [f.local, f.proximidade, f.jaPedido, f.jaDeuPreco])).toEqual([
+      ["Vitória/ES", "CITY", true, true],
+      ["Vitória", null, false, false],
+      ["ES", null, false, false],
+      [null, null, false, false],
     ])
     expect(sugestoes.fornecedores[0]).toMatchObject({
       nome: "Beta Papéis Ltda",

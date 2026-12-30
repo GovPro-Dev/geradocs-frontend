@@ -10,6 +10,7 @@ import type { BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import { origensParaApi } from "@/lib/api/reaproveitamento-client";
 import type {
+  CausaDoSemLugar,
   AvisoDeNorma,
   ComparacaoDaRetificacao,
   ConfirmacaoDaDivisao,
@@ -27,6 +28,7 @@ import type {
   TipoDocumento,
   VersaoDocumento,
 } from "@/lib/types";
+import { tipoDoDado } from "@/lib/dominio/dado-mascarado";
 
 /**
  * A elaboração de documento, servida pelo back-end.
@@ -71,6 +73,10 @@ interface SecaoApi {
   parentSectionCode?: string | null;
   /** As normas citadas que mudaram (ADR-100). */
   regulationNotices?: components["schemas"]["RegulationNoticeView"][];
+  /** A pesquisa de preços mudou depois de a seção ser escrita (ADR-188). */
+  pricesOutdated?: boolean;
+  /** Os trechos sugeridos pela IA ainda não conferidos (ADR-174 do back-end). */
+  aiSuggestions?: string[];
 }
 
 interface ModeloApi {
@@ -294,6 +300,8 @@ function mapearSecao(secao: SecaoApi, tipo: TipoDocumento, doContexto: Set<strin
       : {}),
     ...(secao.modelDeviationJustification ? { justificativaDoDesvio: secao.modelDeviationJustification } : {}),
     ...(secao.regulationNotices?.length ? { avisosDeNorma: secao.regulationNotices.map(mapearAviso) } : {}),
+    ...(secao.pricesOutdated ? { precosDesatualizados: true as const } : {}),
+    ...(secao.aiSuggestions?.length ? { sugestoesDaIa: secao.aiSuggestions } : {}),
   };
 }
 
@@ -313,10 +321,15 @@ function mapearAbertura(abertura: NonNullable<DocumentoApi["opening"]>): Abertur
 export const ANEXO_DOS_COMPROVANTES = "ANEXO_COMPROVANTES";
 
 /**
- * Os anexos que o servidor da API monta na versão final da Cotação: a pesquisa direta com fornecedores
- * (§174; ADR-159 do back-end) e os comprovantes. A revisão os mostra depois das seções.
+ * Os anexos que o servidor da API monta na versão final da Cotação, na ordem do arquivo: as justificativas da
+ * pesquisa (§199; ADR-188 do back-end), a pesquisa direta com fornecedores (§174; ADR-159 do back-end) e os
+ * comprovantes. A revisão os mostra depois das seções.
  */
-export const ANEXOS_DA_COTACAO: readonly string[] = ["ANEXO_PESQUISA_DIRETA", ANEXO_DOS_COMPROVANTES];
+export const ANEXOS_DA_COTACAO: readonly string[] = [
+  "ANEXO_JUSTIFICATIVAS",
+  "ANEXO_PESQUISA_DIRETA",
+  ANEXO_DOS_COMPROVANTES,
+];
 
 /**
  * Tudo o que o servidor da API põe depois da última seção: os anexos da Cotação e, no TR, no edital e no aviso
@@ -576,7 +589,14 @@ export async function confirmarDivisao(
 type PreviaDaIaApi = components["schemas"]["SegmentationAiPreviewResponse"];
 type SugestoesDaIaApi = components["schemas"]["SegmentationAiSuggestionsResponse"];
 
-const dadosMascarados = { CPF: "cpf", EMAIL: "email", PHONE: "telefone", OAB: "oab" } as const;
+const CAUSAS_DO_SEM_LUGAR: Record<SugestoesDaIaApi["unplaced"][number]["cause"], CausaDoSemLugar> = {
+  START_NOT_FOUND: "comeco_nao_achado",
+  UNKNOWN_SECTION: "secao_inexistente",
+  NO_SUGGESTION: "sem_sugestao",
+  HAS_CONTENT: "tem_conteudo",
+  SUBJECT_CONFLICT: "assunto_de_outra",
+  NOT_READ: "nao_lido",
+};
 
 /**
  * O que iria à IA na sugestão da divisão (ADR-110 do back-end): o texto que a
@@ -603,7 +623,7 @@ export async function previaDaIaNaDivisao(
       inicio: b.start,
       fim: b.end,
       tamanho: b.length,
-      dados: b.detections.map((d) => ({ tipo: dadosMascarados[d.kind], valor: d.value })),
+      dados: b.detections.map((d) => ({ tipo: tipoDoDado(d.kind), valor: d.value })),
     })),
     foraDoEnvio: r.leftOut,
   };
@@ -641,6 +661,11 @@ export async function sugerirDivisaoComIa(
     enviados: r.sent,
     foraDoEnvio: r.leftOut,
     cortados: r.truncated,
+    paraColocar: r.unplaced.map((u) => ({
+      bloco: u.block,
+      ...(u.start === undefined ? {} : { inicio: u.start }),
+      causa: CAUSAS_DO_SEM_LUGAR[u.cause],
+    })),
   };
 }
 
@@ -707,6 +732,8 @@ export async function salvarSecao(
   propostaId?: string,
   /** De quais seções de outros documentos o texto foi trazido (§178). */
   origens: OrigemUsada[] = [],
+  /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
+  sugestoesConferidas: string[] = [],
 ): Promise<DocumentoEmElaboracao> {
   return mapear(
     await requisicaoProtegida<DocumentoApi>(
@@ -718,6 +745,7 @@ export async function salvarSecao(
           dispensationJustification: justificativaDispensa,
           ...(propostaId ? { aiProposalId: propostaId } : {}),
           ...(origens.length > 0 ? { reuses: origensParaApi(origens) } : {}),
+          ...(sugestoesConferidas.length > 0 ? { confirmedSuggestions: sugestoesConferidas } : {}),
         }),
       },
     ),
@@ -740,25 +768,7 @@ export async function gerarTextoDaSecao(
   rascunho?: string,
   modo: "redacao" | "revisao" = "redacao",
 ): Promise<string> {
-  return (await gerarSecaoComConsulta(processoId, tipo, secaoId, rascunho, modo)).texto
-}
-
-/** O texto da seção e os documentos incorporados que a IA consultou para escrevê-lo (ADR-143 do back-end). */
-export interface SecaoGerada {
-  texto: string
-  /** As origens ("TR, revisão 2 (vigente), p. 3"); vazia sem documento incorporado consultado. */
-  consultados: string[]
-}
-
-/** {@link gerarTextoDaSecao} com as origens dos documentos incorporados consultados (§159). */
-export async function gerarSecaoComConsulta(
-  processoId: string,
-  tipo: TipoDocumento,
-  secaoId: string,
-  rascunho?: string,
-  modo: "redacao" | "revisao" = "redacao",
-): Promise<SecaoGerada> {
-  const gerada = await requisicaoProtegida<{ text: string; consultedDocuments?: string[] }>(
+  const gerada = await requisicaoProtegida<{ text: string }>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/generate`,
     {
       method: "POST",
@@ -770,7 +780,7 @@ export async function gerarSecaoComConsulta(
       ),
     },
   );
-  return { texto: gerada.text, consultados: gerada.consultedDocuments ?? [] };
+  return gerada.text;
 }
 
 /** Rascunho transitório da necessidade do ETP; não grava a seção. */
@@ -785,6 +795,18 @@ export interface RascunhoEtpComFontes {
   guidanceWarnings: string[];
   /** Os apontamentos que a revisão atendeu (ADR-114 do back-end); ausente no rascunho comum. */
   apontamentoIds?: string[];
+  /** Os trechos do texto que a IA propôs sem base no processo, já sem o rótulo "Sugestão:" (ADR 188). */
+  sugestoes?: string[];
+  /** As seções que a IA leu para escrever, deste documento e dos outros (ADR-190 do back-end). */
+  secoesLidas?: SecaoLida[];
+}
+
+export interface SecaoLida {
+  tipo: TipoDocumento;
+  secaoId: string;
+  titulo: string;
+  /** Algum trecho ficou de fora da leitura. */
+  parcial: boolean;
 }
 
 type RespostaDoRascunho = {
@@ -797,7 +819,11 @@ type RespostaDoRascunho = {
   proposalId?: string;
   guidanceWarnings?: string[];
   findingIds?: string[];
+  suggestions?: string[];
+  sectionsRead?: components["schemas"]["SectionRead"][];
 };
+
+const documentoDaApi = new Map((Object.keys(tipos) as TipoDocumento[]).map((tipo) => [tipos[tipo], tipo]));
 
 function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
   return {
@@ -808,6 +834,15 @@ function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
     evidence: resposta.evidence ?? [],
     guidanceWarnings: resposta.guidanceWarnings ?? [],
     ...(resposta.findingIds?.length ? { apontamentoIds: resposta.findingIds } : {}),
+    ...(resposta.suggestions?.length ? { sugestoes: resposta.suggestions } : {}),
+    ...(resposta.sectionsRead?.length
+      ? {
+          secoesLidas: resposta.sectionsRead.flatMap((lida) => {
+            const tipo = documentoDaApi.get(lida.document);
+            return tipo ? [{ tipo, secaoId: lida.sectionCode, titulo: lida.title, parcial: lida.partial }] : [];
+          }),
+        }
+      : {}),
   };
 }
 
@@ -825,6 +860,11 @@ export async function gerarRascunhoDaSecaoComFontes(
   secaoId: string,
   rascunho: string,
   orientacao?: string,
+  /**
+   * `completar` mantém o texto que a seção tem e só acrescenta o que falta, com o acréscimo sem base no processo
+   * como sugestão a conferir (ADR 188; modo COMPLETE, ADR-174 do back-end).
+   */
+  modo: "redigir" | "completar" = "redigir",
 ): Promise<RascunhoEtpComFontes> {
   const resposta = await requisicaoProtegida<RespostaDoRascunho>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
@@ -832,6 +872,7 @@ export async function gerarRascunhoDaSecaoComFontes(
       method: "POST",
       body: JSON.stringify({
         draft: rascunho.trim() ? rascunho : null,
+        ...(modo === "completar" ? { mode: "COMPLETE" } : {}),
         ...(orientacao?.trim() ? { guidance: orientacao } : {}),
       }),
     },
@@ -847,21 +888,38 @@ function rascunhoValido(resposta: RespostaDoRascunho, tipo: TipoDocumento, secao
 }
 
 /**
+ * A revisão do texto que a seção já tem, com o que faltou à IA, os avisos, o que ela consultou e a proposta registrada
+ * (§199). Nada é gravado na seção.
+ */
+export async function revisarSecaoComFontes(
+  processoId: string,
+  tipo: TipoDocumento,
+  secaoId: string,
+  texto: string,
+  apontamentoIds?: string[],
+): Promise<RascunhoEtpComFontes> {
+  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
+    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
+    {
+      method: "POST",
+      body: JSON.stringify({ draft: texto, mode: "REVIEW", ...(apontamentoIds ? { findingIds: apontamentoIds } : {}) }),
+    },
+  );
+  return rascunhoValido(resposta, tipo, secaoId);
+}
+
+/**
  * Atender apontamentos com IA (ADR-114 do back-end): a IA revisa o texto da seção para atender os itens marcados,
  * que vão no lugar da orientação. A proposta volta ligada aos itens; nada é gravado na seção.
  */
-export async function atenderApontamentosComIa(
+export function atenderApontamentosComIa(
   processoId: string,
   tipo: TipoDocumento,
   secaoId: string,
   texto: string,
   apontamentoIds: string[],
 ): Promise<RascunhoEtpComFontes> {
-  const resposta = await requisicaoProtegida<RespostaDoRascunho>(
-    `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
-    { method: "POST", body: JSON.stringify({ draft: texto, mode: "REVIEW", findingIds: apontamentoIds }) },
-  );
-  return rascunhoValido(resposta, tipo, secaoId);
+  return revisarSecaoComFontes(processoId, tipo, secaoId, texto, apontamentoIds);
 }
 
 type ClausulaCondicionalApi = components["schemas"]["ConditionalClauseView"];
@@ -905,6 +963,7 @@ export async function analisarClausulasCondicionais(
     linhaFinal: c.lastLine,
     paiId: c.parentId,
     alternativa: c.alternative,
+    ...(c.group ? { grupo: c.group } : {}),
   }));
 }
 
@@ -928,6 +987,8 @@ export async function sugerirClausulasCondicionais(
     clausulaId: s.clauseId,
     veredito: vereditos[s.verdict] ?? "indeterminada",
     motivo: s.reason,
+    ...(s.evidence ? { prova: s.evidence } : {}),
+    ...(s.byRule ? { porRegra: true } : {}),
   }));
 }
 

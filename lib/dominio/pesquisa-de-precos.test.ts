@@ -22,8 +22,9 @@ import {
   usouFontePrioritaria,
   valorNaSerie,
 } from "@/lib/dominio/pesquisa-de-precos"
-import type { ColetaDePreco, ItemDaReferencia, PrecoDeReferencia, SerieDePrecos } from "@/lib/api/procurement-client"
+import type { ColetaDePreco, ItemDaReferencia, OrigemDaColeta, PrecoDeReferencia, SerieDePrecos } from "@/lib/api/procurement-client"
 import { partesDoTexto } from "@/lib/dominio/tabela"
+import { formatDataHora } from "@/lib/format"
 import { conferenciaDaApi } from "@/lib/api/conferencia-da-pesquisa-client"
 import { achadoApi, conferenciaApi, conferenciaComAchadosApi } from "@/lib/teste/conferencia-da-pesquisa"
 
@@ -235,6 +236,19 @@ describe("as fontes consultadas", () => {
     ])
   })
 
+  it("o CPF do fornecedor pessoa física e o do motivo saem cobertos em todo texto do documento", () => {
+    const pessoa = [
+      coleta("Papel A4", "Proposta de 529.982.247-25", "24,00", {
+        fornecedor: "Oficina", documentoDoFornecedor: "529.982.247-25",
+        desconsiderada: { motivo: "Proposta de 52998224725 vencida", em: "2026-12-01T12:00:00Z" },
+      }),
+    ]
+    for (const texto of [textoDasFontes(pessoa, false), textoDaSerie(porItem(pessoa))]) {
+      expect(texto).toContain("***.982.247-**")
+      expect(texto).not.toMatch(/529\.?982/)
+    }
+  })
+
   it("sem parâmetro prioritário, o parágrafo cobra a justificativa pelo regulamento do órgão", () => {
     const texto = textoDasFontes(coletas, false)
 
@@ -250,6 +264,33 @@ describe("as fontes consultadas", () => {
     const texto = textoDasFontes(coletas, true)
 
     expect(texto).not.toContain("[")
+  })
+
+  it("a tabela das fontes traz o inciso que o servidor deu e quantos preços vieram de cada uma (§199)", () => {
+    const I = "Art. 23, § 1º, I, Lei 14.133/21"
+    const texto = textoDasFontes(
+      [
+        coleta("Papel A4", "Painel de Preços", "24,00", { baseLegal: I }),
+        coleta("Caneta", "Painel de Preços ", "2,00", { baseLegal: I }),
+        coleta("Caneta", "Orçamento por telefone", "3,00"),
+        coleta("Caneta", "  ", "3,00"),
+      ],
+      true,
+    )
+
+    expect(tabelaDe(texto)).toEqual([
+      ["Fonte", "Fundamento legal", "Preços coletados"],
+      ["Painel de Preços", I, "2"],
+      ["Orçamento por telefone", "", "1"],
+    ])
+  })
+
+  it("sem o inciso do servidor, a tabela das fontes não abre a coluna dele", () => {
+    expect(tabelaDe(textoDasFontes(coletas, true))).toEqual([
+      ["Fonte", "Preços coletados"],
+      ["Painel de Preços", "2"],
+      ["Notas fiscais", "1"],
+    ])
   })
 
   it("sem fornecedor identificado, o parágrafo não inventa a lista", () => {
@@ -286,6 +327,66 @@ describe("o parágrafo da série de preços", () => {
 
     expect(tabelaDe(texto)?.[0]).toEqual(["Item", "Fonte", "Fornecedor", "Data da coleta", "Valor unitário"])
     expect(tabelaDe(texto)?.[1]?.[2]).toBe("Loja")
+  })
+})
+
+describe("quem comprou, na série de preços (§199)", () => {
+  const origem = (extras: Partial<OrigemDaColeta> = {}): OrigemDaColeta => ({
+    base: "COMPRAS_GOV_PRICE_SEARCH",
+    registro: "1",
+    compra: null,
+    orgao: "Prefeitura de Vitória",
+    uf: "ES",
+    municipio: "Vitória",
+    dataDaCompra: null,
+    dataDoResultado: "2026-05-10",
+    unidadeDaFonte: null,
+    link: null,
+    conferencia: "CONFIRMED",
+    conferida: true,
+    precoConfere: true,
+    codigoCatalogo: null,
+    tipoDoCatalogo: null,
+    ...extras,
+  })
+  const segundaTabela = (texto: string) => {
+    const [, tabela] = partesDoTexto(texto).filter((p) => p.tipo === "tabela")
+    return tabela?.tipo === "tabela" ? tabela.linhas : undefined
+  }
+
+  it("cada preço importado sai com o comprador, o lugar, o número de controle e as duas datas", () => {
+    const texto = textoDaSerie(
+      porItem([
+        coleta("Papel A4", "Compras.gov.br", "24,00", {
+          origem: origem({ numeroDeControle: "27142058000126-1-000123/2026", consultadaEm: "2026-08-20T14:30:00Z" }),
+        }),
+        coleta("Papel A4", "PNCP", "25,00", { origem: origem({ orgao: null, municipio: null }) }),
+        coleta("Papel A4", "Loja", "26,00"),
+      ]),
+    )
+
+    expect(tabelaDe(texto)).toHaveLength(4)
+    expect(texto).toContain("Os preços importados das bases públicas são destas contratações:")
+    expect(segundaTabela(texto)).toEqual([
+      ["Item", "Valor unitário", "Comprador", "Município/UF", "Número de controle", "Data do resultado", "Data da consulta"],
+      ["Papel A4", "R$ 24,00", "Prefeitura de Vitória", "Vitória/ES", "27142058000126-1-000123/2026", "10/05/2026", formatDataHora("2026-08-20T14:30:00Z")],
+      ["Papel A4", "R$ 25,00", "", "ES", "", "10/05/2026", ""],
+    ])
+  })
+
+  it("com preço do Banco de Preços em Saúde, a coluna diz que a data pode ser a da compra", () => {
+    const daSaude = coleta("Losartana", "Banco de Preços em Saúde", "0,0749", {
+      origem: origem({ base: "HEALTH_PRICE_BANK" }),
+    })
+    const tabela = segundaTabela(textoDaSerie(porItem([daSaude])))
+    expect(tabela?.[0]?.[5]).toBe("Data do resultado ou da compra")
+    expect(tabela?.[1]?.[5]).toBe("10/05/2026")
+  })
+
+  it("sem preço importado, a tabela das contratações não aparece", () => {
+    const texto = textoDaSerie(porItem([coleta("Papel A4", "Loja", "26,00")]))
+    expect(segundaTabela(texto)).toBeUndefined()
+    expect(texto).not.toContain("importados")
   })
 })
 
@@ -451,7 +552,7 @@ describe("a análise crítica", () => {
       ),
     )
 
-    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "1", "R$ 24,00", "R$ 24,00", "R$ 24,00", "R$ 24,00", "0,0%"])
+    expect(tabelaDe(texto)?.[1]).toEqual(["Papel A4", "1", "R$ 24,00", "R$ 24,00", "R$ 24,00", "R$ 24,00", ""])
     expect(texto).toContain("[Justificar a apuração sobre conjunto de menos de três preços")
     expect(texto).toContain("regulamento de pesquisa de preços do órgão")
   })
@@ -935,7 +1036,8 @@ describe("os textos com a conferência do servidor (§172)", () => {
   it("fontes: sem achado da norma, o texto não pede justificativa, mesmo sem fonte prioritária", () => {
     const texto = textoDasFontes(coletas, false, conferencia(conferenciaApi()))
 
-    expect(texto).toContain("- Pesquisa direta com fornecedores")
+    // A lista das fontes virou tabela, com o inciso e a conta de preços (§199).
+    expect(tabelaDe(texto)?.[1]).toEqual(["Pesquisa direta com fornecedores", "1"])
     expect(texto).toContain("Foram identificados os seguintes fornecedores consultados:\n- Papelaria Central")
     expect(texto).not.toContain("[")
   })
@@ -1010,6 +1112,15 @@ describe("os textos com a conferência do servidor (§172)", () => {
     expect(textoDaAnaliseCritica(itens, conferencia(conferenciaComAchadosApi([achadoApi({ itemId: chaveDoItem("Papel A4") })])))).toContain(
       "Papel A4: [Justificar a apuração sobre conjunto de menos de três preços",
     )
+    // A norma do órgão pede cinco: o texto diz cinco.
+    const norma = conferenciaApi().norm
+    const deCinco = { norm: { ...norma, parameters: { ...norma.parameters, minimumPrices: 5 } } }
+    expect(
+      textoDaAnaliseCritica(
+        itens,
+        conferencia(conferenciaComAchadosApi([achadoApi({ itemId: chaveDoItem("Papel A4") })], deCinco)),
+      ),
+    ).toContain("Papel A4: [Justificar a apuração sobre conjunto de menos de cinco preços")
   })
 
   it("análise: as justificativas gravadas entram no texto, com o aviso de dispersão e a linha De acordo", () => {
@@ -1059,6 +1170,20 @@ describe("os textos com a conferência do servidor (§172)", () => {
     expect(texto).toContain("Papel A4: Coeficiente de variação de 81,9%, acima de 25%.")
     expect(texto).not.toContain("De outro item.")
     expect(texto.endsWith("Autoridade competente: ______________________________")).toBe(true)
+  })
+
+  it("análise: o preço que deixou de valer na origem sai com a justificativa, nas palavras que o servidor reconhece (§199)", () => {
+    const itens = porItem([coleta("Papel A4", "Painel", "24,00")], comSeries({ "Papel A4": serieDoServidor() }))
+    const achado = { rule: "ORIGIN_NOT_VALID", itemId: chaveDoItem("Papel A4") }
+
+    expect(
+      textoDaAnaliseCritica(itens, conferencia(conferenciaApi({ findings: [achadoApi({ ...achado, ...justificado("A compra foi refeita") })] }))),
+    ).toContain(
+      "Papel A4: preços que deixaram de valer na origem e seguem na série. Justificativa: A compra foi refeita.",
+    )
+    expect(textoDaAnaliseCritica(itens, conferencia(conferenciaComAchadosApi([achadoApi(achado)])))).toContain(
+      "Papel A4: [Justificar os preços que deixaram de valer na origem e seguem na série, ou desconsiderá-los.]",
+    )
   })
 
   it("análise: o destoante sem justificativa segue com a lacuna, e a série sem coeficiente fica com a célula vazia", () => {

@@ -46,7 +46,9 @@ import {
   useValorDaContratacao,
 } from "@/lib/api/hooks"
 import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { EscolhasDoEditalDoProcesso } from "@/components/processos/escolhas-do-edital"
 import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
@@ -999,6 +1001,7 @@ export default function HubProcesso() {
                 <>
                   {formatBRL(valorDaContratacao.data.valor)}
                   <span className="mt-0.5 block text-xs font-normal text-text-3">Da pesquisa de preços</span>
+                  {valorDaContratacao.data.preliminar && <ValorPreliminar />}
                 </>
               ) : (
                 formatBRL(proc.valorEstimado)
@@ -1186,12 +1189,18 @@ export default function HubProcesso() {
 
         {/*
           Os três valores do processo têm estatutos diferentes — preliminar do
-          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado na abertura e apurado
+          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado no processo e apurado
           na pesquisa (Art. 23) — e eram três números soltos (§75).
         */}
         <ResumoDaEstimativa processo={proc} />
         <ConciliacaoDeValores processoId={processoId} valorDeclarado={proc.valorEstimado} />
         <OrcamentoSigilosoDoProcesso processoId={processoId} somenteLeitura={encerrado} />
+        <EscolhasDoEditalDoProcesso
+          processoId={processoId}
+          modalidade={proc.modalidade}
+          documentos={proc.documentos}
+          somenteLeitura={encerrado}
+        />
       </div>
 
       {/*

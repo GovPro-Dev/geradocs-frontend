@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { celulasDoQuadro, problemaNoTextoDoDespacho, situacaoDosItens } from "@/lib/dominio"
+import { pedeCienciaDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type {
@@ -137,6 +138,8 @@ function Redacao({
   const confirmar = useConfirmarDespacho(processoId, manifestacaoId)
   const [digitado, setDigitado] = useState<string | null>(null)
   const [redacao, setRedacao] = useState<RedacaoPelaIa | null>(null)
+  // O texto que o servidor recusou por citar valor sigiloso: mudou o texto, a ciência é pedida de novo.
+  const [comValor, setComValor] = useState<{ texto: string; aviso: string } | null>(null)
   const proposto = proposta.data?.texto ?? ""
   // O que foi digitado, e o que a IA redigiu, ficam na aba até confirmar (decisão 150). O proposto
   // entra na base: se os itens mudaram depois, o aviso pede para conferir.
@@ -157,6 +160,8 @@ function Redacao({
   const { quadro, total, abertos, versao } = proposta.data
   const texto = digitado ?? proposto
   const problema = problemaNoTextoDoDespacho(texto)
+  const avisoDoSigilo = redacao?.avisoDoSigilo ?? proposta.data.avisoDoSigilo
+  const valorNoTexto = comValor?.texto === texto ? comValor.aviso : null
 
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
@@ -207,6 +212,9 @@ function Redacao({
         </InfoBanner>
       )}
 
+      {avisoDoSigilo && <InfoBanner tone="warning">{avisoDoSigilo}</InfoBanner>}
+      {valorNoTexto && <InfoBanner tone="warning">{valorNoTexto}</InfoBanner>}
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         {problema && (
           <span id={problemaId} className="mr-auto text-sm text-text-3">
@@ -230,7 +238,7 @@ function Redacao({
           ariaDescribedBy={problema ? problemaId : undefined}
           onClick={() =>
             confirmar.mutate(
-              { texto, versaoEsperada: versao },
+              { texto, versaoEsperada: versao, cienteDoSigilo: valorNoTexto !== null },
               {
                 onSuccess: (gerado) => {
                   local.concluir()
@@ -238,6 +246,7 @@ function Redacao({
                   onFechar()
                 },
                 onError: (erro) => {
+                  if (pedeCienciaDoSigilo(erro)) return setComValor({ texto, aviso: erro.message })
                   showToast(mensagem(erro, "Não foi possível gerar o despacho."))
                   void proposta.refetch()
                 },
@@ -245,7 +254,7 @@ function Redacao({
             )
           }
         >
-          {confirmar.isPending ? "Gerando..." : "Confirmar e Gerar"}
+          {confirmar.isPending ? "Gerando..." : valorNoTexto ? "Confirmar Mesmo Assim" : "Confirmar e Gerar"}
         </Button>
       </div>
     </div>
@@ -343,7 +352,7 @@ function RedigirComIa({
         />
         <span>
           Estou ciente de que os apontamentos resolvidos, as minhas notas e os dados do processo vão para a IA de um
-          terceiro. CPF, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={erro.message} />}
@@ -375,6 +384,7 @@ function ResultadoDaRedacao({ redacao }: { redacao: RedacaoPelaIa }) {
         {formatContagemBR(redacao.itens.length)} em {plural(redacao.chamadas, "chamada", "chamadas")}. Confira cada
         citação antes de confirmar.
       </InfoBanner>
+      {redacao.naoEnviado && <InfoBanner tone="info">{redacao.naoEnviado}</InfoBanner>}
       <Lista dentro>
         {redacao.itens.map((item) => (
           <li key={item.apontamentoId} className="text-sm">

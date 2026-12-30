@@ -84,9 +84,9 @@ describe("as versões da sugestão de arquivamento", () => {
     )
     const { confirmarSugestaoDeArquivamento } = await cliente()
 
-    const confirmada = await confirmarSugestaoDeArquivamento(PROCESSO, sugestaoApi.body, 1)
+    const confirmada = await confirmarSugestaoDeArquivamento(PROCESSO, sugestaoApi.body, 1, false)
 
-    expect(corpo).toEqual({ text: sugestaoApi.body, expectedVersion: 1 })
+    expect(corpo).toEqual({ text: sugestaoApi.body, expectedVersion: 1, confidentialAcknowledged: false })
     expect(confirmada.versao).toBe(2)
     expect(confirmada.arquivos.map((arquivo) => Object.keys(arquivo).sort())).toEqual([
       ["formato", "nomeDoArquivo", "sha256", "tamanho"],

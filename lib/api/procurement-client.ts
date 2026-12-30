@@ -35,6 +35,10 @@ const modalidades: Record<Modalidade, string> = {
   Credenciamento: "ACCREDITATION",
 };
 
+export function modalidadeNaApi(modalidade: Modalidade): string {
+  return modalidades[modalidade];
+}
+
 const modalidadesDaApi = Object.fromEntries(
   Object.entries(modalidades).map(([chave, valor]) => [valor, chave]),
 ) as Record<string, Modalidade>;
@@ -62,6 +66,8 @@ interface ProcessoApi {
   dispensationForm?: FormaDaDispensa | null;
   objectNature?: NaturezaDoObjeto | null;
   estimatedValue: number;
+  /** O valor da contratação, só na lista (ADR-172): sem pesquisa, o declarado. */
+  contractValue?: number | null;
   legalBasis?: string;
   urgency: boolean;
   documents: TipoDocumento[];
@@ -195,6 +201,7 @@ function mapear(item: ProcessoApi): Processo {
     encerradoEm: item.closedAt,
     justificativaEncerramento: item.closureNote,
     valorEstimado: Number(item.estimatedValue),
+    ...(item.contractValue == null ? {} : { valorDaContratacao: Number(item.contractValue) }),
     ...(item.dispensationGround
       ? { fundamentoDaDispensa: item.dispensationGround as FundamentoDaDispensa }
       : {}),
@@ -552,9 +559,10 @@ export async function encerrarProcessoReal(
  */
 export async function declararEstimativaReal(
   id: string,
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string },
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string; motivo?: string },
 ): Promise<Processo> {
   const fonte = estimativa.fonte?.trim() ?? "";
+  const motivo = estimativa.motivo?.trim();
   return mapear(
     await requisicaoProtegida<ProcessoApi>(
       `/procurement-processes/${encodeURIComponent(id)}/price-estimation`,
@@ -564,6 +572,8 @@ export async function declararEstimativaReal(
           // A forma que a tela não sabe nomear volta como veio: gravar só a fonte não a apaga.
           method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : (estimativa.formaNoServidor ?? null),
           source: fonte === "" ? null : fonte,
+          // Por que a forma já escolhida mudou (§199): vai à trilha. Sem motivo, segue do mesmo jeito.
+          ...(motivo ? { reason: motivo } : {}),
         }),
       },
     ),
@@ -1252,6 +1262,8 @@ export interface ColetaDePreco {
    * A tela não deduz o inciso do texto da fonte.
    */
   tipoDaFonte: TipoDaFonte;
+  /** O inciso da fonte como o servidor da API o escreve: "Art. 23, § 1º, I, Lei 14.133/21" (§199). */
+  baseLegal?: string;
   /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
   desconsiderada: { motivo: string; em: string } | null;
   /**
@@ -1342,6 +1354,14 @@ export interface OrigemDaColeta {
   situacao?: string;
   /** O resultado foi confirmado, e o PNCP não disse a situação da compra (§183). */
   semSituacao?: true;
+  /** O número de controle da compra no PNCP (§199). */
+  numeroDeControle?: string;
+  /** Quando a base foi consultada, na importação. */
+  consultadaEm?: string;
+  /** Quando o resultado foi conferido pela última vez. Igual depois de reconferir é a base que não respondeu. */
+  conferidaEm?: string;
+  /** O SHA-256 da cópia do registro. Sem ele não há cópia para baixar. */
+  resumoDoRegistro?: string;
 }
 
 export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
@@ -1385,7 +1405,7 @@ const TIPO_DA_FONTE: Record<NonNullable<ColetaDaApi["sourceKind"]>, TipoDaFonte>
 /** Os campos que o registro e a correção enviam — é a mesma coleta. */
 export type DadosDaColeta = Omit<
   ColetaDePreco,
-  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "desconsiderada" | "origem"
+  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "baseLegal" | "desconsiderada" | "origem"
 >;
 
 interface ColetaDaApi {
@@ -1411,6 +1431,7 @@ interface ColetaDaApi {
     | "INVOICE_BASE"
     | "OTHER"
     | null;
+  legalBasis?: string | null;
   disregardedAt?: string | null;
   disregardedReason?: string | null;
   origin?: OrigemDaApi | null;
@@ -1498,6 +1519,10 @@ interface OrigemDaApi {
   marks?: string[];
   catalogCode?: string | null;
   catalogKind?: string | null;
+  pncpControlNumber?: string | null;
+  queriedAt?: string | null;
+  checkedAt?: string | null;
+  recordSha256?: string | null;
 }
 
 function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
@@ -1524,6 +1549,10 @@ function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
       ? { situacao: origem.resultStatus as string }
       : {}),
     ...(origem.marks?.includes("SITUATION_NOT_CHECKED") ? { semSituacao: true as const } : {}),
+    ...(origem.pncpControlNumber ? { numeroDeControle: origem.pncpControlNumber } : {}),
+    ...(origem.queriedAt ? { consultadaEm: origem.queriedAt } : {}),
+    ...(origem.checkedAt ? { conferidaEm: origem.checkedAt } : {}),
+    ...(origem.recordSha256 ? { resumoDoRegistro: origem.recordSha256 } : {}),
   };
 }
 
@@ -1552,6 +1581,7 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
     registradaEm: coleta.registeredAt,
     // O tipo que a tela não conhece fica como o ausente: nenhum inciso é presumido.
     tipoDaFonte: (coleta.sourceKind ? valorConhecido(TIPO_DA_FONTE, coleta.sourceKind) : undefined) ?? "outra",
+    ...(coleta.legalBasis ? { baseLegal: coleta.legalBasis } : {}),
     desconsiderada:
       coleta.disregardedAt && coleta.disregardedReason
         ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
@@ -1625,12 +1655,21 @@ export async function atualizarColeta(
   );
 }
 
-/** Retira uma coleta da pesquisa. */
-export async function removerColeta(processoId: string, coletaId: string): Promise<void> {
+/** Retira uma coleta da pesquisa. O motivo é opcional e vai à trilha (§199). */
+export async function removerColeta(processoId: string, coletaId: string, motivo = ""): Promise<void> {
+  const reason = motivo.trim();
   await requisicaoProtegida<unknown>(
-    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}`,
-    { method: "DELETE" },
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/removal`,
+    { method: "POST", body: JSON.stringify(reason ? { reason } : {}) },
   );
+}
+
+/** A cópia do registro da base pública, guardada na importação (§199). O CPF inteiro sai coberto. */
+export async function baixarCopiaDoRegistro(processoId: string, coletaId: string) {
+  const { cabecalhos, ...arquivo } = await baixarProtegido(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-record?kind=PRICE_RECORD`,
+  );
+  return { ...arquivo, cpfCoberto: cabecalhos.get("X-Record-Cpf-Masked") === "true" };
 }
 
 /**
@@ -1741,6 +1780,8 @@ export interface PrecoDeReferencia {
    * ainda não a informa.
    */
   atualizacao?: AtualizacaoDaReferencia;
+  /** Há preço na pesquisa e a Cotação ainda não foi concluída com ele (§199). */
+  preliminar?: true;
 }
 
 /** O índice do processo e o que ele alcança (§173). */
@@ -1801,6 +1842,7 @@ export function referenciaDaApi(resposta: ReferenciaDaApi): PrecoDeReferencia {
     })),
     total: resposta.total,
     completo: resposta.complete,
+    ...(resposta.preliminary ? { preliminar: true as const } : {}),
     ...(resposta.updateIndex
       ? {
           atualizacao: {
@@ -1991,6 +2033,9 @@ export async function proporItensDaSolucao(
     ...(item.calculation ? { conta: item.calculation } : {}),
     substitui: item.replaces,
     ...(item.note ? { falta: item.note } : {}),
+    ...(item.premises.length > 0
+      ? { origens: item.premises.map((premissa) => ({ numero: premissa.number, trecho: premissa.source })) }
+      : {}),
   }));
   return { itens, avisos: resposta.warnings ?? [] };
 }
@@ -1999,6 +2044,66 @@ export async function removerAlternativaDeMercado(processoId: string, alternativ
   await requisicaoProtegida<unknown>(
     `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativeId)}`,
     { method: "DELETE" },
+  );
+}
+
+/** Alternativa que a IA propôs e o servidor ainda não decidiu: fora do cadastro e do documento (ADR-177 do back-end). */
+export type AlternativaProposta = Omit<AlternativaDeMercado, "selecionada" | "itens">;
+
+export interface PropostasDeAlternativa {
+  propostas: AlternativaProposta[];
+  /** A que a IA recomenda, entre as propostas e as cadastradas. Não marca a solução escolhida. */
+  recomendacao?: { nome: string; motivo: string };
+}
+
+type PropostasDeAlternativaApi = components["schemas"]["MarketAlternativeProposalsResponse"];
+
+function propostasDaApi(value: PropostasDeAlternativaApi): PropostasDeAlternativa {
+  return {
+    propostas: value.proposals.map((proposta) => ({
+      id: proposta.id,
+      nome: proposta.name,
+      descricao: proposta.description,
+      vantagens: proposta.advantages ?? undefined,
+      limitacoes: proposta.disadvantages ?? undefined,
+      fonte: proposta.sourceReference ?? undefined,
+    })),
+    recomendacao: value.recommendation
+      ? { nome: value.recommendation.name, motivo: value.recommendation.reason }
+      : undefined,
+  };
+}
+
+function rotaDasPropostas(processoId: string, resto = "") {
+  return `/procurement-processes/${encodeURIComponent(processoId)}/market-alternative-proposals${resto}`;
+}
+
+export async function listarPropostasDeAlternativa(processoId: string) {
+  return propostasDaApi(await requisicaoProtegida<PropostasDeAlternativaApi>(rotaDasPropostas(processoId)));
+}
+
+export async function proporAlternativas(processoId: string) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(rotaDasPropostas(processoId), { method: "POST" }),
+  );
+}
+
+/** Leva a proposta ao cadastro, com o que o servidor ajustou. Nunca entra como a solução escolhida. */
+export async function aceitarProposta(processoId: string, { id, ...dados }: AlternativaProposta) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(
+      rotaDasPropostas(processoId, `/${encodeURIComponent(id)}/accept`),
+      { method: "POST", body: corpoDaAlternativa({ ...dados, selecionada: false }) },
+    ),
+  );
+}
+
+export async function descartarProposta(processoId: string, id: string) {
+  return propostasDaApi(
+    await requisicaoProtegida<PropostasDeAlternativaApi>(
+      rotaDasPropostas(processoId, `/${encodeURIComponent(id)}/discard`),
+      { method: "POST" },
+    ),
   );
 }
 

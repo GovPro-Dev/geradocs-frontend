@@ -17,6 +17,12 @@ describe("o texto de outro documento na seção (§178)", () => {
     expect(origensParaTrazer([origemDaSecao(), vazia, nova], "Antes. São 120 cadeiras.")).toEqual([nova])
   })
 
+  it("a cópia que mudou fica com o aviso da mudança, que troca o trecho; a que a IA leu segue na oferta (§199)", () => {
+    const copiada = origemDaSecao({ texto: "São 200 cadeiras.", textoTrazido: "São 120 cadeiras.", mudou: true })
+    const lida = origemDaSecao({ secaoDeOrigem: "3", texto: "São 300 cadeiras.", mudou: true, lidaPelaIa: true })
+    expect(origensParaTrazer([copiada, lida], "São 120 cadeiras.")).toEqual([lida])
+  })
+
   it("troca só o trecho antigo e mantém o que foi escrito em volta", () => {
     expect(comAOrigemDeNovo("Antes.\nSão 120 cadeiras.\nDepois.", "São 120 cadeiras.", "São 200 cadeiras.\n")).toBe(
       "Antes.\nSão 200 cadeiras.\nDepois.",

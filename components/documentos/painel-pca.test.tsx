@@ -2,9 +2,11 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
 import { PainelPca } from "@/components/documentos/painel-pca"
+import { Providers } from "@/components/shared/providers"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -359,6 +361,13 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
     expect((await screen.findByText(/^Previsto no PCA/)).textContent).toMatch(frase)
   })
 
+  it("diz que o valor da pesquisa é preliminar enquanto a Cotação não é concluída (§199)", async () => {
+    comValorDaContratacao(36000, "PRICE_RESEARCH", { preliminary: true })
+    responder(verificacao({ valueComparison: comparacao() }))
+    renderizar(painel())
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
+  })
+
   it("diz quando o plano não traz o valor, e nada quando falta só o do processo", async () => {
     const [achado] = verificacao().findings
     responder(verificacao({ findings: [{ ...achado, estimatedValue: undefined }] }))
@@ -371,5 +380,88 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
     expect(await screen.findByText("Papel A4 75 g/m2")).toBeInTheDocument()
     expect(screen.queryByText(/O plano não traz o valor previsto/)).not.toBeInTheDocument()
     expect(screen.queryByText(/^Previsto no PCA/)).not.toBeInTheDocument()
+  })
+
+  describe("o item parecido e a busca com IA", () => {
+    const FORA = verificacao({
+      foreseen: false,
+      citable: false,
+      findings: [
+        { demand: "Caneta azul", foreseen: false, suggestion: { itemCode: "77", code: "77", description: "Material de expediente" } },
+        { demand: "Grampeador", foreseen: false },
+      ],
+    })
+
+    function comIa(resposta: () => Response) {
+      const declarados: unknown[] = []
+      servidor.use(
+        http.get(`${urlDaApi}/ai/status`, () => HttpResponse.json({ available: true })),
+        http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/suggestions`, resposta),
+        http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, async ({ request }) => {
+          declarados.push(await request.json())
+          return HttpResponse.json(FORA)
+        }),
+      )
+      return declarados
+    }
+
+    it("o parecido e o sugerido só viram previsão com a confirmação, e cada um diz de onde veio", async () => {
+      responder(FORA)
+      const declarados = comIa(() =>
+        HttpResponse.json({
+          items: [
+            { demand: "Caneta azul", itemCode: "77", code: "77", description: "Material de expediente", reason: "Caneta é material de expediente." },
+          ],
+          warnings: ["A IA leu os 300 itens do plano mais próximos da demanda, de 900."],
+        }),
+      )
+      renderizar(painel())
+      expect(await screen.findByText("Parecido no plano")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
+      await waitFor(() => expect(declarados).toHaveLength(1))
+      expect(declarados[0]).toEqual({ demand: "Caneta azul", itemCode: "77", note: null })
+
+      await userEvent.click(await screen.findByRole("button", { name: "Procurar no Plano com IA" }))
+      expect(await screen.findByText("Sugerido pela IA")).toBeInTheDocument()
+      expect(screen.getByText("Caneta é material de expediente.")).toBeInTheDocument()
+      expect(screen.getByText(/300 itens do plano mais próximos/)).toBeInTheDocument()
+      // O mesmo item pelos dois caminhos aparece uma vez; o que a IA não achou é dito.
+      expect(screen.queryByText("Parecido no plano")).not.toBeInTheDocument()
+      expect(screen.getByText("A IA não achou no plano item que o abranja.")).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
+      await waitFor(() => expect(declarados).toHaveLength(2))
+      expect(declarados[1]).toEqual({ demand: "Caneta azul", itemCode: "77", note: null, suggestedByAi: true })
+    })
+
+    it("a falha da IA e a da confirmação aparecem, e nada é registrado", async () => {
+      responder(FORA)
+      comIa(() => HttpResponse.json({ title: "Falha", detail: "A IA não respondeu a tempo." }, { status: 502 }))
+      servidor.use(
+        http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, () => HttpResponse.json({}, { status: 500 })),
+      )
+      renderizar(<Providers>{painel()}</Providers>)
+      await userEvent.click(await screen.findByRole("button", { name: "Procurar no Plano com IA" }))
+      expect(await screen.findByText(/A IA não respondeu a tempo/)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
+      expect(await screen.findByText("Não foi possível confirmar o item. Tente de novo.")).toBeInTheDocument()
+    })
+
+    it("sem plano anexado não há o que procurar", async () => {
+      responder({ ...FORA, plan: null, findings: [{ demand: "Caneta azul", foreseen: false }] })
+      comIa(() => HttpResponse.json({ items: [], warnings: [] }))
+      renderizar(painel())
+      expect(await screen.findByText(/Nenhum PCA de 2026 anexado/)).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Procurar no Plano com IA" })).not.toBeInTheDocument()
+    })
+
+    it("o confirmado diz que a IA sugeriu; o plano que não numera mostra só a descrição", async () => {
+      responder(verificacao({
+        findings: [{ demand: "Caneta azul", foreseen: true, kind: "WIDENED", description: "Material de expediente" }],
+      }))
+      renderizar(painel())
+      expect(await screen.findByText("Sugerido pela IA e confirmado por você.")).toBeInTheDocument()
+      expect(screen.getByText(/, item Material de expediente/)).toBeInTheDocument()
+    })
   })
 })

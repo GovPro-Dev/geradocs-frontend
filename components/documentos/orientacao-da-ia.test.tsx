@@ -102,7 +102,7 @@ describe("orientação à IA", () => {
     comIa(true)
     renderizar(
       <OrientacaoDaIaContexto.Provider
-        value={{ texto: "", onTexto: vi.fn(), avisos: [], fontes: "no DFD, no PCA e no processo" }}
+        value={{ texto: "", onTexto: vi.fn(), avisos: [], fontes: "no DFD, no PCA, no processo e nas normas" }}
       >
         <CaminhosDaSecao gerando={false} onGerarComIa={vi.fn()} />
       </OrientacaoDaIaContexto.Provider>,
@@ -110,7 +110,7 @@ describe("orientação à IA", () => {
 
     const botao = await screen.findByRole("button", { name: "Gerar com IA" })
     await waitFor(() =>
-      expect(botao).toHaveAttribute("title", "Rascunho com base no DFD, no PCA e no processo. Revise antes de salvar."),
+      expect(botao).toHaveAttribute("title", "Rascunho com base no DFD, no PCA, no processo e nas normas. Revise antes de salvar."),
     )
   })
 
@@ -147,7 +147,7 @@ describe("orientação à IA", () => {
 
     const botao = await screen.findByRole("button", { name: "Gerar com IA" })
     await waitFor(() =>
-      expect(botao).toHaveAttribute("title", "Rascunho com base no DFD e no processo. Revise antes de salvar."),
+      expect(botao).toHaveAttribute("title", "Rascunho com base no DFD, no processo e nas normas. Revise antes de salvar."),
     )
   })
 })

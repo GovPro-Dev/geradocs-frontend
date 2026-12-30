@@ -8,6 +8,7 @@ import {
   usePrecoDeReferencia,
   useValorDaContratacao,
 } from "@/lib/api/hooks"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { compraDifereDaDemanda } from "@/lib/dominio/itens-da-solucao"
@@ -24,8 +25,8 @@ import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format
  *   <li>a <b>estimativa preliminar</b> de cada item no DFD — exigida pelo
  *       Decreto 10.947/2022, Art. 8º, IV, "por meio de procedimento
  *       simplificado", e que alimenta o PCA;</li>
- *   <li>o <b>valor declarado na abertura</b> do processo, que é a referência de
- *       planejamento e o único disponível antes dos DFDs;</li>
+ *   <li>o <b>valor declarado no processo</b>, que é a referência de planejamento e o único
+ *       disponível antes dos DFDs. Começa com o da abertura e muda na edição e na conclusão da Cotação;</li>
  *   <li>o <b>valor apurado na pesquisa de preços</b>, que é o valor da
  *       contratação do Art. 23 da Lei 14.133/21.</li>
  * </ul>
@@ -111,7 +112,7 @@ export function ConciliacaoDeValores({
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5">
         <Valor
-          rotulo="Declarado na abertura"
+          rotulo="Declarado no processo"
           valor={valorDeclarado}
           detalhe="Referência de planejamento"
           vale={origem === "DECLARED"}
@@ -125,6 +126,7 @@ export function ConciliacaoDeValores({
           rotulo="Apurado na pesquisa"
           valor={calculo == null ? null : calculo.total}
           vale={origem === "PRICE_RESEARCH" && calculo != null}
+          preliminar={calculo?.preliminar === true && comPreco.length > 0}
           detalhe={
             calculo == null
               ? "Art. 23, Lei 14.133/21"
@@ -189,10 +191,13 @@ function Valor({
   valor,
   detalhe,
   vale = false,
+  preliminar = false,
 }: {
   rotulo: string
   /** É o valor que os documentos do processo usam agora. */
   vale?: boolean
+  /** É o da pesquisa, e falta concluir a Cotação com ele (§199). */
+  preliminar?: boolean
   /** `null` quando o valor não pôde ser lido: a capa não mostra zero no lugar dele. */
   valor: number | null
   detalhe: string
@@ -204,9 +209,10 @@ function Valor({
         {valor == null ? SEM_VALOR : formatBRL(valor)}
       </div>
       <div className="text-xs text-text-3">{detalhe}</div>
-      {vale && (
-        <div className="mt-1">
-          <Tag tone="info">Vale nos Documentos</Tag>
+      {(vale || preliminar) && (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {vale && <Tag tone="info">Vale nos Documentos</Tag>}
+          {preliminar && <ValorPreliminar compacta />}
         </div>
       )}
     </div>

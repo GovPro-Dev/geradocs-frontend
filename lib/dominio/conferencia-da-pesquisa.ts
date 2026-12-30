@@ -34,7 +34,18 @@ export function fraseDosParametros(parametros: ParametrosDaNorma): string {
     parametros.aprovacaoAbaixoDoMinimo
       ? "aprovação da autoridade abaixo do mínimo"
       : "sem aprovação da autoridade abaixo do mínimo",
+    ...(parametros.mesesDeValidade
+      ? [`pesquisa concluída vale por ${plural(parametros.mesesDeValidade, "mês", "meses")}`]
+      : []),
   ].join(" · ")
+}
+
+const POR_EXTENSO = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"]
+
+/** O mínimo da norma do processo, por extenso (§199.4). Sem a conferência, vale o da IN 65. */
+export function menosQueOMinimo(conferencia?: ConferenciaDaPesquisa): string {
+  const minimo = conferencia?.norma.parametros.minimoDePrecos ?? 3
+  return `menos de ${POR_EXTENSO[minimo] ?? minimo} ${minimo === 1 ? "preço" : "preços"}`
 }
 
 /** Por que a norma vale, quando há o que dizer além do nome dela. */
@@ -48,6 +59,10 @@ export function fraseDoMotivo(norma: NormaQueVale): string | null {
       return norma.citacaoDaNormaDoOrgao
         ? `${norma.citacaoDaNormaDoOrgao} não está mais em vigor: vale a IN 65 até o órgão escolher outra norma.`
         : "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma."
+    case "REGULATION_REPLACED":
+      return norma.citacaoDaSubstituida
+        ? `${norma.citacaoDaSubstituida}: norma substituída por ${norma.citacaoDaNormaDoOrgao}, que passou a valer nesta pesquisa. Os prazos e o mínimo do quadro foram mantidos.`
+        : null
     case "CONFIGURED":
       return null
   }
@@ -61,6 +76,8 @@ export interface FormularioDaNorma {
   mesesDaSimilar: string
   mesesDoOrcamento: string
   aprovacaoAbaixoDoMinimo: boolean
+  /** Em branco quando a norma não dá prazo à pesquisa inteira (§199). */
+  mesesDeValidade: string
 }
 
 /** O formulário a partir do que a entidade escolheu; sem escolha, a IN 65 com os parâmetros dela. */
@@ -72,6 +89,7 @@ export function formularioDaNorma(escolhida: ParametrosDaNorma | null): Formular
     mesesDaSimilar: String(escolhida?.mesesDaSimilar ?? 12),
     mesesDoOrcamento: String(escolhida?.mesesDoOrcamento ?? 6),
     aprovacaoAbaixoDoMinimo: escolhida?.aprovacaoAbaixoDoMinimo ?? true,
+    mesesDeValidade: String(escolhida?.mesesDeValidade ?? ""),
   }
 }
 
@@ -80,6 +98,7 @@ export interface ErrosDaNorma {
   minimoDePrecos?: string
   mesesDaSimilar?: string
   mesesDoOrcamento?: string
+  mesesDeValidade?: string
 }
 
 const inteiroEntre = (texto: string, minimo: number, maximo: number): number | null => {
@@ -100,6 +119,9 @@ export function errosDaNorma(formulario: FormularioDaNorma): ErrosDaNorma {
     ...(inteiroEntre(formulario.mesesDoOrcamento, 1, 6) === null
       ? { mesesDoOrcamento: "De 1 a 6 meses (Lei 14.133/21, art. 23, § 1º, IV)." }
       : {}),
+    ...(formulario.mesesDeValidade.trim() !== "" && inteiroEntre(formulario.mesesDeValidade, 1, 12) === null
+      ? { mesesDeValidade: "De 1 a 12 meses, ou em branco." }
+      : {}),
   }
 }
 
@@ -113,6 +135,7 @@ export function escolhaDaNorma(formulario: FormularioDaNorma): EscolhaDaNorma {
     mesesDaSimilar: Number(formulario.mesesDaSimilar.trim()),
     mesesDoOrcamento: Number(formulario.mesesDoOrcamento.trim()),
     aprovacaoAbaixoDoMinimo: formulario.aprovacaoAbaixoDoMinimo,
+    ...(formulario.mesesDeValidade.trim() ? { mesesDeValidade: Number(formulario.mesesDeValidade.trim()) } : {}),
   }
 }
 
@@ -125,7 +148,13 @@ export const REGRAS_DAS_FONTES = [
   "INVOICE_BASE",
 ] as const
 // As duas dos pedidos de cotação (§174) ficam no quadro da pesquisa direta, que é onde se resolvem.
-export const REGRAS_DA_PESQUISA_DIRETA = ["DIRECT_FEWER_THAN_THREE", "REQUEST_WITHOUT_OUTCOME"] as const
+export const REGRAS_DA_PESQUISA_DIRETA = [
+  "DIRECT_FEWER_THAN_THREE",
+  "REQUEST_WITHOUT_OUTCOME",
+  // As dos fornecedores (§199): resolvem-se consultando outro, ou conferindo a modalidade do processo.
+  "SAME_COMPANY_SUPPLIERS",
+  "SOLE_SOURCE_COMPETITION",
+] as const
 export const REGRAS_DAS_COLETAS = [
   "ITEM_NOT_PRICED",
   "NO_SUPPORT_DOCUMENT",
@@ -135,6 +164,10 @@ export const REGRAS_DAS_COLETAS = [
   "POSSIBLE_SAME_PURCHASE",
   // Todo o preço vem da Ata que se quer aderir (§182): resolve-se coletando outra fonte.
   "PRICE_FROM_CHOSEN_REGISTRY",
+  // As da origem e do fornecedor (§199): reconferir, corrigir, desconsiderar ou justificar o preço do item.
+  "ORIGIN_NOT_VALID",
+  "ORIGIN_NOT_CHECKED",
+  "SUPPLIER_NOT_IDENTIFIED",
 ] as const
 export const REGRAS_DA_ANALISE = ["BELOW_MINIMUM", "DEVIATING_KEPT", "HIGH_VARIATION"] as const
 // As duas da atualização pelo índice (§173) ficam junto do campo do índice, que é onde se resolvem.

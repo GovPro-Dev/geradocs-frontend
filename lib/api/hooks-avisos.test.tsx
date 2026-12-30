@@ -4,11 +4,21 @@ import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import * as avisos from "@/lib/api/avisos-client"
-import { useAvisosDoDocumento, useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
+import {
+  useAvisosDoDocumento,
+  useCienteDaCoerencia,
+  useCienteDoAviso,
+  useDeclararPublicacaoDoEdital,
+  useLevarAvisoAoPainel,
+} from "@/lib/api/hooks"
 
 /** Os avisos sem IA (ADR-115 do back-end): cada resposta relê a lista do documento. */
+vi.mock("@/lib/api/quadro-do-caminho-client", () => ({
+  quadroDoCaminho: vi.fn(),
+  declararPublicacaoDoEdital: vi.fn().mockResolvedValue({}),
+}))
 vi.mock("@/lib/api/avisos-client", () => ({
-  lerAvisosDoDocumento: vi.fn().mockResolvedValue({ avisos: [], coerencia: [] }),
+  lerAvisosDoDocumento: vi.fn().mockResolvedValue({ avisos: [], coerencia: [], pesquisa: [] }),
   darCienciaDoAviso: vi.fn().mockResolvedValue(undefined),
   levarAvisoAoPainel: vi.fn().mockResolvedValue({ id: "ap-1" }),
   darCienciaDaCoerencia: vi.fn().mockRejectedValue(new Error("O aviso já saiu.")),
@@ -74,4 +84,16 @@ describe("hooks dos avisos do documento", () => {
     expect(invalidou).toHaveBeenCalledWith(AVISOS)
     expect(invalidou).toHaveBeenCalledWith({ queryKey: ["trilha", "p1"] })
   })
+
+  it.each([["declarar", "2026-12-20"], ["desfazer", null]])(
+    "%s a publicação do edital relê os avisos de todos os documentos",
+    async (_nome, publicadoEm) => {
+      const { invalidou, wrapper } = ambiente()
+      const { result } = renderHook(() => useDeclararPublicacaoDoEdital("p1"), { wrapper })
+
+      await result.current.mutateAsync(publicadoEm)
+
+      expect(invalidou).toHaveBeenCalledWith({ queryKey: ["avisos-do-documento", "p1"] })
+    },
+  )
 })

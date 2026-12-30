@@ -159,6 +159,38 @@ describe("o pedido de cotação", () => {
     expect(await screen.findByRole("textbox", { name: "Pagamento" })).toHaveValue("")
   })
 
+  it("o rascunho com item que saiu da demanda não leva o item antigo ao ofício (§199)", async () => {
+    const corpos = gravando("post", "", [], [pedidoApi()])
+    const rascunho = {
+      fornecedor: "Alfa Papéis Ltda",
+      documento: "",
+      email: "",
+      telefone: "",
+      motivos: ["SERVES_CITY"],
+      motivoLivre: "",
+      prazoDeResposta: "2026-12-30",
+      itens: ["item-que-saiu", "item-papel"],
+      localDeEntrega: "Almoxarifado",
+      prazoDeEntrega: "10 dias",
+      pagamento: "30 dias",
+      garantia: "",
+      outrasCondicoes: "",
+      responderPara: "compras@orgao.test",
+    }
+    sessionStorage.setItem(
+      `geradocs:rascunho:pedido-de-cotacao:${PROCESSO}:novo`,
+      JSON.stringify({ base: "{}", valores: rascunho }),
+    )
+    abrir()
+
+    // A saída de um item diz que a compra mudou: o que entrou no lugar dele também vai.
+    expect(await screen.findByText("Itens do Pedido * (2 de 2)")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Caneta azul/ }))
+    expect(screen.getByText("Itens do Pedido * (1 de 2)")).toBeInTheDocument()
+    await clicar("Gerar Ofício")
+    await waitFor(() => expect(corpos).toEqual([expect.objectContaining({ itemIds: ["item-papel"] })]))
+  })
+
   it("o pedido novo marca tudo o que se cota quando a solução trocou um item do anterior (decisão 181)", async () => {
     const pagina = { ...ITENS[1]!, id: "item-pagina", description: "Página impressa" }
     servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
@@ -478,6 +510,7 @@ describe("a sugestão de fornecedores", () => {
           suppliers: [
             sugerido(),
             sugerido({ name: "Gama", document: "11222333000181", wins: 1, alreadyRequested: true, proximity: null, lastCity: null, lastUf: null }),
+            sugerido({ name: "Delta", document: "55666777000188", alreadyQuoted: true }),
           ],
         })
       }),
@@ -489,7 +522,12 @@ describe("a sugestão de fornecedores", () => {
     const lista = await screen.findByRole("list", { name: "Fornecedores sugeridos" })
     expect(within(lista).getByText(/11\.444\.777\/0001-61 · 3 vitórias, a última em 10\/11\/2026 · Prefeitura de Teste · Vitória\/ES/)).toBeInTheDocument()
     expect(within(lista).getByText(/1 vitória,/)).toBeInTheDocument()
-    expect(within(lista).getByText("Já Tem Pedido")).toBeInTheDocument()
+    // "Já Tem Pedido" virou "Já Consultado": vale a raiz do CNPJ, e o pedido pode ter sido para outra filial (§199).
+    const [, gama, delta] = within(lista).getAllByRole("listitem")
+    expect(within(gama!).getByText("Já Consultado")).toBeInTheDocument()
+    expect(within(gama!).queryByRole("button")).not.toBeInTheDocument()
+    expect(within(delta!).getByText("Já Deu Preço")).toBeInTheDocument()
+    expect(within(delta!).queryByRole("button")).not.toBeInTheDocument()
     expect(within(lista).getAllByRole("button", { name: "Usar" })).toHaveLength(1)
     expect(screen.getByText(/os mais próximos de Vitória\/ES primeiro/)).toBeInTheDocument()
 

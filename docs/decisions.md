@@ -2397,3 +2397,102 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Custo:** zero enquanto o repositório for público. Privado, o minuto custa 17% menos.
 - **A publicação também:** é ela que guarda na `main` o `node_modules` que os PRs encontram, e o cache é separado por tipo de máquina. Construído nas duas, o site sai igual byte a byte nos 278 arquivos, fora o identificador que o Next sorteia a cada build.
 - **Segue na x64** só a varredura de segredos, pelo binário conferido do gitleaks.
+
+## 188. Sugestões da IA para conferir e "Completar com IA" (28/12/2026)
+
+- **Contexto:** a IA marca com "Sugestão:" o que propõe sem base no processo, como a quantidade com a conta ou a especificação mínima (ADR-173 do back-end). O rótulo ia para o arquivo exportado, e a tela não mostrava o que ainda era proposta.
+- **O servidor da API tira o rótulo** e manda o trecho à parte (ADR-174 do back-end): `suggestions` no rascunho da IA e `aiSuggestions` na seção gravada.
+- **Painel acima do texto** (`SugestoesDaIa`). O campo é simples e não colore um trecho, por isso o painel lista cada sugestão com dois botões:
+  - "Localizar" seleciona o trecho no campo;
+  - "Conferi" o tira da lista.
+  - Editar o trecho também conta como conferido, pela mesma conta do servidor (`lib/documentos/sugestoes-da-ia.ts`).
+  - Com o texto já gravado, "Conferi" grava na hora. Com texto por salvar, a conferência vai junto no próximo salvamento (`confirmedSuggestions`).
+  - O marca-texto dentro do campo foi descartado: mexeria na rolagem e na quebra de linha do editor.
+- **Na etapa final**, a sugestão não conferida aparece entre os avisos do texto (`sugestao_da_ia`). "Ciente" a dá por conferida. Nada trava.
+- **"Completar com IA"** fica ao lado de "Gerar com IA" quando a seção tem texto. Ele pede o modo `COMPLETE`: o texto fica e a IA só acrescenta o que falta, com o acréscimo como sugestão a conferir. O resultado entra como o do "Gerar com IA", com "Desfazer"; salvar aceita.
+
+## 189. Alternativas do ETP 5 propostas pela IA, num quadro próprio (28/12/2026)
+
+- **Contexto:** sem alternativa cadastrada, o ETP 5 saía com uma lacuna. A IA passa a propor alternativas, mas proposta não é pesquisa e não pode se misturar ao que o servidor registrou (ADR-177 do back-end).
+- **Quadro separado** (`AlternativasPropostas`), logo abaixo de "Alternativas Pesquisadas". É um componente à parte porque aquele painel também está mudando na branch da cotação.
+- **Três ações por proposta:** "Aceitar", "Editar Antes de Aceitar" e "Descartar". Aceitar acrescenta ao levantamento. Nada do que já está lá muda.
+- **A recomendação vem com o motivo e não escolhe.** A aceita entra sem ser a solução escolhida, mesmo a recomendada.
+- **"Escolher Esta Solução"** entra no painel das alternativas: antes só dava para marcar a escolhida ao cadastrar. É o mesmo botão que a branch da cotação já tem.
+- **Sem fonte, a tela diz.** Com contratação parecida no PNCP, a fonte vem preenchida com o endereço.
+- **Processo encerrado** não mostra o quadro.
+
+## 190. A incorporação lê os dados só da versão vigente (29/12/2026)
+
+- **Contexto:** com duas versões do TR, o campo que a leitura não achava na vigente era preenchido com o texto da antiga. No teste de tela, a descrição veio de "Aquisição de cadeiras escolares", da versão 1, e a versão 2 já dizia "120 cadeiras giratórias".
+- **De cada tipo de documento conta só a versão vigente**, a última da lista (`fontesLidas`). O campo que ela não traz pode vir de outro documento vigente (o ETP, o DFD) ou fica vazio, para a IA ou para a pessoa completar.
+- **As versões antigas continuam incorporadas** e com a data lida, que serve para conferir a ordem.
+- **Vigente ainda em leitura, ou que não deu para ler:** a antiga não entra no lugar dela.
+
+## 199. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
+
+> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-187 e da ADR-188 do back-end.
+
+- **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
+- **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.
+- **Atalhos de quem tem poucos preços.** No item com menos de três preços, "Buscar em Todo o País" abre a busca com o item escolhido e sem UF, e "Pedir a Fornecedores" leva ao quadro do pedido. Na busca vazia, o primeiro refaz a mesma busca sem a UF, e só aparece se havia UF. O que foi digitado é gravado na troca de seção. Processo encerrado e a busca aberta no ETP não mostram atalho sem destino.
+- **A dica do "Gerar com IA" diz as fontes da seção:** DFD, PCA, alternativas de mercado, pesquisa de preços, os documentos de origem, a minuta, o processo e as normas. Segue o que a API monta, na Estrutura GeraDocs e nos modelos da AGU. Orçamento sigiloso tira a pesquisa da frase.
+- **Fora da frase:** os documentos incorporados, que já aparecem na base usada pelo rascunho.
+- **Buscas realizadas.** Em Preços Coletados, uma linha recolhida diz quantas buscas foram feitas em base pública. Aberta, mostra o que se procurou, onde, quando, por quem e o que voltou, inclusive a que não achou nada. Sem busca, a linha não existe.
+- **O motivo é opcional.** Ao retirar um preço, e ao trocar a forma de cálculo já escolhida com preço na pesquisa, a tela oferece motivos prontos e um campo livre. Sem motivo, segue. Na primeira escolha da forma não se pergunta nada. O motivo pronto se junta ao que já foi digitado. Se a API recusa a troca, a escolha e o motivo ficam na tela.
+- **Norma do órgão.** Ganhou a validade da pesquisa, de 1 a 12 meses ou em branco. Quando outra norma substituiu a escolhida, o quadro diz qual vale, e o formulário abre com a nova.
+- **Cada aviso leva aonde se resolve.** Preço que não vale na origem, não conferido ou sem fornecedor: aos preços do item. Fornecedores da mesma empresa: ao pedido. Exclusividade com mais de um fornecedor: à modalidade do processo. O preço que deixou de valer na origem aceita justificativa.
+- **Fornecedores sugeridos** levam "Já Consultado" e "Já Deu Preço". Vale a raiz do CNPJ.
+- **Valor preliminar.** Onde o valor da pesquisa aparece e falta concluir a Cotação com ele, a tela diz "Valor preliminar: falta concluir a Cotação com estes preços.". Na capa a frase sai uma vez, no Valor Estimado; os outros quadros da capa levam a etiqueta "Valor Preliminar". O valor declarado nunca é marcado.
+- **Reconferir sem resposta.** Se a data da conferência volta igual, a base não respondeu, e a tela diz que vale a última resposta. Se volta `UNAVAILABLE`, não há resposta que valha, e a tela diz para tentar mais tarde.
+- **Cópia do registro.** O preço importado tem "Baixar Cópia do Registro". Com CPF no registro, avisa que ele saiu coberto e que o SHA-256 é o do original.
+- **Texto das seções.** A seção 2 traz as fontes em tabela, com o fundamento que a API deu a cada uma. A seção 3 traz, numa segunda tabela, de que contratação veio cada preço importado: comprador, município e UF, número de controle, data do resultado e da consulta. Com preço do Banco de Preços em Saúde, a coluna é "Data do resultado ou da compra", porque essa base guarda a da compra. São duas tabelas porque numa só as colunas não cabem na folha. As frases das justificativas não mudam de palavras: por elas a API sabe que a justificativa já está no texto.
+- **Releitura.** A gravação do DFD relê a demanda, os preços e a conferência, e a tela não guarda o id do item entre elas. O rascunho do preço e o do pedido de cotação descartam o item que saiu da demanda. O item que só mudou vai com a descrição e a unidade de agora, e a tela pede para conferir o valor. Mudança de preço, forma, índice ou conclusão, inclusive a Cotação feita fora, relê o valor em todas as telas, inclusive no PCA.
+- **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx`, `buscas-realizadas.tsx`, `retirada-do-preco.tsx`, `copia-do-registro.tsx`, `components/shared/motivo-opcional.tsx`, `valor-preliminar.tsx` e `lib/documentos/fontes-da-ia.ts`.
+
+### 199.1 Telas dos documentos, dos processos e do estudo de mercado
+
+- **Pesquisa de preços na etapa final** do edital, do aviso e do TR: os avisos vêm junto dos que já existiam, com "Abrir a Cotação", e são relidos quando a publicação do edital é declarada ou desfeita. Não têm "Ciente": somem quando a pesquisa é refeita.
+- **Seção escrita com preços antigos:** o aviso fica na seção da Cotação, e a conclusão lista as seções com atalho para cada uma. Concluir segue liberado.
+- **Lista de processos:** o mesmo valor da capa, o da contratação e, sem ele, o estimado.
+- **Contratações ligadas à alternativa do ETP:** faixa de preço por item e unidade, situação de cada compra e a busca que já existe para ligar outras, sem importar preço e sem IA. A compra de origem não se desliga. A que não vale mais continua na lista, fora da faixa. Com orçamento sigiloso não há preço nem faixa, e o preço também sai da busca de ligar e do quadro da compra de origem.
+- **A busca para ligar é própria.** Ela vai pela rota da alternativa, aceita qualquer item da demanda, do que se cota ou da alternativa, e não entra nas buscas registradas da pesquisa: o anexo da Cotação só mostra o que se procurou para formar o preço.
+- **Cópia que mudou:** só o aviso a traz de novo ou a mantém. A oferta não a repete.
+- **Revisão com IA:** passa a pedir a rota com fontes (`ai-draft-with-sources`, modo REVIEW), porque a `generate` não devolve o que faltou nem os avisos. A revisão não registra proposta na API. Só "Atender Apontamentos" registra: ali ela é aceita com o texto e recusada ao descartar ou quando nada muda, e os avisos dos apontamentos (`guidanceWarnings`) vêm em destaque na sugestão.
+- **Apontamento aberto na revisão:** é dito na sugestão e na seção que ficou "sem alteração", com "Atender Apontamentos" só para ela. As outras sugestões continuam na tela.
+- **Sugestão desatualizada:** a tela guarda, no pedido, o texto das seções que a API diz que a IA leu (`sectionsRead`). Se uma muda, a sugestão diz qual, e "Refazer" pede só ela. Pode ser aceita assim mesmo.
+- **Minuta da Ata:** com o contexto de registro de preços confirmado, a etapa final do edital e do aviso lembra de anexá-la à parte, porque a plataforma ainda não a gera.
+- **Onde fica:** `components/documentos/contratacoes-da-alternativa.tsx`, `precos-antigos.tsx`, `avisos-do-texto.tsx`, `revisao-com-ia.tsx`, `sugestao-da-revisao.tsx` e `lib/dominio/apoio-da-revisao.ts`.
+
+### 199.2 O que a IA leu, deixou de fora e precisa de escolha (29/12/2026)
+
+> O contrato da API é o da ADR-190 do back-end.
+
+- **Contexto.** A API passou a conferir cada resposta da IA e a devolver o que ela não resolveu. Sem tela, isso se perdia, e a pessoa lia um resultado parcial como completo.
+- **Regra comum.** O que a IA não leu, não achou ou não pôde colocar é dito onde a pessoa trabalha, com a causa. Nada é escolhido por ela e nada trava à espera de outra pessoa.
+- **Conferência, leituras e despachos.** O pedido sem proposta, a página não lida e a leitura interrompida aparecem. O despacho que cita valor com orçamento sigiloso pede confirmação, e a pessoa pode seguir.
+- **Incorporação.** Onde os documentos divergem, os valores ficam embaixo do campo, e nenhum o preenche sozinho. O documento que diz ter orçamento sigiloso é avisado, com o trecho.
+- **Divisão em seções.** O trecho sem lugar fica sem destino, cortado do vizinho, com a causa. A confirmação espera a escolha.
+- **Triagem de preços.** A etiqueta diz se quem marcou foi a IA ou uma regra, e separa "falta dado para decidir" de "duvidoso", com o dado que falta.
+- **Cláusulas condicionais.** A sugestão traz o dado do processo que a sustenta. "Marcar as Sugeridas" nunca marca todas as alternativas do mesmo assunto; marcar todas à mão só avisa.
+- **Itens da solução.** Cada número da conta que não é da demanda mostra o trecho de onde veio.
+- **PCA.** "Procurar no Plano com IA" sugere o item de cada demanda sem previsão, com o motivo. O item parecido que a busca já viu aparece sem IA. Só a confirmação registra, e o registro diz que a IA sugeriu.
+- **Leitura da Ata.** Cada item do processo diante da Ata, com o que o PNCP registra dela. "Guardar na Alternativa" leva aos documentos só o que a pessoa conferiu. O item não comparado e sem marca não é guardado: guardá-lo diria que a Ata não o registra.
+- **Escolhas do edital e da ata.** Na capa do processo: hipótese do credenciamento, disputa, plataforma, orçamento publicado, registro de preços e regras da ata. Tudo opcional. "Não publicar" não é opção aqui: é o sigilo, que tem quadro próprio com justificativa.
+- **Seções lidas.** O rascunho e a revisão listam as seções em que a IA se apoiou, deste documento e dos outros.
+- **Onde fica:** `components/documentos/leitura-da-ata-na-alternativa.tsx`, `components/processos/escolhas-do-edital.tsx`, `lib/api/escolhas-do-edital-client.ts`, `lib/dominio/leitura-da-ata.ts` e `lib/dominio/escolhas-do-edital.ts`.
+
+### 199.3 O que a plataforma acrescentou fica à vista (29/12/2026)
+
+O back completa o rascunho com o fato do processo que faltou e avisa de onde veio (ADR-190). O aviso caía em "fontes não integradas", recolhido.
+
+- Aparecem abertos: "Acrescentado pela plataforma", "Confira", "Divergência aberta" e "Falta decidir para esta seção".
+- Mais de um aviso fica em um quadro só, em lista.
+
+### 199.4 Ajustes da homologação na tela com IA real (30/12/2026)
+
+- O preço importado com a cópia do registro guardada não mostra "Sem documento de suporte": a cópia é a prova. Anexar outro arquivo continua possível.
+- A análise da IA sai um lote por vez: o pedido seguinte espera a resposta do anterior.
+- A etiqueta da série curta e o texto da análise usam o mínimo de preços da norma do processo ("Menos de cinco preços: justifique"), o mesmo que a conferência cobra. Com a justificativa gravada, a etiqueta sai. Sem a conferência, vale o mínimo de três da IN 65.
+- O valor do processo aparece como "Declarado no processo", e não "na abertura": concluir a Cotação passa a declarar o total da pesquisa (ADR-160), e o texto antigo atribuía à abertura um valor que ela não teve. Quando os dois são iguais, o painel diz "Igual ao total dos itens".
+- Concluída a Cotação, o ETP e o TR recebem as fontes que a pesquisa usou, juntas e com os incisos ("Art. 23, § 1º, I e II"), sem pedir de novo. Com a Cotação em aberto elas só aparecem na lista. A fonte já declarada não é trocada. Preço de fonte que a lista não nomeia, ou pesquisa direta com menos de três fornecedores, deixa a escolha com o servidor.
+- A memória escrita em prosa, como a da IA, que cita todas as fontes do processo não recebe mais o aviso "não cita a fonte", que só reconhecia a linha pronta da plataforma.

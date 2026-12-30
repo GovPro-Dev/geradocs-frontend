@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 import { MarcarOsAtendidos } from "@/components/documentos/apontamentos-da-secao"
+import { SugestaoNaTela, type Sugestao } from "@/components/documentos/sugestao-da-revisao"
 import { Button, InfoBanner } from "@/components/ui"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
 import { useToast } from "@/components/shared/providers"
@@ -19,7 +20,8 @@ import {
 } from "@/lib/api/hooks"
 import { ehLimiteDaIa, MOTIVO_DO_LIMITE_ESGOTADO } from "@/lib/api/limite-da-ia"
 import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
-import { compararRevisao, revisaoMudouOTexto } from "@/lib/documentos/revisao"
+import { documentosConsultados, separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
+import { revisaoMudouOTexto } from "@/lib/documentos/revisao"
 import {
   abertos,
   abertosSemSecao,
@@ -28,26 +30,17 @@ import {
   secoesApontadas,
 } from "@/lib/dominio/atender-apontamentos"
 import { formatContagemBR } from "@/lib/format"
+import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { apoioDaSugestao, motivoDaDesatualizada, nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { ApontamentoDoDocumento, SecaoDocumento, TipoDocumento } from "@/lib/types"
-import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
-
-type Sugestao = {
-  secaoId: string
-  titulo: string
-  atual: string
-  sugerido: string
-  /** No modo "atender apontamentos" (ADR-116 do back-end): a proposta da IA, quando houve, e os itens atendidos. */
-  propostaId?: string
-  atendidos?: { trocados: string[]; porIa: string[] }
-  /** Os documentos incorporados que a IA consultou para esta sugestão (§159). */
-  consultados?: string[]
-}
+import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 
 type Resultado = {
   modo: "revisar" | "atender"
   sugestoes: Sugestao[]
-  semMudanca: number
-  falhas: string[]
+  /** As seções que a IA leu e deixou como estavam. */
+  semMudanca: string[]
+  falhas: { secaoId: string; titulo: string }[]
   erro?: string
   /** Seções que passam do texto que a IA recebe: não vão ao servidor, e a tela diz por quê. */
   grandes: { titulo: string; tamanho: number }[]
@@ -57,7 +50,28 @@ type Resultado = {
    */
   vazias: string[]
   /** No modo "atender apontamentos": os itens que ficaram sem atender, com o motivo. */
-  naoAtendidos: string[]
+  naoAtendidos: { secaoId: string; linha: string }[]
+  /** No mesmo modo: por que a IA não respondeu em alguma seção, que por isso ficou como estava. */
+  semResposta?: string
+}
+
+const VAZIO = { sugestoes: [], semMudanca: [], falhas: [], grandes: [], vazias: [], naoAtendidos: [] }
+
+/**
+ * O que veio da IA além do texto: o que faltou, os avisos, o que ela consultou e, ao atender apontamentos, a proposta a
+ * aceitar ou recusar. Os avisos sobre os apontamentos atendidos (marca, urgência, fornecedor) vêm em campo próprio.
+ */
+function comFontes(revisao: RascunhoEtpComFontes): Partial<Sugestao> {
+  const consultados = documentosConsultados(revisao)
+  const { aVista, demais } = separarAvisosDoRascunho(revisao.warnings)
+  return {
+    ausentes: revisao.missingFacts,
+    aConferir: [...new Set([...revisao.guidanceWarnings, ...aVista])],
+    lidas: nomesDasLidas(revisao.secoesLidas),
+    avisos: demais.filter((aviso) => !revisao.guidanceWarnings.includes(aviso)),
+    ...(revisao.proposalId ? { propostaId: revisao.proposalId } : {}),
+    ...(consultados.length > 0 ? { consultados } : {}),
+  }
 }
 
 /**
@@ -66,6 +80,9 @@ type Resultado = {
  * <p>Seção por seção, com a minuta, os dados do processo e as normas do órgão
  * (ADR-054 do back-end). A sugestão aparece marcada sobre o texto atual e só
  * entra se quem assina aceitar — a revisão nunca grava sozinha.
+ *
+ * <p>Ela não atende apontamento, e diz quando a seção tem um aberto (§199). A sugestão feita com o texto que outra
+ * seção já não tem fica marcada, e pode ser refeita sozinha.
  */
 export function RevisaoComIa({
   processoId,
@@ -82,7 +99,15 @@ export function RevisaoComIa({
   const motivoId = useId()
   const [andamento, setAndamento] = useState<Andamento | null>(null)
   const [resultado, setResultado] = useState<Resultado | null>(null)
+  /** As seções que estão sendo refeitas, uma a uma, com o resto do resultado na tela. */
+  const [refazendo, setRefazendo] = useState<ReadonlySet<string>>(new Set())
   const parar = useRef(false)
+  const quadro = useRef<HTMLElement>(null)
+  // O pedido refeito parte do texto de agora, e não do que a tela tinha no clique de outra seção.
+  const atuais = useRef(secoes)
+  useEffect(() => {
+    atuais.current = secoes
+  }, [secoes])
 
   // Sair da etapa no meio da revisão interrompe o laço: sem isto, ele seguiria
   // pedindo revisões que ninguém vai ver.
@@ -104,54 +129,97 @@ export function RevisaoComIa({
       ? "Nenhum modelo de IA configurado nesta instalação."
       : escritas.length === 0
         ? "Nenhuma seção escrita."
-        : null
+        : refazendo.size > 0
+          ? "Refazendo a sugestão..."
+          : null
 
   // O lote inteiro é uma ação só para o GovBô (§129): ele entra no começo, fica
   // enquanto as seções são revisadas e comemora no fim, se alguma deu certo.
   const iniciar = async (modo: Resultado["modo"]) => {
     parar.current = false
     setResultado(null)
-    const trabalho = modo === "revisar" ? revisarTodas : () => atender.percorrer(parar, setAndamento)
-    const parcial = await acompanharIa(trabalho, {
-      deuCerto: (r) => r.sugestoes.length > 0 || r.semMudanca > 0,
-    })
+    const parcial = await pedir(modo, setAndamento)
     setAndamento(null)
     setResultado(parcial)
   }
 
-  const revisarTodas = async () => {
+  const pedir = (modo: Resultado["modo"], aoAndar: (andamento: Andamento) => void, so?: string) =>
+    acompanharIa(() => (modo === "revisar" ? revisarTodas(aoAndar, so) : atender.percorrer(parar, aoAndar, so)), {
+      deuCerto: (r) => r.sugestoes.length > 0 || r.semMudanca.length > 0,
+    })
+
+  /**
+   * Refaz uma seção só, com o texto de agora, sem mexer nas outras sugestões: a que ficou desatualizada, ou a que a
+   * pessoa quer que atenda os apontamentos. Sem resposta da IA, a sugestão que havia continua.
+   */
+  const refazer = async (secaoId: string, modo: Resultado["modo"], antiga?: Sugestao) => {
+    parar.current = false
+    setRefazendo((ids) => new Set(ids).add(secaoId))
+    const parcial = await pedir(modo, () => {}, secaoId)
+    setRefazendo((ids) => new Set([...ids].filter((id) => id !== secaoId)))
+    const { titulo } = atuais.current.find((secao) => secao.id === secaoId) ?? { titulo: "" }
+    const nova = parcial.sugestoes[0]
+    // A troca literal não passa pela IA: a proposta que ela substitui fica sem quem a aceite.
+    if (nova && antiga?.propostaId && !nova.propostaId) atender.rejeitar(secaoId, antiga.propostaId)
+    const naoMudou = parcial.semMudanca.includes(secaoId) && !parcial.semResposta
+    // O pedido de atender que não muda nada não tira a revisão que já estava ali.
+    const daRevisao = modo === "atender" && !antiga?.atendidos ? antiga : undefined
+    const fica = nova ?? (naoMudou ? daRevisao : antiga)
+    setResultado((atual) => {
+      if (!atual || (antiga && !atual.sugestoes.includes(antiga))) return atual
+      const outras = atual.sugestoes.filter((s) => s.secaoId !== secaoId)
+      const ordem = atuais.current.map((secao) => secao.id)
+      return {
+        ...atual,
+        sugestoes: (fica ? [...outras, fica] : outras).toSorted(
+          (a, b) => ordem.indexOf(a.secaoId) - ordem.indexOf(b.secaoId),
+        ),
+        semMudanca: [...atual.semMudanca.filter((id) => id !== secaoId), ...(fica ? [] : [secaoId])],
+        naoAtendidos: [...atual.naoAtendidos.filter((item) => item.secaoId !== secaoId), ...parcial.naoAtendidos],
+      }
+    })
+    if (nova) showToast(`Sugestão pronta em ${titulo}.`)
+    else if (naoMudou) showToast(`A IA não mudou ${titulo}.`)
+    else showToast(parcial.erro ?? parcial.semResposta ?? `Não foi possível refazer ${titulo}. A sugestão anterior continua.`)
+  }
+
+  const revisarTodas = async (aoAndar: (andamento: Andamento) => void, so?: string): Promise<Resultado> => {
+    const secoes = atuais.current
+    const escritas = secoes.filter((secao) => secao.conteudo.trim() !== "" && (so === undefined || secao.id === so))
     // A seção acima do limite da IA voltava 400 "Existem campos inválidos." (exploratório de 02/12/2026): ela fica
     // de fora antes do pedido, como no Gerar com IA da seção (ADR 132), e as outras seguem.
     const grandes = escritas.filter((secao) => textoGrandeDemaisParaAIa(secao.conteudo))
     const revisaveis = escritas.filter((secao) => !textoGrandeDemaisParaAIa(secao.conteudo))
     const parcial: Resultado = {
+      ...VAZIO,
       modo: "revisar",
-      naoAtendidos: [],
       sugestoes: [],
-      semMudanca: 0,
+      semMudanca: [],
       falhas: [],
       grandes: grandes.map((secao) => ({ titulo: secao.titulo, tamanho: tamanhoParaAIa(secao.conteudo) })),
       vazias: secoes.filter((secao) => secao.conteudo.trim() === "").map((secao) => secao.titulo),
     }
     for (const [indice, secao] of revisaveis.entries()) {
       if (parar.current) break
-      setAndamento({ indice: indice + 1, total: revisaveis.length, titulo: secao.titulo })
+      aoAndar({ indice: indice + 1, total: revisaveis.length, titulo: secao.titulo })
+      const noPedido = atuais.current
       try {
-        const { texto: sugerido, consultados } = await revisar.mutateAsync({ secaoId: secao.id, texto: secao.conteudo })
-        if (revisaoMudouOTexto(secao.conteudo, sugerido)) {
+        const revisao = await revisar.mutateAsync({ secaoId: secao.id, texto: secao.conteudo })
+        if (revisaoMudouOTexto(secao.conteudo, revisao.content)) {
           // A sugestão vem sem linhas em branco, como o editor grava (§102).
           parcial.sugestoes.push({
             secaoId: secao.id,
             titulo: secao.titulo,
             atual: secao.conteudo,
-            sugerido: semLinhasEmBranco(sugerido),
-            ...(consultados.length > 0 ? { consultados } : {}),
+            sugerido: semLinhasEmBranco(revisao.content),
+            apoio: apoioDaSugestao(noPedido, tipo, revisao.secoesLidas),
+            ...comFontes(revisao),
           })
         } else {
-          parcial.semMudanca++
+          parcial.semMudanca.push(secao.id)
         }
       } catch (erro) {
-        parcial.falhas.push(secao.titulo)
+        parcial.falhas.push({ secaoId: secao.id, titulo: secao.titulo })
         // Com o limite do plano esgotado, as próximas seções seriam recusadas
         // igual: a revisão para aqui, e o aviso do limite abre sozinho (§109).
         if (ehLimiteDaIa(erro)) {
@@ -172,7 +240,7 @@ export function RevisaoComIa({
   const aceitar = (sugestao: Sugestao) => {
     if (atualizar.isPending) return
     atualizar.mutate(
-      // Aceitar a sugestão que veio da IA é aceitar a proposta dela (ADR-066).
+      // Só o atender apontamentos registra proposta: aceitar a sugestão é aceitá-la (ADR-066 e ADR-114 do back-end).
       { secaoId: sugestao.secaoId, conteudo: sugestao.sugerido, ...(sugestao.propostaId ? { propostaId: sugestao.propostaId } : {}) },
       {
         onSuccess: () => {
@@ -190,8 +258,21 @@ export function RevisaoComIa({
     retirar(sugestao.secaoId)
   }
 
+  // O texto aceito chega à lista antes de a sugestão sair da tela: ele mudou porque ela foi aceita, e não depois dela.
+  const aceitando = atualizar.isPending ? atualizar.variables.secaoId : null
+
+  // O "sem alteração" não pode parecer aprovação de quem ainda tem apontamento a atender.
+  const iguaisComAberto = (resultado?.modo === "revisar" ? secoes : []).filter(
+    ({ id }) => resultado?.semMudanca.includes(id) && atender.abertosNa(id) > 0,
+  )
+
   return (
-    <section aria-labelledby={`${motivoId}-titulo`} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+    <section
+      ref={quadro}
+      tabIndex={-1}
+      aria-labelledby={`${motivoId}-titulo`}
+      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h3 id={`${motivoId}-titulo`} className="m-0 font-display text-md font-bold text-text-1">
@@ -227,8 +308,10 @@ export function RevisaoComIa({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={atender.motivo !== null}
-                  ariaDescribedBy={atender.motivo ? `${motivoId}-atender` : undefined}
+                  disabled={atender.motivo !== null || refazendo.size > 0}
+                  ariaDescribedBy={
+                    atender.motivo ? `${motivoId}-atender` : refazendo.size > 0 && motivo ? motivoId : undefined
+                  }
                   onClick={() => void iniciar("atender")}
                 >
                   Atender Apontamentos
@@ -254,7 +337,7 @@ export function RevisaoComIa({
 
       {resultado && (
         <p role="status" className="m-0 text-sm text-text-2">
-          <strong>{resultado.sugestoes.length}</strong> com sugestão · <strong>{resultado.semMudanca}</strong> sem
+          <strong>{resultado.sugestoes.length}</strong> com sugestão · <strong>{resultado.semMudanca.length}</strong> sem
           alteração
           {resultado.falhas.length > 0 && (
             <>
@@ -286,7 +369,7 @@ export function RevisaoComIa({
           <span className="flex flex-col gap-1">
             <span>Não atendidos:</span>
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
-              {resultado.naoAtendidos.map((linha) => (
+              {resultado.naoAtendidos.map(({ linha }) => (
                 <li key={linha}>{linha}</li>
               ))}
             </ul>
@@ -308,49 +391,58 @@ export function RevisaoComIa({
       )}
       {resultado && resultado.falhas.length > 0 && (
         <InfoBanner tone="warning">
-          Não foi possível revisar: {resultado.falhas.join(", ")}.{resultado.erro ? ` ${resultado.erro}` : ""}
+          Não foi possível revisar: {resultado.falhas.map(({ titulo }) => titulo).join(", ")}.{resultado.erro ? ` ${resultado.erro}` : ""}
+        </InfoBanner>
+      )}
+
+      {iguaisComAberto.length > 0 && (
+        <InfoBanner tone="warning">
+          <span className="flex flex-col items-start gap-1.5">
+            <span>
+              Sem alteração, mas com apontamento aberto: {iguaisComAberto.map(({ titulo }) => titulo).join(", ")}. Esta
+              revisão não atende apontamento.
+            </span>
+            {iguaisComAberto
+              .filter(({ id }) => atender.podeAtender(id))
+              .map(({ id, titulo }) =>
+                refazendo.has(id) ? (
+                  <IaTrabalhando key={id} rotulo={`Atendendo: ${titulo}`} />
+                ) : (
+                  <Button
+                    key={id}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      // O botão dá lugar ao andamento.
+                      quadro.current?.focus({ preventScroll: true })
+                      void refazer(id, "atender")
+                    }}
+                  >
+                    Atender Apontamentos em {titulo}
+                  </Button>
+                ),
+              )}
+          </span>
         </InfoBanner>
       )}
 
       {resultado?.sugestoes.map((sugestao) => (
-        <article key={sugestao.secaoId} className="flex animate-ia-surgir flex-col gap-2.5 border-t border-border-soft pt-3">
-          <h4 className="m-0 text-sm font-semibold text-text-1">{sugestao.titulo}</h4>
-          {sugestao.atendidos && <ItensAtendidos atendidos={sugestao.atendidos} itens={atender.itens} />}
-          {sugestao.consultados && (
-            <p className="m-0 text-xs text-text-3">
-              <span className="font-semibold">Consultou:</span> {sugestao.consultados.join("; ")}
-            </p>
-          )}
-          {/* A tabela que a IA mexeu é o erro que não pode passar despercebido (§101). */}
-          {avisoDasTabelas(sugestao.atual, sugestao.sugerido) && (
-            <InfoBanner tone="warning">{avisoDasTabelas(sugestao.atual, sugestao.sugerido)}</InfoBanner>
-          )}
-          <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-text-2">
-            {compararRevisao(sugestao.atual, sugestao.sugerido).map((trecho, i) =>
-              trecho.tipo === "igual" ? (
-                <span key={i}>{trecho.texto}</span>
-              ) : trecho.tipo === "removido" ? (
-                <del key={i} className="bg-tint-danger-bg text-tint-danger-fg">
-                  <span className="sr-only">Removido: </span>
-                  {trecho.texto}
-                </del>
-              ) : (
-                <ins key={i} className="bg-tint-success-bg text-tint-success-fg no-underline">
-                  <span className="sr-only">Incluído: </span>
-                  {trecho.texto}
-                </ins>
-              ),
-            )}
-          </p>
-          <span className="flex gap-2">
-            <Button size="sm" onClick={() => aceitar(sugestao)}>
-              Aceitar
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => descartar(sugestao)}>
-              Descartar
-            </Button>
-          </span>
-        </article>
+        <SugestaoNaTela
+          key={sugestao.secaoId}
+          sugestao={sugestao}
+          itens={atender.itens}
+          abertos={sugestao.atendidos ? 0 : atender.abertosNa(sugestao.secaoId)}
+          desatualizada={sugestao.secaoId === aceitando ? null : motivoDaDesatualizada(sugestao, secoes)}
+          refazendo={refazendo.has(sugestao.secaoId)}
+          onAceitar={() => aceitar(sugestao)}
+          onDescartar={() => descartar(sugestao)}
+          onRefazer={() => void refazer(sugestao.secaoId, sugestao.atendidos ? "atender" : "revisar", sugestao)}
+          onAtender={
+            atender.podeAtender(sugestao.secaoId)
+              ? () => void refazer(sugestao.secaoId, "atender", sugestao)
+              : undefined
+          }
+        />
       ))}
     </section>
   )
@@ -378,23 +470,18 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
   const percorrer = async (
     parar: { current: boolean },
     setAndamento: (andamento: Andamento) => void,
+    so?: string,
   ): Promise<Resultado> => {
-    const parcial: Resultado = {
-      modo: "atender",
-      sugestoes: [],
-      semMudanca: 0,
-      falhas: [],
-      grandes: [],
-      vazias: [],
-      naoAtendidos: [],
-    }
+    const parcial: Resultado = { ...VAZIO, modo: "atender", sugestoes: [], semMudanca: [], falhas: [], naoAtendidos: [] }
     let esgotado = false
-    for (const [indice, apontada] of apontadas.entries()) {
+    const daVez = so === undefined ? apontadas : apontadas.filter(({ secaoId }) => secaoId === so)
+    for (const [indice, apontada] of daVez.entries()) {
       if (parar.current) break
       const secao = secoes.find((s) => s.id === apontada.secaoId)!
-      setAndamento({ indice: indice + 1, total: apontadas.length, titulo: secao.titulo, atendendo: true })
+      let lidas: RascunhoEtpComFontes["secoesLidas"]
+      setAndamento({ indice: indice + 1, total: daVez.length, titulo: secao.titulo, atendendo: true })
       const naoAtendido = (item: ApontamentoDoDocumento, motivo: string) =>
-        parcial.naoAtendidos.push(`${secao.titulo}, ${rotuloDoItem(item)}: ${motivo}`)
+        parcial.naoAtendidos.push({ secaoId: secao.id, linha: `${secao.titulo}, ${rotuloDoItem(item)}: ${motivo}` })
       let texto = secao.conteudo
       let trocados: string[] = []
       const recusas = new Map<string, string>()
@@ -411,14 +498,14 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
           trocados = troca.apontamentoIds
           troca.recusados.forEach((recusado) => recusas.set(recusado.apontamentoId, recusado.motivo))
         } catch (erro) {
-          parcial.falhas.push(secao.titulo)
+          parcial.falhas.push({ secaoId: secao.id, titulo: secao.titulo })
           parcial.erro ??= (erro as Error).message
           continue
         }
       }
       const sobra = apontada.itens.filter((item) => !trocados.includes(item.apontamento.id))
       let porIa: string[] = []
-      let propostaId: string | undefined
+      let daIa: Partial<Sugestao> = {}
       const motivoDaIa = esgotado
         ? MOTIVO_DO_LIMITE_ESGOTADO
         : textoGrandeDemaisParaAIa(texto)
@@ -434,7 +521,8 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
           if (revisaoMudouOTexto(texto, revisao.content)) {
             texto = semLinhasEmBranco(revisao.content)
             porIa = revisao.apontamentoIds ?? []
-            propostaId = revisao.proposalId
+            daIa = comFontes(revisao)
+            lidas = revisao.secoesLidas
           } else if (revisao.proposalId) {
             // A IA não mudou nada: a proposta não tem o que aceitar.
             rejeitar(secao.id, revisao.proposalId)
@@ -443,6 +531,7 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
           if (ehLimiteDaIa(erro)) esgotado = true
           const motivo = ehLimiteDaIa(erro) ? MOTIVO_DO_LIMITE_ESGOTADO : (erro as Error).message
           sobra.forEach((item) => falhasDaIa.set(item.apontamento.id, motivo))
+          parcial.semResposta ??= motivo
         }
       }
       // O motivo mais preciso primeiro: o erro da IA, a recusa da troca, por que a IA não foi, e por fim a IA sem mudar.
@@ -459,11 +548,12 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
           titulo: secao.titulo,
           atual: secao.conteudo,
           sugerido: texto,
-          ...(propostaId ? { propostaId } : {}),
+          apoio: apoioDaSugestao(secoes, tipo, lidas),
+          ...daIa,
           atendidos: { trocados, porIa },
         })
       } else {
-        parcial.semMudanca++
+        parcial.semMudanca.push(secao.id)
       }
     }
     return parcial
@@ -481,6 +571,8 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
     haAbertos: abertos(itens).length > 0,
     semSecao: abertosSemSecao(itens).length,
     motivo,
+    abertosNa: (secaoId: string) => abertos(itens).filter((item) => item.apontamento.secaoAlvo?.codigo === secaoId).length,
+    podeAtender: (secaoId: string) => apontadas.some((apontada) => apontada.secaoId === secaoId),
     percorrer,
     rejeitar,
     aMarcar: itens.filter((item) => aMarcar.includes(item.apontamento.id) && item.apontamento.situacao === "aberto"),
@@ -488,28 +580,4 @@ function useModoAtender(processoId: string, tipo: TipoDocumento, secoes: SecaoDo
     marcados: (ids: string[]) =>
       setAMarcar((atuais) => (ids.length === 0 ? [] : atuais.filter((id) => !ids.includes(id)))),
   }
-}
-
-/** Os itens que a sugestão atende: os trocados pelo "onde se lê" e os da IA. */
-function ItensAtendidos({
-  atendidos,
-  itens,
-}: {
-  atendidos: { trocados: string[]; porIa: string[] }
-  itens: ApontamentoDoDocumento[]
-}) {
-  const linha = (rotulo: string, ids: string[]) => {
-    const dos = itens.filter((item) => ids.includes(item.apontamento.id))
-    return dos.length === 0 ? null : (
-      <li>
-        {rotulo}: {dos.map(rotuloDoItem).join("; ")}
-      </li>
-    )
-  }
-  return (
-    <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-xs text-text-3">
-      {linha("Trocado pelo Onde se Lê", atendidos.trocados)}
-      {linha("Atendido pela IA", atendidos.porIa)}
-    </ul>
-  )
 }

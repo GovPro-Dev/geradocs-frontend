@@ -122,7 +122,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   // Sem pesquisa de preços, o preço de referência vem vazio (§166); o teste que precisa dele o troca.
   http.get(`${API}/procurement-processes/:id/price-reference`, () =>
-    HttpResponse.json({ items: [], total: 0, complete: false }),
+    HttpResponse.json({ items: [], total: 0, complete: false, preliminary: false }),
   ),
   // O valor da contratação (§175): sem pesquisa, vale o declarado no processo do caminho feliz.
   http.get(`${API}/procurement-processes/:id/contract-value`, () =>
@@ -131,8 +131,10 @@ export const handlers = [
       source: "DECLARED",
       declared: processoApi.estimatedValue,
       declaredDiffers: false,
+      preliminary: false,
     }),
   ),
+  http.get(`${API}/procurement-processes/:id/instrument-decisions`, () => HttpResponse.json({})),
   http.get(`${API}/procurement-processes/:id/confidential-budget`, () => HttpResponse.json({ confidential: false })),
   http.get(`${API}/procurement-processes/:id/market-examples`, () => HttpResponse.json({ count: 0, text: "" })),
   // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
@@ -142,6 +144,8 @@ export const handlers = [
   ),
   // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
   http.get(`${API}/procurement-processes/:id/price-research/supplier-requests`, () => HttpResponse.json([])),
+  // As buscas de preço já feitas (§199): nenhuma.
+  http.get(`${API}/procurement-processes/:id/price-research/searches`, () => HttpResponse.json({ searches: [] })),
   http.get(`${API}/price-search/research-norm`, () =>
     HttpResponse.json({ configured: null, effective: conferenciaNeutraApi.norm }),
   ),
@@ -210,18 +214,24 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/archive-suggestions`, () => HttpResponse.json([])),
   // Os avisos sem IA (ADR-115 do back-end): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/warnings`, () =>
-    HttpResponse.json({ warnings: [], coherence: [] }),
+    HttpResponse.json({ warnings: [], coherence: [], research: [] }),
   ),
   // O texto de outros documentos na seção (ADR-163 do back-end): por padrão, nada a trazer nem mudado.
   http.get(`${API}/procurement-processes/:id/documents/:tipo/sections/:secao/reuse`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/check`, () => HttpResponse.json([])),
   http.get(`${API}/procurement-processes/:id/documents/:tipo/reuse-changes`, () => HttpResponse.json([])),
+  // Os contextos da contratação (ADR-061): nenhum confirmado. O edital e o aviso perguntam na etapa final (§199).
+  http.get(`${API}/procurement-processes/:id/contracting-contexts`, () =>
+    HttpResponse.json({ catalogVersion: "2026-11", contexts: [], natures: [] }),
+  ),
   // As condições da compra que os documentos já dizem (§180): nenhum documento disse nada.
   http.get(`${API}/procurement-processes/:id/purchase-conditions`, () => HttpResponse.json([])),
   // As alternativas de mercado do ETP (§181): por padrão, nenhuma. Quem testa a solução escolhida declara a sua.
   http.get(`${API}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])),
   // As alternativas que saíram de uma compra do PNCP e os CNPJs do órgão (§182): por padrão, nenhum.
   http.get(`${API}/procurement-processes/:id/alternative-sources`, () => HttpResponse.json([])),
+  // As contratações ligadas a cada alternativa (§199): por padrão, nenhuma.
+  http.get(`${API}/procurement-processes/:id/alternative-prices`, () => HttpResponse.json([])),
   http.get(`${API}/price-search/own-buyers`, () => HttpResponse.json({ buyers: [], suggestions: [], max: 60 })),
 ]
 

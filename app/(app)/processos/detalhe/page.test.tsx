@@ -517,6 +517,16 @@ describe("a capa do processo: o valor estimado (§177)", () => {
 
     expect(await screen.findByText("Da pesquisa de preços")).toBeInTheDocument()
     expect(campo()).toHaveTextContent("R$ 300.000,00")
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument()
+  })
+
+  it("com a Cotação por concluir, diz que o valor da pesquisa é preliminar (§199)", async () => {
+    comOProcesso(processoApi)
+    comValorDaContratacao(300000, "PRICE_RESEARCH", { preliminary: true })
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços.")).toBeInTheDocument()
+    expect(campo()).toHaveTextContent("Valor preliminar: falta concluir a Cotação com estes preços.")
   })
 
   it("sem pesquisa completa, segue o declarado, sem outra frase", async () => {

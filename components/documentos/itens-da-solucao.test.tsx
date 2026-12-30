@@ -119,7 +119,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
   it("a IA propõe, a pessoa confere, desfaz ou completa o que falta", async () => {
     comProposta(() => HttpResponse.json({ items: [
       { description: "Página impressa", unit: "Página", quantity: null, calculation: null, replaces: ["t1"],
-        note: "Informe quantas páginas cada toner rende." },
+        note: "Informe quantas páginas cada toner rende.", premises: [] },
     ] }))
     abrir()
     await userEvent.click(await botao("Cotar Outros Itens"))
@@ -141,7 +141,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     servidor.use(http.post(`${RAIZ}/market-alternatives/:a/items/proposal`, async () => {
       await espera
       return HttpResponse.json({ items: [
-        { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null },
+        { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null, premises: [] },
       ] })
     }))
     abrir()
@@ -186,7 +186,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
   it("o aviso do que falta sai com a quantidade informada, e volta se ela for apagada", async () => {
     comProposta(() => HttpResponse.json({ items: [
       { description: "Página impressa", unit: "Página", quantity: null, calculation: null, replaces: ["t1"],
-        note: "Informe quantas páginas cada toner rende." },
+        note: "Informe quantas páginas cada toner rende.", premises: [] },
     ] }))
     abrir()
     await userEvent.click(await botao("Cotar Outros Itens"))
@@ -238,7 +238,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
 
   it("a marca de item que saiu dos DFDs com o formulário aberto não vai ao servidor", async () => {
     comProposta(() => HttpResponse.json({ items: [
-      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: ["t1", "saiu"], note: null },
+      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: ["t1", "saiu"], note: null, premises: [] },
     ] }))
     abrir()
     await userEvent.click(await botao("Cotar Outros Itens"))
@@ -263,7 +263,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
   it("a IA que leu só parte da demanda avisa junto da proposta, e também quando não propõe nada (decisão 183)", async () => {
     const aviso = "A IA leu só os 100 primeiros itens da demanda. Itens de fora: 1, a partir de “Item 101”. Confira-os antes de salvar."
     comProposta(() => HttpResponse.json({ warnings: [aviso], items: [
-      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null },
+      { description: "Página impressa", unit: "Página", quantity: 5, calculation: null, replaces: [], note: null, premises: [] },
     ] }))
     abrir()
     await userEvent.click(await botao("Cotar Outros Itens"))
@@ -276,6 +276,15 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     await userEvent.click(await botao("Propor com IA"))
     expect(await screen.findByText(aviso)).toBeInTheDocument()
     expect(screen.queryByText(/Proposta da IA/)).not.toBeInTheDocument()
+  })
+
+  it("o que ficou fora do que a IA leu vem com a frase inteira, como o servidor a escreveu (§199)", async () => {
+    const aviso = "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas “(Se for o caso)” ainda não escolhidas."
+    comProposta(() => HttpResponse.json({ warnings: [aviso], items: [] }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    expect(await screen.findByText(aviso)).toBeInTheDocument()
   })
 
   it("sem IA na instalação, só o preenchimento à mão", async () => {
@@ -344,5 +353,30 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Item/ }, ESPERA))
     expect(await screen.findByRole("option", { name: /Página impressa/ })).toBeInTheDocument()
     expect(screen.queryByRole("option", { name: /Toner/ })).not.toBeInTheDocument()
+  })
+
+  it("cada número da conta que não é da demanda mostra o trecho de onde veio", async () => {
+    comProposta(() => HttpResponse.json({
+      items: [{
+        description: "Página impressa", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: [],
+        premises: [{ number: "2.500", source: "cada toner rende 2.500 páginas" }],
+      }],
+      warnings: [],
+    }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    const origens = await screen.findByRole("list", { name: "De onde vêm os números da conta" })
+    expect(origens).toHaveTextContent("2.500: “cada toner rende 2.500 páginas”")
+  })
+
+  it("a proposta que veio só com avisos não diz que a solução compra o que os DFDs pediram", async () => {
+    comProposta(() => HttpResponse.json({ items: [], warnings: ["Descartado “Toner”: a conta não fecha."] }))
+    abrir()
+    await userEvent.click(await botao("Cotar Outros Itens"))
+    await userEvent.click(await botao("Propor com IA"))
+    expect(await screen.findByText("A IA não propôs itens. Veja o motivo no aviso.")).toBeInTheDocument()
+    expect(screen.getByText("Descartado “Toner”: a conta não fecha.")).toBeInTheDocument()
+    expect(screen.queryByText(/esta solução compra o que os DFDs pediram/)).not.toBeInTheDocument()
   })
 })

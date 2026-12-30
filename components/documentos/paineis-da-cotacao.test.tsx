@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { NavegacaoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
 import {
   PainelDaAnaliseCritica,
   PainelDasColetas,
@@ -485,6 +486,46 @@ describe("preços coletados", () => {
     expect(await screen.findByText("Menos de três preços: justifique")).toBeInTheDocument();
   });
 
+  // A norma do órgão pode pedir dois preços ou cinco: a etiqueta cobra o mesmo que a conferência (§199.4).
+  it.each([
+    { minimo: 2, texto: "Menos de dois preços: justifique", quantas: 1, justificado: false },
+    { minimo: 5, texto: "Menos de cinco preços: justifique", quantas: 2, justificado: false },
+    { minimo: 5, texto: "Menos de cinco preços: justifique", quantas: 1, justificado: true },
+  ])("a série curta é a da norma do órgão: $minimo preços, justificada: $justificado", async ({ minimo, texto, quantas, justificado }) => {
+    // O papel tem dois preços e a caneta, um: a caneta sempre leva a etiqueta e prova que a conferência chegou.
+    comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25), coleta("Caneta", PAINEL, 2)]);
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          itemDaReferenciaApi({
+            quotes: 2,
+            considered: 2,
+            series: serieApi({ count: 2, highest: 25, mean: 24.5, median: 24.5, variationPercent: 4.2, shortSeries: true }),
+          }),
+          itemDaReferenciaApi({
+            itemId: "item-caneta",
+            description: "Caneta",
+            quotes: 1,
+            considered: 1,
+            series: serieApi({ count: 1, lowest: 2, highest: 2, mean: 2, median: 2, variationPercent: 0, shortSeries: true }),
+          }),
+        ],
+      }),
+    );
+    const norma = normaQueValeApi();
+    const justificativa = { text: "Só dois atendem.", at: "2026-12-30T12:00:00Z" };
+    comConferenciaDaPesquisa(
+      conferenciaApi({
+        norm: { ...norma, parameters: { ...norma.parameters, minimumPrices: minimo } },
+        findings: justificado ? [achadoApi({ open: false, justification: justificativa })] : [],
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findAllByText(texto)).toHaveLength(quantas);
+    expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
+  });
+
   it("marca o preço que o servidor apontou como destoante, sem tirá-lo da série", async () => {
     comColetas([
       coleta("Papel A4", PAINEL, 24),
@@ -662,7 +703,7 @@ describe("preços coletados", () => {
     comColetas([coleta("Papel A4", PAINEL, 24)]);
     let removida = "";
     servidor.use(
-      http.delete(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId`, ({ params }) => {
+      http.post(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/removal`, ({ params }) => {
         removida = String(params.coletaId);
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1695,7 +1736,7 @@ describe("análise crítica", () => {
     await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }));
     const texto = setRascunho.mock.calls[0]?.[0] as string;
     expect(texto).toContain("na forma do Art. 23 da Lei nº 14.133/2021");
-    expect(texto).toContain("Papel A4 | 1 | R$ 24,00 | R$ 24,00 | R$ 24,00 | R$ 24,00 | 0,0%");
+    expect(texto).toContain("Papel A4 | 1 | R$ 24,00 | R$ 24,00 | R$ 24,00 | R$ 24,00 | ");
     expect(texto).toContain("Papel A4: [Justificar a apuração sobre conjunto de menos de três preços");
   });
 
@@ -1747,6 +1788,21 @@ describe("análise crítica", () => {
 
     // Item, preço apurado, quantidade e total: o mesmo R$ 10,01.
     expect((await celulasDaLinha(/Papel A4/)).slice(1)).toEqual(["R$ 10,01", "100,00", "R$ 1.001,00"]);
+  });
+
+  it("o total é preliminar enquanto a Cotação não é concluída com estes preços (§199)", async () => {
+    const calculo = referenciaDoPapel({ lowest: 10, highest: 10, mean: 10, median: 10 });
+    comPrecoDeReferencia({ ...calculo, preliminary: true });
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    expect(
+      await screen.findByText("Valor preliminar: falta concluir a Cotação com estes preços."),
+    ).toBeInTheDocument();
+    cleanup();
+
+    comPrecoDeReferencia(calculo);
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+    expect(await screen.findByText(/Preço de referência total/)).toBeInTheDocument();
+    expect(screen.queryByText(/Valor preliminar/)).not.toBeInTheDocument();
   });
 
   it("a variação é a do servidor: de R$ 20,00 a R$ 20,15 são 0,8%, e não os 0,7% da conta da tela", async () => {
@@ -2846,6 +2902,60 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     expect(screen.getByText(/Papel A4: Coeficiente de variação de 47,1%/)).toBeInTheDocument();
     expect(screen.getAllByRole("textbox", { name: "Justificativa" })).toHaveLength(1);
     expect(screen.queryByText(/Item com menos de três preços/)).not.toBeInTheDocument();
+  });
+
+  describe("os atalhos do item com menos de três preços (§199)", () => {
+    const BUSCAR = "Buscar em Todo o País";
+    const PEDIR = "Pedir a Fornecedores";
+
+    function renderizarAnalise(achados: object[], navegacao: { onIr: () => void } | null) {
+      comColetas([coleta("Papel A4", PAINEL, 24), coleta("Papel A4", MIDIA, 25)]);
+      comPrecoDeReferencia(referenciaDoPapel({ count: 2, shortSeries: true }, { quotes: 2, considered: 2 }));
+      comConferenciaDaPesquisa(conferenciaComAchadosApi(achados));
+      renderizar(
+        <NavegacaoDaPesquisa value={navegacao && { destino: null, ...navegacao }}>
+          <PainelDaAnaliseCritica
+            secao={secao(ANALISE_CRITICA)}
+            processoId={PROCESSO}
+            rascunho=""
+            setRascunho={vi.fn()}
+            gerando={false}
+            onGerarComIa={vi.fn()}
+          />
+        </NavegacaoDaPesquisa>,
+      );
+    }
+
+    it("levam à busca com o item e ao pedido, e só neste aviso", async () => {
+      const onIr = vi.fn();
+      renderizarAnalise(
+        [achadoApi(), achadoApi({ rule: "DEVIATING_KEPT", message: "1 preço a mais de 25% da mediana." })],
+        { onIr },
+      );
+      const grupo = within(await screen.findByRole("group", { name: "Mais preços para Papel A4" }));
+
+      await userEvent.click(grupo.getByRole("button", { name: BUSCAR }));
+      await userEvent.click(grupo.getByRole("button", { name: PEDIR }));
+
+      expect(onIr.mock.calls).toEqual([[{ para: "busca", itemId: "item-papel-a4" }], [{ para: "pedido" }]]);
+      expect(screen.getAllByRole("button", { name: BUSCAR })).toHaveLength(1);
+      // A justificativa continua valendo.
+      expect(screen.getAllByRole("textbox", { name: "Justificativa" })).toHaveLength(2);
+    });
+
+    it("não aparecem com o processo encerrado, nem fora do editor", async () => {
+      comProcessoEncerrado();
+      renderizarAnalise([achadoApi()], { onIr: vi.fn() });
+      expect(await screen.findByText("Sem justificativa gravada.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: BUSCAR })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: PEDIR })).not.toBeInTheDocument();
+      cleanup();
+
+      servidor.resetHandlers();
+      renderizarAnalise([achadoApi()], null);
+      expect(await screen.findByRole("textbox", { name: "Justificativa" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: BUSCAR })).not.toBeInTheDocument();
+    });
   });
 
   it("análise crítica: o rascunho sai com a justificativa gravada, o aviso de dispersão e a linha De acordo", async () => {

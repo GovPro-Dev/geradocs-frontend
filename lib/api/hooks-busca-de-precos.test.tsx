@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   useBuscaDePrecos,
+  useBuscasRealizadas,
   useColetasDoProcesso,
   useImportarPrecos,
   useMunicipioDeReferencia,
@@ -17,6 +18,7 @@ import {
   useTrocarMunicipioDeReferencia,
 } from "@/lib/api/hooks"
 import { ESPERA_DO_USO_MS } from "@/lib/dominio/busca-de-precos"
+import { buscaRealizadaApi, comBuscasRealizadas } from "@/lib/teste/buscas-realizadas"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { referenciaApi } from "@/lib/teste/preco-de-referencia"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -87,6 +89,34 @@ function comAPesquisa() {
 }
 
 describe("busca de preços", () => {
+  it("cada busca relê as buscas realizadas, porque ela mesma se grava; a que falhou também (§199)", async () => {
+    const feitas: object[] = []
+    servidor.use(
+      http.get(`${DO_ITEM}/public-prices`, () => {
+        feitas.push(buscaRealizadaApi())
+        return feitas.length === 1
+          ? HttpResponse.json(buscaApi())
+          : HttpResponse.json({ message: "Falha" }, { status: 500 })
+      }),
+    )
+    comBuscasRealizadas(() => feitas)
+    const { wrapper } = ambiente()
+    const { result, rerender } = renderHook(
+      ({ vez }: { vez: number }) => ({
+        feitas: useBuscasRealizadas(PROCESSO),
+        busca: useBuscaDePrecos(PROCESSO, ITEM, vez === 0 ? null : { codigo: "461819" }, vez),
+      }),
+      { wrapper, initialProps: { vez: 0 } },
+    )
+    await waitFor(() => expect(result.current.feitas.data).toEqual([]))
+
+    rerender({ vez: 1 })
+    await waitFor(() => expect(result.current.feitas.data).toHaveLength(1))
+    rerender({ vez: 2 })
+    await waitFor(() => expect(result.current.feitas.data).toHaveLength(2))
+    expect(result.current.busca.isError).toBe(true)
+  })
+
   it("não sai sem filtros nem sem item; sai com os dois, e de novo a cada vez", async () => {
     const pedidos = comBusca()
     const { wrapper } = ambiente()

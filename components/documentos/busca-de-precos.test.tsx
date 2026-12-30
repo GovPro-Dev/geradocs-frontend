@@ -1,7 +1,8 @@
 import { HttpResponse, http } from "msw";
 import { StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { NavegacaoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
 import { Providers } from "@/components/shared/providers";
 import { problema, processoApi } from "@/lib/teste/fixtures-api";
@@ -384,6 +385,84 @@ describe("busca", () => {
     expect(screen.queryByRole("button", { name: /Importar/ })).not.toBeInTheDocument();
   });
 
+  it("vazia com UF, Buscar em Todo o País refaz a mesma busca sem a UF, e o atalho sai", async () => {
+    comItens(TONER);
+    comSugestoes();
+    const respostas = [busca([]), busca([])];
+    const pedidos = comBusca(() => respostas.shift() ?? busca([candidato("1")]));
+    renderizarBusca();
+    await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
+    await escolherNo("UF do Órgão Comprador", "ES");
+    await escolherNo("Esfera", "Municipal");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Buscar em Todo o País" }));
+
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[0]).toMatchObject({ uf: "ES", sphere: "MUNICIPAL" });
+    expect(pedidos[1]).toEqual({ catalogCode: "484848", catalogKind: "MATERIAL", sphere: "MUNICIPAL", size: "500" });
+    expect(screen.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveTextContent("Todo o país");
+    expect(screen.getByRole("region", { name: "Buscar Preços em Base Pública" })).toHaveFocus();
+    // Já no país todo e ainda vazia: o atalho não teria o que mudar.
+    expect(await screen.findByText(/Nenhum preço para este código/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
+  });
+
+  it("vazia na Cotação, Pedir a Fornecedores leva ao quadro do pedido; fora do editor o atalho não aparece", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comBusca(() => busca([]));
+    const onIr = vi.fn();
+    const { unmount } = render(
+      <Providers>
+        <NavegacaoDaPesquisa value={{ destino: null, onIr }}>
+          <BuscaDePrecos processoId={PROCESSO} onFechar={() => {}} />
+        </NavegacaoDaPesquisa>
+      </Providers>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pedir a Fornecedores" }));
+    expect(onIr).toHaveBeenCalledWith({ para: "pedido" });
+    unmount();
+
+    await buscarOToner();
+    expect(await screen.findByText(/Nenhum preço para este código/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pedir a Fornecedores" })).not.toBeInTheDocument();
+  });
+
+  it("com a fonte fora do ar, ou com preço encontrado, não há atalho", async () => {
+    comItens(TONER);
+    comSugestoes();
+    const fora = busca([], { sources: [{ base: "COMPRAS_GOV_PRICE_SEARCH", state: "UNAVAILABLE", message: "Sem resposta.", fromCopy: false, read: 0, duplicates: 0, discarded: [], candidates: 0 }] });
+    const respostas = [fora];
+    comBusca(() => respostas.shift() ?? busca([candidato("1")]));
+    renderizarBusca();
+    await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
+    await escolherNo("UF do Órgão Comprador", "ES");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText("Sem resposta.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await linhaDoPreco("R$ 301,00");
+    expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
+  });
+
+  it("aberta por um atalho, já vem com o item escolhido, no país todo e com o foco", async () => {
+    comItens(TONER, PAPEL);
+    render(
+      <Providers>
+        <BuscaDePrecos processoId={PROCESSO} itemInicial={PAPEL.id} onFechar={() => {}} />
+      </Providers>,
+    );
+    const regiao = await screen.findByRole("region", { name: "Buscar Preços em Base Pública" });
+    expect(regiao).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toHaveValue("461819"));
+    expect(screen.getByRole("button", { name: "Item Pesquisado" })).toHaveTextContent("Papel A4 · RESMA");
+    expect(screen.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveTextContent("Todo o país");
+  });
+
   it("a recusa do servidor aparece com a frase dele", async () => {
     comItens(TONER);
     comSugestoes();
@@ -579,6 +658,7 @@ describe("marcas da IA", () => {
           candidato("2"),
           candidato("3"),
           candidato("4"),
+          candidato("5"),
         ],
         { triageAvailable: true },
       ),
@@ -588,6 +668,15 @@ describe("marcas da IA", () => {
       verdicts: [
         { recordId: "2", verdict: "INCOMPATIBLE", reason: "KIT_OR_BUNDLE", note: "É um kit com cilindro." },
         { recordId: "3", verdict: "DOUBTFUL", reason: "COMPATIBLE_PRODUCT" },
+        {
+          recordId: "4",
+          verdict: "DOUBTFUL",
+          reason: "INSUFFICIENT_DESCRIPTION",
+          note: "A fonte não diz.",
+          undetermined: true,
+          missing: "rendimento em páginas",
+          byRule: true,
+        },
       ],
     }));
     await buscarOToner();
@@ -599,10 +688,14 @@ describe("marcas da IA", () => {
     // A marca não impede: quem decide é o servidor.
     expect(kit.getByRole("checkbox")).toBeEnabled();
     expect((await linhaDoPreco("R$ 303,00")).getByText("IA: duvidoso, similar, e não o original")).toBeInTheDocument();
+    const semDado = await linhaDoPreco("R$ 304,00");
+    expect(semDado.getByText("Regra: falta dado para decidir")).toBeInTheDocument();
+    expect(semDado.getByText("Regra: A fonte não diz.")).toBeInTheDocument();
+    expect(semDado.getByText("Falta: rendimento em páginas")).toBeInTheDocument();
     // O que a IA não soube avaliar fica sem marca e não é pedido de novo.
-    expect((await linhaDoPreco("R$ 304,00")).queryByText(/^IA:/)).not.toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 305,00")).queryByText(/^(IA|Regra):/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("A IA está marcando os candidatos...")).not.toBeInTheDocument());
-    expect(pedidos).toEqual([["2", "3", "4"]]);
+    expect(pedidos).toEqual([["2", "3", "4", "5"]]);
   });
 
   it("no modo estrito do React a triagem termina: a frase some e as marcas aparecem", async () => {
@@ -627,6 +720,42 @@ describe("marcas da IA", () => {
     expect(await (await linhaDoPreco("R$ 301,00")).findByText("IA: compatível")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("A IA está marcando os candidatos...")).not.toBeInTheDocument());
     expect(pedidos).toEqual([["1", "2"]]);
+  });
+
+  it("com mais de um lote, um pedido só sai depois que o anterior responde, também no modo estrito", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comBusca(() => busca(Array.from({ length: 12 }, (_, i) => candidato(String(i + 1))), { triageAvailable: true }));
+    let emCurso = 0;
+    const pedidos: string[][] = [];
+    servidor.use(
+      http.post(`${DO_ITEM}/public-prices/triage`, async ({ request }) => {
+        const { recordIds } = (await request.json()) as { recordIds: string[] };
+        pedidos.push(recordIds);
+        emCurso += 1;
+        const ocupada = emCurso > 1;
+        await new Promise((pronto) => setTimeout(pronto, ocupada ? 0 : 60));
+        emCurso -= 1;
+        return HttpResponse.json(
+          ocupada
+            ? { state: "BUSY", message: "A IA está ocupada. Peça a triagem de novo em instantes.", verdicts: [] }
+            : { state: "DONE", verdicts: recordIds.map((recordId) => ({ recordId, verdict: "COMPATIBLE", reason: "SAME_OBJECT" })) },
+        );
+      }),
+    );
+    render(
+      <StrictMode>
+        <Providers>
+          <BuscaDePrecos processoId={PROCESSO} onFechar={() => {}} />
+        </Providers>
+      </StrictMode>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+
+    await waitFor(() => expect(screen.getAllByText("IA: compatível")).toHaveLength(12));
+    expect(screen.queryByText(/A IA está ocupada/)).not.toBeInTheDocument();
+    expect(pedidos.map((lote) => lote.length)).toEqual([10, 2]);
   });
 
   it("com o limite de IA esgotado, a busca segue sem as marcas: diz a frase, não pede de novo e importa", async () => {

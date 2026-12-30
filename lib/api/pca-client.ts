@@ -1,3 +1,4 @@
+import type { components } from "@/lib/api/gerado/v1";
 import "client-only";
 
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
@@ -29,7 +30,7 @@ export const FORMA_DA_PREVISAO: Record<FormaDaPrevisao, { rotulo: string; explic
   },
   ALARGADA: {
     rotulo: "Encontrado no PCA",
-    explicacao: "Apontado por aproximação. Confira se é este.",
+    explicacao: "Sugerido pela IA e confirmado por você.",
   },
   DECLARADA: {
     rotulo: "Informado por você",
@@ -68,6 +69,27 @@ export interface AchadoDoPca {
    * Agora cada item responde pela sua (ADR-038).
    */
   notaDeclarada?: string;
+  /** O item parecido do plano, a confirmar, quando a busca não achou correspondência. */
+  parecido?: ItemParecidoDoPca;
+}
+
+export interface ItemParecidoDoPca {
+  /** O que se envia ao confirmar: o código ou, no plano que não numera, a descrição. */
+  referencia: string;
+  codigo?: string;
+  descricao: string;
+}
+
+export interface SugestaoDoPca extends ItemParecidoDoPca {
+  demanda: string;
+  unidade?: string;
+  motivo: string;
+}
+
+export interface SugestoesDoPca {
+  itens: SugestaoDoPca[];
+  /** O que a IA não leu. */
+  avisos: string[];
 }
 
 export interface VerificacaoPca {
@@ -128,6 +150,7 @@ interface VerificacaoApi {
     quantity?: number;
     estimatedValue?: number;
     declaredNote?: string;
+    suggestion?: { itemCode: string; code?: string; description: string };
   }[];
   valueComparison?: {
     planned: number;
@@ -166,6 +189,15 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
       quantidade: achado.quantity,
       valorEstimado: achado.estimatedValue,
       notaDeclarada: achado.declaredNote,
+      ...(achado.suggestion
+        ? {
+            parecido: {
+              referencia: achado.suggestion.itemCode,
+              codigo: achado.suggestion.code,
+              descricao: achado.suggestion.description,
+            },
+          }
+        : {}),
     })),
     comparacao: resposta.valueComparison
       ? {
@@ -232,6 +264,14 @@ export async function verificacaoDoProcesso(processoId: string): Promise<Verific
   );
 }
 
+export interface PrevisaoDeclarada {
+  demanda: string;
+  codigo: string;
+  nota?: string;
+  /** A IA apontou o item, e a pessoa confirmou. */
+  sugeridoPelaIa?: boolean;
+}
+
 /**
  * O servidor informa o item do PCA de **uma** demanda que a busca não encontrou.
  *
@@ -241,7 +281,7 @@ export async function verificacaoDoProcesso(processoId: string): Promise<Verific
  */
 export async function declararPrevisao(
   processoId: string,
-  entrada: { demanda: string; codigo: string; nota?: string },
+  entrada: PrevisaoDeclarada,
 ): Promise<VerificacaoPca> {
   return mapear(
     await requisicaoProtegida<VerificacaoApi>(
@@ -252,8 +292,28 @@ export async function declararPrevisao(
           demand: entrada.demanda,
           itemCode: entrada.codigo,
           note: entrada.nota?.trim() ? entrada.nota.trim() : null,
+          ...(entrada.sugeridoPelaIa ? { suggestedByAi: true } : {}),
         }),
       },
     ),
   );
+}
+
+/** A IA procura no plano o item que abrange cada demanda sem previsão. Não grava: a pessoa confirma um a um. */
+export async function sugerirItensDoPca(processoId: string): Promise<SugestoesDoPca> {
+  const resposta = await requisicaoProtegida<components["schemas"]["PcaSuggestionsResponse"]>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/pca/suggestions`,
+    { method: "POST" },
+  );
+  return {
+    itens: resposta.items.map((item) => ({
+      demanda: item.demand,
+      referencia: item.itemCode,
+      codigo: item.code,
+      descricao: item.description,
+      unidade: item.unit,
+      motivo: item.reason,
+    })),
+    avisos: resposta.warnings,
+  };
 }

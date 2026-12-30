@@ -2,10 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ReactNode } from "react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   useAtualizarProcesso,
+  useDeclararEstimativa,
   useDeclararIndiceDeAtualizacao,
   useExemplosDeMercado,
   useGerarDocumento,
@@ -23,6 +24,7 @@ const PROCESSO = processoApi.id
 function ambiente() {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return {
+    cliente,
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={cliente}>{children}</QueryClientProvider>
     ),
@@ -50,7 +52,7 @@ describe("o valor da contratação nas telas", () => {
     comValorQueMuda()
     const { result } = renderHook(
       () => ({ valor: useValorDaContratacao(PROCESSO), gravacao: useAtualizarProcesso() }),
-      ambiente(),
+      { wrapper: ambiente().wrapper },
     )
     await waitFor(() => expect(result.current.valor.data?.valor).toBe(1000))
     act(() => result.current.gravacao.mutate({ id: PROCESSO, valorEstimado: "10,00" }))
@@ -66,7 +68,7 @@ describe("o valor da contratação nas telas", () => {
     )
     const { result } = renderHook(
       () => ({ valor: useValorDaContratacao(PROCESSO), gravacao: useDeclararIndiceDeAtualizacao(PROCESSO) }),
-      ambiente(),
+      { wrapper: ambiente().wrapper },
     )
     await waitFor(() => expect(result.current.valor.data?.valor).toBe(1000))
     act(() => result.current.gravacao.mutate("IPCA"))
@@ -77,18 +79,43 @@ describe("o valor da contratação nas telas", () => {
     comValorQueMuda()
     const { result } = renderHook(
       () => ({ valor: useValorDaContratacao(PROCESSO), geracao: useGerarDocumento() }),
-      ambiente(),
+      { wrapper: ambiente().wrapper },
     )
     await waitFor(() => expect(result.current.valor.data?.valor).toBe(1000))
     act(() => result.current.geracao.mutate({ processoId: PROCESSO, tipo: "Cotação" }))
     await waitFor(() => expect(result.current.valor.data?.valor).toBe(2000))
   })
 
+  it("o preço que muda relê as seções da Cotação, que podem ter ficado com o preço antigo, e a lista (§199)", async () => {
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation/update-index`, () =>
+        HttpResponse.json(referenciaApi()),
+      ),
+      http.put(`${urlDaApi}/procurement-processes/:id/price-estimation`, () => HttpResponse.json(processoApi)),
+    )
+    const { wrapper, cliente } = ambiente()
+    const releu = vi.spyOn(cliente, "invalidateQueries")
+    const { result } = renderHook(
+      () => ({ indice: useDeclararIndiceDeAtualizacao(PROCESSO), forma: useDeclararEstimativa() }),
+      { wrapper },
+    )
+    const relidas = () => releu.mock.calls.map(([filtro]) => filtro?.queryKey)
+    for (const gravar of [
+      () => result.current.indice.mutateAsync("INPC"),
+      () => result.current.forma.mutateAsync({ processoId: PROCESSO, metodo: "media" }),
+    ]) {
+      releu.mockClear()
+      await act(async () => void (await gravar()))
+      expect(relidas()).toContainEqual(["secoes", PROCESSO, "Cotação"])
+      expect(relidas()).toContainEqual(["processos"])
+    }
+  })
+
   it("sem processo aberto nada é pedido, e os exemplos vêm prontos para a seção", async () => {
     comExemplosDeMercado(1, "tabela")
     const { result } = renderHook(
       () => ({ vazio: useExemplosDeMercado(""), exemplos: useExemplosDeMercado(PROCESSO) }),
-      ambiente(),
+      { wrapper: ambiente().wrapper },
     )
     await waitFor(() => expect(result.current.exemplos.data).toEqual({ quantidade: 1, texto: "tabela" }))
     expect(result.current.vazio.fetchStatus).toBe("idle")

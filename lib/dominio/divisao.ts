@@ -1,4 +1,4 @@
-import type { DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino, SugestaoDaIa } from "@/lib/types"
+import type { CausaDoSemLugar, DestinoDoBloco, PropostaDeDivisao, SecaoDeDestino, SugestaoDaIa, TrechoParaColocar } from "@/lib/types"
 
 /**
  * A conferência da divisão do documento feito fora (ADR-129 do back-end): os
@@ -106,16 +106,24 @@ export function blocosDaProposta(proposta: PropostaDeDivisao, cortes: readonly n
 /**
  * Aplica as sugestões da IA aos destinos de agora. A sugestão para o texto
  * antes do primeiro título troca as partes dele de uma vez; a parte do começo
- * sem sugestão fica com o destino que tinha. O resto não muda.
+ * sem sugestão fica com o destino que tinha. O trecho para colocar fica sem
+ * destino, cortado do vizinho, até o servidor escolher. O resto não muda.
  */
 export function comSugestoes(
   destinos: ReadonlyMap<string, DestinoDoBloco>,
   cortes: readonly number[],
   sugestoes: SugestaoDaIa[],
-): { destinos: Map<string, DestinoDoBloco>; cortes: number[]; motivos: Map<string, string> } {
+  paraColocar: TrechoParaColocar[] = [],
+): {
+  destinos: Map<string, DestinoDoBloco>
+  cortes: number[]
+  motivos: Map<string, string>
+  causas: Map<string, CausaDoSemLugar>
+} {
   const novos = new Map(destinos)
   const motivos = new Map<string, string>()
-  const doPreambulo = sugestoes.filter((sugestao) => sugestao.bloco === 0)
+  const causas = new Map<string, CausaDoSemLugar>()
+  const doPreambulo = [...sugestoes, ...paraColocar].filter((parte) => parte.bloco === 0)
   let novosCortes = [...cortes]
   if (doPreambulo.length > 0) {
     const doComeco = destinos.get(chaveDa(0))
@@ -128,7 +136,12 @@ export function comSugestoes(
     novos.set(chave, sugestao.destino)
     motivos.set(chave, sugestao.motivo)
   }
-  return { destinos: novos, cortes: novosCortes, motivos }
+  for (const trecho of paraColocar) {
+    const chave = chaveDa(trecho.bloco, trecho.inicio)
+    novos.delete(chave)
+    causas.set(chave, trecho.causa)
+  }
+  return { destinos: novos, cortes: novosCortes, motivos, causas }
 }
 
 /**

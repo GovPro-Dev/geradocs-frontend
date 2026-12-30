@@ -28,7 +28,7 @@ import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
  * Os três valores do processo.
  *
  * <p>Eles têm estatutos jurídicos diferentes — estimativa preliminar do DFD
- * (Decreto 10.947/2022, Art. 8º, IV), valor declarado na abertura e valor
+ * (Decreto 10.947/2022, Art. 8º, IV), valor declarado no processo e valor
  * apurado na pesquisa (Art. 23) —, e a plataforma os tratava como três números
  * soltos que nunca conversavam.
  *
@@ -163,7 +163,7 @@ describe("conciliação de valores", () => {
     comDemanda([item])
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
 
-    expect(await screen.findByText("Declarado na abertura")).toBeInTheDocument()
+    expect(await screen.findByText("Declarado no processo")).toBeInTheDocument()
     expect(screen.getByText("Decreto 10.947/2022, Art. 8º, IV")).toBeInTheDocument()
     expect(screen.getByText("Nenhum item pesquisado")).toBeInTheDocument()
     // 100 resmas × R$ 25,00 preliminares = R$ 2.500,00, igual ao declarado.
@@ -432,7 +432,7 @@ describe("conciliação de valores", () => {
           "Não foi possível calcular o preço de referência. O cálculo do preço de referência falhou.",
         ),
       ).toBeInTheDocument()
-      expect(valor("Declarado na abertura").getByText("R$ 1.000,00")).toBeInTheDocument()
+      expect(valor("Declarado no processo").getByText("R$ 1.000,00")).toBeInTheDocument()
       expect(valor("Estimativa preliminar dos DFDs").getByText("R$ 2.500,00")).toBeInTheDocument()
       // A capa não sabe o que a pesquisa apurou: não mostra zero nem diz que nada foi pesquisado.
       expect(valor("Apurado na pesquisa").getByText(SEM_VALOR)).toBeInTheDocument()
@@ -557,7 +557,22 @@ describe("o valor que vale nos documentos (§175)", () => {
     comValorDaContratacao(2500, "DECLARED")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
     expect(await screen.findByText("Vale nos Documentos")).toBeInTheDocument()
-    expect(valeNoCartaoDe("Declarado na abertura")).toBeInTheDocument()
+    expect(valeNoCartaoDe("Declarado no processo")).toBeInTheDocument()
+  })
+
+  it("o apurado com a Cotação por concluir é preliminar, e sem item apurado nada é dito (§199)", async () => {
+    comDemanda([item])
+    comPrecoDeReferencia(referenciaApi({ preliminary: true }))
+    comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
+    const { unmount } = renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    const cartao = (await screen.findByText("Apurado na pesquisa")).parentElement!
+    expect(within(cartao).getByText("Valor Preliminar")).toBeInTheDocument()
+    unmount()
+
+    comPrecoDeReferencia(referenciaSemMetodoApi({ preliminary: true }))
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    expect(await screen.findByText("Apurado na pesquisa")).toBeInTheDocument()
+    expect(screen.queryByText("Valor Preliminar")).not.toBeInTheDocument()
   })
 
   it("sem valor nenhum não aponta nenhum dos três", async () => {
@@ -565,7 +580,7 @@ describe("o valor que vale nos documentos (§175)", () => {
     comPrecoDeReferencia(referenciaSemMetodoApi())
     comValorDaContratacao(0, "NONE")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={0} />)
-    expect(await screen.findByText("Declarado na abertura")).toBeInTheDocument()
+    expect(await screen.findByText("Declarado no processo")).toBeInTheDocument()
     expect(screen.queryByText("Vale nos Documentos")).not.toBeInTheDocument()
   })
 })

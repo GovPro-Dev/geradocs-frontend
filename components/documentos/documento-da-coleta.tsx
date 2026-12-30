@@ -103,7 +103,8 @@ export function DocumentoDaColeta({
         </>
       ) : (
         <>
-          <Tag tone="warning">Sem documento de suporte</Tag>
+          {/* A cópia do registro guardada na importação já é a prova do preço (§199). */}
+          {!coleta.origem?.resumoDoRegistro && <Tag tone="warning">Sem documento de suporte</Tag>}
           {!somenteLeitura && (
             <FileButton
               accept={FORMATOS_DO_SUPORTE}

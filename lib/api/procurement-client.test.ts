@@ -59,6 +59,23 @@ describe("listarProcessos", () => {
     expect(resultado.itens[0]?.valorEstimado).toBe(485000)
   })
 
+  it("traz o valor da contratação, que vem só na lista, ao lado do declarado (§199)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes`, () =>
+        HttpResponse.json(
+          pagina([
+            { ...processoApi, contractValue: 512340.5, contractValueSource: "PRICE_RESEARCH" },
+            { ...processoApi, contractValue: null, contractValueSource: "NONE" },
+          ]),
+        ),
+      ),
+    )
+    const { listarProcessos } = await carregarClienteLimpo()
+    const { itens } = await listarProcessos({})
+    expect(itens[0]).toMatchObject({ valorEstimado: 485000, valorDaContratacao: 512340.5 })
+    expect(itens[1]).not.toHaveProperty("valorDaContratacao")
+  })
+
   it("mantém a ordem do servidor e traz a última movimentação da trilha", async () => {
     // O servidor ordena pela trilha; a interface não reordena por conta própria.
     const mexidoAgora = {
@@ -336,8 +353,9 @@ describe("alternativas de mercado", () => {
       }),
       http.post(`${urlDaApi}/procurement-processes/processo/market-alternatives/alt-1/items/proposal`, () =>
         HttpResponse.json({ items: [
-          { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null },
-          { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses." },
+          { description: "Página", unit: "Página", quantity: 100000, calculation: "40 × 2.500 = 100.000", replaces: ["t1"], note: null,
+            premises: [{ number: "2.500", source: "rende 2.500 páginas" }] },
+          { description: "Mensalidade", unit: "Mês", quantity: null, calculation: null, replaces: [], note: "Informe os meses.", premises: [] },
         ], warnings: ["A IA leu só os 100 primeiros itens da demanda."] })),
     )
     const { salvarItensDaSolucao, proporItensDaSolucao } = await carregarClienteLimpo()
@@ -353,7 +371,8 @@ describe("alternativas de mercado", () => {
     ] })
     await expect(proporItensDaSolucao("processo", "alt-1")).resolves.toEqual({
       itens: [
-        { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"] },
+        { descricao: "Página", unidade: "Página", quantidade: 100000, conta: "40 × 2.500 = 100.000", substitui: ["t1"],
+          origens: [{ numero: "2.500", trecho: "rende 2.500 páginas" }] },
         { descricao: "Mensalidade", unidade: "Mês", substitui: [], falta: "Informe os meses." },
       ],
       avisos: ["A IA leu só os 100 primeiros itens da demanda."],
@@ -846,6 +865,25 @@ describe("declararEstimativaReal", () => {
 
     expect(corpo).toEqual({ method: "MEDIAN", source: "Painel de Preços" })
     expect(processo.estimativa).toEqual({ metodo: "mediana", fonte: "Painel de Preços" })
+  })
+
+  it("o motivo da troca vai só quando há (§199)", async () => {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/${processoApi.id}/price-estimation`, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json(processoApi)
+      }),
+    )
+    const { declararEstimativaReal } = await carregarClienteLimpo()
+
+    await declararEstimativaReal(processoApi.id, { metodo: "mediana", motivo: " Há preço muito acima dos outros. " })
+    await declararEstimativaReal(processoApi.id, { metodo: "media", motivo: " " })
+
+    expect(corpos).toEqual([
+      { method: "MEDIAN", source: null, reason: "Há preço muito acima dos outros." },
+      { method: "MEAN", source: null },
+    ])
   })
 
   it("a forma que a tela não sabe nomear volta ao servidor como veio, e a forma escolhida passa na frente", async () => {
@@ -1649,22 +1687,49 @@ describe("coletas de preço", () => {
     expect(corpo.unit).toBe("")
   })
 
-  it("retirar a coleta chama a rota dela", async () => {
-    let chamada = ""
+  /* A rota passou do DELETE para o POST da retirada, que aceita o motivo (§199). */
+  it("retirar a coleta chama a rota da retirada, com o motivo quando há", async () => {
+    const pedidos: Array<{ coleta: string; corpo: unknown }> = []
     servidor.use(
-      http.delete(
-        `${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId`,
-        ({ params }) => {
-          chamada = String(params.coletaId)
-          return new HttpResponse(null, { status: 204 })
-        },
-      ),
+      http.post(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/removal`, async ({ params, request }) => {
+        pedidos.push({ coleta: String(params.coletaId), corpo: await request.json() })
+        return new HttpResponse(null, { status: 204 })
+      }),
     )
     const { removerColeta } = await carregarClienteLimpo()
 
     await removerColeta(PROCESSO_DA_COLETA, daApi.id)
+    await removerColeta(PROCESSO_DA_COLETA, daApi.id, "   ")
+    await removerColeta(PROCESSO_DA_COLETA, daApi.id, " Preço repetido. ")
 
-    expect(chamada).toBe(daApi.id)
+    expect(pedidos).toEqual([
+      { coleta: daApi.id, corpo: {} },
+      { coleta: daApi.id, corpo: {} },
+      { coleta: daApi.id, corpo: { reason: "Preço repetido." } },
+    ])
+  })
+
+  it("baixar a cópia do registro diz se o CPF saiu coberto (§199)", async () => {
+    let coberto = "true"
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes/:coletaId/origin-record`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get("kind")).toBe("PRICE_RECORD")
+        return new HttpResponse("{}", {
+          headers: {
+            "Content-Disposition": 'attachment; filename="registro-1-item-30-cpf-coberto.json"',
+            "X-Record-Cpf-Masked": coberto,
+          },
+        })
+      }),
+    )
+    const { baixarCopiaDoRegistro } = await carregarClienteLimpo()
+
+    expect(await baixarCopiaDoRegistro(PROCESSO_DA_COLETA, daApi.id)).toMatchObject({
+      nomeSugerido: "registro-1-item-30-cpf-coberto.json",
+      cpfCoberto: true,
+    })
+    coberto = "false"
+    expect((await baixarCopiaDoRegistro(PROCESSO_DA_COLETA, daApi.id)).cpfCoberto).toBe(false)
   })
 
   /*
@@ -1814,10 +1879,27 @@ describe("coletas de preço", () => {
       precoConfere: true,
       codigoCatalogo: "461819",
       tipoDoCatalogo: "MATERIAL",
+      numeroDeControle: "49910813000108-1-000010/2025",
+      consultadaEm: "2026-12-22T21:59:00Z",
+      conferidaEm: "2026-12-22T22:00:00Z",
+      resumoDoRegistro: "a".repeat(64),
     })
     // Sem origem a coleta não ganha o campo: a tela decide por ele se mostra "Corrigir".
     expect(coletas[1]).not.toHaveProperty("origem")
     expect(coletas[2]).not.toHaveProperty("origem")
+  })
+
+  it("o inciso da fonte vem escrito pelo servidor; o preço sem ele fica sem o campo (§199)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () =>
+        HttpResponse.json([{ ...daApi, legalBasis: "Art. 23, § 1º, I, Lei 14.133/21" }, daApi]),
+      ),
+    )
+    const { listarColetas } = await carregarClienteLimpo()
+
+    const [comInciso, semInciso] = await listarColetas(PROCESSO_DA_COLETA)
+    expect(comInciso?.baseLegal).toBe("Art. 23, § 1º, I, Lei 14.133/21")
+    expect(semInciso).not.toHaveProperty("baseLegal")
   })
 
   it("a atualização do preço pelo índice chega com a memória da conta, e o preço sem atualização fica sem o campo (§173)", async () => {
@@ -2116,7 +2198,7 @@ describe("coletas de preço", () => {
       servidor.use(
         http.post(base, recusar),
         http.put(`${base}/:coletaId`, recusar),
-        http.delete(`${base}/:coletaId`, recusar),
+        http.post(`${base}/:coletaId/removal`, recusar),
         http.put(`${base}/:coletaId/file`, recusar),
         http.put(`${base}/:coletaId/disregard`, recusar),
         http.delete(`${base}/:coletaId/disregard`, recusar),

@@ -352,4 +352,24 @@ describe("sugestões da IA", () => {
     expect([...semComeco.destinos]).toEqual([["0@20", { tipo: "fora" }]])
     expect(semComeco.cortes).toEqual([20])
   })
+
+  it("o trecho para colocar é cortado do vizinho e fica sem destino, com a causa", () => {
+    const { destinos, cortes, causas } = comSugestoes(
+      antes,
+      [20],
+      [{ bloco: 0, inicio: 12, destino: { tipo: "secao", secao: "1" }, motivo: "Necessidade." }],
+      [
+        { bloco: 0, causa: "tem_conteudo" },
+        { bloco: 0, inicio: 35, causa: "nao_lido" },
+        { bloco: 3, causa: "secao_inexistente" },
+      ],
+    )
+    expect(cortes).toEqual([12, 35])
+    expect([...destinos.keys()].sort()).toEqual(["0@12", "2"])
+    expect([...causas]).toEqual([
+      ["0", "tem_conteudo"],
+      ["0@35", "nao_lido"],
+      ["3", "secao_inexistente"],
+    ])
+  })
 })

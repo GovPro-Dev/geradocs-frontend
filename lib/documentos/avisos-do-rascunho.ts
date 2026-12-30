@@ -11,6 +11,11 @@ const INICIO_DOS_AVISOS_A_VISTA = [
   "A IA deixou de fora",
   "Virou lacuna",
   "O texto cita o ETP",
+  // ADR-190 do back-end: o fato do processo que a plataforma pôs no texto, o que confere e o que ainda se decide.
+  "Acrescentado pela plataforma",
+  "Confira",
+  "Divergência aberta",
+  "Falta decidir para esta seção",
 ]
 
 export interface AvisosDoRascunho {
@@ -23,6 +28,14 @@ export interface AvisosDoRascunho {
 export function separarAvisosDoRascunho(avisos: readonly string[]): AvisosDoRascunho {
   const ehAVista = (aviso: string) => INICIO_DOS_AVISOS_A_VISTA.some((inicio) => aviso.startsWith(inicio))
   return { aVista: avisos.filter(ehAVista), demais: avisos.filter((aviso) => !ehAVista(aviso)) }
+}
+
+/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
+export const DOCUMENTO_INCORPORADO = "Documento incorporado"
+
+/** Os documentos incorporados que a IA consultou (§159), que vêm entre os dados de origem. */
+export function documentosConsultados({ evidence }: { evidence: readonly { source: string; fact: string }[] }): string[] {
+  return evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
 }
 
 /**

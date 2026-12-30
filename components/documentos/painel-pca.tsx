@@ -3,17 +3,25 @@
 import Link from "next/link"
 import { useId, useState } from "react"
 
-import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea } from "@/components/ui"
+import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea, ValidationMsg } from "@/components/ui"
 import { Lista } from "@/components/shared/lista"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
+import { IconSparkles } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
-import { FORMA_DA_PREVISAO, type AchadoDoPca, type ComparacaoComOPca } from "@/lib/api/pca-client"
-import { usePrevisaoNoPca } from "@/lib/api/hooks"
+import {
+  FORMA_DA_PREVISAO,
+  type AchadoDoPca,
+  type ComparacaoComOPca,
+  type ItemParecidoDoPca,
+} from "@/lib/api/pca-client"
+import { useEstadoDaIa, usePrevisaoNoPca, useSugerirItensDoPca } from "@/lib/api/hooks"
+import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { formatBRL, formatNumeroBR, formatPercentualBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
@@ -49,6 +57,8 @@ export function PainelPca({
   onGerarComIa: () => void
 }) {
   const { verificacao, marcar } = usePrevisaoNoPca(processoId)
+  const sugerir = useSugerirItensDoPca(processoId)
+  const estadoDaIa = useEstadoDaIa()
   const showToast = useToast()
   const somenteLeitura = useSomenteLeitura()
   // A demanda que está sendo informada; nula quando não há formulário aberto.
@@ -102,6 +112,17 @@ export function PainelPca({
 
   const dados = verificacao.data
   const semPrevisao = dados.achados.filter((achado) => !achado.previsto)
+  const podeSugerir =
+    !somenteLeitura && estadoDaIa === "disponivel" && dados.plano !== null && semPrevisao.length > 0
+  const erroDaIa = sugerir.isError && !ehLimiteDaIa(sugerir.error) ? sugerir.error : null
+  const confirmar = (demanda: string, item: ItemParecidoDoPca, sugeridoPelaIa: boolean) =>
+    marcar.mutate(
+      { demanda, codigo: item.referencia, sugeridoPelaIa },
+      {
+        onSuccess: () => showToast(`Previsão de ${demanda} confirmada por você.`),
+        onError: () => showToast("Não foi possível confirmar o item. Tente de novo."),
+      },
+    )
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
@@ -132,11 +153,42 @@ export function PainelPca({
           </InfoBanner>
         )}
 
+        {podeSugerir && (
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<IconSparkles size={14} />}
+              disabled={sugerir.isPending || marcar.isPending}
+              onClick={() => sugerir.mutate()}
+            >
+              {sugerir.isPending ? "Procurando no Plano..." : "Procurar no Plano com IA"}
+            </Button>
+            <p className="m-0 text-sm text-text-3">
+              A IA compara os itens sem previsão com os do plano. Nada é registrado sem a sua confirmação.
+            </p>
+          </div>
+        )}
+        {erroDaIa && <ValidationMsg type="error" msg={erroDaIa.message || "Não foi possível procurar com a IA."} />}
+        {sugerir.data?.avisos.map((aviso) => (
+          <InfoBanner key={aviso} tone="warning">
+            {aviso}
+          </InfoBanner>
+        ))}
+
         {dados.achados.length > 0 && (
           <Lista dentro>
             {dados.achados.map((achado) => (
               <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
+                {!achado.previsto && !somenteLeitura && (
+                  <ItensParecidos
+                    achado={achado}
+                    daIa={sugerir.data?.itens.filter((item) => item.demanda === achado.demanda)}
+                    pendente={marcar.isPending}
+                    onConfirmar={(item, sugeridoPelaIa) => confirmar(achado.demanda, item, sugeridoPelaIa)}
+                  />
+                )}
                 {somenteLeitura ? null : informando === achado.demanda ? (
                   <FormularioDaPrevisao
                     recuperado={
@@ -204,7 +256,7 @@ export function PainelPca({
         )}
 
         {dados.comparacao ? (
-          <ValorNoPca comparacao={dados.comparacao} />
+          <ValorNoPca processoId={processoId} comparacao={dados.comparacao} />
         ) : (
           dados.achados.some((achado) => achado.previsto && achado.forma !== "DECLARADA" && achado.valorEstimado == null) && (
             <p className="m-0 text-sm text-text-muted">O plano não traz o valor previsto: não há o que comparar.</p>
@@ -254,23 +306,26 @@ export function PainelPca({
 }
 
 /** O previsto no plano ao lado do valor da contratação (§175). Só informa: a diferença não trava nada. */
-function ValorNoPca({ comparacao }: { comparacao: ComparacaoComOPca }) {
+function ValorNoPca({ processoId, comparacao }: { processoId: string; comparacao: ComparacaoComOPca }) {
   const { previsto, contratacao, diferenca, percentual, parcial } = comparacao
   return (
-    <p className="m-0 rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
-      Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
-      <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
-      {diferenca === 0 ? (
-        "sem diferença"
-      ) : (
-        <>
-          <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
-          {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
-          {diferenca > 0 ? "acima" : "abaixo"} do previsto
-        </>
-      )}
-      .{parcial && " A soma do plano não cobre todos os itens da demanda."}
-    </p>
+    <div className="rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
+      <p className="m-0">
+        Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
+        <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
+        {diferenca === 0 ? (
+          "sem diferença"
+        ) : (
+          <>
+            <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
+            {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
+            {diferenca > 0 ? "acima" : "abaixo"} do previsto
+          </>
+        )}
+        .{parcial && " A soma do plano não cobre todos os itens da demanda."}
+      </p>
+      <ContratacaoPreliminar processoId={processoId} />
+    </div>
   )
 }
 
@@ -288,8 +343,7 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
     <>
       <div className="font-semibold text-text-2">{achado.demanda}</div>
       <p className="m-0 mt-0.5 text-sm text-text-2">
-        <strong>{forma.rotulo}</strong>, item {achado.codigo}
-        {achado.descricao ? `: ${achado.descricao}` : ""}
+        <strong>{forma.rotulo}</strong>, item {[achado.codigo, achado.descricao].filter(Boolean).join(": ")}
         {achado.quantidade != null &&
           ` · ${formatNumeroBR(achado.quantidade)}${achado.unidade ? ` ${achado.unidade}` : ""}`}
         {achado.valorEstimado != null && ` · ${formatBRL(achado.valorEstimado)}`}
@@ -299,6 +353,54 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
         <p className="m-0 mt-0.5 text-xs text-text-muted">
           Sua anotação: <em>{achado.notaDeclarada}</em>
         </p>
+      )}
+    </>
+  )
+}
+
+/** O item parecido que a busca viu e o que a IA sugeriu: só viram previsão com a confirmação. */
+function ItensParecidos({
+  achado,
+  daIa,
+  pendente,
+  onConfirmar,
+}: {
+  achado: AchadoDoPca
+  /** Ausente antes do pedido; vazio quando a IA não achou. */
+  daIa?: Array<ItemParecidoDoPca & { motivo: string }>
+  pendente: boolean
+  onConfirmar: (item: ItemParecidoDoPca, sugeridoPelaIa: boolean) => void
+}) {
+  // O mesmo item pelos dois caminhos aparece uma vez, com o motivo da IA.
+  const parecido = daIa?.some((item) => item.referencia === achado.parecido?.referencia) ? undefined : achado.parecido
+  const nome = (item: ItemParecidoDoPca) => [item.codigo, item.descricao].filter(Boolean).join(": ")
+  const linha = (rotulo: string, item: ItemParecidoDoPca, sugeridoPelaIa: boolean, motivo?: string) => (
+    <div key={`${rotulo}-${item.referencia}`} className="mt-2 rounded-md bg-ice px-3 py-2 text-sm text-text-2">
+      <p className="m-0">
+        <strong>{rotulo}</strong>, item {nome(item)}
+      </p>
+      {motivo && <p className="m-0 mt-0.5 text-xs text-text-muted">{motivo}</p>}
+      <div className="mt-1.5">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={pendente}
+          onClick={() => onConfirmar(item, sugeridoPelaIa)}
+        >
+          Confirmar Este Item{" "}
+          <span className="sr-only">
+            ({nome(item)}, para {achado.demanda})
+          </span>
+        </Button>
+      </div>
+    </div>
+  )
+  return (
+    <>
+      {parecido && linha("Parecido no plano", parecido, false)}
+      {daIa?.map((item) => linha("Sugerido pela IA", item, true, item.motivo))}
+      {daIa?.length === 0 && (
+        <p className="m-0 mt-0.5 text-sm text-text-muted">A IA não achou no plano item que o abranja.</p>
       )}
     </>
   )

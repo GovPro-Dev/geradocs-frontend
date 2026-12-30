@@ -190,8 +190,25 @@ test("o objeto e o valor atravessam o processo sem ser digitados de novo", async
   await page.getByRole("button", { name: "Unidade", exact: true }).click()
   await page.getByRole("option", { name: /Resma/i }).first().click()
   await page.getByLabel("Quantidade").fill("500")
+  // O código é sugerido pela descrição e confirmado aqui: nada é gravado antes de salvar o item (§199).
+  await page.route("**/api/v1/catalog-items?*", (rota) =>
+    rota.fulfill({
+      json: {
+        items: [
+          { kind: "MATERIAL", code: "461819", name: "PAPEL A4", description: "PAPEL A4, 75 G/M2", active: true, matched: 3, matchedInName: 2 },
+        ],
+        terms: ["papel", "a4", "75"],
+        mirror: [{ kind: "MATERIAL", items: 347425 }, { kind: "SERVICE", items: 2900 }],
+      },
+    }),
+  )
+  await page.getByRole("button", { name: "Sugerir Código" }).click()
+  await page.getByRole("button", { name: "Usar o Código 461819" }).click()
+  await expect(page.getByPlaceholder("Ex: 461777")).toHaveValue("461819")
   await page.getByRole("button", { name: "Adicionar item" }).last().click()
-  await expect.poll(() => estado.itens).toMatchObject([{ description: "Papel A4 75 g/m2", quantity: QUANTIDADE }])
+  await expect
+    .poll(() => estado.itens)
+    .toMatchObject([{ description: "Papel A4 75 g/m2", quantity: QUANTIDADE, catalogCode: "461819" }])
 
   // As quantidades do ETP e o objeto do TR saem dele.
   for (const [tipo, titulo, chave] of [

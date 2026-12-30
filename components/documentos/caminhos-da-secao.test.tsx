@@ -290,6 +290,7 @@ describe("caminhos da seção", () => {
             rascunhoDaIa: {
               fontes: {
                 ...fontes,
+                secoesLidas: [{ tipo: "TR", secaoId: "TC3", titulo: "Requisitos", parcial: true }],
                 missingFacts: [],
                 warnings: [],
                 evidence: [
@@ -307,10 +308,11 @@ describe("caminhos da seção", () => {
         </OrientacaoDaIaContexto.Provider>,
       )
 
-      expect(await screen.findByText(/^1 dado de origem$/)).toBeInTheDocument()
+      expect(await screen.findByText("1 dado de origem · 1 seção lida")).toBeInTheDocument()
       const consultou = screen.getByText("Consultou:").parentElement!
       expect(consultou).toHaveTextContent("Consultou: TR, revisão 2 (vigente), p. 3; Parecer: Parecer jurídico")
       await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
+      expect(screen.getByText("TR: Requisitos (em parte)")).toBeInTheDocument()
       expect(screen.queryByText(/Documento incorporado:/)).not.toBeInTheDocument()
     })
 
@@ -335,6 +337,7 @@ describe("caminhos da seção", () => {
     it.each([
       "O texto traz referência do âmbito federal que o processo não indica: SICAF. A minuta da AGU é federal.",
       "A IA deixou de fora o item “Papel A4”, que se compra. Inclua o item e a quantidade.",
+      "A IA deixou de fora, da seção “Modelo de Gestão do Contrato” do documento TR, em elaboração: Fiscalização Técnica e Fiscalização Administrativa, em parte; começo da seção e Preposto, por tamanho; 3 cláusulas “(Se for o caso)” ainda não escolhidas.",
     ])("o aviso que pede ação aparece aberto, e não como fonte não integrada: %s", async (aviso) => {
       comIa(true)
       renderizar(
@@ -356,6 +359,32 @@ describe("caminhos da seção", () => {
 
       expect(await screen.findByText(aviso)).toBeInTheDocument()
       expect(screen.queryByText(/fonte não integrada/)).not.toBeInTheDocument()
+    })
+
+    it("vários avisos a conferir ficam em um quadro só, em lista", async () => {
+      comIa(true)
+      const warnings = [
+        "Acrescentado pela plataforma, de ETP: “Garantia de 36 meses.” Confira o lugar da frase.",
+        "Confira: O texto diz 10 postos de servente, e o DFD pede 12 postos.",
+      ]
+      renderizar(
+        <OrientacaoDaIaContexto.Provider
+          value={{
+            texto: "",
+            onTexto: vi.fn(),
+            avisos: [],
+            rascunhoDaIa: {
+              fontes: { ...fontes, missingFacts: [], warnings, evidence: [fontes.evidence[0]!] },
+              onDescartar: vi.fn(),
+              pedeConfirmacao: false,
+            },
+          }}
+        >
+          <CaminhosDaSecao gerando={false} onGerarComIa={vi.fn()} />
+        </OrientacaoDaIaContexto.Provider>,
+      )
+
+      expect((await screen.findAllByRole("listitem")).map((item) => item.textContent)).toEqual(warnings)
     })
 
     it("enquanto a IA gera de novo, a base do rascunho anterior sai de cena", async () => {
