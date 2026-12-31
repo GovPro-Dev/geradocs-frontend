@@ -8,6 +8,9 @@ import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/ren
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
 
+const toast = vi.hoisted(() => vi.fn())
+vi.mock("@/components/shared/providers", async (original) => ({ ...(await original<object>()), useToast: () => toast }))
+
 /**
  * O painel do inciso II — Art. 18, § 1º, II, Lei 14.133/21.
  *
@@ -334,5 +337,70 @@ describe("painel de previsão no PCA", () => {
     expect(
       await screen.findByRole("button", { name: "Informar outro item do plano" }),
     ).toBeInTheDocument()
+  })
+
+  it("oferece os itens parecidos, e o confirmado deixa de ser só informado", async () => {
+    const candidato = { reference: "Locação de automóveis", code: null, description: "Locação de automóveis" }
+    const semPrevisao = verificacao({
+      foreseen: false,
+      citable: false,
+      citation: undefined,
+      absenceRecord: "Em 30/12/2026, foi consultado o Plano. [informar o motivo].",
+      findings: [
+        {
+          demand: "Veículos",
+          foreseen: false,
+          candidates: [
+            candidato,
+            { reference: "9", code: "9", description: "Frota", unit: "UN", quantity: 2, estimatedValue: 100 },
+          ],
+        },
+      ],
+    })
+    let corpo: unknown
+    responder(semPrevisao)
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, async ({ request }) => {
+        corpo = await request.json()
+        const confirmada = verificacao({
+          findings: [
+            { demand: "Veículos", foreseen: true, kind: "DECLARED", description: "Locação de automóveis", inPlan: true },
+          ],
+        })
+        // A tela recarrega a verificação depois de confirmar.
+        responder(confirmada)
+        return HttpResponse.json(confirmada)
+      }),
+    )
+    renderizar(painel())
+
+    expect(await screen.findByText(/item 9: Frota · 2,00 UN · R\$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }))
+    expect(setRascunho).toHaveBeenCalledWith(expect.stringContaining("foi consultado o Plano"))
+
+    await userEvent.click(screen.getByRole("button", { name: /É Este Item\s*: Locação de automóveis/ }))
+    expect(await screen.findByText("Confirmado por você")).toBeInTheDocument()
+    expect(corpo).toEqual({ demand: "Veículos", itemCode: "Locação de automóveis", note: null })
+    expect(screen.queryByText(/Não conferido pela plataforma/)).not.toBeInTheDocument()
+  })
+
+  it("diz quando a confirmação não foi gravada", async () => {
+    responder(
+      verificacao({
+        citable: false,
+        citation: undefined,
+        findings: [
+          { demand: "Veículos", foreseen: false, candidates: [{ reference: "9", code: "9", description: "Frota" }] },
+        ],
+      }),
+    )
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, () =>
+        HttpResponse.json({ detail: "Processo encerrado." }, { status: 400 }),
+      ),
+    )
+    renderizar(painel())
+    await userEvent.click(await screen.findByRole("button", { name: /É Este Item/ }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("Processo encerrado")))
   })
 })

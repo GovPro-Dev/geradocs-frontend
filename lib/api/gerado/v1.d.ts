@@ -3165,6 +3165,14 @@ export interface components {
             /** Format: int32 */
             responseVersion: number;
         };
+        CandidateResponse: {
+            code?: string;
+            description: string;
+            estimatedValue?: number;
+            quantity?: number;
+            reference: string;
+            unit?: string;
+        };
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
@@ -3866,12 +3874,14 @@ export interface components {
             version?: number;
         };
         FindingResponse: {
+            candidates: components["schemas"]["CandidateResponse"][];
             code?: string;
             declaredNote?: string;
             demand: string;
             description?: string;
             estimatedValue?: number;
             foreseen: boolean;
+            inPlan: boolean;
             /** @enum {string} */
             kind?: "DECLARED" | "EXACT" | "TERMS" | "WIDENED";
             quantity?: number;
@@ -4674,6 +4684,7 @@ export interface components {
             year: number;
         };
         PcaVerificationResponse: {
+            absenceRecord?: string;
             citable: boolean;
             citation?: string;
             /** Format: int32 */
