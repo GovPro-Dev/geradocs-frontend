@@ -90,6 +90,16 @@ function lidas(origens: readonly OrigemDaSecao[]): OrigemDaSecao[] {
   })
 }
 
+function chavesDa(tipo: TipoDocumento, secao: SecaoLida, comModelo: boolean): string[] {
+  const proprio = comModelo ? undefined : ASSUNTOS_DA_ESTRUTURA_PROPRIA[tipo]?.[secao.id]
+  return tipo === "ETP" || tipo === "Cotação" ? [secao.id] : (secao.assuntos ?? (proprio ? [proprio] : []))
+}
+
+/** A seção trata de valor, e a IA a escreve com a pesquisa de preços do processo. */
+export function usaPesquisaDePrecos(tipo: TipoDocumento, secao: SecaoLida, comModelo: boolean): boolean {
+  return chavesDa(tipo, secao, comModelo).some((chave) => COM_PESQUISA[tipo]?.includes(chave))
+}
+
 /** As fontes da seção, prontas para "Rascunho com base ...". */
 export function fontesDaIa(
   tipo: TipoDocumento | undefined,
@@ -97,14 +107,13 @@ export function fontesDaIa(
   { comModelo, semOrcamento, origens, comExemplos = false }: LeituraDaIa,
 ): string {
   if (!tipo || !secao) return FONTES_PADRAO
-  const proprio = comModelo ? undefined : ASSUNTOS_DA_ESTRUTURA_PROPRIA[tipo]?.[secao.id]
-  const chaves = tipo === "ETP" || tipo === "Cotação" ? [secao.id] : (secao.assuntos ?? (proprio ? [proprio] : []))
+  const chaves = chavesDa(tipo, secao, comModelo)
   const esta = (onde: Partial<Record<TipoDocumento, readonly string[]>>) =>
     chaves.some((chave) => onde[tipo]?.includes(chave))
   const noMercado = tipo === "ETP" && secao.id === "5"
 
   const dasOrigens = lidas(origens).map(daOrigem)
-  const comPesquisa = (esta(COM_PESQUISA) && !semOrcamento) || (noMercado && comExemplos) || dasOrigens.includes(PESQUISA)
+  const comPesquisa = (usaPesquisaDePrecos(tipo, secao, comModelo) && !semOrcamento) || (noMercado && comExemplos) || dasOrigens.includes(PESQUISA)
   const fontes = [
     "no DFD",
     ...(esta(COM_PCA) ? ["no PCA"] : []),

@@ -80,7 +80,9 @@ function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; qu
 
       <Linha titulo="Tempo">
         <p className="m-0">
-          Aberto em {formatData(tempo.abertoEm)}, há {plural(tempo.idadeEmDias, "dia", "dias")}.
+          {tempo.idadeEmDias < 0
+            ? `Abre em ${formatData(tempo.abertoEm)}, daqui a ${plural(-tempo.idadeEmDias, "dia", "dias")}.`
+            : `Aberto em ${formatData(tempo.abertoEm)}, há ${plural(tempo.idadeEmDias, "dia", "dias")}.`}
         </p>
         {tempo.atravessouOExercicio && (
           <span className="mt-1 inline-block">

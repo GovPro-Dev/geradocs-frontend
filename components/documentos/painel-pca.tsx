@@ -96,14 +96,14 @@ export function PainelPca({
 
   if (verificacao.isPending) {
     return (
-      <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+      <SectionBlock hint={secao.hint ?? ""}>
         <InlineSpinner label="Consultando o Plano de Contratações Anual..." />
       </SectionBlock>
     )
   }
   if (verificacao.isError) {
     return (
-      <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+      <SectionBlock hint={secao.hint ?? ""}>
         <InfoBanner tone="warning">
           Não foi possível consultar o PCA.
         </InfoBanner>
@@ -126,7 +126,7 @@ export function PainelPca({
     )
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-4">
         {dados.plano ? (
           <p className="m-0 text-sm text-text-muted">

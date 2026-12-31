@@ -118,7 +118,7 @@ function PainelNecessidade({
   const temBase = processo.data != null && registrados.length > 0
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3">
         <FormField label="Descrição da Necessidade" required>
           <CampoDaSecao
@@ -228,7 +228,7 @@ function PainelQuantidades({
     consolidacao.isSuccess && !consolidacao.isFetching && alternativas.isSuccess && !alternativas.isFetching
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       {consolidacao.isPending ? (
         <InlineSpinner label="Somando o que as secretarias pediram..." />
       ) : consolidacao.isError ? (
@@ -631,7 +631,7 @@ function PainelValor({
   }
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       {erroDosItens ? (
         // A consulta em erro não é demanda vazia: a tela não diz que o processo não tem itens.
         <InfoBanner tone="warning">

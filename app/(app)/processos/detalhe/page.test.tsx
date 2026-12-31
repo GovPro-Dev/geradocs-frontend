@@ -539,3 +539,59 @@ describe("a capa do processo: o valor estimado (§177)", () => {
     expect(screen.queryByText("Da pesquisa de preços")).not.toBeInTheDocument()
   })
 })
+
+describe("o documento obrigatório que falta no processo", () => {
+  const dispensaSemTR = {
+    ...processoApi,
+    modality: "DIRECT_AWARD_ARTICLE_75" as const,
+    dispensationForm: "DIRECT" as const,
+    documents: ["ETP"],
+  }
+  const cartao = () => screen.findByRole("group", { name: "Termo de Referência, falta adicionar" })
+
+  it("aparece como cartão, e Adicionar o põe no processo", async () => {
+    comOProcesso(dispensaSemTR)
+    const gravados: Array<{ documents?: string[] }> = []
+    servidor.use(
+      http.patch(BASE, async ({ request }) => {
+        gravados.push((await request.json()) as { documents?: string[] })
+        return HttpResponse.json({ ...dispensaSemTR, documents: ["ETP", "TR"] })
+      }),
+    )
+    renderizar(<PaginaDoProcesso />)
+
+    await userEvent.click(within(await cartao()).getByRole("button", { name: "Adicionar" }))
+    await waitFor(() => expect(gravados).toHaveLength(1))
+    expect(gravados[0]?.documents).toEqual(expect.arrayContaining(["ETP", "TR"]))
+  })
+
+  it("não se repete entre os documentos que se pode acrescentar", async () => {
+    comOProcesso(dispensaSemTR)
+    renderizar(<PaginaDoProcesso />)
+    await cartao()
+    expect(screen.queryByRole("button", { name: "Termo de Referência" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Mapa de Riscos" })).toBeInTheDocument()
+  })
+
+  it("quando o servidor recusa, o motivo aparece e o cartão continua", async () => {
+    comOProcesso(dispensaSemTR)
+    servidor.use(http.patch(BASE, () => HttpResponse.json(problema(409, "O processo mudou. Recarregue a página."), { status: 409 })))
+    renderizar(<PaginaDoProcesso />)
+    await userEvent.click(within(await cartao()).getByRole("button", { name: "Adicionar" }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("O processo mudou. Recarregue a página."))
+    expect(await cartao()).toBeInTheDocument()
+  })
+
+  it("no processo encerrado aparece sem o botão", async () => {
+    comOProcesso({ ...encerradoApi, ...dispensaSemTR, status: "CLOSED" as const })
+    renderizar(<PaginaDoProcesso />)
+    expect(within(await cartao()).queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("com os obrigatórios no processo, não há cartão de falta", async () => {
+    comOProcesso({ ...dispensaSemTR, documents: ["ETP", "TR"] })
+    renderizar(<PaginaDoProcesso />)
+    expect(await screen.findByRole("heading", { name: "Documentos do Processo" })).toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: /falta adicionar/ })).not.toBeInTheDocument()
+  })
+})

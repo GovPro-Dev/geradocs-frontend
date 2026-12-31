@@ -298,6 +298,7 @@ describe("incorporar processo: os dados", () => {
   it("sem o número no órgão não segue: no incorporado ele é obrigatório", async () => {
     await irAosDados()
     await userEvent.clear(screen.getByLabelText(/Número do Processo no Órgão/))
+    await userEvent.tab()
 
     expect(
       screen.getByText("Informe o número do processo no órgão: o processo incorporado precisa dele."),
@@ -312,6 +313,7 @@ describe("incorporar processo: os dados", () => {
   it("o número acima de 60 caracteres diz o limite e não segue", async () => {
     await irAosDados()
     await userEvent.type(screen.getByLabelText(/Número do Processo no Órgão/), "9".repeat(61))
+    await userEvent.tab()
 
     expect(screen.getByText("O número do processo no órgão tem até 60 caracteres.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
@@ -320,10 +322,12 @@ describe("incorporar processo: os dados", () => {
   it("sem a data de abertura no órgão não segue, e o resumo não mostra a data que não serve", async () => {
     await irAosDados()
     informarAbertura("")
+    await userEvent.click(screen.getByLabelText(/Data de Abertura no Órgão/))
+    await userEvent.click(screen.getByLabelText(/Número do Processo no Órgão/))
 
     expect(screen.getByText("Informe a data de abertura do processo no órgão.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
-    expect(screen.getByText("Abertura no órgão").nextElementSibling).toHaveTextContent("Não definido")
+    expect(screen.queryByText("Abertura no órgão")).not.toBeInTheDocument()
   })
 
   it("recusa a data futura pelo dia de Brasília, e aceita hoje", async () => {
@@ -357,6 +361,8 @@ describe("incorporar processo: os dados", () => {
     await irAosDocumentos()
     await userEvent.click(continuar())
     await preencherDados({ objetoDaDemanda: false })
+    await userEvent.click(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/))
+    await userEvent.tab()
 
     expect(
       screen.getByText("Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."),
@@ -389,6 +395,7 @@ describe("incorporar processo: os limites dos textos (§156)", () => {
 
     await userEvent.clear(descricao)
     await userEvent.type(descricao, " ab ")
+    await userEvent.tab()
     expect(screen.getByText("A descrição do processo precisa de ao menos 3 caracteres.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
     await userEvent.type(descricao, "c")
@@ -397,6 +404,7 @@ describe("incorporar processo: os limites dos textos (§156)", () => {
 
     // Com DFD o objeto é opcional, mas o preenchido precisa caber no servidor.
     await userEvent.type(objeto, "ab")
+    await userEvent.tab()
     expect(screen.getByText("O Objeto da Demanda precisa de ao menos 3 caracteres.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
     await userEvent.clear(objeto)
@@ -712,13 +720,13 @@ describe("incorporar processo: a revisão e o envio", () => {
     expect(toast).toHaveBeenCalledWith("Processo incorporado com 1 arquivo.")
   })
 
-  it("sem arquivo nenhum, incorpora sem enviar e vai à lista, como antes", async () => {
+  it("sem arquivo nenhum, incorpora sem enviar e vai ao processo", async () => {
     const { envios, estado } = servidorDaIncorporacao()
     await irAosDocumentos()
     await irARevisao()
     await userEvent.click(incorporarBotao())
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/processos"))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${PROCESSO_ID}`))
     expect(estado.criacoes).toBe(1)
     expect(envios).toEqual([])
     expect(toast).not.toHaveBeenCalled()

@@ -482,7 +482,11 @@ export default function HubProcesso() {
   const adicionarDocumento = (tipo: TipoDocumento) => {
     atualizar.mutate(
       { id: processoId, documentos: ordenar([...proc.documentos, tipo]) },
-      { onSuccess: () => showToast(`${CATALOGO[tipo].titulo} adicionado ao processo.`) }
+      {
+        onSuccess: () => showToast(`${CATALOGO[tipo].titulo} adicionado ao processo.`),
+        onError: (erro) =>
+          showToast(erro instanceof Error ? erro.message : "Não foi possível adicionar o documento."),
+      },
     )
   }
 
@@ -542,7 +546,11 @@ export default function HubProcesso() {
     (t) => !proc.documentos.includes(t),
   )
   const tiposGerados = docsGerados.map((d) => d.tipo)
-  const obrigatoriosDaModalidade = proc.documentos.filter((t) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa))
+  const ehDaModalidade = (t: TipoDocumento) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa)
+  // O obrigatório que não está no processo aparece como cartão (decisão 212): antes só a conta, "0 de 1", o denunciava.
+  const obrigatoriosQueFaltam = tiposDisponiveis.filter(ehDaModalidade)
+  const outrosDisponiveis = tiposDisponiveis.filter((t) => !ehDaModalidade(t))
+  const obrigatoriosDaModalidade = ordenar([...proc.documentos.filter(ehDaModalidade), ...obrigatoriosQueFaltam])
   // Um segmento por documento, com o nome (ADR-139 do back-end). Enquanto os
   // documentos não chegam, ou se divergirem da lista, a barra sai das contagens.
   const segmentosDosDocumentos = segmentosDoQuadro(proc, concluidos)
@@ -1298,6 +1306,32 @@ export default function HubProcesso() {
         altura, sem buraco entre eles.
       */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {obrigatoriosQueFaltam.map((tipo) => (
+          <div
+            key={tipo}
+            role="group"
+            aria-label={`${CATALOGO[tipo].titulo}, falta adicionar`}
+            className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-warning bg-surface p-5"
+          >
+            <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${CATALOGO[tipo].chip}`}>
+              <IconFileText size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-md font-bold text-text-1">{CATALOGO[tipo].titulo}</div>
+              <div className="mt-0.5 text-sm text-text-3">Obrigatório nesta modalidade. Falta adicionar.</div>
+            </div>
+            {!encerrado && (
+              <Button
+                size="sm"
+                icon={<IconPlus size={13} strokeWidth={2.5} />}
+                disabled={atualizar.isPending}
+                onClick={() => adicionarDocumento(tipo)}
+              >
+                Adicionar
+              </Button>
+            )}
+          </div>
+        ))}
         {cartoesDosDocumentos.map((cartao) => (
           <div key={cartao.tipo} className="flex flex-col [&>*]:flex-1">
             {cartaoDocumento(cartao.tipo, cartao.numero, cartao.anexo)}
@@ -1306,11 +1340,11 @@ export default function HubProcesso() {
       </div>
 
       {/* Adicionar novos documentos */}
-      {!encerrado && tiposDisponiveis.length > 0 && (
+      {!encerrado && outrosDisponiveis.length > 0 && (
         <div className="mt-4 rounded-card border border-dashed border-border bg-surface px-5 py-4">
           <div className="mb-2.5 text-sm font-semibold text-text-2">Adicionar documento ao processo</div>
           <div className="flex flex-wrap gap-2">
-            {tiposDisponiveis.map((tipo) => (
+            {outrosDisponiveis.map((tipo) => (
               <button
                 key={tipo}
                 type="button"
