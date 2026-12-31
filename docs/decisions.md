@@ -2186,3 +2186,10 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Caminho inadequado pede justificativa**, que vai para a trilha. As outras saídas são trocar o caminho e corrigir o tipo. **Leilão para comprar continua sem essa válvula** (decisão 201).
 - **Sem resposta do servidor, nada trava:** a tela avisa e mostra a lista de sempre.
 - **Ficam como estão** a incorporação e o processo novo a partir do antigo.
+
+## 207. A situação-problema do DFD sai de uma frase, com o que falta à parte (30/12/2026)
+
+- **Contexto:** o manual da inteligência (módulo do DFD) mostra quem escreve só "Precisamos de computadores". "Melhorar a redação" não ajuda, porque não acrescenta nada. O back-end passou a ter uma chamada própria (ADR-198 de lá).
+- **"Escrever a partir da frase"**, ao lado de "Melhorar a redação", nos dois lugares em que o DFD pede a situação-problema. A secretaria escolhida vai junto.
+- **"O que falta saber"** lista as perguntas que só o órgão responde, com onde achar. Depois de "Usar sugestão", elas continuam à vista, para a pessoa responder no campo.
+- **Nada trava:** pergunta sem resposta não impede salvar o DFD, e nada é gravado antes de salvar.

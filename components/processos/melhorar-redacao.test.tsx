@@ -103,13 +103,13 @@ describe("melhorar a redação", () => {
     renderizar(<MelhorarRedacao processoId={PROCESSO} texto={ESCRITO} onUsar={vi.fn()} />)
     // O clique vai ao servidor, e a recusa abre o aviso do limite.
     await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    expect(screen.getByText("A IA só melhora a escrita. Você decide o que usar.")).toBeInTheDocument()
+    expect(screen.getByText(/só melhora a escrita\. Você decide o que usar/)).toBeInTheDocument()
   })
 
   it("com IA, mas sem texto ou com texto maior que o campo, o botão fica desligado e diz por quê", async () => {
     comIa(true)
     const { unmount } = renderizar(<MelhorarRedacao processoId={PROCESSO} texto="   " onUsar={vi.fn()} />)
-    expect(await screen.findByText("Escreva a situação-problema para poder melhorar a redação.")).toBeInTheDocument()
+    expect(await screen.findByText(/Escreva em uma frase o que a unidade precisa/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeDisabled()
     unmount()
 
@@ -239,5 +239,76 @@ describe("melhorar a redação", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
     expect(screen.queryByText(/orçamento de IA/)).not.toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Sugestão de redação" })).not.toBeInTheDocument()
+  })
+})
+
+describe("escrever a partir da frase (ADR-198)", () => {
+  const ROTA_DA_MINUTA = `${urlDaApi}/procurement-processes/${PROCESSO}/dfds/draft-problem-description`
+  const FRASE = "Precisamos de computadores."
+  const MINUTA = "A Secretaria de Administração demanda computadores para os setores."
+
+  async function pedir() {
+    const botao = await screen.findByRole("button", { name: "Escrever a partir da frase" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    await userEvent.click(botao)
+  }
+
+  function comMinuta(pending: { question: string; whereToFind: string }[]) {
+    const corpos: unknown[] = []
+    servidor.use(
+      http.post(ROTA_DA_MINUTA, async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json({ text: MINUTA, pending })
+      }),
+    )
+    return corpos
+  }
+
+  it("mostra o texto e o que falta saber; depois de usar, as perguntas ficam até a pessoa fechar", async () => {
+    comIa(true)
+    const corpos = comMinuta([
+      { question: "Quantos são necessários?", whereToFind: "Levantamento por setor" },
+      { question: "É substituição ou ampliação?", whereToFind: "" },
+    ])
+    const usar = vi.fn()
+    renderizar(<MelhorarRedacao processoId={PROCESSO} unidade="Administração" texto={FRASE} onUsar={usar} />)
+    await pedir()
+
+    expect(await screen.findByText(MINUTA)).toBeInTheDocument()
+    expect(corpos).toEqual([{ sentence: FRASE, departmentName: "Administração" }])
+    expect(screen.getByText("Onde achar: Levantamento por setor")).toBeInTheDocument()
+    expect(screen.getAllByText(/Onde achar/)).toHaveLength(1)
+    expect(usar).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Usar sugestão" }))
+    expect(usar).toHaveBeenCalledExactlyOnceWith(MINUTA)
+    expect(screen.queryByText(MINUTA)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Usar sugestão" })).not.toBeInTheDocument()
+    expect(screen.getByText(/Quantos são necessários/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
+    expect(screen.queryByText(/Quantos são necessários/)).not.toBeInTheDocument()
+  })
+
+  it("sem pergunta, usar fecha a sugestão", async () => {
+    comIa(true)
+    comMinuta([])
+    renderizarMelhoria(FRASE)
+    await pedir()
+    await userEvent.click(await screen.findByRole("button", { name: "Usar sugestão" }))
+    expect(screen.queryByRole("region", { name: "Sugestão de redação" })).not.toBeInTheDocument()
+  })
+
+  it("a recusa mantém o texto e diz o que fazer", async () => {
+    comIa(true)
+    servidor.use(
+      http.post(ROTA_DA_MINUTA, () =>
+        HttpResponse.json({ title: "Recusada", status: 502, detail: "x", code: "AI_GENERATED_DRAFT_REJECTED" }, { status: 502 }),
+      ),
+    )
+    const { usar } = renderizarMelhoria(FRASE)
+    await pedir()
+    expect(await screen.findByText(/sem acrescentar o que você não informou/)).toBeInTheDocument()
+    expect(usar).not.toHaveBeenCalled()
   })
 })
