@@ -17,6 +17,7 @@ import {
   rotuloDaAlternativa,
   situacaoDaAlternativa,
   situacaoDaAta,
+  semRespostaDoPncp,
   vazioDaBusca,
 } from "@/lib/dominio/atas"
 import type { AtasDaCompra } from "@/lib/api/busca-de-precos-client"
@@ -63,6 +64,11 @@ describe("compras pesquisadas", () => {
     expect(comoRestringir(undefined)).toBe("restrinja por UF, esfera ou período")
     expect(comoRestringir("REGISTRY")).toBe("restrinja por UF ou esfera")
     expect(comoRestringir("OWN")).toBe("use mais palavras ou um período menor")
+  })
+
+  it("o PNCP que não respondeu agora não vira falta de preço (§210)", () => {
+    expect(semRespostaDoPncp(0)).toMatch(/^Os preços não vieram agora\./)
+    expect(semRespostaDoPncp(3)).toMatch(/^Pode haver mais preços no PNCP\./)
   })
 
   it("sem CNPJ informado, ou sem saber se há, não afirma que o órgão não comprou", () => {

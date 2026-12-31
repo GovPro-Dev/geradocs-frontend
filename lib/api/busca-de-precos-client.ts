@@ -170,6 +170,13 @@ export interface BuscaPorTexto {
   escopo?: EscopoDaBusca;
   /** Ausente enquanto a leitura das Atas não fechou um dia. */
   atasLidas?: LeituraDasAtas;
+  /**
+   * Como foi a consulta direta ao PNCP, no estado que o índice não guarda (§210): respondeu, ainda responde ou
+   * não respondeu agora. Ausente quando a busca saiu só do índice.
+   */
+  aoVivo?: "ANSWERED" | "PENDING" | "UNAVAILABLE";
+  /** O estado pedido não tem preço com estas palavras, e os que vieram são de outros. */
+  deOutrosEstados?: true;
 }
 
 export interface FonteDaBusca {
@@ -381,6 +388,8 @@ export async function buscarPrecosPorTexto(
       ...(busca.registriesSince && busca.registriesThrough
         ? { atasLidas: { de: busca.registriesSince, ate: busca.registriesThrough } }
         : {}),
+      ...(busca.live ? { aoVivo: busca.live } : {}),
+      ...(busca.otherStates ? { deOutrosEstados: true as const } : {}),
     },
     triagemDisponivel: busca.triageAvailable,
     fontes: [],

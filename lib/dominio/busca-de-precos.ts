@@ -123,11 +123,11 @@ export const ESPERA_DO_USO_MS = 4000
 export const MAXIMO_DE_RELEITURAS = 20
 
 /**
- * Quando reler a sugestão de código sem o servidor pedir: enquanto o uso estiver pendente, até o teto de
- * releituras. Falso para de reler.
+ * Quando reler sem o servidor pedir a sugestão de código, a de fornecedores e a busca no PNCP: enquanto a base
+ * estiver respondendo, até o teto de releituras. Falso para de reler.
  */
-export function intervaloDaSugestao(usoPendente: boolean | undefined, leituras: number): number | false {
-  return usoPendente === true && leituras <= MAXIMO_DE_RELEITURAS ? ESPERA_DO_USO_MS : false
+export function intervaloDaSugestao(pendente: boolean | undefined, leituras: number): number | false {
+  return pendente === true && leituras <= MAXIMO_DE_RELEITURAS ? ESPERA_DO_USO_MS : false
 }
 
 /** Quantos preços o código tem na base, como a sugestão diz. */

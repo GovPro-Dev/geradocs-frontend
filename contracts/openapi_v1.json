@@ -11008,8 +11008,15 @@
             "enum" : [ "MATERIAL", "SERVICE" ],
             "type" : "string"
           },
+          "live" : {
+            "enum" : [ "ANSWERED", "PENDING", "UNAVAILABLE" ],
+            "type" : "string"
+          },
           "near" : {
             "$ref" : "#/components/schemas/MunicipalityView"
+          },
+          "otherStates" : {
+            "type" : "boolean"
           },
           "query" : {
             "type" : "string"
@@ -11055,7 +11062,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "candidates", "from", "index", "item", "query", "terms", "termsRequired", "to", "totalCandidates", "triageAvailable" ],
+        "required" : [ "candidates", "from", "index", "item", "otherStates", "query", "terms", "termsRequired", "to", "totalCandidates", "triageAvailable" ],
         "type" : "object"
       },
       "SimilarRegistryItemView" : {
@@ -11717,6 +11724,9 @@
           "nearCity" : {
             "type" : "string"
           },
+          "pending" : {
+            "type" : "boolean"
+          },
           "suppliers" : {
             "items" : {
               "$ref" : "#/components/schemas/SuggestedSupplier"
@@ -11724,7 +11734,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "indexEmpty", "suppliers" ],
+        "required" : [ "indexEmpty", "pending", "suppliers" ],
         "type" : "object"
       },
       "Target" : {

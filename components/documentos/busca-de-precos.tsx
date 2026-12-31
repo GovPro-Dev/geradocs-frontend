@@ -49,6 +49,7 @@ import {
   OUTRA_ATA,
   podeVirarAlternativa,
   situacaoDaAlternativa,
+  semRespostaDoPncp,
   vazioDaBusca,
 } from "@/lib/dominio/atas";
 import {
@@ -197,6 +198,9 @@ export function BuscaDePrecos({
     vez: number;
   } | null>(null);
   const busca = useBuscaDePrecos(processoId, pedido?.itemId ?? "", pedido?.filtros ?? null, pedido?.vez ?? 0);
+
+  // Enquanto o PNCP ainda responde, a tela relê sozinha: dá para trocar as palavras e buscar outra coisa.
+  const buscando = busca.isFetching && busca.data?.texto?.aoVivo !== "PENDING";
 
   const oQueFalta = useId();
   const impedimento = consolidacao.isError
@@ -497,11 +501,11 @@ export function BuscaDePrecos({
         <Button
           size="sm"
           icon={<IconSearch size={13} />}
-          disabled={impedimento !== null || busca.isFetching}
+          disabled={impedimento !== null || buscando}
           ariaDescribedBy={oQueFalta}
           onClick={buscar}
         >
-          {busca.isFetching ? "Buscando..." : "Buscar"}
+          {buscando ? "Buscando..." : "Buscar"}
         </Button>
         <p id={oQueFalta} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>
           {impedimento ?? "Tudo certo para buscar."}
@@ -511,21 +515,23 @@ export function BuscaDePrecos({
       {pedido && busca.isPending && (
         <InlineSpinner label={porTexto ? "Procurando nas compras do PNCP..." : "Consultando a base pública..."} />
       )}
-      {pedido && busca.isError && (
+      {pedido && busca.isError && !busca.data && (
         <p className="m-0 text-sm text-danger">{fraseDoErro("Não foi possível buscar os preços.", busca.error)}</p>
       )}
-      {pedido && busca.isSuccess && (
+      {pedido && busca.data && (
         <ResultadoDaBusca
           key={pedido.vez}
           processoId={processoId}
           itemId={pedido.itemId}
           busca={busca.data}
+          uf={pedido.filtros.uf}
+          relendo={!busca.isError}
           deSaude={deSaude}
           cnpjs={cnpjs.data?.informados.length}
           ligar={ligar}
           atalhos={
             <>
-              {pedido.filtros.uf && (
+              {pedido.filtros.uf && busca.data.texto?.aoVivo !== "ANSWERED" && (
                 <Button size="sm" variant="secondary" onClick={buscarNoPais}>
                   Buscar em Todo o País
                 </Button>
@@ -670,6 +676,8 @@ function ResultadoDaBusca({
   processoId,
   itemId,
   busca,
+  uf,
+  relendo,
   deSaude,
   cnpjs,
   ligar,
@@ -678,6 +686,9 @@ function ResultadoDaBusca({
   processoId: string;
   itemId: string;
   busca: Busca;
+  uf: string | undefined;
+  /** A tela ainda relê a busca que o PNCP não terminou de responder. */
+  relendo: boolean;
   /** O resultado é do Banco de Preços em Saúde, que diz a data da compra, e não a do resultado. */
   deSaude: boolean;
   /** Quantos CNPJs do órgão estão informados. Indefinido quando não se sabe. */
@@ -796,10 +807,12 @@ function ResultadoDaBusca({
     );
   };
 
-  const contagem = contagemDaBusca(
-    busca.total,
-    busca.fontes.map((fonte) => fonte.estado),
-  );
+  const consultando = texto?.aoVivo === "PENDING" && relendo;
+  const semResposta = texto?.aoVivo === "UNAVAILABLE" || (texto?.aoVivo === "PENDING" && !relendo);
+  const contagem = contagemDaBusca(busca.total, [
+    ...busca.fontes.map((fonte) => fonte.estado),
+    ...(texto?.aoVivo ? [texto.aoVivo] : []),
+  ]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -814,7 +827,7 @@ function ResultadoDaBusca({
           </InfoBanner>
         ))}
 
-      {texto && !texto.indicePronto && <InfoBanner tone="warning">{texto.mensagem ?? INDICE_SEM_CARGA}</InfoBanner>}
+      {texto && !texto.indicePronto && <InfoBanner tone="info">{texto.mensagem ?? INDICE_SEM_CARGA}</InfoBanner>}
 
       {busca.catalogo && (
         <p className="m-0 text-sm text-text-3">
@@ -829,12 +842,22 @@ function ResultadoDaBusca({
       {texto?.indicePronto && (
         <p className="m-0 text-sm text-text-3">
           Texto <span className="font-semibold text-text-1">{texto.procurado}</span>
-          {` · ${contagem}`}
+          {contagem ? ` · ${contagem}` : "."}
           {busca.total > busca.candidatos.length &&
             ` A tela traz os ${busca.candidatos.length} primeiros: ${comoRestringir(texto.escopo)}.`}
-          {texto.carregadoAte && ` Compras lidas do PNCP até ${formatData(texto.carregadoAte)}.`}
-          {texto.escopo === "REGISTRY" && ` ${alcanceDasAtas(texto.atasLidas)}`}
+          {!texto.aoVivo && texto.carregadoAte && ` Compras lidas do PNCP até ${formatData(texto.carregadoAte)}.`}
+          {!texto.aoVivo && texto.escopo === "REGISTRY" && ` ${alcanceDasAtas(texto.atasLidas)}`}
         </p>
+      )}
+
+      {consultando && <InlineSpinner label="Consultando o PNCP. Os preços aparecem aqui assim que chegarem." />}
+      {semResposta && busca.candidatos.length > 0 && (
+        <p className="m-0 text-sm text-text-3">{semRespostaDoPncp(busca.candidatos.length)}</p>
+      )}
+      {texto?.deOutrosEstados && busca.candidatos.length > 0 && (
+        <InfoBanner tone="info">
+          Não veio preço {uf ? `de ${uf}` : "do estado"} com estas palavras. Estes são de outros estados.
+        </InfoBanner>
       )}
 
       {afrouxou && busca.candidatos.length > 0 && <InfoBanner tone="warning">{afrouxou}</InfoBanner>}
@@ -862,12 +885,15 @@ function ResultadoDaBusca({
 
       {busca.candidatos.length === 0 ? (
         busca.fontes.every((fonte) => fonte.estado === "ANSWERED") &&
-        (!texto || texto.indicePronto) && (
+        (!texto || texto.indicePronto) &&
+        !consultando && (
           <div className="flex flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3">
             <p className="m-0 text-sm text-text-muted">
-              {texto
-                ? vazioDaBusca(texto.escopo, cnpjs)
-                : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
+              {semResposta
+                ? semRespostaDoPncp(0)
+                : texto
+                  ? vazioDaBusca(texto.escopo, cnpjs)
+                  : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
             </p>
             <div className="flex flex-wrap items-center gap-2 empty:hidden">{atalhos}</div>
           </div>

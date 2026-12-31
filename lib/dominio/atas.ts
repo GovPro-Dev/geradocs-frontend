@@ -44,6 +44,13 @@ export function vazioDaBusca(escopo: EscopoDaBusca | undefined, cnpjs?: number):
   return "Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."
 }
 
+/** O PNCP consultado na hora não respondeu tudo (§210): a tela não diz que não há preço, e mostra o caminho. */
+export function semRespostaDoPncp(achados: number): string {
+  return achados === 0
+    ? "Os preços não vieram agora. Busque de novo em alguns minutos, tente pelo código do catálogo ou registre o preço."
+    : "Pode haver mais preços no PNCP. Busque de novo em alguns minutos."
+}
+
 /** Como trazer menos preços, pelos campos que o recorte mostra. */
 export function comoRestringir(escopo: EscopoDaBusca | undefined): string {
   if (escopo === "REGISTRY") return "restrinja por UF ou esfera"
