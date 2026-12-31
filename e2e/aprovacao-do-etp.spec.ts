@@ -12,11 +12,8 @@ const API = "**/api/v1"
 
 type DadoQueFalta = { what: string; why: string; who: string; where: string }
 
-async function comEtpQueConfere(page: Page, faltam: Record<string, DadoQueFalta[]> = {}) {
-  const secoes = new Map([
-    ["3", { content: "", approved: false }],
-    ["9", { content: "", approved: false }],
-  ])
+async function comEtpQueConfere(page: Page, faltam: Record<string, DadoQueFalta[]> = {}, codigos = ["3", "9"]) {
+  const secoes = new Map(codigos.map((codigo) => [codigo, { content: "", approved: false }]))
   const pedidos: Record<string, unknown>[] = []
   const verificacaoDa = (secao: { content: string; approved: boolean }) => {
     const campo = /\[[^\]]+\]/.exec(secao.content)?.[0]
@@ -164,4 +161,37 @@ test("o dado que só o órgão tem é respondido fora do texto e vai à IA na no
   expect(gerado.guidance).toBe("Viagens por dia: 12.")
   // O texto novo já não pede o dado: o painel sai.
   await expect(page.getByRole("region", { name: /Só o Órgão Tem/ })).toHaveCount(0)
+})
+
+test("a quantidade sai do cálculo e a memória vai ao texto da seção 4", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  await comEtpQueConfere(page, {}, ["4", "9"])
+  const variavel = (code: string, label: string) => ({
+    code, label, unit: "unidades", whereFound: "inventário", percent: false, zeroAllowed: true,
+  })
+  const base = {
+    suggested: "COMPUTERS",
+    methods: [{ code: "COMPUTERS", label: "Computadores", formula: "Usuários − equipamentos", rationale: "cada um usa um",
+      unit: "equipamentos", variables: [variavel("activeUsers", "Usuários ativos"), variavel("reusable", "Aproveitáveis")] }],
+  }
+  const memoria = "A quantidade foi calculada pela fórmula: x.\nQuantidade estimada: 18 equipamentos."
+  await page.route(`${API}/procurement-processes/*/quantity-estimate`, async (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { ...base, estimate: null } })
+    const corpo = r.request().postDataJSON() as Record<string, unknown>
+    return r.fulfill({
+      json: { ...base, estimate: { ...corpo, missing: [], closing: [], total: "18 equipamentos", memory: memoria,
+        results: [{ name: "Escola", steps: ["30 − 12 = 18."] }] } },
+    })
+  })
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
+
+  await page.getByRole("button", { name: "Calcular a Quantidade" }).click()
+  await page.getByLabel("Local ou unidade 1").fill("Escola")
+  await page.getByLabel("Usuários ativos (unidades)").fill("30")
+  await page.getByLabel("Aproveitáveis (unidades)").fill("12")
+  await page.getByRole("button", { name: "Calcular", exact: true }).click()
+  await expect(page.getByText("Escola: 30 − 12 = 18.")).toBeVisible()
+  await page.getByRole("button", { name: "Levar a Memória ao Texto" }).click()
+  await expect(page.getByRole("textbox", { name: /Memória de Cálculo/ })).toHaveValue(memoria)
 })
