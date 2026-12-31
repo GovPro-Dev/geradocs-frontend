@@ -109,7 +109,7 @@ describe("a capa do processo encerrado", () => {
     comPrecoDeReferencia(referenciaApi())
     emLeitura(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={1} />)
     expect(await screen.findByText(/O valor declarado difere/)).toBeInTheDocument()
-    expect(rotulos()).toEqual([])
+    expect(rotulos()).toEqual(["Ver Composição"])
   })
 
   it("a conferência: diz o que cada documento traz, sem justificar", async () => {

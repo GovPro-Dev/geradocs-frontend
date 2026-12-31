@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
@@ -129,6 +130,7 @@ test("o contexto marcado na capa traz os subtópicos ao ETP, e o tirado pode ser
   // Nada vem marcado nem sugerido: a capa diz "Nenhum informado". Editar é
   // da capa inteira, e o Salvar dela grava os contextos junto.
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+  await abrirBloco(page, "Dados da Contratação")
   await expect(page.getByText("Nenhum informado")).toBeVisible()
   await expect(page.getByText(/Sugerid/)).toHaveCount(0)
   await page.getByRole("button", { name: "Editar Dados" }).click()

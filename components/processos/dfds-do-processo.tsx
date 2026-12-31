@@ -20,6 +20,7 @@ import { Lista } from "@/components/shared/lista";
 import { ErrorState, LoadingState } from "@/components/shared/estados";
 import { useToast } from "@/components/shared/providers";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado";
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel";
 import { useSomenteLeitura } from "@/components/shared/somente-leitura";
 import { PendenciaDaIncorporacao } from "@/components/processos/documentos-da-incorporacao";
 import {
@@ -69,10 +70,13 @@ export function DfdsDoProcesso({ processoId }: { processoId: string }) {
   }
   if (dfds.isError) {
     return (
-      <ErrorState
-        message={dfds.error instanceof Error ? dfds.error.message : undefined}
-        onRetry={() => void dfds.refetch()}
-      />
+      <>
+        <PendenciaDoBloco />
+        <ErrorState
+          message={dfds.error instanceof Error ? dfds.error.message : undefined}
+          onRetry={() => void dfds.refetch()}
+        />
+      </>
     );
   }
 

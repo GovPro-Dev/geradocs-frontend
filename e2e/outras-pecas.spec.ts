@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota, sessaoServidor } from "./api"
 
 /**
@@ -159,7 +160,7 @@ test("na capa: anexa várias peças com nome do arquivo e espécie do nome, baix
   await secao.getByRole("button", { name: "Anexar 2 Peças" }).click()
 
   await expect(page.getByText("2 peças anexadas ao processo.")).toBeVisible()
-  await expect(secao.getByRole("heading", { name: "Outras Peças dos Autos (2)" })).toBeVisible()
+  await expect(secao.getByText("2 peças", { exact: true })).toBeVisible()
   const linhaDoParecer = secao.getByRole("listitem", { name: "Parecer: Parecer juridico 31" })
   await expect(linhaDoParecer.getByText(/datada de 02\/04\/2025 · peça nº 000031/)).toBeVisible()
   expect(chamadas.map((c) => c.corpo)).toEqual([
@@ -206,7 +207,7 @@ test("na capa: anexa várias peças com nome do arquivo e espécie do nome, baix
   await expect(despacho.getByText("Retirada", { exact: true })).toBeVisible()
   await expect(despacho.getByText("Motivo: Anexado por engano: é de outro processo.")).toBeVisible()
   await expect(despacho.getByRole("button", { name: /Baixar/ })).toHaveCount(0)
-  await expect(secao.getByRole("heading", { name: "Outras Peças dos Autos (1)" })).toBeVisible()
+  await expect(secao.getByText("1 peça", { exact: true })).toBeVisible()
   expect(chamadas.at(-1)?.corpo).toEqual({ version: 1, reason: "Anexado por engano: é de outro processo." })
 })
 
@@ -251,6 +252,7 @@ test("na capa do processo encerrado: só lista e baixa", async ({ page }) => {
   })
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
   const secao = page.getByRole("region", { name: "Outras Peças dos Autos" })
+  await abrirBloco(page, "Outras Peças dos Autos")
   const linha = secao.getByRole("listitem", { name: "Parecer: Parecer final" })
   await expect(linha.getByRole("button", { name: "Baixar Parecer final" })).toBeVisible()
   await expect(secao.getByRole("button", { name: "Anexar Peças" })).toHaveCount(0)

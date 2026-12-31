@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 
 /**
  * O que foi digitado e não salvo, guardado na aba (decisão 150).
@@ -9,6 +9,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
  * texto fica no `sessionStorage`: sobrevive à atualização da página e à volta do
  * login, e some quando a aba é fechada.
  */
+
+/** Como abrir o bloco recolhido em volta (decisão 215): o rascunho recuperado não pode ficar escondido. */
+export const AbrirOBloco = createContext<(() => void) | null>(null)
 
 const PREFIXO = "geradocs:rascunho:"
 const DONO = "geradocs:rascunhos-de"
@@ -218,14 +221,17 @@ export function useRascunhoLocal<T extends object>(
  */
 export function useAbrirComRascunho(chave: string | null, abrir: () => void) {
   const abrirAtual = useRef(abrir)
+  const abrirOBloco = useContext(AbrirOBloco)
 
   useEffect(() => {
     abrirAtual.current = abrir
   }, [abrir])
 
   useEffect(() => {
-    if (chave !== null && ler(chave) !== null) abrirAtual.current()
-  }, [chave])
+    if (chave === null || ler(chave) === null) return
+    abrirOBloco?.()
+    abrirAtual.current()
+  }, [chave, abrirOBloco])
 }
 
 /**
@@ -240,6 +246,7 @@ export function useAbrirOQueTemRascunho<T>(
   const procurou = useRef(false)
   const chaveAtual = useRef(chaveDe)
   const abrirAtual = useRef(abrir)
+  const abrirOBloco = useContext(AbrirOBloco)
 
   useEffect(() => {
     chaveAtual.current = chaveDe
@@ -250,8 +257,10 @@ export function useAbrirOQueTemRascunho<T>(
     if (procurou.current || !itens) return
     procurou.current = true
     const achado = itens.find((item) => ler(chaveAtual.current(item)) !== null)
-    if (achado !== undefined) abrirAtual.current(achado)
-  }, [itens])
+    if (achado === undefined) return
+    abrirOBloco?.()
+    abrirAtual.current(achado)
+  }, [itens, abrirOBloco])
 }
 
 /**

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
@@ -68,6 +69,7 @@ test.describe("dispensa em razão do valor", () => {
 
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
+    await abrirBloco(page, "Dados da Contratação")
     await expect(page.getByText("Valor dentro do limite da dispensa")).toBeVisible()
   })
 

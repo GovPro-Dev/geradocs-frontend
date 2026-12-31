@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
@@ -23,6 +24,7 @@ test("a natureza do objeto é declarada na edição da capa e vai ao servidor", 
   })
 
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+  await abrirBloco(page, "Dados da Contratação")
   await expect(page.getByText("Natureza do Objeto")).toBeVisible()
   await expect(page.getByText("Não informada")).toBeVisible()
 

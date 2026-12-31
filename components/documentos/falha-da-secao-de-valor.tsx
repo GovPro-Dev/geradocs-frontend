@@ -29,6 +29,7 @@ export function FalhaDaSecaoDeValor({
   comCotacao,
   onIrParaPrecos,
   onIrParaProcesso,
+  onVerDados,
 }: {
   processoId: string
   mensagem: string
@@ -36,6 +37,7 @@ export function FalhaDaSecaoDeValor({
   comCotacao: boolean
   onIrParaPrecos: () => void
   onIrParaProcesso: () => void
+  onVerDados: () => void
 }) {
   const referencia = usePrecoDeReferencia(processoId)
   const lida = !referencia.isPending
@@ -49,7 +51,7 @@ export function FalhaDaSecaoDeValor({
   if (!semPrecos) {
     return (
       <div ref={aviso}>
-        <TextoRecusado mensagem={mensagem} onVerDados={onIrParaProcesso} />
+        <TextoRecusado mensagem={mensagem} onVerDados={onVerDados} />
       </div>
     )
   }

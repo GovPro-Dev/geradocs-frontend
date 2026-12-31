@@ -1,3 +1,4 @@
+import { abrirBloco } from "./blocos"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
@@ -356,6 +357,17 @@ test("o detalhe do processo não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await comProcessoEDocumento(page)
   await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("o detalhe do processo com os blocos abertos não tem violação grave", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+  await abrirBloco(page, "Dados da Contratação")
+  await abrirBloco(page, "Demanda Consolidada")
+  await abrirBloco(page, "Outras Peças dos Autos")
 
   expect(await violacoesGraves(page)).toEqual([])
 })

@@ -23,7 +23,7 @@ import {
   pendenciasDaVersaoFinal,
 } from "@/lib/dominio/conferencia-da-pesquisa"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
-import { rotaDoProcesso } from "@/lib/documentos/rotas"
+import { ANCORA_DOS_DADOS, rotaDoBlocoDoProcesso } from "@/lib/documentos/rotas"
 import { formatDataHora } from "@/lib/format"
 
 /**
@@ -46,7 +46,7 @@ function AtalhoDoAchado({ processoId, achado }: { processoId: string; achado: Ac
     ) : regra === "SAME_COMPANY_SUPPLIERS" ? (
       <PedirAFornecedores />
     ) : regra === "SOLE_SOURCE_COMPETITION" ? (
-      <Link className="text-sm font-semibold underline" href={rotaDoProcesso(processoId)}>
+      <Link className="text-sm font-semibold underline" href={rotaDoBlocoDoProcesso(processoId, ANCORA_DOS_DADOS)}>
         Conferir a Modalidade
       </Link>
     ) : null

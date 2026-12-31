@@ -25,6 +25,7 @@ import {
   type VersoesPorTipo,
 } from "@/lib/dominio"
 import { Lista } from "@/components/shared/lista"
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import { doTipo } from "@/lib/documentos"
@@ -503,6 +504,7 @@ export function PendenciaDaIncorporacao({
   if (faltam.length === 0) return null
   return (
     <InfoBanner tone="warning" className="mt-4">
+      <PendenciaDoBloco />
       <span className="block break-words">
         {faltam.length === 1 ? "Não subiu na incorporação" : "Não subiram na incorporação"}: {faltam.join(", ")}.
         {pendencia?.motivo && ` Motivo: ${pendencia.motivo}`}

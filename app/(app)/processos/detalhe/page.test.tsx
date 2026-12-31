@@ -595,3 +595,69 @@ describe("o documento obrigatório que falta no processo", () => {
     expect(screen.queryByRole("group", { name: /falta adicionar/ })).not.toBeInTheDocument()
   })
 })
+
+describe("a capa enxuta (§215)", () => {
+  const comItem = () =>
+    servidor.use(
+      http.get(`${BASE}/dfds`, () =>
+        HttpResponse.json([
+          {
+            id: "d-1",
+            fileName: "DFD 003/2026",
+            departmentId: "02753761-6201-45f7-a9d9-2a1abf6d4f3c",
+            departmentName: "Secretaria de Educação",
+            submittedAt: "2026-03-10T12:00:00Z",
+            items: [{ description: "Papel A4", unit: "RESMA", quantity: 100, specification: null, unitPrice: 25 }],
+            file: null,
+          },
+        ]),
+      ),
+    )
+  const bloco = (nome: string) => screen.getByRole("button", { name: nome })
+
+  it("os documentos vêm antes dos dados, que nascem recolhidos com o resumo na linha", async () => {
+    // 100 resmas a R$ 25,00: o declarado bate com a demanda, e nada pede atenção.
+    comOProcesso({ ...processoApi, documents: ["ETP"], estimatedValue: 2500 })
+    comItem()
+    renderizar(<PaginaDoProcesso />)
+
+    expect(await screen.findByText("1 DFD, 1 item, sem dotação")).toBeInTheDocument()
+    expect(bloco("Dados da Contratação")).toHaveAttribute("aria-expanded", "false")
+    expect(bloco("Demanda Consolidada")).toHaveAttribute("aria-expanded", "false")
+    const titulos = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+    expect(titulos.indexOf("Documentos do Processo")).toBeLessThan(titulos.indexOf("Dados da Contratação"))
+    expect(titulos.indexOf("Dados da Contratação")).toBeLessThan(titulos.indexOf("Demanda Consolidada"))
+  })
+
+  it("Editar Dados abre o bloco já em edição", async () => {
+    comOProcesso({ ...processoApi, documents: ["ETP"] })
+    renderizar(<PaginaDoProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar Dados" }))
+    expect(bloco("Dados da Contratação")).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("textbox", { name: "Descrição do Processo" })).toBeVisible()
+  })
+
+  it("sem item na demanda, o próximo passo leva a ela, e o bloco abre", async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    comOProcesso({ ...processoApi, documents: ["COTACAO", "ETP"] })
+    renderizar(<PaginaDoProcesso />)
+    await userEvent.click(await screen.findByRole("button", { name: "Ir para a Demanda" }))
+    await waitFor(() => expect(bloco("Demanda Consolidada")).toHaveAttribute("aria-expanded", "true"))
+    window.location.hash = ""
+  })
+
+  it("com a consulta da demanda em erro, não afirma o próximo passo", async () => {
+    comOProcesso({ ...processoApi, documents: ["COTACAO", "ETP"] })
+    servidor.use(http.get(`${BASE}/dfds`, () => HttpResponse.json(problema(500, "Falhou."), { status: 500 })))
+    renderizar(<PaginaDoProcesso />)
+    expect(await screen.findByText("Não foi possível carregar tudo. Abra para ver.")).toBeInTheDocument()
+    expect(screen.queryByText("Próximo passo:")).not.toBeInTheDocument()
+  })
+
+  it("encerrado, não há próximo passo", async () => {
+    comOProcesso(encerradoApi)
+    renderizar(<PaginaDoProcesso />)
+    expect(await screen.findByText("Processo encerrado.")).toBeInTheDocument()
+    expect(screen.queryByText("Próximo passo:")).not.toBeInTheDocument()
+  })
+})

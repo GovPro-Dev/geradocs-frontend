@@ -1,3 +1,4 @@
+import { abrirBloco } from "./blocos"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 
@@ -62,8 +63,9 @@ test("a capa e o editor ficam em leitura, e nenhuma escrita sai da tela", async 
   const tela = page.getByRole("main")
 
   await expect(tela.getByText("Processo encerrado.", { exact: true })).toBeVisible()
+  await abrirBloco(page, "Demanda Consolidada")
   await expect(tela.getByText("DFD 014/2026").first()).toBeVisible()
-  await expect(tela.getByText("Papel A4").first()).toBeVisible()
+  await expect(tela.getByText("Papel A4").filter({ visible: true }).first()).toBeVisible()
   for (const acao of [
     /^Editar/, /^Adicionar/, /^Anexar/, /^Substituir/, /^Remover/, /^Retirar/, /^Registrar/, /^Declarar/, /^Elaborar/,
     /^Continuar/, /^Revisar/, /^Encerrar/, /^Tornar/, /^Informar/, /^Avaliar/,
@@ -114,6 +116,7 @@ test("reabrir, com o motivo, devolve a edição", async ({ page }) => {
   await expect(page.getByText("Processo reaberto.")).toBeVisible()
   await expect(page.getByText("Processo encerrado.", { exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Editar Dados" })).toBeVisible()
+  await abrirBloco(page, "Demanda Consolidada")
   await expect(page.getByRole("button", { name: "Registrar DFD" })).toBeVisible()
   expect(estado.motivos).toEqual([{ reason: "Corrigir a pesquisa de preços." }])
 })
