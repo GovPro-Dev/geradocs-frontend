@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
-import { FalhaDaSecaoDeValor } from "@/components/documentos/falha-da-secao-de-valor"
+import { FalhaDaSecaoDeValor, TextoRecusado } from "@/components/documentos/falha-da-secao-de-valor"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
@@ -236,8 +236,8 @@ function EditorDocumento() {
   })
   const orientacaoDaSecao =
     orientacao.secao === activeSection ? orientacao : { secao: activeSection, texto: "", avisos: [] }
-  // A seção de valor que a IA não escreveu, com o motivo do servidor (decisão 212).
-  const [falhaDeValor, setFalhaDeValor] = useState<{ secao: string; mensagem: string } | null>(null)
+  // O texto que a plataforma recusou, com o motivo do servidor. Na seção de valor pode faltar preço (decisão 212).
+  const [recusa, setRecusa] = useState<{ secao: string; mensagem: string; deValor: boolean } | null>(null)
   const [fontesDoRascunho, setFontesDoRascunho] = useState<RascunhoEtpComFontes | null>(null)
   /*
     A última escrita automática na seção, da IA ou sem IA (§114). Enquanto o
@@ -885,7 +885,7 @@ function EditorDocumento() {
     const orientacaoDoPedido = orientacaoComDados ?? orientacaoDaSecao.texto
     const texto = orientacaoDoPedido.trim() ? orientacaoDoPedido : undefined
     const secaoDeValor = usaPesquisaDePrecos(tipo, active, documento.data?.estrutura.codigoDoModelo !== undefined)
-    setFalhaDeValor(null)
+    setRecusa(null)
     gerar.mutate(
       { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
       {
@@ -899,9 +899,9 @@ function EditorDocumento() {
           // tem culpa.
           if (ehLimiteDaIa(erro)) return
           const mensagem = erro.message || "Não foi possível gerar o rascunho. Tente novamente."
-          // Só o texto recusado pode ser falta de preço: serviço fora do ar ou ocupado é outra coisa.
-          if (secaoDeValor && erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
-            setFalhaDeValor({ secao: secaoId, mensagem })
+          // Serviço fora do ar ou ocupado é outra coisa: não há dado a conferir.
+          if (erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
+            setRecusa({ secao: secaoId, mensagem, deValor: secaoDeValor })
             return
           }
           if (texto) setOrientacao({ secao: secaoId, texto, avisos: [], erro: mensagem })
@@ -1534,19 +1534,23 @@ function EditorDocumento() {
               </SectionBlock>
             ) : null}
           </div>
-          {!naEtapaFinal && !encerrado && falhaDeValor && falhaDeValor.secao === active?.id ? (
+          {!naEtapaFinal && !encerrado && recusa && recusa.secao === active?.id ? (
             <div role="status" className="mt-3 empty:hidden">
-              <FalhaDaSecaoDeValor
-                processoId={processoId}
-                mensagem={falhaDeValor.mensagem}
-                comCotacao={processo.data.documentos.includes("Cotação")}
-                onIrParaPrecos={() =>
-                  tipo === "Cotação"
-                    ? trocarSecao(SECAO_DOS_PRECOS)
-                    : router.push(rotaDaSecao(processoId, "Cotação", SECAO_DOS_PRECOS))
-                }
-                onIrParaProcesso={() => router.push(rotaDoProcesso(processoId))}
-              />
+              {recusa.deValor ? (
+                <FalhaDaSecaoDeValor
+                  processoId={processoId}
+                  mensagem={recusa.mensagem}
+                  comCotacao={processo.data.documentos.includes("Cotação")}
+                  onIrParaPrecos={() =>
+                    tipo === "Cotação"
+                      ? trocarSecao(SECAO_DOS_PRECOS)
+                      : router.push(rotaDaSecao(processoId, "Cotação", SECAO_DOS_PRECOS))
+                  }
+                  onIrParaProcesso={() => router.push(rotaDoProcesso(processoId))}
+                />
+              ) : (
+                <TextoRecusado mensagem={recusa.mensagem} onVerDados={() => router.push(rotaDoProcesso(processoId))} />
+              )}
             </div>
           ) : null}
 
