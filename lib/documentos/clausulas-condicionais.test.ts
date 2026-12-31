@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   type ClausulaCondicional,
+  gruposInteiros,
   idsSugeridosParaTirar,
   ROTULO_DO_VEREDITO,
   saiComAMae,
@@ -41,9 +42,23 @@ describe("cláusulas condicionais da minuta", () => {
         { clausulaId: "c4", veredito: "provavelmente-se-aplica", motivo: "Serviço." },
         { clausulaId: "c6", veredito: "indeterminada", motivo: "Sem dado." },
         { clausulaId: "c8", veredito: "provavelmente-nao-se-aplica", motivo: "Obra." },
-      ]),
+      ], []),
     ).toEqual(["c2", "c8"])
-    expect(idsSugeridosParaTirar([])).toEqual([])
+    expect(idsSugeridosParaTirar([], [])).toEqual([])
+  })
+
+  it("o grupo de alternativas nunca sai inteiro; com uma de pé, as outras saem", () => {
+    const clausulas = [
+      clausula({ id: "a", alternativa: true, grupo: "g1" }),
+      clausula({ id: "b", alternativa: true, grupo: "g1" }),
+      clausula({ id: "c", alternativa: true, grupo: "g2" }),
+      clausula({ id: "d", alternativa: true, grupo: "g2" }),
+      clausula({ id: "e" }),
+    ]
+    const tirar = (...ids: string[]) =>
+      ids.map((clausulaId) => ({ clausulaId, veredito: "provavelmente-nao-se-aplica" as const, motivo: "Bens." }))
+    expect(idsSugeridosParaTirar(tirar("a", "b", "c", "e"), clausulas)).toEqual(["c", "e"])
+    expect(gruposInteiros(clausulas, new Set(["a", "b", "c"]))).toEqual(["g1"])
   })
 
   it("o total que sai inclui os subitens das escolhidas, inclusive os de segundo nível", () => {

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { EncerramentoComPendencias } from "@/components/processos/encerramento-com-pendencias"
-import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
+import {
+  EncerramentoComPendencias,
+  JUSTIFICATIVA_DO_ENCERRAMENTO_MAX,
+  problemaNaJustificativaDoEncerramento,
+} from "@/components/processos/encerramento-com-pendencias"
+import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 
 /**
  * Encerrar com documento por gerar: orienta e deixa seguir, mas só com
@@ -44,6 +48,37 @@ describe("encerramento com pendências", () => {
     expect(botao).toBeDisabled()
     expect(botao).toHaveAccessibleDescription(/Obrigatória/)
     expect(confirmar).not.toHaveBeenCalled()
+  })
+
+  it("a justificativa tem o teto do servidor: passou dele, o botão trava e a tela diz quanto tem", async () => {
+    // O servidor da API recusa com 400 a justificativa acima de 500 caracteres (CloseProcurementProcessRequest).
+    const { confirmar } = abrir()
+    const campo = screen.getByRole("textbox", { name: /justificativa/i })
+    const botao = screen.getByRole("button", { name: /encerrar mesmo assim/i })
+
+    // No teto, com espaços nas pontas que não são enviados nem contados.
+    fireEvent.change(campo, { target: { value: `  ${"a".repeat(JUSTIFICATIVA_DO_ENCERRAMENTO_MAX)}  ` } })
+    expect(botao).toBeEnabled()
+    expect(botao).not.toHaveAccessibleDescription()
+    expect(
+      screen.getByText("500 de 500 caracteres. Fica registrada na trilha do processo, com autor e data."),
+    ).toBeInTheDocument()
+
+    fireEvent.change(campo, { target: { value: "a".repeat(JUSTIFICATIVA_DO_ENCERRAMENTO_MAX + 1) } })
+    expect(botao).toBeDisabled()
+    expect(botao).toHaveAccessibleDescription("A justificativa tem até 500 caracteres, e esta tem 501.")
+    await userEvent.click(botao)
+    expect(confirmar).not.toHaveBeenCalled()
+  })
+
+  it("dentro do teto, mostra quanto já foi escrito e segue dizendo onde a justificativa fica", async () => {
+    abrir()
+
+    await userEvent.type(screen.getByRole("textbox", { name: /justificativa/i }), "Motivo.")
+
+    expect(
+      screen.getByText("7 de 500 caracteres. Fica registrada na trilha do processo, com autor e data."),
+    ).toBeInTheDocument()
   })
 
   it("com justificativa, confirma com o texto aparado", async () => {
@@ -173,6 +208,23 @@ describe("encerramento com pendências", () => {
     expect(screen.getByRole("textbox", { name: /justificativa/i })).toHaveAttribute(
       "placeholder",
       "Explique por que o processo pode ser encerrado sem esses documentos.",
+    )
+  })
+})
+
+describe("problemaNaJustificativaDoEncerramento: os limites do servidor da API", () => {
+  it("em branco ou só com espaços, diz que é obrigatória", () => {
+    const obrigatoria = "Obrigatória. Fica registrada na trilha do processo, com autor e data."
+    expect(problemaNaJustificativaDoEncerramento("")).toBe(obrigatoria)
+    expect(problemaNaJustificativaDoEncerramento("   ")).toBe(obrigatoria)
+  })
+
+  it("aceita até 500 caracteres, sem contar os espaços das pontas", () => {
+    expect(JUSTIFICATIVA_DO_ENCERRAMENTO_MAX).toBe(500)
+    expect(problemaNaJustificativaDoEncerramento("a".repeat(500))).toBeNull()
+    expect(problemaNaJustificativaDoEncerramento(` ${"a".repeat(500)} `)).toBeNull()
+    expect(problemaNaJustificativaDoEncerramento("a".repeat(1234))).toBe(
+      "A justificativa tem até 500 caracteres, e esta tem 1.234.",
     )
   })
 })

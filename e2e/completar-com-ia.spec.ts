@@ -80,7 +80,7 @@ async function noAssistente(page: Page) {
   const previas: unknown[] = []
   await page.route(`${API}/external-readings/ai-completion/preview`, async (r) => {
     previas.push(r.request().postDataJSON())
-    await r.fulfill({ json: { documents: DOCUMENTOS, characters: 52, masked: [{ marker: "[CPF]", count: 1 }], suggestions: [], missing: [] } })
+    await r.fulfill({ json: { documents: DOCUMENTOS, characters: 52, masked: [{ marker: "[CPF]", count: 1 }], suggestions: [], missing: [], conflicts: [], warnings: [] } })
   })
   const envios: Array<Record<string, unknown>> = []
   await page.route(`${API}/external-readings/ai-completion`, async (r) => {
@@ -101,6 +101,8 @@ async function noAssistente(page: Page) {
           sugestao("LEGAL_BASIS", "Art. 75, II, Lei 14.133/21", "Art. 75, II, Lei 14.133/21", "art. 75, II, da Lei"),
         ],
         missing: ["DEMAND_OBJECT"],
+        conflicts: [],
+        warnings: [],
       },
     })
   })

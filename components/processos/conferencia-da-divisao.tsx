@@ -19,6 +19,7 @@ import {
 } from "@/lib/dominio"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type {
+  CausaDoSemLugar,
   ConfirmacaoDaDivisao,
   DestinoDoBloco,
   MotivoSemLugar,
@@ -57,6 +58,8 @@ interface Escolhas {
 interface DaIa {
   antes: Escolhas
   motivos: ReadonlyMap<string, string>
+  /** Por que cada trecho ficou para o servidor colocar. */
+  causas: ReadonlyMap<string, CausaDoSemLugar>
   sugeridos: number
   foraDoEnvio: number
   cortados: number
@@ -68,6 +71,15 @@ const MOTIVOS: Record<MotivoSemLugar, string> = {
   "secao-ocupada": "A seção já recebeu outro bloco",
   divergente: "Fundamento e título apontam seções diferentes",
   empate: "Mais de uma seção possível",
+}
+
+const CAUSAS: Record<CausaDoSemLugar, string> = {
+  comeco_nao_achado: "A IA não disse onde este trecho começa.",
+  secao_inexistente: "A IA sugeriu uma seção que não existe.",
+  sem_sugestao: "A IA não sugeriu destino.",
+  tem_conteudo: "A IA sugeriu deixar fora, mas o trecho tem conteúdo.",
+  assunto_de_outra: "O título trata do assunto de outra seção.",
+  nao_lido: "A IA não leu daqui em diante: o trecho passa do tamanho de uma chamada.",
 }
 
 const FORA = "fora"
@@ -194,10 +206,11 @@ export function ConferenciaDaDivisao({
 
   const aplicarSugestoes = (resultado: SugestoesDaIaNaDivisao) => {
     mudou()
-    const aplicado = comSugestoes(destinos, cortes, resultado.sugestoes)
+    const aplicado = comSugestoes(destinos, cortes, resultado.sugestoes, resultado.paraColocar)
     setDaIa({
       antes: daIa?.antes ?? escolhas,
       motivos: aplicado.motivos,
+      causas: aplicado.causas,
       sugeridos: resultado.sugestoes.length,
       foraDoEnvio: resultado.foraDoEnvio.length,
       cortados: resultado.cortados.length,
@@ -296,6 +309,7 @@ export function ConferenciaDaDivisao({
           const motivo = proposta.trechos.find((t) => t.bloco === bloco.numero && t.motivo)?.motivo
           const efeito = efeitoNoTitulo(bloco, destino, proposta.secoes)
           const motivoDaIa = daIa?.motivos.get(bloco.chave)
+          const causa = destino ? undefined : daIa?.causas.get(bloco.chave)
           return (
             <li
               key={bloco.chave}
@@ -330,6 +344,7 @@ export function ConferenciaDaDivisao({
                   onChange={(valor) => escolher(bloco, valor)}
                   options={opcoesDo(bloco, proposta.secoes)}
                 />
+                {causa && <p className="m-0 text-sm text-text-2">{CAUSAS[causa]} Escolha o destino.</p>}
                 {destino?.tipo === "nova" && (
                   <>
                     <span className="text-xs font-semibold text-text-3">Depois da seção</span>

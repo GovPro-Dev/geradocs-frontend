@@ -63,6 +63,12 @@ const COERENCIA = {
   createdAt: "2026-12-16T10:00:00Z",
 }
 
+const PESQUISA = {
+  code: "PRELIMINARY_ESTIMATE",
+  message: "A estimativa vem de preços que a conclusão da Cotação ainda não confirmou, e o valor pode mudar.",
+  legalBasis: "Lei 14.133/2021, art. 6º, XXIII, i",
+}
+
 export async function comAvisos(page: Page) {
   await comSessao(page)
   await comProcessoEDocumento(page)
@@ -73,6 +79,7 @@ export async function comAvisos(page: Page) {
       json: {
         warnings: [estado.levado ? { ...PENDENCIA, findingId: "ap-1" } : PENDENCIA],
         coherence: estado.ciente ? [] : [COERENCIA],
+        research: [PESQUISA],
       },
     }),
   )

@@ -41,7 +41,6 @@ export function paraSugestao(item: SugestaoApi): SugestaoDeArquivamento {
           nomeDoArquivo: arquivo.fileName,
           tamanho: arquivo.byteSize,
           sha256: arquivo.sha256,
-          codigo: arquivo.verificationCode,
         }),
       )
       .sort((a, b) => ORDEM[a.formato] - ORDEM[b.formato]),
@@ -51,7 +50,12 @@ export function paraSugestao(item: SugestaoApi): SugestaoDeArquivamento {
 /** O texto proposto, com os vícios e a última versão; não grava. */
 export async function propostaDaSugestaoDeArquivamento(processoId: string): Promise<PropostaDaSugestaoDeArquivamento> {
   const proposta = await requisicaoProtegida<PropostaApi>(doProcesso(processoId, "archive-suggestion/proposal"));
-  return { texto: proposta.text, vicios: proposta.openFindings, versao: proposta.version };
+  return {
+    texto: proposta.text,
+    vicios: proposta.openFindings,
+    versao: proposta.version,
+    ...(proposta.warning ? { avisoDoSigilo: proposta.warning } : {}),
+  };
 }
 
 /**
@@ -69,10 +73,15 @@ export async function redigirSugestaoDeArquivamentoComIa(processoId: string): Pr
     texto: redacao.text,
     vicios: redacao.openFindings,
     versao: redacao.version,
+    ...(redacao.warning ? { avisoDoSigilo: redacao.warning } : {}),
     itens: redacao.sections.map((secao) => ({
       item: secao.item === 6 ? 6 : 3,
       redigido: secao.drafted,
       motivo: secao.reason ?? null,
+      ...(secao.notice ? { aviso: secao.notice } : {}),
+      ...(secao.lines.length > 0
+        ? { orientacoes: secao.lines.map((linha) => ({ texto: linha.text, origens: linha.sources })) }
+        : {}),
       citacoes: secao.citations.map((citacao) => ({ texto: citacao.text, origem: citacao.origin })),
     })),
     enviados: redacao.sentFindings,
@@ -95,11 +104,12 @@ export async function confirmarSugestaoDeArquivamento(
   processoId: string,
   texto: string,
   versaoEsperada: number,
+  cienteDoSigilo: boolean,
 ): Promise<SugestaoDeArquivamento> {
   return paraSugestao(
     await requisicaoProtegida<SugestaoApi>(doProcesso(processoId, "archive-suggestions"), {
       method: "POST",
-      body: JSON.stringify({ text: texto, expectedVersion: versaoEsperada }),
+      body: JSON.stringify({ text: texto, expectedVersion: versaoEsperada, confidentialAcknowledged: cienteDoSigilo }),
     }),
   );
 }

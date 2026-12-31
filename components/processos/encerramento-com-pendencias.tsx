@@ -4,9 +4,30 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 
 import { Button, InfoBanner, Textarea } from "@/components/ui"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { formatContagemBR } from "@/lib/format"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 const FOCAVEIS = 'button:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+
+/** O teto da justificativa no servidor da API (CloseProcurementProcessRequest do back-end). */
+export const JUSTIFICATIVA_DO_ENCERRAMENTO_MAX = 500
+
+/** Onde a justificativa fica: dito com o campo em branco e ao lado da contagem. */
+const ONDE_FICA = "Fica registrada na trilha do processo, com autor e data."
+
+/**
+ * O que impede encerrar com esta justificativa, ou `null` quando ela serve. Obrigatória e com o teto
+ * do servidor da API, contado sem os espaços das pontas, que não são enviados: acima dele o servidor
+ * responde 400, e a janela conferia só o campo em branco.
+ */
+export function problemaNaJustificativaDoEncerramento(justificativa: string): string | null {
+  const texto = justificativa.trim()
+  if (texto === "") return `Obrigatória. ${ONDE_FICA}`
+  if (texto.length > JUSTIFICATIVA_DO_ENCERRAMENTO_MAX) {
+    return `A justificativa tem até ${JUSTIFICATIVA_DO_ENCERRAMENTO_MAX} caracteres, e esta tem ${formatContagemBR(texto.length)}.`
+  }
+  return null
+}
 
 /**
  * Encerrar o processo com documento ainda por gerar ou com apontamento de
@@ -37,7 +58,7 @@ export function EncerramentoComPendencias({
   apontamentosAbertos?: number
   /** O encerramento está a caminho do servidor. */
   pendente: boolean
-  /** Recebe a justificativa já aparada; só é chamada com texto. */
+  /** Recebe a justificativa já aparada; só é chamada com texto que serve. */
   onConfirmar: (justificativa: string) => void
   onCancelar: () => void
 }) {
@@ -48,7 +69,8 @@ export function EncerramentoComPendencias({
   const descricaoId = useId()
   const campoId = useId()
   const motivoId = useId()
-  const vazia = justificativa.trim() === ""
+  const problema = problemaNaJustificativaDoEncerramento(justificativa)
+  const tamanho = justificativa.trim().length
   const local = useRascunhoLocal(chave ?? null, { justificativa }, { justificativa: "" }, (valores) =>
     setJustificativa(valores.justificativa),
   )
@@ -142,8 +164,12 @@ export function EncerramentoComPendencias({
             }
             rows={4}
           />
-          <p id={motivoId} className="m-0 text-xs text-text-muted">
-            Obrigatória. Fica registrada na trilha do processo, com autor e data.
+          <p
+            id={motivoId}
+            className={`m-0 text-xs ${tamanho > JUSTIFICATIVA_DO_ENCERRAMENTO_MAX ? "text-danger" : "text-text-muted"}`}
+          >
+            {problema
+              ?? `${formatContagemBR(tamanho)} de ${JUSTIFICATIVA_DO_ENCERRAMENTO_MAX} caracteres. ${ONDE_FICA}`}
           </p>
         </div>
 
@@ -152,9 +178,9 @@ export function EncerramentoComPendencias({
             Cancelar
           </Button>
           <Button
-            disabled={pendente || vazia}
+            disabled={pendente || problema !== null}
             // Quem chega pelo teclado ouve "botão desabilitado"; isto diz o que falta.
-            ariaDescribedBy={vazia ? motivoId : undefined}
+            ariaDescribedBy={problema !== null ? motivoId : undefined}
             onClick={() => onConfirmar(justificativa.trim())}
           >
             {pendente ? "Encerrando..." : "Encerrar mesmo assim"}

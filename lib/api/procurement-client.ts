@@ -3,7 +3,8 @@ import "client-only";
 import { baixarProtegido, requisicaoProtegida } from "@/lib/api/auth-client";
 import type { components } from "@/lib/api/gerado/v1";
 import { ordenar } from "@/lib/documentos";
-import { formatNumeroBR, parseValorBR } from "@/lib/format";
+import type { ItemDaSolucao, ItemProposto, LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao";
+import { formatNumeroBR, formatNumeroDoPrecoUnitario, parseValorBR } from "@/lib/format";
 import type {
   AberturaDoProcessoNovo,
   FichaDaSecretaria,
@@ -33,6 +34,10 @@ const modalidades: Record<Modalidade, string> = {
   Inexigibilidade: "SOLE_SOURCE",
   Credenciamento: "ACCREDITATION",
 };
+
+export function modalidadeNaApi(modalidade: Modalidade): string {
+  return modalidades[modalidade];
+}
 
 const modalidadesDaApi = Object.fromEntries(
   Object.entries(modalidades).map(([chave, valor]) => [valor, chave]),
@@ -64,6 +69,8 @@ interface ProcessoApi {
   dispensationForm?: FormaDaDispensa | null;
   objectNature?: NaturezaDoObjeto | null;
   estimatedValue: number;
+  /** O valor da contratação, só na lista (ADR-172): sem pesquisa, o declarado. */
+  contractValue?: number | null;
   legalBasis?: string;
   urgency: boolean;
   documents: TipoDocumento[];
@@ -147,6 +154,27 @@ function incorporacaoDe(item: ProcessoApi): Pick<Processo, "incorporacao"> {
   return { incorporacao: { abertoNoOrgaoEm: item.externalOpenedOn, incorporadoEm: item.importedAt } };
 }
 
+/**
+ * A estimativa de valor do processo, quando o servidor diz que ela foi declarada.
+ *
+ * <p>A forma de cálculo que a tela não conhece não é a não declarada: vem sem nome e com
+ * `formaDesconhecida`, para a tela não pedir de novo uma escolha que o processo já tem. O código
+ * dela fica em `formaNoServidor`, como o servidor mandou: é ele que volta ao servidor quando só a
+ * fonte é gravada (`declararEstimativaReal`).
+ */
+function estimativaDe(item: ProcessoApi): Pick<Processo, "estimativa"> {
+  const forma = item.priceEstimationMethod;
+  if (!forma && !item.priceResearchSource) return {};
+  const metodo = forma ? valorConhecido(METODOS, forma) : undefined;
+  return {
+    estimativa: {
+      ...(metodo ? { metodo } : {}),
+      ...(forma && !metodo ? { formaDesconhecida: true as const, formaNoServidor: forma } : {}),
+      ...(item.priceResearchSource ? { fonte: item.priceResearchSource } : {}),
+    },
+  };
+}
+
 function mapear(item: ProcessoApi): Processo {
   const modalidade = modalidadesDaApi[item.modality];
   if (!modalidade) {
@@ -172,17 +200,11 @@ function mapear(item: ProcessoApi): Processo {
     ...(item.optionalDocuments === undefined
       ? {}
       : { opcionais: { total: item.optionalDocuments, concluidos: item.optionalDocumentsDone ?? 0 } }),
-    ...(item.priceEstimationMethod || item.priceResearchSource
-      ? {
-          estimativa: {
-            ...(item.priceEstimationMethod ? { metodo: METODOS[item.priceEstimationMethod] } : {}),
-            ...(item.priceResearchSource ? { fonte: item.priceResearchSource } : {}),
-          },
-        }
-      : {}),
+    ...estimativaDe(item),
     encerradoEm: item.closedAt,
     justificativaEncerramento: item.closureNote,
     valorEstimado: Number(item.estimatedValue),
+    ...(item.contractValue == null ? {} : { valorDaContratacao: Number(item.contractValue) }),
     ...(item.dispensationGround
       ? { fundamentoDaDispensa: item.dispensationGround as FundamentoDaDispensa }
       : {}),
@@ -541,17 +563,21 @@ export async function encerrarProcessoReal(
  */
 export async function declararEstimativaReal(
   id: string,
-  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string },
+  estimativa: { metodo?: MetodoDaEstimativa; fonte?: string; formaNoServidor?: string; motivo?: string },
 ): Promise<Processo> {
   const fonte = estimativa.fonte?.trim() ?? "";
+  const motivo = estimativa.motivo?.trim();
   return mapear(
     await requisicaoProtegida<ProcessoApi>(
       `/procurement-processes/${encodeURIComponent(id)}/price-estimation`,
       {
         method: "PUT",
         body: JSON.stringify({
-          method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : null,
+          // A forma que a tela não sabe nomear volta como veio: gravar só a fonte não a apaga.
+          method: estimativa.metodo ? METODO_DA_API[estimativa.metodo] : (estimativa.formaNoServidor ?? null),
           source: fonte === "" ? null : fonte,
+          // Por que a forma já escolhida mudou (§199): vai à trilha. Sem motivo, segue do mesmo jeito.
+          ...(motivo ? { reason: motivo } : {}),
         }),
       },
     ),
@@ -563,7 +589,7 @@ export async function reabrirProcessoReal(id: string, motivo: string): Promise<P
   return mapear(
     await requisicaoProtegida<ProcessoApi>(
       `/procurement-processes/${encodeURIComponent(id)}/reopening`,
-      { method: "POST", body: JSON.stringify({ reason: motivo }) },
+      { method: "POST", body: JSON.stringify({ reason: motivo.trim() }) },
     ),
   );
 }
@@ -595,16 +621,19 @@ export const INCONGRUENCIA: Record<TipoDeIncongruencia, { rotulo: string; conseq
   },
 };
 
+interface ItemConsolidadoApi {
+  id: string;
+  description: string;
+  unit: string;
+  total: number;
+  summable: boolean;
+  byDepartment: { departmentName: string; quantity: number; unit: string }[];
+  catalogCode?: string | null;
+}
+
 interface ConsolidacaoApi {
-  items: {
-    id: string;
-    description: string;
-    unit: string;
-    total: number;
-    summable: boolean;
-    byDepartment: { departmentName: string; quantity: number; unit: string }[];
-    catalogCode?: string | null;
-  }[];
+  items: ItemConsolidadoApi[];
+  pricedItems?: ItemConsolidadoApi[];
   incongruences: {
     kind: TipoDeIncongruencia;
     itemDescription: string;
@@ -631,8 +660,27 @@ export interface Incongruencia {
 }
 
 export interface DemandaConsolidada {
+  /** O que os DFDs pediram. */
   itens: ItemConsolidado[];
+  /** O que se cota: os itens dos DFDs que ninguém substitui e os da solução escolhida (§181). */
+  itensCotados: ItemConsolidado[];
   incongruencias: Incongruencia[];
+}
+
+function itemConsolidado(item: ItemConsolidadoApi): ItemConsolidado {
+  return {
+    id: item.id,
+    descricao: item.description,
+    unidade: item.unit,
+    total: item.total,
+    somavel: item.summable,
+    porSecretaria: item.byDepartment.map((d) => ({
+      secretaria: d.departmentName,
+      quantidade: d.quantity,
+      unidade: d.unit,
+    })),
+    ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
+  };
 }
 
 /**
@@ -646,19 +694,9 @@ export async function consolidacaoDaDemanda(processoId: string): Promise<Demanda
     `/procurement-processes/${encodeURIComponent(processoId)}/demand-consolidation`,
   );
   return {
-    itens: consolidacao.items.map((item) => ({
-      id: item.id,
-      descricao: item.description,
-      unidade: item.unit,
-      total: item.total,
-      somavel: item.summable,
-      porSecretaria: item.byDepartment.map((d) => ({
-        secretaria: d.departmentName,
-        quantidade: d.quantity,
-        unidade: d.unit,
-      })),
-      ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
-    })),
+    itens: consolidacao.items.map(itemConsolidado),
+    // O servidor da API de antes da ADR-166 não manda o que se cota: valem os itens dos DFDs.
+    itensCotados: (consolidacao.pricedItems ?? consolidacao.items).map(itemConsolidado),
     incongruencias: consolidacao.incongruences.map((i) => ({
       tipo: i.kind,
       item: i.itemDescription,
@@ -695,6 +733,7 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   FINDING_CHECKED: "apontamentos_conferidos",
   DOCUMENT_WARNING_ACKNOWLEDGED: "aviso_ciente",
   DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED: "coerencia_ciente",
+  PROCESS_CHECK_JUSTIFIED: "divergencia_justificada",
   OTHER_PIECE_ATTACHED: "peca_anexada",
   OTHER_PIECE_UPDATED: "peca_corrigida",
   OTHER_PIECE_RETIRED: "peca_retirada",
@@ -707,10 +746,16 @@ const EVENTOS_DA_TRILHA: Record<string, EventoProcesso> = {
   DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED: "retificacao_externa_anexada",
   DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED: "retificacao_externa_aplicada",
   DFD_UPDATED: "dfd_atualizado",
+  DFD_REMOVED: "dfd_removido",
   PRICE_QUOTE_RECORDED: "cotacao_registrada",
   PRICE_QUOTE_UPDATED: "cotacao_alterada",
+  PRICE_QUOTE_REMOVED: "cotacao_retirada",
   MARKET_ALTERNATIVE_RECORDED: "alternativa_de_mercado",
+  MARKET_ALTERNATIVE_UPDATED: "alternativa_de_mercado_alterada",
+  MARKET_ALTERNATIVE_REMOVED: "alternativa_de_mercado_retirada",
   BUDGET_APPROPRIATION_DECLARED: "dotacao_declarada",
+  BUDGET_APPROPRIATION_UPDATED: "dotacao_alterada",
+  BUDGET_APPROPRIATION_REMOVED: "dotacao_retirada",
   NOTICE_PUBLICATION_DECLARED: "publicacao_do_edital",
   PATH_ASSESSED: "caminho_sugerido",
   PATH_CHOSEN: "caminho_escolhido",
@@ -1216,16 +1261,163 @@ export interface ColetaDePreco {
    */
   documento: { nome: string; tipo: string; bytes: number; resumo: string } | null;
   registradaEm: string;
+  /**
+   * O parâmetro do Art. 23, § 1º, a que a fonte pertence, classificado pelo servidor da API (§166).
+   * A tela não deduz o inciso do texto da fonte.
+   */
+  tipoDaFonte: TipoDaFonte;
+  /** O inciso da fonte como o servidor da API o escreve: "Art. 23, § 1º, I, Lei 14.133/21" (§199). */
+  baseLegal?: string;
+  /** Preenchido quando o preço foi desconsiderado no cálculo: segue na pesquisa, com o motivo. */
+  desconsiderada: { motivo: string; em: string } | null;
+  /**
+   * A tabela, a publicação ou o sítio de onde o preço foi copiado, nos campos que cada um pede (§176). Só no
+   * preço do parâmetro do Art. 23, § 1º, III, registrado com a fonte identificada.
+   */
+  referencia?: FontePublicada;
+  /** Só no preço importado de base pública (§169): de onde ele veio. O preço digitado não tem. */
+  origem?: OrigemDaColeta;
+  /**
+   * A atualização do preço pelo índice do processo, com a memória da conta (§173). Só no preço importado de
+   * mês anterior ao da pesquisa; o valor que entra na série é o atualizado.
+   */
+  atualizacao?: AtualizacaoDoPreco;
 }
 
+export type TipoDaFontePublicada = "SINAPI" | "SICRO" | "FEDERAL_TABLE" | "WEBSITE" | "MEDIA";
+export type EncargosSociais = "WITH_RELIEF" | "WITHOUT_RELIEF" | "EXCLUDED";
+
+/** A fonte publicada do preço (§176; ADR-161 do back-end). O servidor da API escreve o nome dela na coleta. */
+export interface FontePublicada {
+  tipo: TipoDaFontePublicada;
+  /** O nome da tabela, da publicação ou do sítio. No SINAPI e no SICRO é o da própria tabela. */
+  nome?: string;
+  /** O código da composição ou do insumo na tabela. */
+  codigo?: string;
+  uf?: string;
+  /** O mês de referência da tabela, como "2026-11". */
+  mes?: string;
+  encargos?: EncargosSociais;
+  /** O endereço da página consultada. */
+  endereco?: string;
+}
+
+/** Os índices que atualizam o preço importado (§173). `NONE` é a atualização dispensada pelo servidor do órgão. */
+export const INDICES_DE_ATUALIZACAO = ["IPCA_E", "IPCA", "INPC", "NONE"] as const;
+export type IndiceDeAtualizacao = (typeof INDICES_DE_ATUALIZACAO)[number];
+
+/**
+ * A memória da atualização de um preço (§173; ADR-158 do back-end): do mês do preço ao mês final, pela razão
+ * dos dois números-índice. A conta é do servidor da API; a tela só a mostra.
+ */
+export interface AtualizacaoDoPreco {
+  /** O nome do índice como o servidor o escreve ("IPCA-E"). */
+  indice: string;
+  /** Mês do preço na fonte, como "2026-03". */
+  mesBase: string;
+  /** Mês final da conta, como "2026-11". */
+  mesFinal: string;
+  indiceBase: number;
+  indiceFinal: number;
+  fator: number;
+  valorAtualizado: number;
+}
+
+/**
+ * De onde veio o preço importado de base pública (§169; ADR-153 do back-end).
+ *
+ * <p>O servidor da API guarda a cópia do registro com o hash e confere o resultado da compra. A tela só
+ * mostra: não recalcula o preço nem decide se a origem está conferida.
+ */
+export interface OrigemDaColeta {
+  base: string;
+  registro: string;
+  /** O identificador da compra no Compras.gov.br. Nulo no preço que veio do índice do PNCP. */
+  compra: string | null;
+  orgao: string | null;
+  uf: string | null;
+  municipio: string | null;
+  /** Data AAAA-MM-DD. */
+  dataDaCompra: string | null;
+  /** Data AAAA-MM-DD do resultado: é a que conta para o prazo de um ano. */
+  dataDoResultado: string;
+  unidadeDaFonte: string | null;
+  /** A página pública da compra. Nulo quando o endereço não é `https`: a tela não o abre. */
+  link: string | null;
+  conferencia: ConferenciaDaOrigem;
+  /** O servidor confirmou o resultado da compra na fonte. */
+  conferida: boolean;
+  /** Falso quando o preço gravado deixou de ser o do registro copiado. */
+  precoConfere: boolean;
+  /** O código do catálogo pelo qual o preço foi buscado: a busca seguinte do item começa por ele (§170). */
+  codigoCatalogo: string | null;
+  tipoDoCatalogo: "MATERIAL" | "SERVICE" | null;
+  /** Na importação, todas as Atas da compra estavam em vigor no PNCP (§182). */
+  ataEmVigor?: true;
+  /** Por que o preço deixou de valer, quando foi a compra ou o item que caiu: "Compra revogada" (§183). */
+  situacao?: string;
+  /** O resultado foi confirmado, e o PNCP não disse a situação da compra (§183). */
+  semSituacao?: true;
+  /** O número de controle da compra no PNCP (§199). */
+  numeroDeControle?: string;
+  /** Quando a base foi consultada, na importação. */
+  consultadaEm?: string;
+  /** Quando o resultado foi conferido pela última vez. Igual depois de reconferir é a base que não respondeu. */
+  conferidaEm?: string;
+  /** O SHA-256 da cópia do registro. Sem ele não há cópia para baixar. */
+  resumoDoRegistro?: string;
+}
+
+export type ConferenciaDaOrigem = "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE" | "CANCELLED";
+
+const CONFERENCIA: Record<ConferenciaDaOrigem, ConferenciaDaOrigem> = {
+  CONFIRMED: "CONFIRMED",
+  NOT_FOUND: "NOT_FOUND",
+  UNAVAILABLE: "UNAVAILABLE",
+  CANCELLED: "CANCELLED",
+};
+
+/** Os parâmetros do Art. 23, § 1º, Lei 14.133/21, na ordem dos incisos; `outra` é o que não é nenhum deles. */
+export type TipoDaFonte =
+  | "sistema-oficial"
+  | "contratacao-similar"
+  | "referencia-publicada"
+  | "fornecedor"
+  | "notas-fiscais"
+  | "outra";
+
+/**
+ * O valor da tela para um código do servidor da API.
+ *
+ * <p>Devolve `undefined` quando o servidor é mais novo que a tela e manda um código que ela ainda
+ * não conhece: quem chama diz o que a tela mostra nesse caso. Só vale o que o mapa declara, e não
+ * o que todo objeto herda (`constructor`, `toString`).
+ */
+function valorConhecido<T>(mapa: Readonly<Record<string, T>>, codigo: string): T | undefined {
+  return Object.hasOwn(mapa, codigo) ? mapa[codigo] : undefined;
+}
+
+const TIPO_DA_FONTE: Record<NonNullable<ColetaDaApi["sourceKind"]>, TipoDaFonte> = {
+  OFFICIAL_SYSTEM: "sistema-oficial",
+  SIMILAR_CONTRACT: "contratacao-similar",
+  PUBLISHED_REFERENCE: "referencia-publicada",
+  DIRECT_SUPPLIER: "fornecedor",
+  INVOICE_BASE: "notas-fiscais",
+  OTHER: "outra",
+};
+
 /** Os campos que o registro e a correção enviam — é a mesma coleta. */
-export type DadosDaColeta = Omit<ColetaDePreco, "id" | "registradaEm" | "documento">;
+export type DadosDaColeta = Omit<
+  ColetaDePreco,
+  "id" | "registradaEm" | "documento" | "tipoDaFonte" | "baseLegal" | "desconsiderada" | "origem"
+>;
 
 interface ColetaDaApi {
   id: string;
   itemId: string;
   item: string;
-  unit: string;
+  /** Nula ou ausente no preço antigo, gravado antes de a coleta guardar a unidade. */
+  unit?: string | null;
   source: string;
   unitPrice: number;
   collectedAt: string;
@@ -1235,16 +1427,148 @@ interface ColetaDaApi {
   note?: string | null;
   file?: { fileName: string; mediaType: string; byteSize: number; sha256: string } | null;
   registeredAt: string;
+  sourceKind?:
+    | "OFFICIAL_SYSTEM"
+    | "SIMILAR_CONTRACT"
+    | "PUBLISHED_REFERENCE"
+    | "DIRECT_SUPPLIER"
+    | "INVOICE_BASE"
+    | "OTHER"
+    | null;
+  legalBasis?: string | null;
+  disregardedAt?: string | null;
+  disregardedReason?: string | null;
+  origin?: OrigemDaApi | null;
+  reference?: FontePublicadaDaApi | null;
+  /** A atualização pelo índice do processo (§173). Ausente no preço que não foi atualizado. */
+  update?: {
+    index: string;
+    indexLabel: string;
+    baseMonth: string;
+    targetMonth: string;
+    baseIndex: number;
+    targetIndex: number;
+    factor: number;
+    updatedPrice: number;
+  } | null;
+}
+
+interface FontePublicadaDaApi {
+  kind: string;
+  title?: string | null;
+  code?: string | null;
+  uf?: string | null;
+  month?: string | null;
+  charges?: string | null;
+  url?: string | null;
+}
+
+const TIPO_DA_FONTE_PUBLICADA: Record<TipoDaFontePublicada, TipoDaFontePublicada> = {
+  SINAPI: "SINAPI",
+  SICRO: "SICRO",
+  FEDERAL_TABLE: "FEDERAL_TABLE",
+  WEBSITE: "WEBSITE",
+  MEDIA: "MEDIA",
+};
+
+const ENCARGOS: Record<EncargosSociais, EncargosSociais> = {
+  WITH_RELIEF: "WITH_RELIEF",
+  WITHOUT_RELIEF: "WITHOUT_RELIEF",
+  EXCLUDED: "EXCLUDED",
+};
+
+/** O tipo que a tela não conhece fica sem a fonte detalhada: o nome dela segue na coleta, escrito pelo servidor. */
+function fontePublicadaDaApi(fonte: FontePublicadaDaApi | null | undefined): FontePublicada | undefined {
+  const tipo = fonte ? valorConhecido(TIPO_DA_FONTE_PUBLICADA, fonte.kind) : undefined;
+  if (!fonte || !tipo) return undefined;
+  const encargos = fonte.charges ? valorConhecido(ENCARGOS, fonte.charges) : undefined;
+  return {
+    tipo,
+    ...(fonte.title ? { nome: fonte.title } : {}),
+    ...(fonte.code ? { codigo: fonte.code } : {}),
+    ...(fonte.uf ? { uf: fonte.uf } : {}),
+    ...(fonte.month ? { mes: fonte.month } : {}),
+    ...(encargos ? { encargos } : {}),
+    ...(fonte.url ? { endereco: fonte.url } : {}),
+  };
+}
+
+function corpoDaFontePublicada(fonte: FontePublicada) {
+  return {
+    kind: fonte.tipo,
+    title: fonte.nome?.trim() || null,
+    code: fonte.codigo?.trim() || null,
+    uf: fonte.uf || null,
+    month: fonte.mes || null,
+    charges: fonte.encargos || null,
+    url: fonte.endereco?.trim() || null,
+  };
+}
+
+interface OrigemDaApi {
+  base: string;
+  recordId: string;
+  purchaseId?: string | null;
+  buyerName?: string | null;
+  buyerUf?: string | null;
+  buyerCity?: string | null;
+  purchaseDate?: string | null;
+  resultDate: string;
+  sourceUnit?: string | null;
+  publicLink: string;
+  checkStatus: string;
+  verified: boolean;
+  resultStatus?: string | null;
+  priceMatchesOrigin: boolean;
+  marks?: string[];
+  catalogCode?: string | null;
+  catalogKind?: string | null;
+  pncpControlNumber?: string | null;
+  queriedAt?: string | null;
+  checkedAt?: string | null;
+  recordSha256?: string | null;
+}
+
+function origemDaApi(origem: OrigemDaApi): OrigemDaColeta {
+  return {
+    base: origem.base,
+    registro: origem.recordId,
+    compra: origem.purchaseId ?? null,
+    orgao: origem.buyerName ?? null,
+    uf: origem.buyerUf ?? null,
+    municipio: origem.buyerCity ?? null,
+    dataDaCompra: origem.purchaseDate ?? null,
+    dataDoResultado: origem.resultDate,
+    unidadeDaFonte: origem.sourceUnit ?? null,
+    link: origem.publicLink.startsWith("https://") ? origem.publicLink : null,
+    // O estado que a tela não conhece é lido como o da fonte que não respondeu: nada é afirmado.
+    conferencia: valorConhecido(CONFERENCIA, origem.checkStatus) ?? "UNAVAILABLE",
+    conferida: origem.verified,
+    precoConfere: origem.priceMatchesOrigin,
+    codigoCatalogo: origem.catalogCode ?? null,
+    tipoDoCatalogo: origem.catalogKind === "MATERIAL" || origem.catalogKind === "SERVICE" ? origem.catalogKind : null,
+    ...(origem.marks?.includes("REGISTRY_IN_FORCE") ? { ataEmVigor: true as const } : {}),
+    // As demais situações são as do resultado, que a tela já diz por si.
+    ...(origem.checkStatus === "CANCELLED" && /^(Compra|Item) /.test(origem.resultStatus ?? "")
+      ? { situacao: origem.resultStatus as string }
+      : {}),
+    ...(origem.marks?.includes("SITUATION_NOT_CHECKED") ? { semSituacao: true as const } : {}),
+    ...(origem.pncpControlNumber ? { numeroDeControle: origem.pncpControlNumber } : {}),
+    ...(origem.queriedAt ? { consultadaEm: origem.queriedAt } : {}),
+    ...(origem.checkedAt ? { conferidaEm: origem.checkedAt } : {}),
+    ...(origem.recordSha256 ? { resumoDoRegistro: origem.recordSha256 } : {}),
+  };
 }
 
 function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
+  const referencia = fontePublicadaDaApi(coleta.reference);
   return {
     id: coleta.id,
     itemId: coleta.itemId,
     item: coleta.item,
-    unidade: coleta.unit,
+    unidade: coleta.unit ?? "",
     fonte: coleta.source,
-    valorUnitario: formatNumeroBR(coleta.unitPrice),
+    valorUnitario: formatNumeroDoPrecoUnitario(coleta.unitPrice),
     coletadoEm: coleta.collectedAt,
     fornecedor: coleta.supplier ?? undefined,
     documentoDoFornecedor: coleta.supplierDocument ?? undefined,
@@ -1259,6 +1583,28 @@ function coletaDaApi(coleta: ColetaDaApi): ColetaDePreco {
         }
       : null,
     registradaEm: coleta.registeredAt,
+    // O tipo que a tela não conhece fica como o ausente: nenhum inciso é presumido.
+    tipoDaFonte: (coleta.sourceKind ? valorConhecido(TIPO_DA_FONTE, coleta.sourceKind) : undefined) ?? "outra",
+    ...(coleta.legalBasis ? { baseLegal: coleta.legalBasis } : {}),
+    desconsiderada:
+      coleta.disregardedAt && coleta.disregardedReason
+        ? { motivo: coleta.disregardedReason, em: coleta.disregardedAt }
+        : null,
+    ...(referencia ? { referencia } : {}),
+    ...(coleta.origin ? { origem: origemDaApi(coleta.origin) } : {}),
+    ...(coleta.update
+      ? {
+          atualizacao: {
+            indice: coleta.update.indexLabel,
+            mesBase: coleta.update.baseMonth,
+            mesFinal: coleta.update.targetMonth,
+            indiceBase: coleta.update.baseIndex,
+            indiceFinal: coleta.update.targetIndex,
+            fator: coleta.update.factor,
+            valorAtualizado: coleta.update.updatedPrice,
+          },
+        }
+      : {}),
   };
 }
 
@@ -1266,7 +1612,8 @@ function corpoDaColeta(dados: DadosDaColeta) {
   return JSON.stringify({
     itemId: dados.itemId,
     item: dados.item.trim(),
-    unit: dados.unidade.trim(),
+    // Em branco, o servidor grava a unidade do item.
+    unit: (dados.unidade ?? "").trim(),
     source: dados.fonte.trim(),
     unitPrice: parseValorBR(dados.valorUnitario),
     collectedAt: dados.coletadoEm,
@@ -1274,6 +1621,8 @@ function corpoDaColeta(dados: DadosDaColeta) {
     supplierDocument: dados.documentoDoFornecedor?.trim() || null,
     proposalValidUntil: dados.validaAte || null,
     note: dados.observacao?.trim() || null,
+    // Com a fonte publicada, o nome dela é escrito pelo servidor. Sem ela, a que houver é retirada.
+    reference: dados.referencia ? corpoDaFontePublicada(dados.referencia) : null,
   });
 }
 
@@ -1310,11 +1659,229 @@ export async function atualizarColeta(
   );
 }
 
-/** Retira uma coleta da pesquisa. */
-export async function removerColeta(processoId: string, coletaId: string): Promise<void> {
+/** Retira uma coleta da pesquisa. O motivo é opcional e vai à trilha (§199). */
+export async function removerColeta(processoId: string, coletaId: string, motivo = ""): Promise<void> {
+  const reason = motivo.trim();
   await requisicaoProtegida<unknown>(
-    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}`,
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/removal`,
+    { method: "POST", body: JSON.stringify(reason ? { reason } : {}) },
+  );
+}
+
+/** A cópia do registro da base pública, guardada na importação (§199). O CPF inteiro sai coberto. */
+export async function baixarCopiaDoRegistro(processoId: string, coletaId: string) {
+  const { cabecalhos, ...arquivo } = await baixarProtegido(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/origin-record?kind=PRICE_RECORD`,
+  );
+  return { ...arquivo, cpfCoberto: cabecalhos.get("X-Record-Cpf-Masked") === "true" };
+}
+
+/**
+ * Tira um preço do cálculo, com o motivo. O preço continua na pesquisa: apagar levaria junto a
+ * prova de que foi coletado (§166).
+ */
+export async function desconsiderarColeta(
+  processoId: string,
+  coletaId: string,
+  motivo: string,
+): Promise<void> {
+  await requisicaoProtegida<unknown>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/disregard`,
+    { method: "PUT", body: JSON.stringify({ reason: motivo.trim() }) },
+  );
+}
+
+/** Devolve ao cálculo um preço desconsiderado. */
+export async function reconsiderarColeta(processoId: string, coletaId: string): Promise<void> {
+  await requisicaoProtegida<unknown>(
+    `/procurement-processes/${encodeURIComponent(processoId)}/price-quotes/${encodeURIComponent(coletaId)}/disregard`,
     { method: "DELETE" },
+  );
+}
+
+/**
+ * Por que um item ainda não tem preço de referência.
+ *
+ * <p>`outra` é a pendência que o servidor da API manda e esta tela ainda não conhece: o item segue
+ * sem preço de referência, e a tela não presume o motivo.
+ */
+export type PendenciaDoItem =
+  | "sem-precos"
+  | "sem-metodo"
+  | "nao-somavel"
+  | "unidade-diferente"
+  | "fora-da-demanda"
+  | "outra";
+
+/** A série dos preços considerados de um item. */
+export interface SerieDePrecos {
+  precos: number;
+  menor: number;
+  maior: number;
+  media: number;
+  mediana: number;
+  variacaoPercentual: number;
+  /** Menos de três preços considerados. */
+  curta: boolean;
+  /** As coletas que destoam da mediana, para exame. */
+  destoantes: string[];
+  /**
+   * O coeficiente de variação, em porcentagem com uma casa (§172). Ausente com um preço só, e quando o
+   * servidor da API ainda não o calcula.
+   */
+  coeficienteDeVariacao?: number;
+}
+
+export interface ItemDaReferencia {
+  itemId: string;
+  descricao: string;
+  unidade: string;
+  /**
+   * A quantidade consolidada do item. Nula quando o item está fora da demanda e quando as unidades
+   * não somam: nesse caso o servidor manda a soma assim mesmo (`NOT_SUMMABLE`), e o cliente a anula.
+   */
+  quantidade: number | null;
+  /** Preços coletados, considerados ou não. */
+  coletados: number;
+  considerados: number;
+  serie: SerieDePrecos | null;
+  /** O preço unitário pela forma de cálculo do processo, em reais, arredondado ao centavo. */
+  precoUnitario: number | null;
+  subtotal: number | null;
+  pendencia: PendenciaDoItem | null;
+}
+
+/**
+ * O preço de referência da contratação, calculado pelo servidor da API (§166).
+ *
+ * <p>É o único cálculo: a Cotação, o painel de valor do ETP, do TR e do aviso e a capa do processo
+ * leem daqui. Antes cada um fazia o seu, e os três totais divergiam.
+ */
+export interface PrecoDeReferencia {
+  /**
+   * A forma de cálculo do processo. Nula enquanto ninguém a declarou, e também quando a tela não
+   * sabe nomeá-la: aí vem `formaDesconhecida`.
+   */
+  metodo: MetodoDaEstimativa | null;
+  /**
+   * O servidor da API, mais novo que a tela, apurou por uma forma de cálculo que ela não conhece.
+   * A forma está declarada: as telas mostram os números do servidor (preços, subtotais e total)
+   * sem nomear a forma e não pedem a declaração. Só existe quando verdadeira.
+   */
+  formaDesconhecida?: true;
+  itens: ItemDaReferencia[];
+  total: number;
+  /**
+   * Há forma de cálculo declarada, a demanda tem item e todo item da demanda tem subtotal.
+   *
+   * <p>A divergência da demanda que não impede a soma (especificação, preço preliminar, prazo,
+   * código de catálogo) não tira o completo. A de unidade tira, porque é a pendência `nao-somavel`
+   * do item (ADR-145 do back-end).
+   */
+  completo: boolean;
+  /**
+   * A atualização dos preços importados pelo índice do processo (§173). Ausente quando o servidor da API
+   * ainda não a informa.
+   */
+  atualizacao?: AtualizacaoDaReferencia;
+  /** Há preço na pesquisa e a Cotação ainda não foi concluída com ele (§199). */
+  preliminar?: true;
+}
+
+/** O índice do processo e o que ele alcança (§173). */
+export interface AtualizacaoDaReferencia {
+  /** O índice que vale. Nulo quando esta versão da tela não o conhece (servidor da API mais novo). */
+  indice: IndiceDeAtualizacao | null;
+  /** O nome do índice como o servidor o escreve. */
+  rotulo: string;
+  /** Preços considerados de base pública de mês anterior ao da pesquisa: os que a norma manda atualizar. */
+  elegiveis: number;
+  /** Quantos desses seguem como vieram, por faltar o número do índice no mês deles. */
+  semIndice: number;
+}
+
+type ReferenciaDaApi = components["schemas"]["PriceReferenceResponse"];
+
+const PENDENCIA: Record<NonNullable<ReferenciaDaApi["items"][number]["pending"]>, PendenciaDoItem> = {
+  NO_PRICES: "sem-precos",
+  NO_METHOD: "sem-metodo",
+  NOT_SUMMABLE: "nao-somavel",
+  UNIT_MISMATCH: "unidade-diferente",
+  NOT_IN_DEMAND: "fora-da-demanda",
+};
+
+export function referenciaDaApi(resposta: ReferenciaDaApi): PrecoDeReferencia {
+  const metodo = resposta.method ? valorConhecido(METODOS, resposta.method) : undefined;
+  return {
+    metodo: metodo ?? null,
+    // A forma que a tela não conhece não é a não declarada: os números abaixo foram apurados por ela.
+    ...(resposta.method && metodo === undefined ? { formaDesconhecida: true as const } : {}),
+    itens: resposta.items.map((item) => ({
+      itemId: item.itemId,
+      descricao: item.description,
+      unidade: item.unit ?? "",
+      // Com unidades diferentes entre as secretarias o servidor manda a soma assim mesmo: ela não
+      // é quantidade de nada, e a tela não a mostra.
+      quantidade: item.pending === "NOT_SUMMABLE" ? null : (item.quantity ?? null),
+      coletados: item.quotes,
+      considerados: item.considered,
+      serie: item.series
+        ? {
+            precos: item.series.count,
+            menor: item.series.lowest,
+            maior: item.series.highest,
+            media: item.series.mean,
+            mediana: item.series.median,
+            variacaoPercentual: item.series.variationPercent,
+            curta: item.series.shortSeries,
+            destoantes: item.series.deviatingQuoteIds,
+            ...(item.series.coefficientOfVariation != null
+              ? { coeficienteDeVariacao: item.series.coefficientOfVariation }
+              : {}),
+          }
+        : null,
+      precoUnitario: item.unitPrice ?? null,
+      subtotal: item.subtotal ?? null,
+      pendencia: item.pending ? (valorConhecido(PENDENCIA, item.pending) ?? "outra") : null,
+    })),
+    total: resposta.total,
+    completo: resposta.complete,
+    ...(resposta.preliminary ? { preliminar: true as const } : {}),
+    ...(resposta.updateIndex
+      ? {
+          atualizacao: {
+            indice: INDICES_DE_ATUALIZACAO.find((indice) => indice === resposta.updateIndex) ?? null,
+            rotulo: resposta.updateIndexLabel,
+            elegiveis: resposta.updateEligible,
+            semIndice: resposta.updateUnavailable,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Escolhe o índice que atualiza os preços importados do processo (§173). Nulo volta ao padrão, o IPCA-E.
+ * A resposta é o preço de referência já refeito com o índice novo.
+ */
+export async function declararIndiceDeAtualizacao(
+  processoId: string,
+  indice: IndiceDeAtualizacao | null,
+): Promise<PrecoDeReferencia> {
+  return referenciaDaApi(
+    await requisicaoProtegida<ReferenciaDaApi>(
+      `/procurement-processes/${encodeURIComponent(processoId)}/price-estimation/update-index`,
+      { method: "PUT", body: JSON.stringify({ index: indice }) },
+    ),
+  );
+}
+
+/** O preço de referência do processo. */
+export async function consultarPrecoDeReferencia(processoId: string): Promise<PrecoDeReferencia> {
+  return referenciaDaApi(
+    await requisicaoProtegida<ReferenciaDaApi>(
+      `/procurement-processes/${encodeURIComponent(processoId)}/price-reference`,
+    ),
   );
 }
 
@@ -1352,19 +1919,14 @@ export interface AlternativaDeMercado {
   limitacoes?: string;
   fonte?: string;
   selecionada: boolean;
+  /** O que se compra nesta alternativa; vazio quando valem os itens dos DFDs (§181). */
+  itens: ItemDaSolucao[];
 }
 
-export type DadosDaAlternativaDeMercado = Omit<AlternativaDeMercado, "id">;
+export type DadosDaAlternativaDeMercado = Omit<AlternativaDeMercado, "id" | "itens">;
 
-interface AlternativaDeMercadoApi {
-  id: string;
-  name: string;
-  description: string;
-  advantages?: string | null;
-  disadvantages?: string | null;
-  sourceReference?: string | null;
-  selected: boolean;
-}
+type AlternativaDeMercadoApi = Omit<components["schemas"]["MarketAlternativeResponse"], "items">
+  & Partial<Pick<components["schemas"]["MarketAlternativeResponse"], "items">>;
 
 function alternativaDaApi(value: AlternativaDeMercadoApi): AlternativaDeMercado {
   return {
@@ -1375,6 +1937,23 @@ function alternativaDaApi(value: AlternativaDeMercadoApi): AlternativaDeMercado 
     limitacoes: value.disadvantages ?? undefined,
     fonte: value.sourceReference ?? undefined,
     selecionada: value.selected,
+    // O servidor da API de antes da ADR-166 não manda os itens.
+    itens: (value.items ?? []).map((item) => ({
+      id: item.id,
+      descricao: item.description,
+      unidade: item.unit,
+      quantidade: item.quantity,
+      ...(item.catalogCode ? { codigoCatalogo: item.catalogCode } : {}),
+      ...(item.calculation ? { conta: item.calculation } : {}),
+      substitui: item.replaces.map((s) => ({
+        itemId: s.itemId,
+        descricao: s.description,
+        total: s.total,
+        ...(s.unit ? { unidade: s.unit } : {}),
+      })),
+      avisos: item.warnings,
+      premissas: item.assumptions,
+    })),
   };
 }
 
@@ -1417,6 +1996,54 @@ export async function atualizarAlternativaDeMercado(
   ));
 }
 
+const rotaDosItens = (processoId: string, alternativaId: string) =>
+  `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativaId)}/items`;
+
+/** Troca a lista inteira do que se compra na alternativa; vazia, volta a valer o que os DFDs pediram (§181). */
+export async function salvarItensDaSolucao(processoId: string, alternativaId: string, linhas: LinhaDaSolucao[]) {
+  const corpo: components["schemas"]["SolutionItemsRequest"] = {
+    items: linhas.map((linha) => ({
+      description: linha.descricao.trim(),
+      unit: linha.unidade.trim(),
+      quantity: parseValorBR(linha.quantidade),
+      catalogCode: linha.codigoCatalogo || undefined,
+      calculation: linha.conta.trim() || undefined,
+      replaces: linha.substitui,
+    })),
+  };
+  return alternativaDaApi(await requisicaoProtegida<AlternativaDeMercadoApi>(
+    rotaDosItens(processoId, alternativaId),
+    { method: "PUT", body: JSON.stringify(corpo) },
+  ));
+}
+
+/**
+ * A proposta da IA do que se compra na alternativa. Não grava: o servidor público confere e salva.
+ *
+ * <p>Os avisos dizem o que a IA não leu, como os itens além do limite (§183). O servidor da API de antes não os manda.
+ */
+export async function proporItensDaSolucao(
+  processoId: string,
+  alternativaId: string,
+): Promise<{ itens: ItemProposto[]; avisos: string[] }> {
+  const resposta = await requisicaoProtegida<components["schemas"]["SolutionProposalResponse"]>(
+    `${rotaDosItens(processoId, alternativaId)}/proposal`,
+    { method: "POST" },
+  );
+  const itens = resposta.items.map((item) => ({
+    descricao: item.description,
+    unidade: item.unit,
+    ...(item.quantity == null ? {} : { quantidade: item.quantity }),
+    ...(item.calculation ? { conta: item.calculation } : {}),
+    substitui: item.replaces,
+    ...(item.note ? { falta: item.note } : {}),
+    ...(item.premises.length > 0
+      ? { origens: item.premises.map((premissa) => ({ numero: premissa.number, trecho: premissa.source })) }
+      : {}),
+  }));
+  return { itens, avisos: resposta.warnings ?? [] };
+}
+
 export async function removerAlternativaDeMercado(processoId: string, alternativeId: string) {
   await requisicaoProtegida<unknown>(
     `/procurement-processes/${encodeURIComponent(processoId)}/market-alternatives/${encodeURIComponent(alternativeId)}`,
@@ -1425,7 +2052,7 @@ export async function removerAlternativaDeMercado(processoId: string, alternativ
 }
 
 /** Alternativa que a IA propôs e o servidor ainda não decidiu: fora do cadastro e do documento (ADR-177 do back-end). */
-export type AlternativaProposta = Omit<AlternativaDeMercado, "selecionada">;
+export type AlternativaProposta = Omit<AlternativaDeMercado, "selecionada" | "itens">;
 
 export interface PropostasDeAlternativa {
   propostas: AlternativaProposta[];

@@ -38,6 +38,7 @@ export function paraQuadro(quadro: QuadroApi): QuadroDoCaminho {
         apontamentoId: ponto.findingId,
         rotulo: ponto.label,
         rotuloAnterior: ponto.earlierLabel,
+        naoAcolhido: ponto.earlierStatus === "NOT_ACCEPTED",
         documento: ponto.documentLabel,
         secao: ponto.sectionTitle,
       })),

@@ -26,11 +26,12 @@ export function TextoComTabelas({ texto, className = "" }: { texto: string; clas
 
 function Linha({ texto }: { texto: string }) {
   const item = itemDeLista(texto)
-  if (!item) return <p className="m-0">{texto}</p>
+  // O código SHA-256 do anexo dos comprovantes não tem espaço: sem a quebra ele alarga a prévia (§173).
+  if (!item) return <p className="m-0 min-w-0 break-words">{texto}</p>
   return (
     <p className="m-0 flex gap-2">
       <span className="min-w-5 shrink-0">{item.marcador}</span>
-      <span className="min-w-0">{item.texto}</span>
+      <span className="min-w-0 break-words">{item.texto}</span>
     </p>
   )
 }

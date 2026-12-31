@@ -11,9 +11,15 @@ import {
   formatarBytes,
   formatDataHora,
   formatContagemBR,
+  formatQuantidadeBR,
   formatNumeroBR,
+  formatPercentualBR,
   horaBrasilia,
+  formatNumeroDoPrecoUnitario,
+  formatPrecoUnitario,
+  mascaraPrecoUnitario,
   mascaraValorBR,
+  normalizaPrecoUnitario,
   normalizaValorBR,
   paraCampoDataHora,
   parseValorBR,
@@ -46,10 +52,26 @@ describe("formatBRL", () => {
   })
 })
 
+describe("formatQuantidadeBR", () => {
+  it("mostra só as casas que a quantidade tem", () => {
+    expect(formatQuantidadeBR(7200)).toBe("7.200")
+    expect(formatQuantidadeBR(2.5)).toBe("2,5")
+    expect(formatQuantidadeBR(0)).toBe("0")
+  })
+})
+
 describe("formatContagemBR", () => {
   it("conta sem casas decimais, com ponto de milhar", () => {
     expect(formatContagemBR(20000)).toBe("20.000")
     expect(formatContagemBR(7)).toBe("7")
+  })
+})
+
+describe("formatPercentualBR", () => {
+  it("escreve o percentual com uma casa e vírgula", () => {
+    expect(formatPercentualBR(47.1)).toBe("47,1%")
+    expect(formatPercentualBR(0)).toBe("0,0%")
+    expect(formatPercentualBR(1234.56)).toBe("1.234,6%")
   })
 })
 
@@ -242,5 +264,37 @@ describe("formatarBytes", () => {
 
   it("arquivo vazio não quebra a coluna", () => {
     expect(formatarBytes(0)).toBe("0 B")
+  })
+})
+
+/** O preço de uma unidade (§176): as mesmas casas do servidor da API (UnitPrice, ADR-161). */
+describe("preço unitário", () => {
+  it("abaixo de R$ 1,00 mostra até quatro casas; dali para cima, centavos", () => {
+    expect(formatPrecoUnitario(0.0749)).toBe("R$ 0,0749")
+    expect(formatPrecoUnitario(0.07)).toBe("R$ 0,07")
+    expect(formatPrecoUnitario(0.125)).toBe("R$ 0,125")
+    expect(formatPrecoUnitario(0.00005)).toBe("R$ 0,0001")
+    expect(formatPrecoUnitario(0.99996)).toBe("R$ 1,00")
+    expect(formatPrecoUnitario(1.2345)).toBe("R$ 1,23")
+    expect(formatPrecoUnitario(1.005)).toBe("R$ 1,01")
+    expect(formatPrecoUnitario(1234.5)).toBe("R$ 1.234,50")
+    expect(formatPrecoUnitario(0)).toBe("R$ 0,00")
+    expect(formatNumeroDoPrecoUnitario(0.0749)).toBe("0,0749")
+    expect(formatNumeroDoPrecoUnitario(24.9)).toBe("24,90")
+  })
+
+  it("a máscara deixa digitar quatro casas só no que custa menos de R$ 1,00", () => {
+    expect(mascaraPrecoUnitario("0,07491")).toBe("0,0749")
+    expect(mascaraPrecoUnitario(",0749")).toBe("0,0749")
+    expect(mascaraPrecoUnitario("1,2345")).toBe("1,23")
+    expect(mascaraPrecoUnitario("1234,5")).toBe("1.234,5")
+    expect(mascaraPrecoUnitario("12")).toBe("12")
+  })
+
+  it("ao sair do campo, fecha em centavos sem perder a fração", () => {
+    expect(normalizaPrecoUnitario("0,0749")).toBe("0,0749")
+    expect(normalizaPrecoUnitario("0,5")).toBe("0,50")
+    expect(normalizaPrecoUnitario("1.234")).toBe("1.234,00")
+    expect(normalizaPrecoUnitario(" ")).toBe("")
   })
 })

@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estado
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
 import { FormularioDeNorma } from "@/components/normas/formulario-de-norma"
+import { NormaDaPesquisaDePrecos } from "@/components/normas/norma-da-pesquisa"
 import { NormasGerais } from "@/components/normas/normas-gerais"
 import { useNormas, usePerfil } from "@/lib/api/hooks"
 import { esquecerRascunho, useAbrirComRascunho, useAbrirOQueTemRascunho } from "@/lib/navegador/rascunho-local"
@@ -63,6 +64,9 @@ export function NormasDoOrgao() {
         )
       }
     >
+      {/* A norma da pesquisa de preços fica no alto: é ela que a Cotação segue ao conferir (§172). */}
+      <NormaDaPesquisaDePrecos coordenador={coordenador} />
+
       <div className="relative mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         {acervo.length > 0 && (
           <p className="m-0 text-sm text-text-3">

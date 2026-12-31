@@ -20,16 +20,9 @@ import { formatContagemBR, formatDataHora } from "@/lib/format"
 import type {
   ConferenciaDoItem as Conferencia,
   ConferenciaDosApontamentos,
-  DadoMascarado,
   PreviaDaConferencia,
 } from "@/lib/types"
-
-const ROTULO_DO_DADO: Record<DadoMascarado["tipo"], string> = {
-  cpf: "CPF",
-  email: "E-mail",
-  telefone: "Telefone",
-  oab: "OAB",
-}
+import { ROTULO_DO_DADO } from "@/lib/dominio/dado-mascarado"
 
 function plural(total: number, um: string, varios: string): string {
   return total === 1 ? `1 ${um}` : `${formatContagemBR(total)} ${varios}`
@@ -134,6 +127,7 @@ export function ConferenciaComIa({
       {!todos && (
         <>
           {resultado && <InfoBanner tone="success">{resumoDoEnvio(resultado)}</InfoBanner>}
+          {resultado?.aviso && <InfoBanner tone="warning">{resultado.aviso}</InfoBanner>}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -229,7 +223,10 @@ function Previa({
           rotulo="Documentos"
           valor={processo.documentos.length === 0 ? "Nenhum no processo" : processo.documentos.join("; ")}
         />
+        {processo.contextos.length > 0 && <Dado rotulo="Contextos" valor={processo.contextos.join("; ")} />}
+        {processo.urgente && <Dado rotulo="Urgência" valor="Declarada" />}
       </dl>
+      {vai.aviso && <InfoBanner tone="warning">{vai.aviso}</InfoBanner>}
 
       <Lista dentro rotulo="Itens da conferência">
         {todos.itens.map((item) => {
@@ -256,6 +253,12 @@ function Previa({
                     </span>
                   ) : (
                     <span className="text-xs text-text-3">Normas: {item.normas.join("; ")}</span>
+                  )}
+                  {!item.semNorma && item.secoes.length > 0 && (
+                    <span className="text-xs text-text-3">Seções: {item.secoes.join("; ")}</span>
+                  )}
+                  {!item.semNorma && item.autos.length > 0 && (
+                    <span className="line-clamp-2 text-xs break-words text-text-3">Dos autos: {item.autos.join(" ")}</span>
                   )}
                   <span className="flex flex-wrap gap-1.5">
                     {item.dadosMascarados.map((dado, indice) => (
@@ -301,7 +304,7 @@ function Previa({
           className="mt-0.5"
         />
         <span>
-          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, e-mail, telefone
+          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone
           e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
         </span>
       </label>
@@ -374,6 +377,11 @@ export function ConferenciaDoItem({ conferencia }: { conferencia: Conferencia })
           {ultima.trechoDoPedido && (
             <blockquote className="m-0 border-l-2 border-border py-0.5 pl-3 break-words italic">
               <span className="text-xs text-text-muted not-italic">Do pedido: </span>“{ultima.trechoDoPedido}”
+            </blockquote>
+          )}
+          {ultima.daSecao && (
+            <blockquote className="m-0 border-l-2 border-royal py-0.5 pl-3 break-words italic">
+              <span className="text-xs text-text-muted not-italic">{ultima.daSecao.origem}: </span>“{ultima.daSecao.trecho}”
             </blockquote>
           )}
           {ultima.norma?.trecho && (

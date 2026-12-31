@@ -13,6 +13,7 @@ export const MAX_ITENS_DA_CONFERENCIA = 15
 export const ROTULO_DA_CONFERENCIA: Record<SituacaoDaConferencia, string> = {
   sem_divergencia: "Sem divergência encontrada",
   nos_autos: "Documento já nos autos",
+  no_texto: "Já está no texto",
   possivel_divergencia: "Possível divergência com norma",
   indeterminada: "Indeterminada",
 }
@@ -20,6 +21,7 @@ export const ROTULO_DA_CONFERENCIA: Record<SituacaoDaConferencia, string> = {
 export const TOM_DA_CONFERENCIA: Record<SituacaoDaConferencia, "success" | "info" | "warning" | "neutral"> = {
   sem_divergencia: "success",
   nos_autos: "info",
+  no_texto: "info",
   possivel_divergencia: "warning",
   indeterminada: "neutral",
 }
@@ -44,6 +46,7 @@ export function frasesDosFatos(fatos: FatosDosAutos): string[] {
     (d) => `${CATALOGO[d.documento].titulo} já está no processo (${d.onde}).`,
   )
   if (fatos.dotacaoNosAutos) frases.push("A dotação orçamentária já está informada no processo.")
+  for (const peca of fatos.outrasPecas) frases.push(`Já está nos autos: ${peca}.`)
   for (const outro of fatos.parecidosAtendidos) {
     frases.push(`Item parecido já atendido: item ${outro.ordem} de ${outro.manifestacao}.`)
   }

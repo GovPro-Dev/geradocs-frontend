@@ -15,7 +15,7 @@ Aplicação Next.js 16 (App Router) + React 19 + TypeScript strict + TanStack Qu
 - **Componentes do DS** importados só de `@/components/ui` (barrel). Ícones: `components/ui/icons.tsx` (linha estilo Lucide) — zero emoji na interface.
 - **Dados só via hooks** de `lib/api/hooks.ts`; nunca importe `lib/mocks` em componentes. Trate loading/erro/empty em toda tela.
 - **Conteúdo pt-BR**: Title Case em títulos, imperativos em ações, referências legais literais ("Art. 75, II, Lei 14.133/21"), IDs e valores monetários em monospace (`PROC-2024-089`, `R$ 485.000,00`), vocabulário de status fixo (Rascunho, Em Revisão, Aguardando, Aprovado, Rejeitado, Concluído).
-- **Valores nunca aparecem crus**: todo valor monetário e quantidade leva separador de milhar e duas casas (`500.000,00`, nunca `500000`). Para exibir, use `formatBRL`/`formatNumeroBR` de `lib/format.ts`; para digitar, use `MoneyInput`/`QuantityInput` (mascaram sozinhos — o `onChange` devolve a string já formatada). Nunca reimplemente máscara ou parse de valor na tela.
+- **Valores nunca aparecem crus**: todo valor monetário e quantidade leva separador de milhar e duas casas (`500.000,00`, nunca `500000`). Para exibir, use `formatBRL`/`formatNumeroBR` de `lib/format.ts`; para digitar, use `MoneyInput`/`QuantityInput` (mascaram sozinhos — o `onChange` devolve a string já formatada). Exceção: o preço de uma unidade abaixo de R$ 1,00 vai a quatro casas (`R$ 0,0749`), com `formatPrecoUnitario` e `<MoneyInput unitario>` (§176). Nunca reimplemente máscara ou parse de valor na tela.
 - O protótipo Vite original que serviu de referência visual foi removido do repositório após a migração; a especificação visual vigente é o design system em `design_system/`.
 
 ## Fluxo de branches (obrigatório)

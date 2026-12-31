@@ -1,10 +1,11 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
-import { AnexosDoArquivo } from "@/components/documentos/anexos-do-arquivo"
+import { AnexosDoArquivo, DicaDaMinutaDaAta } from "@/components/documentos/anexos-do-arquivo"
 import { processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
-import { renderizar, screen } from "@/lib/teste/renderizar"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
+import { renderizar, screen, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
 
 /**
@@ -66,5 +67,54 @@ describe("anexos do arquivo do Edital", () => {
     expect(await screen.findByText("Termo de Referência e Minuta de Contrato")).toBeInTheDocument()
     expect(screen.getByText(/não terem versão gerada/)).toBeInTheDocument()
     expect(screen.queryByText(/Anexos ao final/)).not.toBeInTheDocument()
+  })
+})
+
+describe("a minuta da Ata no registro de preços (§199)", () => {
+  const DICA = "Registro de preços: anexe à parte a minuta da Ata. A plataforma ainda não gera esse documento."
+
+  function comRegistroDePrecos(confirmado: boolean) {
+    let pedidos = 0
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/contracting-contexts`, () => {
+        pedidos += 1
+        return HttpResponse.json({
+          catalogVersion: "1",
+          contexts: [
+            { code: "REGISTRO_DE_PRECOS", title: "Registro de preços", description: "", confirmed: confirmado, topics: [] },
+          ],
+          natures: [],
+        })
+      }),
+    )
+    return () => pedidos
+  }
+
+  it.each(["Edital", "Aviso"] as const)("com o contexto confirmado, lembra no %s", async (tipo) => {
+    comRegistroDePrecos(true)
+    renderizar(<DicaDaMinutaDaAta processoId={processoApi.id} tipo={tipo} />)
+    expect(await screen.findByText(DICA)).toBeInTheDocument()
+  })
+
+  it("sem o contexto confirmado, não mostra nada", async () => {
+    const pedidos = comRegistroDePrecos(false)
+    renderizar(<DicaDaMinutaDaAta processoId={processoApi.id} tipo="Edital" />)
+    await waitFor(() => expect(pedidos()).toBe(1))
+    expect(screen.queryByText(DICA)).not.toBeInTheDocument()
+  })
+
+  it("nos outros documentos e no processo encerrado, nem pergunta", async () => {
+    const pedidos = comRegistroDePrecos(true)
+    renderizar(
+      <>
+        <DicaDaMinutaDaAta processoId={processoApi.id} tipo="TR" />
+        <SomenteLeitura value>
+          <DicaDaMinutaDaAta processoId={processoApi.id} tipo="Edital" />
+        </SomenteLeitura>
+      </>,
+    )
+    await new Promise((resolver) => setTimeout(resolver, 20))
+    expect(pedidos()).toBe(0)
+    expect(screen.queryByText(DICA)).not.toBeInTheDocument()
   })
 })

@@ -92,6 +92,9 @@ describe("avisos do documento", () => {
               createdAt: "2026-12-16T11:00:00Z",
             },
           ],
+          research: [
+            { code: "PRELIMINARY_ESTIMATE", message: "O valor pode mudar.", legalBasis: "Lei 14.133/2021, art. 6º" },
+          ],
         })
       }),
     )
@@ -144,6 +147,15 @@ describe("avisos do documento", () => {
         criadoEm: "2026-12-16T11:00:00Z",
       },
     ])
+    expect(lidos.pesquisa).toEqual([
+      { codigo: "PRELIMINARY_ESTIMATE", mensagem: "O valor pode mudar.", fundamento: "Lei 14.133/2021, art. 6º" },
+    ])
+  })
+
+  it("o servidor de antes, sem os avisos da pesquisa, não quebra a tela", async () => {
+    servidor.use(http.get(`${BASE}/:tipo/warnings`, () => HttpResponse.json({ warnings: [], coherence: [] })))
+    const { lerAvisosDoDocumento } = await cliente()
+    expect(await lerAvisosDoDocumento(PROCESSO, "Edital")).toEqual({ avisos: [], coerencia: [], pesquisa: [] })
   })
 
   it("dá ciência do aviso e da coerência, com a chave e o id no caminho", async () => {

@@ -62,6 +62,25 @@ describe("estrutura seccional por documento", () => {
   })
 })
 
+describe("fundamento das seções da Cotação (§166)", () => {
+  it("a série de preços cita o Art. 23, § 1º, o dos parâmetros da pesquisa", () => {
+    // "Preços Coletados" citava o § 2º; o servidor da API corrigiu o mesmo fundamento (ADR-145 do back-end).
+    expect(secoesPorTipoBase["Cotação"].map((secao) => [secao.titulo, secao.fundamentoLegal])).toEqual([
+      ["Objeto da Pesquisa de Preços", "Art. 23, Lei 14.133/21"],
+      ["Fornecedores e Fontes Consultadas", "Art. 23, § 1º, Lei 14.133/21"],
+      ["Preços Coletados", "Art. 23, § 1º, Lei 14.133/21"],
+      ["Análise Crítica dos Preços Obtidos", "Art. 23, Lei 14.133/21"],
+      ["Metodologia e Preço de Referência", "Art. 23, caput, Lei 14.133/21"],
+    ])
+  })
+
+  it("nenhuma seção cita o § 2º, que trata de obras e serviços de engenharia", () => {
+    for (const secao of secoesPorTipoBase["Cotação"]) {
+      expect(secao.fundamentoLegal, secao.titulo).not.toContain("§ 2º")
+    }
+  })
+})
+
 describe("toda seção orienta quem escreve", () => {
   it.each(ORDEM_FLUXO)("%s cita fundamento legal literal em cada seção", (tipo) => {
     for (const secao of secoesPorTipoBase[tipo]) {
@@ -119,9 +138,9 @@ describe("painéis especiais", () => {
       plataforma já tem — que era exatamente a lacuna corrigida no ETP.
 
       A Cotação tem painel em todas as quatro seções que dependem da pesquisa:
-      as fontes consultadas (Art. 23, § 1º), a série de preços (§ 2º), a análise
-      crítica e o preço de referência (Art. 6º da IN SEGES/ME nº 65/2021). A
-      pesquisa é uma só, e as quatro leem dela.
+      as fontes consultadas e a série de preços (Art. 23, § 1º), a análise
+      crítica e o preço de referência. A pesquisa é uma só, e as quatro leem
+      dela.
 
       A dotação é o caso mais forte: o mesmo crédito é pedido por três seções
       em três documentos — TR 'j', Edital (Art. 150) e a cláusula do contrato

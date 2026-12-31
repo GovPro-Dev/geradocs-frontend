@@ -151,7 +151,7 @@ describe("o despacho de resposta", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
 
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
-    expect(recebido).toEqual({ text: `${TEXTO_PROPOSTO} Ajustado.`, expectedVersion: 0 })
+    expect(recebido).toEqual({ text: `${TEXTO_PROPOSTO} Ajustado.`, expectedVersion: 0, confidentialAcknowledged: false })
     expect(screen.queryByLabelText("Texto do despacho")).not.toBeInTheDocument()
     expect(await screen.findByText("Versão 1")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Redigir Nova Versão" })).toBeInTheDocument()
@@ -206,6 +206,38 @@ describe("o despacho de resposta", () => {
     expect(versoes).toEqual([1, 2])
   })
 
+  it("com o orçamento sigiloso, o texto com valor pede a ciência; mudado o texto, pede de novo", async () => {
+    const recusa =
+      "O orçamento é sigiloso e o despacho é público, mas o texto cita valor em dinheiro. Tire o valor ou confirme mesmo assim, se ele não revelar o orçamento."
+    const cientes: unknown[] = []
+    servidor.use(
+      http.get(`${ROTA}/response/proposal`, () =>
+        HttpResponse.json(proposta({ warning: "Um valor do texto foi coberto pelo sigilo." })),
+      ),
+      http.post(`${ROTA}/responses`, async ({ request }) => {
+        const ciente = ((await request.json()) as { confidentialAcknowledged: boolean }).confidentialAcknowledged
+        cientes.push(ciente)
+        return ciente
+          ? HttpResponse.json(despacho(1), { status: 201 })
+          : HttpResponse.json({ detail: recusa }, { status: 400 })
+      }),
+    )
+    renderizarDespacho()
+    await userEvent.click(await screen.findByRole("button", { name: "Redigir Despacho" }))
+    const texto = await screen.findByLabelText("Texto do despacho")
+    expect(screen.getByText("Um valor do texto foi coberto pelo sigilo.")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    expect(await screen.findByText(recusa)).toBeInTheDocument()
+    expect(avisos).not.toHaveBeenCalled()
+    await userEvent.type(texto, " R$ 10,00.")
+    expect(screen.queryByText(recusa)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar Mesmo Assim" }))
+    await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
+    expect(cientes).toEqual([false, false, true])
+  })
+
   it("cancelar fecha sem gravar; a falha da proposta mostra o erro com nova tentativa", async () => {
     let falhar = true
     servidor.use(
@@ -229,7 +261,7 @@ describe("o despacho de resposta", () => {
     expect(screen.getByRole("button", { name: "Redigir Despacho" })).toBeInTheDocument()
   })
 
-  it("as versões vêm da mais nova, com a situação, o código e o texto e o quadro guardados", async () => {
+  it("as versões vêm da mais nova, com a situação e o texto e o quadro guardados", async () => {
     servidor.use(
       http.get(`${ROTA}/responses`, () =>
         HttpResponse.json([despacho(2, { findingsOpen: 0 }), despacho(1, { files: [] })]),
@@ -241,10 +273,9 @@ describe("o despacho de resposta", () => {
     expect(within(v2).getByText("Versão 2")).toBeInTheDocument()
     expect(within(v2).getByText("Mais recente")).toBeInTheDocument()
     expect(within(v2).getByText("Os 2 itens estão resolvidos")).toBeInTheDocument()
-    expect(within(v2).getByText("ABCD-1234-EF00")).toBeInTheDocument()
+    expect(within(v2).getByText("Gerada por Ana Souza em 17/12/2026 às 10:00")).toBeInTheDocument()
     expect(within(v1).queryByText("Mais recente")).not.toBeInTheDocument()
     expect(within(v1).getByText("1 de 2 itens em aberto")).toBeInTheDocument()
-    expect(within(v1).queryByText(/código/)).not.toBeInTheDocument()
 
     await userEvent.click(within(v1).getByRole("button", { name: "Ver texto e quadro" }))
     expect(within(v1).getByText("Texto da versão 1.")).toBeInTheDocument()
@@ -254,6 +285,18 @@ describe("o despacho de resposta", () => {
     await userEvent.click(within(v1).getByRole("button", { name: "Ocultar texto e quadro" }))
     expect(within(v1).queryByRole("table")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Redigir Nova Versão" })).toBeInTheDocument()
+  })
+
+  it("o código de verificação que a API manda não aparece, nem com o texto e o quadro abertos (ADR-146 do back-end)", async () => {
+    servidor.use(http.get(`${ROTA}/responses`, () => HttpResponse.json([despacho(2), despacho(1)])))
+    renderizarDespacho()
+    const lista = await screen.findByRole("list", { name: "Versões do despacho" })
+    for (const versao of within(lista).getAllByRole("listitem")) {
+      await userEvent.click(within(versao).getByRole("button", { name: "Ver texto e quadro" }))
+    }
+    expect(lista).not.toHaveTextContent("ABCD-1234-EF00")
+    expect(lista).not.toHaveTextContent(/código/i)
+    expect(document.body).not.toHaveTextContent("ABCD-1234-EF00")
   })
 
   it("baixar pede o formato da versão e salva com o nome do servidor; sem nome, usa o da lista; a falha avisa", async () => {
@@ -392,7 +435,7 @@ describe("a redação do despacho pela IA", () => {
       http.get(`${ROTA}/response/proposal`, () => HttpResponse.json(proposta({ findingsOpen: 0 }))),
       http.post(`${ROTA}/response/draft`, async ({ request }) => {
         pedidos.push(await request.json())
-        return HttpResponse.json(redacao())
+        return HttpResponse.json(redacao({ notice: "1 seção ficou de fora: passa do limite." }))
       }),
       http.post(`${ROTA}/responses`, async ({ request }) => {
         confirmado = await request.json()
@@ -428,8 +471,9 @@ describe("a redação do despacho pela IA", () => {
     ])
     expect(within(resultado).getByText(/A IA citou "art\. 92"/)).toBeInTheDocument()
 
+    expect(screen.getByText("1 seção ficou de fora: passa do limite.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
-    await waitFor(() => expect(confirmado).toEqual({ text: TEXTO_REDIGIDO, expectedVersion: 1 }))
+    await waitFor(() => expect(confirmado).toEqual({ text: TEXTO_REDIGIDO, expectedVersion: 1, confidentialAcknowledged: false }))
   })
 
   it("tudo redigido numa chamada; voltar ao proposto tira o resultado", async () => {

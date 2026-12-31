@@ -28,6 +28,24 @@ export function documentoDoFornecedorValido(valor: string): boolean {
   return false;
 }
 
+/** O CPF com a pontuação inteira: escrito assim, é CPF mesmo com o dígito errado. */
+const CPF_PONTUADO = /(?<!\d)(?<!\d[.,])\d{3}\.(\d{3})\.(\d{3})-\d{2}(?!\d)/g;
+
+/** Onze dígitos soltos, ou com outra pontuação; seguidos de "/2026" ou de decimal, são outro número. */
+const ONZE_DIGITOS = /(?<!\d)(?<!\d[.,])\d{3}[. ]?(\d{3})[. ]?(\d{3})[-/. ]?\d{2}(?!\d)(?![.,/]\d)/g;
+
+/**
+ * O texto que vai ao documento, com o CPF na forma mascarada: a mesma regra do servidor da API
+ * (`SupplierDocument.coverCpf`, ADR-188). CNPJ, processo, telefone e código de catálogo ficam como estão.
+ */
+export function semCpf(texto: string): string {
+  return texto
+    .replace(CPF_PONTUADO, "***.$1.$2-**")
+    .replace(ONZE_DIGITOS, (achado: string, meio: string, fim: string) =>
+      cpfValido(achado.replace(/\D/g, "")) ? `***.${meio}.${fim}-**` : achado,
+    );
+}
+
 function cpfValido(d: string): boolean {
   if (/^(\d)\1{10}$/.test(d)) return false;
   const digito = (n: number) => {
@@ -85,6 +103,14 @@ export function problemaDaColeta(coleta: ColetaParaConferir, agora: Date = new D
 /** Coleta com mais de um ano: o preço pode não refletir o mercado atual. */
 export function coletaAntiga(coletadoEm: string, agora: Date = new Date()): boolean {
   return agora.getTime() - new Date(coletadoEm).getTime() > UM_ANO_MS;
+}
+
+/**
+ * A data que conta para o prazo de um ano (§169): no preço importado de base pública é a do resultado da
+ * compra, e não a hora em que a plataforma consultou a base; nos demais é a da coleta.
+ */
+export function dataQueConta(coleta: { coletadoEm: string; origem?: { dataDoResultado: string } }): string {
+  return coleta.origem ? coleta.origem.dataDoResultado : coleta.coletadoEm;
 }
 
 function diaEmBrasilia(d: Date): string {

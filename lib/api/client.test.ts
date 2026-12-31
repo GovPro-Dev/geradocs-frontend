@@ -386,7 +386,7 @@ describe("seções do documento", () => {
     })
 
     expect(secao.id).toBe("1")
-    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined, {
+    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined, undefined, {
       aprovar: undefined,
       validacaoTecnica: undefined,
     })
@@ -402,9 +402,12 @@ describe("seções do documento", () => {
       secaoId: "1",
       conteudo: "texto",
       propostaId: "p-1",
+      origens: [{ documento: "Cotação", secaoDeOrigem: "5", resumo: "r" }],
     })
 
-    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, "p-1", undefined, {
+    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, "p-1", [
+      { documento: "Cotação", secaoDeOrigem: "5", resumo: "r" },
+    ], undefined, {
       aprovar: undefined,
       validacaoTecnica: undefined,
     })
@@ -443,11 +446,14 @@ describe("seções do documento", () => {
 
   it("revisar pede a revisão do texto e não grava a sugestão", async () => {
     const api = await fachadaLimpa()
-    const revisada = { texto: "Texto revisado.", consultados: ["TR, revisão 1 (vigente)"] }
-    vi.mocked(elaboracao.gerarSecaoComConsulta).mockResolvedValue(revisada)
+    const revisada = {
+      content: "Texto revisado.", missingFacts: [], warnings: [], guidanceWarnings: [],
+      evidence: [{ source: "Documento incorporado", fact: "TR, revisão 1 (vigente)" }],
+    }
+    vi.mocked(elaboracao.revisarSecaoComFontes).mockResolvedValue(revisada)
 
     await expect(api.revisarSecao(PROCESSO, "ETP", "1", "Texto.")).resolves.toEqual(revisada)
-    expect(elaboracao.gerarSecaoComConsulta).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "Texto.", "revisao")
+    expect(elaboracao.revisarSecaoComFontes).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "Texto.")
     expect(elaboracao.salvarSecao).not.toHaveBeenCalled()
   })
 })

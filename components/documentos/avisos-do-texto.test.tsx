@@ -1,7 +1,8 @@
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { AvisosDeCoerencia, AvisosDoTexto, fraseDaCoerencia } from "@/components/documentos/avisos-do-texto"
+import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto, fraseDaCoerencia } from "@/components/documentos/avisos-do-texto"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -143,7 +144,11 @@ describe("avisos do texto", () => {
   })
 
   it("sem poder mudar, só lê", () => {
-    renderizar(<AvisosDoTexto processoId={PROCESSO} tipo="ETP" avisos={[PENDENCIA]} podeMudar={false} />)
+    renderizar(
+      <SomenteLeitura value>
+        <AvisosDoTexto processoId={PROCESSO} tipo="ETP" avisos={[PENDENCIA]} />
+      </SomenteLeitura>,
+    )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })
@@ -197,7 +202,68 @@ describe("avisos de coerência", () => {
   })
 
   it("sem poder mudar, só lê", () => {
-    renderizar(<AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} podeMudar={false} />)
+    renderizar(
+      <SomenteLeitura value>
+        <AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} />
+      </SomenteLeitura>,
+    )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("leva à seção do aviso; sem seção ou fora da etapa final, não oferece", async () => {
+    const irPara = vi.fn()
+    const semSecao = { ...LOTE, secao: undefined } as unknown as AvisoDeCoerencia
+    const { unmount } = renderizar(
+      <AvisosDeCoerencia
+        processoId={PROCESSO}
+        tipo="ETP"
+        avisos={[MODALIDADE, semSecao]}
+        comSecao
+        onIrParaSecao={irPara}
+      />,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção" }))
+    expect(irPara).toHaveBeenCalledWith(MODALIDADE.secao?.codigo)
+    unmount()
+
+    renderizar(<AvisosDeCoerencia processoId={PROCESSO} tipo="ETP" avisos={[MODALIDADE]} />)
+    expect(screen.queryByRole("button", { name: "Ir para a Seção" })).not.toBeInTheDocument()
+  })
+})
+
+describe("avisos da pesquisa de preços (§199)", () => {
+  const VENCIDO = {
+    codigo: "SIMILAR_CONTRACT_OLD",
+    mensagem: "Contratação similar com resultado de mais de 12 meses, em 2 itens. Renove os preços na Cotação antes de publicar.",
+    fundamento: "Art. 5º, II, IN SEGES/ME nº 65/2021",
+  }
+
+  it("sem aviso não mostra nada", () => {
+    const { container } = renderizar(<AvisosDaPesquisa processoId={PROCESSO} avisos={[]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it("mostra a frase e a base legal, e leva à Cotação, sem Ciente nem Levar ao Painel", () => {
+    renderizar(<AvisosDaPesquisa processoId={PROCESSO} avisos={[VENCIDO]} />)
+
+    expect(screen.getByRole("region", { name: "Avisos da pesquisa de preços" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Avisos da Pesquisa de Preços (1)" })).toBeInTheDocument()
+    expect(screen.getByText(/Contratação similar com resultado de mais de 12 meses, em 2 itens/)).toBeInTheDocument()
+    expect(screen.getByText("Art. 5º, II, IN SEGES/ME nº 65/2021")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Abrir a Cotação" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(`id=${PROCESSO}&tipo=cotacao`),
+    )
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("no processo só para leitura, não pede para abrir a Cotação", () => {
+    renderizar(
+      <SomenteLeitura value>
+        <AvisosDaPesquisa processoId={PROCESSO} avisos={[VENCIDO]} />
+      </SomenteLeitura>,
+    )
+    expect(screen.getByText(/Contratação similar/)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Abrir a Cotação" })).not.toBeInTheDocument()
   })
 })

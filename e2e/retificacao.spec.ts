@@ -113,7 +113,7 @@ test.describe("retificação de documento já gerado", () => {
     await expect(campo).toHaveValue(TEXTO_DA_V2)
     await campo.fill("Necessidade de 1.000 resmas de papel A4.")
     await salvarSemAvancar(page)
-    await expect(page.getByText(/Alterado desde a última geração/)).toBeVisible()
+    await expect(page.getByText(/Mudou desde a última versão/)).toBeVisible()
 
     await page.getByRole("button", { name: "Revisão e Geração", exact: true }).click()
     await expect(page.getByText("Nova Versão (v3)")).toBeVisible()

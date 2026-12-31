@@ -12,7 +12,9 @@ import {
   HOMOLOGACAO_EM_BRANCO,
   HomologacaoNoArquivo,
   ListaDePropostas,
+  PedidosSemProposta,
   plural,
+  propostaDoPedido,
   type PropostaEmRevisao,
 } from "@/components/manifestacoes/propostas-da-ia"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -21,20 +23,14 @@ import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { chamadasDaLeitura, problemaNaConfirmacaoDaLeitura } from "@/lib/dominio"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type {
-  DadoMascarado,
   DadosDaManifestacao,
   LeituraDaIa,
   Manifestacao,
+  PedidoSemProposta,
   PreviaDaLeitura,
   TipoDocumento,
 } from "@/lib/types"
-
-const ROTULO_DO_DADO: Record<DadoMascarado["tipo"], string> = {
-  cpf: "CPF",
-  email: "E-mail",
-  telefone: "Telefone",
-  oab: "OAB",
-}
+import { ROTULO_DO_DADO } from "@/lib/dominio/dado-mascarado"
 
 /** Onde a leitura parou: o que ainda falta ler. */
 type Sobra = NonNullable<LeituraDaIa["sobra"]>
@@ -385,7 +381,7 @@ function Previa({
               className="mt-0.5"
             />
             <span>
-              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, e-mail, telefone e OAB saem
+              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem
               mascarados; nomes de pessoas não são reconhecidos e vão como estão.
             </span>
           </label>
@@ -437,18 +433,21 @@ function PropostasDaLeitura({
   const showToast = useToast()
   const confirmar = useConfirmarLeitura(processoId, manifestacaoId)
   const [propostas, setPropostas] = useState<PropostaEmRevisao[]>(() => leitura.propostas.map(emRevisao))
+  const [pedidos, setPedidos] = useState(leitura.semProposta ?? [])
   const [registrarHomologacao, setRegistrarHomologacao] = useState(leitura.homologacao !== undefined)
   const [homologacao, setHomologacao] = useState<DadosDaManifestacao>(HOMOLOGACAO_EM_BRANCO)
   const local = useRascunhoLocal(
     `leitura-ia:revisao:${manifestacaoId}`,
-    { propostas, registrarHomologacao, homologacao },
+    { propostas, pedidos, registrarHomologacao, homologacao },
     {
       propostas: leitura.propostas.map(emRevisao),
+      pedidos: leitura.semProposta ?? [],
       registrarHomologacao: leitura.homologacao !== undefined,
       homologacao: HOMOLOGACAO_EM_BRANCO,
     },
     (valores) => {
       setPropostas(valores.propostas)
+      setPedidos(valores.pedidos ?? [])
       setRegistrarHomologacao(valores.registrarHomologacao)
       setHomologacao(valores.homologacao)
     },
@@ -467,6 +466,9 @@ function PropostasDaLeitura({
 
   const mudar = (indice: number, mudanca: Partial<PropostaEmRevisao>) =>
     setPropostas((atuais) => atuais.map((p) => (p.proposta.indice === indice ? { ...p, ...mudanca } : p)))
+
+  const tirarPedido = (pedido: PedidoSemProposta) =>
+    setPedidos((atuais) => atuais.filter((p) => p.paragrafo !== pedido.paragrafo))
 
   const gravar = () =>
     confirmar.mutate(
@@ -505,6 +507,7 @@ function PropostasDaLeitura({
 
       {(leitura.maisApontamentos || leitura.sobra) && (
         <InfoBanner tone="warning">
+          {leitura.interrompida && "A IA falhou no meio da leitura. "}
           {leitura.maisApontamentos && "A IA achou mais apontamentos do que cabem numa leitura. "}
           {leitura.sobra
             ? `O texto ${ondeParou(leitura.sobra)} não foi lido. Depois de confirmar, leia o resto.`
@@ -531,6 +534,15 @@ function PropostasDaLeitura({
         semLugar={semLugar}
         onMudar={mudar}
         vazio="A IA não achou apontamento nos parágrafos enviados."
+      />
+
+      <PedidosSemProposta
+        pedidos={pedidos}
+        onRegistrar={(pedido) => {
+          setPropostas((atuais) => [...atuais, propostaDoPedido(pedido, atuais)])
+          tirarPedido(pedido)
+        }}
+        onDescartar={tirarPedido}
       />
 
       {confirmar.isError && <ValidationMsg type="error" msg={mensagem(confirmar.error, "Não foi possível registrar.")} />}

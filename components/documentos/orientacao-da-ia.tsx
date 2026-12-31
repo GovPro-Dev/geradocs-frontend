@@ -6,6 +6,7 @@ import { InfoBanner, Textarea } from "@/components/ui"
 import type { Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { LIMITE_DA_ORIENTACAO, sobraDaOrientacao } from "@/lib/documentos/orientacao"
+import type { OrigemUsada } from "@/lib/types"
 
 /**
  * A orientação do servidor à IA para a seção aberta (§91; ADR-057 do back-end).
@@ -21,7 +22,7 @@ export interface OrientacaoDaIa {
   avisos: string[]
   /** Por que a curadoria recusou a orientação. */
   erro?: string
-  /** O que a IA lê nesta seção, dito no cartão ("no DFD e no processo"). */
+  /** O que a IA lê nesta seção, dito na dica do botão ("no DFD, no processo e nas normas"). */
   fontes?: string
   /** A resposta chegou e o texto está sendo escrito no campo (§107). */
   escrevendo?: boolean
@@ -33,7 +34,7 @@ export interface OrientacaoDaIa {
   /** As origens de texto sem IA que vêm do editor, e não do painel: a minuta e o modelo anterior (§114). */
   preenchimentos?: Preenchimento[]
   /** Avisa o editor de uma escrita sem IA, para ele oferecer o "Desfazer" (§114). */
-  registrarEscrita?: (escrita: { anterior: string; escrito: string; rotulo: string }) => void
+  registrarEscrita?: (escrita: { anterior: string; escrito: string; rotulo: string; origem?: OrigemUsada }) => void
   /** A última escrita automática, enquanto o texto continua como ela deixou (§114). */
   desfazer?: { rotulo: string; ia: boolean; onDesfazer: () => void }
   /**

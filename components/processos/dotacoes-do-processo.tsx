@@ -7,6 +7,8 @@ import { IconPlus, IconTrash } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import {
   useAtualizarDotacao,
   useDeclararDotacao,
@@ -43,16 +45,17 @@ export function DotacoesDoProcesso({
   valorEstimado,
 }: {
   processoId: string
-  /** O valor do processo, para a cobertura ser visível — é o que "adequação" significa. */
+  /** O valor da contratação (§175), para a cobertura ser visível: é o que "adequação" significa. */
   valorEstimado: number
 }) {
   const dotacoes = useDotacoesDoProcesso(processoId)
+  const somenteLeitura = useSomenteLeitura()
   const [declarando, setDeclarando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
   // A dotação que estava sendo digitada volta aberta depois de atualizar (§150).
-  useAbrirComRascunho(dotacoes.data ? chaveDaDotacao(processoId) : null, () => setDeclarando(true))
+  useAbrirComRascunho(dotacoes.data && !somenteLeitura ? chaveDaDotacao(processoId) : null, () => setDeclarando(true))
   useAbrirOQueTemRascunho(
-    dotacoes.data,
+    somenteLeitura ? null : dotacoes.data,
     (dotacao) => chaveDaDotacao(processoId, dotacao.id),
     (dotacao) => setEditando(dotacao.id),
   )
@@ -77,7 +80,7 @@ export function DotacoesDoProcesso({
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">Vale para o TR, o Edital e o Contrato.</p>
         </div>
-        {!declarando && (
+        {!somenteLeitura && !declarando && (
           <Button
             size="sm"
             variant="secondary"
@@ -89,7 +92,7 @@ export function DotacoesDoProcesso({
         )}
       </div>
 
-      {declarando && (
+      {declarando && !somenteLeitura && (
         <div className="mb-3">
           <FormularioDaDotacao
             processoId={processoId}
@@ -100,7 +103,7 @@ export function DotacoesDoProcesso({
       )}
 
       {dotacoes.data.length === 0 ? (
-        !declarando && (
+        (somenteLeitura || !declarando) && (
           <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
             Nenhuma dotação declarada (Art. 150, Lei 14.133/21).
           </p>
@@ -109,7 +112,7 @@ export function DotacoesDoProcesso({
         <>
           <Lista dentro>
             {dotacoes.data.map((dotacao) =>
-              editando === dotacao.id ? (
+              editando === dotacao.id && !somenteLeitura ? (
                 <li key={dotacao.id}>
                   <FormularioDaDotacao
                     processoId={processoId}
@@ -128,7 +131,7 @@ export function DotacoesDoProcesso({
               ),
             )}
           </Lista>
-          <Cobertura total={total} valorEstimado={valorEstimado} />
+          <Cobertura processoId={processoId} total={total} valorEstimado={valorEstimado} />
         </>
       )}
     </div>
@@ -142,7 +145,15 @@ export function DotacoesDoProcesso({
  * crédito e não confrontá-lo com a despesa deixa a seção afirmar adequação que
  * ninguém verificou.
  */
-function Cobertura({ total, valorEstimado }: { total: number; valorEstimado: number }) {
+function Cobertura({
+  processoId,
+  total,
+  valorEstimado,
+}: {
+  processoId: string
+  total: number
+  valorEstimado: number
+}) {
   const falta = valorEstimado - total
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
@@ -150,7 +161,8 @@ function Cobertura({ total, valorEstimado }: { total: number; valorEstimado: num
         Total declarado{" "}
         <strong className="font-mono text-base text-petroleum">{formatBRL(total)}</strong> · valor
         estimado do processo{" "}
-        <strong className="font-mono text-base text-petroleum">{formatBRL(valorEstimado)}</strong>
+        <strong className="font-mono text-base text-petroleum">{formatBRL(valorEstimado)}</strong>{" "}
+        <ContratacaoPreliminar processoId={processoId} compacta />
       </span>
       {falta > 0 ? (
         <Tag tone="warning">Faltam {formatBRL(falta)} para cobrir a despesa</Tag>
@@ -374,6 +386,7 @@ function LinhaDaDotacao({
   dotacao: DotacaoOrcamentaria
   onEditar: () => void
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const [confirmando, setConfirmando] = useState(false)
   const remover = useRemoverDotacao(processoId)
   const showToast = useToast()
@@ -396,7 +409,7 @@ function LinhaDaDotacao({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {confirmando ? (
+        {somenteLeitura ? null : confirmando ? (
           <>
             <span className="text-xs text-text-muted">Retirar do processo?</span>
             <Button

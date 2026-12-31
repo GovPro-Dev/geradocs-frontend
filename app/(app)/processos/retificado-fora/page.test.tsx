@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import RetificadoFora from "@/app/(app)/processos/retificado-fora/page"
-import { documentoApi } from "@/lib/teste/fixtures-api"
+import { documentoApi, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, fireEvent, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -477,5 +477,46 @@ describe("o documento retificado fora", () => {
     servidor.use(http.get(ROTA, () => HttpResponse.json({ detail: "Falhou a lista." }, { status: 500 })))
     abrir()
     expect(await screen.findByText("Falhou a lista.")).toBeInTheDocument()
+  })
+})
+
+describe("o processo encerrado (decisão 183)", () => {
+  const encerrado = (revisoes: () => Response) => {
+    servidor.use(
+      http.get(BASE, () =>
+        HttpResponse.json({ ...processoApi, id: PROCESSO, status: "CLOSED", closedAt: "2026-12-20T12:00:00Z" }),
+      ),
+      http.get(`${BASE}/documents/ETP`, () => HttpResponse.json({ ...documentoApi, currentVersion: 1 })),
+      http.get(ROTA, revisoes),
+      http.get(`${ROTA}/1/file`, () => HttpResponse.arrayBuffer(new TextEncoder().encode("%PDF").buffer)),
+    )
+    consulta = new URLSearchParams({ id: PROCESSO, tipo: "etp" })
+    renderizar(<RetificadoFora />)
+    return screen.findByRole("link", { name: "Abrir o Processo" })
+  }
+
+  it("os arquivos já enviados seguem para baixar, sem enviar nem conferir outro", async () => {
+    salvar.mockClear()
+    expect(await encerrado(() => HttpResponse.json([revisao(1)]))).toHaveAttribute(
+      "href",
+      expect.stringContaining("#reabrir-processo"),
+    )
+    const enviadas = within(await screen.findByRole("list", { name: "Revisões enviadas" }))
+    expect(enviadas.getByText("Revisão 1 · ETP r1.pdf")).toBeInTheDocument()
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+    expect(screen.queryByText(/O arquivo é dividido nas seções/)).not.toBeInTheDocument()
+    await userEvent.click(enviadas.getByRole("button", { name: "Baixar ETP r1.pdf, revisão 1" }))
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith(expect.anything(), "ETP r1.pdf"))
+  })
+
+  it("sem arquivo enviado, só o aviso", async () => {
+    await encerrado(() => HttpResponse.json([]))
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.queryByRole("list", { name: "Revisões enviadas" })).not.toBeInTheDocument()
+  })
+
+  it("se a lista não chega, o aviso fica e a falha é dita", async () => {
+    await encerrado(() => HttpResponse.json({ detail: "Falhou a lista." }, { status: 500 }))
+    expect(screen.getByText("Falhou a lista.")).toBeInTheDocument()
   })
 })

@@ -8,7 +8,8 @@ import type {
   PreviaDoCompletar,
   ResultadoDoCompletar,
 } from "@/lib/dominio";
-import type { EspecieDaPeca, TipoDocumento } from "@/lib/types";
+import { modalidadeNaApi } from "@/lib/api/procurement-client";
+import type { EspecieDaPeca, Modalidade, TipoDocumento } from "@/lib/types";
 
 /**
  * "Completar com IA" nos Dados do Processo da incorporação (ADR-144 do
@@ -83,6 +84,8 @@ function fonteApi(fonte: FonteDaIa): FonteApi {
 export interface PedidoDoCompletar {
   fontes: FonteDaIa[];
   campos: CampoLido[];
+  /** A modalidade escolhida na abertura: com ela a IA não toma o artigo de outra. */
+  modalidade?: Modalidade;
 }
 
 function corpo(pedido: PedidoDoCompletar, extra: Pick<PedidoApi, "acknowledged" | "readingId">): string {
@@ -90,6 +93,7 @@ function corpo(pedido: PedidoDoCompletar, extra: Pick<PedidoApi, "acknowledged" 
     ...extra,
     documents: pedido.fontes.map(fonteApi),
     fields: pedido.campos.map((campo) => CAMPOS[campo]),
+    ...(pedido.modalidade ? { modality: modalidadeNaApi(pedido.modalidade) as NonNullable<PedidoApi["modality"]> } : {}),
   };
   return JSON.stringify(dados);
 }
@@ -103,6 +107,7 @@ function previaDa(resposta: RespostaApi): PreviaDoCompletar {
     })),
     caracteres: resposta.characters,
     mascarados: resposta.masked.map((item) => ({ marcador: item.marker, quantidade: item.count })),
+    sigilosos: resposta.warnings.map((aviso) => ({ origem: aviso.origin, trecho: aviso.excerpt })),
   };
 }
 
@@ -134,6 +139,10 @@ export async function completarComIa(
       trecho: item.excerpt,
     })),
     faltaram: resposta.missing.map((campo) => CAMPOS_DA_API[campo]),
+    divergencias: resposta.conflicts.map((conflito) => ({
+      campo: CAMPOS_DA_API[conflito.field],
+      opcoes: conflito.options.map((opcao) => ({ valor: opcao.value, origem: opcao.origin, trecho: opcao.excerpt })),
+    })),
   };
 }
 

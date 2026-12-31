@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comDocumentoDe, comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
  * A dotação orçamentária, do cadastro à seção.
@@ -23,67 +23,6 @@ const CREDITO = {
   fiscalYear: 2026,
   amount: 485000,
   registeredAt: "2026-08-28T12:00:00Z",
-}
-
-/**
- * O documento do tipo pedido, com o código da seção que carrega o painel.
- *
- * <p>O painel é ligado por **código de seção** dentro do tipo — 9 no Contrato,
- * 12 no Edital —, e o fixture geral devolve as seções do ETP. Sem isto, a seção
- * da dotação simplesmente não existiria na trilha.
- */
-async function comDocumentoDe(
-  page: import("@playwright/test").Page,
-  tipo: string,
-  codigo: string,
-  titulo: string,
-) {
-  const secoes = new Map<string, string>()
-  const documento = () => ({
-    id: "5c4d3e2f-1111-4222-8333-444455556666",
-    processId: processo.id,
-    documentType: tipo,
-    currentVersion: 0,
-    finalized: false,
-    progress: 0,
-    canGenerate: false,
-    sections: [
-      {
-        sectionCode: "1",
-        position: 1,
-        title: `Seção 1 do ${tipo}`,
-        legalBasis: "Art. 25, caput, Lei 14.133/21",
-        hint: "Demonstre o que a seção pede.",
-        required: true,
-        content: secoes.get("1") ?? "",
-        dispensationJustification: null,
-        resolved: false,
-      },
-      {
-        sectionCode: codigo,
-        position: 2,
-        title: titulo,
-        legalBasis: "Art. 150, Lei 14.133/21",
-        hint: "Indique a dotação orçamentária que suportará a despesa.",
-        required: true,
-        content: secoes.get(codigo) ?? "",
-        dispensationJustification: null,
-        resolved: false,
-      },
-    ],
-    pendingRequiredSections: [],
-    silentGaps: [],
-    body: [],
-  })
-  await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
-    rota.fulfill({ json: documento() }),
-  )
-  await page.route(`${API}/procurement-processes/*/documents/*/sections/*`, async (rota) => {
-    const corpo = rota.request().postDataJSON() as { content?: string }
-    const alvo = new URL(rota.request().url()).pathname.split("/").pop() ?? "1"
-    secoes.set(alvo, corpo.content ?? "")
-    await rota.fulfill({ json: documento() })
-  })
 }
 
 /** O servidor guarda o que recebe: é o que faz a travessia valer. */
@@ -157,5 +96,74 @@ test.describe("dotação orçamentária", () => {
     await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045/)
     // A IA continua ao lado: um rascunho não substitui o botão de gerar (§66).
     await expect(page.getByRole("button", { name: /Gerar com IA/ })).toBeVisible()
+  })
+
+  test("com o orçamento sigiloso declarado na capa, o edital sai sem valor e cita o art. 24 (§175)", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comDotacoes(page)
+    let justificativa: string | null = null
+    await comDocumentoDe(page, "EDITAL", "12", "Da Dotação Orçamentária", () =>
+      justificativa
+        ? [
+            {
+              sectionCode: "ORCAMENTO_SIGILOSO",
+              title: "Orçamento Sigiloso",
+              text: "O orçamento estimado desta contratação tem caráter sigiloso.",
+              dispensed: false,
+              headingNumber: "",
+            },
+          ]
+        : [],
+    )
+    await page.route(`${API}/procurement-processes/*/confidential-budget`, async (rota) => {
+      if (rota.request().method() === "PUT") justificativa = (rota.request().postDataJSON() as { reason: string }).reason
+      if (rota.request().method() === "DELETE") justificativa = null
+      await rota.fulfill({
+        json: justificativa
+          ? { confidential: true, reason: justificativa, author: "Servidora", decidedAt: "2026-12-23T12:00:00Z" }
+          : { confidential: false },
+      })
+    })
+
+    await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await page.getByRole("button", { name: "Tornar Sigiloso" }).click()
+    await page.getByLabel(/Justificativa do Sigilo/).fill("Mercado com poucos fornecedores.")
+    await page.getByRole("button", { name: "Gravar Sigilo" }).click()
+    await expect(page.getByText("Mercado com poucos fornecedores.")).toBeVisible()
+    expect(justificativa).toBe("Mercado com poucos fornecedores.")
+
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=edital`))
+    await expect(page.getByText(/Orçamento sigiloso \(Art\. 24\): não cite valores aqui/)).toBeVisible()
+    await page.getByRole("button", { name: /Da Dotação Orçamentária/ }).first().click()
+    await page.getByRole("button", { name: "Preencher com dados do processo" }).click()
+    await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045[\s\S]*art\. 24/)
+    await expect(page.locator("main textarea")).not.toHaveValue(/R\$/)
+
+    // A prévia mostra o bloco que a versão leva, sem o código dele.
+    await page.getByRole("button", { name: /Revisão e Geração/ }).first().click()
+    await expect(page.getByText("Orçamento Sigiloso", { exact: true })).toBeVisible()
+    await expect(page.getByText("O orçamento estimado desta contratação tem caráter sigiloso.")).toBeVisible()
+    await expect(page.getByText(/ORCAMENTO_SIGILOSO/)).toHaveCount(0)
+  })
+
+  test("o estudo de mercado do ETP recebe as contratações achadas na pesquisa (§175)", async ({ page }) => {
+    await comSessao(page)
+    await comProcessoEDocumento(page)
+    await comDocumentoDe(page, "ETP", "5", "Levantamento de Mercado")
+    await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+    await page.route(`${API}/procurement-processes/*/market-examples`, (rota) =>
+      rota.fulfill({
+        json: {
+          count: 1,
+          text: "Contratações semelhantes:\n\nItem | Órgão comprador | Preço unitário | Data | Fonte\nPapel A4 | Município de Teste | R$ 24,90 | 10/12/2026 | PNCP",
+        },
+      }),
+    )
+
+    await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
+    await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
+    await page.getByRole("button", { name: "Inserir Contratações Semelhantes" }).click()
+    await expect(page.locator("main textarea").first()).toHaveValue(/Município de Teste \| R\$ 24,90/)
   })
 })

@@ -1038,6 +1038,8 @@ As cinco seções da Cotação eram escritas inteiramente à mão, e a estimativ
 
 **No DS**, o `Input` passou a aceitar `date` e `datetime-local`. Campo de texto com máscara própria seria reimplementar calendário — e a máscara divergiria do que o servidor grava.
 
+> Revisto pelo §166: "Preços Coletados" cita o Art. 23, § 1º; o preço destoante sai do cálculo em "Desconsiderar", com o motivo; e o preço de referência e o total vêm calculados do servidor da API.
+
 ## 75. Os três valores do processo param de ser três números soltos
 
 A pergunta era direta: o preço do DFD é necessário, ou informação desnecessária? E o valor total digitado na abertura?
@@ -1744,6 +1746,8 @@ A página da GovPro aparecia com o ícone do GeraDocs na aba do navegador. O íc
 - **O que era.** O painel da Cotação (Metodologia e Preço de Referência) e o do ETP (Estimativa do Valor) usavam a média quando o processo não tinha forma de cálculo (`estimativa?.metodo ?? "media"`). O "Preencher" da Cotação escrevia "Adotou-se como método de apuração a média dos preços obtidos", e o do ETP, "média dos preços obtidos de N preço(s)". A estimativa do processo relê essas frases (`metodoCitado`) como a escolha antiga e as gravava como forma de cálculo — o servidor nunca tinha escolhido. Na homologação (26/11/2026), a Cotação 4 dizia "a forma de cálculo ainda não foi declarada" e a 5 e o ETP diziam "média".
 - **Agora.** Sem forma declarada, o texto da Cotação traz o preço de cada item pelas três formas do Art. 6º da IN SEGES/ME nº 65/2021 (média, mediana, menor preço) e a lacuna "[Declarar a forma de cálculo da estimativa…]"; o do ETP chama o preço de "referência provisória: média simples…, forma de cálculo não declarada", com a mesma lacuna. Nenhum dos dois tem a frase que a estimativa relê. A tela continua mostrando a conta pela média, só como referência.
 
+> Revisto pelo §166: sem forma declarada, a tela não mostra mais a conta pela média, e o ETP fica na estimativa preliminar do DFD, sem a "referência provisória".
+
 ## 139. Informar o item do PCA espera a verificação recarregar
 
 - **O que era.** Depois de "Registrar item informado", o formulário fechava antes de a verificação do PCA voltar do servidor. Nesse intervalo o item seguinte ainda aparecia como "Não encontrado no plano", e o mesmo item podia ser informado de novo: três registros com 200, dois efetivos (homologação, 26/11/2026).
@@ -1885,6 +1889,8 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
   - As gravações da estimativa vão uma de cada vez, na ordem (`scope` da mutação), e cada uma parte do que a anterior gravou. A mudança diz só o que muda: campo ausente fica como está, e a forma de cálculo `null` volta à média (padrão).
   - Os campos ganharam o nome da seção ou do que pedem (`ariaLabel`), com testes que procuram cada um pelo nome.
 
+> Revisto pelo §166: nenhuma forma de cálculo é assumida, e "Média (padrão)" saiu da lista.
+
 
 ## 154. A incorporação aceita todos os documentos, com todas as versões (20/12/2026)
 
@@ -1966,6 +1972,7 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 
 - **O que era.** `trilhaDoProcesso` descarta a ação que o mapa `EVENTOS_DA_TRILHA` não conhece. Na conferência da etapa 6, 24 ações que o servidor grava no processo não apareciam na tela, entre elas a retificação de fora, a escolha do caminho, o arquivamento, a decisão da autoridade, a cotação e a dotação.
 - **Agora:** as 24 entram, cada uma com rótulo próprio e o motivo do servidor como comentário. Atos do documento: Modelo do Documento Trocado, Justificativa de Não Seguir a Minuta, Divisão do Documento Conferida, Número da Peça Alterado, Retificação de Fora Anexada, Retificação Aplicada como Nova Versão. Do processo: DFD Atualizado, Cotação de Preço Registrada e Alterada, Alternativa de Mercado Registrada, Dotação Orçamentária Declarada, Publicação do Edital, Caminho Sugerido pela IA, Caminho Escolhido, Despacho de Resposta Gerado, Arquivamento Sugerido, Decisão da Autoridade Registrada, Saneamento Determinado, Decisão da Autoridade Desfeita, Recomeço do Processo. Do uso da IA: Orientação Enviada à IA, Orientação à IA Recusada, Proposta da IA Aceita e Rejeitada.
+- **Acréscimos da §166** (22/12/2026): Cotação de Preço Retirada (`PRICE_QUOTE_REMOVED`), DFD Removido, Dotação Orçamentária Alterada, Dotação Orçamentária Retirada, Alternativa de Mercado Alterada e Alternativa de Mercado Retirada. As seis tinham ficado fora das 24: o servidor gravava a ação no processo, e a tela a descartava. Conferido contra a lista de ações do back-end: as que seguem fora do mapa são de usuário, órgão, secretaria, norma, modelo e PCA, que não são gravadas no processo.
 - **Nenhum rótulo se repete** (teste em `lib/processos/fluxo.test.ts`). Os eventos só da trilha não mudam o status.
 - **Decisão do usuário** em 20/12/2026: a trilha mostra todas, e não só os atos do processo. Ela já mostra só o último evento até abrir o histórico, então o volume não pesa.
 
@@ -2053,6 +2060,304 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Chromium sem `apt`:** o runner já traz as bibliotecas. O passo passou de 26 s a 346 s num mesmo dia por causa do espelho do Ubuntu.
 - **Custo:** cada job arredonda os minutos para cima e repete a instalação. Em troca, o PR espera menos da metade. Substitui a escolha da decisão 164 de não dividir.
 
+## 166. A cotação de preços lê um só cálculo, e o servidor desconsidera preço com motivo (22/12/2026)
+
+- **O que era.** O estudo da cotação (19/12/2026) achou nove lacunas:
+  1. **Fonte prioritária pelo texto.** A tela marcava "Parâmetro prioritário" na fonte cujo fundamento continha "§ 1º, I". O trecho casa também com os incisos II, III e IV: quase toda a lista saía prioritária, e o aviso de pesquisa sem fonte prioritária quase nunca aparecia.
+  2. **Preço destoante sem saída.** Tirar um preço da conta era apagá-lo ("Retirar"), e com ele sumiam a prova da coleta e o motivo.
+  3. **Três totais.** A seção Metodologia e Preço de Referência da Cotação, o painel de valor do ETP, do TR e do aviso e a capa do processo faziam cada um a sua conta (`apurar`), com arredondamento e pareamento de item próprios.
+  4. **Fundamento da seção 3.** "Preços Coletados" citava o Art. 23, § 2º, que trata de obras e serviços de engenharia.
+  5. **Processo encerrado.** Registrar, corrigir, anexar e retirar preço seguiam disponíveis com o processo encerrado.
+  6. **Fonte com complemento.** A etiqueta comparava o rótulo inteiro: a fonte gravada com complemento no texto (o CATMAT, o número da ata) virava "Outra fonte".
+  7. **Formulário sem item.** Sem item na demanda, "Item Pesquisado" era um campo desabilitado e vazio, e nada dizia onde cadastrar.
+  8. **Média assumida.** Sem forma de cálculo declarada, as telas faziam a conta pela média, e a lista trazia "Média (padrão)".
+  9. **Textos.** O formulário citava o Art. 3º da IN SEGES/ME nº 65/2021, que é federal, como exigência da fonte. O aviso dos preços destoantes mandava justificar na seção, sem ter como tirar o preço da conta.
+- **Agora** (ADR-145 do back-end, com os acertos da revisão de 22/12/2026):
+  1. **Tipo da fonte.** Cada preço chega com o tipo da fonte classificado pelo servidor (`tipoDaFonte`), e a tela não deduz mais o inciso do texto. A etiqueta diz o inciso ("Parâmetro prioritário · Art. 23, § 1º, I", "Art. 23, § 1º, III") ou "Outra fonte". Só os incisos I e II são prioritários (`ehPrioritaria`, `lib/dominio/pesquisa-de-precos.ts`), e sem nenhum deles a seção das fontes avisa.
+  2. **Desconsiderar com motivo.** Cada preço tem "Corrigir", "Desconsiderar" e "Retirar". Desconsiderar pede o motivo, obrigatório, até 1.000 caracteres: sem ele, "Desconsiderar Preço" fica desabilitado e a tela diz o que falta. O preço fica na lista, riscado, com a etiqueta "Desconsiderado no cálculo" e o motivo, e sai da conta: das estatísticas da análise crítica, da contagem da série curta, do exame de preço destoante e do preço de referência. "Reconsiderar" o devolve ao cálculo. Pelo teclado, o foco vai ao campo do motivo ao abrir e volta ao botão da linha ao gravar ou cancelar. "Retirar" continua, com confirmação, para o preço registrado por engano. No "Preencher", a série lista todos os preços e ganha a coluna Situação quando há preço desconsiderado, e a série e a análise crítica escrevem o preço, a fonte e o motivo. A recusa do servidor aparece em aviso, e o motivo digitado fica.
+  3. **Um total só.** `usePrecoDeReferencia` lê `GET /procurement-processes/{id}/price-reference`, e a função `apurar` saiu. A consulta é refeita a cada tela que a abre e quando mudam os preços, a demanda ou a forma de cálculo. Leem dela:
+     - **Cotação, Preços Coletados e Análise Crítica:** menor, maior, média, mediana, variação, série curta e preço destoante são os da série que o servidor manda por item, inclusive do item que saiu da demanda. A tela agrupa as coletas, separa as desconsideradas e não calcula: a conta em ponto flutuante dava R$ 10,00 de média para R$ 10,00 e R$ 10,01, onde o servidor dá R$ 10,01, e marcava destoante em 25% exatos da mediana. A tabela da análise crítica e o texto do "Preencher" escrevem os números do servidor. Enquanto o cálculo carrega, Preços Coletados mostra a lista sem as etiquetas e a Análise Crítica mostra "Calculando o preço de referência...".
+     - **Releitura em voo:** com o cálculo em cache e a nova consulta ainda sem resposta, o número na tela pode ser o de antes da última alteração. Até a resposta, o "Preencher com dados do processo" da Análise Crítica, da Metodologia e do painel de valor não é oferecido, e o botão de adotar da capa fica desabilitado com "Conferindo o valor...".
+     - **Cotação, Metodologia e Preço de Referência:** o preço apurado, a quantidade e o total de cada item, com o que falta no item sem total, e o total do servidor. A etiqueta do total diz "É este valor que embasa a estimativa do ETP e do TR" com o cálculo completo, e "Parcial: há item da demanda sem preço de referência" sem ele. Sem item na demanda, a seção mostra só "Nenhum item nos DFDs. Cadastre na Demanda Consolidada.": sem total, sem "Parcial", sem o aviso de declarar a forma de cálculo e sem o "Preencher".
+     - **Painel de valor do ETP, do TR e do aviso:** o item com preço apurado entra pelo total do servidor, e o item sem preço apurado continua pela estimativa preliminar do DFD. A contagem é por item consolidado: o mesmo item pedido por duas secretarias conta uma vez. O rótulo da forma de cálculo é o da própria resposta do cálculo. As frases dizem "sem preço apurado na Cotação" ("Total com o preço preliminar dos DFDs, sem preço apurado na Cotação." e "N item(ns) com o preço preliminar do DFD, sem preço apurado na Cotação."). O item com preço coletado e sem preço apurado entra na lista "Com preço coletado na Cotação e sem preço apurado:", com o que falta em cada um; a forma de cálculo não declarada e o item fora da demanda ficam fora dela. Na memória do "Preencher", o item apurado é uma linha só, com a quantidade, o preço e o valor total do servidor.
+     - **Capa do processo, "Apurado na pesquisa":** o total do servidor, com "N de M itens · Art. 23" contado só entre os itens da demanda. O valor que a capa oferece adotar é o apurado com o cálculo completo, e a estimativa preliminar sem ele.
+  4. **Fundamento.** "Preços Coletados" cita "Art. 23, § 1º, Lei 14.133/21" (`lib/documentos/secoes.ts`), o mesmo fundamento que o servidor passou a devolver.
+  5. **Processo encerrado.** Saem "Registrar Preço", "Corrigir", "Desconsiderar", "Reconsiderar", "Retirar", "Anexar comprovante" e "Substituir", e o preço digitado e não gravado não reabre o formulário. O comprovante continua disponível para baixar. O aviso da seção vem de `avisoDoEncerrado` (`lib/dominio/despacho.ts`), o mesmo das manifestações: "O processo está encerrado. Reabra-o para alterar a pesquisa de preços.", com o link "Abrir o Processo", que leva ao cartão "Reabrir Processo" da página do processo (`/processos/detalhe?id=...#reabrir-processo`). O cartão fica perto do fim da página: quando o processo carrega, a capa rola até ele, sem animação para quem pede menos movimento ao sistema, e rola de novo se o cartão mudar de lugar enquanto o resto da capa chega, por até 4 segundos, parando quando a pessoa rola, toca, clica ou usa o teclado. Sem preço coletado, a seção diz "Nenhum preço coletado." mesmo com rascunho de preço na aba. Na Metodologia, com o processo encerrado e sem forma de cálculo declarada, o aviso do encerrado fica no lugar do pedido de declarar: "O processo está encerrado. Reabra-o para declarar a forma de cálculo.", com o mesmo link. O processo arquivado, revogado ou anulado por decisão da autoridade não reabre: o aviso diz isso e aponta a Decisão da Autoridade ou o processo novo, sem o link. O servidor recusa a alteração com 400 (`BUSINESS_RULE_VIOLATION`), como as demais recusas de processo encerrado, e a frase dele aparece em aviso na tela.
+  6. **Fonte com complemento.** A etiqueta lê o tipo classificado pelo servidor, que olha o começo do rótulo: o complemento não muda o inciso.
+  7. **Formulário sem item.** O formulário avisa "O processo ainda não tem itens. Cadastre-os na Demanda Consolidada e volte para registrar os preços.", com o atalho "Abrir a Demanda Consolidada", que leva à capa do processo. O campo "Item Pesquisado" sai. O aviso só aparece com a resposta do servidor: a consulta dos itens em erro não afirma que o processo está sem itens, e o botão travado diz a causa: "Não foi possível carregar os itens do processo. Recarregue a página.". Enquanto os itens carregam, diz "Carregando os itens do processo...".
+  8. **Nenhuma forma assumida.** "Média (padrão)" saiu: sem declaração, a lista mostra "Selecione a forma de cálculo...", e com a forma declarada ela só troca entre média, mediana e menor preço. Até a declaração não há preço de referência nem total da pesquisa. Com preços coletados e sem forma declarada, a Cotação mostra o preço de cada item pelas três formas e pede a declaração só quando algum item da demanda tem preço considerado, a regra do painel de valor e da capa (só com preço de item que saiu da demanda, ou com todos os preços do item desconsiderados, declarar não apura nada). Sem o processo lido, o pedido não aponta o campo: "A forma de cálculo não foi declarada. Sem ela não há preço de referência.". O painel de valor fica na estimativa preliminar do DFD e diz "Há preços coletados na Cotação. Declare a forma de cálculo abaixo para usá-los na estimativa.", e a capa diz "Forma de cálculo não declarada".
+  9. **Textos.** O impedimento da fonte diz só "Escolha a fonte consultada.". O aviso dos destoantes aponta onde agir: "Mantenha-os, justificando nesta seção, ou desconsidere-os com o motivo em Preços Coletados.". A memória de cálculo do painel de valor não escreve mais "referência provisória: média simples", conta "preço(s) considerado(s)" e termina pedindo o registro dos preços desconsiderados, com o motivo. O exemplo do campo Memória de Cálculo, no mesmo painel, diz "desconsiderado 1 preço, com o motivo...", no lugar de "descartado 1 preço excessivamente elevado...". A dica de Data e Hora da Coleta diz "A hora importa para mídia e sítio eletrônico.", no lugar de "Hora exigida para mídia e sítio eletrônico.". "Nenhum item nos DFDs. Cadastre na Demanda Consolidada." passa a ser uma constante só (`SEM_ITENS_NOS_DFDS`), lida pelos painéis de quantidades, de valor e da Cotação.
+- **"Completo".** O servidor marca o cálculo como completo (`completo`) quando há forma de cálculo declarada, a demanda tem item e todo item da demanda tem subtotal. A divergência da demanda que não impede a soma (especificação, preço preliminar, prazo, código de catálogo) não tira o completo. A de unidade tira, porque é a pendência "quantidade não somável na demanda consolidada" do item. A tela não refaz a regra: a etiqueta "Parcial" da Cotação e o valor que a capa oferece adotar leem o campo.
+- **O que falta no item.** O item sem preço de referência traz a pendência do servidor, com rótulo na tela (`PENDENCIA_DO_ITEM`): "sem preço considerado", "forma de cálculo não declarada", "quantidade não somável na demanda consolidada", "preço sem unidade ou em unidade diferente da do item" e "item fora da demanda consolidada". A de unidade cobre também o preço coletado sem unidade registrada, caso das coletas antigas. Na memória do "Preencher", cada pendência vira uma orientação entre colchetes. A de unidade aponta o caminho: "[Corrigir cada preço sem unidade ou em outra unidade em Preços Coletados: ao salvar, ele passa a valer pela unidade do item.]". A de quantidade não somável diz "[Igualar a unidade deste item entre os DFDs das secretarias.]".
+- **Corrigir o preço sem unidade ou em outra unidade** (`ajusteDaUnidade`, `lib/dominio/pesquisa-de-precos.ts`). Em "Corrigir", o formulário compara a unidade do preço com a do item na demanda consolidada, como o servidor compara: em maiúsculas e sem os espaços.
+  - **Aviso:** sem unidade, "Este preço não tem unidade registrada. Ao salvar, passa a valer por {unidade do item}: confira o valor.". Em outra unidade, "Este preço foi registrado por {unidade do preço}. O item está em {unidade do item}. Ao salvar, o preço passa a valer por {unidade do item}: confira o valor.".
+  - **Ao salvar:** "Salvar Correção" envia a unidade em branco, e o servidor grava a do item. Nada é convertido: quem corrige confere o valor.
+  - **Sem troca:** o preço na unidade do item, o de item fora da demanda, o de item sem unidade na demanda e o de item que as secretarias pediram em unidades diferentes (não somável) reenviam a unidade que têm, sem aviso. No não somável o item do processo fica sem unidade, e a correção em branco apagaria a do preço.
+  - **Preço antigo:** o que chega do servidor sem unidade é lido com a unidade em branco. Antes vinha nula, e a correção dele lançava erro no cliente antes de ser enviada.
+  - **Limite:** enquanto a demanda consolidada carrega, ou quando a consulta dela falha, o formulário não sabe a unidade do item: não avisa e reenvia a unidade do preço.
+- **Consulta em erro não é resposta vazia.** A Cotação, o painel de valor e a capa escrevem o erro pela mesma função (`fraseDoErro`, `lib/dominio/pesquisa-de-precos.ts`): a frase e, quando o erro traz mensagem, ela em seguida.
+  - **Cotação, cálculo em erro:** "Não foi possível calcular o preço de referência." fica no lugar dos números, na Metodologia e na Análise Crítica. O texto da seção, as tabelas, a Estimativa do Processo e o "Gerar com IA" seguem; só o "Preencher" sai. Em Preços Coletados a lista segue alterável, sem as etiquetas, com "Não foi possível conferir a série curta e os preços destoantes.".
+  - **Cotação, preços em erro:** Fontes Consultadas e Análise Crítica dizem "Não foi possível listar os preços coletados.", e não "Nenhum preço coletado".
+  - **Painel de valor:** a mesma frase. O total fica na estimativa preliminar ("Total com o preço preliminar dos DFDs."), a tela não afirma nada sobre a pesquisa e não oferece o "Preencher" da memória ("A memória a partir dos itens depende do preço de referência. Recarregue a página."). Com os DFDs em erro, diz "Não foi possível carregar os itens dos DFDs.", e não que o processo está sem itens.
+  - **Capa:** o "Apurado na pesquisa" fica sem valor, e não em R$ 0,00. A capa mostra a mesma frase, não aponta diferença e não oferece adotar valor. Com os DFDs em erro, mostra o erro em vez de sumir.
+  - **Enquanto carrega:** o painel de valor mostra "Somando os itens precificados...", e a capa não mostra os três valores.
+- **Trilha.** Depois de registrar, corrigir, anexar o comprovante, retirar, desconsiderar e reconsiderar preço, a trilha do processo é lida de novo, junto com a lista de preços e o preço de referência (`recarregarColetas`, `lib/api/hooks.ts`). Antes, quem ia da Cotação à capa em menos de 30 segundos via a trilha de antes. Desconsiderar e reconsiderar entram como "Cotação de Preço Alterada", com o motivo no comentário. Retirar entra como "Cotação de Preço Retirada", com a nota do servidor no comentário (§160): antes a tela descartava essa ação, e a retirada não aparecia na trilha.
+- **Chave do item.** `chaveDoItem`, que liga o item do DFD ao da pesquisa no painel de valor, segue a chave do servidor caractere a caractere: o espaço rígido não é espaço, e o acento não é normalizado. Com a regra antiga a tela juntava dois itens que o servidor mantém separados.
+- **Servidor mais novo que a tela** (`valorConhecido`, `lib/api/procurement-client.ts`). O tipo de fonte que a tela não conhece vira "Outra fonte", sem presumir inciso. A pendência que ela não conhece vira "Pendência na pesquisa de preços", com o item sem preço e sem subtotal. A forma de cálculo que ela não conhece não vira a não declarada: o cliente guarda os números do servidor e marca `formaDesconhecida`, no preço de referência e na estimativa do processo. As telas leem a marca como forma declarada, sem nome:
+  - **Cotação:** mostra o preço apurado, a quantidade, o total de cada item e o total do servidor, sem o rótulo da forma e sem "Declare a forma de cálculo abaixo para apurar o preço de referência.". No "Preencher", a memória abre com "Os preços de referência foram apurados pela forma de cálculo declarada no processo, na forma do Art. 23 da Lei nº 14.133/2021:", sem a frase que a estimativa relê.
+  - **Painel de valor:** usa o preço apurado, não pede a declaração e diz "N de M itens com preço apurado na pesquisa", sem o parêntese da forma. Na memória do "Preencher", a origem do item apurado é "preço apurado de N preço(s) considerado(s)".
+  - **Capa:** o "Apurado na pesquisa" não diz "Forma de cálculo não declarada", e a linha "Estimativa de valor" diz "Forma de cálculo declarada", com a fonte quando há (`resumoDaEstimativa`, `lib/dominio/estimativa.ts`).
+  - **Estimativa do Processo** (`components/documentos/estimativa-do-processo.tsx`): o campo Forma de Cálculo mostra "Forma declarada no processo", sem a opção "Selecione a forma de cálculo...", com a linha "Esta versão da tela não conhece a forma de cálculo declarada no processo. Recarregue a página para atualizar.". Média, mediana e menor preço seguem na lista: escolher uma delas grava a escolha, e a linha sai. A forma antiga, escrita no texto da seção, não é gravada por cima da do processo. Com o processo encerrado, o bloco diz "Forma de cálculo declarada", e não "não declarada".
+  - **Gravar a fonte não apaga a forma:** o cliente guarda o código da forma como o servidor mandou (`estimativa.formaNoServidor`) e o reenvia quando só a fonte de pesquisa é gravada (`useDeclararEstimativa`, `lib/api/hooks.ts`). Vale para a fonte escolhida ou digitada no painel de valor e para a fonte antiga do texto da seção, que a tela grava sozinha quando o processo ainda não tem fonte. Escolher média, mediana ou menor preço, ou tirar a forma, grava a escolha.
+- **"Reabrir Processo" na página do processo** (`components/processos/reabertura-do-processo.tsx`). A rota `POST /procurement-processes/{id}/reopening` e o `useReabrirProcesso` existiam sem tela: a Cotação e as manifestações mandavam reabrir, e a capa só dizia "Processo encerrado.".
+  - **Onde aparece:** com o processo encerrado, o cartão "Reabrir Processo" fica no lugar do cartão "Encerrar Processo". Ele tem a âncora `reabrir-processo` (`ANCORA_DA_REABERTURA`), que o link "Abrir o Processo" da Cotação usa.
+  - **Quando não aparece:** com o processo em andamento, e no processo arquivado, revogado ou anulado por decisão da autoridade, que não reabre (ADR-125 do back-end). O processo encerrado depois de um retorno para saneamento reabre.
+  - **O que pede:** a janela "Reabrir Processo" pede o "Motivo da Reabertura", obrigatório, com até 500 caracteres, contados sem os espaços das pontas, que não são enviados. Sem motivo que sirva, "Confirmar Reabertura" fica desabilitado e a tela diz o que falta. O motivo digitado e não enviado volta depois de atualizar a página (§150).
+  - **O que grava:** a reabertura, com o motivo. O processo volta a ser editado, a tela avisa "Processo reaberto." e a trilha mostra "Reabertura" com o motivo. A recusa do servidor fica na janela, com o motivo digitado, e manda reler o processo e a trilha: se outra pessoa já o reabriu, a capa passa a mostrá-lo aberto. `useReabrirProcesso` grava no cache o processo que o servidor devolveu: a capa, a Cotação e os documentos o mostram aberto sem a nova consulta.
+- **Encerrar com pendências** (`components/processos/encerramento-com-pendencias.tsx`). A justificativa ganha o teto do servidor: 500 caracteres, contados sem os espaços das pontas, que não são enviados. A janela conferia só o campo em branco, e acima do teto o servidor recusava com 400.
+  - **O que a janela diz:** em branco, "Obrigatória. Fica registrada na trilha do processo, com autor e data.". Preenchida, "N de 500 caracteres. Fica registrada na trilha do processo, com autor e data.". Acima do teto, "A justificativa tem até 500 caracteres, e esta tem N.", e "Encerrar mesmo assim" fica desabilitado.
+  - **Cache:** `useEncerrarProcesso` grava no cache o processo que o servidor devolveu, como a reabertura, e a recusa do servidor também manda reler o processo e a trilha. Só invalidar deixava "Encerrar Processo" habilitado na capa entre a resposta e a nova consulta.
+- **Revê** a §74 (a plataforma só apontava o preço destoante, e a seção 3 citava o § 2º), a §138 (a tela mostrava a conta pela média, como referência) e a §153 (a forma de cálculo `null` voltava à média).
+- **Regressão:** com item na demanda e sem preço coletado, a Cotação segue com "Nenhum preço coletado. Registre-os em Preços Coletados.", o painel de valor com a estimativa preliminar dos DFDs e a capa com "Nenhum item pesquisado". No painel de valor, a frase "sem pesquisa na Cotação" passa a "sem preço apurado na Cotação", e a contagem dos itens passa a ser por item consolidado. O preço gravado antes, sem o tipo da fonte, é classificado pelo servidor na leitura. O texto já salvo nas seções não muda. O processo com preços e sem forma declarada deixa de mostrar o total pela média: fica na estimativa preliminar até a declaração. O processo em andamento não mostra "Reabrir Processo". Encerrar sem pendência segue como antes, sem janela. Com pendência, a justificativa de até 500 caracteres é aceita como antes.
+- **Decisões do usuário** em 20/12/2026, sobre o estudo de 19/12/2026: corrigir as nove lacunas antes de qualquer busca em base pública (etapa 0 do plano da cotação); desconsiderar é decisão do servidor, com motivo, e não espera outra pessoa.
+- **Decisão da etapa**, tomada por recomendação na revisão de 22/12/2026: a página do processo ganha "Reabrir Processo", com motivo obrigatório, porque o aviso da Cotação manda reabrir e nenhuma tela chamava a rota.
+
+## 167. O QR e o código de verificação saem da página da GovPro e das telas (22/12/2026)
+
+- **O que era.** O carimbo dos documentos gerados trazia um código de verificação e um QR para `https://govpro.com.br/?documento={código}` (§128), e nenhuma página confere o código. A página da GovPro anunciava os dois: a folha desenhada da vitrine tinha o QR e "Código de verificação" no carimbo, a identificação dizia "Carimbo com código e QR Code" e "O código é derivado do conteúdo da versão", e o código aparecia em "Tudo Documentado" e em "Transparência e Rastreabilidade". O despacho de resposta e a sugestão de arquivamento mostravam o código ao lado de cada versão gerada.
+- **Agora** (ADR-146 do back-end):
+  - **Folha da vitrine** (`components/landing/folha.tsx`): o carimbo é o que o arquivo imprime, com PROCESSO, DOCUMENTO, VERSÃO DE e a nota "Elaboração assistida", sem QR e sem código.
+  - **Textos da página** (`lib/landing/conteudo.ts`): "Carimbo com processo, documento e versão"; "Qualquer alteração gera uma versão nova, com número e data impressos na tarja e no carimbo."; "Processo e versão identificados em cada documento"; "Trilha de auditoria e histórico de versões.".
+  - **Telas:** a linha de cada versão do despacho de resposta e da sugestão de arquivamento mostra quem gerou, quando e os arquivos, sem o código.
+  - **API e modelo de tela:** `verificationCode` continua no contrato, e o cliente não o lê mais. O campo `codigo` saiu de `ArquivoDoDespacho`, o modelo de tela (`lib/types.ts`), e dos dois clientes que o preenchiam (`lib/api/manifestacoes-client.ts` e `lib/api/sugestao-de-arquivamento-client.ts`).
+- **Regressão:** o endereço `?documento=` continua abrindo a página da GovPro, para os documentos já baixados com QR (§128, `docs/dominio-proprio.md`). A marca d'água, a tarja e a assinatura de quem elaborou seguem na página como antes.
+- **Decisão do usuário** em 20/12/2026: "Tirar QR e código".
+
+## 168. O aviso de cadastro sem CPF não manda mais ao coordenador (22/12/2026)
+
+- **O que era.** Em Responsável pela Elaboração, com "Eu Mesmo" e o cadastro sem CPF, a tela dizia "Seu cadastro não tem CPF. Peça ao coordenador para completá-lo, ou informe outra pessoa.". O aviso mandava o servidor esperar outra pessoa.
+- **Agora** (ADR-151 do back-end): o aviso diz "Seu cadastro não tem CPF. Escolha Pessoa Externa e informe seu nome e CPF." (`components/documentos/elaboracao-do-documento.tsx`). A opção já existia no mesmo bloco, com os campos de nome e CPF. Nenhuma rota nova: a conferência no servidor mostrou que o CPF só falta na conta ainda não ativada, e é o próprio servidor que o informa ao ativar.
+- **Regressão:** com CPF no cadastro, o bloco mostra o nome e o CPF mascarado, sem aviso, como antes. As três opções (Eu Mesmo, Servidor do Órgão e Pessoa Externa) não mudam.
+- **Decisão do usuário** em 20/12/2026: nada manda o servidor esperar outra pessoa.
+
+## 169. O preço importado de base pública mostra a origem e não é corrigido (22/12/2026)
+
+- **O que muda.** O servidor da API passa a importar preço do Compras.gov.br para a pesquisa, com a cópia do registro e a conferência do resultado da compra (ADR-153 do back-end, etapa 1 do plano da cotação). A coleta importada chega com `origin`; a digitada, sem.
+- **A linha do preço importado** (`components/documentos/paineis-da-cotacao.tsx`, em "Preços Coletados"):
+  - **Origem:** a base, o órgão comprador com a UF, "resultado em" com a data e o link "Ver a compra", que abre a página pública em outra aba.
+  - **Conferência**, como o servidor mandou: "Conferida", "Não conferida" (a fonte não respondeu ou não tem a compra) ou "Resultado cancelado na fonte". A tela não confere nada por conta própria.
+  - **"Preço alterado depois da importação"** quando o preço gravado deixou de ser o do registro copiado.
+  - **Sem "Corrigir".** O preço é o do registro: sai do cálculo em "Desconsiderar", com o motivo, ou da pesquisa em "Retirar". O servidor recusa a correção com 400.
+- **Prazo de um ano.** No preço importado conta a data do resultado da compra, e a etiqueta diz "Resultado há mais de um ano". A data da coleta é a hora em que a plataforma consultou a base, e diria que todo preço importado é novo (`dataQueConta`, em `lib/dominio/coleta-de-preco.ts`). No preço digitado nada muda.
+- **Cliente** (`lib/api/procurement-client.ts`): `ColetaDePreco` ganha `origem`, ausente no preço digitado. O estado de conferência e a base que a tela não conhece não quebram a linha: o estado é lido como não conferida, e a base aparece como "Base pública". O link que não é `https` não vira link.
+- **Fora desta etapa:** o botão de buscar preços, a lista de candidatos, a importação pela tela e o botão de conferir de novo são da etapa 2. Hoje a importação só acontece pela API.
+- **Regressão:** a linha do preço digitado segue igual, com "Corrigir", "Desconsiderar" e "Retirar"; com o processo encerrado nenhuma linha tem botão de alterar, e a origem continua à vista.
+- **Decisão do plano** (20/12/2026): preço de base pública entra com a prova de origem; o que a tela mostra nesta etapa foi fixado no desenho da etapa 1, de 22/12/2026.
+
+## 170. Busca assistida: o servidor monta a cesta sem digitar preço (22/12/2026)
+
+- **O que muda.** "Preços Coletados" ganha o botão **Buscar Preços**, ao lado de "Registrar Preço" (ADR-154 do back-end, etapa 2 do plano da cotação). A busca abre dentro da seção (`components/documentos/busca-de-precos.tsx`), sem janela por cima.
+- **Código do catálogo.** A busca é por código. Começa pelo que a demanda informou; sem ele, pelo do preço importado mais recente do item; sem os dois, a tela mostra as **sugestões** do servidor da API, com quantos preços cada código tem na base em 12 meses, e o que tem preço vem primeiro. Dá para procurar com outras palavras ou digitar o código. O código escolhido **não é gravado no item**: a cotação não altera a demanda.
+- **Sugestão que se completa sozinha.** A base pública leva até 40 segundos para dizer o uso de uma família de material pela primeira vez. O servidor da API responde em segundos com o que já tem e avisa (`usagePending`); a tela mostra "A base pública ainda está respondendo" e relê a sugestão a cada 4 segundos, até 20 vezes, sem recarregar. As regras ficam em `intervaloDaSugestao`.
+- **Filtros:** UF do órgão comprador, período (12, 6 ou 3 meses; a IN SEGES/ME nº 65/2021, Art. 5º, I, conta um ano) e esfera.
+- **Candidatos.** A tela pede até 500 e mostra 50 por vez. Cada linha tem o preço, a unidade da fonte, o órgão, a data do resultado, a descrição e as marcas que o servidor da API deu (quantidade 1, maior desconto, unidade diferente e as demais). O que tem impedimento, ou já está na pesquisa, não pode ser marcado.
+- **Marcas da IA** (ADR-150 do back-end). Depois de mostrar os candidatos, a tela pede as marcas dos que estão à vista, um lote por vez: compatível, duvidoso ou incompatível, com o motivo. **A marca não impede a importação.** IA desligada, sem resposta ou com o limite da entidade esgotado: a tela diz a frase do servidor, não pede de novo naquela busca, e a busca e a importação seguem.
+- **Importação em lote.** O servidor marca os preços e importa. A tela manda 10 por pedido, um pedido por vez, e conta o resultado: quantos entraram, quantos o servidor recusou (com o motivo de cada um) e se a importação parou no meio. Nenhum preço é digitado.
+- **Unidade diferente da do item.** Só entra com a declaração de equivalência, uma por importação, que diz as unidades. A plataforma não converte.
+- **Reconferir.** A linha do preço importado "Não conferida" ganha o botão que refaz a conferência do resultado da compra. O conferido e o cancelado não têm.
+- **Processo encerrado:** sem "Buscar Preços" e sem "Reconferir".
+- **A triagem não depende do observador da tela.** A tela pede as marcas dentro de um efeito, e o modo estrito do React desmonta e monta a tela logo depois: o observador do TanStack que pediu deixava de ouvir a resposta e a frase "A IA está marcando os candidatos..." não saía mais (achado na homologação local). `useTriarPrecos` devolve a promessa do pedido e lê o "em curso" da fila de envios do processo (`useIsMutating`), o que também faz a busca seguinte esperar a triagem da anterior.
+- **A tela não afirma zero sobre o que não leu.** Sem candidato e com a base sem responder, o resumo não diz "0 preços encontrados" (`contagemDaBusca`).
+- **Estados cobertos:** fonte fora do ar ou lida pela metade (a frase do servidor, e o preço digitado segue), nenhum preço para o código, mais candidatos do que a tela traz, catálogo ainda não carregado, sugestão em erro e recusa da busca.
+- **Onde fica:** cliente em `lib/api/busca-de-precos-client.ts`, regras da tela em `lib/dominio/busca-de-precos.ts`, hooks em `lib/api/hooks.ts`. `OrigemDaColeta` ganha o código e o tipo do catálogo.
+- **Regressão:** o preço digitado, a correção, desconsiderar e retirar seguem iguais; "Registrar Preço" continua ao alcance com a busca aberta.
+- **Fora desta etapa:** o relatório com as origens (etapa 6). A busca por texto nas compras, sem código, veio no §171.
+
+## 171. Busca por texto nas compras do PNCP, na mesma tela (23/12/2026)
+
+- **O que muda.** "Buscar Preços" ganha dois caminhos, escolhidos no alto da busca (ADR-156 do back-end, etapa 3 do plano da cotação): **Pelo Código do Catálogo**, que é o do §170 e segue igual, e **Pelo Texto, no PNCP**, que procura nas compras de qualquer ente publicadas no PNCP. O caminho do código continua sendo o que abre.
+- **Por quê.** Pelo código só aparece o que passou pelo Compras.gov.br. A compra de município e de estado que publica no PNCP sem CATMAT nem CATSER ficava de fora.
+- **Texto da busca.** Começa pela descrição do item e pode ser trocado. Sem texto, o servidor da API usa a descrição. Ele lê os primeiros 300 caracteres e até 8 palavras. Enter no campo busca.
+- **Filtros:** tipo do item (material ou serviço), UF, período e esfera, os mesmos do §170.
+- **Ordem.** Vêm primeiro os preços que têm todas as palavras; entre eles, os mais próximos da entidade; entre eles, os mais recentes. A ordem é do servidor da API: a tela não reordena.
+- **Quando a busca afrouxa.** Com menos de 10 preços com todas as palavras, o servidor aceita os que têm parte delas. A tela avisa e marca cada candidato que tem menos ("2 de 3 palavras"): a descrição precisa ser conferida.
+- **Município de referência.** A proximidade é medida do município da entidade. **Quem está buscando informa e troca**, na própria busca, sem esperar outra pessoa: procura pelo nome e escolhe na lista do IBGE. Vale para a entidade toda. Sem ele a busca funciona igual, só não ordena por distância, e a tela convida a informar. Ao trocar, a busca em tela é relida.
+- **Candidatos.** A mesma lista do §170, com o que a busca por texto acrescenta: a etiqueta de proximidade (mesmo município, mesma UF, mesma região), o órgão com o município e o link **Ver a compra**, que abre a página da compra no PNCP em outra aba.
+- **Importação.** Igual à do §170, 10 por pedido, sem consulta guardada: o recorte é o índice. O servidor da API confere cada preço no PNCP antes de gravar. O cancelado e o que mudou de preço voltam como recusa, com a frase dele. O PNCP fora do ar não impede: o preço entra como "Não conferida" e ganha o botão Reconferir.
+- **Marcas da IA.** As mesmas, pedidas pelos registros do índice. IA desligada ou com o limite esgotado não trava.
+- **Índice sem carga.** A tela mostra a frase do servidor e não afirma "nenhum preço". A busca pelo código e o preço digitado seguem.
+- **Preço importado.** A linha em Preços Coletados mostra "PNCP" como base. O código de catálogo de um preço do índice não vira o código proposto do item: pode ser de outro catálogo.
+- **Onde fica:** `buscarPrecosPorTexto`, `importarPrecosDoIndice`, `triarPrecosDoIndice` e o município de referência em `lib/api/busca-de-precos-client.ts`; as regras da tela em `lib/dominio/busca-de-precos.ts`; os hooks são os do §170, que escolhem o caminho pela presença do código nos filtros e da consulta na importação.
+- **Regressão:** o caminho do código, as sugestões, a importação, a triagem e Reconferir seguem iguais. `OrigemDaColeta.compra` passa a poder ser nula.
+- **Fora desta etapa:** filtro por município e referência diferente por busca.
+
+## 172. Análise guiada da cotação: a norma do órgão, a conferência em três níveis e os oito elementos (23/12/2026)
+
+- **O que muda.** A Cotação passa a conferir a pesquisa de preços pela norma que vale no processo, e a versão final só sai com a pesquisa conferida (ADR-157 do back-end, etapa 4 do plano da cotação, parte A). Quem confere é o servidor da API: a tela mostra o que ele achou e grava as justificativas.
+- **Por quê.** A IN 65/2021 é federal. O município só a segue se a adotou, se tem regulamento próprio ou se o processo usa recurso da União. A tela cobrava "menos de três preços" de todo órgão, e a justificativa ficava num colchete do texto, sem registro.
+- **Norma da entidade.** Em Normas do Órgão, o quadro **Pesquisa de Preços** fica no alto: IN 65/2021, norma do órgão (uma das cadastradas e em vigor, com mínimo de preços, prazos e aprovação) ou só a Lei nº 14.133/2021. Todo servidor lê; só a coordenação troca. Sem escolha vale a IN 65. A norma escolhida que foi revogada deixa de valer, e o quadro avisa.
+- **Recurso da União.** A seção do preço de referência mostra a norma do processo e pergunta se há recurso da União por transferência voluntária. Com "sim", vale a IN 65. A resposta é gravada na hora e pode ser desfeita.
+- **Três níveis, nada espera outra pessoa.** O que **trava** se corrige no dado (item sem preço, preço sem comprovante, forma de cálculo não declarada, teto da mediana com preço só de painel). O que **pede justificativa** ganha um campo na seção onde aparece, gravado na hora, com autor e data, e vai à trilha (abaixo do mínimo, destoante mantido, sem fonte prioritária, escolha dos fornecedores). O que só **avisa** não impede nada (dispersão alta, preço antigo).
+- **Onde cada achado aparece.** Fontes: fonte prioritária, escolha dos fornecedores e prazos. Preços Coletados: item sem preço e comprovante. Análise Crítica: mínimo, destoante e dispersão. Preço de Referência: teto do painel e o achado de regra que a tela ainda não conhece.
+- **Coeficiente de variação.** A Análise Crítica ganha a coluna, com o número do servidor. Acima de 25% a seção do preço de referência sugere a mediana; abaixo, a média. É sugestão: quem declara é o servidor do órgão.
+- **Textos das seções.** "Preencher com dados do processo" escreve a justificativa gravada no lugar do colchete. Quando a norma pede aprovação da autoridade para o item abaixo do mínimo, a Análise Crítica termina com a linha "De acordo" para assinatura. A geração não espera por ela.
+- **Etapa final.** A Cotação mostra a **Conferência da Pesquisa de Preços** com os oito elementos do art. 3º da IN 65 (conferido, pendente ou não se aplica) e a lista do que falta. Com pendência, "Finalizar e Gerar" trava e diz por quê, também para o leitor de tela. Vale para a v1 e para as versões novas. A Cotação com versão 0 feita fora não passa pela conferência.
+- **Sem a conferência.** Se a consulta falha, as seções mostram os avisos de antes, a etapa final avisa e deixa gerar: o servidor da API recusa com a lista do que falta.
+- **Processo encerrado.** As justificativas ficam só para leitura e a pergunta da União trava, com o motivo.
+- **Onde fica:** `lib/api/conferencia-da-pesquisa-client.ts`; as frases e o formulário em `lib/dominio/conferencia-da-pesquisa.ts`; os hooks `useConferenciaDaPesquisa`, `useJustificarRegraDaPesquisa`, `useResponderRecursoDaUniao`, `useNormaDaPesquisa` e `useTrocarNormaDaPesquisa`; as telas em `components/documentos/conferencia-da-pesquisa.tsx` e `components/normas/norma-da-pesquisa.tsx`.
+- **Regressão:** a coleta, a busca, a forma de cálculo e o preço de referência seguem iguais. A conferência é relida sempre que o preço de referência é relido. Muda um comportamento: a Cotação nascida na plataforma que concluía sem preço não conclui mais.
+- **O que foi gravado vale na hora.** Duas falhas apareceram na homologação com dados reais e viraram teste. A leitura da conferência que saiu antes da gravação e voltava depois cobria a justificativa recém-gravada: a gravação agora cancela a leitura em voo antes de pôr a resposta na tela, e o mesmo vale para a troca da norma. E o painel só lia a conferência dentro do clique de preencher, então não era redesenhado quando ela mudava: agora lê ao desenhar. O texto pedido logo depois de salvar já sai com a justificativa.
+- **Fora desta parte:** a correção pelo IPCA-E e o quadro dos comprovantes com SHA-256 (parte B, §173); os motivos prontos da escolha de fornecedores (etapa 5).
+
+## 173. Atualização do preço importado pelo índice e anexo dos comprovantes (23/12/2026)
+
+- **O que muda.** O preço importado de base pública de mês anterior ao da pesquisa passa a entrar no cálculo atualizado pelo índice do processo, com a memória da conta, e a Cotação ganha o anexo dos comprovantes (ADR-158 do back-end, etapa 4 do plano da cotação, parte B). A conta e o anexo são do servidor da API: a tela mostra e escreve o que ele mandou.
+- **Por quê.** A Lei nº 14.133/2021, art. 23, § 1º, I e II, manda considerar a atualização dos preços de sistema oficial e de contratação similar. Sem ela, o preço de meses atrás puxa a referência para baixo. E a IN 65/2021, art. 3º, pede os documentos que dão suporte a cada preço.
+- **Índice do processo.** A seção do preço de referência mostra **Índice de Atualização** quando há preço de base pública de mês anterior ao da pesquisa: IPCA-E (padrão), IPCA, INPC ou sem atualização. A troca vale na hora, refaz o preço de referência e vai à trilha. Sem preço que o índice alcance o campo não aparece, porque a escolha não mudaria número nenhum.
+- **Só o preço importado.** O preço digitado não tem a data do preço na fonte, então não é atualizado. O mês final é o da coleta mais recente, limitado ao último mês que o IBGE publicou.
+- **Dispensa com justificativa.** "Sem atualização" pede a justificativa na própria seção, gravada na hora, e a versão final sai com ela. Nada espera outra pessoa. Quando o índice do mês do preço ainda não saiu, a seção só avisa e o valor entra como veio da fonte.
+- **Onde aparece.** Preços Coletados: a linha do preço diz o índice, os dois meses, o valor atualizado e o fator. Série de preços (seção 3): a tabela ganha a coluna "Valor atualizado" quando algum preço foi atualizado. Análise Crítica: o destoante é dito pelo valor que entrou na série. Memória de cálculo (seção 5): depois do total, a tabela da atualização com valor coletado, mês e número-índice de cada ponta, fator e valor atualizado, e a justificativa da dispensa quando houver.
+- **Anexo dos comprovantes.** A prévia da etapa final e o texto de cada versão terminam com "Anexo: Comprovantes dos Preços": cada preço com a fonte, a data, o endereço do registro e o SHA-256 da cópia guardada ou do arquivo anexado. O anexo não tem número de seção e não é editável. Não traz CPF nem CNPJ do fornecedor.
+- **Documento relido com a pesquisa.** Registrar, corrigir, retirar, desconsiderar um preço ou anexar comprovante manda reler a Cotação aberta: o anexo muda e, com versão já gerada, o aviso de que o documento mudou desde ela aparece.
+- **Processo encerrado e servidor mais novo.** Com o processo encerrado, ou com índice que esta versão da tela não conhece, o índice só é lido, pelo nome que o servidor mandou.
+- **Onde fica:** `declararIndiceDeAtualizacao`, `AtualizacaoDoPreco` e `AtualizacaoDaReferencia` em `lib/api/procurement-client.ts`; `useDeclararIndiceDeAtualizacao` em `lib/api/hooks.ts`; as frases em `lib/dominio/pesquisa-de-precos.ts` (`fraseDaAtualizacao`, `valorNaSerie`, a memória em `textoDoPrecoDeReferencia`); o campo em `components/documentos/paineis-da-cotacao.tsx`; o anexo em `lib/api/authoring-client.ts` (`ANEXO_DOS_COMPROVANTES`) e na prévia de `components/documentos/etapa-final.tsx`.
+- **Regressão:** sem preço importado de mês anterior, a tela, os textos e os números são os de antes. O texto das versões passa a respeitar o número de título que o servidor manda, o que já valia na prévia do documento em elaboração.
+
+## 174. Pesquisa direta com fornecedores: o pedido, o ofício e o desfecho na seção das fontes (23/12/2026)
+
+- **Contexto.** A pesquisa direta (Art. 23, § 1º, IV) pede solicitação formal a pelo menos três fornecedores, a justificativa da escolha e a relação de quem não respondeu. A tela só tinha o preço digitado. Regra do produto: nada espera outra pessoa. Contrato do back-end: ADR-159.
+- **Onde fica.** Quadro "Pesquisa Direta com Fornecedores" em Fornecedores e Fontes Consultadas (`components/documentos/pesquisa-direta.tsx`), no topo da seção e presente mesmo sem preço coletado: a pesquisa direta começa antes do primeiro preço, e com dezenas deles a lista das fontes empurraria o quadro para longe.
+- **Pedido.** Um por fornecedor. O formulário nasce com todos os itens marcados e sete dias para responder; do segundo em diante repete itens, prazo e condições do anterior, para as propostas serem comparáveis. O motivo da escolha é de marcar, com campo livre.
+- **Ofício.** Baixado em PDF ou DOCX. A tela diz que a plataforma não envia: o servidor envia e registra a data e o meio.
+- **Sugerir Fornecedores.** Vencedores de compras parecidas no PNCP, por item. "Usar" preenche o nome, o CNPJ e o motivo "Já forneceu à Administração Pública", que o servidor pode trocar. Quem já tem pedido aparece marcado.
+- **Ações pela situação.** Não enviado: registrar envio, corrigir, excluir. Aguardando: registrar resposta, não respondeu (ou declinou), desfazer envio. Sem resposta: registrar a resposta que chegou depois, ou desfazer. Respondido: os preços estão em Preços Coletados, e a tela diz que é preciso retirá-los de lá para refazer. Processo encerrado: só baixar.
+- **Prazo.** "Não respondeu" vale com o prazo correndo. O vencido ganha a etiqueta "Prazo Vencido" e o aviso da conferência, sem travar.
+- **Proposta.** Preço por item, com o item não cotado em branco, data, quem assina, CNPJ ou CPF e o arquivo. O botão diz o que falta. O digitado volta depois de atualizar a página (§150); só o arquivo é escolhido de novo.
+- **Conferência e texto.** `DIRECT_FEWER_THAN_THREE` e `REQUEST_WITHOUT_OUTCOME` aparecem no próprio quadro. O texto da seção cita os pedidos enviados, o motivo de cada escolha e quem não mandou proposta. A revisão mostra o anexo da pesquisa direta antes do dos comprovantes (`ANEXOS_DA_COTACAO`).
+- **Fora desta decisão:** enviar e-mail pela plataforma, portal do fornecedor, cadastro de fornecedores e leitura automática da proposta.
+
+## 175. Valor da contratação único, orçamento sigiloso, exemplos no ETP e comparação com o PCA (23/12/2026)
+
+- **Contexto.** A capa, a dotação e os documentos liam valores diferentes, e a tela não tinha onde declarar o orçamento sigiloso do Art. 24. Contrato do back-end: ADR-160 (etapa 6 do plano da cotação).
+- **Um valor só.** `useValorDaContratacao` lê o valor que o servidor da API conta: o da pesquisa completa, senão o declarado. A capa marca qual dos três vale com a etiqueta "Vale nos Documentos". A cobertura da dotação, na capa e na seção, usa esse valor. "Adotar" continua, e concluir a Cotação adota sozinho.
+- **Valor desatualizado.** O aviso de coerência que já existe mostra a seção que cita o valor antigo. Mudar preço, forma de cálculo, índice ou demanda manda reler os avisos.
+- **Orçamento sigiloso.** Quadro na capa, abaixo dos valores (`components/processos/orcamento-sigiloso.tsx`): público por padrão; tornar sigiloso pede a justificativa, que fica nos autos. Dá para corrigir e desfazer. Ninguém aprova. Processo encerrado só lê. O texto lembra que no julgamento por maior desconto o valor precisa constar do edital.
+- **TR, edital e aviso com sigilo.** Uma linha no alto do editor pede para não citar valores. "Preencher com dados do processo" escreve o art. 24 no lugar da memória de cálculo, e a dotação sai sem o montante. A prévia mostra o bloco que a versão leva (`BLOCOS_DEPOIS_DAS_SECOES`). Se o texto citar o valor, o servidor recusa e diz a seção.
+- **A minuta do contrato** vai anexa ao edital: o editor lembra de não citar o valor estimado e a dotação sai sem o montante. Ela não ganha o bloco, porque o contrato assinado leva o valor da proposta vencedora.
+- **O arquivo do edital** não sai com TR feito antes do sigilo nem com minuta que cita o valor. O servidor da API recusa e a tela mostra quais versões refazer.
+- **ETP e Cotação** mantêm o valor: ficam nos autos.
+- **Exemplos no ETP.** O estudo de mercado ganha "Inserir Contratações de Outros Órgãos" quando a pesquisa importou preço de base pública. Entra no fim do texto, com desfazer.
+- **PCA.** O painel do inciso II mostra o previsto, o valor da contratação e a diferença em reais e em porcentagem. Só informa. Sem valor no plano, diz isso.
+- **Onde fica:** `lib/api/valor-da-contratacao-client.ts`, `lib/dominio/orcamento-sigiloso.ts` e os hooks `useValorDaContratacao`, `useOrcamentoSigiloso`, `useDecidirOrcamentoSigiloso` e `useExemplosDeMercado`.
+- **Regressão:** sem sigilo e sem pesquisa completa, os textos e os números são os de antes.
+
+## 176. Fontes complementares: Banco de Preços em Saúde, fonte publicada guiada e teto da CMED (23/12/2026)
+
+- **Contexto.** Saúde e obras têm fontes próprias, e o preço de tabela, de mídia ou de sítio entrava só com o rótulo do inciso, sem dizer de que tabela, mês ou página veio. Contrato do back-end: ADR-161 (etapa 7 do plano da cotação).
+- **Banco de Preços em Saúde.** Terceiro caminho de "Buscar Preços em Base Pública". É a busca por código com outra base: usa o CATMAT, só tem material e mostra a data da compra. O tipo do código some, as sugestões trazem só material e sem a contagem de preços, que é do Compras.gov.br. A compra por ordem judicial vem marcada.
+- **SINAPI, SICRO e outras tabelas** não têm consulta pública estável: o registro é manual e guiado (`components/documentos/fonte-publicada.tsx`). Cada tipo pede o seu: código, UF, mês e encargos na SINAPI; código, UF e mês na SICRO; nome e mês nas demais; nome da publicação na mídia; endereço completo no sítio. O botão diz o que falta.
+- **Data e hora do acesso.** No sítio e na mídia, a linha e o texto da série mostram também a hora (Art. 5º, III, da IN 65/2021), e o sítio ganha o link da página.
+- **Coleta antiga.** A que já existia sem a fonte identificada pode ser corrigida sem ela. A conferência avisa, sem travar.
+- **Teto da CMED.** Quadro na seção do preço de referência (`components/documentos/teto-da-cmed.tsx`): o servidor copia da lista oficial o PMVG da embalagem, as unidades e a data da lista, e o servidor da API calcula o teto por unidade. Preço apurado acima dele pede justificativa. É opcional: a tela não sabe quais itens são medicamento. Com o processo encerrado, só mostra.
+- **Preço por fração de centavo.** O preço de uma unidade abaixo de R$ 1,00 leva até quatro casas (`formatPrecoUnitario` e `MoneyInput unitario`); de R$ 1,00 em diante, duas. Subtotais e totais seguem em centavos. As casas são as do servidor da API: a tela mostra e envia o que ele grava.
+- **Onde fica:** `lib/dominio/fonte-publicada.ts`, `lib/dominio/teto-da-cmed.ts`, `lib/api/conferencia-da-pesquisa-client.ts` e os hooks `useGravarTetoDaCmed` e `useRetirarTetoDaCmed`.
+- **Fora desta decisão:** importar a planilha da CMED, ler as planilhas da SINAPI e da SICRO e capturar a página do sítio. O comprovante segue como anexo da coleta.
+- **Regressão:** preço de R$ 1,00 em diante, busca por código e busca por texto ficam como antes.
+
+## 177. Avisos de toda mudança de dado e o valor da pesquisa em toda conferência (23/12/2026)
+
+- **Contexto.** O aviso de coerência só nascia de objeto, modalidade, valor, secretaria e item retirado. A dispensa era conferida com o valor do cadastro, mesmo com a pesquisa pronta. Contrato do back-end: ADR-162 (etapa 8A do plano da cotação).
+- **"Ir para a Seção"** em cada aviso de coerência da etapa "Revisão e Geração". O editor abre a seção, e o aviso continua acima do texto até ele ser corrigido.
+- **Os avisos são relidos** quando muda o DFD, a dotação ou a solução escolhida. A mudança do valor relê também o limite da dispensa e o painel de caminhos.
+- **A conferência da dispensa diz de onde vem o valor**: "O valor da pesquisa de preços, R$ 300.000,00, ultrapassa o limite". Sem pesquisa completa, a frase fica como era.
+- **A capa mostra o valor que vale nos documentos**: com a pesquisa completa, o "Valor Estimado" é o dela, com "Da pesquisa de preços" abaixo. Na edição, o campo segue sendo o declarado.
+- **O painel de caminhos diz "Valor da contratação"**, no lugar de "Cadastro".
+- **Os nomes dos dados novos vêm prontos da API**: a tela não os traduz.
+- **Regressão:** nenhum botão trava, e quem não corrige marca "Ciente", como antes.
+
+## 178. O que um documento já diz é reaproveitado nos outros (23/12/2026)
+
+- **Contexto.** A solução escrita no ETP era digitada de novo no TR, no edital e no contrato, e nada avisava quando ela mudava. Contrato do back-end: ADR-163 (etapa 8A do plano da cotação).
+- **"Preencher com" ganha as seções dos outros documentos**, com o documento e a versão: "ETP, versão 2: Descrição da Solução". O mapa de qual seção alimenta qual é do servidor da API. O texto entra ao fim, com "Desfazer". O que já está na seção não é oferecido de novo.
+- **A gravação leva de onde o texto veio.** Até salvar, a origem fica no rascunho local junto com o texto; "Desfazer" devolve as origens de antes.
+- **A origem mudou:** uma linha acima do texto e na etapa "Revisão e Geração", com o antes e o agora (`components/documentos/origens-da-secao.tsx`). "Trazer de Novo" troca só o trecho antigo, ou acrescenta ao fim se ele já foi mudado; "Manter o Texto" encerra o aviso e fica na trilha. Nada muda sozinho e nada trava.
+- **A IA lê as mesmas seções.** As fontes do rascunho dizem quais. Aceito o texto, a mudança da origem também avisa ("A origem lida pela IA mudou"), sem "Trazer de Novo": o texto é da IA, e o caminho é redigir de novo ou manter.
+- **Orçamento sigiloso:** o servidor da API não oferece a origem que diz o valor ao documento que vai aos fornecedores.
+- **Onde fica:** `lib/dominio/reaproveitamento.ts`, `lib/api/reaproveitamento-client.ts` e os hooks `useOrigensDaSecao`, `useOrigensMudadas` e `useManterTextoDaOrigem`.
+- **Regressão:** processo sem outro documento escrito mostra o editor como antes.
+
+## 179. Conferência do Processo: onde os documentos não dizem a mesma coisa (23/12/2026)
+
+- **Contexto.** O TR com 12 meses de vigência e o contrato com 24, desde o começo, não avisavam ninguém: o aviso de coerência só nasce de uma mudança. Contrato do back-end: ADR-164 (etapa 8A do plano da cotação).
+- **Na capa, acima dos documentos,** uma linha por assunto: "Vigência do contrato: TR: 12 meses · Contrato: 24 meses". "Ver e Resolver" abre a frase de cada um e o atalho da seção. O que compara e o que diverge é do servidor da API; a tela não calcula.
+- **Na etapa "Revisão e Geração",** as mesmas linhas, só as de que o documento participa. O atalho do próprio documento troca de seção sem sair do editor.
+- **Corrigir ou justificar.** O texto corrigido tira a linha. A justificativa tem dois motivos prontos, que podem ser completados, e deixa a linha verde. Em branco, ela sai e a divergência reabre. Nada trava.
+- **Sem divergência,** a capa com dois ou mais documentos gerados diz que está de acordo. Com menos, não diz nada.
+- **Relida a cada abertura e a cada mudança de dado**: a chave fica dentro dos avisos do processo, que já são relidos em todas elas.
+- **Onde fica:** `components/processos/conferencia-do-processo.tsx`, `lib/api/conferencia-client.ts` e os hooks `useConferenciaDoProcesso` e `useJustificarDivergencia`.
+- **Regressão:** processo sem divergência mostra a capa e o editor como antes.
+
+## 180. As outras ações leem os documentos do processo (23/12/2026)
+
+- **Contexto.** O ofício ao fornecedor era digitado do zero, mesmo com o local, o prazo e o pagamento escritos no TR, e o processo recomeçado não oferecia o que o anterior dizia. Contrato do back-end: ADR-165 (etapa 8A do plano da cotação).
+- **O primeiro pedido de cotação nasce com as condições dos documentos:** local, prazo, pagamento e garantia. Abaixo do campo, de onde veio: `Do TR, "Pagamento". Confira.` Mudado o texto, a origem sai. Os campos das condições ocupam a largura toda, em duas linhas: a frase do TR é lida inteira. Do segundo pedido em diante valem as condições do anterior (§174), para as propostas serem comparáveis.
+- **As condições são relidas a cada abertura do formulário.** Se não carregarem, ele abre em branco: nada trava.
+- **O processo recomeçado oferece, em "Preencher com", o texto do anterior**, sem os valores em reais: no lugar fica "R$ [atualizar o valor]", que o aviso de marcador aponta. A gravação não leva essa origem, porque o processo encerrado não muda mais.
+- **As sugestões de cláusula, a leitura da Ata e a resposta ao parecer** passam a ler os documentos no servidor da API. A tela delas não muda; a citação da resposta diz de qual seção veio.
+- **Onde fica:** `lib/api/condicoes-da-compra-client.ts`, `pedidoNovo` em `lib/dominio/pesquisa-direta.ts` e o hook `useCondicoesDaCompra`.
+- **Regressão:** sem documento escrito e sem processo anterior, as telas são as de antes.
+
+## 181. A solução escolhida define o que se cota (23/12/2026)
+
+- **Contexto.** O DFD pede toner; o ETP pode escolher pagar por página impressa. A Cotação seguia pedindo preço do toner, e só dava para escolher a solução ao registrá-la. Contrato do back-end: ADR-166 (etapa 8A do plano da cotação).
+- **"Escolher Esta Solução"** em cada alternativa do ETP. A escolhida mostra "O que se Cota": os itens dos DFDs ou os dela, com a quantidade, o que substituem e a conta. Nas outras aparece só o que já foi informado.
+- **Os itens são digitados ou propostos pela IA.** A proposta preenche o formulário e não grava: a pessoa confere, completa o que falta e salva. "Desfazer" devolve o que estava. Enquanto a IA lê ou a lista é salva, os campos ficam desabilitados: o digitado se perderia na resposta. Sem IA, o botão não aparece.
+- **A conta é conferida no servidor da API.** O número que não vem dos DFDs aparece em "Confirme"; a conta que não fecha e o DFD que mudou depois dela, em aviso. Nada trava.
+- **Quem lê preço lê `itensCotados`:** a busca de preços, o registro de preço, o pedido ao fornecedor e o painel de valor do ETP e do TR. As quantidades do ETP e a demanda consolidada seguem em `itens`, e a memória das quantidades ganha a tabela de tudo o que se compra: os itens da solução, com a conta, e os dos DFDs que continuam. Sem conseguir ler a solução, a memória não é oferecida.
+- **O item substituído que já tinha preço** aparece na Cotação como "substituído na solução escolhida", e sai da memória do preço de referência. Ele está na demanda: mandar incluí-lo nela seria falso.
+- **O item com preço que não se cota mais** aparece como "fora do que se cota", e a memória pede para conferir se ele ainda se compra. O rótulo antigo, "fora da demanda consolidada", mandava incluir no DFD o item que era só de outra solução, e que nenhuma secretaria pediu.
+- **O pedido novo ao fornecedor marca tudo o que se cota** quando algum item do anterior saiu. A correção segue com os itens do ofício dela.
+- **Na capa,** a estimativa preliminar dos DFDs não é oferecida como valor do processo quando a solução compra outra coisa: outro item, ou o mesmo em outra quantidade. A comparação é por id e quantidade, em `compraDifereDaDemanda`.
+- **Onde fica:** `components/documentos/itens-da-solucao.tsx`, `lib/dominio/itens-da-solucao.ts` e os hooks `useSalvarItensDaSolucao` e `useProporItensDaSolucao`.
+- **Regressão:** sem itens na solução escolhida, tudo se cota e se mostra como antes.
+
+## 182. Atas vigentes e compras do próprio órgão na busca de preços e no ETP (23/12/2026)
+
+- **Contexto.** O ETP avalia aderir a uma Ata ou repetir a contratação anterior, e a plataforma mandava procurar fora dela. Agora o servidor da API lê as Atas do PNCP. Contrato do back-end: ADR-167 (etapa 8A do plano da cotação).
+- **Revê o §120.** Ele tirou a promessa de buscar Atas porque não havia fonte oficial consultada pelo servidor. Agora há: a busca é no índice do PNCP, sem IA. O painel da ATA segue só com a leitura do arquivo anexado e aponta para a busca.
+- **"Compras Pesquisadas"** na busca pelo texto: Todas, Com Ata Vigente ou Do Meu Órgão. Com Ata não há período: vale a vigência. Do Meu Órgão não há UF, esfera nem município. Sem CNPJ informado, ou sem conseguir lê-los, a tela não afirma que o órgão não comprou.
+- **CNPJs do órgão** (`components/documentos/cnpjs-do-orgao.tsx`): qualquer servidor informa, sem aprovação. As sugestões do município vêm desmarcadas. O CNPJ digitado sem "Adicionar" também é salvo.
+- **As etiquetas dizem o que o PNCP diz:** "Ata vigente até", "Aceita adesão", "Não aceita adesão" ou "Adesão não informada". Com várias Atas, a data é a da que vence primeiro: até ela, todas valem. A tela nunca diz que o órgão pode aderir.
+- **"Usar como Alternativa"**, só em processo com ETP, põe a compra nas Alternativas Pesquisadas, sem escolhê-la. Com mais de uma Ata, pergunta "Qual Ata?", e "Ainda não sei" vale: dá para definir depois, na mesma busca. A lista traz até 10 Atas; a que não está nela é informada pelo número, e o servidor da API confere se é da compra.
+- **No ETP, "Buscar Atas e Compras Anteriores"** abre a mesma busca dentro das Alternativas Pesquisadas, sem os outros caminhos (`fixo="ATAS_E_PROPRIAS"`).
+- **A alternativa que saiu de uma compra** mostra o órgão, o preço, a Ata e o que conferir (`components/documentos/origem-da-alternativa.tsx`). Os avisos vêm prontos do servidor da API, calculados na leitura. Nenhum trava. O nome do item é cortado em 80 caracteres (a especificação está no link), e o limite da adesão aparece só na linha dele, com o artigo. O aviso diz o item, e não o lote: com dois lotes para o mesmo item ele sai sem nome, e o limite da adesão fica na linha de cada lote.
+- **"Editar"** em toda alternativa.
+- **O preço importado de compra com Ata em vigor** ganha a etiqueta "Ata em vigor na importação" e deixa de ser marcado como antigo, como na conferência da pesquisa. O aviso de que todo o preço vem da Ata a aderir fica em Preços Coletados.
+- **"Inserir Contratações de Outros Órgãos"** passa a "Inserir Contratações Semelhantes": agora podem ser também do próprio órgão.
+- **Onde fica:** `lib/dominio/atas.ts`, `lib/api/atas-client.ts` e os hooks `useCnpjsDoOrgao`, `useSalvarCnpjsDoOrgao`, `useOrigensDasAlternativas` e `useUsarComoAlternativa`.
+- **Regressão:** sem escolher as compras pesquisadas, sem CNPJ e sem Ata, o pedido e a tela são os de antes.
+
+## 183. Processo encerrado em leitura e teto da CMED que não se compara (23/12/2026)
+
+- **Contexto.** O servidor da API passou a recusar toda escrita em processo encerrado, e a tela ainda oferecia editar. E o teto da CMED era comparado mesmo quando a unidade do item era outra (etapa 8B do plano da cotação).
+- **Encerrado, a capa e o editor só mostram e baixam.** Um aviso no topo diz isso e leva a "Reabrir Processo". O encerrado por decisão da autoridade não reabre, e o aviso não oferece. Somem formulários, IA e botões que gravam. O digitado e não salvo sai da vista, mas volta se o processo reabrir, com a mesma tela aberta ou não.
+- **Um mecanismo só:** `SomenteLeitura`, de `components/shared/somente-leitura.tsx`. A capa e o editor dizem uma vez, e cada componente lê com `useSomenteLeitura()`. Sem ele, tudo edita como antes. O texto da seção passa por `CampoDaSecao`: campo com tabelas, ou o texto pronto para ler.
+- **No editor encerrado** a troca de seção não grava, e a última etapa mostra o documento, sem gerar, e segue com o que informa: anexos, conferência da pesquisa de preços, avisos do texto e divergências. As telas do retificado fora e da conferência da divisão mostram o aviso no lugar do formulário, e o que já foi enviado continua para baixar. A capa leva ao retificado fora só onde há arquivo. A página do documento diz "Ver Seções", sem convidar a elaborar nem a revisar.
+- **Fica como estava:** no órgão recém-implantado, só o coordenador cadastra secretaria. Foi decisão do cliente no planejamento da cotação.
+- **Teto da CMED:** quem diz se o teto se compara com o preço é o servidor da API (`compared` e o achado `CEILING_NOT_COMPARED`), que lê a apresentação e a unidade do item. A tela só mostra o aviso, junto do quadro, e a memória escreve que não comparou no lugar de dizer que o preço cabe no teto. Nada trava.
+- **Situação da compra:** o preço importado de compra revogada, anulada ou suspensa, ou de item cancelado, deserto ou fracassado, diz qual foi o caso. Só a suspensa pode ser reconferida, porque pode voltar a valer. Quando o PNCP confirma o resultado e não diz a situação da compra, a linha pede para reconferir.
+- **Avisos da busca:** resultado anterior à publicação, preço distante dos demais e preço distante do estimado na compra, este com o valor estimado ao lado.
+- **Triagem da IA de 10 em 10:** o modelo que raciocina demora mais por candidato. O lote menor cabe no prazo, e as marcas chegam aos poucos. A lista segue de 50 em 50.
+- **Proposta da solução:** os avisos da IA (`warnings`) aparecem junto da proposta, como "leu só os primeiros itens".
+- **Dado do processo que a seção trouxe e deixou de valer** (proposta trocada, preço negociado): avisa sem oferecer "Trazer de Novo", porque não há texto novo. "Manter o Texto" encerra o aviso.
+- **"Mudou desde a última versão: texto ou dados do processo."** A API passou a contar o objeto do processo, e no TR o ETP que entrou ou saiu.
+- **Processo com muitos itens:** a tabela que a plataforma monta não vai à IA, e por isso as linhas de tabela não contam no limite de 40.000 caracteres (muda a §132). Antes, a seção com 200 itens não podia ser refeita nem revisada com IA. Se outra tabela não couber, a API diz em frase.
+- **Alternativa de compra do PNCP:** dois avisos novos, prontos do servidor: a compra que deixou de valer e a que o PNCP não informou se ainda vale.
+- **O que conferir no texto da IA** (o que ficou de fora, a frase que virou lacuna e a citação ao ETP que ela não leu, ADR-168 da API) aparece logo abaixo da seção, como a referência federal, e não na lista recolhida. A plataforma não mexe no texto: o servidor decide se inclui de novo.
+- **Texto da tela:** "Progresso da Cotação", e o valor em reais não quebra entre o "R$" e o número.
+- **Onde fica:** `components/processos/aviso-do-processo-encerrado.tsx`, `components/documentos/campo-da-secao.tsx`, `lib/dominio/teto-da-cmed.ts` e `lib/dominio/busca-de-precos.ts`.
+- **Regressão:** com o processo aberto e a unidade que confere, as telas são as de antes.
+
 ## 184. CI que não repete trabalho (24/12/2026)
 
 - **Contexto.** Em dezembro os dois repositórios gastaram a franquia do GitHub Actions e o CI parou. Dividir em partes (§165) baixou a espera e subiu a conta: cada job é cobrado por minuto inteiro. Todas as medidas abaixo são de execuções reais no GitHub.
@@ -2122,6 +2427,85 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **De cada tipo de documento conta só a versão vigente**, a última da lista (`fontesLidas`). O campo que ela não traz pode vir de outro documento vigente (o ETP, o DFD) ou fica vazio, para a IA ou para a pessoa completar.
 - **As versões antigas continuam incorporadas** e com a data lida, que serve para conferir a ordem.
 - **Vigente ainda em leitura, ou que não deu para ler:** a antiga não entra no lugar dela.
+
+## 199. Conferência final da cotação: código sugerido, atalhos e a dica da IA (24/12/2026)
+
+> O desenho a chamava de 184, número que o CI já tinha ocupado. O contrato da API é o da ADR-187 e da ADR-188 do back-end.
+
+- **Contexto.** A auditoria de 24/12 achou três pontos em que a tela deixava o servidor sozinho: o item da demanda pedia o CATMAT ou CATSER sem ajudar a achar, o aviso de menos de três preços não dizia por onde seguir, e a dica do "Gerar com IA" não dizia tudo o que a IA lê.
+- **Código sugerido no item da demanda.** "Sugerir Código" procura a descrição no catálogo espelhado (`GET /catalog-items`), só quando o servidor pede e só no item aberto. Material e serviço vêm juntos, com etiqueta, e o tipo filtra. "Usar o Código" preenche o campo: gravar continua sendo salvar o item. Catálogo sem carga, busca vazia e falha são ditos, e o código digitado vale em todos os casos.
+- **Atalhos de quem tem poucos preços.** No item com menos de três preços, "Buscar em Todo o País" abre a busca com o item escolhido e sem UF, e "Pedir a Fornecedores" leva ao quadro do pedido. Na busca vazia, o primeiro refaz a mesma busca sem a UF, e só aparece se havia UF. O que foi digitado é gravado na troca de seção. Processo encerrado e a busca aberta no ETP não mostram atalho sem destino.
+- **A dica do "Gerar com IA" diz as fontes da seção:** DFD, PCA, alternativas de mercado, pesquisa de preços, os documentos de origem, a minuta, o processo e as normas. Segue o que a API monta, na Estrutura GeraDocs e nos modelos da AGU. Orçamento sigiloso tira a pesquisa da frase.
+- **Fora da frase:** os documentos incorporados, que já aparecem na base usada pelo rascunho.
+- **Buscas realizadas.** Em Preços Coletados, uma linha recolhida diz quantas buscas foram feitas em base pública. Aberta, mostra o que se procurou, onde, quando, por quem e o que voltou, inclusive a que não achou nada. Sem busca, a linha não existe.
+- **O motivo é opcional.** Ao retirar um preço, e ao trocar a forma de cálculo já escolhida com preço na pesquisa, a tela oferece motivos prontos e um campo livre. Sem motivo, segue. Na primeira escolha da forma não se pergunta nada. O motivo pronto se junta ao que já foi digitado. Se a API recusa a troca, a escolha e o motivo ficam na tela.
+- **Norma do órgão.** Ganhou a validade da pesquisa, de 1 a 12 meses ou em branco. Quando outra norma substituiu a escolhida, o quadro diz qual vale, e o formulário abre com a nova.
+- **Cada aviso leva aonde se resolve.** Preço que não vale na origem, não conferido ou sem fornecedor: aos preços do item. Fornecedores da mesma empresa: ao pedido. Exclusividade com mais de um fornecedor: à modalidade do processo. O preço que deixou de valer na origem aceita justificativa.
+- **Fornecedores sugeridos** levam "Já Consultado" e "Já Deu Preço". Vale a raiz do CNPJ.
+- **Valor preliminar.** Onde o valor da pesquisa aparece e falta concluir a Cotação com ele, a tela diz "Valor preliminar: falta concluir a Cotação com estes preços.". Na capa a frase sai uma vez, no Valor Estimado; os outros quadros da capa levam a etiqueta "Valor Preliminar". O valor declarado nunca é marcado.
+- **Reconferir sem resposta.** Se a data da conferência volta igual, a base não respondeu, e a tela diz que vale a última resposta. Se volta `UNAVAILABLE`, não há resposta que valha, e a tela diz para tentar mais tarde.
+- **Cópia do registro.** O preço importado tem "Baixar Cópia do Registro". Com CPF no registro, avisa que ele saiu coberto e que o SHA-256 é o do original.
+- **Texto das seções.** A seção 2 traz as fontes em tabela, com o fundamento que a API deu a cada uma. A seção 3 traz, numa segunda tabela, de que contratação veio cada preço importado: comprador, município e UF, número de controle, data do resultado e da consulta. Com preço do Banco de Preços em Saúde, a coluna é "Data do resultado ou da compra", porque essa base guarda a da compra. São duas tabelas porque numa só as colunas não cabem na folha. As frases das justificativas não mudam de palavras: por elas a API sabe que a justificativa já está no texto.
+- **Releitura.** A gravação do DFD relê a demanda, os preços e a conferência, e a tela não guarda o id do item entre elas. O rascunho do preço e o do pedido de cotação descartam o item que saiu da demanda. O item que só mudou vai com a descrição e a unidade de agora, e a tela pede para conferir o valor. Mudança de preço, forma, índice ou conclusão, inclusive a Cotação feita fora, relê o valor em todas as telas, inclusive no PCA.
+- **Onde fica:** `components/processos/sugestao-do-codigo.tsx`, `components/documentos/atalhos-da-pesquisa.tsx`, `buscas-realizadas.tsx`, `retirada-do-preco.tsx`, `copia-do-registro.tsx`, `components/shared/motivo-opcional.tsx`, `valor-preliminar.tsx` e `lib/documentos/fontes-da-ia.ts`.
+
+### 199.1 Telas dos documentos, dos processos e do estudo de mercado
+
+- **Pesquisa de preços na etapa final** do edital, do aviso e do TR: os avisos vêm junto dos que já existiam, com "Abrir a Cotação", e são relidos quando a publicação do edital é declarada ou desfeita. Não têm "Ciente": somem quando a pesquisa é refeita.
+- **Seção escrita com preços antigos:** o aviso fica na seção da Cotação, e a conclusão lista as seções com atalho para cada uma. Concluir segue liberado.
+- **Lista de processos:** o mesmo valor da capa, o da contratação e, sem ele, o estimado.
+- **Contratações ligadas à alternativa do ETP:** faixa de preço por item e unidade, situação de cada compra e a busca que já existe para ligar outras, sem importar preço e sem IA. A compra de origem não se desliga. A que não vale mais continua na lista, fora da faixa. Com orçamento sigiloso não há preço nem faixa, e o preço também sai da busca de ligar e do quadro da compra de origem.
+- **A busca para ligar é própria.** Ela vai pela rota da alternativa, aceita qualquer item da demanda, do que se cota ou da alternativa, e não entra nas buscas registradas da pesquisa: o anexo da Cotação só mostra o que se procurou para formar o preço.
+- **Cópia que mudou:** só o aviso a traz de novo ou a mantém. A oferta não a repete.
+- **Revisão com IA:** passa a pedir a rota com fontes (`ai-draft-with-sources`, modo REVIEW), porque a `generate` não devolve o que faltou nem os avisos. A revisão não registra proposta na API. Só "Atender Apontamentos" registra: ali ela é aceita com o texto e recusada ao descartar ou quando nada muda, e os avisos dos apontamentos (`guidanceWarnings`) vêm em destaque na sugestão.
+- **Apontamento aberto na revisão:** é dito na sugestão e na seção que ficou "sem alteração", com "Atender Apontamentos" só para ela. As outras sugestões continuam na tela.
+- **Sugestão desatualizada:** a tela guarda, no pedido, o texto das seções que a API diz que a IA leu (`sectionsRead`). Se uma muda, a sugestão diz qual, e "Refazer" pede só ela. Pode ser aceita assim mesmo.
+- **Minuta da Ata:** com o contexto de registro de preços confirmado, a etapa final do edital e do aviso lembra de anexá-la à parte, porque a plataforma ainda não a gera.
+- **Onde fica:** `components/documentos/contratacoes-da-alternativa.tsx`, `precos-antigos.tsx`, `avisos-do-texto.tsx`, `revisao-com-ia.tsx`, `sugestao-da-revisao.tsx` e `lib/dominio/apoio-da-revisao.ts`.
+
+### 199.2 O que a IA leu, deixou de fora e precisa de escolha (29/12/2026)
+
+> O contrato da API é o da ADR-190 do back-end.
+
+- **Contexto.** A API passou a conferir cada resposta da IA e a devolver o que ela não resolveu. Sem tela, isso se perdia, e a pessoa lia um resultado parcial como completo.
+- **Regra comum.** O que a IA não leu, não achou ou não pôde colocar é dito onde a pessoa trabalha, com a causa. Nada é escolhido por ela e nada trava à espera de outra pessoa.
+- **Conferência, leituras e despachos.** O pedido sem proposta, a página não lida e a leitura interrompida aparecem. O despacho que cita valor com orçamento sigiloso pede confirmação, e a pessoa pode seguir.
+- **Incorporação.** Onde os documentos divergem, os valores ficam embaixo do campo, e nenhum o preenche sozinho. O documento que diz ter orçamento sigiloso é avisado, com o trecho.
+- **Divisão em seções.** O trecho sem lugar fica sem destino, cortado do vizinho, com a causa. A confirmação espera a escolha.
+- **Triagem de preços.** A etiqueta diz se quem marcou foi a IA ou uma regra, e separa "falta dado para decidir" de "duvidoso", com o dado que falta.
+- **Cláusulas condicionais.** A sugestão traz o dado do processo que a sustenta. "Marcar as Sugeridas" nunca marca todas as alternativas do mesmo assunto; marcar todas à mão só avisa.
+- **Itens da solução.** Cada número da conta que não é da demanda mostra o trecho de onde veio.
+- **PCA.** "Procurar no Plano com IA" sugere o item de cada demanda sem previsão, com o motivo. O item parecido que a busca já viu aparece sem IA. Só a confirmação registra, e o registro diz que a IA sugeriu.
+- **Leitura da Ata.** Cada item do processo diante da Ata, com o que o PNCP registra dela. "Guardar na Alternativa" leva aos documentos só o que a pessoa conferiu. O item não comparado e sem marca não é guardado: guardá-lo diria que a Ata não o registra.
+- **Escolhas do edital e da ata.** Na capa do processo: hipótese do credenciamento, disputa, plataforma, orçamento publicado, registro de preços e regras da ata. Tudo opcional. "Não publicar" não é opção aqui: é o sigilo, que tem quadro próprio com justificativa.
+- **Seções lidas.** O rascunho e a revisão listam as seções em que a IA se apoiou, deste documento e dos outros.
+- **Onde fica:** `components/documentos/leitura-da-ata-na-alternativa.tsx`, `components/processos/escolhas-do-edital.tsx`, `lib/api/escolhas-do-edital-client.ts`, `lib/dominio/leitura-da-ata.ts` e `lib/dominio/escolhas-do-edital.ts`.
+
+### 199.3 O que a plataforma acrescentou fica à vista (29/12/2026)
+
+O back completa o rascunho com o fato do processo que faltou e avisa de onde veio (ADR-190). O aviso caía em "fontes não integradas", recolhido.
+
+- Aparecem abertos: "Acrescentado pela plataforma", "Confira", "Divergência aberta" e "Falta decidir para esta seção".
+- Mais de um aviso fica em um quadro só, em lista.
+
+### 199.4 Ajustes da homologação na tela com IA real (30/12/2026)
+
+- O preço importado com a cópia do registro guardada não mostra "Sem documento de suporte": a cópia é a prova. Anexar outro arquivo continua possível.
+- A análise da IA sai um lote por vez: o pedido seguinte espera a resposta do anterior.
+- A etiqueta da série curta e o texto da análise usam o mínimo de preços da norma do processo ("Menos de cinco preços: justifique"), o mesmo que a conferência cobra. Com a justificativa gravada, a etiqueta sai. Sem a conferência, vale o mínimo de três da IN 65.
+- O valor do processo aparece como "Declarado no processo", e não "na abertura": concluir a Cotação passa a declarar o total da pesquisa (ADR-160), e o texto antigo atribuía à abertura um valor que ela não teve. Quando os dois são iguais, o painel diz "Igual ao total dos itens".
+- Concluída a Cotação, o ETP e o TR recebem as fontes que a pesquisa usou, juntas e com os incisos ("Art. 23, § 1º, I e II"), sem pedir de novo. Com a Cotação em aberto elas só aparecem na lista. A fonte já declarada não é trocada. Preço de fonte que a lista não nomeia, ou pesquisa direta com menos de três fornecedores, deixa a escolha com o servidor.
+- A memória escrita em prosa, como a da IA, que cita todas as fontes do processo não recebe mais o aviso "não cita a fonte", que só reconhecia a linha pronta da plataforma.
+
+### 199.5 Com o processo encerrado, o ETP só se lê (30/12/2026)
+
+- O estado da seção, os dados que só o órgão tem e o cálculo da quantidade (decisões 200, 202 e 203) pedem escrita, e a API recusa toda escrita em processo encerrado. Encerrado, eles não aparecem, e o botão da seção diz "Próxima Seção".
+- Com o ETP aprovado e a pesquisa de preços pendente, a etapa final diz que falta a pesquisa.
+
+### 199.6 Um só lugar para o item parecido do PCA (30/12/2026)
+
+- Os itens parecidos que a busca acha (decisão 204) e o que "Procurar no Plano com IA" sugere (§199) aparecem na mesma lista, com um só botão, "É Este Item". O sugerido pela IA vem primeiro, com o motivo, e o mesmo item não se repete.
+- Com o processo encerrado, a última revisão do ETP (decisão 205) continua à vista. A revisão por seção, que grava texto, não.
 
 ## 200. No ETP, avançar é aprovar, e com pendência ele sai como minuta (30/12/2026)
 

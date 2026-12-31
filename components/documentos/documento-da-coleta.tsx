@@ -10,7 +10,7 @@ import { baixarDocumentoDaColeta, type ColetaDePreco } from "@/lib/api/procureme
 import { formatarBytes } from "@/lib/format"
 
 /** Comprovante de preço: documento, planilha ou a captura da página. */
-const FORMATOS_DO_SUPORTE =
+export const FORMATOS_DO_SUPORTE =
   "application/pdf,.pdf,.docx,.xlsx,.xls,.csv,image/png,image/jpeg,.png,.jpg,.jpeg"
 
 /**
@@ -29,9 +29,12 @@ const FORMATOS_DO_SUPORTE =
 export function DocumentoDaColeta({
   processoId,
   coleta,
+  somenteLeitura = false,
 }: {
   processoId: string
   coleta: ColetaDePreco
+  /** Com o processo encerrado o documento só é baixado: anexar e substituir saem (§166). */
+  somenteLeitura?: boolean
 }) {
   const anexar = useAnexarDocumentoDaColeta(processoId)
   const showToast = useToast()
@@ -86,28 +89,33 @@ export function DocumentoDaColeta({
           >
             {baixando ? "Baixando..." : "Baixar"}
           </Button>
-          <FileButton
-            accept={FORMATOS_DO_SUPORTE}
-            ariaLabel={rotuloDoCampo}
-            onArquivo={enviar}
-            icon={null}
-            disabled={anexar.isPending}
-          >
-            {anexar.isPending ? "Anexando..." : "Substituir"}
-          </FileButton>
+          {!somenteLeitura && (
+            <FileButton
+              accept={FORMATOS_DO_SUPORTE}
+              ariaLabel={rotuloDoCampo}
+              onArquivo={enviar}
+              icon={null}
+              disabled={anexar.isPending}
+            >
+              {anexar.isPending ? "Anexando..." : "Substituir"}
+            </FileButton>
+          )}
         </>
       ) : (
         <>
-          <Tag tone="warning">Sem documento de suporte</Tag>
-          <FileButton
-            accept={FORMATOS_DO_SUPORTE}
-            ariaLabel={rotuloDoCampo}
-            onArquivo={enviar}
-            icon={<IconUpload size={13} />}
-            disabled={anexar.isPending}
-          >
-            {anexar.isPending ? "Anexando..." : "Anexar comprovante"}
-          </FileButton>
+          {/* A cópia do registro guardada na importação já é a prova do preço (§199). */}
+          {!coleta.origem?.resumoDoRegistro && <Tag tone="warning">Sem documento de suporte</Tag>}
+          {!somenteLeitura && (
+            <FileButton
+              accept={FORMATOS_DO_SUPORTE}
+              ariaLabel={rotuloDoCampo}
+              onArquivo={enviar}
+              icon={<IconUpload size={13} />}
+              disabled={anexar.isPending}
+            >
+              {anexar.isPending ? "Anexando..." : "Anexar comprovante"}
+            </FileButton>
+          )}
         </>
       )}
     </div>

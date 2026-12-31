@@ -2,15 +2,24 @@
 
 import Link from "next/link"
 
-import { InfoBanner, SectionBlock, Tag, Textarea } from "@/components/ui"
+import { InfoBanner, SectionBlock, Tag } from "@/components/ui"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
-import { useDotacoesDoProcesso, usePrevisaoNoPca, useProcesso } from "@/lib/api/hooks"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
+import {
+  useDotacoesDoProcesso,
+  useOrcamentoSigiloso,
+  usePrevisaoNoPca,
+  useProcesso,
+  useValorDaContratacao,
+} from "@/lib/api/hooks"
 import type { DotacaoOrcamentaria } from "@/lib/api/procurement-client"
+import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatBRL, parseValorBR } from "@/lib/format"
-import type { SecaoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
+import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
  * A dotação orçamentária, na seção que a pede.
@@ -38,6 +47,7 @@ export function PainelDotacao({
   gerando,
   onGerarComIa,
   comPrevisaoNoPca = false,
+  tipo,
 }: {
   secao: SecaoDocumento
   processoId: string
@@ -47,12 +57,19 @@ export function PainelDotacao({
   onGerarComIa: () => void
   /** Só o TR: a alínea 'j' pede a dotação **e** a previsão no PCA vigente. */
   comPrevisaoNoPca?: boolean
+  /** O documento aberto: o TR, o edital e o aviso não levam o orçamento sigiloso (§175). */
+  tipo?: TipoDocumento
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const dotacoes = useDotacoesDoProcesso(processoId)
   const processo = useProcesso(processoId)
   const { verificacao } = usePrevisaoNoPca(comPrevisaoNoPca ? processoId : "")
+  // O valor é o mesmo da capa e dos outros documentos (§175): o da pesquisa completa, ou o declarado.
+  const valor = useValorDaContratacao(processoId)
+  const sigilo = useOrcamentoSigiloso(processoId)
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
 
-  if (dotacoes.isPending || processo.isPending) {
+  if (dotacoes.isPending || processo.isPending || valor.isPending || sigilo.isPending) {
     return (
       <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
         <InlineSpinner label="Consultando a dotação orçamentária do processo..." />
@@ -62,7 +79,7 @@ export function PainelDotacao({
 
   const creditos = dotacoes.data ?? []
   const total = creditos.reduce((soma, d) => soma + parseValorBR(d.valor), 0)
-  const estimado = processo.data?.valorEstimado ?? 0
+  const estimado = valor.data?.valor ?? processo.data?.valorEstimado ?? 0
   const falta = estimado - total
   const pca = comPrevisaoNoPca ? (verificacao.data ?? null) : null
   const previstos = pca?.achados.filter((a) => a.previsto).length ?? 0
@@ -72,14 +89,19 @@ export function PainelDotacao({
       <div className="flex flex-col gap-3.5">
         {creditos.length === 0 ? (
           <InfoBanner tone="warning">
-            Nenhuma dotação declarada (Art. 150, Lei 14.133/21).{" "}
-            <Link
-              href={`/processos/detalhe?id=${encodeURIComponent(processoId)}`}
-              className="font-semibold underline"
-            >
-              Declare no processo
-            </Link>
-            .
+            Nenhuma dotação declarada (Art. 150, Lei 14.133/21).
+            {!somenteLeitura && (
+              <>
+                {" "}
+                <Link
+                  href={`/processos/detalhe?id=${encodeURIComponent(processoId)}`}
+                  className="font-semibold underline"
+                >
+                  Declare no processo
+                </Link>
+                .
+              </>
+            )}
           </InfoBanner>
         ) : (
           <>
@@ -92,6 +114,7 @@ export function PainelDotacao({
                 <strong className="font-mono text-base text-petroleum">
                   {formatBRL(estimado)}
                 </strong>
+                <ContratacaoPreliminar processoId={processoId} />
               </span>
               {falta > 0 ? (
                 <Tag tone="warning">Faltam {formatBRL(falta)} para cobrir a despesa</Tag>
@@ -119,14 +142,13 @@ export function PainelDotacao({
           </div>
         )}
 
-        <Textarea
-          value={rascunho}
-          onChange={(e) => setRascunho(e.target.value)}
+        <CampoDaSecao
+          texto={rascunho}
+          onChange={setRascunho}
           rows={6}
           ariaLabel={secao.titulo}
           placeholder="Preencha o conteúdo desta seção..."
         />
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}
@@ -137,7 +159,9 @@ export function PainelDotacao({
             creditos.length > 0
               ? [
                   dadosDoProcesso("escreve a partir dos créditos orçamentários declarados.", () =>
-                    textoDaDotacao(creditos, total, estimado, pca?.citacao),
+                    semOrcamento
+                      ? textoDaDotacaoSemValor(creditos, pca?.citacao)
+                      : textoDaDotacao(creditos, total, estimado, pca?.citacao),
                   ),
                 ]
               : []
@@ -232,6 +256,39 @@ export function textoDaDotacao(
         + " exercício.]"
       : "Os créditos indicados suportam integralmente a despesa estimada no exercício.",
     // A outra metade da alínea 'j'. Vazia nos demais documentos, que não a pedem.
+    ...(previsaoNoPca ? [previsaoNoPca] : []),
+  ].join("\n")
+}
+
+/**
+ * O parágrafo da dotação no documento que o fornecedor lê, com o orçamento sigiloso (§175): os créditos saem
+ * identificados, sem o montante, que deixaria deduzir o valor estimado.
+ */
+export function textoDaDotacaoSemValor(creditos: DotacaoOrcamentaria[], previsaoNoPca?: string): string {
+  const comFicha = creditos.some((c) => c.ficha)
+  return [
+    "A despesa decorrente desta contratação correrá à conta dos seguintes créditos"
+      + " orçamentários, na forma do Art. 92, VIII, da Lei 14.133/21:",
+    tabelaEmTexto([
+      [
+        "Unidade orçamentária",
+        "Programa de trabalho",
+        "Natureza da despesa",
+        "Fonte",
+        ...(comFicha ? ["Ficha"] : []),
+        "Exercício",
+      ],
+      ...creditos.map((c) => [
+        c.unidadeOrcamentaria,
+        c.programaDeTrabalho,
+        c.naturezaDaDespesa,
+        c.fonteDeRecurso,
+        ...(comFicha ? [c.ficha ?? ""] : []),
+        String(c.exercicio),
+      ]),
+    ]),
+    "O montante dos créditos não é divulgado: o orçamento estimado é sigiloso, nos termos do art. 24 da"
+      + " Lei nº 14.133/2021.",
     ...(previsaoNoPca ? [previsaoNoPca] : []),
   ].join("\n")
 }

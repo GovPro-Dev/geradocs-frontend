@@ -28,6 +28,8 @@ test("a etapa final lista os avisos, leva a pendência ao painel e segue gerando
 
   await expect(page.getByRole("heading", { name: "Avisos do Texto (1)" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Avisos da Pesquisa de Preços (1)" })).toBeVisible()
+  await expect(page.getByText(/ainda não confirmou, e o valor pode mudar/)).toBeVisible()
   await expect(page.getByText(/Pendência interna · Seção 1 do ETP: “Verificar com o setor de compras\.”/)).toBeVisible()
 
   await page.getByRole("button", { name: "Levar ao Painel" }).click()
@@ -36,4 +38,14 @@ test("a etapa final lista os avisos, leva a pendência ao painel e segue gerando
   expect(estado.pedidos[0]).toMatch(/^POST .*\/documents\/ETP\/warnings\/1%3AINTERNAL_PENDING%3Aabc\/finding$/)
 
   await expect(page.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled()
+})
+
+test("da etapa final, o aviso de coerência abre a seção que cita o dado antigo", async ({ page }) => {
+  await comAvisos(page)
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
+
+  await page.getByRole("button", { name: "Ir para a Seção" }).click()
+
+  await expect(page.getByRole("heading", { name: "Seção 1 do ETP", level: 2 })).toBeVisible()
+  await expect(page.getByText(/Modalidade mudou nos dados do processo/)).toBeVisible()
 })

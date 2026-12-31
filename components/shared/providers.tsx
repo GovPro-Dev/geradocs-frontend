@@ -1,7 +1,7 @@
 "use client"
 
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { IconInfo } from "@/components/ui/icons"
 import { AvisoDeLimiteDaIa } from "@/components/shared/aviso-de-limite-da-ia"
@@ -53,6 +53,14 @@ export function Providers({ children }: { children: ReactNode }) {
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setToast(null), 3200)
   }, [])
+
+  // O aviso à vista quando a aplicação sai de cena não deixa o temporizador para trás.
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
 
   const value = useMemo(() => showToast, [showToast])
 

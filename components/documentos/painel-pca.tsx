@@ -3,19 +3,29 @@
 import Link from "next/link"
 import { useId, useState } from "react"
 
-import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea } from "@/components/ui"
+import { Button, FormField, InfoBanner, Input, SectionBlock, Textarea, ValidationMsg } from "@/components/ui"
 import { Lista } from "@/components/shared/lista"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
+import { IconSparkles } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
-import { FORMA_DA_PREVISAO, type AchadoDoPca, type CandidatoDoPca } from "@/lib/api/pca-client"
-import { usePrevisaoNoPca } from "@/lib/api/hooks"
-import { formatBRL, formatNumeroBR } from "@/lib/format"
+import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
+import {
+  FORMA_DA_PREVISAO,
+  type AchadoDoPca,
+  type CandidatoDoPca,
+  type ComparacaoComOPca,
+  type SugestaoDoPca,
+} from "@/lib/api/pca-client"
+import { useEstadoDaIa, usePrevisaoNoPca, useSugerirItensDoPca } from "@/lib/api/hooks"
+import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
+import { formatBRL, formatNumeroBR, formatPercentualBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 
 /**
  * Demonstração da Previsão no PCA — Art. 18, § 1º, II, Lei 14.133/21.
@@ -48,7 +58,10 @@ export function PainelPca({
   onGerarComIa: () => void
 }) {
   const { verificacao, marcar } = usePrevisaoNoPca(processoId)
+  const sugerir = useSugerirItensDoPca(processoId)
+  const estadoDaIa = useEstadoDaIa()
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
   // A demanda que está sendo informada; nula quando não há formulário aberto.
   // Era um formulário só por processo, e a declaração valia para qualquer item
   // não encontrado — com todos encontrados, ela não se ligava a nada (ADR-038).
@@ -76,7 +89,7 @@ export function PainelPca({
     },
   )
   useAbrirOQueTemRascunho(
-    verificacao.data?.achados,
+    somenteLeitura ? null : verificacao.data?.achados,
     (achado) => chaveDaDemanda(achado.demanda),
     (achado) => setInformando(achado.demanda),
   )
@@ -100,6 +113,17 @@ export function PainelPca({
 
   const dados = verificacao.data
   const semPrevisao = dados.achados.filter((achado) => !achado.previsto)
+  const podeSugerir =
+    !somenteLeitura && estadoDaIa === "disponivel" && dados.plano !== null && semPrevisao.length > 0
+  const erroDaIa = sugerir.isError && !ehLimiteDaIa(sugerir.error) ? sugerir.error : null
+  const confirmar = (demanda: string, item: CandidatoDoPca, sugeridoPelaIa: boolean) =>
+    marcar.mutate(
+      { demanda, codigo: item.referencia, sugeridoPelaIa },
+      {
+        onSuccess: () => showToast(`${item.descricao}: item do PCA confirmado por você.`),
+        onError: (erro) => showToast(erro.message || "Não foi possível confirmar o item."),
+      },
+    )
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
@@ -117,35 +141,56 @@ export function PainelPca({
             só que de outro ano.
           */
           <InfoBanner tone="info">
-            Nenhum PCA de {dados.exercicio} anexado.{" "}
-            <Link href="/configuracoes/pca" className="underline">
-              Anexe em Configurações
-            </Link>{" "}
-            ou informe o item abaixo.
+            Nenhum PCA de {dados.exercicio} anexado.
+            {!somenteLeitura && (
+              <>
+                {" "}
+                <Link href="/configuracoes/pca" className="underline">
+                  Anexe em Configurações
+                </Link>{" "}
+                ou informe o item abaixo.
+              </>
+            )}
           </InfoBanner>
         )}
+
+        {podeSugerir && (
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<IconSparkles size={14} />}
+              disabled={sugerir.isPending || marcar.isPending}
+              onClick={() => sugerir.mutate()}
+            >
+              {sugerir.isPending ? "Procurando no Plano..." : "Procurar no Plano com IA"}
+            </Button>
+            <p className="m-0 text-sm text-text-3">
+              A IA compara os itens sem previsão com os do plano. Nada é registrado sem a sua confirmação.
+            </p>
+          </div>
+        )}
+        {erroDaIa && <ValidationMsg type="error" msg={erroDaIa.message || "Não foi possível procurar com a IA."} />}
+        {sugerir.data?.avisos.map((aviso) => (
+          <InfoBanner key={aviso} tone="warning">
+            {aviso}
+          </InfoBanner>
+        ))}
 
         {dados.achados.length > 0 && (
           <Lista dentro>
             {dados.achados.map((achado) => (
               <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
-                {informando !== achado.demanda && achado.candidatos.length > 0 && (
-                  <Candidatos
+                {!achado.previsto && !somenteLeitura && informando !== achado.demanda && (
+                  <ItensParecidos
                     achado={achado}
+                    daIa={sugerir.data?.itens.filter((item) => item.demanda === achado.demanda)}
                     pendente={marcar.isPending}
-                    onConfirmar={(candidato) =>
-                      marcar.mutate(
-                        { demanda: achado.demanda, codigo: candidato.referencia },
-                        {
-                          onSuccess: () => showToast(`${candidato.descricao}: item do PCA confirmado por você.`),
-                          onError: (erro) => showToast(erro.message || "Não foi possível confirmar o item."),
-                        },
-                      )
-                    }
+                    onConfirmar={(item, sugeridoPelaIa) => confirmar(achado.demanda, item, sugeridoPelaIa)}
                   />
                 )}
-                {informando === achado.demanda ? (
+                {somenteLeitura ? null : informando === achado.demanda ? (
                   <FormularioDaPrevisao
                     recuperado={
                       local.recuperado && (
@@ -206,9 +251,17 @@ export function PainelPca({
         {semPrevisao.length > 0 && (
           // Uma linha só (§112, §115): o que falta e o que fazer, com o fundamento.
           <LinhaDeAtencao>
-            {semPrevisao.length === 1 ? "1 item fora do PCA" : `${semPrevisao.length} itens fora do PCA`}: justifique
-            no texto (Art. 18, § 1º, II).
+            {semPrevisao.length === 1 ? "1 item fora do PCA" : `${semPrevisao.length} itens fora do PCA`}
+            {somenteLeitura ? " (Art. 18, § 1º, II)." : ": justifique no texto (Art. 18, § 1º, II)."}
           </LinhaDeAtencao>
+        )}
+
+        {dados.comparacao ? (
+          <ValorNoPca processoId={processoId} comparacao={dados.comparacao} />
+        ) : (
+          dados.achados.some((achado) => achado.previsto && achado.forma !== "DECLARADA" && achado.valorEstimado == null) && (
+            <p className="m-0 text-sm text-text-muted">O plano não traz o valor previsto: não há o que comparar.</p>
+          )
         )}
 
         {/*
@@ -218,14 +271,13 @@ export function PainelPca({
           texto de processo administrativo entrando sem ninguém ler (ADR-039).
         */}
         <FormField label="O que vai para a seção" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={10}
             placeholder="Demonstre a previsão no PCA, ou justifique a contratação não prevista..."
           />
         </FormField>
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}
@@ -251,13 +303,37 @@ export function PainelPca({
           }
         />
         {/* Com item fora do PCA, o aviso acima já diz o mesmo (§112). */}
-        {!dados.citavel && semPrevisao.length === 0 && (
+        {!somenteLeitura && !dados.citavel && semPrevisao.length === 0 && (
           <p className="m-0 text-xs text-text-muted">
             Sem item do plano a citar: justifique a contratação não prevista.
           </p>
         )}
       </div>
     </SectionBlock>
+  )
+}
+
+/** O previsto no plano ao lado do valor da contratação (§175). Só informa: a diferença não trava nada. */
+function ValorNoPca({ processoId, comparacao }: { processoId: string; comparacao: ComparacaoComOPca }) {
+  const { previsto, contratacao, diferenca, percentual, parcial } = comparacao
+  return (
+    <div className="rounded-lg border border-border bg-ice px-3.5 py-3 text-sm text-text-2">
+      <p className="m-0">
+        Previsto no PCA <strong className="font-mono text-petroleum">{formatBRL(previsto)}</strong> · contratação{" "}
+        <strong className="font-mono text-petroleum">{formatBRL(contratacao)}</strong> ·{" "}
+        {diferenca === 0 ? (
+          "sem diferença"
+        ) : (
+          <>
+            <span className="whitespace-nowrap">{formatBRL(Math.abs(diferenca))}</span>
+            {percentual == null ? "" : ` (${formatPercentualBR(Math.abs(percentual))})`}{" "}
+            {diferenca > 0 ? "acima" : "abaixo"} do previsto
+          </>
+        )}
+        .{parcial && " A soma do plano não cobre todos os itens da demanda."}
+      </p>
+      <ContratacaoPreliminar processoId={processoId} />
+    </div>
   )
 }
 
@@ -303,34 +379,60 @@ function DescricaoDoItem({ item }: { item: Pick<AchadoDoPca, "codigo" | "descric
 }
 
 /**
- * Os itens parecidos do plano, com outro nome (decisão 204). A plataforma não
- * escolhe: cita só depois que o servidor confirma.
+ * Os itens parecidos do plano, com outro nome (decisão 204), e o que a IA sugeriu (§199), com o motivo. A plataforma
+ * não escolhe: cita só depois que o servidor confirma.
  */
-function Candidatos({
+function ItensParecidos({
   achado,
+  daIa,
   pendente,
   onConfirmar,
 }: {
   achado: AchadoDoPca
+  /** Ausente antes do pedido; vazio quando a IA não achou. */
+  daIa?: SugestaoDoPca[]
   pendente: boolean
-  onConfirmar: (candidato: CandidatoDoPca) => void
+  onConfirmar: (item: CandidatoDoPca, sugeridoPelaIa: boolean) => void
 }) {
+  // O mesmo item pelos dois caminhos aparece uma vez, com o motivo da IA.
+  const daBusca = achado.candidatos.filter((item) => !daIa?.some(({ referencia }) => referencia === item.referencia))
+  const itens = [
+    ...(daIa ?? []).map((item) => ({ item, motivo: item.motivo })),
+    ...daBusca.map((item) => ({ item, motivo: undefined })),
+  ]
   return (
     <div className="mt-2">
-      <p className="m-0 text-sm text-text-2">Itens parecidos no plano. Algum é o desta contratação?</p>
-      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0" aria-label={`Itens parecidos com ${achado.demanda}`}>
-        {achado.candidatos.map((candidato) => (
-          <li key={candidato.referencia} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 flex-1 text-sm text-text-2">
-              <DescricaoDoItem item={candidato} />
-            </span>
-            <Button size="sm" variant="secondary" disabled={pendente} onClick={() => onConfirmar(candidato)}>
-              É Este Item
-              <span className="sr-only">: {candidato.descricao}</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {daIa?.length === 0 && (
+        <p className="m-0 mb-1 text-sm text-text-muted">A IA não achou no plano item que o abranja.</p>
+      )}
+      {itens.length > 0 && (
+        <>
+          <p className="m-0 text-sm text-text-2">Itens parecidos no plano. Algum é o desta contratação?</p>
+          <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0" aria-label={`Itens parecidos com ${achado.demanda}`}>
+            {itens.map(({ item, motivo }) => (
+              <li key={item.referencia} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 text-sm text-text-2">
+                  <DescricaoDoItem item={item} />
+                  {motivo && (
+                    <span className="block text-xs text-text-muted">
+                      <strong>Sugerido pela IA.</strong> {motivo}
+                    </span>
+                  )}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pendente}
+                  onClick={() => onConfirmar(item, motivo !== undefined)}
+                >
+                  É Este Item
+                  <span className="sr-only">: {item.descricao}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }

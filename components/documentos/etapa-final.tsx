@@ -5,7 +5,8 @@ import { useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconDownload, IconEye } from "@/components/ui/icons"
-import { AnexosDoArquivo } from "@/components/documentos/anexos-do-arquivo"
+import { AnexosDoArquivo, DicaDaMinutaDaAta } from "@/components/documentos/anexos-do-arquivo"
+import { ElementosDaPesquisa } from "@/components/documentos/conferencia-da-pesquisa"
 import { ElaboracaoDoDocumento } from "@/components/documentos/elaboracao-do-documento"
 import { EstruturaDoDocumento } from "@/components/documentos/estrutura-do-documento"
 import {
@@ -17,13 +18,18 @@ import {
 } from "@/components/documentos/nova-versao"
 import { PendenciasDoEtp } from "@/components/documentos/pendencias-do-etp"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
-import { AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { SecoesComPrecosAntigos } from "@/components/documentos/precos-antigos"
+import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
+import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
+import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   corpoDoDocumento,
   pendenciasDaGeracao,
   podeGerar,
   pontosHerdadosAbertosPorExtenso,
+  type BlocoDoDocumento,
   type Retificacao,
 } from "@/lib/dominio"
 import {
@@ -34,11 +40,99 @@ import {
   type EscolhaDaElaboracao,
 } from "@/lib/documentos/elaboracao"
 import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
-import { useApontamentosDoDocumento, useAvisosDoDocumento, useVersaoZero } from "@/lib/api/hooks"
+import {
+  useApontamentosDoDocumento,
+  useAvisosDoDocumento,
+  useOrigensMudadas,
+  useConferenciaDaPesquisa,
+  useVersaoZero,
+} from "@/lib/api/hooks"
 import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import type { SecaoDocumento, TipoDocumento, VerificacaoDoDocumento } from "@/lib/types"
+
+/**
+ * A conferência da pesquisa de preços da Cotação nascida na plataforma (ADR-157 do back-end); a feita fora não passa
+ * por ela. Só vale com as duas leituras: sem elas, quem confere é o servidor, que recusa dizendo o que falta.
+ */
+function usePesquisaDaCotacao(processoId: string, tipo: TipoDocumento) {
+  const daCotacao = tipo === "Cotação"
+  const conferencia = useConferenciaDaPesquisa(processoId, daCotacao)
+  const situacao = useVersaoZero(processoId, tipo, daCotacao)
+  return {
+    pesquisa:
+      daCotacao && conferencia.isSuccess && situacao.isSuccess && situacao.data.revisao === undefined
+        ? conferencia.data
+        : undefined,
+    falhou: daCotacao && conferencia.isError,
+  }
+}
+
+/**
+ * O que a última etapa informa do documento inteiro, sem gravar: os anexos, a conferência da pesquisa, os avisos e o
+ * que diverge no processo. Nada aqui trava, e com o processo encerrado segue à vista (§183).
+ */
+function ConferenciasDoDocumento({
+  processoId,
+  tipo,
+  secoes,
+  onIrParaSecao,
+}: {
+  processoId: string
+  tipo: TipoDocumento
+  secoes: SecaoDocumento[]
+  onIrParaSecao?: (codigo: string) => void
+}) {
+  const somenteLeitura = useSomenteLeitura()
+  const { pesquisa, falhou } = usePesquisaDaCotacao(processoId, tipo)
+  // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end).
+  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
+  const origensMudadas = useOrigensMudadas(processoId, tipo)
+  return (
+    <>
+      <AnexosDoArquivo processoId={processoId} tipo={tipo} />
+      <DicaDaMinutaDaAta processoId={processoId} tipo={tipo} />
+      <SecoesComPrecosAntigos secoes={secoes} onIrParaSecao={onIrParaSecao} />
+      {pesquisa && <ElementosDaPesquisa conferencia={pesquisa} />}
+      {falhou && (
+        <InfoBanner tone="warning">
+          {somenteLeitura
+            ? "Não foi possível ler a conferência da pesquisa de preços. Recarregue a página para vê-la."
+            : "Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar."}
+        </InfoBanner>
+      )}
+      {avisosDoDocumento.data && (
+        <>
+          <AvisosDaPesquisa processoId={processoId} avisos={avisosDoDocumento.data.pesquisa} />
+          <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
+          <AvisosDeCoerencia
+            processoId={processoId}
+            tipo={tipo}
+            avisos={avisosDoDocumento.data.coerencia}
+            comSecao
+            onIrParaSecao={onIrParaSecao}
+          />
+        </>
+      )}
+      <ConferenciaDoProcesso processoId={processoId} tipo={tipo} onIrParaSecao={onIrParaSecao} />
+      <MudancasNasOrigens
+        processoId={processoId}
+        tipo={tipo}
+        origens={origensMudadas.data ?? []}
+        secoes={secoes}
+        onIrParaSecao={onIrParaSecao}
+      />
+      {avisosDoDocumento.isError && (
+        <InfoBanner tone="warning">
+          {somenteLeitura
+            ? "Não foi possível ler os avisos do texto. Recarregue a página para vê-los."
+            : "Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los."}
+        </InfoBanner>
+      )}
+    </>
+  )
+}
 
 /**
  * A etapa final do documento: revisar o todo e gerar.
@@ -64,7 +158,9 @@ export function EtapaFinal({
   alteradoDesdeAVersao = false,
   retificacaoExigida = false,
   abertura,
+  anexos = [],
   onEditarCapa,
+  onIrParaSecao,
   verificacao,
   onAbrirSecao,
   pendente,
@@ -83,8 +179,12 @@ export function EtapaFinal({
   retificacaoExigida?: boolean
   /** O que sai antes da primeira seção (ADR-059 do back-end). */
   abertura?: AberturaDoDocumento
+  /** O que o servidor da API acrescenta depois da última seção: os anexos da Cotação (§173) e o bloco do sigilo (§175). */
+  anexos?: BlocoDoDocumento[]
   /** Leva à capa do processo, onde se preenche o Objeto da Demanda. */
   onEditarCapa?: () => void
+  /** Abre no editor a seção que um aviso de coerência aponta (§177). */
+  onIrParaSecao?: (codigo: string) => void
   /** O que falta para concluir o ETP (decisão 200). Ausente nos outros documentos. */
   verificacao?: VerificacaoDoDocumento
   onAbrirSecao?: (secaoId: string) => void
@@ -107,8 +207,6 @@ export function EtapaFinal({
   const abertosDoDocumento = abertos(apontamentos.data?.itens ?? []).length
   // Os pontos de atenção herdados do processo antigo (ADR-126 do back-end): valem para todo documento.
   const herdadosAbertos = apontamentos.data?.herdadosAbertos ?? 0
-  // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end). Nunca travam.
-  const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
   const escolherNovaVersao = (escolha: EscolhaDaNovaVersao) => {
     // Só na troca da natureza: depois disso o campo é de quem escreve, e apagá-lo não o enche de novo.
     const passouARetificar =
@@ -140,7 +238,11 @@ export function EtapaFinal({
   // A v1 do documento com versão 0 feita fora diz se é incorporação ou
   // retificação (ADR-109 do back-end). Enquanto a situação não chega, o botão
   // espera: concluir sem a escolha seria recusado pelo servidor.
-  const situacao = useVersaoZero(processoId, tipo, !jaGerado && !retificacaoExigida)
+  // A Cotação lê a situação em toda versão: a feita fora não passa pela conferência da pesquisa (§172).
+  const situacao = useVersaoZero(processoId, tipo, (!jaGerado && !retificacaoExigida) || tipo === "Cotação")
+  // A Cotação nascida na plataforma só fecha com a pesquisa conferida (ADR-157 do back-end).
+  const { pesquisa } = usePesquisaDaCotacao(processoId, tipo)
+  const pesquisaPendente = pesquisa !== undefined && !pesquisa.podeConcluir
   const daVersaoZero =
     !jaGerado && !retificacaoExigida && situacao.data?.escolhaExigida && situacao.data.revisao !== undefined
       ? { revisao: situacao.data.revisao, incorporacaoBloqueada: situacao.data.incorporacaoBloqueada }
@@ -152,7 +254,7 @@ export function EtapaFinal({
   const faltaNaVersao = pergunta ? faltaNaNovaVersao(novaVersao, daVersaoZero) : null
   const gerar = () => {
     setTentou(true)
-    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero) return
+    if (!elaboracaoOk || faltaNaVersao || lendoAVersaoZero || pesquisaPendente) return
     if (versaoNova) onGerar(true, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao))
     else if (daVersaoZero)
       onGerar(false, elaboracaoDe(escolha, tipo), retificacaoDa(novaVersao), novaVersao.modo === "incorporacao")
@@ -212,7 +314,7 @@ export function EtapaFinal({
   return (
     <div className="flex flex-col gap-4">
       <EstruturaDoDocumento processoId={processoId} tipo={tipo} secoes={secoes} />
-      <PreviaDoDocumento blocos={corpoDoDocumento(secoes, tipo)} abertura={abertura} />
+      <PreviaDoDocumento blocos={[...corpoDoDocumento(secoes, tipo), ...anexos]} abertura={abertura} />
       {abertura?.objeto && abertura.objetoDaDescricao && (
         /*
           A descrição do processo costuma ser um título curto, digitado ao criar
@@ -234,23 +336,7 @@ export function EtapaFinal({
           </span>
         </InfoBanner>
       )}
-      <AnexosDoArquivo processoId={processoId} tipo={tipo} />
-      {avisosDoDocumento.data && (
-        <>
-          <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
-          <AvisosDeCoerencia
-            processoId={processoId}
-            tipo={tipo}
-            avisos={avisosDoDocumento.data.coerencia}
-            comSecao
-          />
-        </>
-      )}
-      {avisosDoDocumento.isError && (
-        <InfoBanner tone="warning">
-          Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.
-        </InfoBanner>
-      )}
+      <ConferenciasDoDocumento processoId={processoId} tipo={tipo} secoes={secoes} onIrParaSecao={onIrParaSecao} />
       {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
       <ElaboracaoDoDocumento
         processoId={processoId}
@@ -311,11 +397,13 @@ export function EtapaFinal({
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         {/* O motivo já está no aviso acima; aqui é só para o leitor de tela. */}
         <p id="motivo-da-geracao" className="sr-only">
-          {pronto
-            ? "Tudo certo para gerar."
-            : verificacao
+          {!pronto
+            ? verificacao
               ? "O ETP tem pendências, listadas acima. Enquanto isso, baixe a minuta."
-              : `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`}
+              : `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`
+            : pesquisaPendente
+              ? "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços."
+              : "Tudo certo para gerar."}
         </p>
         {versaoNova ? (
           <>
@@ -329,7 +417,7 @@ export function EtapaFinal({
             </Button>
             <Button
               variant="dark"
-              disabled={pendente || !pronto || faltaNaVersao != null}
+              disabled={pendente || !pronto || pesquisaPendente || faltaNaVersao != null}
               ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}
               onClick={gerar}
             >
@@ -352,7 +440,7 @@ export function EtapaFinal({
             <Button
               variant="success"
               icon={<IconDownload size={14} strokeWidth={2.5} />}
-              disabled={pendente || !pronto || lendoAVersaoZero || faltaNaVersao != null}
+              disabled={pendente || !pronto || pesquisaPendente || lendoAVersaoZero || faltaNaVersao != null}
               // O guarda-corpo nº 7: botão travado sem dizer o que falta é motivo
               // que só existe para quem enxerga a tela.
               ariaDescribedBy={faltaNaVersao ? "motivo-da-nova-versao" : "motivo-da-geracao"}
@@ -370,6 +458,42 @@ export function EtapaFinal({
         )}
       </div>
 
+    </div>
+  )
+}
+
+/**
+ * A última etapa com o processo encerrado (§183): o documento inteiro para ler, o que se conferiu dele, e o
+ * gerado para abrir e baixar. O servidor da API recusa gerar, e a etapa de gerar não aparece.
+ */
+export function LeituraDoDocumento({
+  processoId,
+  tipo,
+  secoes,
+  abertura,
+  anexos = [],
+  jaGerado,
+  onIrParaSecao,
+  onVisualizar,
+}: Pick<
+  Parameters<typeof EtapaFinal>[0],
+  "processoId" | "tipo" | "secoes" | "abertura" | "anexos" | "jaGerado" | "onIrParaSecao" | "onVisualizar"
+>) {
+  return (
+    <div className="flex flex-col gap-4">
+      <PreviaDoDocumento
+        titulo="Texto do documento"
+        blocos={[...corpoDoDocumento(secoes, tipo), ...anexos]}
+        abertura={abertura}
+      />
+      <ConferenciasDoDocumento processoId={processoId} tipo={tipo} secoes={secoes} onIrParaSecao={onIrParaSecao} />
+      {jaGerado && (
+        <div className="flex justify-end">
+          <Button variant="secondary" icon={<IconEye size={14} />} onClick={onVisualizar}>
+            Visualizar Documento
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

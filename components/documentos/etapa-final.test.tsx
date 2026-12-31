@@ -1,7 +1,15 @@
 import { HttpResponse, http } from "msw"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EtapaFinal } from "@/components/documentos/etapa-final"
+import {
+  achadoApi,
+  comConferenciaDaPesquisa,
+  comConferenciaDaPesquisaEmErro,
+  conferenciaApi,
+  conferenciaComAchadosApi,
+  elementosApi,
+} from "@/lib/teste/conferencia-da-pesquisa"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor, within } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -38,7 +46,7 @@ function renderizarEtapa(
   secoes: SecaoDocumento[],
   jaGerado = false,
   versao: { alterado?: boolean; retificacaoExigida?: boolean } = {},
-  tipo: "ETP" | "Contrato" = "ETP",
+  tipo: "ETP" | "Contrato" | "Cotação" = "ETP",
 ) {
   const gerar = vi.fn()
   const visualizar = vi.fn()
@@ -281,6 +289,37 @@ describe("etapa final do documento", () => {
     expect(await screen.findByRole("heading", { name: "Avisos do Texto (1)" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeInTheDocument()
     expect(screen.getByText(/Modalidade mudou nos dados do processo/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("os avisos da pesquisa de preços aparecem com os outros e não travam a geração (§199)", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/ETP/warnings`, () =>
+        HttpResponse.json({
+          warnings: [],
+          coherence: [],
+          research: [
+            {
+              code: "RESEARCH_EXPIRED",
+              message: "A pesquisa de preços foi concluída em 02/01/2026, e a norma do órgão dá 6 meses de validade.",
+              legalBasis: "Decreto nº 10/2024",
+            },
+          ],
+        }),
+      ),
+    )
+    const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
+    expect(await screen.findByText(/A pesquisa de preços foi concluída em 02\/01\/2026/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
+    expect(gerar).toHaveBeenCalled()
+  })
+
+  it("a seção escrita com preços antigos avisa na conclusão e não trava a geração (§199)", async () => {
+    const { gerar } = renderizarEtapa([
+      { ...secao("1", true, "Completo", "Preços."), precosDesatualizados: true },
+    ])
+    expect(await screen.findByRole("region", { name: "Seções com preços antigos" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
     expect(gerar).toHaveBeenCalled()
   })
@@ -747,5 +786,212 @@ describe("o retificado fora (ADR-117 do back-end)", () => {
     renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
     await screen.findByRole("button", { name: /Finalizar e Gerar/ })
     expect(screen.queryByRole("link", { name: "Envie o arquivo" })).not.toBeInTheDocument()
+  })
+})
+
+describe("etapa final da Cotação: a conferência da pesquisa de preços (§172)", () => {
+  const completas = [secao("1", true, "Completo", "Fontes."), secao("5", true, "Completo", "Preço de referência.")]
+  const SEM_METODO = achadoApi({
+    rule: "NO_METHOD",
+    level: "BLOCK",
+    element: "V",
+    itemId: null,
+    item: null,
+    message: "Declare a forma de cálculo da estimativa: média, mediana ou menor preço.",
+  })
+
+  // A Cotação pergunta pelo ato normativo da designação, e a lista vem das normas do órgão.
+  beforeEach(() => servidor.use(http.get(`${urlDaApi}/regulations`, () => HttpResponse.json([]))))
+
+  function comVersaoZeroVigente() {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/version-zero`, () =>
+        HttpResponse.json({
+          revision: 1,
+          pieceNumber: "9",
+          choiceRequired: false,
+          incorporationBlockedReason: null,
+          differences: [],
+          errataAvailable: true,
+          pagesAvailable: true,
+        }),
+      ),
+    )
+  }
+
+  it("com a pesquisa conferida, mostra os oito elementos e gera", async () => {
+    const { gerar } = renderizarEtapa(completas, false, {}, "Cotação")
+
+    const quadro = within(await screen.findByRole("region", { name: "Conferência da Pesquisa de Preços" }))
+    expect(quadro.getByText(/IN SEGES\/ME nº 65\/2021 · mínimo de 3 preços por item/)).toBeInTheDocument()
+    expect(quadro.getAllByRole("listitem")).toHaveLength(8)
+    expect(quadro.getAllByText("Conferido")).toHaveLength(7)
+    // O elemento VIII só existe com pesquisa direta com fornecedores.
+    expect(quadro.getByText("VIII. Escolha dos fornecedores na pesquisa direta").closest("li")).toHaveTextContent(
+      "Não se aplica",
+    )
+    expect(quadro.queryByText(/Para gerar a versão final/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" }))
+    expect(gerar).toHaveBeenCalledWith(false, {})
+  })
+
+  it("com pendência, o botão trava e diz o que falta, na tela e para o leitor de tela", async () => {
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi([SEM_METODO, achadoApi()], { elements: elementosApi(["V", "VI"]), approvalLine: true }),
+    )
+    const { gerar } = renderizarEtapa(completas, false, {}, "Cotação")
+
+    const quadro = within(await screen.findByRole("region", { name: "Conferência da Pesquisa de Preços" }))
+    expect(quadro.getAllByText("Pendente")).toHaveLength(2)
+    expect(quadro.getByText("V. Método estatístico").closest("li")).toHaveTextContent("Pendente")
+    const pendencias = quadro.getByText("Para gerar a versão final, resolva nas seções da Cotação:").parentElement
+    expect(pendencias).toHaveTextContent("Declare a forma de cálculo da estimativa: média, mediana ou menor preço.")
+    expect(pendencias).toHaveTextContent("Papel A4: 2 preços considerados; a norma pede ao menos 3.")
+    expect(quadro.getByText(/a Análise Crítica sai com a linha "De acordo" para a assinatura/)).toBeInTheDocument()
+
+    const botao = screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })
+    expect(botao).toBeDisabled()
+    expect(botao).toHaveAccessibleDescription(
+      "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços.",
+    )
+    await userEvent.click(botao)
+    expect(gerar).not.toHaveBeenCalled()
+  })
+
+  it("a seção obrigatória em branco é dita antes da pendência da pesquisa", async () => {
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([SEM_METODO]))
+    renderizarEtapa([secao("1", true, "Não iniciado")], false, {}, "Cotação")
+
+    await screen.findByRole("region", { name: "Conferência da Pesquisa de Preços" })
+    expect(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toHaveAccessibleDescription(
+      "Faltam seções obrigatórias: Seção 1.",
+    )
+  })
+
+  it("a versão nova da Cotação também espera a pesquisa conferida", async () => {
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([SEM_METODO]))
+    renderizarEtapa(completas, true, {}, "Cotação")
+
+    await screen.findByRole("region", { name: "Conferência da Pesquisa de Preços" })
+    await userEvent.click(screen.getByText("Regeração"))
+    const botao = screen.getByRole("button", { name: /Regerar Cotação/ })
+    expect(botao).toBeDisabled()
+    expect(botao).toHaveAccessibleDescription(
+      "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços.",
+    )
+  })
+
+  it("a Cotação feita fora não passa pela conferência: os preços dela não estão na plataforma", async () => {
+    comVersaoZeroVigente()
+    comConferenciaDaPesquisa(conferenciaComAchadosApi([SEM_METODO]))
+    renderizarEtapa(completas, false, {}, "Cotação")
+
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled())
+    expect(screen.queryByRole("region", { name: "Conferência da Pesquisa de Preços" })).not.toBeInTheDocument()
+  })
+
+  it("sem a conferência, avisa e deixa gerar: quem confere é o servidor", async () => {
+    comConferenciaDaPesquisaEmErro()
+    const { gerar } = renderizarEtapa(completas, false, {}, "Cotação")
+
+    expect(
+      await screen.findByText("Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar."),
+    ).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled())
+    await userEvent.click(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" }))
+    expect(gerar).toHaveBeenCalledWith(false, {})
+  })
+
+  it("os outros documentos não consultam a conferência nem mostram o quadro", async () => {
+    let consultas = 0
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/price-research/compliance`, () => {
+        consultas += 1
+        return HttpResponse.json(conferenciaApi())
+      }),
+    )
+    renderizarEtapa(completas)
+
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
+    expect(screen.queryByRole("region", { name: "Conferência da Pesquisa de Preços" })).not.toBeInTheDocument()
+    expect(consultas).toBe(0)
+  })
+})
+
+describe("o anexo dos comprovantes na prévia da Cotação (§173)", () => {
+  const ANEXO = {
+    id: "ANEXO_COMPROVANTES",
+    titulo: "Anexo: Comprovantes dos Preços",
+    texto: "Item: Papel A4\n1. PNCP: R$ 24,00, resultado de 20/10/2026.",
+    dispensada: false,
+    numero: "",
+  }
+  const etapa = (anexos?: (typeof ANEXO)[]) => (
+    <EtapaFinal
+      processoId={PROCESSO}
+      tipo="Cotação"
+      secoes={[secao("1", true, "Completo", "Objeto da pesquisa.")]}
+      jaGerado={false}
+      {...(anexos ? { anexos } : {})}
+      pendente={false}
+      onGerar={vi.fn()}
+      onVisualizar={vi.fn()}
+    />
+  )
+
+  it("o anexo que o servidor acrescenta sai depois da última seção, sem número antes do título", async () => {
+    renderizar(etapa([ANEXO]))
+
+    const titulo = await screen.findByText("Anexo: Comprovantes dos Preços")
+    expect(screen.getByText(/1\. PNCP: R\$ 24,00, resultado de 20\/10\/2026\./)).toBeInTheDocument()
+    // O código do bloco não é número de seção: não aparece na tela.
+    expect(screen.queryByText(/ANEXO_COMPROVANTES/)).not.toBeInTheDocument()
+    const secaoDoTexto = screen.getByText("Objeto da pesquisa.")
+    expect(secaoDoTexto.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("o anexo da pesquisa direta vem antes do dos comprovantes (§174)", async () => {
+    renderizar(etapa([{ ...ANEXO, id: "ANEXO_PESQUISA_DIRETA", titulo: "Anexo: Pesquisa Direta com Fornecedores", texto: "Pedido nº 1." }, ANEXO]))
+
+    const direta = await screen.findByText("Anexo: Pesquisa Direta com Fornecedores")
+    const comprovantes = screen.getByText("Anexo: Comprovantes dos Preços")
+    expect(direta.compareDocumentPosition(comprovantes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/ANEXO_PESQUISA_DIRETA/)).not.toBeInTheDocument()
+  })
+
+  it("sem anexo, a prévia é só a das seções", async () => {
+    renderizar(etapa())
+
+    expect(await screen.findByText("Objeto da pesquisa.")).toBeInTheDocument()
+    expect(screen.queryByText("Anexo: Comprovantes dos Preços")).not.toBeInTheDocument()
+  })
+})
+
+describe("a minuta da Ata na etapa final do Edital (§199)", () => {
+  it("no registro de preços, a dica aparece e a geração segue", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/contracting-contexts`, () =>
+        HttpResponse.json({
+          catalogVersion: "2026-11",
+          contexts: [
+            { code: "REGISTRO_DE_PRECOS", title: "Registro de preços", description: "", confirmed: true, topics: [] },
+          ],
+        }),
+      ),
+    )
+    renderizar(
+      <EtapaFinal
+        processoId={PROCESSO}
+        tipo="Edital"
+        secoes={[secao("1", true, "Completo", "Objeto.")]}
+        jaGerado={false}
+        pendente={false}
+        onGerar={vi.fn()}
+        onVisualizar={vi.fn()}
+      />,
+    )
+    expect(await screen.findByText(/anexe à parte a minuta da Ata/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /Finalizar e Gerar/ })).toBeEnabled())
   })
 })

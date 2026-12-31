@@ -10,6 +10,38 @@ import { expect, type Page } from "@playwright/test"
 
 const API = "**/api/v1"
 
+/** A conferência da pesquisa de preços sem nada a resolver, pela IN 65 (§172). */
+export const CONFERENCIA_NEUTRA = {
+  norm: {
+    label: "IN SEGES/ME nº 65/2021",
+    reason: "DEFAULT",
+    regulationCitation: null,
+    parameters: {
+      kind: "IN_65",
+      regulationId: null,
+      minimumPrices: 3,
+      similarContractMonths: 12,
+      directQuoteMonths: 6,
+      approvalWhenBelowMinimum: true,
+    },
+  },
+  unionVoluntaryTransfer: null,
+  suggestedMethod: null,
+  approvalLine: false,
+  canFinalize: true,
+  elements: [
+    ["I", "Descrição do objeto"],
+    ["II", "Agente ou equipe responsável"],
+    ["III", "Caracterização das fontes"],
+    ["IV", "Série de preços"],
+    ["V", "Método estatístico"],
+    ["VI", "Justificativas"],
+    ["VII", "Memória de cálculo e documentos de suporte"],
+    ["VIII", "Escolha dos fornecedores na pesquisa direta"],
+  ].map(([number, title]) => ({ number, title, applicable: number !== "VIII", pending: false })),
+  findings: [] as object[],
+}
+
 /** Prefixo do app no GitHub Pages. Toda navegação do e2e passa por aqui. */
 export const APP = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
@@ -116,6 +148,15 @@ export async function comSessao(page: Page, sessao: Sessao = sessaoServidor) {
   await page.route(`${API}/auth/login`, (rota) => rota.fulfill({ json: autenticacao }))
   await page.route(`${API}/me`, (rota) => rota.fulfill({ json: sessao }))
   await page.route(`${API}/auth/logout`, (rota) => rota.fulfill({ status: 204, body: "" }))
+  // A norma da pesquisa de preços (§172) abre os Padrões do Órgão: sem a rota a consulta saía para a rede,
+  // e a tela era varrida no estado de erro só onde não há API no ar (o CI).
+  await page.route(`${API}/price-search/research-norm`, (rota) =>
+    rota.fulfill({ json: { configured: null, effective: CONFERENCIA_NEUTRA.norm } }),
+  )
+  // Os CNPJs do órgão na busca de preços (§182): nenhum informado.
+  await page.route(`${API}/price-search/own-buyers`, (rota) =>
+    rota.fulfill({ json: { buyers: [], suggestions: [], max: 60 } }),
+  )
   await page.route(`${API}/procurement-processes**`, (rota) =>
     rota.fulfill({ json: { content: [], totalElements: 0, number: 0, totalPages: 1 } }),
   )
@@ -278,6 +319,60 @@ export async function comProcessoEDocumento(page: Page) {
     }),
   )
   await page.route(`${API}/procurement-processes/*`, (rota) => rota.fulfill({ json: processo }))
+  // O preço de referência (§166): sem pesquisa de preços, vem vazio e sem forma de cálculo. Sem esta
+  // rota a consulta caía na listagem e virava erro. O teste que precisa do cálculo registra a própria
+  // depois desta, e a registrada por último vence.
+  await page.route(`${API}/procurement-processes/*/price-reference`, (rota) =>
+    rota.fulfill({ json: { items: [], total: 0, complete: false, preliminary: false } }),
+  )
+  // O que se cota (§181): sem outra solução escolhida, valem os itens dos DFDs.
+  await page.route(`${API}/procurement-processes/*/demand-consolidation`, (rota) =>
+    rota.fulfill({ json: { items: [], pricedItems: [], incongruences: [] } }),
+  )
+  // Nenhuma alternativa de mercado (§181): sem a resposta, a memória das quantidades não é oferecida.
+  await page.route(`${API}/procurement-processes/*/market-alternatives`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/ata-readings`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhuma alternativa saiu de uma compra do PNCP (§182).
+  await page.route(`${API}/procurement-processes/*/alternative-sources`, (rota) => rota.fulfill({ json: [] }))
+  // Nenhuma contratação ligada às alternativas (§199).
+  await page.route(`${API}/procurement-processes/*/alternative-prices`, (rota) => rota.fulfill({ json: [] }))
+  // O valor da contratação, o sigilo e os exemplos de mercado (§175): vale o declarado, orçamento público.
+  await page.route(`${API}/procurement-processes/*/contract-value`, (rota) =>
+    rota.fulfill({
+      json: {
+        amount: processo.estimatedValue,
+        source: "DECLARED",
+        declared: processo.estimatedValue,
+        declaredDiffers: false,
+        preliminary: false,
+      },
+    }),
+  )
+  await page.route(`${API}/procurement-processes/*/instrument-decisions`, (rota) => rota.fulfill({ json: {} }))
+  await page.route(`${API}/procurement-processes/*/confidential-budget`, (rota) =>
+    rota.fulfill({ json: { confidential: false } }),
+  )
+  // O texto de outros documentos na seção (§178): nada a trazer nem mudado.
+  await page.route(`${API}/procurement-processes/*/documents/*/sections/*/reuse`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/purchase-conditions`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/check`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/documents/*/reuse-changes`, (rota) => rota.fulfill({ json: [] }))
+  await page.route(`${API}/procurement-processes/*/market-examples`, (rota) =>
+    rota.fulfill({ json: { count: 0, text: "" } }),
+  )
+  // A conferência da pesquisa de preços (§172): sem nada a resolver, pela IN 65. O teste que precisa de
+  // achado registra a própria rota depois desta.
+  await page.route(`${API}/procurement-processes/*/price-research/compliance`, (rota) =>
+    rota.fulfill({ json: CONFERENCIA_NEUTRA }),
+  )
+  // A pesquisa direta com fornecedores (§174): sem pedido de cotação.
+  await page.route(`${API}/procurement-processes/*/price-research/supplier-requests`, (rota) =>
+    rota.fulfill({ json: [] }),
+  )
+  // As buscas já feitas em base pública (§199): nenhuma.
+  await page.route(`${API}/procurement-processes/*/price-research/searches`, (rota) =>
+    rota.fulfill({ json: { searches: [] } }),
+  )
   // Os contextos da contratação (ADR-061): sem nenhum no catálogo, a capa
   // mostra a lista vazia em vez de um erro em toda jornada que passa por ela.
   await page.route(`${API}/procurement-processes/*/contracting-contexts`, (rota) =>
@@ -323,7 +418,7 @@ export async function comProcessoEDocumento(page: Page) {
   )
   // E nenhum aviso sem IA no texto (ADR-115).
   await page.route(`${API}/procurement-processes/*/documents/*/warnings`, (rota) =>
-    rota.fulfill({ json: { warnings: [], coherence: [] } }),
+    rota.fulfill({ json: { warnings: [], coherence: [], research: [] } }),
   )
   await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
     rota.fulfill({ json: documento() }),
@@ -429,4 +524,67 @@ export async function comNormasGerais(page: Page, daLei: Record<string, unknown>
   await page.route("**/api/v1/general-regulations", (r) =>
     r.fulfill({ json: [{ ...normasGerais[0], ...daLei }, normasGerais[1]] }),
   )
+}
+
+/**
+ * O documento do tipo pedido, com o código da seção que carrega o painel.
+ *
+ * <p>O painel é ligado por **código de seção** dentro do tipo — 9 no Contrato,
+ * 12 no Edital —, e o fixture geral devolve as seções do ETP. Sem isto, a seção
+ * da dotação simplesmente não existiria na trilha.
+ */
+export async function comDocumentoDe(
+  page: Page,
+  tipo: string,
+  codigo: string,
+  titulo: string,
+  /** O que o servidor acrescenta depois das seções, lido a cada pedido. */
+  depoisDasSecoes: () => unknown[] = () => [],
+) {
+  const secoes = new Map<string, string>()
+  const documento = () => ({
+    id: "5c4d3e2f-1111-4222-8333-444455556666",
+    processId: processo.id,
+    documentType: tipo,
+    currentVersion: 0,
+    finalized: false,
+    progress: 0,
+    canGenerate: false,
+    sections: [
+      {
+        sectionCode: "1",
+        position: 1,
+        title: `Seção 1 do ${tipo}`,
+        legalBasis: "Art. 25, caput, Lei 14.133/21",
+        hint: "Demonstre o que a seção pede.",
+        required: true,
+        content: secoes.get("1") ?? "",
+        dispensationJustification: null,
+        resolved: false,
+      },
+      {
+        sectionCode: codigo,
+        position: 2,
+        title: titulo,
+        legalBasis: "Art. 150, Lei 14.133/21",
+        hint: "Indique a dotação orçamentária que suportará a despesa.",
+        required: true,
+        content: secoes.get(codigo) ?? "",
+        dispensationJustification: null,
+        resolved: false,
+      },
+    ],
+    pendingRequiredSections: [],
+    silentGaps: [],
+    body: depoisDasSecoes(),
+  })
+  await page.route(`${API}/procurement-processes/*/documents/*`, (rota) =>
+    rota.fulfill({ json: documento() }),
+  )
+  await page.route(`${API}/procurement-processes/*/documents/*/sections/*`, async (rota) => {
+    const corpo = rota.request().postDataJSON() as { content?: string }
+    const alvo = new URL(rota.request().url()).pathname.split("/").pop() ?? "1"
+    secoes.set(alvo, corpo.content ?? "")
+    await rota.fulfill({ json: documento() })
+  })
 }
