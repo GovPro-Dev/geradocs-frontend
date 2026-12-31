@@ -45,6 +45,7 @@ import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/document
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
+import { RevisaoDoEtp } from "@/components/documentos/revisao-do-etp"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
 import {
   ApontamentosDaSecao,
@@ -1184,8 +1185,11 @@ export default function EditorDocumento() {
             sugestão entra só se quem assina aceitar (§87).
           */}
           {naEtapaFinal && (
-            <div className="mb-4">
-              <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} />
+            <div className="mb-4 flex flex-col gap-4">
+              {tipo === "ETP" && (
+                <RevisaoDoEtp processoId={processoId} secoes={lista} onAbrirSecao={trocarSecao} />
+              )}
+              <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />
             </div>
           )}
           {naEtapaFinal && documento.data && (

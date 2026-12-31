@@ -89,6 +89,9 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   http.patch(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   http.get(`${API}/procurement-processes/:id/documents/:tipo`, () => HttpResponse.json(documentoApi)),
+  http.get(`${API}/procurement-processes/:id/etp-review`, () =>
+    HttpResponse.json({ reviewedAt: null, points: [], sections: [] }),
+  ),
   http.put(
     `${API}/procurement-processes/:id/documents/:tipo/sections/:secao`,
     () => HttpResponse.json(documentoApi),

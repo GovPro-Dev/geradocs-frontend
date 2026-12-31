@@ -71,10 +71,13 @@ export function RevisaoComIa({
   processoId,
   tipo,
   secoes,
+  porSecao = true,
 }: {
   processoId: string
   tipo: TipoDocumento
   secoes: SecaoDocumento[]
+  /** Falso no ETP, que tem a revisão do documento inteiro (decisão 205): sobra só atender apontamentos. */
+  porSecao?: boolean
 }) {
   const revisar = useRevisarSecao(processoId, tipo)
   const atualizar = useAtualizarSecao(processoId, tipo)
@@ -190,33 +193,39 @@ export function RevisaoComIa({
     retirar(sugestao.secaoId)
   }
 
+  if (!porSecao && !atender.haAbertos && !resultado && !andamento) return null
+
   return (
     <section aria-labelledby={`${motivoId}-titulo`} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h3 id={`${motivoId}-titulo`} className="m-0 font-display text-md font-bold text-text-1">
-            Revisão com IA
+            {porSecao ? "Revisão com IA" : "Apontamentos dos Pareceres"}
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
-            Confere cada seção com a minuta, os dados do processo e as normas do órgão. Nada muda sem você aceitar.
+            {porSecao
+              ? "Confere cada seção com a minuta, os dados do processo e as normas do órgão. Nada muda sem você aceitar."
+              : "A IA propõe o texto que atende a cada apontamento em aberto. Nada muda sem você aceitar."}
           </p>
         </div>
         {andamento == null && (
           <span className="flex items-center gap-2">
-            {motivo && (
+            {porSecao && motivo && (
               <span id={motivoId} className="text-xs text-text-muted">
                 {motivo}
               </span>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={motivo != null}
-              ariaDescribedBy={motivo ? motivoId : undefined}
-              onClick={() => void iniciar("revisar")}
-            >
-              {resultado?.modo === "revisar" ? "Revisar de Novo" : "Revisar com IA"}
-            </Button>
+            {porSecao && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={motivo != null}
+                ariaDescribedBy={motivo ? motivoId : undefined}
+                onClick={() => void iniciar("revisar")}
+              >
+                {resultado?.modo === "revisar" ? "Revisar de Novo" : "Revisar com IA"}
+              </Button>
+            )}
             {atender.haAbertos && (
               <>
                 {atender.motivo && (
