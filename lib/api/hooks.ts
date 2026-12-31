@@ -130,6 +130,7 @@ import {
   type CalculoDaQuantidade,
   type DadosDaQuantidade,
 } from "@/lib/api/quantidade-client"
+import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
@@ -230,6 +231,7 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
+  revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
   calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
@@ -1924,6 +1926,39 @@ export function useRetirarCalculoDaQuantidade(processoId: string) {
   return useMutation({
     mutationFn: () => retirarCalculoDaQuantidade(processoId),
     onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+/** A última revisão do ETP inteiro (decisão 205). Relida ao abrir a etapa: o texto pode ter mudado desde ela. */
+export function useRevisaoDoEtp(processoId: string) {
+  return useQuery({
+    queryKey: chaves.revisaoDoEtp(processoId),
+    queryFn: () => buscarRevisaoDoEtp(processoId),
+    enabled: processoId !== "",
+    refetchOnMount: "always",
+  })
+}
+
+/** O apontamento crítico segura a aprovação da seção: as seções são relidas. */
+function aplicarRevisao(queryClient: QueryClient, processoId: string, revisao: RevisaoDoEtp) {
+  queryClient.setQueryData(chaves.revisaoDoEtp(processoId), revisao)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useRevisarEtp(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => revisarEtp(processoId),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+  })
+}
+
+/** Com motivo, afasta o apontamento; sem motivo, ele volta a valer. */
+export function useAfastarApontamentoDaRevisao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => afastarApontamento(processoId, id, motivo),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
   })
 }
 

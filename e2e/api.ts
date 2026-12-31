@@ -287,6 +287,10 @@ export async function comProcessoEDocumento(page: Page) {
   await page.route(`${API}/procurement-processes/*/external-documents`, (rota) => rota.fulfill({ json: [] }))
   // As manifestações (ADR-111): o processo de partida não recebeu nenhuma.
   await page.route(`${API}/procurement-processes/*/manifestations`, (rota) => rota.fulfill({ json: [] }))
+  // A revisão do ETP inteiro (ADR-196): ninguém revisou ainda.
+  await page.route(`${API}/procurement-processes/*/etp-review`, (rota) =>
+    rota.fulfill({ json: { reviewedAt: null, points: [], sections: [] } }),
+  )
   // As outras peças dos autos (ADR-141): o processo de partida não tem nenhuma.
   await page.route(`${API}/procurement-processes/*/other-pieces`, (rota) => rota.fulfill({ json: [] }))
   // A base documental (ADR-143): sem nada de fora, o editor não mostra o painel e a IA não pede ciência.

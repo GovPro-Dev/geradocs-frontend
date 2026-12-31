@@ -221,19 +221,26 @@ test("o editor para a seção do GeraDocs", async ({ page }) => {
 test("a revisão com IA para a seção da IA", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await prepararApp(page, true)
-  // Uma sugestão pequena por seção, como a revisão de fato propõe: precisão, não reescrita.
-  const SUGESTOES: Record<string, string> = {
-    "1": "A Secretaria de Administração precisa repor o material de expediente das unidades, hoje com estoque abaixo do consumo mensal de 100 resmas. A demanda consolida os DFDs de três secretarias e está prevista no item 2026-0142 do PCA do exercício.",
-    "2": "O objeto está previsto no PCA 2026, item 2026-0142, com quantidade compatível com a demanda consolidada.",
-    "3": "Os materiais devem atender às especificações do Termo de Referência, com entrega parcelada em lotes mensais.",
-    "5": "Foram analisadas a aquisição direta e o registro de preços; o registro atende melhor à demanda variável das secretarias.",
-  }
-  await page.route(`${API}/procurement-processes/*/documents/*/sections/*/generate`, (r) => {
-    const codigo = new URL(r.request().url()).pathname.split("/").at(-2) ?? "1"
-    return r.fulfill({ json: { text: SUGESTOES[codigo] ?? SUGESTOES["1"] } })
-  })
+  await page.route(`${API}/procurement-processes/*/etp-review`, (r) =>
+    r.fulfill({
+      json: {
+        reviewedAt: "2026-12-30T15:00:00Z",
+        points: [
+          {
+            id: "0b1c2d3e-1111-4222-8333-444455556666", sectionCode: "3", quote: "entrega parcelada",
+            problem: "Os requisitos pedem entrega parcelada, e o levantamento compara só a entrega única.",
+            reason: "Muda o preço e quem pode concorrer.", severity: "HIGH",
+            correction: "Compare também as alternativas com entrega parcelada.", affectedSections: ["5"],
+            status: "OPEN", dismissal: null,
+          },
+        ],
+        sections: [
+          { sectionCode: "2", title: "Previsão no PCA", verified: "O item 2026-0142 é o mesmo do plano.", changed: false },
+        ],
+      },
+    }),
+  )
   await page.goto(rota(`${EDITOR}&etapa=revisao`))
-  await page.getByRole("button", { name: "Revisar com IA" }).click()
-  await expect(page.locator("ins").first()).toBeVisible()
+  await expect(page.getByText(/Os requisitos pedem entrega parcelada/)).toBeVisible()
   await fotografar(page, "revisao-ia")
 })
