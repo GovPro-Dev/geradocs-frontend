@@ -48,6 +48,7 @@ import {
   type DestinoDaPesquisa,
 } from "@/components/documentos/atalhos-da-pesquisa"
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
+import { EstadoDaSecaoDoEtp } from "@/components/documentos/estado-da-secao"
 import { EtapaFinal, LeituraDoDocumento } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
@@ -85,7 +86,7 @@ import {
   foiRetificado,
   rotuloDaVersao,
 } from "@/lib/dominio"
-import { concluidas, progresso, secoesPrincipais } from "@/lib/dominio"
+import { concluidas, ESTADO_DA_SECAO_LABEL, progresso, resumoDaVerificacao, secoesPrincipais } from "@/lib/dominio"
 import { comAOrigemDeNovo, origensParaTrazer } from "@/lib/dominio/reaproveitamento"
 import type { OrigemDaSecao, OrigemUsada, SecaoDocumento, StatusDocumento, TipoDocumento } from "@/lib/types"
 import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
@@ -93,6 +94,10 @@ import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
 import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
+import { DadosDoOrgao } from "@/components/documentos/dados-do-orgao"
+import { CalculoDaQuantidade } from "@/components/documentos/calculo-da-quantidade"
+import { textoComMemoria } from "@/lib/documentos/quantidade"
+import { dadosPendentes } from "@/lib/documentos/dados-do-orgao"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -236,6 +241,8 @@ export default function EditorDocumento() {
   const [rascunhoDaIaPendente, setRascunhoDaIaPendente] = useState(false)
   /** A proposta de IA registrada no servidor (ADR-066): salvar a aceita, descartar a rejeita. */
   const [propostaId, setPropostaId] = useState<string | null>(null)
+  /** Os dados pedidos pela IA que a pessoa deu por resolvidos nesta seção (decisão 202). */
+  const [resolvidos, setResolvidos] = useState<{ secao: string; dados: string[] }>({ secao: "", dados: [] })
   /** As sugestões da IA que o servidor conferiu na seção aberta e a gravação ainda não levou (ADR 188). */
   const [conferidas, setConferidas] = useState<{ secao: string; textos: string[] }>({ secao: "", textos: [] })
   const [saved, setSaved] = useState(false)
@@ -373,12 +380,20 @@ export default function EditorDocumento() {
       : {}),
     ...(origensUsadas.length > 0 ? { origens: origensUsadas } : {}),
     ...(conferidas.secao === secao.id && conferidas.textos.length > 0 ? { sugestoesConferidas: conferidas.textos } : {}),
+    ...(resolvidos.secao === secao.id && resolvidos.dados.length > 0 ? { dadosResolvidos: resolvidos.dados } : {}),
   })
 
   /** Há texto na tela que ainda não está gravado na seção. */
   // A linha em branco não conta (§102): o texto gravado antes dela continua o mesmo.
   const igualAoGravado = active != null && semLinhasEmBranco(rascunho) === semLinhasEmBranco(active.conteudo ?? "")
   const naoGravado = !encerrado && active != null && !igualAoGravado
+  /** Aprovação recusada nesta visita: mostra "Avançar sem Aprovar", com o destino que a pessoa pediu (decisão 200). */
+  const [naoAprovada, setNaoAprovada] = useState<{ secao: string; proxima: string } | null>(null)
+  const nadaAAprovar =
+    active?.verificacao !== undefined &&
+    !naoGravado &&
+    !rascunhoDaIaPendente &&
+    (active.status === "Completo" || rascunho.trim() === "")
 
   /**
    * Vai para outra seção guardando antes o que estava escrito.
@@ -507,17 +522,45 @@ export default function EditorDocumento() {
     setDestinoDaPesquisa(destino)
   }
 
+  /** Registra quem precisa validar a seção do ETP, salvando junto o texto da tela (decisão 200). */
+  const pedirValidacaoTecnica = (pedido: string) => {
+    if (!active) return
+    const secaoId = active.id
+    salvar.mutate(
+      {
+        ...gravacaoDa(active),
+        validacaoTecnica: pedido,
+        ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}),
+      },
+      {
+        onSuccess: () => {
+          setFontesDoRascunho(null)
+          setRascunhoDaIaPendente(false)
+          setPropostaId(null)
+          setEscrita(null)
+          setOrigensUsadas([])
+          limparPropostaPendente(secaoId)
+          esquecerRascunho(chaveDoRascunho(secaoId))
+          showToast(pedido ? "Validação técnica registrada." : "Pedido de validação técnica retirado.")
+        },
+        onError: (erro) => showToast(erro.message || "Não foi possível registrar o pedido."),
+      },
+    )
+  }
+
   const handleSave = (avancar = false, proxima?: string) => {
     if (!active || encerrado) return
     salvar.mutate(
       {
         ...gravacaoDa(active),
         ...(avancar ? { status: "Completo" as const } : {}),
+        // No ETP, avançar é aprovar (decisão 200). A seção apagada não tem o que aprovar.
+        ...(avancar && active.verificacao && rascunho.trim() !== "" ? { aprovar: true } : {}),
         // Salvar é aceitar a proposta de IA de onde o texto veio (ADR-066).
         ...(rascunhoDaIaPendente && propostaId ? { propostaId } : {}),
       },
       {
-        onSuccess: () => {
+        onSuccess: (salva) => {
           // Salvar aceitou a revisão para atender apontamentos: a tela oferece marcá-los (ADR-114 do back-end).
           const itens = itensParaMarcar(active.id)
           if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
@@ -534,7 +577,15 @@ export default function EditorDocumento() {
           setTimeout(() => setSaved(false), 2500)
           // `irPara`, e não `trocarSecao`: o que havia na tela acabou de ser
           // gravado, e regravá-lo aqui devolveria a seção ao estado de rascunho.
-          if (avancar && proxima) irPara(proxima)
+          if (!avancar || !proxima) return
+          // O texto foi salvo, mas não aprovado: fica na seção, com os motivos à vista e a saída ao lado (decisão 200).
+          if (salva?.verificacao && salva.conteudo.trim() !== "" && salva.status !== "Completo") {
+            setNaoAprovada({ secao: active.id, proxima })
+            showToast("Texto salvo. A seção ainda tem pendências para aprovar.")
+            return
+          }
+          setNaoAprovada(null)
+          irPara(proxima)
         },
       }
     )
@@ -750,7 +801,30 @@ export default function EditorDocumento() {
     }
   }
 
-  const gerarComIa = (completar: boolean) => {
+  const dadosDoOrgao = dadosPendentes(
+    active?.verificacao?.dadosQueFaltam,
+    fontesDoRascunho?.dadosQueFaltam,
+    rascunhoDaIaPendente,
+    resolvidos.secao === active?.id ? resolvidos.dados : [],
+  )
+  const resolverDado = (dado: string) => {
+    if (!active) return
+    const dados = [...(resolvidos.secao === active.id ? resolvidos.dados : []), dado]
+    setResolvidos({ secao: active.id, dados })
+    // Como na sugestão conferida: com o texto já gravado, grava na hora.
+    if (!naoGravado && !rascunhoDaIaPendente) salvar.mutate({ ...gravacaoDa(active), dadosResolvidos: dados })
+  }
+
+  /** A memória do cálculo entra no texto como escrita sem IA, com o "Desfazer" (decisão 203). */
+  const levarMemoria = (memoria: string) => {
+    if (!active) return
+    const escrito = textoComMemoria(rascunho, memoria)
+    setEscrita({ secao: active.id, anterior: rascunho, escrito, rotulo: "Cálculo", ia: false })
+    setRascunho(escrito)
+    showToast("Memória de cálculo levada ao texto. Confira e salve.")
+  }
+
+  const gerarComIa = (completar: boolean, orientacaoComDados?: string) => {
     if (!active) return
     if (gerandoRascunho) return
     const secaoId = active.id
@@ -790,7 +864,8 @@ export default function EditorDocumento() {
     if (gerar.isPending) return
     // Um só caminho de redação (ADR-068): com ou sem orientação, o servidor monta
     // o mesmo contexto — preços, PCA, mercado, lacunas e evidências.
-    const texto = orientacaoDaSecao.texto.trim() ? orientacaoDaSecao.texto : undefined
+    const orientacaoDoPedido = orientacaoComDados ?? orientacaoDaSecao.texto
+    const texto = orientacaoDoPedido.trim() ? orientacaoDoPedido : undefined
     gerar.mutate(
       { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
       {
@@ -1024,7 +1099,7 @@ export default function EditorDocumento() {
               </div>
             )}
           </div>
-          <ProgressBar percent={progress} label={`Progresso ${doTipo(tipo)}`} sub={`${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
+          <ProgressBar percent={progress} label={`Progresso ${doTipo(tipo)}`} sub={resumoDaVerificacao(lista) ?? `${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
         </div>
 
         {/*
@@ -1103,6 +1178,11 @@ export default function EditorDocumento() {
                       !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opt.</span>
                     )}
                   </span>
+                  {s.verificacao && s.status === "Em revisão" && (
+                    <span className="block text-2xs font-semibold text-tint-warning-fg">
+                      {ESTADO_DA_SECAO_LABEL[s.verificacao.estado]}
+                    </span>
+                  )}
                 </span>
                 <span className={`size-1.5 shrink-0 rounded-full ${cfg.dot}`} />
               </button>
@@ -1267,6 +1347,8 @@ export default function EditorDocumento() {
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
               anexos={anexosDoTexto}
+              verificacao={documento.data?.verificacao}
+              onAbrirSecao={trocarSecao}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
               onIrParaSecao={trocarSecao}
               pendente={gerarDocumento.isPending}
@@ -1324,6 +1406,19 @@ export default function EditorDocumento() {
               />
             </div>
           ) : null}
+
+          {!naEtapaFinal && !encerrado && active?.verificacao ? (
+            <EstadoDaSecaoDoEtp
+              key={active.id}
+              secao={active}
+              verificacao={active.verificacao}
+              secoes={lista}
+              alterado={naoGravado}
+              pendente={salvar.isPending}
+              onLocalizar={localizarSugestao}
+              onValidacaoTecnica={pedirValidacaoTecnica}
+            />
+          ) : null}
           {!naEtapaFinal && active ? (
             <div className="mb-3 empty:hidden">
               <MudancasNasOrigens
@@ -1343,6 +1438,19 @@ export default function EditorDocumento() {
               onLocalizar={localizarSugestao}
               onConferir={conferirSugestao}
             />
+          ) : null}
+          {!naEtapaFinal && !encerrado && active?.verificacao ? (
+            <DadosDoOrgao
+              key={`dados-${active.id}`}
+              dados={dadosDoOrgao}
+              gerando={gerandoRascunho}
+              onResolver={resolverDado}
+              orientacao={orientacaoDaSecao.texto}
+              onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
+            />
+          ) : null}
+          {!naEtapaFinal && !encerrado && active?.id === "4" && active.verificacao ? (
+            <CalculoDaQuantidade processoId={processoId} onLevarAoTexto={levarMemoria} />
           ) : null}
           {local.recuperado && !naEtapaFinal ? (
             <RascunhoRecuperado recuperado={local.recuperado} onDescartar={descartarRecuperado} className="mb-3" />
@@ -1597,19 +1705,35 @@ export default function EditorDocumento() {
               ← Seção Anterior
             </Button>
             {!naEtapaFinal && (
-              <Button
-                disabled={salvar.isPending}
-                onClick={() => {
-                  const idx = lista.findIndex((s) => s.id === activeSection)
-                  // Da última seção o avanço leva à etapa final: é o passo
-                  // seguinte, e antes ele simplesmente não existia.
-                  const proxima = lista[idx + 1]?.id ?? ETAPA_FINAL
-                  if (encerrado) irPara(proxima)
-                  else handleSave(true, proxima)
-                }}
-              >
-                {encerrado ? "Próxima Seção →" : "Salvar e Avançar →"}
-              </Button>
+              <div className="flex flex-wrap gap-2.5">
+                {active && naoAprovada?.secao === active.id && (
+                  <Button variant="secondary" disabled={salvar.isPending} onClick={() => trocarSecao(naoAprovada.proxima)}>
+                    Avançar sem Aprovar
+                  </Button>
+                )}
+                <Button
+                  disabled={salvar.isPending}
+                  onClick={() => {
+                    const idx = lista.findIndex((s) => s.id === activeSection)
+                    // Da última seção o avanço leva à etapa final: é o passo
+                    // seguinte, e antes ele simplesmente não existia.
+                    const proxima = lista[idx + 1]?.id ?? ETAPA_FINAL
+                    // No ETP, em branco ou já aprovada e sem mudança, não há o que aprovar: só avança.
+                    if (encerrado || nadaAAprovar) irPara(proxima)
+                    else handleSave(true, proxima)
+                  }}
+                >
+                  {encerrado
+                    ? "Próxima Seção →"
+                    : !active?.verificacao
+                    ? "Salvar e Avançar →"
+                    : nadaAAprovar
+                      ? "Avançar →"
+                      : rascunho.trim() === ""
+                        ? "Salvar e Avançar →"
+                        : "Aprovar e Avançar →"}
+                </Button>
+              </div>
             )}
           </div>
         </div>

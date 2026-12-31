@@ -1700,6 +1700,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/draft-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/files/{fileId}": {
         parameters: {
             query?: never;
@@ -3270,6 +3286,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/quantity-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQuantityEstimate"];
+        put: operations["saveQuantityEstimate"];
+        post?: never;
+        delete: operations["removeQuantityEstimate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/restart": {
         parameters: {
             query?: never;
@@ -3672,6 +3704,7 @@ export interface components {
             evidence: components["schemas"]["AiDraftEvidence"][];
             findingIds: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             missingFacts: string[];
             /** Format: uuid */
             proposalId: string;
@@ -4668,6 +4701,7 @@ export interface components {
             silentGaps: string[];
             structureModel?: components["schemas"]["StructureModelView"];
             structureTitle: string;
+            verification?: components["schemas"]["VerificationView"];
         };
         DocumentTemplate: {
             bodySizePt: number;
@@ -5059,6 +5093,7 @@ export interface components {
         GeneratedSectionResponse: {
             consultedDocuments: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             /** Format: uuid */
             proposalId: string;
             sectionsRead: components["schemas"]["SectionRead"][];
@@ -5571,6 +5606,12 @@ export interface components {
             id: string;
             /** Format: uuid */
             organizationId: string;
+        };
+        MissingDatum: {
+            what: string;
+            where: string;
+            who: string;
+            why: string;
         };
         ModalityQuestion: {
             findingId: string;
@@ -6450,6 +6491,72 @@ export interface components {
             sectionTitle?: string;
             value: string;
         };
+        QuantityEstimateRequest: {
+            margin?: number;
+            marginReason?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            places: components["schemas"]["QuantityPlaceRequest"][];
+            sources: {
+                [key: string]: string;
+            };
+            unit?: string;
+        };
+        QuantityEstimateResponse: {
+            estimate?: components["schemas"]["QuantityEstimateView"];
+            methods: components["schemas"]["QuantityMethodView"][];
+            /** @enum {string} */
+            suggested: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+        };
+        QuantityEstimateView: {
+            closing: string[];
+            margin?: number;
+            marginReason?: string;
+            memory?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            missing: string[];
+            places: components["schemas"]["QuantityPlaceView"][];
+            results: components["schemas"]["QuantityPlaceResult"][];
+            sources: {
+                [key: string]: string;
+            };
+            total?: string;
+            unit?: string;
+        };
+        QuantityMethodView: {
+            /** @enum {string} */
+            code: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            formula: string;
+            label: string;
+            rationale: string;
+            unit: string;
+            variables: components["schemas"]["QuantityVariableView"][];
+        };
+        QuantityPlaceRequest: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityPlaceResult: {
+            name: string;
+            steps: string[];
+        };
+        QuantityPlaceView: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityVariableView: {
+            code: string;
+            label: string;
+            percent: boolean;
+            unit: string;
+            whereFound: string;
+            zeroAllowed: boolean;
+        };
         Reach: {
             /** Format: int32 */
             conditioning: number;
@@ -6971,10 +7078,13 @@ export interface components {
         SaveSectionRequest: {
             /** Format: uuid */
             aiProposalId?: string;
+            approve?: boolean;
             confirmedSuggestions?: string[];
             content?: string;
             dispensationJustification?: string;
+            resolvedData?: string[];
             reuses?: components["schemas"]["ReuseOrigin"][];
+            technicalReview?: string;
         };
         Search: {
             catalogKind?: string;
@@ -7016,6 +7126,12 @@ export interface components {
             sectionCode: string;
             title: string;
         };
+        SectionIssueView: {
+            /** @enum {string} */
+            kind: "ABSENCE_AS_CONTENT" | "CHATBOT_TEXT" | "CONTRADICTION" | "MISSING_DATA" | "NO_DECISION" | "QUESTION" | "SCRIPT_ECHO" | "UNCONFIRMED_SUGGESTION" | "UNFILLED_FIELD";
+            message: string;
+            passage?: string;
+        };
         SectionRead: {
             /** @enum {string} */
             document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
@@ -7047,6 +7163,7 @@ export interface components {
             sectionCode: string;
             title: string;
             topics: string[];
+            verification?: components["schemas"]["SectionVerificationView"];
         };
         SectionReuseResponse: {
             changed: boolean;
@@ -7068,6 +7185,16 @@ export interface components {
         SectionText: {
             code: string;
             text?: string;
+        };
+        SectionVerificationView: {
+            /** Format: date-time */
+            approvedAt?: string;
+            issues: components["schemas"]["SectionIssueView"][];
+            missingData: components["schemas"]["MissingDatum"][];
+            reopenedBy: string[];
+            /** @enum {string} */
+            state: "DRAFT" | "JUSTIFIED_ABSENCE" | "NOT_STARTED" | "PENDING_ORGANIZATION_DATA" | "PENDING_TECHNICAL_VALIDATION" | "REOPENED" | "VALIDATED";
+            technicalReview?: string;
         };
         SegmentationAiBlock: {
             /** Format: int32 */
@@ -7644,6 +7771,13 @@ export interface components {
             cited: components["schemas"]["CitedValue"][];
             diverge: boolean;
             registered: number;
+        };
+        VerificationView: {
+            complete: boolean;
+            /** @enum {string} */
+            conclusion: "ADEQUATE" | "ADEQUATE_WITH_CONDITIONS" | "NOT_DEMONSTRATED";
+            objectIssue?: string;
+            pending: string[];
         };
         VersionComparisonResponse: {
             errata: components["schemas"]["ErrataEntryView"][];
@@ -11041,6 +11175,31 @@ export interface operations {
             };
         };
     };
+    downloadDraft: {
+        parameters: {
+            query: {
+                format: "DOCX" | "PDF";
+            };
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     download_1: {
         parameters: {
             query?: never;
@@ -13991,6 +14150,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurchaseConditionResponse"][];
+                };
+            };
+        };
+    };
+    getQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    saveQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuantityEstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    removeQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
                 };
             };
         };

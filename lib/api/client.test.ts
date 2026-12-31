@@ -150,6 +150,7 @@ describe("a fachada liga cada chamada no lugar certo", () => {
     ["logout", (a) => a.logout(), autenticacao.encerrarSessao, []],
     ["trocarPropriaSenha", (a) => a.trocarPropriaSenha("atual", "nova"), autenticacao.trocarPropriaSenha, ["atual", "nova"]],
     ["baixarArquivoGerado", (a) => a.baixarArquivoGerado(PROCESSO, "ETP", "arq-1"), impressao.baixarArquivo, [PROCESSO, "ETP", "arq-1"]],
+    ["baixarMinuta", (a) => a.baixarMinuta(PROCESSO, "ETP", "PDF"), impressao.baixarMinutaDoDocumento, [PROCESSO, "ETP", "PDF"]],
     ["baixarJuntadaExportada", (a) => a.baixarJuntadaExportada("j-1"), impressao.baixarJuntadaDeNovo, ["j-1"]],
   ] as Array<[string, (a: typeof import("@/lib/api/client")) => Promise<unknown>, unknown, unknown[]]>)(
     "%s",
@@ -385,7 +386,10 @@ describe("seções do documento", () => {
     })
 
     expect(secao.id).toBe("1")
-    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined, undefined)
+    expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, undefined, undefined, undefined, {
+      aprovar: undefined,
+      validacaoTecnica: undefined,
+    })
   })
 
   it("salvar leva a proposta de IA de onde o texto veio (ADR-066 do back-end)", async () => {
@@ -403,7 +407,10 @@ describe("seções do documento", () => {
 
     expect(elaboracao.salvarSecao).toHaveBeenCalledWith(PROCESSO, "ETP", "1", "texto", undefined, "p-1", [
       { documento: "Cotação", secaoDeOrigem: "5", resumo: "r" },
-    ], undefined)
+    ], undefined, {
+      aprovar: undefined,
+      validacaoTecnica: undefined,
+    })
   })
 
   it("seção que o documento não tem é erro, e não `undefined` na tela", async () => {

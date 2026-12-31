@@ -89,7 +89,7 @@ import {
   planosDoOrgao,
   verificacaoDoProcesso,
 } from "@/lib/api/pca-client"
-import { baixarArquivo, baixarJuntada, baixarJuntadaDeNovo, gerarArquivos } from "@/lib/api/generation-client"
+import { type FormatoArquivo, baixarArquivo, baixarJuntada, baixarJuntadaDeNovo, baixarMinutaDoDocumento, gerarArquivos } from "@/lib/api/generation-client"
 import { consultarAuditoria, type ConsultaAuditoria, type PaginaAuditoria } from "@/lib/api/audit-client"
 
 export type { ConsultaAuditoria } from "@/lib/api/audit-client"
@@ -378,6 +378,12 @@ export interface AtualizarSecaoInput {
   origens?: OrigemUsada[]
   /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
   sugestoesConferidas?: string[]
+  /** Aprova o texto do ETP; com pendência, ele é salvo e volta com os motivos (decisão 200). */
+  aprovar?: boolean
+  /** Quem precisa validar a seção do ETP, e o quê; em branco retira o pedido. */
+  validacaoTecnica?: string
+  /** Os dados pedidos pela IA que o servidor deu por resolvidos (decisão 202). */
+  dadosResolvidos?: string[]
 }
 
 export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoDocumento> {
@@ -390,6 +396,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
     input.propostaId,
     input.origens,
     input.sugestoesConferidas,
+    { aprovar: input.aprovar, validacaoTecnica: input.validacaoTecnica, dadosResolvidos: input.dadosResolvidos },
   )
   const secao = documento.secoes.find((s) => s.id === input.secaoId)
   if (!secao) throw new Error(`Seção ${input.secaoId} não encontrada`)
@@ -732,6 +739,11 @@ export async function baixarArquivoGerado(
   arquivoId: string,
 ) {
   return baixarArquivo(processoId, tipo, arquivoId)
+}
+
+/** A minuta do ETP com pendências: imprime o que há e não cria versão (decisão 200). */
+export async function baixarMinuta(processoId: string, tipo: TipoDocumento, formato: FormatoArquivo) {
+  return baixarMinutaDoDocumento(processoId, tipo, formato)
 }
 
 /* ── Configurações da entidade ───────────────────────────────────────────── */

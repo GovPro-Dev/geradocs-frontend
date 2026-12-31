@@ -16,6 +16,7 @@ import {
   retificacaoDa,
   type EscolhaDaNovaVersao,
 } from "@/components/documentos/nova-versao"
+import { PendenciasDoEtp } from "@/components/documentos/pendencias-do-etp"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { SecoesComPrecosAntigos } from "@/components/documentos/precos-antigos"
 import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
@@ -49,7 +50,7 @@ import {
 import { rotaDoRetificadoFora } from "@/lib/documentos/rotas"
 import { abertos, detalhePreenchido } from "@/lib/dominio/atender-apontamentos"
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
-import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
+import type { SecaoDocumento, TipoDocumento, VerificacaoDoDocumento } from "@/lib/types"
 
 /**
  * A conferência da pesquisa de preços da Cotação nascida na plataforma (ADR-157 do back-end); a feita fora não passa
@@ -160,6 +161,8 @@ export function EtapaFinal({
   anexos = [],
   onEditarCapa,
   onIrParaSecao,
+  verificacao,
+  onAbrirSecao,
   pendente,
   onGerar,
   onVisualizar,
@@ -182,6 +185,9 @@ export function EtapaFinal({
   onEditarCapa?: () => void
   /** Abre no editor a seção que um aviso de coerência aponta (§177). */
   onIrParaSecao?: (codigo: string) => void
+  /** O que falta para concluir o ETP (decisão 200). Ausente nos outros documentos. */
+  verificacao?: VerificacaoDoDocumento
+  onAbrirSecao?: (secaoId: string) => void
   pendente: boolean
   /**
    * `regerar` distingue a primeira geração de uma versão nova;
@@ -256,19 +262,25 @@ export function EtapaFinal({
   }
   const retificando = retificacaoDa(novaVersao) != null
 
-  const pronto = podeGerar(secoes)
+  // A incorporação leva aos autos o texto já assinado fora: não passa pelas aprovações do ETP (ADR-191 do back-end).
+  const incorporando = daVersaoZero !== undefined && novaVersao.modo === "incorporacao"
+  const pronto = !verificacao
+    ? podeGerar(secoes)
+    : incorporando
+      ? secoes.every((secao) => !secao.obrigatoria || secao.conteudo.trim() !== "")
+      : verificacao.completo
   const { obrigatorias, semDispensa, acrescentadasEmBranco } = pendenciasDaGeracao(secoes)
   const titulos = (lista: SecaoDocumento[]) => lista.map((s) => s.titulo).join(", ")
   // O Art. 18, § 2º é o que admite dispensar inciso do ETP; nos outros
   // documentos a citação seria de outra lei.
   const fundamentoDaDispensa = tipo === "ETP" ? " (Art. 18, § 2º)" : ""
   const avisos = [
-    obrigatorias.length > 0 && (
+    !verificacao && obrigatorias.length > 0 && (
       <>
         <strong>Para gerar, falta preencher:</strong> {titulos(obrigatorias)}.
       </>
     ),
-    semDispensa.length > 0 && (
+    (!verificacao || incorporando) && semDispensa.length > 0 && (
       <>
         <strong>Ficam fora do documento, em branco e sem dispensa:</strong> {titulos(semDispensa)}. Se não se
         aplicam, dispense-as com justificativa{fundamentoDaDispensa}.
@@ -355,6 +367,15 @@ export function EtapaFinal({
         />
       )}
 
+      {verificacao && !incorporando && (
+        <PendenciasDoEtp
+          processoId={processoId}
+          secoes={secoes}
+          verificacao={verificacao}
+          onAbrirSecao={(secaoId) => onAbrirSecao?.(secaoId)}
+        />
+      )}
+
       {/*
         Um aviso só, junto do botão que ele explica: o que trava a geração e o
         que sai do documento sem registro.
@@ -377,7 +398,9 @@ export function EtapaFinal({
         {/* O motivo já está no aviso acima; aqui é só para o leitor de tela. */}
         <p id="motivo-da-geracao" className="sr-only">
           {!pronto
-            ? `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`
+            ? verificacao
+              ? "O ETP tem pendências, listadas acima. Enquanto isso, baixe a minuta."
+              : `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`
             : pesquisaPendente
               ? "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços."
               : "Tudo certo para gerar."}

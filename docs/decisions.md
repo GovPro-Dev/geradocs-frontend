@@ -2496,3 +2496,44 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - O valor do processo aparece como "Declarado no processo", e não "na abertura": concluir a Cotação passa a declarar o total da pesquisa (ADR-160), e o texto antigo atribuía à abertura um valor que ela não teve. Quando os dois são iguais, o painel diz "Igual ao total dos itens".
 - Concluída a Cotação, o ETP e o TR recebem as fontes que a pesquisa usou, juntas e com os incisos ("Art. 23, § 1º, I e II"), sem pedir de novo. Com a Cotação em aberto elas só aparecem na lista. A fonte já declarada não é trocada. Preço de fonte que a lista não nomeia, ou pesquisa direta com menos de três fornecedores, deixa a escolha com o servidor.
 - A memória escrita em prosa, como a da IA, que cita todas as fontes do processo não recebe mais o aviso "não cita a fonte", que só reconhecia a linha pronta da plataforma.
+
+### 199.5 Com o processo encerrado, o ETP só se lê (30/12/2026)
+
+- O estado da seção, os dados que só o órgão tem e o cálculo da quantidade (decisões 200, 202 e 203) pedem escrita, e a API recusa toda escrita em processo encerrado. Encerrado, eles não aparecem, e o botão da seção diz "Próxima Seção".
+- Com o ETP aprovado e a pesquisa de preços pendente, a etapa final diz que falta a pesquisa.
+
+## 200. No ETP, avançar é aprovar, e com pendência ele sai como minuta (30/12/2026)
+
+- **Contexto:** o manual da inteligência (v1.0, 28/12/2026) apontou que a seção salva aparecia como concluída, mesmo com colchete por preencher, pergunta ou sugestão por conferir. O back-end passou a calcular o estado de cada seção do ETP (ADR-191 de lá). A numeração pula de 190 para 200: as do meio estão na branch da cotação.
+- **O botão da seção vira "Aprovar e Avançar"** quando há texto por aprovar. Em branco ou já aprovada e sem mudança, ele só avança.
+- **Com pendência, o texto é salvo e a tela fica na seção**, com os motivos e "Localizar" em cada trecho. "Avançar sem Aprovar" aparece ao lado: nada trava.
+- **"Pedir Validação Técnica"** registra quem valida e o quê. Aprovar a seção encerra o pedido.
+- **A trilha e o progresso contam só o aprovado ou dispensado**, com o resumo por estado ("5 de 13 validadas, 3 aguardam dado do órgão"). A seção reaberta diz o que mudou depois da aprovação.
+- **Na etapa final, a lista de pendências leva a cada seção e oferece a minuta** em DOCX e PDF. O botão de gerar espera o ETP completo. A incorporação do texto feito fora não passa por isso.
+- **Os motivos vêm prontos do servidor da API.** A tela não repete as conferências; em `lib/dominio/verificacao.ts` ficam só os rótulos e as contas.
+- **Sem o campo `verification`** (os outros documentos, ou a API anterior), a tela se comporta como antes.
+
+## 201. A escolha do caminho pela natureza do objeto, e o leilão só para vender (30/12/2026)
+
+- **Contexto:** o manual da inteligência (módulo 1) apontou erros jurídicos na primeira tela: concorrência "para compras de grande vulto", credenciamento entre as modalidades, escolha "de acordo com os valores estimados" e leilão aceito para comprar veículos.
+- **Textos corrigidos** com o artigo de cada caminho, e três grupos: modalidades (Art. 28), contratação direta (Arts. 74 e 75) e procedimento auxiliar (Art. 78).
+- **Leilão com descrição de aquisição não avança** (`descreveAquisicao`). A tela diz o motivo e as duas saídas: trocar o caminho ou dizer na descrição que é venda. Qualquer sinal de alienação no texto desfaz o bloqueio.
+- **Sem "seguir mesmo assim":** é exceção à regra de não travar, porque a lei não admite o caso. O processo incorporado fica fora, porque já existe assim no órgão.
+- **Fica para a próxima etapa** começar pela necessidade e só depois mostrar os caminhos.
+
+## 202. O que só o órgão sabe fica num painel, e a resposta volta à IA (30/12/2026)
+
+- **Contexto:** o dado que faltava saía entre colchetes no meio do ETP. O back-end passou a tirá-lo do texto e a mandá-lo à parte, com o motivo, quem informa e onde achar (ADR-192 de lá).
+- **Painel "Dados que Só o Órgão Tem"** (`DadosDoOrgao`), abaixo das sugestões. Cada dado tem um campo de resposta. "Gerar com as Respostas" manda as respostas como orientação da seção, que a IA trata como declaração do servidor.
+- **"Já Está Resolvido"** tira o dado da lista: na hora, com o texto gravado; no próximo salvamento, com texto por salvar.
+- **Nada trava.** A seção pode ser aprovada com dado em aberto, e a conclusão do ETP passa a ser "adequada com condicionantes".
+- **A resposta não é guardada como campo do processo.** Ela entra no texto da seção. Os números da quantidade ganham formulário próprio na próxima etapa.
+
+## 203. A quantidade do ETP é calculada na seção 4, com os números que o servidor informa (30/12/2026)
+
+- **Contexto:** a seção da quantidade respondia que o processo não tinha os dados. O back-end passou a ter a biblioteca de métodos e a fazer a conta (ADR-193 de lá).
+- **Painel "Cálculo da Quantidade"** (`CalculoDaQuantidade`), só na seção 4 do ETP e recolhido. O método vem sugerido pelo objeto e pode ser trocado. Cada local tem os seus números; a fonte e o período são de cada dado, uma vez só.
+- **A tela não calcula.** Manda os dados e mostra os passos, o total ou o que falta. Campo em branco não vira zero.
+- **"Levar a Memória ao Texto"** escreve a memória pronta, sem IA, com o "Desfazer" de sempre. Levar de novo troca a memória anterior e preserva o resto do texto.
+- **Usar é opcional.** Quem já tem a memória escreve direto na seção. Cálculo começado e incompleto segura a aprovação da seção; "Retirar o Cálculo" desfaz isso.
+- **Com a API anterior, sem a rota, o painel não aparece.**

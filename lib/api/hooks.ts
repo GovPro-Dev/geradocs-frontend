@@ -199,6 +199,13 @@ import {
   type DadosDaDotacao,
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
+import {
+  buscarCalculoDaQuantidade,
+  gravarCalculoDaQuantidade,
+  retirarCalculoDaQuantidade,
+  type CalculoDaQuantidade,
+  type DadosDaQuantidade,
+} from "@/lib/api/quantidade-client"
 import * as api from "@/lib/api/client"
 import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
@@ -336,6 +343,7 @@ export const chaves = {
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
+  calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -683,6 +691,12 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       origens?: import("@/lib/types").OrigemUsada[]
       /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
       sugestoesConferidas?: string[]
+      /** Aprova o texto do ETP (decisão 200). */
+      aprovar?: boolean
+      /** Quem precisa validar a seção do ETP, e o quê. */
+      validacaoTecnica?: string
+      /** Os dados pedidos pela IA que o servidor deu por resolvidos (decisão 202). */
+      dadosResolvidos?: string[]
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
@@ -2658,6 +2672,37 @@ export function useRemoverAlternativaDeMercado(processoId: string) {
   return useMutation({
     mutationFn: (id: string) => removerAlternativaDeMercado(processoId, id),
     onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** O cálculo da quantidade do ETP 4 (decisão 203). */
+export function useCalculoDaQuantidade(processoId: string) {
+  return useQuery({
+    queryKey: chaves.calculoDaQuantidade(processoId),
+    queryFn: () => buscarCalculoDaQuantidade(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** A conta muda o que a seção 4 precisa ter para ser aprovada: as seções são relidas. */
+function aplicarCalculo(queryClient: QueryClient, processoId: string, calculo: CalculoDaQuantidade) {
+  queryClient.setQueryData(chaves.calculoDaQuantidade(processoId), calculo)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useGravarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (dados: DadosDaQuantidade) => gravarCalculoDaQuantidade(processoId, dados),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+export function useRetirarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => retirarCalculoDaQuantidade(processoId),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
   })
 }
 

@@ -236,6 +236,12 @@
             },
             "type" : "array"
           },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
           "missingFacts" : {
             "items" : {
               "type" : "string"
@@ -271,7 +277,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "sectionsRead", "suggestions", "warnings" ],
+        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingData", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "sectionsRead", "suggestions", "warnings" ],
         "type" : "object"
       },
       "AiProposalSummaryResponse" : {
@@ -3176,6 +3182,9 @@
           },
           "structureTitle" : {
             "type" : "string"
+          },
+          "verification" : {
+            "$ref" : "#/components/schemas/VerificationView"
           }
         },
         "required" : [ "availableModels", "body", "canGenerate", "changedSinceVersion", "contextTopics", "currentVersion", "documentType", "finalized", "id", "modelChoiceRequired", "modelJustificationRequired", "opening", "otherModelTexts", "outdatedPriceSections", "pendingRequiredSections", "processId", "progress", "rectificationRequired", "sections", "silentGaps", "structureTitle" ],
@@ -4289,6 +4298,12 @@
             },
             "type" : "array"
           },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
           "proposalId" : {
             "format" : "uuid",
             "type" : "string"
@@ -4309,7 +4324,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "sectionsRead", "suggestions", "text" ],
+        "required" : [ "consultedDocuments", "guidanceWarnings", "missingData", "proposalId", "sectionsRead", "suggestions", "text" ],
         "type" : "object"
       },
       "GenerationJobResponse" : {
@@ -5737,6 +5752,24 @@
           }
         },
         "required" : [ "active", "id", "organizationId" ],
+        "type" : "object"
+      },
+      "MissingDatum" : {
+        "properties" : {
+          "what" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "who" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "what", "where", "who", "why" ],
         "type" : "object"
       },
       "ModalityQuestion" : {
@@ -8168,6 +8201,218 @@
         "required" : [ "field", "value" ],
         "type" : "object"
       },
+      "QuantityEstimateRequest" : {
+        "properties" : {
+          "margin" : {
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "marginReason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "method" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "places" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceRequest"
+            },
+            "maxItems" : 40,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "sources" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "unit" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "method", "places", "sources" ],
+        "type" : "object"
+      },
+      "QuantityEstimateResponse" : {
+        "properties" : {
+          "estimate" : {
+            "$ref" : "#/components/schemas/QuantityEstimateView"
+          },
+          "methods" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityMethodView"
+            },
+            "type" : "array"
+          },
+          "suggested" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "methods", "suggested" ],
+        "type" : "object"
+      },
+      "QuantityEstimateView" : {
+        "properties" : {
+          "closing" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "margin" : {
+            "type" : "number"
+          },
+          "marginReason" : {
+            "type" : "string"
+          },
+          "memory" : {
+            "type" : "string"
+          },
+          "method" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "missing" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "places" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceView"
+            },
+            "type" : "array"
+          },
+          "results" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceResult"
+            },
+            "type" : "array"
+          },
+          "sources" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "closing", "method", "missing", "places", "results", "sources" ],
+        "type" : "object"
+      },
+      "QuantityMethodView" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "formula" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "rationale" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "variables" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityVariableView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "code", "formula", "label", "rationale", "unit", "variables" ],
+        "type" : "object"
+      },
+      "QuantityPlaceRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "values" : {
+            "additionalProperties" : {
+              "type" : "number"
+            },
+            "type" : "object"
+          }
+        },
+        "required" : [ "name", "values" ],
+        "type" : "object"
+      },
+      "QuantityPlaceResult" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "steps" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "name", "steps" ],
+        "type" : "object"
+      },
+      "QuantityPlaceView" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "values" : {
+            "additionalProperties" : {
+              "type" : "number"
+            },
+            "type" : "object"
+          }
+        },
+        "required" : [ "name", "values" ],
+        "type" : "object"
+      },
+      "QuantityVariableView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "boolean"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "whereFound" : {
+            "type" : "string"
+          },
+          "zeroAllowed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "code", "label", "percent", "unit", "whereFound", "zeroAllowed" ],
+        "type" : "object"
+      },
       "Reach" : {
         "properties" : {
           "conditioning" : {
@@ -9613,6 +9858,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "approve" : {
+            "type" : "boolean"
+          },
           "confirmedSuggestions" : {
             "items" : {
               "maxLength" : 4000,
@@ -9633,6 +9881,16 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "resolvedData" : {
+            "items" : {
+              "maxLength" : 300,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          },
           "reuses" : {
             "items" : {
               "$ref" : "#/components/schemas/ReuseOrigin"
@@ -9640,6 +9898,11 @@
             "maxItems" : 20,
             "minItems" : 0,
             "type" : "array"
+          },
+          "technicalReview" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -9755,6 +10018,22 @@
         "required" : [ "change", "sectionCode", "title" ],
         "type" : "object"
       },
+      "SectionIssueView" : {
+        "properties" : {
+          "kind" : {
+            "enum" : [ "ABSENCE_AS_CONTENT", "CHATBOT_TEXT", "CONTRADICTION", "MISSING_DATA", "NO_DECISION", "QUESTION", "SCRIPT_ECHO", "UNCONFIRMED_SUGGESTION", "UNFILLED_FIELD" ],
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "passage" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "message" ],
+        "type" : "object"
+      },
       "SectionRead" : {
         "properties" : {
           "document" : {
@@ -9852,6 +10131,9 @@
               "type" : "string"
             },
             "type" : "array"
+          },
+          "verification" : {
+            "$ref" : "#/components/schemas/SectionVerificationView"
           }
         },
         "required" : [ "aiSuggestions", "content", "modelNotes", "origin", "position", "pricesOutdated", "regulationNotices", "required", "resolved", "sectionCode", "title", "topics" ],
@@ -9918,6 +10200,41 @@
           }
         },
         "required" : [ "code" ],
+        "type" : "object"
+      },
+      "SectionVerificationView" : {
+        "properties" : {
+          "approvedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "issues" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SectionIssueView"
+            },
+            "type" : "array"
+          },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
+          "reopenedBy" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "state" : {
+            "enum" : [ "DRAFT", "JUSTIFIED_ABSENCE", "NOT_STARTED", "PENDING_ORGANIZATION_DATA", "PENDING_TECHNICAL_VALIDATION", "REOPENED", "VALIDATED" ],
+            "type" : "string"
+          },
+          "technicalReview" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "issues", "missingData", "reopenedBy", "state" ],
         "type" : "object"
       },
       "SegmentationAiBlock" : {
@@ -11695,6 +12012,28 @@
           }
         },
         "required" : [ "cited", "diverge", "registered" ],
+        "type" : "object"
+      },
+      "VerificationView" : {
+        "properties" : {
+          "complete" : {
+            "type" : "boolean"
+          },
+          "conclusion" : {
+            "enum" : [ "ADEQUATE", "ADEQUATE_WITH_CONDITIONS", "NOT_DEMONSTRATED" ],
+            "type" : "string"
+          },
+          "objectIssue" : {
+            "type" : "string"
+          },
+          "pending" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "complete", "conclusion", "pending" ],
         "type" : "object"
       },
       "VersionComparisonResponse" : {
@@ -16559,6 +16898,50 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/GenerationJobResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-generation-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/draft-file" : {
+      "get" : {
+        "operationId" : "downloadDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "format",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "DOCX", "PDF" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },
@@ -21447,6 +21830,93 @@
           }
         },
         "tags" : [ "purchase-conditions-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/quantity-estimate" : {
+      "delete" : {
+        "operationId" : "removeQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
+      },
+      "get" : {
+        "operationId" : "getQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuantityEstimateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/restart" : {

@@ -1377,6 +1377,7 @@ describe("propostas de IA (ADR-066)", () => {
           return HttpResponse.json({
             documentType: "ETP", sectionCode: "3", content: "Festa.\n- 150 mesas.", proposalId: "p-3",
             suggestions: ["150 mesas."],
+            missingData: [{ what: "Convidados", why: "define as mesas", who: "cerimonial", where: "lista" }],
           })
         },
       ),
@@ -1387,6 +1388,10 @@ describe("propostas de IA (ADR-066)", () => {
 
     expect(corpo).toMatchObject({ draft: "Festa.", mode: "COMPLETE" })
     expect(rascunho.sugestoes).toEqual(["150 mesas."])
+    // O que só o órgão sabe vem fora do texto (decisão 202).
+    expect(rascunho.dadosQueFaltam).toEqual([
+      { dado: "Convidados", porQue: "define as mesas", quemInforma: "cerimonial", ondeAchar: "lista" },
+    ])
   })
 
   it("salvar leva as sugestões conferidas, e a seção traz as que faltam conferir (ADR 188)", async () => {
@@ -1409,6 +1414,53 @@ describe("propostas de IA (ADR-066)", () => {
     expect(corpos[1]).not.toHaveProperty("confirmedSuggestions")
     expect(documento.secoes[0]?.sugestoesDaIa).toEqual(["300 cadeiras."])
     expect(documento.secoes[1]).not.toHaveProperty("sugestoesDaIa")
+  })
+
+  it("lê o estado das seções do ETP e manda a aprovação e a validação técnica (ADR-191 do back-end)", async () => {
+    const corpos: Record<string, unknown>[] = []
+    const verificadas = [
+      { state: "VALIDATED", issues: [], reopenedBy: [] },
+      {
+        state: "PENDING_ORGANIZATION_DATA",
+        issues: [{ kind: "UNFILLED_FIELD", passage: "[data]", message: "Preencha." }, { kind: "MISSING_DATA", message: "Informe." }],
+        reopenedBy: ["1"],
+        technicalReview: "Setor de TI",
+      },
+    ]
+    const resposta = (objectIssue: string | null) => ({
+      ...documentoApi,
+      sections: [secaoApi("1", 1, true, "Texto."), secaoApi("2", 2, false, "Texto [data].")].map((secao, i) => ({
+        ...secao,
+        verification: verificadas[i],
+      })),
+      verification: { complete: false, conclusion: "NOT_DEMONSTRATED", objectIssue, pending: [] },
+    })
+    servidor.use(
+      http.put(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao`, async ({ request }) => {
+        corpos.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(resposta(corpos.length === 1 ? "O objeto não corresponde." : null))
+      }),
+    )
+    const { salvarSecao } = await carregarClienteLimpo()
+
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], [], { aprovar: true })
+    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], [], { validacaoTecnica: "", dadosResolvidos: ["Convidados"] })
+
+    expect(corpos[0]).toMatchObject({ approve: true })
+    expect(corpos[0]).not.toHaveProperty("technicalReview")
+    expect(corpos[0]).not.toHaveProperty("resolvedData")
+    expect(corpos[1]).toMatchObject({ technicalReview: "", resolvedData: ["Convidados"] })
+    expect(corpos[1]).not.toHaveProperty("approve")
+    expect(documento.verificacao).toEqual({ completo: false, objeto: "O objeto não corresponde." })
+    expect(semObjeto.verificacao).toEqual({ completo: false })
+    // Escrita, mas à espera de dado: não conta como concluída.
+    expect(documento.secoes.map((secao) => secao.status)).toEqual(["Completo", "Em revisão"])
+    expect(documento.secoes[1]?.verificacao).toEqual({
+      estado: "PENDING_ORGANIZATION_DATA",
+      motivos: [{ trecho: "[data]", mensagem: "Preencha." }, { mensagem: "Informe." }],
+      reabertaPor: ["1"],
+      validacaoTecnica: "Setor de TI",
+    })
   })
 
   it("lê a proposta pendente da seção e devolve nada quando não há (204)", async () => {

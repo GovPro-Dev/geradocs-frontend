@@ -108,6 +108,7 @@ import {
   type SugestoesDosDados,
   comDataLida,
   comPecaLida,
+  descreveAquisicao,
   fontesLidas,
   moverArquivo,
   sugestoesDosDados,
@@ -140,13 +141,13 @@ const modalidades: Array<{
   {
     key: "pregao",
     valor: "Pregão Eletrônico",
-    desc: "Para aquisição de bens e serviços comuns",
+    desc: "Para bens e serviços comuns, que o mercado especifica de forma usual (Art. 6º, XLI)",
     icon: <IconCart size={22} />,
   },
   {
     key: "concorrencia",
     valor: "Concorrência",
-    desc: "Para obras, serviços e compras de grande vulto",
+    desc: "Para bens e serviços especiais e obras e serviços de engenharia (Art. 6º, XXXVIII)",
     icon: <IconBuilding size={22} />,
   },
   {
@@ -158,13 +159,13 @@ const modalidades: Array<{
   {
     key: "leilao",
     valor: "Leilão",
-    desc: "Para alienação de bens móveis ou imóveis",
+    desc: "Para o órgão vender bens móveis ou imóveis, nunca para comprar (Art. 6º, XL)",
     icon: <IconGavel size={22} />,
   },
   {
     key: "dialogo",
     valor: "Diálogo Competitivo",
-    desc: "Para contratações de inovação técnica ou complexidade elevada",
+    desc: "Para soluções que o órgão não consegue definir sozinho, nas condições do Art. 32",
     icon: <IconMessageCircle size={22} />,
   },
   {
@@ -182,9 +183,16 @@ const modalidades: Array<{
   {
     key: "credenciamento",
     valor: "Credenciamento",
-    desc: "Para seleção de prestadores de serviços",
+    desc: "Para credenciar todos os interessados que cumpram os requisitos (Arts. 78, I, e 79)",
     icon: <IconClipboard size={22} />,
   },
+];
+
+/** O credenciamento é procedimento auxiliar, e a contratação direta não é licitação: a tela não os mistura às modalidades. */
+const gruposDeCaminho: Array<{ titulo: string; chaves: string[] }> = [
+  { titulo: "Modalidades de Licitação (Art. 28)", chaves: ["pregao", "concorrencia", "concurso", "leilao", "dialogo"] },
+  { titulo: "Contratação Direta (Arts. 74 e 75)", chaves: ["dispensa", "inexigibilidade"] },
+  { titulo: "Procedimento Auxiliar (Art. 78)", chaves: ["credenciamento"] },
 ];
 
 /**
@@ -685,12 +693,17 @@ export function AssistenteDeAbertura(
       problemaDoEspaco,
     ].find((problema) => problema !== null) ?? null;
 
+  // Leilão é para alienar (Art. 6º, XL). O incorporado já existe no órgão como está, e a tela não o corrige.
+  const leilaoParaComprar =
+    !incorporar && modalidadeSel?.valor === "Leilão" && descreveAquisicao(`${objeto}\n${objetoDemanda}`);
+
   const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
   const dadosCompletos =
     secretaria !== "" &&
     problemaNaDescricaoDoProcesso === null &&
     dfdOuObjeto &&
     problemaNoObjeto === null &&
+    !leilaoParaComprar &&
     problemaNoNumero === null &&
     problemaNaAbertura === null;
   const podeSeguirDe = (nome: string | undefined): boolean => {
@@ -1031,24 +1044,29 @@ export function AssistenteDeAbertura(
                 <>
                   <h2 className={headingClasses}>Selecione a Modalidade</h2>
                   <p className={subtextClasses}>
-                    Escolha a modalidade de licitação de acordo com o objeto e os
-                    valores estimados.
+                    Escolha pela natureza do que será contratado. O valor estimado não decide entre pregão e
+                    concorrência; ele só conta na dispensa do Art. 75, I e II.
                   </p>
                 </>
               )}
 
-              <div className="mb-6 flex flex-col gap-2.5">
-                {modalidades.map((m) => (
-                  <ChoiceCard
-                    key={m.key}
-                    selected={modalidade === m.key}
-                    onClick={() => escolherModalidade(m.key)}
-                    icon={m.icon}
-                    title={MODALIDADE_LABEL[m.valor]}
-                    desc={m.desc}
-                  />
-                ))}
-              </div>
+              {gruposDeCaminho.map((grupo) => (
+                <section key={grupo.titulo} aria-label={grupo.titulo} className="mb-6 flex flex-col gap-2.5">
+                  <h3 className="m-0 text-base font-semibold text-text-2">{grupo.titulo}</h3>
+                  {modalidades
+                    .filter((m) => grupo.chaves.includes(m.key))
+                    .map((m) => (
+                      <ChoiceCard
+                        key={m.key}
+                        selected={modalidade === m.key}
+                        onClick={() => escolherModalidade(m.key)}
+                        icon={m.icon}
+                        title={MODALIDADE_LABEL[m.valor]}
+                        desc={m.desc}
+                      />
+                    ))}
+                </section>
+              ))}
 
               {/*
                 O inciso só aparece na dispensa, e não é obrigatório: declarar o
@@ -1727,6 +1745,22 @@ export function AssistenteDeAbertura(
                 Voltar
               </Button>
             )}
+            {nosDados && leilaoParaComprar && (
+              <InfoBanner tone="warning" className="w-full">
+                <span id="motivo-leilao">
+                  <strong>O leilão serve para o órgão vender bens</strong> (Art. 6º, XL, e Art. 76 da Lei 14.133/21), e a
+                  descrição trata de uma aquisição.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="cursor-pointer border-none bg-transparent p-0 font-semibold text-royal"
+                  >
+                    Escolha outro caminho
+                  </button>{" "}
+                  ou, se o processo é mesmo de venda, diga isso na descrição.
+                </span>
+              </InfoBanner>
+            )}
             <p id="motivo-avancar" className="sr-only">
               Preencha os campos obrigatórios desta etapa para avançar.
             </p>
@@ -1735,7 +1769,7 @@ export function AssistenteDeAbertura(
               disabled={
                 !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
               }
-              ariaDescribedBy="motivo-avancar"
+              ariaDescribedBy={nosDados && leilaoParaComprar ? "motivo-leilao" : "motivo-avancar"}
               onClick={() => {
                 if (step < ultimoPasso) setStep((s) => s + 1);
                 else handleCreate();
