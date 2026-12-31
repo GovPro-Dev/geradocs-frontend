@@ -118,6 +118,44 @@ test("o cadastro de processo não tem violação grave", async ({ page }) => {
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("a análise da necessidade, com os três grupos e o caminho inadequado, não tem violação grave", async ({ page }) => {
+  await comSessao(page)
+  const caminho = (modality: string, status: string, reason: string, conditions: string[] = []) => ({
+    modality, status, reason, conditions, legalBasis: "Art. 29, Lei 14.133/21",
+  })
+  await page.route("**/api/v1/procurement-paths", (rotaApi) =>
+    rotaApi.fulfill({
+      json: {
+        kind: "PURCHASE",
+        kindSuggested: true,
+        soleSupplier: null,
+        kinds: [{ code: "PURCHASE", label: "Compra de bens" }, { code: "WORKS", label: "Obra" }],
+        questions: [
+          { code: "USUAL_STANDARD", text: "Usual?" },
+          { code: "SOLE_SUPPLIER", text: "Único?" },
+          { code: "ESTIMATED_VALUE", text: "Valor?" },
+          { code: "YEAR_SPEND", text: "Gasto?" },
+        ],
+        paths: [
+          caminho("ELECTRONIC_AUCTION", "APPLICABLE", "É o caminho dos bens e serviços comuns.", ["Confirme o padrão."]),
+          caminho("DIRECT_AWARD_ARTICLE_75", "MISSING_INFORMATION", "Depende do valor e do gasto no exercício."),
+          caminho("COMPETITION", "NOT_APPLICABLE", "Bem comum, sem particularidade, vai a pregão."),
+        ],
+        checks: ["Verifique se um contrato ou uma ata vigente do órgão já atende à mesma necessidade."],
+        recommended: "ELECTRONIC_AUCTION",
+      },
+    }),
+  )
+  await page.goto(rota("/processos/novo"))
+  await page.getByLabel("Necessidade").fill("Notebooks para as escolas")
+  await page.getByRole("button", { name: "Analisar Caminhos" }).click()
+  await expect(page.getByRole("region", { name: "Caminhos Possíveis" })).toBeVisible()
+  await page.getByRole("button", { name: /Concorrência/ }).click()
+  await expect(page.getByRole("region", { name: "Caminho Inadequado" })).toBeVisible()
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("a incorporação de processo não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await page.goto(rota("/processos/incorporar"))

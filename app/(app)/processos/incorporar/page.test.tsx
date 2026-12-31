@@ -934,7 +934,8 @@ describe("incorporar processo: as outras peças dos autos (ADR-141 do back-end)"
 
 describe("processo novo: nada muda", () => {
   async function preencherIdentificacaoDoNovo() {
-    await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
+    await userEvent.click(await screen.findByRole("button", { name: "Já Sei o Caminho" }))
+    await userEvent.click(screen.getByRole("button", { name: /Pregão Eletrônico/ }))
     await userEvent.click(continuar())
     await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
     await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
@@ -945,9 +946,8 @@ describe("processo novo: nada muda", () => {
   it("não pede a data, mantém o número opcional e não vai como incorporado", async () => {
     const capturado = capturarCriacao()
     renderizar(<NovoProcesso />)
-    expect(await screen.findByRole("button", { name: /Pregão Eletrônico/ })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })).toBeInTheDocument()
     expect(screen.queryByText(/já foi aberto no órgão, fora da plataforma/)).not.toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Selecione a Modalidade" })).toBeInTheDocument()
     await preencherIdentificacaoDoNovo()
 
     expect(screen.getByRole("heading", { name: "Identificação do Processo" })).toBeInTheDocument()
@@ -1072,7 +1072,8 @@ describe("incorporar processo: o espaço do órgão", () => {
     const lidas = comEspaco(100 * MB, 0)
     renderizar(<NovoProcesso />)
     expect(await screen.findByText("Identificação")).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
+    await userEvent.click(await screen.findByRole("button", { name: "Já Sei o Caminho" }))
+    await userEvent.click(screen.getByRole("button", { name: /Pregão Eletrônico/ }))
     await userEvent.click(continuar())
     expect(lidas).toEqual([])
   })
