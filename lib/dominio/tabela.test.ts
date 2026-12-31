@@ -4,6 +4,7 @@ import {
   avisoDasTabelas,
   colunaNumerica,
   inserirTabela,
+  itemDeLista,
   linhaTotalizadora,
   partesDoTexto,
   problemaDaTabela,
@@ -268,5 +269,22 @@ describe("semLinhasEmBranco", () => {
     const limpo = semLinhasEmBranco("A | B\n1 | 2\n\n\nX | Y\n3 | 4")
     expect(limpo).toBe("A | B\n1 | 2\n\nX | Y\n3 | 4")
     expect(tabelasDoTexto(limpo)).toHaveLength(2)
+  })
+})
+
+describe("itemDeLista", () => {
+  it("o traço vira tópico; a letra e o número ficam como foram escritos", () => {
+    for (const traco of ["-", "–", "•", "*"]) {
+      expect(itemDeLista(`${traco} um`)).toEqual({ marcador: "•", texto: "um" })
+    }
+    expect(itemDeLista("a) um")).toEqual({ marcador: "a)", texto: "um" })
+    expect(itemDeLista("  viii) um")).toEqual({ marcador: "viii)", texto: "um" })
+    expect(itemDeLista("10) um")).toEqual({ marcador: "10)", texto: "um" })
+  })
+
+  it("o que só parece item continua parágrafo", () => {
+    for (const linha of ["I - inciso", "-10 graus", "1. Título", "etc) resto", "2026) ano", "- ", "a)"]) {
+      expect(itemDeLista(linha)).toBeNull()
+    }
   })
 })
