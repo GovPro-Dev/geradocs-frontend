@@ -1,0 +1,3234 @@
+{
+ "app/(app)/admin/entidades/page.tsx": {
+  "telas": [
+   "/admin/entidades"
+  ],
+  "itens": [
+   "bloco · Entidades",
+   "ação · Nova Entidade",
+   "título · Cadastrar Entidade",
+   "campo · Nome da Entidade",
+   "campo · Ex: Prefeitura de Vila Velha",
+   "campo · Tipo",
+   "campo · Limite de Usuários",
+   "campo · Ex: 10",
+   "ação · Qualificada como agência executiva",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Cadastrar"
+  ]
+ },
+ "app/(app)/admin/PainelAdmin.tsx": {
+  "telas": [
+   "/painel"
+  ],
+  "itens": [
+   "ação · Cadastrar servidor",
+   "título · Bem-vindo, Administrador",
+   "bloco · Entidades",
+   "bloco · Servidores",
+   "bloco · Coordenadores",
+   "ação · Entidades Cadastrar as entidades clientes do GeraDocs.",
+   "ação · Servidores Criar servidores e vinculá-los às entidades.",
+   "título · Entidades",
+   "ação · {…} · {…} servidor(es) · {…} {…}(es)"
+  ]
+ },
+ "app/(app)/admin/servidores/page.tsx": {
+  "telas": [
+   "/admin/servidores"
+  ],
+  "itens": [
+   "bloco · Servidores",
+   "ação · Novo Servidor",
+   "bloco · Credenciais de Primeiro Acesso",
+   "aviso · Não foi possível desativar o servidor.",
+   "bloco · Cadastrar Servidor",
+   "opção · Todas as entidades",
+   "campo · Buscar por nome ou matrícula...",
+   "opção · Todas as funções",
+   "ação · Desativar",
+   "ação · Desativar",
+   "ação · Desativar {…}"
+  ]
+ },
+ "app/(app)/configuracoes/equipe/page.tsx": {
+  "telas": [
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "opção · Secretarias",
+   "opção · Usuários",
+   "bloco · Equipe"
+  ]
+ },
+ "app/(app)/configuracoes/orgao/page.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "opção · Timbre",
+   "opção · Dados do Órgão",
+   "opção · Normas",
+   "opção · Modelos",
+   "bloco · Padrões do Órgão",
+   "bloco · Dados do Órgão"
+  ]
+ },
+ "app/(app)/configuracoes/pca/page.tsx": {
+  "telas": [
+   "/configuracoes/pca"
+  ],
+  "itens": [
+   "bloco · Plano de Contratações Anual (PCA)"
+  ]
+ },
+ "app/(app)/documentos/ClientPage.tsx": {
+  "telas": [
+   "/documentos"
+  ],
+  "itens": [
+   "ação · Exportar Juntada",
+   "ação · Abrir Processo",
+   "ação · Abrir",
+   "título · Juntadas Exportadas",
+   "opção · Todas as versões",
+   "opção · v{…}",
+   "bloco · Documentos Gerados",
+   "bloco · Total de Documentos",
+   "bloco · Gerados este Mês",
+   "bloco · Gerados em 7 Dias",
+   "opção · Por processo",
+   "opção · Todos os arquivos",
+   "campo · Buscar por número ou objeto do processo",
+   "ação · Todos",
+   "ação · Limpar filtros",
+   "ação · Ver todos os processos",
+   "ação · Abrir o documento",
+   "ação · Abrir {…} de {…}",
+   "título · Gerar Novo Documento",
+   "ação · Selecionar Processo"
+  ]
+ },
+ "app/(app)/documentos/documento/ClientPage.tsx": {
+  "telas": [
+   "/documentos/documento"
+  ],
+  "itens": [
+   "ação · Baixar {…} da versão {…}",
+   "ação · Ver todos os documentos",
+   "bloco · Carregando o documento...",
+   "ação · Documentos",
+   "aviso · {…} v{…} gerado.",
+   "título · {…} v{…} · vigente",
+   "ação · Ver Seções",
+   "ação · Revisar Seções",
+   "ação · Elaborar Documento",
+   "ação · Retificar",
+   "ação · Abrir Processo",
+   "ação · Incluir em Juntada",
+   "ação · Abrir o editor para elaborá-lo",
+   "bloco · Conteúdo",
+   "bloco · Histórico do Texto",
+   "bloco · Errata (facultativa)",
+   "bloco · Arquivos por Geração",
+   "bloco · Juntadas com este Documento"
+  ]
+ },
+ "app/(app)/perfil/page.tsx": {
+  "telas": [
+   "/perfil"
+  ],
+  "itens": [
+   "bloco · Carregando perfil...",
+   "bloco · Meu Perfil",
+   "ação · Enviando...",
+   "ação · Trocar foto",
+   "ação · Adicionar foto",
+   "ação · Remover",
+   "título · Dados Cadastrais",
+   "bloco · Nome completo",
+   "bloco · CPF",
+   "bloco · E-mail",
+   "bloco · Cargo",
+   "bloco · Matrícula",
+   "bloco · Decreto de nomeação",
+   "bloco · Entidade",
+   "bloco · Secretaria"
+  ]
+ },
+ "app/(app)/processos/conferir-divisao/ClientPage.tsx": {
+  "telas": [
+   "/processos/conferir-divisao"
+  ],
+  "itens": [
+   "ação · Voltar ao Processo",
+   "bloco · Carregando o documento feito fora...",
+   "aviso · O arquivo não tem texto selecionável, como um PDF digitalizado. Ele fica guardado como chegou, e {…} {…} se escreve no editor.",
+   "ação · Dividir Nesta Minuta",
+   "bloco · Dividindo o documento em seções...",
+   "título · Conferir Divisão d{…} {…}",
+   "ação · Conferir Depois e Seguir para {…} {…}",
+   "ação · Conferir Depois"
+  ]
+ },
+ "app/(app)/processos/detalhe/ClientPage.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Retificado Fora",
+   "bloco · Carregando processo...",
+   "aviso · Carregando...",
+   "ação · Visualizar Documento",
+   "ação · Ver Seções",
+   "ação · Revisar Seções",
+   "ação · Retificar",
+   "ação · Ver Seções",
+   "ação · Revisar e Gerar",
+   "ação · Revisar Seções",
+   "ação · Abrir {…}",
+   "ação · Continuar {…}",
+   "ação · Elaborar {…}",
+   "ação · Anexar Nova Revisão",
+   "ação · Anexar Documento Feito Fora",
+   "ação · Anexar Versão Anterior",
+   "ação · Retirar do processo",
+   "ação · Voltar aos Processos",
+   "aviso · Processo {…} por decisão da autoridade. Só leitura e download. Reabrir Processo",
+   "aviso · Processo encerrado. Só leitura e download. Reabrir Processo",
+   "ação · Reabrir Processo",
+   "ação · Editar Dados",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar",
+   "bloco · Descrição do Processo",
+   "bloco · Número do Processo no Órgão",
+   "campo · Ex: 004321/2025",
+   "bloco · Data de Abertura no Órgão",
+   "bloco · Status",
+   "bloco · Valor Estimado",
+   "bloco · Última Movimentação",
+   "bloco · Modalidade",
+   "bloco · Secretaria",
+   "bloco · Responsável",
+   "bloco · Fundamento da Dispensa",
+   "opção · Não declarado",
+   "aviso · Entram para elaboração: {…}. Continuam, sem serem exigidos: {…}. Retire-os se não forem usados.",
+   "aviso · Nenhum documento novo. Continuam, sem serem exigidos: {…}. Retire-os se não forem usados.",
+   "bloco · Natureza do Objeto",
+   "bloco · Objeto da Demanda",
+   "campo · Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios...",
+   "título · Demanda Consolidada",
+   "título · Documentos do Processo",
+   "ação · Exportar Juntada",
+   "ação · Ver em Documentos",
+   "aviso · Nenhum documento no processo.Adicione um acima.",
+   "ação · Encerrando...",
+   "ação · Encerrar Processo",
+   "ação · Abrir Processo Novo",
+   "título · Trilha do Processo"
+  ]
+ },
+ "app/(app)/processos/documento/ClientPage.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · IA",
+   "opção · IA",
+   "opção · Onde se lê",
+   "opção · Cálculo",
+   "opção · IA",
+   "bloco · Carregando {…}...",
+   "ação · Voltar ao Processo",
+   "opção · Texto da minuta",
+   "opção · Modelo anterior: {…}",
+   "bloco · Editor de Documento: {…}",
+   "ação · Voltar ao Processo",
+   "ação · Trocar Modelo",
+   "bloco · Progresso {…}",
+   "ação · {…} Adicional {…}",
+   "ação · {…} Dispensada {…}",
+   "ação · {…} Opt. {…}",
+   "ação · Revisão e Geração Etapa",
+   "título · Revisão e Geração",
+   "aviso · Salvando...",
+   "aviso · Salvo",
+   "aviso · Alterações por salvar",
+   "aviso · O texto é salvo ao avançar, ao trocar de seção e ao sair do editor. Ctrl+S salva sem avançar.",
+   "aviso · Retificando a v{…} do {…}. Ao terminar, conclua em Revisão e Geração .",
+   "ação · Revisão e Geração",
+   "bloco · Preencha o conteúdo desta seção...",
+   "bloco · Textos Sem Seção Correspondente",
+   "ação · ← Seção Anterior",
+   "ação · Avançar sem Aprovar",
+   "ação · Próxima Seção →",
+   "ação · Salvar e Avançar →",
+   "ação · Avançar →",
+   "ação · Aprovar e Avançar →"
+  ]
+ },
+ "app/(app)/processos/manifestacoes/ClientPage.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "ação · Voltar ao Processo",
+   "título · Manifestações do Processo",
+   "ação · Anexar Manifestação",
+   "aviso · Nenhuma manifestação anexada. Anexe o parecer ou o despacho que o processo recebeu para registrar o que ele pede.",
+   "ação · Ocultar excluídas",
+   "ação · Excluídas ({…})",
+   "ação · {…} · 1 apontamento Excluída {…}",
+   "ação · {…} · 1 apontamento Sem apontamento a responder {…}",
+   "ação · {…} · {…} apontamentos Excluída {…}",
+   "ação · {…} · {…} apontamentos Sem apontamento a responder {…}",
+   "ação · 1 apontamento Excluída {…}",
+   "ação · 1 apontamento Sem apontamento a responder {…}",
+   "ação · {…} apontamentos Excluída {…}",
+   "ação · {…} apontamentos Sem apontamento a responder {…}"
+  ]
+ },
+ "app/(app)/processos/page.tsx": {
+  "telas": [
+   "/processos"
+  ],
+  "itens": [
+   "opção · Todos",
+   "ação · Incorporar Processo",
+   "ação · Novo Processo",
+   "bloco · Processos Ativos",
+   "bloco · Em Elaboração",
+   "bloco · Prontos para Encerrar",
+   "bloco · Documentos Gerados",
+   "título · Processos de Contratação",
+   "campo · Buscar por objeto ou número..."
+  ]
+ },
+ "app/(app)/processos/processo-novo/ClientPage.tsx": {
+  "telas": [
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "ação · Voltar ao Processo Antigo"
+  ]
+ },
+ "app/(app)/processos/retificado-fora/ClientPage.tsx": {
+  "telas": [
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "bloco · Carregando o documento...",
+   "título · Arquivos Enviados",
+   "aviso · {…} {…} ainda não tem versão feita na plataforma. Antes da primeira versão, o documento feito fora entra como versão 0.",
+   "ação · Voltar ao Processo",
+   "título · Retificado Fora: {…}",
+   "título · Arquivo Retificado",
+   "campo · Clique para selecionar o {…} retificado fora",
+   "ação · Enviando...",
+   "ação · Enviar Arquivo",
+   "bloco · Revisões enviadas",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}, revisão {…}",
+   "bloco · Dividindo o arquivo nas seções...",
+   "opção · Comparando...",
+   "opção · Comparar com a v{…}",
+   "título · Conferir a Divisão da Revisão {…}",
+   "bloco · Na v{…}",
+   "bloco · Na v{…}",
+   "título · Comparação com a v{…}",
+   "aviso · O arquivo tem o mesmo texto da v{…} nas seções que recebe: não há o que retificar.",
+   "título · Retificação (v{…})",
+   "ação · Retificação: {…}",
+   "campo · Ex: o prazo de entrega da seção 4 constava como 15 dias e o correto é 5 dias úteis.",
+   "aviso · O rascunho tem alteração que ainda não virou versão em: {…} . Aceito como essas seções ficam na v{…}",
+   "ação · Gravando...",
+   "ação · Confirmar a v{…}"
+  ]
+ },
+ "app/(auth)/login/page.tsx": {
+  "telas": [
+   "/login"
+  ],
+  "itens": [
+   "bloco · GeraDocs",
+   "título · Acesse sua conta",
+   "aviso · Sua sessão expirou. Entre novamente para continuar.",
+   "campo · Senha",
+   "campo · Sua senha",
+   "ação · Esqueci minha senha",
+   "ação · Entrando...",
+   "ação · Entrar",
+   "título · Verifique seu e-mail",
+   "ação · Voltar ao login",
+   "título · Recuperar senha",
+   "campo · E-mail",
+   "campo · seu.email@prefeitura.gov.br",
+   "ação · Enviando...",
+   "ação · Enviar instruções",
+   "ação · ← Voltar ao login",
+   "ação · GeraDocs é uma solução",
+   "bloco · GovPro",
+   "ação · contato@govpro.com.br"
+  ]
+ },
+ "app/(auth)/redefinir-senha/RedefinirSenha.tsx": {
+  "telas": [
+   "/redefinir-senha"
+  ],
+  "itens": [
+   "bloco · GeraDocs",
+   "título · Senha Redefinida",
+   "ação · Ir Para o Login",
+   "ação · Ir Para o Login",
+   "título · Redefinir Senha",
+   "campo · Nova Senha",
+   "campo · Confirmar Nova Senha",
+   "ação · Salvando...",
+   "ação · Salvar Nova Senha",
+   "ação · ← Voltar ao login",
+   "bloco · GovPro"
+  ]
+ },
+ "app/not-found.tsx": {
+  "telas": [],
+  "itens": [
+   "título · Página Não Encontrada",
+   "ação · Ir para o Início",
+   "ação · Ir para o Sistema"
+  ]
+ },
+ "app/page.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "ação · Ir para o conteúdo"
+  ]
+ },
+ "components/admin/cadastro-de-servidor.tsx": {
+  "telas": [
+   "/admin/servidores",
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "campo · Nome Completo",
+   "campo · Nome do servidor",
+   "campo · CPF",
+   "campo · E-mail",
+   "campo · email@prefeitura.gov.br",
+   "campo · Cargo",
+   "campo · Ex: Servidor de Compras",
+   "campo · Matrícula",
+   "campo · Ex: MAT-4471",
+   "campo · Decreto de Nomeação",
+   "campo · Ex: Decreto 1.234/2026",
+   "campo · Perfil de Acesso",
+   "campo · Perfil de Acesso",
+   "campo · Entidade",
+   "campo · Entidade",
+   "opção · Selecione a entidade...",
+   "opção · {…} (limite atingido)",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Cadastrar"
+  ]
+ },
+ "components/admin/cartao-da-entidade.tsx": {
+  "telas": [
+   "/admin/entidades"
+  ],
+  "itens": [
+   "ação · Editar",
+   "bloco · Ações de {…}",
+   "opção · Desativar",
+   "bloco · Usuários do plano",
+   "bloco · Teto mensal de IA",
+   "bloco · Aproveitamento da IA",
+   "bloco · Documentos de fora",
+   "ação · Abrir Servidores",
+   "ação · Fechar",
+   "ação · Manter",
+   "ação · Desativando...",
+   "ação · Desativar"
+  ]
+ },
+ "components/admin/credenciais-iniciais.tsx": {
+  "telas": [
+   "/admin/servidores",
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "ação · {…} copiado",
+   "ação · Copiar {…}",
+   "ação · Voltar",
+   "ação · Fechar sem Copiar",
+   "ação · Mensagem Copiada",
+   "ação · Copiar Mensagem para Envio",
+   "ação · Já anotei"
+  ]
+ },
+ "components/admin/ficha-do-servidor.tsx": {
+  "telas": [
+   "/admin/servidores"
+  ],
+  "itens": [
+   "ação · Fechar ficha do servidor",
+   "ação · Ocultar o CPF de {…}",
+   "ação · Ver o CPF completo de {…}",
+   "bloco · E-mail",
+   "bloco · Matrícula",
+   "bloco · Decreto de nomeação",
+   "bloco · Entidade",
+   "bloco · Último acesso",
+   "bloco · Senha Redefinida",
+   "ação · Redefinindo...",
+   "ação · Redefinir senha",
+   "ação · Cancelar",
+   "ação · Redefinir senha"
+  ]
+ },
+ "components/admin/formulario-da-entidade.tsx": {
+  "telas": [
+   "/admin/entidades"
+  ],
+  "itens": [
+   "título · Editar Entidade",
+   "campo · Nome da Entidade",
+   "campo · Limite de Usuários",
+   "campo · Teto Mensal de IA",
+   "campo · Documentos de Fora, em MB",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar"
+  ]
+ },
+ "components/configuracoes/dados-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "bloco · Carregando os dados do órgão...",
+   "campo · Número de servidores do órgão",
+   "campo · Ex.: 120",
+   "campo · Média de processos por mês",
+   "campo · Ex.: 6",
+   "ação · Salvando...",
+   "ação · Salvar"
+  ]
+ },
+ "components/configuracoes/formulario-da-secretaria.tsx": {
+  "telas": [
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "título · Editar Secretaria",
+   "título · Nova Secretaria",
+   "campo · Nome da secretaria",
+   "campo · Ex.: Secretaria de Cultura e Turismo",
+   "bloco · Contato e Unidade Gestora",
+   "campo · E-mail institucional",
+   "campo · Ex.: saude@municipio.es.gov.br",
+   "campo · UG (unidade gestora)",
+   "campo · Ex.: 020101",
+   "campo · Endereço",
+   "campo · Ex.: Rua Central, 10, Centro",
+   "bloco · Secretário Responsável",
+   "campo · Nome do secretário",
+   "campo · Ex.: Ana Souza",
+   "campo · CPF do secretário",
+   "campo · Atual: {…}. Digite para trocar",
+   "campo · Ex.: 000.000.000-00",
+   "campo · Decreto de nomeação",
+   "campo · Ex.: Decreto nº 1.234, de 02/01/2025",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar Alterações",
+   "ação · Cadastrar Secretaria"
+  ]
+ },
+ "components/configuracoes/importar-pca.tsx": {
+  "telas": [
+   "/configuracoes/pca"
+  ],
+  "itens": [
+   "bloco · Importar Plano",
+   "campo · Exercício",
+   "ação · Trocar planilha",
+   "ação · Escolher planilha",
+   "aviso · Já existe um PCA de {…}. {…} · {…} itens · importado por {…} em {…}. Importar substitui esse plano.",
+   "aviso · Não foi possível importar o plano.",
+   "ação · Indexando...",
+   "ação · Importar e indexar",
+   "bloco · Planos Anexados",
+   "bloco · Consultando os planos do órgão...",
+   "aviso · Nenhum PCA importado ainda.",
+   "aviso · Falta o PCA de {…}, usado pelos processos deste ano.",
+   "ação · Baixando...",
+   "ação · Baixar"
+  ]
+ },
+ "components/configuracoes/prontidao-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/prontidao"
+  ],
+  "itens": [
+   "bloco · Prontidão do Órgão",
+   "ação · Conferindo...",
+   "ação · Conferir de Novo",
+   "bloco · Conferindo a prontidão do órgão...",
+   "aviso · {…} Quem atualiza é o GeraDocs. O órgão não precisa fazer nada.",
+   "bloco · Obrigatórios",
+   "bloco · Itens obrigatórios prontos",
+   "bloco · Itens obrigatórios",
+   "bloco · Opcionais",
+   "bloco · Itens opcionais prontos",
+   "bloco · Itens opcionais",
+   "ação · Abrir {…}"
+  ]
+ },
+ "components/configuracoes/secretarias-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "ação · Editar",
+   "ação · Completar Ficha",
+   "ação · Remover",
+   "ação · Remover {…}",
+   "bloco · E-mail institucional",
+   "bloco · UG",
+   "bloco · Endereço",
+   "bloco · Secretário",
+   "bloco · Decreto de nomeação",
+   "ação · Manter",
+   "ação · Desativando...",
+   "ação · Desativar",
+   "bloco · Secretarias",
+   "bloco · Carregando as secretarias...",
+   "bloco · Secretarias",
+   "ação · Nova Secretaria",
+   "bloco · Secretarias"
+  ]
+ },
+ "components/configuracoes/timbre-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "bloco · Timbre",
+   "bloco · Carregando o timbre...",
+   "bloco · Timbre",
+   "bloco · Timbre",
+   "ação · Enviando...",
+   "ação · Substituir",
+   "ação · Remover",
+   "campo · Clique para selecionar ou arraste o brasão",
+   "bloco · Variáveis",
+   "ação · Salvando...",
+   "ação · Salvar Cabeçalho e Rodapé"
+  ]
+ },
+ "components/configuracoes/usuarios-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/equipe"
+  ],
+  "itens": [
+   "bloco · Usuários",
+   "ação · Adicionar Servidor",
+   "bloco · Credenciais de Primeiro Acesso",
+   "bloco · Adicionar Servidor à Entidade"
+  ]
+ },
+ "components/documentos/alternativas-propostas.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Alternativas Propostas pela IA",
+   "ação · Propondo...",
+   "ação · Propor Outras",
+   "ação · Propor Alternativas com IA",
+   "bloco · A IA está montando as alternativas... aguarde.",
+   "aviso · Não foi possível carregar as propostas. Recarregue a página.",
+   "campo · Nome da alternativa",
+   "campo · Descrição da solução",
+   "campo · Vantagens",
+   "campo · Limitações",
+   "campo · Fonte ou referência consultada",
+   "ação · Aceitando... {…}",
+   "ação · Aceitar {…}",
+   "ação · Cancelar Edição {…}",
+   "ação · Editar Antes de Aceitar {…}",
+   "ação · Descartar {…}"
+  ]
+ },
+ "components/documentos/anexos-do-arquivo.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "aviso · Anexos ao final do {…}: .",
+   "aviso · Fora do arquivo por ainda não terem versão gerada: .",
+   "aviso · Fora do arquivo por ainda não ter versão gerada: .",
+   "aviso · Registro de preços: anexe à parte a minuta da Ata. A plataforma ainda não gera esse documento."
+  ]
+ },
+ "components/documentos/apontamentos-da-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "aviso · Não foi possível ler os apontamentos deste documento. Recarregue a página.",
+   "título · Apontamentos desta seção",
+   "ação · Aplicar Onde se Lê",
+   "ação · Vincular a esta seção",
+   "ação · Marcar como atendido",
+   "ação · Atender com IA",
+   "bloco · A IA está revisando o texto... aguarde.",
+   "título · Revisão da IA para atender",
+   "aviso · A IA não mudou o texto. Retifique à mão ou descarte a revisão.",
+   "aviso · Faltam dados para atender por completo: {…}",
+   "ação · Aplicar ao texto",
+   "ação · Descartar",
+   "título · Troca do Onde se Lê",
+   "ação · Aplicar ao texto",
+   "ação · Descartar",
+   "aviso · O texto salvo veio da revisão para atender o item {…}. Se ele atende, marque como atendido. Marcar como atendido Agora não {…}",
+   "aviso · O texto salvo veio da revisão para atender os itens {…}. Se ele atende, marque como atendido. Marcar como atendido Agora não {…}",
+   "ação · Marcar como atendido",
+   "ação · Agora não",
+   "bloco · Marcando..."
+  ]
+ },
+ "components/documentos/atalhos-da-pesquisa.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Buscar em Todo o País",
+   "ação · Pedir a Fornecedores",
+   "ação · Ver os Preços de {…}"
+  ]
+ },
+ "components/documentos/avisos-de-norma.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Comparar Redações",
+   "ação · Retificar a Seção",
+   "ação · Registrando...",
+   "ação · Manter Como Está"
+  ]
+ },
+ "components/documentos/avisos-do-texto.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Avisos do Texto ({…})",
+   "ação · Levando...",
+   "ação · Levar ao Painel",
+   "ação · Registrando...",
+   "ação · Ciente",
+   "título · Avisos de Coerência ({…})",
+   "ação · Ir para a Seção",
+   "ação · Registrando...",
+   "ação · Ciente",
+   "título · Avisos da Pesquisa de Preços ({…})",
+   "ação · Abrir a Cotação"
+  ]
+ },
+ "components/documentos/baixar-arquivos.tsx": {
+  "telas": [
+   "/documentos",
+   "/documentos/documento"
+  ],
+  "itens": [
+   "ação · Baixar {…} de {…}"
+  ]
+ },
+ "components/documentos/base-documental.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Fechar",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}",
+   "campo · Ex.: prazo de entrega",
+   "ação · Buscando...",
+   "ação · Buscar",
+   "bloco · Achados da busca",
+   "ação · Documentos Incorporados ({…})",
+   "bloco · Documentos Incorporados",
+   "aviso · 1 documento sem texto (digitalizado ou planilha) não é consultado pela IA.",
+   "aviso · {…} documentos sem texto (digitalizados ou planilhas) não são consultados pela IA.",
+   "bloco · Documentos incorporados",
+   "bloco · Ciência dos Documentos Incorporados",
+   "aviso · A lista mudou desde que esta janela abriu. Confira e confirme de novo.",
+   "ação · Cancelar",
+   "ação · Registrando...",
+   "ação · Dar Ciência e Redigir"
+  ]
+ },
+ "components/documentos/busca-de-precos.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Fechar",
+   "campo · Item Pesquisado",
+   "campo · Selecione o item...",
+   "campo · Tipo do Item",
+   "opção · Material ou serviço",
+   "campo · Código do Catálogo",
+   "campo · Ex: 461819",
+   "campo · Tipo do Código",
+   "opção · Material ou serviço",
+   "campo · Texto da Busca",
+   "campo · Ex: papel sulfite a4 75g",
+   "ação · Ver Sugestões de Código",
+   "campo · Procurar no Catálogo",
+   "campo · Ex: papel sulfite a4 75g",
+   "ação · Procurar",
+   "bloco · Procurando os códigos e contando os preços de cada um...",
+   "aviso · A base pública ainda está respondendo. As contagens chegam em instantes, sem recarregar a tela.",
+   "bloco · Sugestões de Código",
+   "ação · Usar o Código {…}",
+   "ação · Mostrar Todas ({…})",
+   "campo · Compras Pesquisadas",
+   "campo · UF do Órgão Comprador",
+   "campo · Período",
+   "campo · Esfera",
+   "ação · Buscando...",
+   "ação · Buscar",
+   "bloco · Procurando nas compras do PNCP...",
+   "bloco · Consultando a base pública...",
+   "ação · Buscar em Todo o País",
+   "ação · Trocar Município",
+   "ação · Informar Município",
+   "campo · Procurar Município",
+   "campo · Ex: Vitória",
+   "ação · Procurar",
+   "ação · Cancelar",
+   "bloco · Procurando os municípios...",
+   "bloco · Municípios",
+   "ação · Usar {…}",
+   "aviso · A base respondeu só uma parte da consulta.",
+   "aviso · A base pública não respondeu. O preço digitado segue funcionando.",
+   "bloco · Consultando o PNCP. Os preços aparecem aqui assim que chegarem.",
+   "aviso · Não veio preço de {…} com estas palavras. Estes são de outros estados.",
+   "aviso · Não veio preço do estado com estas palavras. Estes são de outros estados.",
+   "aviso · A IA está marcando os candidatos...",
+   "bloco · Contratações Encontradas",
+   "bloco · Preços Encontrados",
+   "ação · Mostrar Mais {…}",
+   "ação · Importando e conferindo...",
+   "ação · Importar 1 Preço",
+   "ação · Importar {…} Preços",
+   "ação · Ver a compra",
+   "ação · Ver a compra de {…} (abre em outra aba)",
+   "ação · Ligar a contratação de {…} de {…}",
+   "ação · Ligar a contratação de {…}: {…}",
+   "ação · Ver a Ata",
+   "ação · Ver a Ata {…} (abre em outra aba)",
+   "campo · Qual Ata?",
+   "campo · Número da Ata na Compra",
+   "campo · Ex: 25",
+   "ação · Conferindo no PNCP...",
+   "ação · Confirmar",
+   "ação · Cancelar",
+   "ação · Informar a Ata a compra de {…}",
+   "ação · Usar como Alternativa a compra de {…}"
+  ]
+ },
+ "components/documentos/buscas-realizadas.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Tentar de Novo",
+   "opção · Ver Buscas",
+   "bloco · Buscas realizadas"
+  ]
+ },
+ "components/documentos/calculo-da-quantidade.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Cálculo da Quantidade",
+   "ação · Levar a Memória ao Texto",
+   "ação · Fechar",
+   "ação · Ver e Editar os Dados",
+   "ação · Calcular a Quantidade",
+   "campo · Método",
+   "opção · {…} (sugerido pelo objeto)",
+   "bloco · Locais atendidos",
+   "campo · Local ou unidade {…}",
+   "campo · Secretaria de Educação",
+   "ação · Remover o local {…}",
+   "ação · Adicionar Local",
+   "campo · Fonte: {…}",
+   "campo · Unidade do resultado (opcional)",
+   "campo · Margem de segurança (%, opcional)",
+   "campo · Motivo da margem",
+   "ação · Calculando...",
+   "ação · Calcular",
+   "ação · Retirar o Cálculo",
+   "aviso · Falta para fechar a conta:",
+   "aviso · Quantidade calculada: {…}"
+  ]
+ },
+ "components/documentos/caminhos-da-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Dados do processo",
+   "ação · Gerando com IA...",
+   "ação · Gerar com IA",
+   "ação · Completar com IA",
+   "ação · Mantém o texto da seção e acrescenta o que falta, como sugestão a conferir.",
+   "ação · Sem IA: {…}",
+   "bloco · Escrevendo a seção",
+   "ação · Preencher com",
+   "ação · Acrescenta ao fim do texto",
+   "ação · Substitui o texto da seção",
+   "ação · Sem IA: {…}",
+   "ação · Desfazer",
+   "ação · Desfazer",
+   "ação · Descartar",
+   "ação · Manter",
+   "ação · Descartar rascunho",
+   "ação · {…} Ocultar detalhes",
+   "ação · {…} Ver detalhes",
+   "bloco · Fontes não integradas",
+   "bloco · Lacunas no DFD",
+   "bloco · Seções lidas",
+   "bloco · Dados de origem"
+  ]
+ },
+ "components/documentos/clausulas-condicionais.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Cláusulas Condicionais da Minuta",
+   "aviso · {…} do texto. Ele ainda não foi salvo. Desfazer",
+   "ação · Desfazer",
+   "bloco · Procurando as cláusulas condicionais...",
+   "ação · Tentar de Novo",
+   "ação · Analisando...",
+   "ação · Sugerir de Novo com IA",
+   "ação · Sugerir com IA",
+   "ação · Marcar as Sugeridas ({…})",
+   "aviso · Você marcou todas as alternativas de um mesmo assunto. Deixe uma, se ele fizer parte da contratação.",
+   "ação · Tirando...",
+   "ação · Tirar {…}"
+  ]
+ },
+ "components/documentos/cnpjs-do-orgao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "bloco · Carregando os CNPJs do órgão...",
+   "ação · Informar CNPJs",
+   "ação · Alterar CNPJs",
+   "campo · CNPJ do Órgão",
+   "ação · Adicionar",
+   "ação · Salvando...",
+   "ação · Salvar CNPJs",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/conferencia-da-pesquisa.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Conferir a Modalidade",
+   "campo · Escreva a justificativa. Ela vai para a Cotação e para a trilha do processo.",
+   "ação · Salvar Justificativa",
+   "ação · Retirar",
+   "ação · Sim",
+   "ação · Não",
+   "título · Conferência da Pesquisa de Preços",
+   "aviso · O que ficou pendente:",
+   "aviso · Para gerar a versão final, resolva nas seções da Cotação:"
+  ]
+ },
+ "components/documentos/conteudo-do-documento.tsx": {
+  "telas": [
+   "/documentos/documento"
+  ],
+  "itens": [
+   "bloco · Conteúdo gerado"
+  ]
+ },
+ "components/documentos/contratacoes-da-alternativa.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Contratações Ligadas({…})",
+   "título · Contratações Ligadas",
+   "ação · Ligar Contratação a {…}",
+   "bloco · Contratações",
+   "ação · Mostrar Todas ({…})",
+   "ação · Ver a compra",
+   "ação · Ver a compra de {…} (abre em outra aba)",
+   "ação · Desligar a contratação de {…}"
+  ]
+ },
+ "components/documentos/copia-do-registro.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Baixando...",
+   "ação · Baixar Cópia do Registro",
+   "aviso · O CPF saiu coberto. O SHA-256 é o do registro original."
+  ]
+ },
+ "components/documentos/dados-do-orgao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · 1 Dado que Só o Órgão Tem",
+   "título · {…} Dados que Só o Órgão Tem",
+   "ação · Já Está Resolvido",
+   "ação · Gerando...",
+   "ação · Gerar com as Respostas"
+  ]
+ },
+ "components/documentos/dispensa-de-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Editar",
+   "ação · Desfazer dispensa",
+   "ação · Dispensar esta seção",
+   "campo · Ex: contratação de item único, sem métrica de resultado aplicável.",
+   "ação · Salvando...",
+   "ação · Registrar dispensa",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/documento-da-coleta.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Anexando...",
+   "ação · Substituir",
+   "ação · Anexando...",
+   "ação · Anexar comprovante"
+  ]
+ },
+ "components/documentos/elaboracao-do-documento.tsx": {
+  "telas": [
+   "/processos/documento",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "campo · Nome",
+   "campo · CPF",
+   "ação · Trocar Servidor",
+   "campo · Servidor que elaborou",
+   "campo · Busque pelo nome, cargo ou matrícula",
+   "aviso · Carregando os servidores...",
+   "ação · Tentar Novamente",
+   "ação · CPF {…}",
+   "título · Responsável pela Elaboração",
+   "ação · Eu Mesmo",
+   "ação · Servidor do Órgão",
+   "ação · Pessoa Externa",
+   "campo · Nome de quem elaborou",
+   "campo · Ex.: José Pereira",
+   "campo · CPF",
+   "opção · Manter: {…}",
+   "opção · Sem {…}",
+   "opção · Digitar {…} que não está em Normas do Órgão",
+   "campo · Ex.: {…} nº 77, de 02/01/2026"
+  ]
+ },
+ "components/documentos/errata-do-documento.tsx": {
+  "telas": [
+   "/documentos/documento"
+  ],
+  "itens": [
+   "opção · v0 · Versão 0 feita fora (revisão {…})",
+   "opção · v{…} · {…}",
+   "opção · Selecione...",
+   "opção · Selecione...",
+   "aviso · Sem diferenças entre as versões.",
+   "ação · Limpar comparação"
+  ]
+ },
+ "components/documentos/estado-da-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Pedir Validação Técnica",
+   "ação · Localizar",
+   "ação · Retirar Pedido",
+   "campo · Setor de TI: configuração mínima dos equipamentos",
+   "ação · Registrar",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/estimativa-do-processo.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "campo · Forma de Cálculo",
+   "campo · Forma declarada no processo",
+   "opção · Selecione a forma de cálculo...",
+   "campo · Fonte de Pesquisa de Preços",
+   "aviso · {…} já foi gerado e não muda sozinho: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foi gerado e não muda sozinho: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "aviso · {…} já foi gerado e não muda sozinhos: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foi gerado e não muda sozinhos: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "aviso · {…} já foi gerado e não mudam sozinho: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foi gerado e não mudam sozinho: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "aviso · {…} já foi gerado e não mudam sozinhos: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foi gerado e não mudam sozinhos: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "aviso · {…} já foram gerados e não muda sozinho: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foram gerados e não muda sozinho: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "aviso · {…} já foram gerados e não muda sozinhos: retifique depois da troca. {…} Gravando... Manter a Atual",
+   "aviso · {…} já foram gerados e não muda sozinhos: retifique depois da troca. {…} Trocar a Forma de Cálculo Manter a Atual",
+   "ação · Gravando...",
+   "ação · Trocar a Forma de Cálculo",
+   "ação · Manter a Atual",
+   "ação · Incluir na Memória",
+   "ação · Atualizar a Memória"
+  ]
+ },
+ "components/documentos/estrutura-do-documento.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Salvar título",
+   "ação · Cancelar edição do título",
+   "ação · Renomear",
+   "ação · Subir",
+   "ação · Descer",
+   "ação · Excluir",
+   "ação · Acrescentar seção",
+   "campo · Ex: Memória de cálculo do quantitativo",
+   "opção · Selecione a seção...",
+   "opção · Subtópico da seção escolhida",
+   "opção · Seção nova logo depois dela",
+   "ação · Acrescentando...",
+   "ação · Acrescentar",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/etapa-final.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "aviso · Não foi possível ler a conferência da pesquisa de preços. Recarregue a página para vê-la.",
+   "aviso · Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar.",
+   "aviso · Não foi possível ler os avisos do texto. Recarregue a página para vê-los.",
+   "aviso · Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los.",
+   "aviso · Objeto da Demanda em branco: o OBJETO sai com a descrição do processo. Preencher na capa",
+   "ação · Preencher na capa",
+   "aviso · Retificado fora da plataforma? Envie o arquivo e ele vira a v{…} depois da conferência.",
+   "ação · Envie o arquivo",
+   "ação · Visualizar Documento",
+   "ação · Gerando v{…}...",
+   "ação · Retificar e Gerar v{…}",
+   "ação · Regerar {…}",
+   "ação · Gerar v{…}",
+   "ação · Gerando {…}...",
+   "ação · Incorporar e Gerar {…}",
+   "ação · Retificar e Gerar {…}",
+   "ação · Finalizar e Gerar {…}",
+   "bloco · Texto do documento",
+   "ação · Visualizar Documento"
+  ]
+ },
+ "components/documentos/fonte-publicada.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "campo · Selecione...",
+   "campo · Ex: Tabela SUS (SIGTAP)",
+   "campo · Ex: Guia da Farmácia",
+   "campo · Ex: Loja Exemplo",
+   "campo · Código na Tabela",
+   "campo · Ex: 88309",
+   "campo · UF da Tabela",
+   "campo · Mês de Referência",
+   "campo · mm/aaaa",
+   "campo · Encargos Sociais",
+   "campo · Selecione...",
+   "campo · Endereço da Página",
+   "campo · Ex: https://www.loja.com.br/produto"
+  ]
+ },
+ "components/documentos/itens-da-solucao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · O que se Cota",
+   "ação · Cotar Outros Itens",
+   "ação · Alterar Itens",
+   "bloco · Carregando os itens dos DFDs...",
+   "aviso · Não foi possível carregar os itens dos DFDs. Recarregue a página. Fechar",
+   "ação · Fechar",
+   "título · O que se Cota",
+   "ação · Lendo o Processo...",
+   "ação · Propor com IA",
+   "aviso · Proposta da IA. Confira cada item e a conta antes de salvar. Desfazer",
+   "ação · Desfazer",
+   "ação · Salvando...",
+   "ação · Salvar Itens",
+   "ação · Adicionar Item",
+   "ação · Cancelar",
+   "campo · Descrição",
+   "campo · Ex: Página impressa em preto e branco",
+   "campo · Unidade",
+   "campo · Quantidade",
+   "campo · CATMAT/CATSER",
+   "campo · Conta da quantidade",
+   "campo · Ex: 40 × 2.500 = 100.000 (toners vezes páginas por toner)",
+   "ação · Remover Item"
+  ]
+ },
+ "components/documentos/juntadas-exportadas.tsx": {
+  "telas": [
+   "/documentos",
+   "/documentos/documento"
+  ],
+  "itens": [
+   "ação · Baixando...",
+   "ação · Baixar de novo",
+   "ação · Baixar de novo {…}"
+  ]
+ },
+ "components/documentos/justificativa-da-minuta.tsx": {
+  "telas": [
+   "/processos/detalhe",
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Editar Justificativa",
+   "ação · Salvando...",
+   "ação · Salvar Justificativa",
+   "ação · Cancelar",
+   "opção · Ver",
+   "opção · Justificar",
+   "bloco · Justificativa da Alteração",
+   "título · Minuta da AGU",
+   "aviso · Há minuta da AGU para este documento, e ele não a segue. Justifique ({…}) ou troque o modelo.",
+   "bloco · Justificativa de Não Utilização da Minuta",
+   "ação · Abrir Seção"
+  ]
+ },
+ "components/documentos/leitura-da-ata-na-alternativa.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Na ATA",
+   "opção · Quantidade Menor que a do Processo",
+   "opção · Confira a Quantidade",
+   "opção · Não Localizado na ATA",
+   "opção · Não Comparado",
+   "aviso · No PNCP: ATA {…}, {…}, vigente até {…}. {…}",
+   "campo · Alternativa de Mercado",
+   "campo · Órgão Gerenciador",
+   "campo · Número da ATA",
+   "campo · Ex: 12/2026",
+   "campo · Vigente até",
+   "campo · Objeto da ATA",
+   "ação · Guardando...",
+   "ação · Guardar na Alternativa",
+   "aviso · Não foi possível carregar as leituras de ATA guardadas. Recarregue a página.",
+   "título · Leituras de ATA Guardadas",
+   "ação · Tirar Leitura"
+  ]
+ },
+ "components/documentos/modelo-do-documento.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Modelo do Documento",
+   "ação · Aplicando...",
+   "ação · Usar Esta Minuta",
+   "título · Trocar Modelo",
+   "bloco · Conferindo o texto já escrito...",
+   "aviso · Não foi possível conferir o texto já escrito.",
+   "aviso · A versão {…} já foi gerada. A próxima geração será a retificação, no novo modelo.",
+   "ação · Cancelar",
+   "ação · Trocando...",
+   "ação · Trocar Modelo"
+  ]
+ },
+ "components/documentos/nova-versao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Incorporação",
+   "ação · Retificação: {…}",
+   "aviso · O {…} mudou de modelo desde a v{…}: a nova versão só pode ser concluída como retificação.",
+   "aviso · Sem edições desde a v{…}: a nova versão sairá com o mesmo texto.",
+   "ação · Regeração",
+   "ação · Retificação: {…}",
+   "campo · Ex: o valor estimado da seção 5 constava como R$ 150.000,00 e o correto é R$ 105.000,00."
+  ]
+ },
+ "components/documentos/orientacao-da-ia.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "campo · Ex.: entrega em lotes mensais; escolas rurais sem armazenamento."
+  ]
+ },
+ "components/documentos/origem-da-alternativa.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · {…} (abre em outra aba)"
+  ]
+ },
+ "components/documentos/origens-da-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Origens que Mudaram ({…})",
+   "opção · Ver a Mudança",
+   "bloco · Quando a IA leu",
+   "bloco · Quando foi trazido",
+   "bloco · Agora",
+   "ação · Ir para a Seção",
+   "ação · Trazer de Novo",
+   "ação · Registrando...",
+   "ação · Manter o Texto"
+  ]
+ },
+ "components/documentos/paineis-da-cotacao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Outra fonte",
+   "opção · Parâmetro prioritário · Art. 23, § 1º, {…}",
+   "opção · Art. 23, § 1º, {…}",
+   "bloco · Consultando os preços coletados...",
+   "aviso · Nenhum preço coletado. Registre-os em Preços Coletados.",
+   "aviso · Nenhuma fonte dos incisos I e II do Art. 23, § 1º, Lei 14.133/21 foi usada (sistemas oficiais de preços e contratações similares). Se o regulamento do órgão as preferir, justifique nesta seção.",
+   "bloco · Preencha o conteúdo desta seção...",
+   "bloco · Consultando os preços coletados...",
+   "ação · Buscar Preços",
+   "ação · Registrar Preço",
+   "bloco · Preencha o conteúdo desta seção...",
+   "ação · Ver o registro",
+   "ação · Ver a compra",
+   "ação · {…} (abre em outra aba)",
+   "ação · Abrir a página",
+   "ação · Abrir a página da fonte {…} (abre em outra aba)",
+   "ação · Corrigir",
+   "ação · Reconferindo...",
+   "ação · Reconferir",
+   "ação · Reconsiderando...",
+   "ação · Reconsiderar",
+   "ação · Desconsiderar",
+   "ação · Retirar",
+   "campo · Motivo de Desconsiderar",
+   "campo · Ex: preço inexequível, muito abaixo dos demais",
+   "ação · Gravando...",
+   "ação · Desconsiderar Preço",
+   "ação · Cancelar",
+   "aviso · O processo ainda não tem itens. Cadastre-os na Demanda Consolidada e volte para registrar os preços. Abrir a Demanda Consolidada",
+   "ação · Abrir a Demanda Consolidada",
+   "aviso · O item passou de {…} para {…} na demanda: confira o valor.",
+   "campo · Item Pesquisado",
+   "opção · Selecione o item...",
+   "campo · Carregando os itens do processo...",
+   "campo · Não foi possível carregar os itens do processo.",
+   "campo · Ex: Papel A4 75 g/m²",
+   "campo · Fonte Consultada",
+   "campo · Preço Obtido",
+   "campo · Data e Hora da Coleta",
+   "campo · Fornecedor ou Origem",
+   "campo · Ex: Papelaria Central Ltda.",
+   "campo · CNPJ ou CPF",
+   "campo · Ex: 12.345.678/0001-90",
+   "campo · Proposta Válida Até",
+   "campo · Observação",
+   "campo · Ex: frete incluído",
+   "ação · Gravando...",
+   "ação · Salvar Correção",
+   "ação · Registrar Preço",
+   "ação · Cancelar",
+   "bloco · Consultando os preços coletados...",
+   "aviso · Nenhum preço coletado. Registre-os em Preços Coletados.",
+   "bloco · Calculando o preço de referência...",
+   "aviso · Item com menos de três preços: justifique a série curta nesta seção.",
+   "aviso · Há preços que destoam da mediana. Mantenha-os, justificando nesta seção, ou desconsidere-os com o motivo em Preços Coletados.",
+   "bloco · Preencha o conteúdo desta seção...",
+   "aviso · Declare a forma de cálculo abaixo para apurar o preço de referência.",
+   "aviso · A forma de cálculo não foi declarada. Sem ela não há preço de referência.",
+   "aviso · Nenhum preço coletado. Registre-os em Preços Coletados.",
+   "bloco · Calculando o preço de referência...",
+   "bloco · Preencha o conteúdo desta seção..."
+  ]
+ },
+ "components/documentos/paineis.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "campo · Descrição da Necessidade",
+   "bloco · Descreva o problema a ser resolvido, e não a solução pretendida...",
+   "bloco · Somando o que as secretarias pediram...",
+   "aviso · Não foi possível carregar a demanda consolidada.",
+   "aviso · Na solução escolhida ({…}), cota-se: {…}.",
+   "aviso · Não foi possível carregar a solução escolhida, e a memória depende dela. Recarregue a página.",
+   "campo · Memória de Cálculo",
+   "bloco · Ex: Quantidade estimada com base no levantamento realizado junto às 30 unidades escolares da rede municipal. Média de 5 equipamentos por unidade, considerando substituição de equipamentos com mais de 8 anos de uso...",
+   "bloco · Somando os itens precificados...",
+   "bloco · Total dos itens precificados",
+   "bloco · Valor declarado no processo",
+   "aviso · Há preços coletados na Cotação. Declare a forma de cálculo abaixo para usá-los na estimativa.",
+   "aviso · Total com o preço preliminar dos DFDs.",
+   "aviso · Total com o preço preliminar dos DFDs, sem preço apurado na Cotação.",
+   "aviso · {…} item(ns) com o preço preliminar do DFD, sem preço apurado na Cotação.",
+   "aviso · Com preço coletado na Cotação e sem preço apurado:",
+   "aviso · Sem preço unitário: {…}.",
+   "campo · Memória de Cálculo",
+   "bloco · Ex: Valor de referência apurado pela mediana de 5 preços coletados no PNCP entre 01/06 e 15/06, desconsiderado 1 preço, com o motivo...",
+   "ação · Fechar",
+   "ação · Anexar ATA",
+   "título · Leitura da Ata de Registro de Preços",
+   "campo · Anexar ATA",
+   "campo · Clique para selecionar a ATA (PDF ou DOCX)"
+  ]
+ },
+ "components/documentos/painel-alternativas-mercado.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Contratações semelhantes",
+   "bloco · Carregando alternativas de mercado...",
+   "título · Alternativas Pesquisadas",
+   "ação · Buscar Atas e Compras Anteriores",
+   "ação · Fechar",
+   "ação · Adicionar Alternativa",
+   "ação · Escolher Esta Solução",
+   "ação · Editar",
+   "ação · Remover",
+   "ação · Solução escolhida pela Administração",
+   "ação · Registrando...",
+   "ação · Registrar Alternativa",
+   "campo · Nome da alternativa",
+   "campo · Ex.: compra, locação ou contratação compartilhada",
+   "campo · Descrição da solução",
+   "campo · Vantagens observadas",
+   "campo · Limitações observadas",
+   "campo · Fonte ou referência consultada",
+   "campo · Ex.: contrato similar, consulta a fornecedor ou catálogo público",
+   "ação · Salvando...",
+   "ação · Salvar Alternativa",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/painel-dotacao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "bloco · Consultando a dotação orçamentária do processo...",
+   "aviso · Nenhuma dotação declarada (Art. 150, Lei 14.133/21). Declare no processo .",
+   "ação · Declare no processo",
+   "bloco · Preencha o conteúdo desta seção..."
+  ]
+ },
+ "components/documentos/painel-pca.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "bloco · Consultando o Plano de Contratações Anual...",
+   "aviso · Não foi possível consultar o PCA.",
+   "aviso · Nenhum PCA de {…} anexado. Anexe em Configurações ou informe o item abaixo.",
+   "ação · Anexe em Configurações",
+   "ação · Procurando no Plano...",
+   "ação · Procurar no Plano com IA",
+   "ação · Corrigir o item informado",
+   "ação · Informar outro item do plano",
+   "ação · Informar o item do PCA",
+   "campo · O que vai para a seção",
+   "bloco · Demonstre a previsão no PCA, ou justifique a contratação não prevista...",
+   "opção · Confirmado por você",
+   "ação · É Este Item",
+   "campo · Item do PCA",
+   "campo · Onde você conferiu",
+   "campo · Ex.: consultado no portal da transparência do município.",
+   "ação · Registrando...",
+   "ação · Registrar item informado",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/pendencias-do-etp.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Pendências para Concluir o ETP",
+   "ação · Preparando...",
+   "ação · Baixar Minuta em {…}"
+  ]
+ },
+ "components/documentos/pesquisa-direta.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Pesquisa Direta com Fornecedores",
+   "ação · Novo Pedido",
+   "bloco · Consultando os pedidos de cotação...",
+   "bloco · Pedidos de cotação",
+   "ação · Baixando...",
+   "ação · Ofício {…}",
+   "ação · Excluir",
+   "bloco · Excluir o {…}",
+   "ação · Excluindo...",
+   "ação · Excluir Pedido",
+   "ação · Cancelar",
+   "ação · Gravando...",
+   "ação · Cancelar",
+   "bloco · Carregando os itens do processo...",
+   "aviso · Não foi possível carregar os itens do processo. Recarregue a página. Fechar",
+   "aviso · O processo ainda não tem itens. Cadastre-os na Demanda Consolidada e volte para gerar o pedido. Fechar",
+   "ação · Fechar",
+   "bloco · Corrigir o pedido nº {…}",
+   "bloco · Novo pedido de cotação",
+   "ação · Sugerir Fornecedores",
+   "campo · Outro motivo, se houver",
+   "campo · Resposta Até",
+   "bloco · Salvar e Gerar Ofício",
+   "bloco · Gerar Ofício",
+   "bloco · Procurando vencedores de compras parecidas no PNCP...",
+   "bloco · Fornecedores sugeridos",
+   "ação · Usar",
+   "bloco · Registrar o envio do pedido nº {…}",
+   "campo · Enviado Em",
+   "campo · Por Onde",
+   "campo · Observação",
+   "campo · Ex: protocolo nº 1234/2026",
+   "bloco · Registrar Envio",
+   "bloco · Registrar que não houve proposta no pedido nº {…}",
+   "campo · O Que Houve",
+   "opção · Não respondeu",
+   "opção · Declinou de cotar",
+   "campo · Data",
+   "campo · Observação",
+   "campo · Ex: cobrado por telefone",
+   "bloco · Registrar",
+   "bloco · Registrar a proposta do pedido nº {…}",
+   "campo · Data da Proposta",
+   "campo · Válida Até",
+   "campo · Quem Assina",
+   "campo · Nome de quem responde pela proposta",
+   "campo · CNPJ ou CPF da Proposta",
+   "campo · Ex: 12.345.678/0001-90",
+   "campo · Arquivo da Proposta",
+   "campo · Observação",
+   "bloco · Registrar Proposta"
+  ]
+ },
+ "components/documentos/precos-antigos.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Ir para a Seção"
+  ]
+ },
+ "components/documentos/retirada-do-preco.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Retirando...",
+   "ação · Confirmar",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/revisao-com-ia.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Revisão com IA",
+   "título · Apontamentos dos Pareceres",
+   "ação · Revisar de Novo",
+   "ação · Revisar com IA",
+   "ação · Atender Apontamentos",
+   "bloco · {…} {…} de {…}: {…}",
+   "ação · Parar",
+   "aviso · com sugestão · sem alteração · não revisada · sem texto",
+   "aviso · com sugestão · sem alteração · não revisadas · sem texto",
+   "aviso · 1 apontamento aberto é do documento, sem seção, e fica fora de Atender Apontamentos. Vincule cada um a uma seção no editor.",
+   "aviso · {…} apontamentos abertos são do documento, sem seção, e ficam fora de Atender Apontamentos. Vincule cada um a uma seção no editor.",
+   "aviso · Não atendidos:",
+   "aviso · Não revisadas, porque a IA revisa seções de até {…} caracteres, sem contar tabelas: {…}. Revise à mão ou tire as alternativas da minuta que não se aplicam.",
+   "aviso · Sem texto, e por isso fora da revisão: {…}. Escreva ou gere essas seções antes de gerar o documento.",
+   "aviso · Não foi possível revisar: {…}.{…}",
+   "aviso · Não foi possível revisar: {…}.",
+   "aviso · Sem alteração, mas com apontamento aberto: {…}. Esta revisão não atende apontamento. {…}",
+   "bloco · Atendendo: {…}",
+   "ação · Atender Apontamentos em {…}"
+  ]
+ },
+ "components/documentos/revisao-da-ata.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Lendo a ATA...",
+   "ação · Revisar de Novo com IA",
+   "ação · Revisar a ATA com IA",
+   "bloco · Lendo a ATA... aguarde.",
+   "aviso · {…} Como a ATA escreve: {…}",
+   "aviso · A ATA é longa, e a IA leu só as partes principais. Confira o restante no documento."
+  ]
+ },
+ "components/documentos/revisao-do-etp.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Crítico",
+   "opção · Alto",
+   "opção · Moderado",
+   "opção · Baixo",
+   "título · Revisão do ETP com IA",
+   "ação · Revisar de Novo",
+   "ação · Revisar o ETP",
+   "bloco · Lendo o ETP inteiro",
+   "aviso · Não foi possível carregar a última revisão. Recarregue a página.",
+   "aviso · apontamento em aberto · revisado em {…}",
+   "aviso · apontamentos em aberto · revisado em {…}",
+   "aviso · O texto mudou depois desta revisão. Revise de novo antes de concluir.",
+   "ação · O Que Foi Verificado nas Seções sem Apontamento",
+   "ação · Abrir Seção",
+   "ação · Não Se Aplica",
+   "ação · Reabrir Apontamento",
+   "ação · Afastar Apontamento",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/sugestao-da-revisao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "bloco · Refazendo: {…}",
+   "ação · Refazer",
+   "ação · Atender Apontamentos em {…}",
+   "bloco · Consultou",
+   "bloco · A IA leu",
+   "bloco · Informações ausentes",
+   "bloco · Avisos",
+   "ação · Aceitar",
+   "ação · Descartar",
+   "ação · Ver mais {…} em {…}"
+  ]
+ },
+ "components/documentos/sugestoes-da-ia.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · 1 Sugestão da IA para Conferir",
+   "título · {…} Sugestões da IA para Conferir",
+   "ação · Localizar",
+   "ação · Conferi"
+  ]
+ },
+ "components/documentos/tabelas-da-secao.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Editar tabela {…}",
+   "ação · Inserir tabela",
+   "ação · Notas da AGU ({…})",
+   "ação · Tirar a linha {…}",
+   "ação · Tirar a coluna {…}",
+   "ação · Linha",
+   "ação · Coluna",
+   "ação · Inserir no texto",
+   "ação · Salvar tabela",
+   "ação · Cancelar",
+   "ação · Confirmar",
+   "ação · Manter",
+   "ação · Excluir tabela"
+  ]
+ },
+ "components/documentos/teto-da-cmed.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Abrir a lista oficial",
+   "ação · Informar Teto",
+   "bloco · Tetos da CMED",
+   "ação · Retirando...",
+   "ação · Confirmar",
+   "ação · Cancelar",
+   "ação · Corrigir",
+   "ação · Retirar",
+   "campo · Medicamento",
+   "campo · Selecione o item...",
+   "campo · Produto e Apresentação",
+   "campo · Ex: Losartana 50 mg, 30 comprimidos",
+   "campo · PMVG da Embalagem",
+   "campo · Unidades na Embalagem",
+   "campo · Ex: 30",
+   "campo · Data da Lista",
+   "campo · Registro na Anvisa",
+   "campo · Ex: 1.0235.0123.001-1",
+   "ação · Gravando...",
+   "ação · Salvar Teto",
+   "ação · Cancelar"
+  ]
+ },
+ "components/documentos/topicos-do-contexto.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Fechar",
+   "ação · Escolher",
+   "ação · Restaurando...",
+   "ação · Restaurar",
+   "ação · Restaurar todos",
+   "ação · {…} · volta em {…}"
+  ]
+ },
+ "components/documentos/versoes-do-documento.tsx": {
+  "telas": [
+   "/documentos/documento"
+  ],
+  "itens": [
+   "ação · Ocultar o texto",
+   "ação · Ver o texto desta versão",
+   "bloco · Texto da v{…}"
+  ]
+ },
+ "components/landing/cabecalho.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "ação · Menu"
+  ]
+ },
+ "components/landing/contato.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "ação · Falar no WhatsApp"
+  ]
+ },
+ "components/landing/folha.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "bloco · Juntada",
+   "bloco · Errata"
+  ]
+ },
+ "components/landing/geradocs.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "bloco · GeraDocs, uma solução GovPro"
+  ]
+ },
+ "components/landing/rodape.tsx": {
+  "telas": [
+   "/"
+  ],
+  "itens": [
+   "bloco · GovPro",
+   "ação · Falar no WhatsApp"
+  ]
+ },
+ "components/layout/AppShell.tsx": {
+  "telas": [],
+  "itens": [
+   "ação · Abrir menu de navegação"
+  ]
+ },
+ "components/layout/AvisoDeSenhaProvisoria.tsx": {
+  "telas": [],
+  "itens": [
+   "ação · Trocar senha",
+   "ação · Agora não"
+  ]
+ },
+ "components/layout/GuardaSessao.tsx": {
+  "telas": [],
+  "itens": [
+   "aviso · Carregando…",
+   "título · Servidor Indisponível",
+   "ação · Tentar Novamente"
+  ]
+ },
+ "components/layout/Sidebar.tsx": {
+  "telas": [],
+  "itens": [
+   "bloco · GeraDocs",
+   "bloco · Uma solução GovPro",
+   "ação · Carregando...",
+   "ação · Abrir menu do usuário",
+   "ação · Meu Perfil",
+   "ação · Sair da conta"
+  ]
+ },
+ "components/manifestacoes/anexar-manifestacao.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Anexar Manifestação",
+   "campo · Clique para selecionar o parecer ou despacho (PDF ou DOCX)",
+   "ação · Cancelar",
+   "ação · Anexando...",
+   "ação · Anexar"
+  ]
+ },
+ "components/manifestacoes/apontamentos-da-manifestacao.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Apontamentos",
+   "ação · Novo Apontamento",
+   "aviso · O arquivo da manifestação não tem texto. Cole a transcrição antes de registrar o apontamento.",
+   "aviso · {…} Recarregue a página para registrar ou corrigir apontamentos.",
+   "aviso · {…} Os itens seguem abaixo.",
+   "ação · Retificar",
+   "ação · Registrar Atendimento",
+   "ação · Reabrindo...",
+   "ação · Reabrir",
+   "ação · Corrigir",
+   "ação · Excluir",
+   "ação · Cancelar",
+   "ação · Excluindo...",
+   "ação · Excluir Item",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar Correção",
+   "ação · Registrar Apontamento",
+   "campo · Forma de Atendimento",
+   "campo · Versão que Atendeu",
+   "campo · Opcional",
+   "campo · Por que não se aplica",
+   "campo · O que ficou de fora e por quê",
+   "campo · Nota",
+   "campo · Opcional",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar Atendimento"
+  ]
+ },
+ "components/manifestacoes/avaliar-caminho.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Avaliar Caminho",
+   "bloco · Montando os caminhos...",
+   "ação · Escolher {…}",
+   "ação · Avaliar com IA",
+   "bloco · Avaliando... aguarde.",
+   "ação · Cancelar",
+   "ação · Avaliando... aguarde.",
+   "ação · Enviar à IA",
+   "aviso · Os apontamentos abertos mudaram depois desta avaliação. Avalie de novo para a IA ler os autos atuais.",
+   "campo · Por que troca a sugestão da IA",
+   "campo · Nota (opcional)",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Confirmar Escolha"
+  ]
+ },
+ "components/manifestacoes/campos-da-manifestacao.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "campo · Tipo",
+   "campo · Órgão ou Unidade Emissora",
+   "campo · Procuradoria-Geral do Município",
+   "campo · Nº do Emissor",
+   "campo · Nº no Protocolo",
+   "campo · Opcional",
+   "campo · Data",
+   "campo · Peça ou Folhas",
+   "campo · Peça 16 ou fls. 103/123"
+  ]
+ },
+ "components/manifestacoes/campos-do-apontamento.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "opção · Processo (sem documento)",
+   "opção · Sem seção",
+   "campo · Resumo",
+   "campo · O que a manifestação pede, em uma frase.",
+   "campo · Trecho da Manifestação",
+   "campo · Página",
+   "campo · Opcional",
+   "campo · Documento",
+   "campo · Seção"
+  ]
+ },
+ "components/manifestacoes/conferencia-com-ia.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "ação · Conferir com IA",
+   "bloco · Buscando as normas... aguarde.",
+   "bloco · Objeto",
+   "bloco · Modalidade",
+   "bloco · Natureza",
+   "bloco · Fundamento",
+   "bloco · Valor Estimado",
+   "bloco · Dotação",
+   "bloco · Documentos",
+   "bloco · Contextos",
+   "bloco · Urgência",
+   "bloco · Itens da conferência",
+   "aviso · Sem a norma no acervo, a IA não aponta divergência. Cadastre a norma do órgão em Normas para conferir com ela.",
+   "aviso · O envio leva até {…} itens, em até {…} chamadas de {…}. {…} de fora: tire outros e confira de novo depois.",
+   "ação · Cancelar",
+   "ação · Conferindo... aguarde.",
+   "ação · Enviar à IA",
+   "aviso · O item mudou depois desta conferência. Confira de novo."
+  ]
+ },
+ "components/manifestacoes/decisao-da-autoridade.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Decisão da Autoridade",
+   "ação · Registrar Decisão",
+   "aviso · O processo está encerrado. Reabra-o para registrar a decisão da autoridade.",
+   "aviso · Processo novo aberto a partir deste: . O registro da decisão não pode mais ser desfeito.",
+   "aviso · O processo encerrado pode recomeçar num processo novo, com os pontos de atenção daqui. Abrir Processo Novo",
+   "ação · Abrir Processo Novo",
+   "bloco · Carregando os registros...",
+   "bloco · Registros da decisão da autoridade",
+   "bloco · Carregando as manifestações...",
+   "aviso · Anexe a manifestação do tipo Homologação ou decisão da autoridade com o que a autoridade decidiu para registrar o desfecho.",
+   "ação · Fechar",
+   "campo · Manifestação com a decisão",
+   "campo · Escolha a manifestação",
+   "campo · Observação",
+   "aviso · O processo será encerrado como {…} e não poderá ser reaberto. Se o registro for engano, ele pode ser desfeito com o motivo.",
+   "ação · Cancelar",
+   "ação · Registrando...",
+   "ação · Registrar",
+   "ação · Desfazer Registro",
+   "campo · Por que o registro é desfeito",
+   "ação · Cancelar",
+   "ação · Desfazendo...",
+   "ação · Confirmar e Desfazer"
+  ]
+ },
+ "components/manifestacoes/despacho-de-resposta.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Despacho de Resposta",
+   "ação · Redigir Despacho",
+   "ação · Redigir Nova Versão",
+   "aviso · Registre os apontamentos da manifestação antes do despacho: ele responde item a item.",
+   "bloco · Carregando as versões...",
+   "bloco · Versões do despacho",
+   "bloco · Montando a proposta...",
+   "ação · Voltar ao texto proposto",
+   "aviso · {…}. O despacho pode ser confirmado assim: o quadro registra cada item aberto como &quot;Aberto&quot;.",
+   "ação · Cancelar",
+   "ação · Gerando...",
+   "ação · Confirmar Mesmo Assim",
+   "ação · Confirmar e Gerar",
+   "ação · Redigir com IA",
+   "bloco · Redigindo... aguarde.",
+   "ação · Cancelar",
+   "ação · Enviar à IA",
+   "aviso · {…} pela IA de {…} em {…}. Confira cada citação antes de confirmar.",
+   "ação · Ocultar texto e quadro",
+   "ação · Ver texto e quadro",
+   "ação · Baixando...",
+   "ação · Baixar o {…} da versão {…}"
+  ]
+ },
+ "components/manifestacoes/leitura-com-ia.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "aviso · A IA achou mais apontamentos do que cabem numa leitura. O texto {…} não foi lido. Leia o resto para ver o que falta.",
+   "aviso · A IA achou mais apontamentos do que cabem numa leitura. Leia de novo para ver o que falta.",
+   "ação · Ler o Resto com IA",
+   "ação · Ler com IA",
+   "bloco · Separando os parágrafos... aguarde.",
+   "aviso · A manifestação cita o processo {…}, e este é o {…}. Confira se o arquivo é deste processo antes de enviar.",
+   "aviso · A manifestação cita os processos {…}, e este é o {…}. Confira se o arquivo é deste processo antes de enviar.",
+   "aviso · A homologação deste arquivo já foi registrada. A IA não aponta outra, e o item novo dela vai para a registrada.",
+   "campo · Da Página",
+   "campo · Até a Página",
+   "ação · Atualizando...",
+   "ação · Atualizar Prévia",
+   "aviso · Não há texto nessas páginas. Escolha outro intervalo.",
+   "bloco · Parágrafos",
+   "aviso · O texto passa de {…} chamadas de {…}. {…}: leia depois pelo intervalo de páginas.",
+   "ação · Lendo...",
+   "ação · Enviar à IA",
+   "ação · Cancelar",
+   "bloco · A IA está lendo a manifestação... aguarde.",
+   "título · Propostas da IA",
+   "aviso · A IA falhou no meio da leitura. A IA achou mais apontamentos do que cabem numa leitura. O texto {…} não foi lido. Depois de confirmar, leia o resto.",
+   "aviso · A IA falhou no meio da leitura. A IA achou mais apontamentos do que cabem numa leitura. Depois de confirmar, leia de novo para ver o que falta.",
+   "ação · Descartar",
+   "ação · Registrando...",
+   "ação · Registrar a Homologação",
+   "ação · Registrar {…}"
+  ]
+ },
+ "components/manifestacoes/leitura-da-imagem-com-ia.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "ação · Ler a Imagem com IA",
+   "bloco · Contando as páginas... aguarde.",
+   "aviso · A homologação deste arquivo já foi registrada. A IA não aponta outra, e o item novo dela vai para a registrada.",
+   "campo · Da Página",
+   "campo · Até a Página",
+   "ação · Atualizando...",
+   "ação · Atualizar Prévia",
+   "aviso · O arquivo passa de {…} páginas. Escolha o intervalo das páginas da manifestação e atualize a prévia.",
+   "aviso · As páginas vão como estão, sem mascaramento: nomes, CPF, assinaturas e outros dados pessoais que estiverem nelas chegam à IA. Envie só as páginas da manifestação.",
+   "ação · Lendo...",
+   "ação · Enviar à IA",
+   "ação · Cancelar",
+   "bloco · A IA está lendo as páginas... aguarde.",
+   "título · Transcrição e Propostas da IA",
+   "aviso · A transcrição cita o processo {…}, e este é o {…}. Confira se o arquivo é deste processo antes de gravar.",
+   "aviso · A transcrição cita os processos {…}, e este é o {…}. Confira se o arquivo é deste processo antes de gravar.",
+   "aviso · A IA achou mais apontamentos do que cabem numa leitura. Depois de gravar a transcrição, leia o texto com a IA para ver o que falta.",
+   "aviso · A IA falhou antes de ler todo o texto transcrito. Depois de gravar a transcrição, leia o texto com a IA para ver o que falta.",
+   "aviso · Não foi possível abrir o arquivo aqui. Baixe-o no painel da manifestação para conferir as páginas.",
+   "bloco · Abrindo o arquivo... aguarde.",
+   "ação · Ver a Página {…}",
+   "campo · A IA não leu esta página. Transcreva-a.",
+   "campo · Página sem texto.",
+   "ação · A Página {…} Está em Branco",
+   "ação · Descartar",
+   "ação · Gravando...",
+   "ação · Gravar a Transcrição",
+   "ação · Gravar a Transcrição e {…}"
+  ]
+ },
+ "components/manifestacoes/painel-da-manifestacao.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "ação · Corrigir Dados",
+   "ação · Excluir",
+   "aviso · Excluída por {…} em {…}: {…}. Os apontamentos dela não contam como abertos.",
+   "aviso · Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados do processo antigo. Cada ponto funciona como os demais itens e avisa na geração de cada documento até ser marcado como atendido; o grupo não troca arquivo, não é corrigido nem excluído.",
+   "aviso · Escrita pela plataforma com as frases levadas dos avisos do texto. Cada item funciona como os demais; o grupo não troca arquivo, não é corrigido nem excluído e fica fora do detalhe da retificação.",
+   "aviso · Veio no arquivo de outra manifestação, revisão {…}, e o texto dela começa onde a homologação começa. Trocar o arquivo, transcrever e ler com IA se faz na de origem. Abrir a de origem",
+   "ação · Abrir a de origem",
+   "ação · Trocar Arquivo",
+   "ação · Corrigir Transcrição",
+   "ação · Colar Transcrição",
+   "ação · Ocultar revisões anteriores",
+   "ação · Revisões anteriores ({…})",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}, revisão {…}",
+   "ação · Cancelar",
+   "bloco · Salvar Dados",
+   "campo · Clique para selecionar o arquivo novo (PDF ou DOCX)",
+   "bloco · Trocar Arquivo",
+   "bloco · Salvar Transcrição",
+   "bloco · Excluir Manifestação"
+  ]
+ },
+ "components/manifestacoes/propostas-da-ia.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "aviso · {…} algo e a IA não propôs. Registre ou descarte.",
+   "bloco · Parágrafos sem proposta",
+   "ação · Registrar Como Apontamento o parágrafo {…}",
+   "ação · Descartar o parágrafo {…}",
+   "bloco · Propostas",
+   "ação · Fechar Edição",
+   "ação · Editar"
+  ]
+ },
+ "components/manifestacoes/quadro-do-caminho.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Quadro do Caminho",
+   "bloco · Montando o quadro...",
+   "bloco · Fase",
+   "aviso · Há licitantes: desfazer o certame pede a prévia manifestação dos interessados (art. 71, § 3º, da Lei 14.133/2021).",
+   "bloco · Tempo",
+   "bloco · Rodadas",
+   "bloco · Alcance",
+   "bloco · Valor",
+   "campo · Edital Publicado em",
+   "ação · Salvando...",
+   "ação · Salvar",
+   "ação · Limpar"
+  ]
+ },
+ "components/manifestacoes/recorte-do-pdf.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "aviso · O arquivo tem {…}, acima de 20 MB. Recorte as páginas da manifestação: só elas sobem, e o arquivo inteiro fica no seu computador.",
+   "ação · Recortar Páginas",
+   "bloco · Abrindo o PDF... aguarde.",
+   "campo · Da Página",
+   "campo · Até a Página",
+   "ação · Recortando...",
+   "ação · Recortar",
+   "ação · Enviar o Arquivo Inteiro"
+  ]
+ },
+ "components/manifestacoes/sugestao-de-arquivamento.tsx": {
+  "telas": [
+   "/processos/manifestacoes"
+  ],
+  "itens": [
+   "título · Despacho de Sugestão de Arquivamento",
+   "ação · Redigir Despacho",
+   "ação · Redigir Nova Versão",
+   "aviso · O caminho vigente não é Recomeçar. As versões continuam baixáveis; para redigir outra, escolha Recomeçar em Avaliar Caminho.",
+   "aviso · Não há apontamento aberto de manifestação: sem vício, não há o que sugerir à autoridade.",
+   "bloco · Carregando as versões...",
+   "bloco · Versões do despacho de sugestão",
+   "bloco · Montando a proposta...",
+   "ação · Voltar ao texto proposto",
+   "ação · Cancelar",
+   "ação · Gerando...",
+   "ação · Confirmar Mesmo Assim",
+   "ação · Confirmar e Gerar",
+   "ação · Redigir com IA",
+   "bloco · Redigindo... aguarde.",
+   "ação · Cancelar",
+   "ação · Enviar à IA",
+   "aviso · {…} pela IA de {…} em {…}. Confira cada citação antes de confirmar. {…} de fora da chamada, pelo limite.",
+   "ação · Ocultar texto",
+   "ação · Ver texto",
+   "ação · Baixando...",
+   "ação · Baixar o {…} da sugestão versão {…}"
+  ]
+ },
+ "components/modelos/cartao-de-modelo.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "ação · Nova Versão",
+   "ação · Desativar",
+   "ação · Justificativa (Art. 19, § 2º, Lei 14.133/21)",
+   "aviso · A AGU publicou a versão {…} desta minuta. Este modelo segue a de {…}.",
+   "aviso · Desativar? Os documentos que já o usam continuam nele. Desativando... Manter",
+   "aviso · Desativar? Os documentos que já o usam continuam nele. Desativar Manter",
+   "ação · Desativando...",
+   "ação · Desativar",
+   "ação · Manter"
+  ]
+ },
+ "components/modelos/editor-de-modelo.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "campo · Minuta da AGU de Base",
+   "opção · Escolha a minuta",
+   "bloco · Carregando a minuta...",
+   "ação · Cancelar",
+   "campo · Título",
+   "campo · Ex.: Edital do Município (Pregão)",
+   "campo · Descrição",
+   "campo · Justificativa (Art. 19, § 2º, Lei 14.133/21)",
+   "campo · Por que o órgão não segue a minuta da AGU como publicada",
+   "título · Texto-Padrão das Seções",
+   "ação · Cancelar",
+   "ação · Publicando...",
+   "ação · Publicar Nova Versão",
+   "ação · Publicar Modelo"
+  ]
+ },
+ "components/modelos/modelos-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "bloco · Modelos",
+   "ação · Novo Modelo",
+   "título · Novo Modelo",
+   "título · Nova Versão · {…}",
+   "bloco · Carregando modelos..."
+  ]
+ },
+ "components/normas/baixar-norma.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}"
+  ]
+ },
+ "components/normas/cartao-de-norma.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "opção · Editar dados",
+   "opção · Trocar arquivo",
+   "opção · Revogar",
+   "opção · Desfazer revogação",
+   "opção · Excluir",
+   "ação · Ocultar versões",
+   "ação · Versões anteriores ({…})",
+   "bloco · Ações de {…}",
+   "aviso · Arquivo sem texto legível (PDF digitalizado?): a IA não consegue lê-lo. Envie uma versão com texto.",
+   "aviso · Arquivo sem texto legível (PDF digitalizado?): a IA não consegue lê-lo.",
+   "campo · Clique para selecionar o arquivo novo",
+   "ação · Cancelar",
+   "ação · Enviando...",
+   "ação · Enviar Arquivo",
+   "campo · Opcional. Ex.: revogada pelo Decreto nº 11.002/2026",
+   "ação · Cancelar",
+   "ação · Revogando...",
+   "ação · Confirmar Revogação",
+   "campo · Por que esta norma está sendo excluída?",
+   "ação · Cancelar",
+   "ação · Excluindo...",
+   "ação · Excluir Norma"
+  ]
+ },
+ "components/normas/formulario-de-norma.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "campo · Espécie",
+   "campo · Número",
+   "campo · Ex.: Acórdão 1.234/2024-TCU-Plenário",
+   "campo · Ex.: 10.210/2025",
+   "campo · Data de publicação",
+   "campo · Ementa ou assunto",
+   "campo · Ex.: Regulamenta a Lei nº 14.133/2021 no âmbito do Município",
+   "campo · Observação",
+   "campo · Ex.: aplica-se somente às contratações de obras.",
+   "campo · Substitui a norma",
+   "opção · Nenhuma",
+   "campo · Arquivo da norma",
+   "campo · Clique para selecionar a norma (até 10 MB) ou arraste o arquivo aqui",
+   "ação · Cancelar",
+   "ação · Enviando...",
+   "ação · Cadastrar Norma",
+   "ação · Salvar Alterações"
+  ]
+ },
+ "components/normas/norma-da-pesquisa.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "título · Pesquisa de Preços",
+   "ação · Alterar Norma",
+   "bloco · Carregando a norma da pesquisa...",
+   "ação · Tentar de Novo",
+   "campo · Norma",
+   "campo · Norma do órgão",
+   "bloco · Carregando normas...",
+   "opção · Escolha",
+   "campo · Mínimo de preços por item",
+   "campo · Contratação similar, em meses",
+   "campo · Orçamento de fornecedor, em meses",
+   "campo · Validade da pesquisa, em meses",
+   "campo · Em branco, sem prazo próprio",
+   "ação · Cancelar",
+   "ação · Salvando...",
+   "ação · Salvar Norma"
+  ]
+ },
+ "components/normas/normas-do-orgao.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "bloco · Normas",
+   "ação · Nova Norma",
+   "título · Nova Norma",
+   "bloco · Carregando normas...",
+   "ação · Ocultar 1 revogada",
+   "ação · Ocultar {…} revogadas",
+   "ação · Mostrar 1 revogada",
+   "ação · Mostrar {…} revogadas"
+  ]
+ },
+ "components/normas/normas-gerais.tsx": {
+  "telas": [
+   "/configuracoes/orgao"
+  ],
+  "itens": [
+   "bloco · Lei 14.133 já incluída",
+   "bloco · Carregando normas gerais...",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar o texto da {…}"
+  ]
+ },
+ "components/onboarding/onboarding.tsx": {
+  "telas": [
+   "/onboarding"
+  ],
+  "itens": [
+   "ação · Página da GovPro",
+   "ação · Desligar a voz da Pri",
+   "ação · Ouvir a Pri",
+   "ação · LGPD",
+   "ação · Voltar para a pergunta anterior",
+   "bloco · Descubra como o GeraDocs entra na rotina do seu órgão",
+   "ação · Começar",
+   "bloco · Onde você trabalha?",
+   "bloco · Qual é o seu papel nas contratações?",
+   "bloco · Quantas pessoas trabalham com contratações?",
+   "bloco · Quantas contratações o órgão faz por ano?",
+   "bloco · Quantas secretarias ou unidades pedem compras?",
+   "bloco · Como os documentos são feitos hoje?",
+   "ação · Continuar",
+   "bloco · O que mais pesa hoje?",
+   "ação · Continuar",
+   "ação · Pular",
+   "bloco · Quando faria sentido começar?",
+   "bloco · Em qual cidade?",
+   "bloco · Em qual estado?",
+   "ação · Continuar",
+   "campo · Estado",
+   "campo · Escolha o estado",
+   "campo · Município",
+   "campo · Carregando os municípios...",
+   "campo · Comece a digitar",
+   "bloco · Para quem é {…}:",
+   "ação · Continuar",
+   "bloco · Como podemos falar com você?",
+   "ação · Enviar",
+   "campo · Seu nome",
+   "campo · Ex.: Maria da Silva",
+   "campo · E-mail",
+   "campo · nome@orgao.gov.br",
+   "campo · WhatsApp ou telefone",
+   "campo · Nome do órgão",
+   "campo · Secretaria ou setor (opcional)",
+   "campo · Ex.: Secretaria de Administração",
+   "ação · Enviar",
+   "bloco · Não consegui enviar agora",
+   "ação · Tentar de Novo",
+   "ação · Enviar por E-mail",
+   "aviso · {…} Suas respostas continuam aqui: tente de novo ou mande tudo por e-mail, já escrito.",
+   "bloco · Analisando suas respostas",
+   "bloco · Pedido enviado!",
+   "ação · Falar no WhatsApp",
+   "ação · Conhecer a GovPro",
+   "aviso · A equipe da GovPro recebeu suas respostas e vai falar com você pelo e-mail ou pelo telefone informado.",
+   "título · Próximos Passos",
+   "ação · Seus Dados Usamos suas respostas só para a GovPro falar com você sobre o GeraDocs. Elas ficam com a GovPro: não são vendidas nem repassadas. Seu IP não é guardado. Para pedir a exclusão ou tirar dúvidas, escreva para . Controladora: {…}, CNPJ .",
+   "ação · Seus Dados Usamos suas respostas só para a GovPro falar com você sobre o GeraDocs. Elas ficam com a GovPro: não são vendidas nem repassadas. Seu IP não é guardado. Para pedir a exclusão ou tirar dúvidas, escreva para . Controladora: {…}, CNPJ .",
+   "título · Seus Dados",
+   "ação · Fechar"
+  ]
+ },
+ "components/processos/assistente-de-abertura.tsx": {
+  "telas": [
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "opção · Modalidades de Licitação (Art. 28)",
+   "opção · Contratação Direta (Arts. 74 e 75)",
+   "opção · Procedimento Auxiliar (Art. 78)",
+   "ação · Obrigatório Anexo do {…} {…} seções · {…} · {…}",
+   "ação · Recomendado Anexo do {…} {…} seções · {…} · {…}",
+   "ação · Opcional Anexo do {…} {…} seções · {…} · {…}",
+   "bloco · Incorporar Processo",
+   "bloco · Processo Novo a Partir do Antigo",
+   "bloco · Novo Processo",
+   "aviso · Para o processo que já foi aberto no órgão, fora da plataforma. Ele entra com o número e a data de abertura de lá, e segue aqui como qualquer outro processo.",
+   "aviso · Processo novo a partir do (nº no órgão) . Os dados vêm do antigo para revisar: o valor estimado vem zerado, o número no órgão em branco, e os DFDs, cotações e documentos do antigo não vêm.",
+   "título · O Que o Órgão Precisa?",
+   "campo · Necessidade",
+   "campo · Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades",
+   "campo · Ou Anexe o DFD",
+   "campo · Clique para selecionar o DFD ou arraste o arquivo aqui",
+   "aviso · Lendo o DFD...",
+   "aviso · O objeto do DFD está no campo acima. Confira o texto.",
+   "aviso · Não achamos o objeto no DFD. Escreva a necessidade no campo acima.",
+   "ação · Analisar Caminhos",
+   "ação · Já Sei o Caminho",
+   "aviso · Analisando os caminhos...",
+   "aviso · Não foi possível analisar os caminhos agora. Escolha na lista abaixo.",
+   "título · Modalidade Vigente",
+   "título · Selecione a Modalidade",
+   "campo · Fundamento da Dispensa",
+   "opção · Declarar depois...",
+   "título · Dados do Processo",
+   "título · Identificação do Processo",
+   "aviso · Lendo 1 documento: os campos se preenchem ao terminar.",
+   "aviso · Lendo {…} documentos: os campos se preenchem ao terminar.",
+   "aviso · Os campos marcados com Confira vieram da leitura dos documentos ou da IA. Confira cada um com a origem e o trecho; o que não foi achado fica para você preencher.",
+   "aviso · Os campos marcados com Confira vieram da leitura dos documentos. Confira cada um com a origem e o trecho; o que não foi achado fica para você preencher.",
+   "campo · Secretaria Requisitante",
+   "opção · Selecione a secretaria...",
+   "aviso · Nenhuma secretaria cadastrada. Cadastre a primeira em Equipe .",
+   "aviso · Nenhuma secretaria cadastrada. Peça ao coordenador para cadastrar uma.",
+   "ação · Equipe",
+   "campo · Descrição do Processo",
+   "campo · Ex: Modernização dos laboratórios de informática das escolas municipais",
+   "campo · Número do Processo no Órgão",
+   "campo · Ex: 004321/2025",
+   "campo · Data de Abertura no Órgão",
+   "aviso · Os DFDs do processo antigo não vêm: o processo novo nasce sem o quantitativo dele. Anexe o DFD novo no processo, depois da abertura.",
+   "campo · Clique para selecionar o DFD ou arraste o arquivo aqui",
+   "campo · Objeto da Demanda",
+   "campo · Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios...",
+   "campo · Natureza do Objeto",
+   "campo · Valor de Referência Estimado",
+   "campo · Fundamento Legal",
+   "campo · Ex: Art. 75, II, Lei 14.133/21",
+   "título · Configurar Processo",
+   "título · Pontos de Atenção Herdados",
+   "aviso · O processo antigo não tem apontamento aberto nem orientação no item 6 do despacho de sugestão de arquivamento: o processo novo abre sem pontos herdados.",
+   "ação · Marcar Todos",
+   "ação · Desmarcar Todos",
+   "título · Documentos do Processo",
+   "título · Revisão",
+   "bloco · Documentos a incorporar",
+   "aviso · Sem arquivo, fica para elaborar na plataforma: {…}.",
+   "aviso · Sem arquivo, ficam para elaborar na plataforma: {…}.",
+   "título · Processo Incorporado",
+   "aviso · O processo foi criado, mas alguns arquivos não subiram. Tente de novo: o que já subiu não sobe outra vez. Se preferir, vá ao processo e anexe pelo cartão de cada documento.",
+   "ação · Enviando os arquivos...",
+   "ação · Tentar de Novo",
+   "ação · Ir para o Processo",
+   "ação · Voltar",
+   "aviso · O leilão serve para o órgão vender bens (Art. 6º, XL, e Art. 76 da Lei 14.133/21), e a descrição trata de uma aquisição. Escolha outro caminho ou, se o processo é mesmo de venda, diga isso na descrição.",
+   "ação · Escolha outro caminho",
+   "ação · Abrindo processo novo...",
+   "ação · Enviando os arquivos...",
+   "ação · Incorporando processo...",
+   "ação · Criando processo...",
+   "ação · Incorporar Processo →",
+   "ação · Abrir Processo Novo →",
+   "ação · Criar Processo →",
+   "ação · Continuar →",
+   "título · Resumo do Processo",
+   "opção · Modalidade",
+   "opção · Secretaria",
+   "opção · Descrição",
+   "opção · Número no órgão",
+   "opção · Originado de",
+   "opção · Abertura no órgão",
+   "opção · Objeto da demanda",
+   "opção · Valor de referência",
+   "opção · Documentos",
+   "opção · DFDs",
+   "opção · Documentos de fora",
+   "opção · Pontos herdados"
+  ]
+ },
+ "components/processos/aviso-do-processo-encerrado.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/documento",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "aviso · {…} Abrir o Processo",
+   "ação · Abrir o Processo"
+  ]
+ },
+ "components/processos/baixar-dfd.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}"
+  ]
+ },
+ "components/processos/caminhos-da-contratacao.tsx": {
+  "telas": [
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "opção · Caminhos Possíveis",
+   "opção · Caminhos com Condição",
+   "opção · Caminhos Inadequados",
+   "opção · Não sei ainda",
+   "opção · Sim",
+   "opção · Não",
+   "campo · Tipo da Demanda",
+   "campo · O mercado especifica isto de forma usual, com qualidade que dá para medir?",
+   "campo · Só existe um fornecedor capaz de atender?",
+   "campo · Valor Estimado",
+   "campo · Já Gasto no Exercício",
+   "aviso · Recomendado: {…}. {…} {…}. A decisão é sua.",
+   "aviso · Nenhum caminho pode ser recomendado ainda. Veja as condições de cada um.",
+   "título · Confira em Qualquer Caminho",
+   "aviso · {…} não atende a um requisito da lei. {…} {…}. Troque o caminho, corrija o tipo da demanda ou justifique para seguir.",
+   "campo · Justificativa para Seguir por Este Caminho"
+  ]
+ },
+ "components/processos/completar-com-ia.tsx": {
+  "telas": [
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "aviso · {…} Criado o processo, use “Tornar Sigiloso” para o valor não sair nos documentos.",
+   "ação · Completar com IA",
+   "bloco · Separando o texto dos documentos... aguarde.",
+   "aviso · {…} Ficaram sem sugestão: {…}.",
+   "aviso · Os documentos divergem em: {…}. Os valores estão embaixo de cada campo: escolha o certo.",
+   "bloco · Documentos do envio",
+   "aviso · O texto passa do limite de um envio: o que não coube fica de fora, e a IA lê só o que vai.",
+   "ação · Pedindo as sugestões...",
+   "ação · Enviar à IA",
+   "ação · Cancelar",
+   "bloco · A IA está lendo os documentos... aguarde."
+  ]
+ },
+ "components/processos/conciliacao-de-valores.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "bloco · Declarado no processo",
+   "bloco · Estimativa preliminar dos DFDs",
+   "bloco · Apurado na pesquisa",
+   "ação · Atualizando...",
+   "ação · Conferindo o valor...",
+   "ação · Adotar {…}"
+  ]
+ },
+ "components/processos/conferencia-da-dispensa.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "aviso · Declare o inciso do Art. 75 desta dispensa em Editar Dados: sem ele, o valor não é conferido contra o limite.",
+   "aviso · Limites de não cadastrados: valor não conferido.",
+   "aviso · Possível fracionamento: a entidade já dispensou por este inciso em {…}, acima do limite de (Art. 75, § 1º).",
+   "aviso · O valor da pesquisa de preços, , ultrapassa o limite de da dispensa ({…}, {…} , em dobro). Revise o fundamento ou o valor.",
+   "aviso · O valor da pesquisa de preços, , ultrapassa o limite de da dispensa ({…}, {…} ). Revise o fundamento ou o valor.",
+   "aviso · O valor da pesquisa de preços, ultrapassa o limite de da dispensa ({…}, {…} , em dobro). Revise o fundamento ou o valor.",
+   "aviso · O valor da pesquisa de preços, ultrapassa o limite de da dispensa ({…}, {…} ). Revise o fundamento ou o valor.",
+   "aviso · O valor de , ultrapassa o limite de da dispensa ({…}, {…} , em dobro). Revise o fundamento ou o valor.",
+   "aviso · O valor de , ultrapassa o limite de da dispensa ({…}, {…} ). Revise o fundamento ou o valor.",
+   "aviso · O valor de ultrapassa o limite de da dispensa ({…}, {…} , em dobro). Revise o fundamento ou o valor.",
+   "aviso · O valor de ultrapassa o limite de da dispensa ({…}, {…} ). Revise o fundamento ou o valor."
+  ]
+ },
+ "components/processos/conferencia-da-divisao.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "opção · Fora do documento, só no registro",
+   "opção · Criar seção \"{…}\"",
+   "opção · Juntar a {…}",
+   "aviso · A IA não achou destino seguro para o texto sem lugar. Escolha à mão. {…} e segue sem sugestão. {…} só em parte, por ser maior que uma chamada. Desfazer Sugestões da IA",
+   "aviso · A IA sugeriu {…}. Confira cada um antes de confirmar. {…} e segue sem sugestão. {…} só em parte, por ser maior que uma chamada. Desfazer Sugestões da IA",
+   "ação · Desfazer Sugestões da IA",
+   "ação · Juntar com a Parte de Cima",
+   "aviso · Esta seção já tem texto: {…}. O texto atual não vai para versão nenhuma. Substituir o texto atual",
+   "aviso · Estas seções já têm texto: {…}. O texto atual não vai para versão nenhuma. Substituir o texto atual",
+   "ação · Confirmando...",
+   "ação · Confirmar Divisão"
+  ]
+ },
+ "components/processos/conferencia-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe",
+   "/processos/documento"
+  ],
+  "itens": [
+   "título · Conferência do Processo (1 divergência aberta)",
+   "título · Conferência do Processo ({…} divergências abertas)",
+   "ação · Ir para a Seção",
+   "ação · Abrir a Seção",
+   "ação · Abrir o Documento",
+   "ação · Abrir {…}",
+   "opção · Ver",
+   "opção · Ver e Resolver",
+   "bloco · Justificativa"
+  ]
+ },
+ "components/processos/dfds-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "bloco · Carregando os DFDs do processo...",
+   "título · DFDs do processo ({…})",
+   "ação · Registrar DFD",
+   "campo · Secretaria que formalizou",
+   "opção · Selecione a secretaria...",
+   "campo · Identificação do DFD",
+   "campo · Ex: DFD 003/2026 (Educação)",
+   "campo · Arquivo assinado",
+   "ação · Escolher arquivo",
+   "campo · Data prevista de conclusão",
+   "campo · Situação-Problema",
+   "ação · Registrando...",
+   "ação · Registrar DFD",
+   "ação · Cancelar",
+   "ação · Enviando...",
+   "ação · Substituir",
+   "ação · Anexar arquivo",
+   "ação · Ocultar versões",
+   "ação · Versões",
+   "ação · Removendo...",
+   "ação · Confirmar",
+   "ação · Cancelar",
+   "ação · Remover",
+   "ação · Editar",
+   "ação · Informar",
+   "campo · Situação-Problema de {…}",
+   "ação · Salvando...",
+   "ação · Salvar",
+   "ação · Cancelar",
+   "ação · +{…} dias",
+   "ação · Alterar",
+   "ação · Informar",
+   "ação · Data prevista de conclusão de {…}",
+   "ação · Salvando...",
+   "ação · Salvar",
+   "ação · Cancelar",
+   "ação · Remover a data",
+   "ação · Tentar novamente"
+  ]
+ },
+ "components/processos/documento-externo.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento",
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "campo · Clique para selecionar o {…} feito fora",
+   "campo · Quem Elaborou",
+   "campo · Opcional",
+   "campo · Data do Documento",
+   "campo · Nº da Peça",
+   "campo · Opcional",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}, revisão {…}",
+   "ação · Conferir a Divisão de Novo",
+   "ação · Dividir em Seções",
+   "aviso · O arquivo não tem texto selecionável, como um PDF digitalizado. Ele fica guardado como chegou.",
+   "ação · Ocultar revisões anteriores",
+   "ação · Ver 1 revisão anterior",
+   "ação · Ver {…} revisões anteriores",
+   "ação · Corrigir",
+   "ação · Informar Nº da Peça",
+   "campo · Em branco, apaga",
+   "ação · Salvando...",
+   "ação · Salvar",
+   "ação · Cancelar",
+   "ação · Anexando...",
+   "ação · Anexar",
+   "ação · Cancelar"
+  ]
+ },
+ "components/processos/documentos-da-incorporacao.tsx": {
+  "telas": [
+   "/processos/detalhe",
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "ação · Subir {…}",
+   "ação · Descer {…}",
+   "ação · Remover {…}",
+   "campo · Quem Elaborou",
+   "campo · Opcional",
+   "campo · Data do Documento",
+   "campo · Nº da Peça",
+   "campo · Opcional",
+   "aviso · As datas informadas não seguem a ordem da lista. A última da lista vira a versão vigente. Ordenar pela Data",
+   "ação · Ordenar pela Data",
+   "campo · Clique ou arraste para acrescentar outra versão {…}",
+   "campo · Clique para selecionar os arquivos {…}, ou arraste as versões aqui",
+   "ação · Remover {…}",
+   "campo · Clique ou arraste para acrescentar outro DFD",
+   "campo · Clique para selecionar os DFDs do processo, ou arraste os arquivos aqui",
+   "opção · Outra peça",
+   "ação · Remover {…}",
+   "campo · Espécie",
+   "campo · Nome da Peça",
+   "campo · Ex.: Parecer jurídico sobre o edital",
+   "campo · Data da Peça",
+   "campo · Nº da Peça",
+   "campo · Opcional",
+   "campo · Clique ou arraste para acrescentar outra peça",
+   "campo · Clique para selecionar as peças, ou arraste os arquivos aqui",
+   "aviso · Não subiu na incorporação: {…}. Motivo: {…} Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "aviso · Não subiu na incorporação: {…}. Motivo: {…} Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "aviso · Não subiu na incorporação: {…}. Motivo: {…} Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "aviso · Não subiram na incorporação: {…}. Motivo: {…} Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "aviso · Não subiram na incorporação: {…}. Motivo: {…} Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "aviso · Não subiram na incorporação: {…}. Motivo: {…} Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso. Dispensar Aviso",
+   "ação · Dispensar Aviso"
+  ]
+ },
+ "components/processos/dotacoes-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "título · Dotação orçamentária ({…})",
+   "ação · Declarar Dotação",
+   "campo · Unidade Orçamentária",
+   "campo · Ex: 02.01 - Secretaria Municipal de Educação",
+   "campo · Programa de Trabalho",
+   "campo · Ex: 12.361.0004.2.045",
+   "campo · Natureza da Despesa",
+   "campo · Ex: 3.3.90.30.00 - Material de Consumo",
+   "campo · Fonte de Recurso",
+   "campo · Ex: 1.500.1001 - Recursos Ordinários",
+   "campo · Ficha",
+   "campo · Ex: 1245",
+   "campo · Exercício",
+   "campo · Valor Previsto",
+   "ação · Gravando...",
+   "ação · Salvar Correção",
+   "ação · Declarar Dotação",
+   "ação · Cancelar",
+   "ação · Retirando...",
+   "ação · Confirmar",
+   "ação · Cancelar",
+   "ação · Corrigir",
+   "ação · Retirar"
+  ]
+ },
+ "components/processos/encerramento-com-pendencias.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "título · Encerrar processo com pendências",
+   "aviso · Falta gerar 1 documento: Há 1 apontamento de manifestação ainda aberto.",
+   "aviso · Falta gerar 1 documento: Há {…} apontamentos de manifestação ainda abertos.",
+   "aviso · Faltam gerar {…} documentos: Há 1 apontamento de manifestação ainda aberto.",
+   "aviso · Faltam gerar {…} documentos: Há {…} apontamentos de manifestação ainda abertos.",
+   "campo · Explique por que o processo pode ser encerrado com apontamentos abertos.",
+   "campo · Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos.",
+   "campo · Explique por que o processo pode ser encerrado sem esses documentos.",
+   "ação · Cancelar",
+   "ação · Encerrando...",
+   "ação · Encerrar mesmo assim"
+  ]
+ },
+ "components/processos/escolhas-do-edital.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "opção · Ainda não decidi",
+   "opção · Sim",
+   "opção · Não",
+   "opção · 1 mês",
+   "opção · {…} meses",
+   "ação · Alterar Escolhas",
+   "ação · Informar Escolhas",
+   "opção · Sim",
+   "ação · Gravando...",
+   "ação · Gravar Escolhas",
+   "ação · Cancelar"
+  ]
+ },
+ "components/processos/itens-da-demanda.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "título · Itens da demanda ({…})",
+   "ação · Adicionar item",
+   "ação · Confirmar",
+   "ação · Cancelar",
+   "ação · Editar",
+   "ação · Remover",
+   "campo · Descrição do item",
+   "campo · Ex: Papel A4 75 g/m2",
+   "campo · Unidade",
+   "campo · Quantidade",
+   "campo · Valor unitário",
+   "campo · DFD em que foi pedido",
+   "opção · Selecione o DFD...",
+   "campo · CATMAT/CATSER",
+   "campo · Ex: 461777",
+   "ação · Salvando...",
+   "ação · Salvar item",
+   "ação · Adicionar item",
+   "ação · Cancelar"
+  ]
+ },
+ "components/processos/juntada-do-processo.tsx": {
+  "telas": [
+   "/documentos",
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Subir {…}",
+   "ação · Descer {…}",
+   "título · Juntada dos Documentos",
+   "opção · PDF",
+   "opção · DOCX",
+   "aviso · O despacho acompanha os documentos: escolha ao menos um documento gerado.",
+   "aviso · O Edital já traz {…} como anexo: incluí-los repete o conteúdo.",
+   "ação · Fechar",
+   "ação · Montando a juntada...",
+   "ação · Baixar Juntada em {…} ({…})"
+  ]
+ },
+ "components/processos/leitura-do-arquivo.tsx": {
+  "telas": [
+   "/processos/detalhe",
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "aviso · Lendo o documento...",
+   "ação · Ler de Novo"
+  ]
+ },
+ "components/processos/manifestacoes-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "título · Manifestações",
+   "ação · Abrir Manifestações"
+  ]
+ },
+ "components/processos/melhorar-redacao.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Escrevendo...",
+   "ação · Escrever a partir da frase",
+   "ação · Melhorando...",
+   "ação · Melhorar a redação",
+   "ação · Usar sugestão",
+   "ação · Fechar",
+   "ação · Descartar"
+  ]
+ },
+ "components/processos/orcamento-sigiloso.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Corrigir Justificativa",
+   "ação · Tornar Sigiloso",
+   "ação · Gravando...",
+   "ação · Tornar Público",
+   "campo · Justificativa do Sigilo",
+   "campo · Ex.: mercado com poucos fornecedores; divulgar o valor antes da disputa reduziria os descontos.",
+   "ação · Gravando...",
+   "ação · Gravar Sigilo",
+   "ação · Cancelar"
+  ]
+ },
+ "components/processos/outras-pecas-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "título · Outras Peças dos Autos({…})",
+   "título · Outras Peças dos Autos",
+   "ação · Anexar Peças",
+   "bloco · Carregando as peças do processo...",
+   "ação · Anexando...",
+   "ação · Anexar {…} Peças",
+   "ação · Anexar Peça",
+   "ação · Cancelar",
+   "opção · Outra peça",
+   "ação · Corrigir",
+   "ação · Corrigir {…}",
+   "ação · Retirar",
+   "ação · Retirar {…}",
+   "ação · Baixando...",
+   "ação · Baixar",
+   "ação · Baixar {…}",
+   "campo · Espécie",
+   "campo · Nome da Peça",
+   "campo · Data da Peça",
+   "campo · Nº da Peça",
+   "campo · Opcional",
+   "ação · Salvando...",
+   "ação · Salvar Correção",
+   "ação · Cancelar",
+   "campo · Motivo da Retirada",
+   "campo · Ex.: anexada por engano, é de outro processo",
+   "ação · Retirando...",
+   "ação · Retirar Peça",
+   "ação · Cancelar"
+  ]
+ },
+ "components/processos/progresso-dos-obrigatorios.tsx": {
+  "telas": [
+   "/processos",
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "bloco · Documentos do processo concluídos"
+  ]
+ },
+ "components/processos/reabertura-do-processo.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "ação · Reabrir Processo",
+   "título · Reabrir Processo",
+   "campo · Ex: corrigir a pesquisa de preços antes de retificar o Termo de Referência.",
+   "ação · Cancelar",
+   "ação · Reabrindo...",
+   "ação · Confirmar Reabertura"
+  ]
+ },
+ "components/processos/resumo-da-estimativa.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Alterar na {…}",
+   "ação · Alterar no {…}",
+   "ação · Declarar na {…}",
+   "ação · Declarar no {…}"
+  ]
+ },
+ "components/processos/sugestao-da-ia-na-divisao.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "ação · Sugerir com IA",
+   "bloco · Separando o texto sem lugar... aguarde.",
+   "aviso · Todo o texto já tem lugar. Não há o que pedir à IA.",
+   "ação · Fechar",
+   "aviso · O texto passa de {…} chamadas de {…}. 1 trecho não vai e fica sem sugestão.",
+   "aviso · O texto passa de {…} chamadas de {…}. {…} trechos não vão e ficam sem sugestão.",
+   "ação · Pedindo a sugestão...",
+   "ação · Enviar à IA",
+   "ação · Cancelar",
+   "bloco · A IA está lendo o texto... aguarde."
+  ]
+ },
+ "components/processos/sugestao-do-codigo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · Sugerir Código",
+   "campo · Tipo do Código",
+   "opção · Material ou serviço",
+   "ação · Fechar Sugestões",
+   "bloco · Procurando no catálogo...",
+   "aviso · O catálogo ainda não foi carregado nesta instalação. Informe o código no campo acima.",
+   "aviso · Nenhum código casa com “{…}”. Mude a descrição ou informe o código no campo acima.",
+   "bloco · Sugestões de Código",
+   "ação · Usar o Código {…}",
+   "ação · Mostrar Todas ({…})"
+  ]
+ },
+ "components/processos/sugestoes-do-campo.tsx": {
+  "telas": [
+   "/processos/incorporar",
+   "/processos/novo",
+   "/processos/processo-novo"
+  ],
+  "itens": [
+   "ação · Usar Este",
+   "ação · Usar"
+  ]
+ },
+ "components/processos/tabela-de-processos.tsx": {
+  "telas": [
+   "/processos"
+  ],
+  "itens": [
+   "ação · Incorporado"
+  ]
+ },
+ "components/processos/trilha-do-processo.tsx": {
+  "telas": [
+   "/processos/detalhe"
+  ],
+  "itens": [
+   "ação · {…} Ocultar o histórico",
+   "ação · {…} Ver {…} evento(s) anterior(es)",
+   "ação · {…} Ocultar o histórico",
+   "ação · {…} Ver {…} evento(s) anterior(es)"
+  ]
+ },
+ "components/shared/alerta-orientacao.tsx": {
+  "telas": [],
+  "itens": [
+   "ação · Confirmar e registrar",
+   "ação · Cancelar"
+  ]
+ },
+ "components/shared/aviso-de-limite-da-ia.tsx": {
+  "telas": [
+   "/admin/entidades",
+   "/admin/servidores",
+   "/configuracoes/equipe",
+   "/configuracoes/orgao",
+   "/configuracoes/pca",
+   "/documentos",
+   "/documentos/documento",
+   "/perfil",
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento",
+   "/processos/incorporar",
+   "/processos/manifestacoes",
+   "/processos/novo",
+   "/processos/processo-novo",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "título · Limite de IA Atingido",
+   "ação · Entendi",
+   "ação · Falar com a GovPro"
+  ]
+ },
+ "components/shared/campo-de-fonte-de-preco.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Selecione a fonte...",
+   "opção · Outra (informar)",
+   "campo · Ex: cotação obtida junto ao consórcio intermunicipal"
+  ]
+ },
+ "components/shared/campo-de-unidade.tsx": {
+  "telas": [
+   "/processos/detalhe",
+   "/processos/documento"
+  ],
+  "itens": [
+   "opção · Selecione a unidade...",
+   "opção · Outra (informar)",
+   "campo · Ex: BLOCO"
+  ]
+ },
+ "components/shared/estados.tsx": {
+  "telas": [
+   "/admin/entidades",
+   "/admin/servidores",
+   "/configuracoes/equipe",
+   "/configuracoes/orgao",
+   "/configuracoes/pca",
+   "/configuracoes/prontidao",
+   "/documentos",
+   "/documentos/documento",
+   "/painel",
+   "/perfil",
+   "/processos",
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento",
+   "/processos/incorporar",
+   "/processos/manifestacoes",
+   "/processos/novo",
+   "/processos/processo-novo",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "ação · Tentar Novamente"
+  ]
+ },
+ "components/shared/foto-de-perfil.tsx": {
+  "telas": [
+   "/admin/servidores",
+   "/perfil"
+  ],
+  "itens": [
+   "bloco · Foto de perfil de {…}"
+  ]
+ },
+ "components/shared/linha-de-atencao.tsx": {
+  "telas": [
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento"
+  ],
+  "itens": [
+   "ação · Ocultar"
+  ]
+ },
+ "components/shared/motivo-opcional.tsx": {
+  "telas": [
+   "/processos/documento"
+  ],
+  "itens": [
+   "campo · Motivo (Opcional)"
+  ]
+ },
+ "components/shared/paginacao.tsx": {
+  "telas": [
+   "/processos"
+  ],
+  "itens": [
+   "ação · Página anterior",
+   "ação · Página {…}",
+   "ação · Próxima página"
+  ]
+ },
+ "components/shared/rascunho-recuperado.tsx": {
+  "telas": [
+   "/admin/entidades",
+   "/admin/servidores",
+   "/configuracoes/equipe",
+   "/configuracoes/orgao",
+   "/processos/conferir-divisao",
+   "/processos/detalhe",
+   "/processos/documento",
+   "/processos/incorporar",
+   "/processos/manifestacoes",
+   "/processos/novo",
+   "/processos/processo-novo",
+   "/processos/retificado-fora"
+  ],
+  "itens": [
+   "aviso · Recuperamos o que você digitou aqui e não salvou. O texto salvo mudou depois disso: confira antes de salvar. Descartar o recuperado",
+   "ação · Descartar o recuperado"
+  ]
+ },
+ "components/shared/troca-de-senha.tsx": {
+  "telas": [
+   "/perfil"
+  ],
+  "itens": [
+   "título · Senha",
+   "campo · Senha recebida",
+   "campo · Senha atual",
+   "campo · Nova senha",
+   "campo · Repita a nova senha",
+   "aviso · Não foi possível trocar a senha.",
+   "ação · Salvando...",
+   "ação · Salvar nova senha"
+  ]
+ },
+ "components/ui/calendario.tsx": {
+  "telas": [],
+  "itens": [
+   "campo · dd/mm/aaaa hh:mm",
+   "campo · dd/mm/aaaa",
+   "ação · Abrir calendário da data e hora",
+   "ação · Abrir calendário",
+   "ação · Mês anterior",
+   "ação · {…} de {…}",
+   "ação · {…} de {…}. Escolher o mês",
+   "ação · Próximo mês",
+   "ação · Ano anterior",
+   "ação · {…}. Escolher o ano",
+   "ação · Próximo ano",
+   "ação · {…} de {…}",
+   "ação · Anos anteriores",
+   "ação · Próximos anos",
+   "ação · Agora",
+   "ação · Hoje",
+   "ação · Limpar"
+  ]
+ },
+ "components/ui/forms.tsx": {
+  "telas": [],
+  "itens": [
+   "ação · Remover arquivo"
+  ]
+ }
+}
