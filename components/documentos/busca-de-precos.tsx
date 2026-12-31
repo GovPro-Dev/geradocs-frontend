@@ -284,13 +284,13 @@ export function BuscaDePrecos({
           <h4 className="m-0 font-display text-sm font-bold text-text-1">{titulo}</h4>
           <p className="m-0 mt-0.5 text-xs text-text-3">
             {ligar
-              ? `Compras de todo o país publicadas no PNCP. ${
+              ? `Compras publicadas no PNCP. ${
                   ligar.sigilo
                     ? "Orçamento sigiloso: os preços não aparecem aqui."
                     : "A ligada entra na faixa de preço da alternativa."
                 }`
               : porTexto
-                ? "Compras de todo o país publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
+                ? "Compras publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
                 : deSaude
                   ? "Medicamentos e materiais de saúde, no banco do Ministério da Saúde, pelo CATMAT. O preço é conferido ao importar."
                   : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
