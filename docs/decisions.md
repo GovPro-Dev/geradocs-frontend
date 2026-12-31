@@ -2496,3 +2496,90 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - O valor do processo aparece como "Declarado no processo", e não "na abertura": concluir a Cotação passa a declarar o total da pesquisa (ADR-160), e o texto antigo atribuía à abertura um valor que ela não teve. Quando os dois são iguais, o painel diz "Igual ao total dos itens".
 - Concluída a Cotação, o ETP e o TR recebem as fontes que a pesquisa usou, juntas e com os incisos ("Art. 23, § 1º, I e II"), sem pedir de novo. Com a Cotação em aberto elas só aparecem na lista. A fonte já declarada não é trocada. Preço de fonte que a lista não nomeia, ou pesquisa direta com menos de três fornecedores, deixa a escolha com o servidor.
 - A memória escrita em prosa, como a da IA, que cita todas as fontes do processo não recebe mais o aviso "não cita a fonte", que só reconhecia a linha pronta da plataforma.
+
+### 199.5 Com o processo encerrado, o ETP só se lê (30/12/2026)
+
+- O estado da seção, os dados que só o órgão tem e o cálculo da quantidade (decisões 200, 202 e 203) pedem escrita, e a API recusa toda escrita em processo encerrado. Encerrado, eles não aparecem, e o botão da seção diz "Próxima Seção".
+- Com o ETP aprovado e a pesquisa de preços pendente, a etapa final diz que falta a pesquisa.
+
+### 199.6 Um só lugar para o item parecido do PCA (30/12/2026)
+
+- Os itens parecidos que a busca acha (decisão 204) e o que "Procurar no Plano com IA" sugere (§199) aparecem na mesma lista, com um só botão, "É Este Item". O sugerido pela IA vem primeiro, com o motivo, e o mesmo item não se repete.
+- Com o processo encerrado, a última revisão do ETP (decisão 205) continua à vista. A revisão por seção, que grava texto, não.
+
+## 200. No ETP, avançar é aprovar, e com pendência ele sai como minuta (30/12/2026)
+
+- **Contexto:** o manual da inteligência (v1.0, 28/12/2026) apontou que a seção salva aparecia como concluída, mesmo com colchete por preencher, pergunta ou sugestão por conferir. O back-end passou a calcular o estado de cada seção do ETP (ADR-191 de lá). A numeração pula de 190 para 200: as do meio estão na branch da cotação.
+- **O botão da seção vira "Aprovar e Avançar"** quando há texto por aprovar. Em branco ou já aprovada e sem mudança, ele só avança.
+- **Com pendência, o texto é salvo e a tela fica na seção**, com os motivos e "Localizar" em cada trecho. "Avançar sem Aprovar" aparece ao lado: nada trava.
+- **"Pedir Validação Técnica"** registra quem valida e o quê. Aprovar a seção encerra o pedido.
+- **A trilha e o progresso contam só o aprovado ou dispensado**, com o resumo por estado ("5 de 13 validadas, 3 aguardam dado do órgão"). A seção reaberta diz o que mudou depois da aprovação.
+- **Na etapa final, a lista de pendências leva a cada seção e oferece a minuta** em DOCX e PDF. O botão de gerar espera o ETP completo. A incorporação do texto feito fora não passa por isso.
+- **Os motivos vêm prontos do servidor da API.** A tela não repete as conferências; em `lib/dominio/verificacao.ts` ficam só os rótulos e as contas.
+- **Sem o campo `verification`** (os outros documentos, ou a API anterior), a tela se comporta como antes.
+
+## 201. A escolha do caminho pela natureza do objeto, e o leilão só para vender (30/12/2026)
+
+- **Contexto:** o manual da inteligência (módulo 1) apontou erros jurídicos na primeira tela: concorrência "para compras de grande vulto", credenciamento entre as modalidades, escolha "de acordo com os valores estimados" e leilão aceito para comprar veículos.
+- **Textos corrigidos** com o artigo de cada caminho, e três grupos: modalidades (Art. 28), contratação direta (Arts. 74 e 75) e procedimento auxiliar (Art. 78).
+- **Leilão com descrição de aquisição não avança** (`descreveAquisicao`). A tela diz o motivo e as duas saídas: trocar o caminho ou dizer na descrição que é venda. Qualquer sinal de alienação no texto desfaz o bloqueio.
+- **Sem "seguir mesmo assim":** é exceção à regra de não travar, porque a lei não admite o caso. O processo incorporado fica fora, porque já existe assim no órgão.
+- **Fica para a próxima etapa** começar pela necessidade e só depois mostrar os caminhos.
+
+## 202. O que só o órgão sabe fica num painel, e a resposta volta à IA (30/12/2026)
+
+- **Contexto:** o dado que faltava saía entre colchetes no meio do ETP. O back-end passou a tirá-lo do texto e a mandá-lo à parte, com o motivo, quem informa e onde achar (ADR-192 de lá).
+- **Painel "Dados que Só o Órgão Tem"** (`DadosDoOrgao`), abaixo das sugestões. Cada dado tem um campo de resposta. "Gerar com as Respostas" manda as respostas como orientação da seção, que a IA trata como declaração do servidor.
+- **"Já Está Resolvido"** tira o dado da lista: na hora, com o texto gravado; no próximo salvamento, com texto por salvar.
+- **Nada trava.** A seção pode ser aprovada com dado em aberto, e a conclusão do ETP passa a ser "adequada com condicionantes".
+- **A resposta não é guardada como campo do processo.** Ela entra no texto da seção. Os números da quantidade ganham formulário próprio na próxima etapa.
+
+## 203. A quantidade do ETP é calculada na seção 4, com os números que o servidor informa (30/12/2026)
+
+- **Contexto:** a seção da quantidade respondia que o processo não tinha os dados. O back-end passou a ter a biblioteca de métodos e a fazer a conta (ADR-193 de lá).
+- **Painel "Cálculo da Quantidade"** (`CalculoDaQuantidade`), só na seção 4 do ETP e recolhido. O método vem sugerido pelo objeto e pode ser trocado. Cada local tem os seus números; a fonte e o período são de cada dado, uma vez só.
+- **A tela não calcula.** Manda os dados e mostra os passos, o total ou o que falta. Campo em branco não vira zero.
+- **"Levar a Memória ao Texto"** escreve a memória pronta, sem IA, com o "Desfazer" de sempre. Levar de novo troca a memória anterior e preserva o resto do texto.
+- **Usar é opcional.** Quem já tem a memória escreve direto na seção. Cálculo começado e incompleto segura a aprovação da seção; "Retirar o Cálculo" desfaz isso.
+- **Com a API anterior, sem a rota, o painel não aparece.**
+
+## 204. O PCA mostra os itens parecidos, e o servidor diz qual é (30/12/2026)
+
+- **Contexto:** a seção do PCA respondia "não encontrado" quando o plano usava outro nome ("locação de automóveis" para "veículos"). O back-end passou a mandar até cinco itens parecidos e o registro da busca (ADR-195 de lá).
+- **"É Este Item"** em cada candidato, no painel que já existia. Confirmar usa a mesma declaração de antes. O item só é citado depois disso.
+- **"Confirmado por você"** quando o item escolhido está no plano; "Informado por você" continua para o que o plano anexado não traz.
+- **Sem item correspondente**, "Preencher com dados do processo" escreve o registro da busca, com data, plano e termos, e deixa o motivo da ausência para o servidor.
+- **O plano sem numeração** mostra a descrição, sem "item" vazio.
+
+## 205. O ETP é revisado inteiro, e a revisão aponta em vez de reescrever (30/12/2026)
+
+- **Contexto:** "Revisar com IA" ia seção por seção. No teste do manual da inteligência, ela disse "0 com sugestão, 13 sem alteração" num ETP com contradição entre seções. O back-end passou a ter uma chamada que lê o documento inteiro (ADR-196 de lá).
+- **Painel "Revisão do ETP com IA"** (`RevisaoDoEtp`), na etapa final e só no ETP. Cada apontamento traz seção, trecho, problema, gravidade e o que fazer. A última revisão fica gravada e volta ao recarregar.
+- **O crítico em aberto segura a aprovação da seção.** A válvula é "Não Se Aplica", com o motivo, que vai para a trilha. "Reabrir Apontamento" desfaz.
+- **"Sem apontamento" vem com o que foi verificado.** Quando a IA não diz, a tela pede para conferir a seção.
+- **Texto que mudou depois da revisão** aparece como "Texto Alterado", e a tela pede revisar de novo.
+- **A revisão por seção sai do ETP** e continua nos outros documentos. "Atender Apontamentos" continua em todos, e no ETP só aparece quando há apontamento de parecer em aberto.
+
+## 206. O processo novo começa pela necessidade, e as regras mostram os caminhos (30/12/2026)
+
+- **Contexto:** a primeira tela pedia a modalidade antes de saber o que seria contratado. O manual da inteligência (módulo 1) pede a ordem inversa. O back-end passou a ter o motor de regras (ADR-197 de lá), sem IA.
+- **O passo "Modalidade" vira "Necessidade"**, só no processo novo. A pessoa escreve o que precisa, ou anexa o DFD, e "Analisar Caminhos" mostra três grupos: possíveis, com condição e inadequados, cada caminho com motivo e artigo. O texto vai para o Objeto da Demanda.
+- **O DFD anexado preenche a necessidade vazia**, com a leitura por regras que a incorporação já usa. O que a pessoa escreveu fica.
+- **O tipo da demanda é sugerido pelo texto e trocado pelo servidor.** As perguntas que faltam aparecem uma vez, e cada resposta refaz a análise. O caminho recomendado não vem marcado.
+- **"Já Sei o Caminho"** abre a lista de sempre. As mesmas regras conferem a escolha com o que for escrito depois.
+- **Caminho inadequado pede justificativa**, que vai para a trilha. As outras saídas são trocar o caminho e corrigir o tipo. **Leilão para comprar continua sem essa válvula** (decisão 201).
+- **Sem resposta do servidor, nada trava:** a tela avisa e mostra a lista de sempre.
+- **Ficam como estão** a incorporação e o processo novo a partir do antigo.
+
+## 207. A situação-problema do DFD sai de uma frase, com o que falta à parte (30/12/2026)
+
+- **Contexto:** o manual da inteligência (módulo do DFD) mostra quem escreve só "Precisamos de computadores". "Melhorar a redação" não ajuda, porque não acrescenta nada. O back-end passou a ter uma chamada própria (ADR-198 de lá).
+- **"Escrever a partir da frase"**, ao lado de "Melhorar a redação", nos dois lugares em que o DFD pede a situação-problema. A secretaria escolhida vai junto.
+- **"O que falta saber"** lista as perguntas que só o órgão responde, com onde achar. Depois de "Usar sugestão", elas continuam à vista, para a pessoa responder no campo.
+- **Nada trava:** pergunta sem resposta não impede salvar o DFD, e nada é gravado antes de salvar.
+
+## 208. A lista do texto aparece como lista na prévia (30/12/2026)
+
+- **Contexto:** "a)" e hifens saíam como parágrafos soltos na prévia e no arquivo (manual da inteligência, módulo 8). O back-end passou a gerar lista no Word e no PDF (ADR-199 de lá).
+- **A prévia lê a linha com a mesma regra** (`itemDeLista`): o traço vira tópico, a letra e o número ficam como escritos, e o texto do item sai recuado. O inciso ("I - ") continua parágrafo.
+- **O texto do editor não muda.** Quem escreve continua digitando "- " ou "a) ".

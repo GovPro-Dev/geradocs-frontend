@@ -43,6 +43,9 @@ const modalidadesDaApi = Object.fromEntries(
   Object.entries(modalidades).map(([chave, valor]) => [valor, chave]),
 ) as Record<string, Modalidade>;
 
+/** A modalidade da tela a partir do código do back-end. */
+export const modalidadeDaApi = (codigo: string): Modalidade => modalidadesDaApi[codigo] as Modalidade;
+
 interface ProcessoApi {
   id: string;
   processNumber: string;
@@ -329,6 +332,7 @@ export async function criarProcessoReal(input: NovoProcessoInput): Promise<Proce
           estimatedValue: input.valorEstimado ?? 0,
           legalBasis: input.fundamentoLegal,
           urgency: false,
+          ...(input.justificativaDoCaminho ? { pathJustification: input.justificativaDoCaminho } : {}),
           documents: input.documentos.map((tipo) => tipos[tipo]),
         }),
       ],

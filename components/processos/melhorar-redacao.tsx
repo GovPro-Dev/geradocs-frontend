@@ -6,9 +6,10 @@ import { Button, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { IaTrabalhando, TextoRevelado } from "@/components/shared/ia-magica"
 import { ApiError } from "@/lib/api/auth-client"
-import { useEstadoDaIa, useMelhorarSituacaoProblema, type EstadoDaIa } from "@/lib/api/hooks"
+import { useEscreverDemanda, useEstadoDaIa, useMelhorarSituacaoProblema, type EstadoDaIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
-import { ETAPAS_DA_MELHORIA } from "@/lib/dominio/revelacao"
+import type { PerguntaDaDemanda } from "@/lib/api/text-improvement-client"
+import { ETAPAS_DA_DEMANDA, ETAPAS_DA_MELHORIA } from "@/lib/dominio/revelacao"
 
 /** O limite do campo no servidor: a sugestão também precisa caber nele. */
 const LIMITE = 2000
@@ -33,11 +34,22 @@ function motivoDoEstado(estado: EstadoDaIa): string | null {
  * sem mudar o que ele diz — e a mensagem do servidor, que fala em "rascunho",
  * não ajuda quem escreveu uma situação-problema.
  */
-function mensagemDoErro(erro: Error): string {
+function mensagemDoErro(erro: Error, pedido: Pedido): string {
   if (erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
-    return "Não foi possível melhorar este texto sem mudar o que ele diz. O seu texto foi mantido."
+    return pedido === "melhorar"
+      ? "Não foi possível melhorar este texto sem mudar o que ele diz. O seu texto foi mantido."
+      : "Não foi possível escrever a demanda sem acrescentar o que você não informou. O seu texto foi mantido. Conte um pouco mais e peça de novo."
   }
   return erro.message
+}
+
+type Pedido = "melhorar" | "escrever"
+
+interface Sugestao {
+  texto: string
+  perguntas: PerguntaDaDemanda[]
+  /** O texto já foi para o campo; ficam as perguntas, para a pessoa responder. */
+  usada?: boolean
 }
 
 /** Sem espaço de sobra nem diferença de linha: dois textos "iguais" para quem lê. */
@@ -50,13 +62,19 @@ const normalizar = (texto: string) => texto.replace(/\s+/g, " ").trim()
  * mostra a sugestão ao lado do que há no campo, e quem escreveu decide: usar,
  * ou descartar. Nada é gravado aqui — o texto só entra no DFD quando a pessoa o
  * salva, como sempre.
+ *
+ * <p>"Escrever a partir da frase" (ADR-198 do back-end) é para quem só tem uma
+ * frase: a IA monta o texto e lista o que falta saber, com onde achar.
  */
 export function MelhorarRedacao({
   processoId,
+  unidade,
   texto,
   onUsar,
 }: {
   processoId: string
+  /** A secretaria escolhida no DFD; sem ela, vale a do processo. */
+  unidade?: string
   /** O que está escrito no campo agora. */
   texto: string
   /** Põe a sugestão no campo; quem chama continua dono do estado dele. */
@@ -64,7 +82,8 @@ export function MelhorarRedacao({
 }) {
   const estado = useEstadoDaIa()
   const melhorar = useMelhorarSituacaoProblema(processoId)
-  const [sugestao, setSugestao] = useState<string | null>(null)
+  const escrever = useEscreverDemanda(processoId)
+  const [sugestao, setSugestao] = useState<Sugestao | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   const motivo = motivoDoEstado(estado)
@@ -72,22 +91,26 @@ export function MelhorarRedacao({
   const longo = texto.length > LIMITE
   const idDoMotivo = `motivo-melhorar-${processoId}`
   const bloqueio =
-    motivo ?? (vazio ? "Escreva a situação-problema para poder melhorar a redação." : longo ? "O texto passa de 2000 caracteres." : null)
+    motivo ?? (vazio ? "Escreva em uma frase o que a unidade precisa. A IA monta o texto a partir dela." : longo ? "O texto passa de 2000 caracteres." : null)
 
-  const pedir = () => {
+  const ocupada = melhorar.isPending || escrever.isPending
+
+  const pedir = (pedido: Pedido) => {
     // Sem guarda de "já está pedindo": o botão fica desligado enquanto a IA responde.
     setErro(null)
     setSugestao(null)
-    melhorar.mutate(texto, {
-      onSuccess: (resposta) => setSugestao(resposta),
-      // O limite do plano tem aviso próprio, que abre sozinho (§109).
-      onError: (falha) => {
-        if (!ehLimiteDaIa(falha)) setErro(mensagemDoErro(falha))
-      },
-    })
+    // O limite do plano tem aviso próprio, que abre sozinho (§109).
+    const onError = (falha: Error) => {
+      if (!ehLimiteDaIa(falha)) setErro(mensagemDoErro(falha, pedido))
+    }
+    if (pedido === "melhorar") {
+      melhorar.mutate(texto, { onSuccess: (resposta) => setSugestao({ texto: resposta, perguntas: [] }), onError })
+    } else {
+      escrever.mutate({ frase: texto, unidade }, { onSuccess: setSugestao, onError })
+    }
   }
 
-  const igual = sugestao !== null && normalizar(sugestao) === normalizar(texto)
+  const igual = sugestao !== null && normalizar(sugestao.texto) === normalizar(texto)
 
   return (
     <div className="mt-2 flex flex-col gap-2">
@@ -96,18 +119,29 @@ export function MelhorarRedacao({
           size="sm"
           variant="secondary"
           icon={<IconSparkles size={13} />}
-          disabled={bloqueio !== null || melhorar.isPending}
+          disabled={bloqueio !== null || ocupada}
           ariaDescribedBy={idDoMotivo}
-          onClick={pedir}
+          onClick={() => pedir("escrever")}
+        >
+          {escrever.isPending ? "Escrevendo..." : "Escrever a partir da frase"}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<IconSparkles size={13} />}
+          disabled={bloqueio !== null || ocupada}
+          ariaDescribedBy={idDoMotivo}
+          onClick={() => pedir("melhorar")}
         >
           {melhorar.isPending ? "Melhorando..." : "Melhorar a redação"}
         </Button>
         <span id={idDoMotivo} className="text-xs text-text-3">
-          {bloqueio ?? "A IA só melhora a escrita. Você decide o que usar."}
+          {bloqueio ?? "Tem só uma frase? A IA monta o texto e lista o que falta. Já tem o texto? Ela só melhora a escrita. Você decide o que usar."}
         </span>
       </div>
 
       {melhorar.isPending && <IaTrabalhando etapas={ETAPAS_DA_MELHORIA} anuncio="Melhorando a redação com IA." />}
+      {escrever.isPending && <IaTrabalhando etapas={ETAPAS_DA_DEMANDA} anuncio="Escrevendo a demanda com IA." />}
 
       {erro && <ValidationMsg type="error" msg={erro} />}
 
@@ -117,30 +151,49 @@ export function MelhorarRedacao({
           role="region"
           aria-label="Sugestão de redação"
         >
-          <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">Sugestão de redação</span>
-          {igual ? (
+          {!sugestao.usada && (
+            <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">Sugestão de redação</span>
+          )}
+          {sugestao.usada ? null : igual ? (
             <p className="m-0 text-sm text-text-2">A IA não sugeriu mudanças: devolveu o mesmo texto que você escreveu. Isso não quer dizer que ele esteja bem escrito. Se tem gírias ou abreviações, reescreva essas partes e peça de novo.</p>
           ) : (
             <>
               {/* A sugestão aparece escrita (§107); "Usar" leva o texto inteiro. */}
-              <TextoRevelado texto={sugestao} className="m-0 text-sm whitespace-pre-wrap text-text-1" />
+              <TextoRevelado texto={sugestao.texto} className="m-0 text-sm whitespace-pre-wrap text-text-1" />
               <p className="m-0 text-xs text-text-3">Confira se nenhum fato mudou antes de usar.</p>
             </>
           )}
+          {sugestao.perguntas.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">O que falta saber</span>
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-text-1">
+                {sugestao.perguntas.map((item) => (
+                  <li key={item.pergunta}>
+                    {item.pergunta}
+                    {item.ondeAchar && <span className="block text-xs text-text-3">Onde achar: {item.ondeAchar}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="m-0 text-xs text-text-3">
+                Acrescente ao texto o que você já souber. O que ficar sem resposta não impede salvar o DFD.
+              </p>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
-            {!igual && (
+            {!igual && !sugestao.usada && (
               <Button
                 size="sm"
                 onClick={() => {
-                  onUsar(sugestao)
-                  setSugestao(null)
+                  onUsar(sugestao.texto)
+                  // As perguntas ficam à vista: é agora que a pessoa as responde no campo.
+                  setSugestao(sugestao.perguntas.length > 0 ? { ...sugestao, usada: true } : null)
                 }}
               >
                 Usar sugestão
               </Button>
             )}
             <Button size="sm" variant="secondary" onClick={() => setSugestao(null)}>
-              {igual ? "Fechar" : "Descartar"}
+              {igual || sugestao.usada ? "Fechar" : "Descartar"}
             </Button>
           </div>
         </div>

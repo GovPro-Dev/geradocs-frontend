@@ -2,13 +2,15 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
 import { PainelPca } from "@/components/documentos/painel-pca"
-import { Providers } from "@/components/shared/providers"
 import { documentoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
 import { servidor } from "@/lib/teste/servidor-msw"
 import type { SecaoDocumento } from "@/lib/types"
+
+const toast = vi.hoisted(() => vi.fn())
+vi.mock("@/components/shared/providers", async (original) => ({ ...(await original<object>()), useToast: () => toast }))
 
 /**
  * O painel do inciso II — Art. 18, § 1º, II, Lei 14.133/21.
@@ -337,6 +339,71 @@ describe("painel de previsão no PCA", () => {
       await screen.findByRole("button", { name: "Informar outro item do plano" }),
     ).toBeInTheDocument()
   })
+
+  it("oferece os itens parecidos, e o confirmado deixa de ser só informado", async () => {
+    const candidato = { reference: "Locação de automóveis", code: null, description: "Locação de automóveis" }
+    const semPrevisao = verificacao({
+      foreseen: false,
+      citable: false,
+      citation: undefined,
+      absenceRecord: "Em 30/12/2026, foi consultado o Plano. [informar o motivo].",
+      findings: [
+        {
+          demand: "Veículos",
+          foreseen: false,
+          candidates: [
+            candidato,
+            { reference: "9", code: "9", description: "Frota", unit: "UN", quantity: 2, estimatedValue: 100 },
+          ],
+        },
+      ],
+    })
+    let corpo: unknown
+    responder(semPrevisao)
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, async ({ request }) => {
+        corpo = await request.json()
+        const confirmada = verificacao({
+          findings: [
+            { demand: "Veículos", foreseen: true, kind: "DECLARED", description: "Locação de automóveis", inPlan: true },
+          ],
+        })
+        // A tela recarrega a verificação depois de confirmar.
+        responder(confirmada)
+        return HttpResponse.json(confirmada)
+      }),
+    )
+    renderizar(painel())
+
+    expect(await screen.findByText(/item 9: Frota · 2,00 UN · R\$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Preencher com dados do processo" }))
+    expect(setRascunho).toHaveBeenCalledWith(expect.stringContaining("foi consultado o Plano"))
+
+    await userEvent.click(screen.getByRole("button", { name: /É Este Item\s*: Locação de automóveis/ }))
+    expect(await screen.findByText("Confirmado por você")).toBeInTheDocument()
+    expect(corpo).toEqual({ demand: "Veículos", itemCode: "Locação de automóveis", note: null })
+    expect(screen.queryByText(/Não conferido pela plataforma/)).not.toBeInTheDocument()
+  })
+
+  it("diz quando a confirmação não foi gravada", async () => {
+    responder(
+      verificacao({
+        citable: false,
+        citation: undefined,
+        findings: [
+          { demand: "Veículos", foreseen: false, candidates: [{ reference: "9", code: "9", description: "Frota" }] },
+        ],
+      }),
+    )
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, () =>
+        HttpResponse.json({ detail: "Processo encerrado." }, { status: 400 }),
+      ),
+    )
+    renderizar(painel())
+    await userEvent.click(await screen.findByRole("button", { name: /É Este Item/ }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("Processo encerrado")))
+  })
 })
 
 describe("o previsto ao lado do valor da contratação (§175)", () => {
@@ -387,7 +454,7 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
       foreseen: false,
       citable: false,
       findings: [
-        { demand: "Caneta azul", foreseen: false, suggestion: { itemCode: "77", code: "77", description: "Material de expediente" } },
+        { demand: "Caneta azul", foreseen: false, candidates: [{ reference: "77", code: "77", description: "Material de expediente" }] },
         { demand: "Grampeador", foreseen: false },
       ],
     })
@@ -416,20 +483,20 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
         }),
       )
       renderizar(painel())
-      expect(await screen.findByText("Parecido no plano")).toBeInTheDocument()
-      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
+      expect(await screen.findByText("item 77: Material de expediente")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: /É Este Item/ }))
       await waitFor(() => expect(declarados).toHaveLength(1))
       expect(declarados[0]).toEqual({ demand: "Caneta azul", itemCode: "77", note: null })
 
       await userEvent.click(await screen.findByRole("button", { name: "Procurar no Plano com IA" }))
-      expect(await screen.findByText("Sugerido pela IA")).toBeInTheDocument()
+      expect(await screen.findByText("Sugerido pela IA.")).toBeInTheDocument()
       expect(screen.getByText("Caneta é material de expediente.")).toBeInTheDocument()
       expect(screen.getByText(/300 itens do plano mais próximos/)).toBeInTheDocument()
       // O mesmo item pelos dois caminhos aparece uma vez; o que a IA não achou é dito.
-      expect(screen.queryByText("Parecido no plano")).not.toBeInTheDocument()
+      expect(screen.getAllByRole("button", { name: /É Este Item/ })).toHaveLength(1)
       expect(screen.getByText("A IA não achou no plano item que o abranja.")).toBeInTheDocument()
 
-      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
+      await userEvent.click(screen.getByRole("button", { name: /É Este Item/ }))
       await waitFor(() => expect(declarados).toHaveLength(2))
       expect(declarados[1]).toEqual({ demand: "Caneta azul", itemCode: "77", note: null, suggestedByAi: true })
     })
@@ -440,11 +507,11 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
       servidor.use(
         http.post(`${urlDaApi}/procurement-processes/${PROCESSO}/pca/declaration`, () => HttpResponse.json({}, { status: 500 })),
       )
-      renderizar(<Providers>{painel()}</Providers>)
+      renderizar(painel())
       await userEvent.click(await screen.findByRole("button", { name: "Procurar no Plano com IA" }))
       expect(await screen.findByText(/A IA não respondeu a tempo/)).toBeInTheDocument()
-      await userEvent.click(screen.getByRole("button", { name: /Confirmar Este Item/ }))
-      expect(await screen.findByText("Não foi possível confirmar o item. Tente de novo.")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: /É Este Item/ }))
+      await waitFor(() => expect(toast).toHaveBeenCalledWith("Não foi possível concluir a solicitação."))
     })
 
     it("sem plano anexado não há o que procurar", async () => {
@@ -461,7 +528,7 @@ describe("o previsto ao lado do valor da contratação (§175)", () => {
       }))
       renderizar(painel())
       expect(await screen.findByText("Sugerido pela IA e confirmado por você.")).toBeInTheDocument()
-      expect(screen.getByText(/, item Material de expediente/)).toBeInTheDocument()
+      expect(screen.getByText(/, Material de expediente/)).toBeInTheDocument()
     })
   })
 })

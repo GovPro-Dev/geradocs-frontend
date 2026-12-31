@@ -140,7 +140,43 @@ describe("verificacaoDoProcesso", () => {
       valorEstimado: 28800,
       // Sem declaração, o item não tem nota — e ausente é diferente de vazia.
       notaDeclarada: undefined,
+      // A API anterior à ADR-195 não manda nenhum dos dois.
+      noPlano: false,
+      candidatos: [],
     })
+    expect(verificacao.registroDaBusca).toBeUndefined()
+  })
+
+  it("traduz os itens parecidos e o registro da busca", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/${PROCESSO_ID}/pca`, () =>
+        HttpResponse.json(
+          verificacaoApi({
+            absenceRecord: "Em 30/12/2026, foi consultado o Plano.",
+            findings: [
+              {
+                demand: "Veículos",
+                foreseen: false,
+                inPlan: false,
+                candidates: [
+                  { reference: "9", code: "9", description: "Frota", unit: "UN", quantity: 2, estimatedValue: 100 },
+                  { reference: "Automóveis", code: null, description: "Automóveis", unit: null, quantity: null, estimatedValue: null },
+                ],
+              },
+            ],
+          }),
+        ),
+      ),
+    )
+    const { verificacaoDoProcesso } = await carregarClienteLimpo()
+
+    const verificacao = await verificacaoDoProcesso(PROCESSO_ID)
+
+    expect(verificacao.registroDaBusca).toBe("Em 30/12/2026, foi consultado o Plano.")
+    expect(verificacao.achados[0]?.candidatos).toEqual([
+      { referencia: "9", codigo: "9", descricao: "Frota", unidade: "UN", quantidade: 2, valorEstimado: 100 },
+      { referencia: "Automóveis", descricao: "Automóveis" },
+    ])
   })
 
   it("distingue o que a plataforma encontrou do que o servidor informou", async () => {

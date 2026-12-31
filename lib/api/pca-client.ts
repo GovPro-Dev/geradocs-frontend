@@ -69,20 +69,24 @@ export interface AchadoDoPca {
    * Agora cada item responde pela sua (ADR-038).
    */
   notaDeclarada?: string;
-  /** O item parecido do plano, a confirmar, quando a busca não achou correspondência. */
-  parecido?: ItemParecidoDoPca;
+  /** O item citado está no plano anexado. Falso no que o servidor informou e o plano não traz. */
+  noPlano: boolean;
+  /** Os itens parecidos, para o servidor confirmar; vazio quando já há correspondência (decisão 204). */
+  candidatos: CandidatoDoPca[];
 }
 
-export interface ItemParecidoDoPca {
-  /** O que se envia ao confirmar: o código ou, no plano que não numera, a descrição. */
+export interface CandidatoDoPca {
+  /** O que identifica o item ao confirmar: o código ou, no plano sem numeração, a descrição. */
   referencia: string;
   codigo?: string;
   descricao: string;
+  unidade?: string;
+  quantidade?: number;
+  valorEstimado?: number;
 }
 
-export interface SugestaoDoPca extends ItemParecidoDoPca {
+export interface SugestaoDoPca extends CandidatoDoPca {
   demanda: string;
-  unidade?: string;
   motivo: string;
 }
 
@@ -109,6 +113,8 @@ export interface VerificacaoPca {
   citavel: boolean;
   /** O parágrafo que entra na seção, para a pessoa ler antes de gravar. */
   citacao?: string;
+  /** O registro da busca que não localizou nada: data, plano e termos. */
+  registroDaBusca?: string;
   achados: AchadoDoPca[];
   /** O previsto no plano ao lado do valor da contratação (§175); nulo quando falta um dos dois. */
   comparacao: ComparacaoComOPca | null;
@@ -140,6 +146,7 @@ interface VerificacaoApi {
   foreseen: boolean;
   citable: boolean;
   citation?: string;
+  absenceRecord?: string | null;
   findings: {
     demand: string;
     foreseen: boolean;
@@ -150,7 +157,15 @@ interface VerificacaoApi {
     quantity?: number;
     estimatedValue?: number;
     declaredNote?: string;
-    suggestion?: { itemCode: string; code?: string; description: string };
+    inPlan?: boolean;
+    candidates?: {
+      reference: string;
+      code?: string | null;
+      description: string;
+      unit?: string | null;
+      quantity?: number | null;
+      estimatedValue?: number | null;
+    }[];
   }[];
   valueComparison?: {
     planned: number;
@@ -179,6 +194,7 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
     previsto: resposta.foreseen,
     citavel: resposta.citable,
     citacao: resposta.citation,
+    registroDaBusca: resposta.absenceRecord ?? undefined,
     achados: resposta.findings.map((achado) => ({
       demanda: achado.demand,
       previsto: achado.foreseen,
@@ -189,15 +205,15 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
       quantidade: achado.quantity,
       valorEstimado: achado.estimatedValue,
       notaDeclarada: achado.declaredNote,
-      ...(achado.suggestion
-        ? {
-            parecido: {
-              referencia: achado.suggestion.itemCode,
-              codigo: achado.suggestion.code,
-              descricao: achado.suggestion.description,
-            },
-          }
-        : {}),
+      noPlano: achado.inPlan ?? false,
+      candidatos: (achado.candidates ?? []).map((item) => ({
+        referencia: item.reference,
+        codigo: item.code ?? undefined,
+        descricao: item.description,
+        unidade: item.unit ?? undefined,
+        quantidade: item.quantity ?? undefined,
+        valorEstimado: item.estimatedValue ?? undefined,
+      })),
     })),
     comparacao: resposta.valueComparison
       ? {

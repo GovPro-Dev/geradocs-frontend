@@ -692,6 +692,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["analyse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -1380,6 +1396,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/dfds/draft-problem-description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftProblemDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/dfds/improve-problem-description": {
         parameters: {
             query?: never;
@@ -1694,6 +1726,22 @@ export interface paths {
         get: operations["history"];
         put?: never;
         post: operations["generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/generations/draft-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDraft"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2143,6 +2191,38 @@ export interface paths {
         put?: never;
         post: operations["takeToPanel"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/etp-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEtpReview"];
+        put?: never;
+        post: operations["reviewEtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/etp-review/points/{pointId}/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["dismissEtpReviewPoint"];
+        post?: never;
+        delete: operations["reopenEtpReviewPoint"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3270,6 +3350,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/quantity-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQuantityEstimate"];
+        put: operations["saveQuantityEstimate"];
+        post?: never;
+        delete: operations["removeQuantityEstimate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/restart": {
         parameters: {
             query?: never;
@@ -3672,6 +3768,7 @@ export interface components {
             evidence: components["schemas"]["AiDraftEvidence"][];
             findingIds: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             missingFacts: string[];
             /** Format: uuid */
             proposalId: string;
@@ -3793,6 +3890,15 @@ export interface components {
             purchaseControlNumber: string;
             purchaseLink: string;
             uf?: string;
+        };
+        AnalyseProcurementPathsRequest: {
+            description: string;
+            estimatedValue?: number;
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            soleSupplier?: boolean;
+            usualStandard?: boolean;
+            yearSpend?: number;
         };
         AnnexVersionResponse: {
             /** @enum {string} */
@@ -4150,6 +4256,14 @@ export interface components {
             number: string;
             source: string;
         };
+        CandidateResponse: {
+            code?: string;
+            description: string;
+            estimatedValue?: number;
+            quantity?: number;
+            reference: string;
+            unit?: string;
+        };
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
@@ -4432,6 +4546,7 @@ export interface components {
             objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
             /** @enum {string} */
             origin?: "IMPORTED" | "NATIVE";
+            pathJustification?: string;
             urgency: boolean;
         };
         CreateUserRequest: {
@@ -4472,6 +4587,10 @@ export interface components {
             items: components["schemas"]["ConsolidatedItemView"][];
             pricedItems: components["schemas"]["ConsolidatedItemView"][];
         };
+        DemandDraftResponse: {
+            pending: components["schemas"]["DemandPendingItem"][];
+            text: string;
+        };
         DemandItemRequest: {
             catalogCode?: string;
             /** Format: int32 */
@@ -4491,6 +4610,10 @@ export interface components {
             specification?: string;
             unit: string;
             unitPrice?: number;
+        };
+        DemandPendingItem: {
+            question: string;
+            whereToFind: string;
         };
         DepartmentDemandView: {
             departmentName: string;
@@ -4578,6 +4701,9 @@ export interface components {
             byteSize: number;
             mediaType: string;
             sha256: string;
+        };
+        DismissReviewPointRequest: {
+            justification: string;
         };
         DispensationCheckResponse: {
             applicable: boolean;
@@ -4668,6 +4794,7 @@ export interface components {
             silentGaps: string[];
             structureModel?: components["schemas"]["StructureModelView"];
             structureTitle: string;
+            verification?: components["schemas"]["VerificationView"];
         };
         DocumentTemplate: {
             bodySizePt: number;
@@ -4740,6 +4867,10 @@ export interface components {
             /** Format: int32 */
             page?: number;
         };
+        DraftDemandRequest: {
+            departmentName?: string;
+            sentence: string;
+        };
         EffectiveNormView: {
             label: string;
             parameters: components["schemas"]["NormParameters"];
@@ -4755,6 +4886,33 @@ export interface components {
             originalPage?: number;
             sectionCode: string;
             title: string;
+        };
+        EtpReviewPoint: {
+            affectedSections: string[];
+            correction?: string;
+            dismissal?: string;
+            /** Format: uuid */
+            id: string;
+            problem: string;
+            quote: string;
+            reason: string;
+            sectionCode: string;
+            /** @enum {string} */
+            severity: "CRITICAL" | "HIGH" | "LOW" | "MODERATE";
+            /** @enum {string} */
+            status: "DISMISSED" | "OPEN" | "TEXT_CHANGED";
+        };
+        EtpReviewResponse: {
+            points: components["schemas"]["EtpReviewPoint"][];
+            /** Format: date-time */
+            reviewedAt?: string;
+            sections: components["schemas"]["EtpReviewedSection"][];
+        };
+        EtpReviewedSection: {
+            changed: boolean;
+            sectionCode: string;
+            title: string;
+            verified?: string;
         };
         ExternalReadingResponse: {
             citedModality?: components["schemas"]["FoundProcurementModality"];
@@ -4936,16 +5094,17 @@ export interface components {
             version?: number;
         };
         FindingResponse: {
+            candidates: components["schemas"]["CandidateResponse"][];
             code?: string;
             declaredNote?: string;
             demand: string;
             description?: string;
             estimatedValue?: number;
             foreseen: boolean;
+            inPlan: boolean;
             /** @enum {string} */
             kind?: "DECLARED" | "EXACT" | "TERMS" | "WIDENED";
             quantity?: number;
-            suggestion?: components["schemas"]["SimilarPlanItem"];
             unit?: string;
         };
         FontePublicada: {
@@ -5059,6 +5218,7 @@ export interface components {
         GeneratedSectionResponse: {
             consultedDocuments: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             /** Format: uuid */
             proposalId: string;
             sectionsRead: components["schemas"]["SectionRead"][];
@@ -5572,6 +5732,12 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
         };
+        MissingDatum: {
+            what: string;
+            where: string;
+            who: string;
+            why: string;
+        };
         ModalityQuestion: {
             findingId: string;
             label: string;
@@ -5880,6 +6046,7 @@ export interface components {
             warnings: string[];
         };
         PcaVerificationResponse: {
+            absenceRecord?: string;
             citable: boolean;
             citation?: string;
             /** Format: int32 */
@@ -6147,6 +6314,37 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             reason?: string;
+        };
+        ProcurementPath: {
+            conditions: string[];
+            legalBasis: string;
+            /** @enum {string} */
+            modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            reason: string;
+            /** @enum {string} */
+            status: "APPLICABLE" | "CONDITIONAL" | "MISSING_INFORMATION" | "NOT_APPLICABLE";
+        };
+        ProcurementPathKind: {
+            /** @enum {string} */
+            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            label: string;
+        };
+        ProcurementPathQuestion: {
+            /** @enum {string} */
+            code: "ESTIMATED_VALUE" | "KIND" | "SOLE_SUPPLIER" | "USUAL_STANDARD" | "YEAR_SPEND";
+            text: string;
+        };
+        ProcurementPathsResponse: {
+            checks: string[];
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kindSuggested: boolean;
+            kinds: components["schemas"]["ProcurementPathKind"][];
+            paths: components["schemas"]["ProcurementPath"][];
+            questions: components["schemas"]["ProcurementPathQuestion"][];
+            /** @enum {string} */
+            recommended?: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            soleSupplier?: boolean;
         };
         ProcurementProcessResponse: {
             /** Format: date-time */
@@ -6449,6 +6647,72 @@ export interface components {
             sectionCode?: string;
             sectionTitle?: string;
             value: string;
+        };
+        QuantityEstimateRequest: {
+            margin?: number;
+            marginReason?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            places: components["schemas"]["QuantityPlaceRequest"][];
+            sources: {
+                [key: string]: string;
+            };
+            unit?: string;
+        };
+        QuantityEstimateResponse: {
+            estimate?: components["schemas"]["QuantityEstimateView"];
+            methods: components["schemas"]["QuantityMethodView"][];
+            /** @enum {string} */
+            suggested: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+        };
+        QuantityEstimateView: {
+            closing: string[];
+            margin?: number;
+            marginReason?: string;
+            memory?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            missing: string[];
+            places: components["schemas"]["QuantityPlaceView"][];
+            results: components["schemas"]["QuantityPlaceResult"][];
+            sources: {
+                [key: string]: string;
+            };
+            total?: string;
+            unit?: string;
+        };
+        QuantityMethodView: {
+            /** @enum {string} */
+            code: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            formula: string;
+            label: string;
+            rationale: string;
+            unit: string;
+            variables: components["schemas"]["QuantityVariableView"][];
+        };
+        QuantityPlaceRequest: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityPlaceResult: {
+            name: string;
+            steps: string[];
+        };
+        QuantityPlaceView: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityVariableView: {
+            code: string;
+            label: string;
+            percent: boolean;
+            unit: string;
+            whereFound: string;
+            zeroAllowed: boolean;
         };
         Reach: {
             /** Format: int32 */
@@ -6971,10 +7235,13 @@ export interface components {
         SaveSectionRequest: {
             /** Format: uuid */
             aiProposalId?: string;
+            approve?: boolean;
             confirmedSuggestions?: string[];
             content?: string;
             dispensationJustification?: string;
+            resolvedData?: string[];
             reuses?: components["schemas"]["ReuseOrigin"][];
+            technicalReview?: string;
         };
         Search: {
             catalogKind?: string;
@@ -7016,6 +7283,12 @@ export interface components {
             sectionCode: string;
             title: string;
         };
+        SectionIssueView: {
+            /** @enum {string} */
+            kind: "ABSENCE_AS_CONTENT" | "CHATBOT_TEXT" | "CONTRADICTION" | "MISSING_DATA" | "NO_DECISION" | "QUESTION" | "REVIEW_FINDING" | "SCRIPT_ECHO" | "UNCONFIRMED_SUGGESTION" | "UNFILLED_FIELD";
+            message: string;
+            passage?: string;
+        };
         SectionRead: {
             /** @enum {string} */
             document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
@@ -7047,6 +7320,7 @@ export interface components {
             sectionCode: string;
             title: string;
             topics: string[];
+            verification?: components["schemas"]["SectionVerificationView"];
         };
         SectionReuseResponse: {
             changed: boolean;
@@ -7068,6 +7342,16 @@ export interface components {
         SectionText: {
             code: string;
             text?: string;
+        };
+        SectionVerificationView: {
+            /** Format: date-time */
+            approvedAt?: string;
+            issues: components["schemas"]["SectionIssueView"][];
+            missingData: components["schemas"]["MissingDatum"][];
+            reopenedBy: string[];
+            /** @enum {string} */
+            state: "DRAFT" | "JUSTIFIED_ABSENCE" | "NOT_STARTED" | "PENDING_ORGANIZATION_DATA" | "PENDING_TECHNICAL_VALIDATION" | "REOPENED" | "VALIDATED";
+            technicalReview?: string;
         };
         SegmentationAiBlock: {
             /** Format: int32 */
@@ -7170,11 +7454,6 @@ export interface components {
             message?: string;
             /** @enum {string} */
             state: "EMPTY" | "READY";
-        };
-        SimilarPlanItem: {
-            code?: string;
-            description: string;
-            itemCode: string;
         };
         SimilarPurchaseCandidateView: {
             alreadyImported: boolean;
@@ -7644,6 +7923,13 @@ export interface components {
             cited: components["schemas"]["CitedValue"][];
             diverge: boolean;
             registered: number;
+        };
+        VerificationView: {
+            complete: boolean;
+            /** @enum {string} */
+            conclusion: "ADEQUATE" | "ADEQUATE_WITH_CONDITIONS" | "NOT_DEMONSTRATED";
+            objectIssue?: string;
+            pending: string[];
         };
         VersionComparisonResponse: {
             errata: components["schemas"]["ErrataEntryView"][];
@@ -9009,6 +9295,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResearchNormResponse"];
+                };
+            };
+        };
+    };
+    analyse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyseProcurementPathsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcurementPathsResponse"];
                 };
             };
         };
@@ -10426,6 +10736,32 @@ export interface operations {
             };
         };
     };
+    draftProblemDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftDemandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemandDraftResponse"];
+                };
+            };
+        };
+    };
     improveProblemDescription: {
         parameters: {
             query?: never;
@@ -11037,6 +11373,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GenerationJobResponse"];
+                };
+            };
+        };
+    };
+    downloadDraft: {
+        parameters: {
+            query: {
+                format: "DOCX" | "PDF";
+            };
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -11787,6 +12148,100 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    getEtpReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reviewEtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    dismissEtpReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissReviewPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reopenEtpReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
                 };
             };
         };
@@ -13991,6 +14446,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PurchaseConditionResponse"][];
+                };
+            };
+        };
+    };
+    getQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    saveQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuantityEstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    removeQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
                 };
             };
         };

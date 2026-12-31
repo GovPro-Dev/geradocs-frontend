@@ -248,7 +248,12 @@ function RegistrarDfd({
         <FormField label="Situação-Problema" hint="Descreva o problema concreto observado pela unidade. Não antecipe justificativas ou impactos que ainda não foram apurados.">
           <Textarea value={problema} onChange={(e) => setProblema(e.target.value)} rows={3} />
         </FormField>
-        <MelhorarRedacao processoId={processoId} texto={problema} onUsar={setProblema} />
+        <MelhorarRedacao
+          processoId={processoId}
+          unidade={secretarias.find((s) => s.id === secretaria)?.nome}
+          texto={problema}
+          onUsar={setProblema}
+        />
       </div>
 
       {/*
@@ -444,7 +449,7 @@ function ProblemaDoDfd({ processoId, dfd }: { processoId: string; dfd: DfdAnexad
       <FormField label={`Situação-Problema de ${dfd.nomeDoArquivo}`} hint="Registre apenas fatos constatados pela unidade demandante.">
         <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} />
       </FormField>
-      <MelhorarRedacao processoId={processoId} texto={texto} onUsar={setTexto} />
+      <MelhorarRedacao processoId={processoId} unidade={dfd.secretaria} texto={texto} onUsar={setTexto} />
       <div className="flex gap-2">
         <Button size="sm" disabled={atualizar.isPending || texto.length > 2000} onClick={() =>
           atualizar.mutate(

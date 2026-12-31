@@ -27,6 +27,7 @@ export * from "@/lib/dominio/processo-novo"
 export * from "@/lib/dominio/recorte-do-pdf"
 export * from "@/lib/dominio/secoes"
 export * from "@/lib/dominio/situacao"
+export * from "@/lib/dominio/verificacao"
 export * from "@/lib/dominio/versionamento"
 export {
   MOTIVO_RETIFICACAO_EXPLICACAO,
@@ -43,6 +44,6 @@ export {
   paragrafoDeDispensa,
   statusAposDispensar,
 } from "./secoes"
-export { houveTroca, impactoTrocaModalidade, motivoDaTrocaDeModalidade, rotuloDaModalidade } from "./modalidade"
+export { descreveAquisicao, houveTroca, impactoTrocaModalidade, motivoDaTrocaDeModalidade, rotuloDaModalidade } from "./modalidade"
 export type { FormasDaTroca, ImpactoTrocaModalidade } from "./modalidade"
 export * from "@/lib/dominio/leitura-dos-documentos"

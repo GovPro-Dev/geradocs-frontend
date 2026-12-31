@@ -284,6 +284,8 @@ export interface NovoProcessoInput {
   formaDaDispensa?: FormaDaDispensa
   /** A natureza do objeto (ADR-053), quando já se sabe. */
   naturezaDoObjeto?: NaturezaDoObjeto
+  /** Por que seguir por um caminho que a análise deu como inadequado (ADR-197 do back-end); vai para a trilha. */
+  justificativaDoCaminho?: string
   secretaria: string
   valorEstimado?: number
   fundamentoLegal?: string
@@ -399,6 +401,45 @@ export interface SecaoDocumento {
    * back-end). A tela os destaca; editar o trecho ou marcá-lo conferido o tira.
    */
   sugestoesDaIa?: string[]
+  /** O estado da seção do ETP (decisão 200; ADR-191 do back-end). Ausente nos outros documentos. */
+  verificacao?: VerificacaoDaSecao
+}
+
+/** Os estados da seção do ETP, como o servidor da API os calcula. */
+export type EstadoDaSecao =
+  | "NOT_STARTED"
+  | "DRAFT"
+  | "PENDING_ORGANIZATION_DATA"
+  | "PENDING_TECHNICAL_VALIDATION"
+  | "REOPENED"
+  | "VALIDATED"
+  | "JUSTIFIED_ABSENCE"
+
+export interface VerificacaoDaSecao {
+  estado: EstadoDaSecao
+  /** Por que o texto não pode ser aprovado. Vazio quando pode. */
+  motivos: { trecho?: string; mensagem: string }[]
+  /** Os códigos das seções que mudaram depois da aprovação; "SOLUTION" é a solução escolhida. */
+  reabertaPor: string[]
+  /** Quem precisa validar, e o quê. */
+  validacaoTecnica?: string
+  /** O que só o órgão sabe e a IA pediu (decisão 202). Não impede a aprovação. */
+  dadosQueFaltam?: DadoDoOrgao[]
+}
+
+/** Um dado que só o órgão tem e que muda a seção (decisão 202; ADR-192 do back-end). */
+export interface DadoDoOrgao {
+  dado: string
+  porQue: string
+  quemInforma: string
+  ondeAchar: string
+}
+
+/** O que falta para o ETP sair como ETP, e não como minuta. */
+export interface VerificacaoDoDocumento {
+  completo: boolean
+  /** O objeto do processo contradiz a solução escolhida. */
+  objeto?: string
 }
 
 /**

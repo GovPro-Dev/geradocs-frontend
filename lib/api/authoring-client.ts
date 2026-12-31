@@ -6,7 +6,7 @@ import type { components } from "@/lib/api/gerado/v1";
 import type { ClausulaCondicional, SugestaoDaClausula, Veredito } from "@/lib/documentos/clausulas-condicionais";
 import type { Elaboracao } from "@/lib/documentos/elaboracao";
 import { painelDaSecao, painelDoAssunto } from "@/lib/documentos";
-import type { BlocoDoDocumento } from "@/lib/dominio";
+import { statusDoEstado, type BlocoDoDocumento } from "@/lib/dominio";
 import type { MotivoRetificacao, Retificacao } from "@/lib/dominio"
 import { origensParaApi } from "@/lib/api/reaproveitamento-client";
 import type {
@@ -26,6 +26,9 @@ import type {
   SecaoDocumento,
   StatusDocumento,
   TipoDocumento,
+  DadoDoOrgao,
+  VerificacaoDaSecao,
+  VerificacaoDoDocumento,
   VersaoDocumento,
 } from "@/lib/types";
 import { tipoDoDado } from "@/lib/dominio/dado-mascarado";
@@ -77,6 +80,8 @@ interface SecaoApi {
   pricesOutdated?: boolean;
   /** Os trechos sugeridos pela IA ainda não conferidos (ADR-174 do back-end). */
   aiSuggestions?: string[];
+  /** O estado da seção do ETP (ADR-191 do back-end). */
+  verification?: components["schemas"]["SectionVerificationView"] | null;
 }
 
 interface ModeloApi {
@@ -137,6 +142,8 @@ interface DocumentoApi {
     contexts: string[];
     sectionCode?: string | null;
   }[];
+  /** O que falta para concluir o ETP (ADR-191 do back-end). */
+  verification?: components["schemas"]["VerificationView"] | null;
 }
 
 /**
@@ -212,6 +219,8 @@ export interface DocumentoEmElaboracao {
   abertura?: AberturaDoDocumento;
   /** Os tópicos que os contextos confirmados exigem deste documento (ADR-061). */
   topicosDoContexto: TopicoExigido[];
+  /** O que falta para concluir o ETP (decisão 200). Ausente nos outros documentos. */
+  verificacao?: VerificacaoDoDocumento;
 }
 
 /** Texto de outro modelo, com a seção atual a que ele pertence. */
@@ -243,6 +252,8 @@ function rota(processoId: string, tipo: TipoDocumento): string {
  * vocabulário que as telas já usam.
  */
 function status(secao: SecaoApi): StatusDocumento {
+  // No ETP, seção escrita ainda não é seção aprovada (decisão 200).
+  if (secao.verification) return statusDoEstado(secao.verification.state);
   return secao.resolved ? "Completo" : "Não iniciado";
 }
 
@@ -302,6 +313,35 @@ function mapearSecao(secao: SecaoApi, tipo: TipoDocumento, doContexto: Set<strin
     ...(secao.regulationNotices?.length ? { avisosDeNorma: secao.regulationNotices.map(mapearAviso) } : {}),
     ...(secao.pricesOutdated ? { precosDesatualizados: true as const } : {}),
     ...(secao.aiSuggestions?.length ? { sugestoesDaIa: secao.aiSuggestions } : {}),
+    ...(secao.verification ? { verificacao: mapearVerificacao(secao.verification) } : {}),
+  };
+}
+
+function mapearVerificacao(verificacao: components["schemas"]["SectionVerificationView"]): VerificacaoDaSecao {
+  return {
+    estado: verificacao.state,
+    motivos: verificacao.issues.map((motivo) => ({
+      ...(motivo.passage ? { trecho: motivo.passage } : {}),
+      mensagem: motivo.message,
+    })),
+    reabertaPor: verificacao.reopenedBy,
+    ...(verificacao.technicalReview ? { validacaoTecnica: verificacao.technicalReview } : {}),
+    ...dadosQueFaltam(verificacao.missingData),
+  };
+}
+
+/** A API anterior à ADR-192 não manda o campo. */
+function dadosQueFaltam(
+  itens: components["schemas"]["MissingDatum"][] | undefined,
+): { dadosQueFaltam?: DadoDoOrgao[] } {
+  if (!itens?.length) return {};
+  return {
+    dadosQueFaltam: itens.map((item) => ({
+      dado: item.what,
+      porQue: item.why,
+      quemInforma: item.who,
+      ondeAchar: item.where,
+    })),
   };
 }
 
@@ -422,6 +462,14 @@ function mapear(documento: DocumentoApi, tipo: TipoDocumento): DocumentoEmElabor
         }
       : {}),
     ...(documento.opening ? { abertura: mapearAbertura(documento.opening) } : {}),
+    ...(documento.verification
+      ? {
+          verificacao: {
+            completo: documento.verification.complete,
+            ...(documento.verification.objectIssue ? { objeto: documento.verification.objectIssue } : {}),
+          },
+        }
+      : {}),
     topicosDoContexto: topicos.map((topico) => ({
       codigo: topico.code,
       titulo: topico.title,
@@ -734,6 +782,8 @@ export async function salvarSecao(
   origens: OrigemUsada[] = [],
   /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
   sugestoesConferidas: string[] = [],
+  /** A aprovação da seção do ETP, ou quem precisa validá-la (decisão 200). */
+  revisao: { aprovar?: boolean; validacaoTecnica?: string; dadosResolvidos?: string[] } = {},
 ): Promise<DocumentoEmElaboracao> {
   return mapear(
     await requisicaoProtegida<DocumentoApi>(
@@ -746,6 +796,9 @@ export async function salvarSecao(
           ...(propostaId ? { aiProposalId: propostaId } : {}),
           ...(origens.length > 0 ? { reuses: origensParaApi(origens) } : {}),
           ...(sugestoesConferidas.length > 0 ? { confirmedSuggestions: sugestoesConferidas } : {}),
+          ...(revisao.aprovar ? { approve: true } : {}),
+          ...(revisao.validacaoTecnica === undefined ? {} : { technicalReview: revisao.validacaoTecnica }),
+          ...(revisao.dadosResolvidos?.length ? { resolvedData: revisao.dadosResolvidos } : {}),
         }),
       },
     ),
@@ -799,6 +852,8 @@ export interface RascunhoEtpComFontes {
   sugestoes?: string[];
   /** As seções que a IA leu para escrever, deste documento e dos outros (ADR-190 do back-end). */
   secoesLidas?: SecaoLida[];
+  /** O que só o órgão sabe e a IA pediu, fora do texto (decisão 202). */
+  dadosQueFaltam?: DadoDoOrgao[];
 }
 
 export interface SecaoLida {
@@ -821,6 +876,7 @@ type RespostaDoRascunho = {
   findingIds?: string[];
   suggestions?: string[];
   sectionsRead?: components["schemas"]["SectionRead"][];
+  missingData?: components["schemas"]["MissingDatum"][];
 };
 
 const documentoDaApi = new Map((Object.keys(tipos) as TipoDocumento[]).map((tipo) => [tipos[tipo], tipo]));
@@ -843,6 +899,7 @@ function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
           }),
         }
       : {}),
+    ...dadosQueFaltam(resposta.missingData),
   };
 }
 

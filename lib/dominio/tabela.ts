@@ -70,6 +70,17 @@ export function partesDoTexto(texto: string): ParteDoTexto[] {
   return partes
 }
 
+/** O romano maiúsculo ("I - ") é inciso, e continua parágrafo. A mesma regra do back-end (ADR-199). */
+const ITEM = /^\s*([-–•*]|(?:[a-zA-Z]{1,2}|[ivx]{3,4}|\d{1,2})\))\s+(\S.*)$/
+
+/** O marcador e o texto de um item de lista; `null` quando a linha é parágrafo comum. */
+export function itemDeLista(linha: string): { marcador: string; texto: string } | null {
+  const achado = ITEM.exec(linha)
+  if (!achado) return null
+  const [, marcador, texto] = achado as unknown as [string, string, string]
+  return { marcador: marcador.endsWith(")") ? marcador : "•", texto }
+}
+
 /** A coluna é numérica quando toda célula preenchida do corpo é número ou valor. */
 export function colunaNumerica(linhas: string[][], coluna: number): boolean {
   const corpo = linhas.slice(1).flatMap((l) => {

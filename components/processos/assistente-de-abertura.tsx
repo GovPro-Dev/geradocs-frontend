@@ -41,7 +41,9 @@ import {
   useLerDocumento,
   usePerfil,
   useRegistrarCompletarComIa,
+  useAnaliseDosCaminhos,
 } from "@/lib/api/hooks";
+import type { Necessidade } from "@/lib/api/enquadramento-client";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
 import { Lista } from "@/components/shared/lista";
@@ -69,6 +71,12 @@ import {
   regraDe,
   totalSecoes,
 } from "@/lib/documentos";
+import {
+  CaminhoInadequado,
+  CaminhosDaContratacao,
+  type RespostasDoEnquadramento,
+  SEM_RESPOSTAS,
+} from "@/components/processos/caminhos-da-contratacao"
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
@@ -108,6 +116,7 @@ import {
   type SugestoesDosDados,
   comDataLida,
   comPecaLida,
+  descreveAquisicao,
   fontesLidas,
   moverArquivo,
   sugestoesDosDados,
@@ -118,6 +127,7 @@ import {
 } from "@/lib/dominio";
 import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao";
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
+import { useValorEstavel } from "@/lib/navegador/valor-estavel"
 import {
   type AnexoExternoInput,
   FORMA_DA_DISPENSA,
@@ -140,13 +150,13 @@ const modalidades: Array<{
   {
     key: "pregao",
     valor: "Pregão Eletrônico",
-    desc: "Para aquisição de bens e serviços comuns",
+    desc: "Para bens e serviços comuns, que o mercado especifica de forma usual (Art. 6º, XLI)",
     icon: <IconCart size={22} />,
   },
   {
     key: "concorrencia",
     valor: "Concorrência",
-    desc: "Para obras, serviços e compras de grande vulto",
+    desc: "Para bens e serviços especiais e obras e serviços de engenharia (Art. 6º, XXXVIII)",
     icon: <IconBuilding size={22} />,
   },
   {
@@ -158,13 +168,13 @@ const modalidades: Array<{
   {
     key: "leilao",
     valor: "Leilão",
-    desc: "Para alienação de bens móveis ou imóveis",
+    desc: "Para o órgão vender bens móveis ou imóveis, nunca para comprar (Art. 6º, XL)",
     icon: <IconGavel size={22} />,
   },
   {
     key: "dialogo",
     valor: "Diálogo Competitivo",
-    desc: "Para contratações de inovação técnica ou complexidade elevada",
+    desc: "Para soluções que o órgão não consegue definir sozinho, nas condições do Art. 32",
     icon: <IconMessageCircle size={22} />,
   },
   {
@@ -182,9 +192,16 @@ const modalidades: Array<{
   {
     key: "credenciamento",
     valor: "Credenciamento",
-    desc: "Para seleção de prestadores de serviços",
+    desc: "Para credenciar todos os interessados que cumpram os requisitos (Arts. 78, I, e 79)",
     icon: <IconClipboard size={22} />,
   },
+];
+
+/** O credenciamento é procedimento auxiliar, e a contratação direta não é licitação: a tela não os mistura às modalidades. */
+const gruposDeCaminho: Array<{ titulo: string; chaves: string[] }> = [
+  { titulo: "Modalidades de Licitação (Art. 28)", chaves: ["pregao", "concorrencia", "concurso", "leilao", "dialogo"] },
+  { titulo: "Contratação Direta (Arts. 74 e 75)", chaves: ["dispensa", "inexigibilidade"] },
+  { titulo: "Procedimento Auxiliar (Art. 78)", chaves: ["credenciamento"] },
 ];
 
 /**
@@ -293,10 +310,11 @@ export function AssistenteDeAbertura(
     ? ["Modalidade Vigente", "Documentos do Processo", "Dados do Processo", "Revisão"]
     : partida
       ? ["Modalidade", "Identificação", "Documentos", "Pontos Herdados"]
-      : ["Modalidade", "Identificação", "Documentos"];
+      : ["Necessidade", "Identificação", "Documentos"];
   const ultimoPasso = passos.length;
   const passo = passos[step - 1];
-  const naModalidade = passo === "Modalidade" || passo === "Modalidade Vigente";
+  const naNecessidade = passo === "Necessidade";
+  const naModalidade = naNecessidade || passo === "Modalidade" || passo === "Modalidade Vigente";
   const nosDados = passo === "Identificação" || passo === "Dados do Processo";
 
   // Passo 1 — modalidade
@@ -318,6 +336,16 @@ export function AssistenteDeAbertura(
   */
   const [formaDaDispensa, setFormaDaDispensa] = useState<FormaDaDispensa | "">(dados?.formaDaDispensa ?? "");
   const [naturezaDoObjeto, setNaturezaDoObjeto] = useState<NaturezaDoObjeto | "">(dados?.naturezaDoObjeto ?? "");
+
+  /*
+    A análise da necessidade (decisão 206; ADR-197 do back-end), só no processo
+    novo: o que se respondeu, se a análise foi pedida, se a pessoa já sabe o
+    caminho e por que segue por um que a lei não admite.
+  */
+  const [respostas, setRespostas] = useState<RespostasDoEnquadramento>(SEM_RESPOSTAS);
+  const [analisar, setAnalisar] = useState(false);
+  const [jaSei, setJaSei] = useState(false);
+  const [justificativaDoCaminho, setJustificativaDoCaminho] = useState("");
 
   // Passo 2 — identificação
   const [secretaria, setSecretaria] = useState(dados?.secretariaId ?? "");
@@ -431,6 +459,9 @@ export function AssistenteDeAbertura(
     fundamento,
     opcionaisSelecionados,
     pontos,
+    respostas,
+    analisar,
+    justificativaDoCaminho,
   };
   const local = useRascunhoLocal(
     `abertura:${modo}${partida ? `:${partida.processoId}` : ""}`,
@@ -449,6 +480,9 @@ export function AssistenteDeAbertura(
       fundamento: dados?.fundamentoLegal ?? "",
       opcionaisSelecionados: dados?.documentos ?? [],
       pontos: partida?.candidatos.map((c) => c.chave) ?? [],
+      respostas: SEM_RESPOSTAS,
+      analisar: false,
+      justificativaDoCaminho: "",
     } satisfies typeof preenchido,
     (valores) => {
       setStep(1);
@@ -465,6 +499,11 @@ export function AssistenteDeAbertura(
       setFundamento(valores.fundamento);
       setOpcionaisSelecionados(valores.opcionaisSelecionados);
       setPontos(valores.pontos);
+      // O rascunho guardado antes da análise existir não tem estes campos.
+      setRespostas(valores.respostas ?? SEM_RESPOSTAS);
+      setAnalisar(valores.analisar ?? false);
+      setJustificativaDoCaminho(valores.justificativaDoCaminho ?? "");
+      setJaSei(false);
     },
   );
 
@@ -685,16 +724,72 @@ export function AssistenteDeAbertura(
       problemaDoEspaco,
     ].find((problema) => problema !== null) ?? null;
 
+  // Leilão é para alienar (Art. 6º, XL). O incorporado já existe no órgão como está, e a tela não o corrige.
+  const leilaoParaComprar =
+    !incorporar && modalidadeSel?.valor === "Leilão" && descreveAquisicao(`${objeto}\n${objetoDemanda}`);
+
+  /*
+    As regras conferem o caminho em qualquer passo, com o texto do momento: quem
+    já sabia o caminho e descreveu depois recebe a mesma conferência de quem
+    pediu a análise. Sem resposta do servidor, nada segura.
+  */
+  const textoDaNecessidade = [objetoDemanda.trim(), objeto.trim()].filter(Boolean).join("\n");
+  const necessidade: Necessidade | null =
+    modo === "novo" && (analisar || modalidade !== "") && textoDaNecessidade.length >= 3
+      ? {
+          texto: textoDaNecessidade.slice(0, 3000),
+          ...(respostas.tipo ? { tipo: respostas.tipo } : {}),
+          ...(respostas.padraoUsual ? { padraoUsual: respostas.padraoUsual === "sim" } : {}),
+          ...(respostas.fornecedorUnico ? { fornecedorUnico: respostas.fornecedorUnico === "sim" } : {}),
+          ...(valorRef.trim() ? { valorEstimado: parseValorBR(valorRef) } : {}),
+          ...(respostas.gastoNoExercicio.trim() ? { gastoNoExercicio: parseValorBR(respostas.gastoNoExercicio) } : {}),
+        }
+      : null;
+  const analiseDosCaminhos = useAnaliseDosCaminhos(
+    JSON.parse(useValorEstavel(JSON.stringify(necessidade))) as Necessidade | null,
+  );
+  const analise = necessidade ? analiseDosCaminhos.data : undefined;
+  const caminhoEscolhido = analise?.caminhos.find((caminho) => caminho.modalidade === modalidadeSel?.valor);
+  const caminhoInadequado =
+    caminhoEscolhido?.estado === "NOT_APPLICABLE" && !leilaoParaComprar ? caminhoEscolhido : undefined;
+  const faltaJustificar = caminhoInadequado !== undefined && justificativaDoCaminho.trim() === "";
+  // Quem já sabe o caminho, ou ficou sem a análise, escolhe na lista de sempre.
+  const mostraALista =
+    !naNecessidade || (!(analisar && analise) && (jaSei || modalidade !== "" || analiseDosCaminhos.isError));
+
+  /*
+    O DFD também descreve a necessidade (manual, módulo 1): a leitura por regras
+    acha o objeto dele, e só escreve no campo vazio.
+  */
+  const [leituraDoDfd, setLeituraDoDfd] = useState<"lendo" | "achou" | "nada" | null>(null);
+  const receberDfd = (arquivo: File | null) => {
+    setDfdConteudo(arquivo);
+    setLeituraDoDfd(null);
+    if (!arquivo || objetoDemanda.trim() !== "" || !arquivoLegivel(arquivo)) return;
+    setLeituraDoDfd("lendo");
+    lerDocumento.mutateAsync(arquivo).then(
+      (leitura) => {
+        const achado = (leitura.objetoDaDemanda ?? leitura.descricao)?.valor;
+        if (achado) setObjetoDemanda((atual) => (atual.trim() === "" ? achado : atual));
+        setLeituraDoDfd(achado ? "achou" : "nada");
+      },
+      () => setLeituraDoDfd("nada"),
+    );
+  };
+
   const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
   const dadosCompletos =
     secretaria !== "" &&
     problemaNaDescricaoDoProcesso === null &&
     dfdOuObjeto &&
     problemaNoObjeto === null &&
+    !leilaoParaComprar &&
     problemaNoNumero === null &&
     problemaNaAbertura === null;
   const podeSeguirDe = (nome: string | undefined): boolean => {
     switch (nome) {
+      case "Necessidade":
+        return modalidadeDefinida && problemaNoObjeto === null;
       case "Modalidade":
       case "Modalidade Vigente":
         return modalidadeDefinida;
@@ -711,7 +806,7 @@ export function AssistenteDeAbertura(
         return true;
     }
   };
-  const canProceed = podeSeguirDe(passo);
+  const canProceed = podeSeguirDe(passo) && !leilaoParaComprar && !faltaJustificar;
 
   // A numeração é atribuída de forma atômica pelo back-end na criação.
   // Não antecipamos um número no cliente para evitar colisões entre usuários.
@@ -930,6 +1025,7 @@ export function AssistenteDeAbertura(
         ...(fundamentoDaDispensa === "" ? {} : { fundamentoDaDispensa }),
         ...(forma ? { formaDaDispensa: forma } : {}),
         ...(naturezaDoObjeto === "" ? {} : { naturezaDoObjeto }),
+        ...(caminhoInadequado ? { justificativaDoCaminho: justificativaDoCaminho.trim() } : {}),
         secretaria,
         valorEstimado: valorNumerico,
         fundamentoLegal: fundamento.trim() || undefined,
@@ -1018,7 +1114,91 @@ export function AssistenteDeAbertura(
                 processo pode ter mudado de modalidade, e os documentos da
                 anterior entram no passo seguinte (§154).
               */}
-              {incorporar ? (
+              {naNecessidade ? (
+                <>
+                  <h2 className={headingClasses}>O Que o Órgão Precisa?</h2>
+                  <p className={subtextClasses}>
+                    Escreva com as suas palavras. A análise mostra os caminhos da Lei 14.133/21 que cabem, com o
+                    motivo e o artigo de cada um.
+                  </p>
+                  <div className="mb-6 flex flex-col gap-4">
+                    <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
+                      <Textarea
+                        value={objetoDemanda}
+                        onChange={(e) => setObjetoDemanda(e.target.value)}
+                        placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
+                        rows={3}
+                      />
+                      {problemaNoObjeto && (
+                        <div className="mt-2">
+                          <ValidationMsg type="error" msg={problemaNoObjeto} />
+                        </div>
+                      )}
+                    </FormField>
+                    <FormField label="Ou Anexe o DFD">
+                      <FileUpload
+                        file={dfdFile}
+                        onChange={setDFDFile}
+                        onArquivo={receberDfd}
+                        placeholder="Clique para selecionar o DFD ou arraste o arquivo aqui"
+                        accept=".pdf,.docx,.doc"
+                      />
+                      {leituraDoDfd && (
+                        <p role="status" className="m-0 mt-2 text-sm text-text-3">
+                          {leituraDoDfd === "lendo"
+                            ? "Lendo o DFD..."
+                            : leituraDoDfd === "achou"
+                              ? "O objeto do DFD está no campo acima. Confira o texto."
+                              : "Não achamos o objeto no DFD. Escreva a necessidade no campo acima."}
+                        </p>
+                      )}
+                    </FormField>
+                    <p id="motivo-analisar" className="sr-only">
+                      Escreva a necessidade para analisar.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {!analisar && (
+                        <Button
+                          disabled={textoDaNecessidade.length < 3}
+                          ariaDescribedBy="motivo-analisar"
+                          onClick={() => setAnalisar(true)}
+                        >
+                          Analisar Caminhos
+                        </Button>
+                      )}
+                      {!mostraALista && !analise && (
+                        <Button variant="secondary" onClick={() => setJaSei(true)}>
+                          Já Sei o Caminho
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {analisar && analiseDosCaminhos.isLoading && (
+                    <p role="status" className="m-0 mb-6 text-sm text-text-3">
+                      Analisando os caminhos...
+                    </p>
+                  )}
+                  {analiseDosCaminhos.isError && (
+                    <InfoBanner tone="warning" className="mb-6">
+                      Não foi possível analisar os caminhos agora. Escolha na lista abaixo.
+                    </InfoBanner>
+                  )}
+                  {analisar && analise && (
+                    <div className="mb-6">
+                      <CaminhosDaContratacao
+                        analise={analise}
+                        respostas={respostas}
+                        onResponder={setRespostas}
+                        valorEstimado={valorRef}
+                        onValorEstimado={setValorRef}
+                        selecionada={modalidadeSel?.valor}
+                        onEscolher={(valor) => escolherModalidade(modalidades.find((m) => m.valor === valor)?.key ?? "")}
+                        iconeDe={(valor) => modalidades.find((m) => m.valor === valor)?.icon}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : incorporar ? (
                 <>
                   <h2 className={headingClasses}>Modalidade Vigente</h2>
                   <p className={subtextClasses}>
@@ -1031,24 +1211,29 @@ export function AssistenteDeAbertura(
                 <>
                   <h2 className={headingClasses}>Selecione a Modalidade</h2>
                   <p className={subtextClasses}>
-                    Escolha a modalidade de licitação de acordo com o objeto e os
-                    valores estimados.
+                    Escolha pela natureza do que será contratado. O valor estimado não decide entre pregão e
+                    concorrência; ele só conta na dispensa do Art. 75, I e II.
                   </p>
                 </>
               )}
 
-              <div className="mb-6 flex flex-col gap-2.5">
-                {modalidades.map((m) => (
-                  <ChoiceCard
-                    key={m.key}
-                    selected={modalidade === m.key}
-                    onClick={() => escolherModalidade(m.key)}
-                    icon={m.icon}
-                    title={MODALIDADE_LABEL[m.valor]}
-                    desc={m.desc}
-                  />
-                ))}
-              </div>
+              {mostraALista && gruposDeCaminho.map((grupo) => (
+                <section key={grupo.titulo} aria-label={grupo.titulo} className="mb-6 flex flex-col gap-2.5">
+                  <h3 className="m-0 text-base font-semibold text-text-2">{grupo.titulo}</h3>
+                  {modalidades
+                    .filter((m) => grupo.chaves.includes(m.key))
+                    .map((m) => (
+                      <ChoiceCard
+                        key={m.key}
+                        selected={modalidade === m.key}
+                        onClick={() => escolherModalidade(m.key)}
+                        icon={m.icon}
+                        title={MODALIDADE_LABEL[m.valor]}
+                        desc={m.desc}
+                      />
+                    ))}
+                </section>
+              ))}
 
               {/*
                 O inciso só aparece na dispensa, e não é obrigatório: declarar o
@@ -1296,7 +1481,7 @@ export function AssistenteDeAbertura(
                   <FileUpload
                     file={dfdFile}
                     onChange={setDFDFile}
-                    onArquivo={setDfdConteudo}
+                    onArquivo={receberDfd}
                     placeholder="Clique para selecionar o DFD ou arraste o arquivo aqui"
                     accept=".pdf,.docx,.doc"
                   />
@@ -1727,6 +1912,35 @@ export function AssistenteDeAbertura(
                 Voltar
               </Button>
             )}
+            {caminhoInadequado && analise && (
+              <CaminhoInadequado
+                id="motivo-caminho"
+                caminho={caminhoInadequado}
+                analise={analise}
+                tipo={respostas.tipo}
+                onTipo={
+                  naNecessidade && analisar ? undefined : (tipo) => setRespostas((atuais) => ({ ...atuais, tipo }))
+                }
+                justificativa={justificativaDoCaminho}
+                onJustificativa={setJustificativaDoCaminho}
+              />
+            )}
+            {leilaoParaComprar && (
+              <InfoBanner tone="warning" className="w-full">
+                <span id="motivo-leilao">
+                  <strong>O leilão serve para o órgão vender bens</strong> (Art. 6º, XL, e Art. 76 da Lei 14.133/21), e a
+                  descrição trata de uma aquisição.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="cursor-pointer border-none bg-transparent p-0 font-semibold text-royal"
+                  >
+                    Escolha outro caminho
+                  </button>{" "}
+                  ou, se o processo é mesmo de venda, diga isso na descrição.
+                </span>
+              </InfoBanner>
+            )}
             <p id="motivo-avancar" className="sr-only">
               Preencha os campos obrigatórios desta etapa para avançar.
             </p>
@@ -1735,7 +1949,7 @@ export function AssistenteDeAbertura(
               disabled={
                 !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
               }
-              ariaDescribedBy="motivo-avancar"
+              ariaDescribedBy={leilaoParaComprar ? "motivo-leilao" : faltaJustificar ? "motivo-caminho" : "motivo-avancar"}
               onClick={() => {
                 if (step < ultimoPasso) setStep((s) => s + 1);
                 else handleCreate();

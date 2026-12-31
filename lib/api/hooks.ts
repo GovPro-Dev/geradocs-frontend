@@ -3,6 +3,7 @@
 import {
   keepPreviousData,
   type QueryClient,
+  skipToken,
   useIsMutating,
   useQueries,
   useQuery,
@@ -80,7 +81,7 @@ import {
   decidirOrcamentoSigiloso,
 } from "@/lib/api/valor-da-contratacao-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
-import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
+import { escreverDemanda, melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
 import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
 import { lerDocumento } from "@/lib/api/leitura-client"
@@ -199,6 +200,15 @@ import {
   type DadosDaDotacao,
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
+import {
+  buscarCalculoDaQuantidade,
+  gravarCalculoDaQuantidade,
+  retirarCalculoDaQuantidade,
+  type CalculoDaQuantidade,
+  type DadosDaQuantidade,
+} from "@/lib/api/quantidade-client"
+import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
+import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
 import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
@@ -336,6 +346,9 @@ export const chaves = {
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
+  caminhos: (necessidade: Necessidade | null) => ["caminhos", necessidade] as const,
+  revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
+  calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -683,6 +696,12 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       origens?: import("@/lib/types").OrigemUsada[]
       /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
       sugestoesConferidas?: string[]
+      /** Aprova o texto do ETP (decisão 200). */
+      aprovar?: boolean
+      /** Quem precisa validar a seção do ETP, e o quê. */
+      validacaoTecnica?: string
+      /** Os dados pedidos pela IA que o servidor deu por resolvidos (decisão 202). */
+      dadosResolvidos?: string[]
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,
@@ -2661,6 +2680,83 @@ export function useRemoverAlternativaDeMercado(processoId: string) {
   })
 }
 
+/** O cálculo da quantidade do ETP 4 (decisão 203). */
+export function useCalculoDaQuantidade(processoId: string) {
+  return useQuery({
+    queryKey: chaves.calculoDaQuantidade(processoId),
+    queryFn: () => buscarCalculoDaQuantidade(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** A conta muda o que a seção 4 precisa ter para ser aprovada: as seções são relidas. */
+function aplicarCalculo(queryClient: QueryClient, processoId: string, calculo: CalculoDaQuantidade) {
+  queryClient.setQueryData(chaves.calculoDaQuantidade(processoId), calculo)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useGravarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (dados: DadosDaQuantidade) => gravarCalculoDaQuantidade(processoId, dados),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+export function useRetirarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => retirarCalculoDaQuantidade(processoId),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+/** A última revisão do ETP inteiro (decisão 205). Relida ao abrir a etapa: o texto pode ter mudado desde ela. */
+/**
+ * Os caminhos que cabem para a necessidade (decisão 206). Nula desliga. A análise anterior fica na tela enquanto a nova
+ * não chega: responder uma pergunta não pode apagar a lista.
+ */
+export function useAnaliseDosCaminhos(necessidade: Necessidade | null) {
+  return useQuery({
+    queryKey: chaves.caminhos(necessidade),
+    queryFn: necessidade === null ? skipToken : () => analisarCaminhos(necessidade),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })
+}
+
+export function useRevisaoDoEtp(processoId: string) {
+  return useQuery({
+    queryKey: chaves.revisaoDoEtp(processoId),
+    queryFn: () => buscarRevisaoDoEtp(processoId),
+    enabled: processoId !== "",
+    refetchOnMount: "always",
+  })
+}
+
+/** O apontamento crítico segura a aprovação da seção: as seções são relidas. */
+function aplicarRevisao(queryClient: QueryClient, processoId: string, revisao: RevisaoDoEtp) {
+  queryClient.setQueryData(chaves.revisaoDoEtp(processoId), revisao)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useRevisarEtp(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => revisarEtp(processoId),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+  })
+}
+
+/** Com motivo, afasta o apontamento; sem motivo, ele volta a valer. */
+export function useAfastarApontamentoDaRevisao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => afastarApontamento(processoId, id, motivo),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+  })
+}
+
 /** As alternativas que a IA propôs e esperam decisão (ADR 189). */
 export function usePropostasDeAlternativa(processoId: string) {
   return useQuery({
@@ -2749,6 +2845,14 @@ export function useEstadoDaIa(): EstadoDaIa {
 export function useMelhorarSituacaoProblema(processoId: string) {
   return useMutation({
     mutationFn: (texto: string) => acompanharIa(() => melhorarSituacaoProblema(processoId, texto)),
+  })
+}
+
+/** A situação-problema escrita a partir de uma frase (ADR-198 do back-end). Também não grava nada. */
+export function useEscreverDemanda(processoId: string) {
+  return useMutation({
+    mutationFn: ({ frase, unidade }: { frase: string; unidade?: string }) =>
+      acompanharIa(() => escreverDemanda(processoId, frase, unidade)),
   })
 }
 

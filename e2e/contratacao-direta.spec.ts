@@ -36,6 +36,7 @@ async function comAbertura(page: Page, secretarias: { id: string; name: string }
 
 async function identificar(page: Page, modalidade: RegExp) {
   await page.goto(rota("/processos/novo"))
+  await page.getByRole("button", { name: "Já Sei o Caminho" }).click()
   await page.getByRole("button", { name: modalidade }).click()
   await page.getByRole("button", { name: /Continuar/ }).click()
 }
