@@ -30,6 +30,14 @@ describe("texto com tabelas", () => {
     expect(screen.getByText("Fim da memória.")).toBeInTheDocument()
   })
 
+  it("o traço aparece como tópico, e a alínea guarda a letra (§208)", () => {
+    renderizar(<TextoComTabelas texto={"- cadeiras\na) mesas"} />)
+    expect(screen.getByText("•")).toBeInTheDocument()
+    expect(screen.getByText("cadeiras")).toBeInTheDocument()
+    expect(screen.getByText("a)")).toBeInTheDocument()
+    expect(screen.queryByText(/^- /)).not.toBeInTheDocument()
+  })
+
   it("cada linha é um parágrafo, e a linha em branco não abre espaço (§102)", () => {
     const { container } = renderizar(<TextoComTabelas texto={"Primeira linha.\n\n  \nSegunda linha.\n"} />)
 
