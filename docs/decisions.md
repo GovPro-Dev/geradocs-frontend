@@ -2592,7 +2592,7 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 ## 210. O estado fora do índice é consultado direto no PNCP (31/12/2026)
 
-- **Contexto:** o índice guarda só os estados em que o GeraDocs atende. Quem busca outro estado via um aviso no lugar dos preços. O back-end passou a consultar o PNCP na hora (ADR-222 de lá).
+- **Contexto:** o índice guarda só os estados em que o GeraDocs atende. Quem busca outro estado via um aviso no lugar dos preços. O back-end passou a consultar o PNCP na hora (ADR-223 de lá).
 - **A busca é a mesma.** Dentro do índice, nada muda. Fora dele, a tela mostra "Consultando o PNCP", relê sozinha a cada 4 segundos e põe os preços na lista conforme chegam. O que já foi marcado fica, e dá para buscar outra coisa sem esperar.
 - **Estado sem preço traz os de outros estados**, com a frase que diz isso. O país já foi consultado, então "Buscar em Todo o País" não aparece.
 - **PNCP sem resposta não vira erro.** A tela não diz que não há preço: sugere buscar de novo, o código do catálogo ou o registro do preço.
