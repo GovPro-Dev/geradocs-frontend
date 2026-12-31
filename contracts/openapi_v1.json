@@ -2653,6 +2653,21 @@
         "required" : [ "incongruences", "items", "pricedItems" ],
         "type" : "object"
       },
+      "DemandDraftResponse" : {
+        "properties" : {
+          "pending" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DemandPendingItem"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pending", "text" ],
+        "type" : "object"
+      },
       "DemandItemRequest" : {
         "properties" : {
           "catalogCode" : {
@@ -2717,6 +2732,18 @@
           }
         },
         "required" : [ "description", "quantity", "unit" ],
+        "type" : "object"
+      },
+      "DemandPendingItem" : {
+        "properties" : {
+          "question" : {
+            "type" : "string"
+          },
+          "whereToFind" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "question", "whereToFind" ],
         "type" : "object"
       },
       "DepartmentDemandView" : {
@@ -3455,6 +3482,22 @@
           }
         },
         "required" : [ "document", "excerpt" ],
+        "type" : "object"
+      },
+      "DraftDemandRequest" : {
+        "properties" : {
+          "departmentName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sentence" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "sentence" ],
         "type" : "object"
       },
       "EffectiveNormView" : {
@@ -16131,6 +16174,43 @@
           }
         },
         "tags" : [ "contracting-context-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/dfds/draft-problem-description" : {
+      "post" : {
+        "operationId" : "draftProblemDescription",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DraftDemandRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DemandDraftResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dfd-demand-draft-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/dfds/improve-problem-description" : {
