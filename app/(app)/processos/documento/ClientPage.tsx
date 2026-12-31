@@ -79,6 +79,8 @@ import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
 import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
+import { DadosDoOrgao } from "@/components/documentos/dados-do-orgao"
+import { dadosPendentes } from "@/lib/documentos/dados-do-orgao"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -208,6 +210,8 @@ export default function EditorDocumento() {
   const [propostaId, setPropostaId] = useState<string | null>(null)
   const rascunhoAtualRef = useRef(rascunho)
   useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
+  /** Os dados pedidos pela IA que a pessoa deu por resolvidos nesta seção (decisão 202). */
+  const [resolvidos, setResolvidos] = useState<{ secao: string; dados: string[] }>({ secao: "", dados: [] })
   /** As sugestões da IA que o servidor conferiu na seção aberta e a gravação ainda não levou (ADR 188). */
   const [conferidas, setConferidas] = useState<{ secao: string; textos: string[] }>({ secao: "", textos: [] })
   const [saved, setSaved] = useState(false)
@@ -330,6 +334,7 @@ export default function EditorDocumento() {
       ? { justificativaDispensa: secao.justificativaDispensa }
       : {}),
     ...(conferidas.secao === secao.id && conferidas.textos.length > 0 ? { sugestoesConferidas: conferidas.textos } : {}),
+    ...(resolvidos.secao === secao.id && resolvidos.dados.length > 0 ? { dadosResolvidos: resolvidos.dados } : {}),
   })
 
   /** Há texto na tela que ainda não está gravado na seção. */
@@ -712,7 +717,21 @@ export default function EditorDocumento() {
     }
   }
 
-  const gerarComIa = (completar: boolean) => {
+  const dadosDoOrgao = dadosPendentes(
+    active?.verificacao?.dadosQueFaltam,
+    fontesDoRascunho?.dadosQueFaltam,
+    rascunhoDaIaPendente,
+    resolvidos.secao === active?.id ? resolvidos.dados : [],
+  )
+  const resolverDado = (dado: string) => {
+    if (!active) return
+    const dados = [...(resolvidos.secao === active.id ? resolvidos.dados : []), dado]
+    setResolvidos({ secao: active.id, dados })
+    // Como na sugestão conferida: com o texto já gravado, grava na hora.
+    if (!naoGravado && !rascunhoDaIaPendente) salvar.mutate({ ...gravacaoDa(active), dadosResolvidos: dados })
+  }
+
+  const gerarComIa = (completar: boolean, orientacaoComDados?: string) => {
     if (!active) return
     if (gerandoRascunho) return
     const secaoId = active.id
@@ -752,7 +771,8 @@ export default function EditorDocumento() {
     if (gerar.isPending) return
     // Um só caminho de redação (ADR-068): com ou sem orientação, o servidor monta
     // o mesmo contexto — preços, PCA, mercado, lacunas e evidências.
-    const texto = orientacaoDaSecao.texto.trim() ? orientacaoDaSecao.texto : undefined
+    const orientacaoDoPedido = orientacaoComDados ?? orientacaoDaSecao.texto
+    const texto = orientacaoDoPedido.trim() ? orientacaoDoPedido : undefined
     gerar.mutate(
       { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
       {
@@ -1256,6 +1276,16 @@ export default function EditorDocumento() {
               sugestoes={sugestoesNaTela}
               onLocalizar={localizarSugestao}
               onConferir={conferirSugestao}
+            />
+          ) : null}
+          {!naEtapaFinal && active?.verificacao ? (
+            <DadosDoOrgao
+              key={`dados-${active.id}`}
+              dados={dadosDoOrgao}
+              gerando={gerandoRascunho}
+              onResolver={resolverDado}
+              orientacao={orientacaoDaSecao.texto}
+              onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
             />
           ) : null}
           {local.recuperado && !naEtapaFinal ? (

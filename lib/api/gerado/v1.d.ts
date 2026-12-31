@@ -2838,6 +2838,7 @@ export interface components {
             evidence: components["schemas"]["AiDraftEvidence"][];
             findingIds: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             missingFacts: string[];
             /** Format: uuid */
             proposalId: string;
@@ -3960,6 +3961,7 @@ export interface components {
         GeneratedSectionResponse: {
             consultedDocuments: string[];
             guidanceWarnings: string[];
+            missingData: components["schemas"]["MissingDatum"][];
             /** Format: uuid */
             proposalId: string;
             suggestions: string[];
@@ -4399,6 +4401,12 @@ export interface components {
             id: string;
             /** Format: uuid */
             organizationId: string;
+        };
+        MissingDatum: {
+            what: string;
+            where: string;
+            who: string;
+            why: string;
         };
         ModalityQuestion: {
             findingId: string;
@@ -5309,6 +5317,7 @@ export interface components {
             confirmedSuggestions?: string[];
             content?: string;
             dispensationJustification?: string;
+            resolvedData?: string[];
             technicalReview?: string;
         };
         Section: {
@@ -5367,6 +5376,7 @@ export interface components {
             /** Format: date-time */
             approvedAt?: string;
             issues: components["schemas"]["SectionIssueView"][];
+            missingData: components["schemas"]["MissingDatum"][];
             reopenedBy: string[];
             /** @enum {string} */
             state: "DRAFT" | "JUSTIFIED_ABSENCE" | "NOT_STARTED" | "PENDING_ORGANIZATION_DATA" | "PENDING_TECHNICAL_VALIDATION" | "REOPENED" | "VALIDATED";

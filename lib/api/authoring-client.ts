@@ -23,6 +23,7 @@ import type {
   SecaoDocumento,
   StatusDocumento,
   TipoDocumento,
+  DadoDoOrgao,
   VerificacaoDaSecao,
   VerificacaoDoDocumento,
   VersaoDocumento,
@@ -318,6 +319,22 @@ function mapearVerificacao(verificacao: components["schemas"]["SectionVerificati
     })),
     reabertaPor: verificacao.reopenedBy,
     ...(verificacao.technicalReview ? { validacaoTecnica: verificacao.technicalReview } : {}),
+    ...dadosQueFaltam(verificacao.missingData),
+  };
+}
+
+/** A API anterior à ADR-192 não manda o campo. */
+function dadosQueFaltam(
+  itens: components["schemas"]["MissingDatum"][] | undefined,
+): { dadosQueFaltam?: DadoDoOrgao[] } {
+  if (!itens?.length) return {};
+  return {
+    dadosQueFaltam: itens.map((item) => ({
+      dado: item.what,
+      porQue: item.why,
+      quemInforma: item.who,
+      ondeAchar: item.where,
+    })),
   };
 }
 
@@ -709,7 +726,7 @@ export async function salvarSecao(
   /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
   sugestoesConferidas: string[] = [],
   /** A aprovação da seção do ETP, ou quem precisa validá-la (decisão 200). */
-  revisao: { aprovar?: boolean; validacaoTecnica?: string } = {},
+  revisao: { aprovar?: boolean; validacaoTecnica?: string; dadosResolvidos?: string[] } = {},
 ): Promise<DocumentoEmElaboracao> {
   return mapear(
     await requisicaoProtegida<DocumentoApi>(
@@ -723,6 +740,7 @@ export async function salvarSecao(
           ...(sugestoesConferidas.length > 0 ? { confirmedSuggestions: sugestoesConferidas } : {}),
           ...(revisao.aprovar ? { approve: true } : {}),
           ...(revisao.validacaoTecnica === undefined ? {} : { technicalReview: revisao.validacaoTecnica }),
+          ...(revisao.dadosResolvidos?.length ? { resolvedData: revisao.dadosResolvidos } : {}),
         }),
       },
     ),
@@ -792,6 +810,8 @@ export interface RascunhoEtpComFontes {
   apontamentoIds?: string[];
   /** Os trechos do texto que a IA propôs sem base no processo, já sem o rótulo "Sugestão:" (ADR 188). */
   sugestoes?: string[];
+  /** O que só o órgão sabe e a IA pediu, fora do texto (decisão 202). */
+  dadosQueFaltam?: DadoDoOrgao[];
 }
 
 type RespostaDoRascunho = {
@@ -805,6 +825,7 @@ type RespostaDoRascunho = {
   guidanceWarnings?: string[];
   findingIds?: string[];
   suggestions?: string[];
+  missingData?: components["schemas"]["MissingDatum"][];
 };
 
 function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
@@ -817,6 +838,7 @@ function paraRascunho(resposta: RespostaDoRascunho): RascunhoEtpComFontes {
     guidanceWarnings: resposta.guidanceWarnings ?? [],
     ...(resposta.findingIds?.length ? { apontamentoIds: resposta.findingIds } : {}),
     ...(resposta.suggestions?.length ? { sugestoes: resposta.suggestions } : {}),
+    ...dadosQueFaltam(resposta.missingData),
   };
 }
 

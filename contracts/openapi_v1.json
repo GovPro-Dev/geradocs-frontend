@@ -189,6 +189,12 @@
             },
             "type" : "array"
           },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
           "missingFacts" : {
             "items" : {
               "type" : "string"
@@ -218,7 +224,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "suggestions", "warnings" ],
+        "required" : [ "content", "documentType", "evidence", "findingIds", "guidanceWarnings", "missingData", "missingFacts", "proposalId", "sectionCode", "sectionTitle", "suggestions", "warnings" ],
         "type" : "object"
       },
       "AiProposalSummaryResponse" : {
@@ -3447,6 +3453,12 @@
             },
             "type" : "array"
           },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
           "proposalId" : {
             "format" : "uuid",
             "type" : "string"
@@ -3461,7 +3473,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "consultedDocuments", "guidanceWarnings", "proposalId", "suggestions", "text" ],
+        "required" : [ "consultedDocuments", "guidanceWarnings", "missingData", "proposalId", "suggestions", "text" ],
         "type" : "object"
       },
       "GenerationJobResponse" : {
@@ -4677,6 +4689,24 @@
           }
         },
         "required" : [ "active", "id", "organizationId" ],
+        "type" : "object"
+      },
+      "MissingDatum" : {
+        "properties" : {
+          "what" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "who" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "what", "where", "who", "why" ],
         "type" : "object"
       },
       "ModalityQuestion" : {
@@ -7163,6 +7193,16 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "resolvedData" : {
+            "items" : {
+              "maxLength" : 300,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          },
           "technicalReview" : {
             "maxLength" : 300,
             "minLength" : 0,
@@ -7350,6 +7390,12 @@
             },
             "type" : "array"
           },
+          "missingData" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MissingDatum"
+            },
+            "type" : "array"
+          },
           "reopenedBy" : {
             "items" : {
               "type" : "string"
@@ -7364,7 +7410,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "issues", "reopenedBy", "state" ],
+        "required" : [ "issues", "missingData", "reopenedBy", "state" ],
         "type" : "object"
       },
       "SegmentationAiBlock" : {

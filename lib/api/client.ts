@@ -378,6 +378,8 @@ export interface AtualizarSecaoInput {
   aprovar?: boolean
   /** Quem precisa validar a seção do ETP, e o quê; em branco retira o pedido. */
   validacaoTecnica?: string
+  /** Os dados pedidos pela IA que o servidor deu por resolvidos (decisão 202). */
+  dadosResolvidos?: string[]
 }
 
 export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoDocumento> {
@@ -389,7 +391,7 @@ export async function atualizarSecao(input: AtualizarSecaoInput): Promise<SecaoD
     input.justificativaDispensa,
     input.propostaId,
     input.sugestoesConferidas,
-    { aprovar: input.aprovar, validacaoTecnica: input.validacaoTecnica },
+    { aprovar: input.aprovar, validacaoTecnica: input.validacaoTecnica, dadosResolvidos: input.dadosResolvidos },
   )
   const secao = documento.secoes.find((s) => s.id === input.secaoId)
   if (!secao) throw new Error(`Seção ${input.secaoId} não encontrada`)

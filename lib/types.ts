@@ -407,6 +407,16 @@ export interface VerificacaoDaSecao {
   reabertaPor: string[]
   /** Quem precisa validar, e o quê. */
   validacaoTecnica?: string
+  /** O que só o órgão sabe e a IA pediu (decisão 202). Não impede a aprovação. */
+  dadosQueFaltam?: DadoDoOrgao[]
+}
+
+/** Um dado que só o órgão tem e que muda a seção (decisão 202; ADR-192 do back-end). */
+export interface DadoDoOrgao {
+  dado: string
+  porQue: string
+  quemInforma: string
+  ondeAchar: string
 }
 
 /** O que falta para o ETP sair como ETP, e não como minuta. */
