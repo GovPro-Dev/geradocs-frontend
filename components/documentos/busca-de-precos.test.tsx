@@ -1090,6 +1090,71 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(await screen.findByText(/As compras do PNCP ainda não foram carregadas nesta instalação/)).toBeInTheDocument();
   });
 
+  /** A consulta direta ao PNCP, no estado que o índice não guarda (§210). */
+  const aoVivo = (candidatos: object[], live: string, extras: Record<string, unknown> = {}) =>
+    similares(candidatos, { live, otherStates: false, ...extras });
+
+  it("enquanto o PNCP responde, espera sem afirmar nada; relê sozinha e guarda o que foi marcado", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    const respostas = [
+      aoVivo([], "PENDING"),
+      aoVivo([similar(1)], "PENDING"),
+      aoVivo([similar(1), similar(2)], "ANSWERED"),
+    ];
+    const pedidos = comBuscaPorTexto(() => respostas[Math.min(pedidos.length, 3) - 1]!);
+    await buscarPorTexto();
+
+    expect(await screen.findByText(/Consultando o PNCP/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço|0 preços|Compras lidas/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled();
+
+    const primeira = await screen.findByText("R$ 301,00", {}, { timeout: 6000 });
+    expect(primeira).toBeInTheDocument();
+    await userEvent.click((await linhaDoPreco("R$ 301,00")).getByRole("checkbox"));
+
+    await linhaDoPreco("R$ 301,00");
+    expect(await screen.findByText("R$ 302,00", {}, { timeout: 6000 })).toBeInTheDocument();
+    expect((await linhaDoPreco("R$ 301,00")).getByRole("checkbox")).toBeChecked();
+    expect(screen.queryByText(/Consultando o PNCP/)).not.toBeInTheDocument();
+    expect(pedidos).toHaveLength(3);
+  }, 20_000);
+
+  it("diz quando os preços são de outros estados, e não oferece o país que já foi consultado", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    let resposta = aoVivo([similar(1, { buyerUf: "PR" })], "ANSWERED", { otherStates: true });
+    comBuscaPorTexto(() => resposta);
+    await abrirPorTexto();
+    await escolherNo("UF do Órgão Comprador", "RS");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/Não veio preço de RS com estas palavras. Estes são de outros estados/)).toBeInTheDocument();
+    expect(screen.queryByText(/Compras lidas do PNCP/)).not.toBeInTheDocument();
+
+    resposta = aoVivo([], "ANSWERED");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/Nenhum preço com estas palavras/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
+  });
+
+  it("o PNCP que não respondeu não vira erro nem falta de preço", async () => {
+    comItens(TONER);
+    comSugestoes();
+    comReferencia();
+    let resposta = aoVivo([], "UNAVAILABLE");
+    comBuscaPorTexto(() => resposta);
+    await buscarPorTexto();
+    expect(await screen.findByText(/Os preços não vieram agora/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço|0 preços/)).not.toBeInTheDocument();
+
+    resposta = aoVivo([similar(1)], "UNAVAILABLE");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    expect(await screen.findByText(/Pode haver mais preços no PNCP/)).toBeInTheDocument();
+    expect(screen.getByText("R$ 301,00")).toBeInTheDocument();
+  });
+
   it("sem preço com as palavras, diz o que trocar; a recusa do servidor aparece com a frase dele", async () => {
     comItens(TONER);
     comSugestoes();

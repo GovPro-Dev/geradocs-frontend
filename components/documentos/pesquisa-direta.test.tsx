@@ -544,7 +544,7 @@ describe("a sugestão de fornecedores", () => {
 
   it.each([
     [HttpResponse.json({ indexEmpty: true, suppliers: [] }), /ainda não foram carregadas/],
-    [HttpResponse.json({ indexEmpty: false, suppliers: [] }), /Nenhum vencedor de compra parecida/],
+    [HttpResponse.json({ indexEmpty: false, suppliers: [] }), /Não vieram vencedores de compras parecidas/],
     [HttpResponse.json(problema(400, "Falhou a sugestão."), { status: 400 }), /Falhou a sugestão/],
   ])("sem o que sugerir, diz o motivo e segue", async (resposta, frase) => {
     comDemanda([ITENS[0]!])
@@ -556,6 +556,26 @@ describe("a sugestão de fornecedores", () => {
     expect(await screen.findByText(frase, {}, COM_NOVA_TENTATIVA)).toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Fornecedor" })).toBeInTheDocument()
   })
+})
+
+describe("a sugestão enquanto o PNCP responde (§210)", () => {
+  const ROTA = `${urlDaApi}/procurement-processes/:id/price-research/supplier-suggestions`
+
+  it("espera em vez de dizer que não há vencedor, e relê sozinha", async () => {
+    comDemanda([ITENS[0]!])
+    comPedidosDeCotacao([])
+    let vezes = 0
+    servidor.use(
+      http.get(ROTA, () => HttpResponse.json({ indexEmpty: false, suppliers: [], pending: ++vezes === 1 })),
+    )
+    abrir()
+    await clicar("Novo Pedido")
+    await clicar("Sugerir Fornecedores")
+    await waitFor(() => expect(vezes).toBe(1))
+    expect(screen.queryByText(/Não vieram vencedores/)).not.toBeInTheDocument()
+    expect(await screen.findByText(/Não vieram vencedores/, {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(vezes).toBe(2)
+  }, 15_000)
 })
 
 describe("o quadro", () => {

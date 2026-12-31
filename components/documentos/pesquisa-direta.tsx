@@ -665,9 +665,9 @@ function Sugestoes({
           />
         </div>
       )}
-      {sugestoes.isPending ? (
+      {sugestoes.isPending || (sugestoes.data?.pendente && !sugestoes.isError && sugestoes.data.fornecedores.length === 0) ? (
         <InlineSpinner label="Procurando vencedores de compras parecidas no PNCP..." />
-      ) : sugestoes.isError ? (
+      ) : !sugestoes.data ? (
         <p className="m-0 text-sm text-tint-danger-fg">
           {mensagemDe(sugestoes.error, "Não foi possível sugerir fornecedores.")}
         </p>
@@ -675,7 +675,7 @@ function Sugestoes({
         <p className="m-0 text-sm text-text-3">
           {sugestoes.data.indiceVazio
             ? "As compras do PNCP ainda não foram carregadas. Informe o fornecedor abaixo."
-            : "Nenhum vencedor de compra parecida nos últimos 12 meses. Informe o fornecedor abaixo."}
+            : "Não vieram vencedores de compras parecidas dos últimos 12 meses. Informe o fornecedor abaixo."}
         </p>
       ) : (
         <>

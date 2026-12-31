@@ -263,6 +263,6 @@ describe("a sugestão de fornecedores", () => {
         HttpResponse.json({ indexEmpty: true, suppliers: [] }),
       ),
     )
-    expect(await sugerirFornecedores("proc-1", "x")).toEqual({ indiceVazio: true, perto: null, fornecedores: [] })
+    expect(await sugerirFornecedores("proc-1", "x")).toEqual({ indiceVazio: true, pendente: false, perto: null, fornecedores: [] })
   })
 })
