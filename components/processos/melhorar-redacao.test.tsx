@@ -44,6 +44,12 @@ function recusa(status: number, code: string, detail: string) {
   )
 }
 
+/** As duas formas ficam no menu do botão único (§216). */
+async function pedir(forma: "Melhorar a Redação" | "Escrever a Partir da Frase") {
+  await userEvent.click(screen.getByRole("button", { name: "Escrever com IA" }))
+  await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(forma) }))
+}
+
 function renderizarMelhoria(texto = ESCRITO) {
   const usar = vi.fn()
   renderizar(<MelhorarRedacao processoId={PROCESSO} texto={texto} onUsar={usar} />)
@@ -55,7 +61,7 @@ describe("melhorar a redação", () => {
     comIa(false)
     renderizarMelhoria()
 
-    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeDisabled())
     expect(screen.getByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument()
     // O motivo é anunciado, e não só desenhado.
@@ -77,11 +83,11 @@ describe("melhorar a redação", () => {
     )
     renderizarMelhoria()
 
-    expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeDisabled()
     expect(screen.getByText("Verificando a IA...")).toBeInTheDocument()
 
     responder()
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
   })
 
   it("sem teto definido, diz por quê; com o teto esgotado, o botão segue clicável (§109)", async () => {
@@ -102,20 +108,20 @@ describe("melhorar a redação", () => {
     )
     renderizar(<MelhorarRedacao processoId={PROCESSO} texto={ESCRITO} onUsar={vi.fn()} />)
     // O clique vai ao servidor, e a recusa abre o aviso do limite.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    expect(screen.getByText(/só melhora a escrita\. Você decide o que usar/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    expect(screen.getByText(/Você decide se usa o que ela escrever/)).toBeInTheDocument()
   })
 
   it("com IA, mas sem texto ou com texto maior que o campo, o botão fica desligado e diz por quê", async () => {
     comIa(true)
     const { unmount } = renderizar(<MelhorarRedacao processoId={PROCESSO} texto="   " onUsar={vi.fn()} />)
     expect(await screen.findByText(/Escreva em uma frase o que a unidade precisa/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeDisabled()
     unmount()
 
     renderizar(<MelhorarRedacao processoId={PROCESSO} texto={"x".repeat(2001)} onUsar={vi.fn()} />)
     expect(await screen.findByText("O texto passa de 2000 caracteres.")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeDisabled()
   })
 
   it("mostra a sugestão sem trocar o texto: só entra no campo quando a pessoa clica em usar", async () => {
@@ -123,9 +129,10 @@ describe("melhorar a redação", () => {
     const corpos = comSugestao(MELHORADO)
     const { usar } = renderizarMelhoria()
 
-    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
 
     expect(await screen.findByText(MELHORADO)).toBeInTheDocument()
     expect(corpos).toEqual([{ text: ESCRITO }])
@@ -144,8 +151,8 @@ describe("melhorar a redação", () => {
     comSugestao(MELHORADO)
     const { usar } = renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
     await userEvent.click(await screen.findByRole("button", { name: "Descartar" }))
 
     expect(screen.queryByText(MELHORADO)).not.toBeInTheDocument()
@@ -158,8 +165,8 @@ describe("melhorar a redação", () => {
     comSugestao(`  ${ESCRITO}\n`)
     renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
 
     expect(await screen.findByText(/A IA não sugeriu mudanças/)).toBeInTheDocument()
     // Não afirma que o texto está bom: o modelo pode só não ter conseguido melhorar (gírias, abreviações).
@@ -174,8 +181,8 @@ describe("melhorar a redação", () => {
     recusa(502, "AI_GENERATED_DRAFT_REJECTED", "O rascunho gerado não pôde ser aceito com segurança.")
     const { usar } = renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
 
     expect(
       await screen.findByText("Não foi possível melhorar este texto sem mudar o que ele diz. O seu texto foi mantido."),
@@ -188,12 +195,12 @@ describe("melhorar a redação", () => {
     recusa(429, "AI_BUSY", "Já existe uma geração em andamento. Aguarde alguns segundos.")
     renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
     expect(await screen.findByText("Já existe uma geração em andamento. Aguarde alguns segundos.")).toBeInTheDocument()
 
     comSugestao(MELHORADO)
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await pedir("Melhorar a Redação")
 
     expect(await screen.findByText(MELHORADO)).toBeInTheDocument()
     expect(screen.queryByText(/Já existe uma geração em andamento/)).not.toBeInTheDocument()
@@ -215,9 +222,9 @@ describe("melhorar a redação", () => {
     )
     renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
-    const ocupado = await screen.findByRole("button", { name: "Melhorando..." })
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
+    const ocupado = await screen.findByRole("button", { name: "Trabalhando..." })
     expect(ocupado).toBeDisabled()
     // A IA trabalhando, nas cores da marca, no lugar de só o rótulo do botão (§107).
     expect(screen.getByRole("status")).toHaveTextContent("Melhorando a redação com IA.")
@@ -233,10 +240,10 @@ describe("melhorar a redação", () => {
     recusa(402, "AI_BUDGET_EXHAUSTED", "O orçamento de IA da organização já foi consumido neste período.")
     renderizarMelhoria()
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
+    await pedir("Melhorar a Redação")
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled())
     expect(screen.queryByText(/orçamento de IA/)).not.toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Sugestão de redação" })).not.toBeInTheDocument()
   })
@@ -247,10 +254,11 @@ describe("escrever a partir da frase (ADR-198)", () => {
   const FRASE = "Precisamos de computadores."
   const MINUTA = "A Secretaria de Administração demanda computadores para os setores."
 
-  async function pedir() {
-    const botao = await screen.findByRole("button", { name: "Escrever a partir da frase" })
+  async function pedirMinuta() {
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Escrever a Partir da Frase/ }))
   }
 
   function comMinuta(pending: { question: string; whereToFind: string }[]) {
@@ -272,7 +280,7 @@ describe("escrever a partir da frase (ADR-198)", () => {
     ])
     const usar = vi.fn()
     renderizar(<MelhorarRedacao processoId={PROCESSO} unidade="Administração" texto={FRASE} onUsar={usar} />)
-    await pedir()
+    await pedirMinuta()
 
     expect(await screen.findByText(MINUTA)).toBeInTheDocument()
     expect(corpos).toEqual([{ sentence: FRASE, departmentName: "Administração" }])
@@ -294,7 +302,7 @@ describe("escrever a partir da frase (ADR-198)", () => {
     comIa(true)
     comMinuta([])
     renderizarMelhoria(FRASE)
-    await pedir()
+    await pedirMinuta()
     await userEvent.click(await screen.findByRole("button", { name: "Usar sugestão" }))
     expect(screen.queryByRole("region", { name: "Sugestão de redação" })).not.toBeInTheDocument()
   })
@@ -307,7 +315,7 @@ describe("escrever a partir da frase (ADR-198)", () => {
       ),
     )
     const { usar } = renderizarMelhoria(FRASE)
-    await pedir()
+    await pedirMinuta()
     expect(await screen.findByText(/sem acrescentar o que você não informou/)).toBeInTheDocument()
     expect(usar).not.toHaveBeenCalled()
   })
@@ -319,9 +327,10 @@ describe("o texto diferente do processo", () => {
     const aviso = "O texto fala em 30 unidades, e o item do processo tem 40."
     servidor.use(http.post(ROTA, () => HttpResponse.json({ text: MELHORADO, warnings: [aviso] })))
     renderizarMelhoria()
-    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
     expect(await screen.findByText(aviso)).toBeInTheDocument()
   })
 })

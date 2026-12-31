@@ -323,6 +323,7 @@ function mapearVerificacao(verificacao: components["schemas"]["SectionVerificati
     motivos: verificacao.issues.map((motivo) => ({
       ...(motivo.passage ? { trecho: motivo.passage } : {}),
       mensagem: motivo.message,
+      ...(motivo.kind === "UNCONFIRMED_SUGGESTION" ? { sugestaoDaIa: true as const } : {}),
     })),
     reabertaPor: verificacao.reopenedBy,
     ...(verificacao.technicalReview ? { validacaoTecnica: verificacao.technicalReview } : {}),
@@ -836,6 +837,9 @@ export async function gerarTextoDaSecao(
   return gerada.text;
 }
 
+/** O que se pede à IA na seção: escrever, acrescentar o que falta ou melhorar o que está escrito. */
+export type ModoDaRedacao = "redigir" | "completar" | "melhorar";
+
 /** Rascunho transitório da necessidade do ETP; não grava a seção. */
 export interface RascunhoEtpComFontes {
   /** A proposta registrada no servidor (ADR-066): vai de volta ao salvar ou ao rejeitar. */
@@ -919,9 +923,10 @@ export async function gerarRascunhoDaSecaoComFontes(
   orientacao?: string,
   /**
    * `completar` mantém o texto que a seção tem e só acrescenta o que falta, com o acréscimo sem base no processo
-   * como sugestão a conferir (ADR 188; modo COMPLETE, ADR-174 do back-end).
+   * como sugestão a conferir (ADR 188; modo COMPLETE, ADR-174 do back-end). `melhorar` corrige e melhora a redação sem
+   * tirar o que está escrito (modo REVIEW, ADR-054 do back-end).
    */
-  modo: "redigir" | "completar" = "redigir",
+  modo: ModoDaRedacao = "redigir",
 ): Promise<RascunhoEtpComFontes> {
   const resposta = await requisicaoProtegida<RespostaDoRascunho>(
     `${rota(processoId, tipo)}/sections/${encodeURIComponent(secaoId)}/ai-draft-with-sources`,
@@ -929,7 +934,7 @@ export async function gerarRascunhoDaSecaoComFontes(
       method: "POST",
       body: JSON.stringify({
         draft: rascunho.trim() ? rascunho : null,
-        ...(modo === "completar" ? { mode: "COMPLETE" } : {}),
+        ...(modo === "redigir" ? {} : { mode: modo === "completar" ? "COMPLETE" : "REVIEW" }),
         ...(orientacao?.trim() ? { guidance: orientacao } : {}),
       }),
     },

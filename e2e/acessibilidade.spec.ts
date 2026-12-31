@@ -194,7 +194,7 @@ test("a conferência da divisão do documento feito fora não tem violação gra
 test("a etapa final com avisos do texto e de coerência não tem violação grave", async ({ page }) => {
   await comAvisos(page)
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
-  await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /^O Que Conferir no Documento/ })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
 

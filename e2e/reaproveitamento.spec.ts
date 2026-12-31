@@ -104,7 +104,7 @@ test("na etapa final, a origem que mudou diz a seção, leva a ela, e manter tir
   const estado = await comOrigem(page, mudada)
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
 
-  await expect(page.getByRole("heading", { name: "Origens que Mudaram (1)" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /^O Que Conferir no Documento/ })).toBeVisible()
   await page.getByRole("button", { name: "Ir para a Seção" }).click()
   await expect(page.getByRole("heading", { name: "Seção 1 do ETP", level: 2 })).toBeVisible()
 

@@ -19,9 +19,8 @@ import {
 import { PendenciasDoEtp } from "@/components/documentos/pendencias-do-etp"
 import { PreviaDoDocumento } from "@/components/documentos/previa-do-documento"
 import { SecoesComPrecosAntigos } from "@/components/documentos/precos-antigos"
-import { AvisosDaPesquisa, AvisosDasEscolhas, AvisosDeCoerencia, AvisosDoTexto } from "@/components/documentos/avisos-do-texto"
-import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
-import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
+import { AvisosDaPesquisa } from "@/components/documentos/avisos-do-texto"
+import { ListaParaConferir } from "@/components/documentos/lista-para-conferir"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
@@ -43,7 +42,6 @@ import type { AberturaDoDocumento } from "@/lib/api/authoring-client"
 import {
   useApontamentosDoDocumento,
   useAvisosDoDocumento,
-  useOrigensMudadas,
   useConferenciaDaPesquisa,
   useVersaoZero,
 } from "@/lib/api/hooks"
@@ -88,7 +86,6 @@ function ConferenciasDoDocumento({
   const { pesquisa, falhou } = usePesquisaDaCotacao(processoId, tipo)
   // Os avisos sem IA do rascunho, que é a versão a gerar, e os de coerência (ADR-115 do back-end).
   const avisosDoDocumento = useAvisosDoDocumento(processoId, tipo)
-  const origensMudadas = useOrigensMudadas(processoId, tipo)
   return (
     <>
       <AnexosDoArquivo processoId={processoId} tipo={tipo} />
@@ -103,27 +100,9 @@ function ConferenciasDoDocumento({
         </InfoBanner>
       )}
       {avisosDoDocumento.data && (
-        <>
-          <AvisosDaPesquisa processoId={processoId} avisos={avisosDoDocumento.data.pesquisa} />
-          <AvisosDasEscolhas avisos={avisosDoDocumento.data.escolhas} onIrParaSecao={onIrParaSecao} />
-          <AvisosDoTexto processoId={processoId} tipo={tipo} avisos={avisosDoDocumento.data.avisos} />
-          <AvisosDeCoerencia
-            processoId={processoId}
-            tipo={tipo}
-            avisos={avisosDoDocumento.data.coerencia}
-            comSecao
-            onIrParaSecao={onIrParaSecao}
-          />
-        </>
+        <AvisosDaPesquisa processoId={processoId} avisos={avisosDoDocumento.data.pesquisa} />
       )}
-      <ConferenciaDoProcesso processoId={processoId} tipo={tipo} onIrParaSecao={onIrParaSecao} />
-      <MudancasNasOrigens
-        processoId={processoId}
-        tipo={tipo}
-        origens={origensMudadas.data ?? []}
-        secoes={secoes}
-        onIrParaSecao={onIrParaSecao}
-      />
+      <ListaParaConferir processoId={processoId} tipo={tipo} secoes={secoes} onIrParaSecao={onIrParaSecao} />
       {avisosDoDocumento.isError && (
         <InfoBanner tone="warning">
           {somenteLeitura

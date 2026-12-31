@@ -2641,3 +2641,12 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **O valor que vale nos documentos** é o que aparece. Declarado, preliminar e apurado ficam em Ver Composição. Adotar só aparece quando há diferença.
 - **Lista de itens** com mais de dez mostra os dez primeiros, com busca e Ver Todos (`useListaCurta`). Até dez, nada muda.
 - **Os links que mandam conferir um dado** chegam com o bloco certo aberto (`rotaDoBlocoDoProcesso`).
+
+## 216. Editor com um botão de IA por momento e conferência no texto (31/12/2026)
+
+- **Um botão de IA por momento.** Na seção vazia, Gerar com IA. Na que tem texto, Melhorar com IA, com Completar, Melhorar a Redação e Gerar de Novo dentro. Na demanda, Escrever com IA, com as duas formas dentro. A orientação para a IA abre em Mais Opções e serve a quem só tem uma frase; com texto escrito, recusa ou aviso, ela não se esconde.
+- **Conferência no próprio texto.** O trecho que a IA propôs sem base fica marcado no campo, em qualquer seção. A barra logo acima diz quantos faltam e leva ao próximo, com Está Certo e Corrigir. Editar o trecho também conta como conferido. Continua uma a uma. O estado da seção do ETP só conta quantos faltam, sem repetir cada um.
+- **O campo não colore trecho:** a marca é uma camada por cima, com o mesmo texto invisível, sem receber clique. Trocar fonte, borda ou recuo do `Textarea` pede trocar em `ConferenciaNoTexto`.
+- **A revisão tem uma lista só,** O Que Conferir no Documento, com o que eram cinco blocos. O aviso de coerência sai da lista quando a divergência ou a origem que mudou já mostra o mesmo dado na mesma seção; na dúvida, fica. No editor da seção ele continua.
+- **Uma revisão com IA por documento.** Onde existe a do documento inteiro, melhorar o texto seção a seção fica em Mais Opções. A seção sem texto é contada na revisão e nomeada só em "falta preencher".
+- **`MenuDeOpcoes`** é o menu de todo botão com mais de uma forma.

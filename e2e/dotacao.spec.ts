@@ -97,7 +97,7 @@ test.describe("dotação orçamentária", () => {
 
     await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045/)
     // A IA continua ao lado: um rascunho não substitui o botão de gerar (§66).
-    await expect(page.getByRole("button", { name: /Gerar com IA/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Melhorar com IA" })).toBeVisible()
   })
 
   test("com o orçamento sigiloso declarado na capa, o edital sai sem valor e cita o art. 24 (§175)", async ({ page }) => {

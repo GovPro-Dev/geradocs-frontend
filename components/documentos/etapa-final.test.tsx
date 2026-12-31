@@ -286,8 +286,8 @@ describe("etapa final do documento", () => {
     )
     const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
 
-    expect(await screen.findByRole("heading", { name: "Avisos do Texto (1)" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "O Que Conferir no Documento (2)" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: /Avisos d/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Modalidade mudou nos dados do processo/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
     expect(gerar).toHaveBeenCalled()

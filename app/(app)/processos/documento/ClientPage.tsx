@@ -19,7 +19,7 @@ import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ApiError } from "@/lib/api/auth-client"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
-import { BLOCOS_DEPOIS_DAS_SECOES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { BLOCOS_DEPOIS_DAS_SECOES, type ModoDaRedacao, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import {
   useAtualizarSecao,
   useDocumentos,
@@ -103,7 +103,7 @@ import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
-import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
+import { SugestoesDaSecao } from "@/components/documentos/conferencia-no-texto"
 import { DadosDoOrgao } from "@/components/documentos/dados-do-orgao"
 import { CalculoDaQuantidade } from "@/components/documentos/calculo-da-quantidade"
 import { textoComMemoria } from "@/lib/documentos/quantidade"
@@ -792,9 +792,11 @@ function EditorDocumento() {
     showToast("Revisão da IA descartada.")
   }
 
-  const handleGerarIA = () => gerarComIa(false)
-  /** "Completar com IA" (ADR 188): mantém o texto da seção e só acrescenta, com o acréscimo como sugestão. */
-  const handleCompletarIA = () => gerarComIa(true)
+  const handleGerarIA = () => gerarComIa("redigir")
+  /** Completar (ADR 188): mantém o texto da seção e só acrescenta, com o acréscimo como sugestão. */
+  const handleCompletarIA = () => gerarComIa("completar")
+  /** Melhorar a Redação (§216): corrige e melhora o texto que está no campo. */
+  const handleMelhorarIA = () => gerarComIa("melhorar")
 
   /*
     As sugestões da IA ainda no texto (ADR 188): as que a seção guarda e as do rascunho da IA que salvar vai
@@ -807,7 +809,7 @@ function EditorDocumento() {
         conferidas.secao === active.id ? conferidas.textos : [],
       )
     : []
-  const localizarSugestao = (sugestao: string) => {
+  const localizarTrecho = (sugestao: string) => {
     const campo = campoDoTexto.current ?? areaDaSecao.current?.querySelector("textarea")
     const trecho = trechoNoTexto(rascunho, sugestao)
     if (!campo || !trecho) return
@@ -848,7 +850,7 @@ function EditorDocumento() {
     showToast("Memória de cálculo levada ao texto. Confira e salve.")
   }
 
-  const gerarComIa = (completar: boolean, orientacaoComDados?: string) => {
+  const gerarComIa = (modo: ModoDaRedacao, orientacaoComDados?: string) => {
     if (!active) return
     if (gerandoRascunho) return
     const secaoId = active.id
@@ -893,7 +895,7 @@ function EditorDocumento() {
     const secaoDeValor = usaPesquisaDePrecos(tipo, active, documento.data?.estrutura.codigoDoModelo !== undefined)
     setRecusa(null)
     gerar.mutate(
-      { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
+      { secaoId, rascunho, orientacao: texto, ...(modo === "redigir" ? {} : { modo }) },
       {
         onSuccess: (resultado) => {
           aplicarRascunho(resultado.content, resultado, resultado.proposalId)
@@ -1024,8 +1026,8 @@ function EditorDocumento() {
     // minuta e o modelo anterior às origens de cada painel.
     preenchimentos: preenchimentosDoEditor,
     registrarEscrita,
-    // Completar só faz sentido com texto na seção: sem ele, é a redação de sempre (ADR 188).
-    ...(rascunho.trim() ? { onCompletar: handleCompletarIA } : {}),
+    // Completar e melhorar só fazem sentido com texto na seção: sem ele, é a redação de sempre (ADR 188, §216).
+    ...(rascunho.trim() ? { onCompletar: handleCompletarIA, onMelhorar: handleMelhorarIA } : {}),
     ...(desfazerValido && escrita
       ? { desfazer: { rotulo: escrita.rotulo, ia: escrita.ia, onDesfazer: desfazerEscrita } }
       : {}),
@@ -1040,6 +1042,7 @@ function EditorDocumento() {
       value={tipo === "Cotação" && !encerrado ? { destino: destinoDaPesquisa, onIr: irNaPesquisa } : null}
     >
     <OrientacaoDaIaContexto.Provider value={contextoDaOrientacao}>
+    <SugestoesDaSecao.Provider value={encerrado ? null : { sugestoes: sugestoesNaTela, onConferir: conferirSugestao }}>
     {/*
       A área inteira, e não só o campo: o primeiro clique ou tecla durante a
       escrita da IA completa o texto antes de qualquer ação (salvar, trocar de
@@ -1338,7 +1341,13 @@ function EditorDocumento() {
                 <RevisaoDoDocumento processoId={processoId} tipo={tipo} secoes={lista} onAbrirSecao={trocarSecao} />
               )}
               {!encerrado && (
-                <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />
+                <RevisaoComIa
+                  processoId={processoId}
+                  tipo={tipo}
+                  secoes={lista}
+                  porSecao={tipo !== "ETP"}
+                  complementar={temRevisaoInteira(tipo)}
+                />
               )}
             </div>
           )}
@@ -1451,7 +1460,7 @@ function EditorDocumento() {
               secoes={lista}
               alterado={naoGravado}
               pendente={salvar.isPending}
-              onLocalizar={localizarSugestao}
+              onLocalizar={localizarTrecho}
               onValidacaoTecnica={pedirValidacaoTecnica}
             />
           ) : null}
@@ -1467,14 +1476,6 @@ function EditorDocumento() {
             </div>
           ) : null}
 
-          {/* Encerrado, não há o que conferir nem campo onde localizar. */}
-          {!naEtapaFinal && !encerrado && active ? (
-            <SugestoesDaIa
-              sugestoes={sugestoesNaTela}
-              onLocalizar={localizarSugestao}
-              onConferir={conferirSugestao}
-            />
-          ) : null}
           {!naEtapaFinal && !encerrado && active?.verificacao ? (
             <DadosDoOrgao
               key={`dados-${active.id}`}
@@ -1482,7 +1483,7 @@ function EditorDocumento() {
               gerando={gerandoRascunho}
               onResolver={resolverDado}
               orientacao={orientacaoDaSecao.texto}
-              onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
+              onUsarRespostas={(orientacao) => gerarComIa("redigir", orientacao)}
             />
           ) : null}
           {!naEtapaFinal && !encerrado && active?.id === "4" && active.verificacao ? (
@@ -1795,6 +1796,7 @@ function EditorDocumento() {
         </div>
       </div>
     </div>
+    </SugestoesDaSecao.Provider>
     </OrientacaoDaIaContexto.Provider>
     </NavegacaoDaPesquisa>
     </SomenteLeitura>

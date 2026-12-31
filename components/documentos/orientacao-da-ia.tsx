@@ -42,6 +42,8 @@ export interface OrientacaoDaIa {
    * no processo como sugestão a conferir. Ausente quando a seção não tem texto.
    */
   onCompletar?: () => void
+  /** Corrige e melhora o texto que a seção já tem (decisão 216). Ausente quando a seção não tem texto. */
+  onMelhorar?: () => void
   /** As notas da minuta para a seção aberta, mostradas recolhidas na barra do texto (§114). */
   notasDaMinuta?: string[]
   /** Onde o editor de tabela guarda na aba a grade aberta e ainda fora do texto (§150). */
@@ -51,9 +53,8 @@ export interface OrientacaoDaIa {
 export const OrientacaoDaIaContexto = createContext<OrientacaoDaIa | null>(null)
 
 /**
- * O campo, sempre aberto, em cima da barra de ações do bloco da IA (§110,
- * §113). Era um `details` recolhido: quem não sabia que podia orientar a IA
- * não abria. Começa com duas linhas e cresce com o texto até um teto.
+ * O campo da orientação, que Mais Opções abre em cima da barra de ações do bloco da IA (§216). Serve também a quem
+ * só tem uma frase: a IA escreve a seção a partir dela. Começa com duas linhas e cresce com o texto até um teto.
  * Continua opcional, com o contador na linha do rótulo (§112). O aviso de dado
  * pessoal saiu da tela (§111): a curadoria do servidor recusa dado pessoal e
  * diz o motivo.
@@ -90,7 +91,7 @@ export function CampoDeOrientacao() {
         onChange={(e) => orientacao.onTexto(e.target.value)}
         rows={2}
         className="min-h-16 max-h-60 field-sizing-content"
-        placeholder="Ex.: entrega em lotes mensais; escolas rurais sem armazenamento."
+        placeholder="Diga em uma frase o que a seção precisa ter. Ex.: entrega em lotes mensais; escolas rurais sem armazenamento."
       />
       {orientacao.erro && <InfoBanner tone="danger">{orientacao.erro}</InfoBanner>}
       {orientacao.avisos.length > 0 && (

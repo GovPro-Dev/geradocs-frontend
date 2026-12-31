@@ -62,7 +62,7 @@ describe("revisão do ETP inteiro (decisão 205)", () => {
   it("revisa numa chamada só e mostra o apontamento e o que foi verificado", async () => {
     comServidor(vazia)
     mostrar()
-    const botao = await screen.findByRole("button", { name: "Revisar o ETP" })
+    const botao = await screen.findByRole("button", { name: "Revisar com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
 
@@ -130,14 +130,14 @@ describe("revisão do ETP inteiro (decisão 205)", () => {
   it("diz por que o botão não revisa", async () => {
     comServidor(vazia, { ia: false })
     const { unmount } = mostrar()
-    const botao = await screen.findByRole("button", { name: "Revisar o ETP" })
+    const botao = await screen.findByRole("button", { name: "Revisar com IA" })
     await waitFor(() => expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação."))
     unmount()
 
     comServidor(vazia)
     const semTexto = mostrar([secao("1", "Necessidade", "")])
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Revisar o ETP" })).toHaveAccessibleDescription("Nenhuma seção escrita."),
+      expect(screen.getByRole("button", { name: "Revisar com IA" })).toHaveAccessibleDescription("Nenhuma seção escrita."),
     )
     semTexto.unmount()
 
@@ -171,7 +171,7 @@ describe("revisão do ETP inteiro (decisão 205)", () => {
     )
     renderizar(<RevisaoDoDocumento processoId={processoApi.id} tipo="Edital" secoes={SECOES} onAbrirSecao={abrir} />)
     expect(screen.getByRole("heading", { name: "Revisão do Edital com IA" })).toBeInTheDocument()
-    const botao = await screen.findByRole("button", { name: "Revisar o Edital" })
+    const botao = await screen.findByRole("button", { name: "Revisar com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
     expect(await screen.findByRole("article", { name: "Descrição da Solução" })).toBeInTheDocument()
