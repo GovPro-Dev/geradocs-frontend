@@ -5,6 +5,20 @@ import { useEffect, useRef } from "react"
 import { Button, InfoBanner } from "@/components/ui"
 import { usePrecoDeReferencia } from "@/lib/api/hooks"
 
+/** O texto recusado diz o dado contrariado e leva até ele (§213). */
+export function TextoRecusado({ mensagem, onVerDados }: { mensagem: string; onVerDados: () => void }) {
+  return (
+    <InfoBanner tone="danger">
+      <p className="m-0">{mensagem}</p>
+      <div className="mt-2">
+        <Button size="sm" variant="secondary" onClick={onVerDados}>
+          Ver Dados do Processo
+        </Button>
+      </div>
+    </InfoBanner>
+  )
+}
+
 /**
  * A IA não escreveu a seção que trata de valor (decisão 212). Sem preço no processo, o que falta é a pesquisa, e a tela
  * leva até ela; com preço, ou sem conseguir lê-los, vale o motivo que o servidor deu.
@@ -35,7 +49,7 @@ export function FalhaDaSecaoDeValor({
   if (!semPrecos) {
     return (
       <div ref={aviso}>
-        <InfoBanner tone="danger">{mensagem}</InfoBanner>
+        <TextoRecusado mensagem={mensagem} onVerDados={onIrParaProcesso} />
       </div>
     )
   }

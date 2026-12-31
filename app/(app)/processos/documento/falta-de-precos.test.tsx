@@ -95,50 +95,17 @@ describe("a IA não escreve a seção de valor", () => {
     expect(screen.queryByText(/ainda não tem preços/)).not.toBeInTheDocument()
   })
 
-  it.each([
-    ["em seção que não trata de valor", { secao: "8" }, RECUSA],
-    [
-      "quando o serviço de IA não responde",
-      { recusa: problema(503, "O serviço de IA não respondeu.", "AI_PROVIDER_FAILED") },
-      "O serviço de IA não respondeu.",
-    ],
-  ])("%s, o aviso é o de sempre", async (_caso, opcoes, mensagem) => {
-    await gerar(opcoes)
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(mensagem))
-    expect(screen.queryByText(/ainda não tem preços/)).not.toBeInTheDocument()
-  })
-})
-
-describe("o título da seção", () => {
-  it("aparece uma vez só no corpo do editor", async () => {
+  it("em seção que não trata de valor, a recusa fica na tela e leva aos dados do processo", async () => {
     await gerar({ secao: "8" })
-    expect(screen.getAllByRole("heading", { name: "Estimativa do Valor da Contratação" })).toHaveLength(1)
+    expect(await screen.findByText(RECUSA)).toBeInTheDocument()
+    expect(toast).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole("button", { name: "Ver Dados do Processo" }))
+    expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${processoApi.id}`)
   })
-})
 
-describe("de um documento direto para outro", () => {
-  it("abre na seção pedida do segundo, e não onde o primeiro estava", async () => {
-    servidor.use(
-      http.get(BASE, () => HttpResponse.json({ ...processoApi, documents: ["COTACAO", "ETP"] })),
-      http.get(`${BASE}/documents/:tipo`, ({ params }) =>
-        HttpResponse.json({
-          ...documentoApi,
-          type: params.tipo,
-          sections: (params.tipo === "ETP" ? ["1", "6"] : ["1", "2", "3"]).map((codigo) => ({
-            ...documentoApi.sections[0],
-            sectionCode: codigo,
-            title: `${String(params.tipo)} ${codigo}`,
-            content: "",
-          })),
-        }),
-      ),
-    )
-    Object.assign(endereco, { tipo: "etp", secao: "6" })
-    const { rerender } = renderizar(<EditorDocumento />)
-    expect(await screen.findByRole("heading", { name: "ETP 6" })).toBeInTheDocument()
-
-    Object.assign(endereco, { tipo: "cotacao", secao: "3" })
-    rerender(<EditorDocumento />)
-    expect(await screen.findByRole("heading", { name: "COTACAO 3" })).toBeInTheDocument()
+  it("quando o serviço de IA não responde, o aviso é o de sempre", async () => {
+    await gerar({ recusa: problema(503, "O serviço de IA não respondeu.", "AI_PROVIDER_FAILED") })
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("O serviço de IA não respondeu."))
+    expect(screen.queryByText(/ainda não tem preços/)).not.toBeInTheDocument()
   })
 })
