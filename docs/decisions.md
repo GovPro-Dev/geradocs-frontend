@@ -2141,3 +2141,11 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **Leilão com descrição de aquisição não avança** (`descreveAquisicao`). A tela diz o motivo e as duas saídas: trocar o caminho ou dizer na descrição que é venda. Qualquer sinal de alienação no texto desfaz o bloqueio.
 - **Sem "seguir mesmo assim":** é exceção à regra de não travar, porque a lei não admite o caso. O processo incorporado fica fora, porque já existe assim no órgão.
 - **Fica para a próxima etapa** começar pela necessidade e só depois mostrar os caminhos.
+
+## 202. O que só o órgão sabe fica num painel, e a resposta volta à IA (30/12/2026)
+
+- **Contexto:** o dado que faltava saía entre colchetes no meio do ETP. O back-end passou a tirá-lo do texto e a mandá-lo à parte, com o motivo, quem informa e onde achar (ADR-192 de lá).
+- **Painel "Dados que Só o Órgão Tem"** (`DadosDoOrgao`), abaixo das sugestões. Cada dado tem um campo de resposta. "Gerar com as Respostas" manda as respostas como orientação da seção, que a IA trata como declaração do servidor.
+- **"Já Está Resolvido"** tira o dado da lista: na hora, com o texto gravado; no próximo salvamento, com texto por salvar.
+- **Nada trava.** A seção pode ser aprovada com dado em aberto, e a conclusão do ETP passa a ser "adequada com condicionantes".
+- **A resposta não é guardada como campo do processo.** Ela entra no texto da seção. Os números da quantidade ganham formulário próprio na próxima etapa.

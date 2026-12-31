@@ -562,6 +562,8 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       aprovar?: boolean
       /** Quem precisa validar a seção do ETP, e o quê. */
       validacaoTecnica?: string
+      /** Os dados pedidos pela IA que o servidor deu por resolvidos (decisão 202). */
+      dadosResolvidos?: string[]
     }) => api.atualizarSecao({ processoId, tipo, ...input }),
     // Devolver a promessa faz o salvamento só terminar com as seções já relidas. Sem isso, a revisão em massa
     // começada logo depois de salvar partia da lista antiga e pulava a última seção (teste de tela em produção,

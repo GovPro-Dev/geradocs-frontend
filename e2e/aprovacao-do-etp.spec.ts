@@ -10,7 +10,9 @@ import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
  */
 const API = "**/api/v1"
 
-async function comEtpQueConfere(page: Page) {
+type DadoQueFalta = { what: string; why: string; who: string; where: string }
+
+async function comEtpQueConfere(page: Page, faltam: Record<string, DadoQueFalta[]> = {}) {
   const secoes = new Map([
     ["3", { content: "", approved: false }],
     ["9", { content: "", approved: false }],
@@ -47,7 +49,7 @@ async function comEtpQueConfere(page: Page) {
         required: true,
         content: secao.content,
         resolved: secao.content !== "",
-        verification: verificacaoDa(secao),
+        verification: { ...verificacaoDa(secao), missingData: faltam[code] ?? [] },
       })),
       pendingRequiredSections: [],
       silentGaps: [],
@@ -126,4 +128,40 @@ test("na etapa final, o ETP com pendência não é gerado e a minuta é baixada"
 
   await pendencias.getByRole("button", { name: "Seção 9 do ETP" }).click()
   await expect(page.getByRole("heading", { level: 2, name: "Seção 9 do ETP" })).toBeVisible()
+})
+
+test("o dado que só o órgão tem é respondido fora do texto e vai à IA na nova redação", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  const pedidos = await comEtpQueConfere(page, {
+    "3": [
+      { what: "Viagens por dia", why: "define a quantidade", who: "setor de transporte", where: "controle de saídas" },
+      { what: "Vagas na garagem", why: "", who: "", where: "" },
+    ],
+  })
+  await page.route(`${API}/ai/status`, (r) => r.fulfill({ json: { available: true } }))
+  await page.route(`${API}/organizations/*/ai-budget`, (r) =>
+    r.fulfill({ json: { defined: true, available: true, limitAmount: 100, spentAmount: 1, remainingAmount: 99 } }),
+  )
+  let gerado: Record<string, unknown> = {}
+  await page.route(`${API}/procurement-processes/*/documents/ETP/sections/3/ai-draft-with-sources`, async (r) => {
+    gerado = r.request().postDataJSON() as Record<string, unknown>
+    await r.fulfill({
+      json: { documentType: "ETP", sectionCode: "3", content: "São 12 viagens por dia.", evidence: [], missingFacts: [], warnings: [], guidanceWarnings: [],
+        findingIds: [], suggestions: [], missingData: [], proposalId: "aaaaaaaa-1111-4222-8333-444455556666" },
+    })
+  })
+  await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
+
+  const painel = page.getByRole("region", { name: "2 Dados que Só o Órgão Tem" })
+  await expect(painel).toContainText("Quem informa: setor de transporte. Onde achar: controle de saídas.")
+  await page.getByRole("button", { name: /Já Está Resolvido.*Vagas na garagem/ }).click()
+  await expect.poll(() => pedidos.at(-1)?.resolvedData).toEqual(["Vagas na garagem"])
+
+  await page.getByLabel(/Viagens por dia/).fill("12")
+  await page.getByRole("button", { name: "Gerar com as Respostas" }).click()
+  await expect(page.getByPlaceholder("Preencha o conteúdo desta seção...")).toHaveValue("São 12 viagens por dia.")
+  expect(gerado.guidance).toBe("Viagens por dia: 12.")
+  // O texto novo já não pede o dado: o painel sai.
+  await expect(page.getByRole("region", { name: /Só o Órgão Tem/ })).toHaveCount(0)
 })
