@@ -294,7 +294,7 @@ describe("ligar pela busca de compras semelhantes", () => {
     await userEvent.click((await bloco()).getByRole("button", { name: "Ligar Contratação a Compra" }))
     const busca = within(await screen.findByRole("region", { name: "Buscar Contratações para Ligar" }))
     expect(
-      busca.getByText("Compras de todo o país publicadas no PNCP. Orçamento sigiloso: os preços não aparecem aqui."),
+      busca.getByText("Compras publicadas no PNCP. Orçamento sigiloso: os preços não aparecem aqui."),
     ).toBeInTheDocument()
     await waitFor(() => expect(busca.getByRole("textbox", { name: "Texto da Busca" })).toHaveValue("Papel A4"))
     await userEvent.click(busca.getByRole("button", { name: "Buscar" }))

@@ -26,10 +26,10 @@ export function criterioDaBusca({ base, catalogo, procurado }: BuscaRealizada): 
     : `${catalogo === "MATERIAL" ? "CATMAT" : "CATSER"} ${procurado}`
 }
 
-/** Os filtros da busca, sempre com a abrangência. */
+/** Os filtros da busca, sempre com a abrangência. O índice do PNCP guarda os estados carregados, e não o país. */
 export function filtrosDaBusca({ base, catalogo, uf, esfera, recorte }: BuscaRealizada): string {
   return [
-    uf === null ? "todo o país" : `UF ${uf}`,
+    uf !== null ? `UF ${uf}` : base === NO_PNCP ? "sem filtro de estado" : "todo o país",
     ESFERA.get(esfera ?? ""),
     base === NO_PNCP && catalogo !== null ? (catalogo === "MATERIAL" ? "só material" : "só serviço") : undefined,
     RECORTE.get(recorte ?? ""),
