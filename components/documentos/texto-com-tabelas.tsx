@@ -1,4 +1,4 @@
-import { colunaNumerica, linhaTotalizadora, partesDoTexto } from "@/lib/dominio/tabela"
+import { colunaNumerica, itemDeLista, linhaTotalizadora, partesDoTexto } from "@/lib/dominio/tabela"
 
 /**
  * O texto da seção com as tabelas desenhadas como tabela (§100).
@@ -7,7 +7,7 @@ import { colunaNumerica, linhaTotalizadora, partesDoTexto } from "@/lib/dominio/
  * linha em branco não abre espaço (§102), para os tópicos seguirem um depois
  * do outro como no papel. As linhas com "|" que formam tabela viram `<table>`,
  * no mesmo desenho do PDF: cabeçalho destacado, número à direita e a linha de
- * total em negrito.
+ * total em negrito. O item de lista sai recuado, com o marcador na margem (§208).
  */
 export function TextoComTabelas({ texto, className = "" }: { texto: string; className?: string }) {
   const partes = partesDoTexto(texto).filter((parte) => parte.tipo === "tabela" || parte.texto.trim() !== "")
@@ -15,14 +15,23 @@ export function TextoComTabelas({ texto, className = "" }: { texto: string; clas
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {partes.map((parte, i) =>
         parte.tipo === "paragrafo" ? (
-          <p key={i} className="m-0">
-            {parte.texto}
-          </p>
+          <Linha key={i} texto={parte.texto} />
         ) : (
           <Tabela key={i} linhas={parte.linhas} />
         ),
       )}
     </div>
+  )
+}
+
+function Linha({ texto }: { texto: string }) {
+  const item = itemDeLista(texto)
+  if (!item) return <p className="m-0">{texto}</p>
+  return (
+    <p className="m-0 flex gap-2">
+      <span className="min-w-5 shrink-0">{item.marcador}</span>
+      <span className="min-w-0">{item.texto}</span>
+    </p>
   )
 }
 
