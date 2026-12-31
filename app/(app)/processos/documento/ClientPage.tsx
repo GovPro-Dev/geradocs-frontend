@@ -60,7 +60,8 @@ import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { PrecosAntigosDaSecao } from "@/components/documentos/precos-antigos"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
-import { RevisaoDoEtp } from "@/components/documentos/revisao-do-etp"
+import { RevisaoDoDocumento } from "@/components/documentos/revisao-do-etp"
+import { temRevisaoInteira } from "@/lib/api/revisao-do-etp-client"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
 import {
   ApontamentosDaSecao,
@@ -1327,8 +1328,8 @@ function EditorDocumento() {
           */}
           {naEtapaFinal && (
             <div className="mb-4 flex flex-col gap-4">
-              {tipo === "ETP" && (
-                <RevisaoDoEtp processoId={processoId} secoes={lista} onAbrirSecao={trocarSecao} />
+              {temRevisaoInteira(tipo) && (
+                <RevisaoDoDocumento processoId={processoId} tipo={tipo} secoes={lista} onAbrirSecao={trocarSecao} />
               )}
               {!encerrado && (
                 <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />

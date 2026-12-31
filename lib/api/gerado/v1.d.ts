@@ -1796,6 +1796,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentReview"];
+        put?: never;
+        post: operations["reviewDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review/points/{pointId}/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["dismissDocumentReviewPoint"];
+        post?: never;
+        delete: operations["reopenDocumentReviewPoint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections": {
         parameters: {
             query?: never;
@@ -4334,6 +4366,13 @@ export interface components {
             /** @enum {string} */
             path: "RECTIFY" | "RESPOND" | "RESTART";
         };
+        ChoiceConflict: {
+            /** @enum {string} */
+            code: "ACCREDITATION_HYPOTHESIS" | "ANNUAL_PLAN" | "ANNUAL_PLAN_YEAR" | "ATA_ADHESION" | "ATA_TERM" | "CONTEXT_REMOVED" | "DISPUTE_MODE" | "PRICE_REGISTRATION";
+            message: string;
+            sectionCode?: string;
+            sectionTitle?: string;
+        };
         CitedProcessCheck: {
             cited: string[];
             expected?: string;
@@ -4365,7 +4404,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            datum: "APPROPRIATION" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "SOLUTION" | "VALUE";
+            datum: "APPROPRIATION" | "ATA_MINIMUM_QUANTITY" | "BID_INTERVAL" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "PLATFORM" | "QUANTITY" | "SOLUTION" | "VALUE";
             datumLabel: string;
             id: string;
             newText?: string;
@@ -4824,6 +4863,7 @@ export interface components {
             version: number;
         };
         DocumentWarningsResponse: {
+            choices: components["schemas"]["ChoiceConflict"][];
             coherence: components["schemas"]["Coherence"][];
             research: components["schemas"]["Research"][];
             warnings: components["schemas"]["Warning"][];
@@ -5251,6 +5291,7 @@ export interface components {
         };
         ImprovedTextResponse: {
             text: string;
+            warnings: string[];
         };
         IncongruenceView: {
             itemDescription: string;
@@ -11476,6 +11517,104 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
+    getDocumentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reviewDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    dismissDocumentReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissReviewPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reopenDocumentReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
                 };
             };
         };

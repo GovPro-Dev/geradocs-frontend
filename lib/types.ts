@@ -1823,10 +1823,18 @@ export interface AvisoDaPesquisa {
   fundamento: string
 }
 
+/** O texto diz diferente do que o processo decidiu: escolha do edital, plano anual ou contexto retirado (§213). */
+export interface AvisoDeEscolha {
+  codigo: string
+  mensagem: string
+  secao?: { codigo: string; titulo?: string }
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
   pesquisa: AvisoDaPesquisa[]
+  escolhas: AvisoDeEscolha[]
 }
 
 /** Uma manifestação na ordem das rodadas do quadro do caminho. */

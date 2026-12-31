@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { IaTrabalhando, TextoRevelado } from "@/components/shared/ia-magica"
+import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { ApiError } from "@/lib/api/auth-client"
 import { useEscreverDemanda, useEstadoDaIa, useMelhorarSituacaoProblema, type EstadoDaIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
@@ -48,6 +49,8 @@ type Pedido = "melhorar" | "escrever"
 interface Sugestao {
   texto: string
   perguntas: PerguntaDaDemanda[]
+  /** O que o texto diz diferente do processo. */
+  avisos?: string[]
   /** O texto já foi para o campo; ficam as perguntas, para a pessoa responder. */
   usada?: boolean
 }
@@ -104,7 +107,7 @@ export function MelhorarRedacao({
       if (!ehLimiteDaIa(falha)) setErro(mensagemDoErro(falha, pedido))
     }
     if (pedido === "melhorar") {
-      melhorar.mutate(texto, { onSuccess: (resposta) => setSugestao({ texto: resposta, perguntas: [] }), onError })
+      melhorar.mutate(texto, { onSuccess: (resposta) => setSugestao({ ...resposta, perguntas: [] }), onError })
     } else {
       escrever.mutate({ frase: texto, unidade }, { onSuccess: setSugestao, onError })
     }
@@ -163,6 +166,7 @@ export function MelhorarRedacao({
               <p className="m-0 text-xs text-text-3">Confira se nenhum fato mudou antes de usar.</p>
             </>
           )}
+          {sugestao.avisos?.map((aviso) => <LinhaDeAtencao key={aviso} fraseLonga>{aviso}</LinhaDeAtencao>)}
           {sugestao.perguntas.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">O que falta saber</span>

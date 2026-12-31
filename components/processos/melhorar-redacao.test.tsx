@@ -312,3 +312,16 @@ describe("escrever a partir da frase (ADR-198)", () => {
     expect(usar).not.toHaveBeenCalled()
   })
 })
+
+describe("o texto diferente do processo", () => {
+  it("avisa ao lado da sugestão, sem mudar o texto", async () => {
+    comIa(true)
+    const aviso = "O texto fala em 30 unidades, e o item do processo tem 40."
+    servidor.use(http.post(ROTA, () => HttpResponse.json({ text: MELHORADO, warnings: [aviso] })))
+    renderizarMelhoria()
+    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    await userEvent.click(botao)
+    expect(await screen.findByText(aviso)).toBeInTheDocument()
+  })
+})

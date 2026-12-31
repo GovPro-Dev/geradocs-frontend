@@ -2616,3 +2616,9 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Abertura no futuro** é dita como tal: "Abre em 10/03/2027, daqui a 69 dias."
 - **Seção de valor que a IA não escreve por falta de preços:** a mensagem diz isso e leva a Preços Coletados. Se o processo não tem a Cotação, leva a adicioná-la. Com preços, vale o motivo do servidor.
 - **Cada documento tem o seu editor:** ir direto de um a outro abria o segundo na seção em que o primeiro estava.
+
+## 213. Revisão do documento inteiro e avisos das escolhas (31/12/2026)
+
+- **A revisão com IA do documento inteiro** (decisão 205) vale também para TR, Edital, Aviso e Contrato (ADR-224 do back-end). Neles o apontamento crítico só avisa; no ETP continua segurando a aprovação da seção.
+- **O texto que contraria o que o processo decidiu** aparece na etapa final: escolha do edital, Plano de Contratações Anual e contexto retirado. Some sozinho quando o texto ou a escolha mudam.
+- **Melhorar a redação da demanda** avisa quando o texto diz algo diferente do processo. A IA não corrige o número: quem escreveu confere.
