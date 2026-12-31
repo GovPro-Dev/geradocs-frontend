@@ -99,6 +99,12 @@ export async function lerAvisosDoDocumento(processoId: string, tipo: TipoDocumen
       mensagem: aviso.message,
       fundamento: aviso.legalBasis,
     })),
+    // O servidor de antes não mandava os avisos das escolhas.
+    escolhas: ((r.choices as AvisosApi["choices"] | undefined) ?? []).map((aviso) => ({
+      codigo: aviso.code,
+      mensagem: aviso.message,
+      ...secao(aviso.sectionCode, aviso.sectionTitle),
+    })),
   };
 }
 

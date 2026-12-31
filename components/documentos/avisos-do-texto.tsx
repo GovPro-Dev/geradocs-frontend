@@ -9,7 +9,7 @@ import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
 import { rotaDoEditor } from "@/lib/documentos/rotas"
-import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
+import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDeEscolha, AvisoDoTexto, TipoDocumento } from "@/lib/types"
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -202,6 +202,44 @@ export function AvisosDeCoerencia({
           </LinhaDeAtencao>
         )
       })}
+    </section>
+  )
+}
+
+/**
+ * O texto que contraria o que o processo decidiu (§213): a escolha do edital, o plano anual ou o contexto retirado.
+ * Não há "Ciente": some quando o texto ou a escolha mudam.
+ */
+export function AvisosDasEscolhas({
+  avisos,
+  onIrParaSecao,
+}: {
+  avisos: AvisoDeEscolha[]
+  onIrParaSecao?: (codigo: string) => void
+}) {
+  if (avisos.length === 0) return null
+  return (
+    <section aria-label="Texto diferente das escolhas do processo" className="flex flex-col gap-2">
+      <h3 className="m-0 font-display text-base font-bold text-text-1">
+        Texto Diferente das Escolhas do Processo ({avisos.length})
+      </h3>
+      {avisos.map(({ codigo, mensagem, secao }) => (
+        <LinhaDeAtencao
+          key={`${codigo}:${secao?.codigo ?? ""}`}
+          fraseLonga
+          acoes={
+            secao &&
+            onIrParaSecao && (
+              <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.codigo)}>
+                Abrir Seção
+              </Button>
+            )
+          }
+        >
+          {secao?.titulo && <strong>{secao.titulo}: </strong>}
+          {mensagem}
+        </LinhaDeAtencao>
+      ))}
     </section>
   )
 }

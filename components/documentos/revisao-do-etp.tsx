@@ -12,12 +12,12 @@ import {
   useAfastarApontamentoDaRevisao,
   useEstadoDaIa,
   useProcesso,
-  useRevisaoDoEtp,
-  useRevisarEtp,
+  useRevisaoDoDocumento,
+  useRevisarDocumento,
   type EstadoDaIa,
 } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
-import type { ApontamentoDaRevisao, GravidadeDoApontamento } from "@/lib/api/revisao-do-etp-client"
+import type { ApontamentoDaRevisao, DocumentoRevisavel, GravidadeDoApontamento } from "@/lib/api/revisao-do-etp-client"
 import { formatDataHora } from "@/lib/format"
 import type { SecaoDocumento } from "@/lib/types"
 
@@ -35,18 +35,28 @@ const MOTIVO_DA_IA: Record<EstadoDaIa, string | null> = {
   disponivel: null,
 }
 
+const COM_ARTIGO: Record<DocumentoRevisavel, string> = {
+  ETP: "o ETP",
+  TR: "o TR",
+  Edital: "o Edital",
+  Aviso: "o Aviso",
+  Contrato: "o Contrato",
+}
+
 /**
- * A revisão do ETP inteiro, na etapa final (decisão 205; ADR-196 do back-end).
+ * A revisão do documento inteiro, na etapa final (decisões 205 e 213; ADR-196 e ADR-224 do back-end).
  *
- * <p>A IA aponta e não reescreve. O apontamento crítico em aberto segura a aprovação da seção, e o servidor sempre pode
- * afastá-lo com o motivo.
+ * <p>A IA aponta e não reescreve. No ETP, o apontamento crítico em aberto segura a aprovação da seção; nos outros, só
+ * avisa. O servidor sempre pode afastá-lo com o motivo.
  */
-export function RevisaoDoEtp({
+export function RevisaoDoDocumento({
   processoId,
+  tipo,
   secoes,
   onAbrirSecao,
 }: {
   processoId: string
+  tipo: DocumentoRevisavel
   secoes: SecaoDocumento[]
   onAbrirSecao: (secaoId: string) => void
 }) {
@@ -54,8 +64,8 @@ export function RevisaoDoEtp({
   const id = useId()
   const estadoDaIa = useEstadoDaIa()
   const encerrado = useProcesso(processoId).data?.encerradoEm != null
-  const consulta = useRevisaoDoEtp(processoId)
-  const revisar = useRevisarEtp(processoId)
+  const consulta = useRevisaoDoDocumento(processoId, tipo)
+  const revisar = useRevisarDocumento(processoId, tipo)
   const revisao = consulta.data
   const temTexto = secoes.some((secao) => secao.conteudo.trim() !== "")
   const motivo = encerrado
@@ -69,7 +79,7 @@ export function RevisaoDoEtp({
   const pedir = () =>
     void acompanharIa(() => revisar.mutateAsync()).catch((erro: Error) => {
       // O limite do plano abre o aviso próprio (ADR 109).
-      if (!ehLimiteDaIa(erro)) showToast(erro.message || "Não foi possível revisar o ETP.")
+      if (!ehLimiteDaIa(erro)) showToast(erro.message || `Não foi possível revisar ${COM_ARTIGO[tipo]}.`)
     })
 
   return (
@@ -77,7 +87,7 @@ export function RevisaoDoEtp({
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1 basis-64">
           <h3 id={`${id}-titulo`} className="m-0 font-display text-md font-bold text-text-1">
-            Revisão do ETP com IA
+            Revisão d{COM_ARTIGO[tipo]} com IA
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
             Lê as seções salvas de uma vez e aponta contradição entre elas e trecho sem base. Nada muda no texto.
@@ -97,12 +107,12 @@ export function RevisaoDoEtp({
             ariaDescribedBy={motivo ? `${id}-motivo` : undefined}
             onClick={pedir}
           >
-            {revisao?.revisadoEm ? "Revisar de Novo" : "Revisar o ETP"}
+            {revisao?.revisadoEm ? "Revisar de Novo" : `Revisar ${COM_ARTIGO[tipo]}`}
           </Button>
         </span>
       </div>
 
-      {revisar.isPending && <IaTrabalhando rotulo="Lendo o ETP inteiro" />}
+      {revisar.isPending && <IaTrabalhando rotulo={`Lendo ${COM_ARTIGO[tipo]} inteiro`} />}
       {consulta.isError && (
         <p role="alert" className="m-0 text-sm text-danger">
           Não foi possível carregar a última revisão. Recarregue a página.
@@ -124,6 +134,7 @@ export function RevisaoDoEtp({
                 <Apontamento
                   key={apontamento.id}
                   processoId={processoId}
+                  tipo={tipo}
                   apontamento={apontamento}
                   titulos={titulos}
                   encerrado={encerrado}
@@ -157,12 +168,14 @@ export function RevisaoDoEtp({
 
 function Apontamento({
   processoId,
+  tipo,
   apontamento,
   titulos,
   encerrado,
   onAbrirSecao,
 }: {
   processoId: string
+  tipo: DocumentoRevisavel
   apontamento: ApontamentoDaRevisao
   titulos: Map<string, string>
   encerrado: boolean
@@ -170,7 +183,7 @@ function Apontamento({
 }) {
   const showToast = useToast()
   const id = useId()
-  const afastar = useAfastarApontamentoDaRevisao(processoId)
+  const afastar = useAfastarApontamentoDaRevisao(processoId, tipo)
   const [motivo, setMotivo] = useState<string | null>(null)
   const { rotulo, tom } = GRAVIDADE[apontamento.gravidade]
   const aberto = apontamento.situacao === "OPEN"

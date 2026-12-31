@@ -155,7 +155,7 @@ describe("avisos do documento", () => {
   it("o servidor de antes, sem os avisos da pesquisa, não quebra a tela", async () => {
     servidor.use(http.get(`${BASE}/:tipo/warnings`, () => HttpResponse.json({ warnings: [], coherence: [] })))
     const { lerAvisosDoDocumento } = await cliente()
-    expect(await lerAvisosDoDocumento(PROCESSO, "Edital")).toEqual({ avisos: [], coerencia: [], pesquisa: [] })
+    expect(await lerAvisosDoDocumento(PROCESSO, "Edital")).toEqual({ avisos: [], coerencia: [], pesquisa: [], escolhas: [] })
   })
 
   it("dá ciência do aviso e da coerência, com a chave e o id no caminho", async () => {
@@ -224,5 +224,24 @@ describe("avisos do documento", () => {
     const { levarAvisoAoPainel } = await cliente()
 
     await expect(levarAvisoAoPainel(PROCESSO, "ETP", "k")).rejects.toThrow("O aviso já está no painel.")
+  })
+
+  it("lê o texto que contraria a escolha do processo, com e sem seção (§213)", async () => {
+    servidor.use(
+      http.get(`${BASE}/EDITAL/warnings`, () =>
+        HttpResponse.json({
+          warnings: [], coherence: [], research: [],
+          choices: [
+            { code: "DISPUTE_MODE", message: "O texto diz fechado.", sectionCode: "4", sectionTitle: "Disputa" },
+            { code: "ANNUAL_PLAN", message: "O texto diz fora do plano." },
+          ],
+        }),
+      ),
+    )
+    const { lerAvisosDoDocumento } = await cliente()
+    expect((await lerAvisosDoDocumento(PROCESSO, "Edital")).escolhas).toEqual([
+      { codigo: "DISPUTE_MODE", mensagem: "O texto diz fechado.", secao: { codigo: "4", titulo: "Disputa" } },
+      { codigo: "ANNUAL_PLAN", mensagem: "O texto diz fora do plano." },
+    ])
   })
 })

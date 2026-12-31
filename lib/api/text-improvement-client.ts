@@ -13,6 +13,12 @@ export interface PerguntaDaDemanda {
   ondeAchar: string;
 }
 
+export interface TextoMelhorado {
+  texto: string;
+  /** O que o texto diz diferente do processo, como a quantidade de um item. */
+  avisos: string[];
+}
+
 export interface MinutaDaDemanda {
   texto: string;
   perguntas: PerguntaDaDemanda[];
@@ -25,12 +31,13 @@ export interface MinutaDaDemanda {
  * quem escreveu o salva. A IA não acrescenta nem retira fato; se não conseguir
  * garantir isso, o servidor recusa (`502`) e o texto da pessoa fica como está.
  */
-export async function melhorarSituacaoProblema(processoId: string, texto: string): Promise<string> {
+export async function melhorarSituacaoProblema(processoId: string, texto: string): Promise<TextoMelhorado> {
   const resposta = await requisicaoProtegida<RespostaDaMelhoria>(
     `/procurement-processes/${encodeURIComponent(processoId)}/dfds/improve-problem-description`,
     { method: "POST", body: JSON.stringify({ text: texto }) },
   );
-  return resposta.text;
+  // O servidor de antes não mandava os avisos.
+  return { texto: resposta.text, avisos: (resposta.warnings as string[] | undefined) ?? [] };
 }
 
 /**
