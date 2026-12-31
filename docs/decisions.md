@@ -2597,3 +2597,11 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Estado sem preço traz os de outros estados**, com a frase que diz isso. O país já foi consultado, então "Buscar em Todo o País" não aparece.
 - **PNCP sem resposta não vira erro.** A tela não diz que não há preço: sugere buscar de novo, o código do catálogo ou o registro do preço.
 - **A sugestão de fornecedores** segue a mesma regra. Atualiza a decisão 209, que mostrava o aviso do servidor.
+
+## 211. O inventário e a medida das telas (31/12/2026)
+
+- **Contexto:** as telas vão mostrar menos coisas de uma vez, e nada pode se perder no caminho.
+- **`npm run inventario`** lê o código e lista toda ação, campo, aviso, bloco e título, inclusive o que só aparece em certas condições. Compara com `docs/inventario/base.json` e acusa o que sumiu. Mudar de arquivo não é perder.
+- **O que muda de nome ou de lugar** ganha uma linha em `docs/inventario/destinos.json`, com o novo lugar.
+- **`scripts/medir-telas.mjs`** mede cada tela no computador e no celular: palavras à vista, ações, botões de IA, altura e onde começa o que importa. A lista de telas e as contas de teste ficam fora do repositório.
+- **Não barram o CI.** São rodados em cada mudança de tela, por quem a faz.

@@ -25,6 +25,7 @@ npm run lint       # eslint-config-next + regras de aderência ao DS (hex/px/fon
 npm run lint:ds    # oxlint com o config de aderência do DS
 npm run typecheck  # tsc --noEmit
 npm run check      # tudo acima
+npm run inventario # o que cada tela mostra: acusa ação, campo ou aviso que sumiu
 npm run deps:sync  # reresolve o lock no linux, que é onde o CI instala
 ```
 
