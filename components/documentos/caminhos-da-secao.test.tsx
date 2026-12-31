@@ -203,7 +203,7 @@ describe("caminhos da seção", () => {
       comIa(true)
       comRascunho()
 
-      expect(await screen.findByText(/2 dados de origem · 1 lacuna/)).toBeInTheDocument()
+      expect(await screen.findByText("Processo · 1 lacuna")).toBeInTheDocument()
       // As listas só aparecem a pedido: não ocupam o fluxo.
       expect(screen.queryByText("Lacunas no DFD")).not.toBeInTheDocument()
       expect(screen.queryByText(/Revise o Rascunho da IA/)).not.toBeInTheDocument()
@@ -273,13 +273,40 @@ describe("caminhos da seção", () => {
         </OrientacaoDaIaContexto.Provider>,
       )
 
-      expect(await screen.findByText(/1 dado de origem · 1 fonte não integrada/)).toBeInTheDocument()
+      expect(await screen.findByText("Processo · 1 fonte não integrada")).toBeInTheDocument()
       await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
       expect(screen.getByText("Fontes não integradas")).toBeInTheDocument()
       expect(screen.queryByText("Lacunas no DFD")).not.toBeInTheDocument()
     })
 
-    it("os documentos incorporados consultados aparecem em Consultou, fora da contagem dos dados de origem (§159)", async () => {
+    it.each([
+      [["DFDs do processo", "Dotação", "PNCP", "Documento do órgão", "PCA"], "DFDs do processo, Dotação, PNCP e mais 2"],
+      [[], "título e orientação da seção"],
+    ])("diz as fontes pelo nome, as três primeiras, sem repetir (§213)", async (nomes, linha) => {
+      comIa(true)
+      renderizar(
+        <OrientacaoDaIaContexto.Provider
+          value={{
+            texto: "",
+            onTexto: vi.fn(),
+            avisos: [],
+            rascunhoDaIa: {
+              fontes: {
+                ...fontes, missingFacts: [], warnings: [],
+                evidence: nomes.flatMap((source) => [{ source, fact: "A" }, { source, fact: "B" }]),
+              },
+              onDescartar: vi.fn(),
+              pedeConfirmacao: false,
+            },
+          }}
+        >
+          <CaminhosDaSecao gerando={false} onGerarComIa={vi.fn()} />
+        </OrientacaoDaIaContexto.Provider>,
+      )
+      expect(await screen.findByText(linha)).toBeInTheDocument()
+    })
+
+    it("os documentos incorporados consultados aparecem em Consultou, fora das fontes da linha (§159)", async () => {
       comIa(true)
       renderizar(
         <OrientacaoDaIaContexto.Provider
@@ -308,7 +335,7 @@ describe("caminhos da seção", () => {
         </OrientacaoDaIaContexto.Provider>,
       )
 
-      expect(await screen.findByText("1 dado de origem · 1 seção lida")).toBeInTheDocument()
+      expect(await screen.findByText("Processo · 1 seção lida")).toBeInTheDocument()
       const consultou = screen.getByText("Consultou:").parentElement!
       expect(consultou).toHaveTextContent("Consultou: TR, revisão 2 (vigente), p. 3; Parecer: Parecer jurídico")
       await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
@@ -391,7 +418,7 @@ describe("caminhos da seção", () => {
       comIa(true)
       comRascunho({ gerando: true })
       await screen.findByRole("status")
-      expect(screen.queryByText(/dados de origem/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/A IA se baseou em/)).not.toBeInTheDocument()
     })
 
     it("depois de um preenchimento sem IA, o rodapé diz de onde veio e oferece Desfazer", async () => {

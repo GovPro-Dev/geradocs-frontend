@@ -2622,3 +2622,4 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **A revisão com IA do documento inteiro** (decisão 205) vale também para TR, Edital, Aviso e Contrato (ADR-224 do back-end). Neles o apontamento crítico só avisa; no ETP continua segurando a aprovação da seção.
 - **O texto que contraria o que o processo decidiu** aparece na etapa final: escolha do edital, Plano de Contratações Anual e contexto retirado. Some sozinho quando o texto ou a escolha mudam.
 - **Melhorar a redação da demanda** avisa quando o texto diz algo diferente do processo. A IA não corrige o número: quem escreveu confere.
+- **A linha da IA diz de onde veio o texto**, pelo nome: "A IA se baseou em: DFDs do processo, Dotação". Antes dizia só quantos "dados de origem". A lista completa segue em Ver Detalhes.
