@@ -231,7 +231,7 @@ export async function requisicaoProtegida<T>(path: string, init: RequestInit = {
 export async function baixarProtegido(
   path: string,
   permiteRenovar = true,
-): Promise<{ conteudo: Blob; nomeSugerido: string | null }> {
+): Promise<{ conteudo: Blob; nomeSugerido: string | null; cabecalhos: Headers }> {
   if (!accessToken) await renovarToken()
   let response: Response
   try {
@@ -253,6 +253,7 @@ export async function baixarProtegido(
     // O nome vem do servidor: ele conhece o número do processo e a versão, e é
     // isso que torna o arquivo recuperável numa pasta de downloads.
     nomeSugerido: nomeNoCabecalho(response.headers.get("Content-Disposition")),
+    cabecalhos: response.headers,
   }
 }
 

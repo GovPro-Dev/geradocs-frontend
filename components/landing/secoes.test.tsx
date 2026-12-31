@@ -80,14 +80,23 @@ describe("seções da página da GovPro", () => {
   it("Confiança cita o fundamento literal e a identificação do documento", () => {
     render(<Confianca />)
     expect(screen.getByText("Art. 75, § 1º")).toBeInTheDocument()
-    expect(screen.getByText("Carimbo com código e QR Code")).toBeInTheDocument()
+    expect(screen.getByText("Carimbo com processo, documento e versão")).toBeInTheDocument()
+    expect(screen.getByText("Qualquer alteração gera uma versão nova, com número e data impressos na tarja e no carimbo.")).toBeInTheDocument()
+  })
+
+  it("Confiança não anuncia QR Code nem código de verificação, nem na lista nem na folha desenhada", () => {
+    const { container } = render(<Confianca />)
+    expect(container).not.toHaveTextContent(/\bQR\b/i)
+    expect(container).not.toHaveTextContent(/código/i)
   })
 
   it("Perfis, Valores, Método e Compromissos trazem as listas da apresentação", () => {
     render(<Perfis />)
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4)
+    expect(screen.getByText("Processo e versão identificados em cada documento")).toBeInTheDocument()
     render(<Valores />)
     expect(screen.getByText("Interesse Público em Primeiro Lugar")).toBeInTheDocument()
+    expect(screen.getByText("Trilha de auditoria e histórico de versões.")).toBeInTheDocument()
     render(<Metodo />)
     expect(screen.getByText("Ouvir Antes de Propor")).toBeInTheDocument()
     render(<Compromissos />)

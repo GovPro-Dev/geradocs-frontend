@@ -65,6 +65,14 @@ describe("estimativa de valor e memória de cálculo", () => {
     expect(divergenciasDaMemoria(linhaDaFonte(PAINEL), { fonte: PAINEL }, false).fonte).toBeNull()
   })
 
+  it("a memória em prosa que cita todas as fontes não é acusada de não citar", () => {
+    const fonte = `${PAINEL}; Contratações similares da Administração Pública, em execução ou concluídas no último ano`
+    const prosa = `As fontes foram o ${PAINEL} e contratações similares da\n Administração Pública, em execução ou concluídas no último ano.`
+    expect(divergenciasDaMemoria(prosa, { fonte }, false).fonte).toBeNull()
+    expect(divergenciasDaMemoria(`A fonte foi o ${PAINEL}.`, { fonte }, false).fonte).toBe("ausente")
+    expect(divergenciasDaMemoria(`A fonte foi o ${PAINEL}.`, { fonte: PAINEL }, false).fonte).toBeNull()
+  })
+
   it("aponta o método diferente, e o ausente só quando há pesquisa", () => {
     expect(divergenciasDaMemoria(linhaDoMetodo("media"), { metodo: "mediana" }, false).metodo).toBe(
       "diferente",
@@ -119,6 +127,14 @@ describe("estimativa de valor e memória de cálculo", () => {
     expect(resumoDaEstimativa({ fonte: "Consórcio" })).toBe("Consórcio")
     expect(resumoDaEstimativa({})).toBeNull()
     expect(resumoDaEstimativa(undefined)).toBeNull()
+  })
+
+  it("a forma que esta versão da tela não conhece está declarada: o resumo diz isso, sem nome", () => {
+    // Servidor da API mais novo: dizer "não declarada" de uma forma declarada seria falso.
+    expect(resumoDaEstimativa({ formaDesconhecida: true })).toBe("Forma de cálculo declarada")
+    expect(resumoDaEstimativa({ formaDesconhecida: true, fonte: "Consórcio" })).toBe(
+      "Forma de cálculo declarada · Consórcio",
+    )
   })
 
   it("a escolha alcança Cotação, ETP e TR, dos que o processo tem", () => {

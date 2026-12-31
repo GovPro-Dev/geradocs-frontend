@@ -4,18 +4,20 @@ import Link from "next/link"
 import { notFound, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
-import { Button, InfoBanner, ProgressBar, SectionBlock, Textarea } from "@/components/ui"
+import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
+import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-processo-encerrado"
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
-import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { BLOCOS_DEPOIS_DAS_SECOES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import {
   useAtualizarSecao,
   useDocumentos,
@@ -29,21 +31,32 @@ import {
   useSecoes,
   useTemSessao,
   useAvisosDoDocumento,
+  useOrigensDaSecao,
   useVersoesExternas,
+  useExemplosDeMercado,
+  useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
-import { CATALOGO, porSlug } from "@/lib/documentos"
+import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
 import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
 import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
+import {
+  NavegacaoDaPesquisa,
+  PAINEL_DO_DESTINO,
+  type DestinoDaPesquisa,
+} from "@/components/documentos/atalhos-da-pesquisa"
 import { DispensaDeSecao } from "@/components/documentos/dispensa-de-secao"
 import { EstadoDaSecaoDoEtp } from "@/components/documentos/estado-da-secao"
-import { EtapaFinal } from "@/components/documentos/etapa-final"
+import { EtapaFinal, LeituraDoDocumento } from "@/components/documentos/etapa-final"
 import { TopicosDoContexto } from "@/components/documentos/topicos-do-contexto"
 import { ClausulasCondicionais } from "@/components/documentos/clausulas-condicionais"
 import { AlteracoesDaMinuta, JustificativaDoDesvio } from "@/components/documentos/justificativa-da-minuta"
 import { AvisosDeNorma } from "@/components/documentos/avisos-de-norma"
 import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
+import { PrecosAntigosDaSecao } from "@/components/documentos/precos-antigos"
+import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
 import { RevisaoDoEtp } from "@/components/documentos/revisao-do-etp"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
@@ -63,19 +76,21 @@ import {
   PainelDasFontes,
   PainelDoPrecoDeReferencia,
 } from "@/components/documentos/paineis-da-cotacao"
+import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
 import { AlternativasPropostas } from "@/components/documentos/alternativas-propostas"
-import { PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
 import {
   foiDispensada,
   foiRetificado,
   rotuloDaVersao,
 } from "@/lib/dominio"
 import { concluidas, ESTADO_DA_SECAO_LABEL, progresso, resumoDaVerificacao, secoesPrincipais } from "@/lib/dominio"
-import { type SecaoDocumento, type StatusDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
+import { comAOrigemDeNovo, origensParaTrazer } from "@/lib/dominio/reaproveitamento"
+import type { OrigemDaSecao, OrigemUsada, SecaoDocumento, StatusDocumento, TipoDocumento } from "@/lib/types"
+import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
@@ -123,6 +138,16 @@ const PARAMETRO_DO_PAINEL = "painel"
  * etapa final, junto da versão nova.
  */
 const PARAMETRO_DA_RETIFICACAO = "retificar"
+/** O que a gravação leva da origem: qual é, e o resumo do texto que a pessoa viu (§178). */
+const usadaDe = ({ documento, secaoDeOrigem, resumo = "" }: OrigemDaSecao): OrigemUsada => ({
+  documento,
+  secaoDeOrigem,
+  resumo,
+})
+
+const mesmaOrigem = (usada: OrigemUsada, origem: { documento: TipoDocumento; secaoDeOrigem: string }) =>
+  usada.documento === origem.documento && usada.secaoDeOrigem === origem.secaoDeOrigem
+
 /**
  * `?secao=4&apontamento=…` abre na seção do apontamento e o destaca: é por onde o "Retificar" do painel de
  * apontamentos leva (ADR-114 do back-end). Sem seção, o apontamento do documento abre na primeira.
@@ -141,6 +166,8 @@ export default function EditorDocumento() {
   const meta = CATALOGO[tipo]
 
   const processo = useProcesso(processoId)
+  // Encerrado, o servidor da API recusa toda escrita: o editor só mostra, e nada é gravado ao trocar de seção ou sair (§183).
+  const encerrado = processo.data?.status === "concluido"
   const documento = useDocumentoEmElaboracao(processoId, tipo)
   const secoes = useSecoes(processoId, tipo)
   // A coerência fica na seção onde o dado aparece (ADR-115 do back-end); a lista inteira, na etapa final.
@@ -167,7 +194,7 @@ export default function EditorDocumento() {
     (d) => d.processoId === processoId && d.tipo === tipo,
   )
   const jaGerado = documentoGerado != null
-  const retificando = jaGerado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
+  const retificando = jaGerado && !encerrado && searchParams.get(PARAMETRO_DA_RETIFICACAO) === "1"
 
   const [activeSection, setActiveSection] = useState(
     searchParams.get(PARAMETRO_DA_ETAPA_FINAL) === VALOR_DA_ETAPA_FINAL
@@ -182,7 +209,7 @@ export default function EditorDocumento() {
   const [atendidosNoTexto, setAtendidosNoTexto] = useState<{ secao: string; ids: string[] } | null>(null)
   /** Os itens trocados pelo "onde se lê" no texto da seção (ADR-116 do back-end): salvar oferece marcá-los. */
   const [itensDaTroca, setItensDaTroca] = useState<{ secao: string; ids: string[] } | null>(null)
-  const [rascunho, setRascunho] = useState("")
+  const [digitado, setRascunho] = useState("")
   /*
     A orientação à IA é da seção em que foi escrita (§91): trocar de seção a
     deixa para trás — e ela não vai a nenhuma outra.
@@ -207,12 +234,14 @@ export default function EditorDocumento() {
     escrito: string
     rotulo: string
     ia: boolean
+    /** As origens de antes desta escrita: "Desfazer" as devolve junto com o texto (§178). */
+    origensDeAntes?: OrigemUsada[]
   } | null>(null)
+  /** O que foi trazido de outros documentos para a seção aberta e a gravação ainda não levou (§178). */
+  const [origensUsadas, setOrigensUsadas] = useState<OrigemUsada[]>([])
   const [rascunhoDaIaPendente, setRascunhoDaIaPendente] = useState(false)
   /** A proposta de IA registrada no servidor (ADR-066): salvar a aceita, descartar a rejeita. */
   const [propostaId, setPropostaId] = useState<string | null>(null)
-  const rascunhoAtualRef = useRef(rascunho)
-  useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
   /** Os dados pedidos pela IA que a pessoa deu por resolvidos nesta seção (decisão 202). */
   const [resolvidos, setResolvidos] = useState<{ secao: string; dados: string[] }>({ secao: "", dados: [] })
   /** As sugestões da IA que o servidor conferiu na seção aberta e a gravação ainda não levou (ADR 188). */
@@ -228,6 +257,8 @@ export default function EditorDocumento() {
     campo?.scrollIntoView({ block: "center", behavior: "smooth" })
     campo?.focus()
   }
+  /** Aonde um atalho da pesquisa de preços levou (§199): vale até a próxima troca de seção. */
+  const [destinoDaPesquisa, setDestinoDaPesquisa] = useState<DestinoDaPesquisa | null>(null)
   const irPara = (id: string) => {
     if (id !== secaoAtivaRef.current) {
       // O texto em escrita é da seção que ficou para trás.
@@ -240,10 +271,12 @@ export default function EditorDocumento() {
       setAtendimento(null)
       setItensDaProposta(null)
       setItensDaTroca(null)
+      setOrigensUsadas([])
       // `atendidosNoTexto` fica: é da seção onde o texto foi salvo, e volta a aparecer nela.
     }
     secaoAtivaRef.current = id
     setActiveSection(id)
+    setDestinoDaPesquisa(null)
   }
 
   const lista = secoes.data ?? []
@@ -283,6 +316,12 @@ export default function EditorDocumento() {
 
   const naEtapaFinal = activeSection === ETAPA_FINAL
   const active: SecaoDocumento | undefined = lista.find((s) => s.id === activeSection)
+  // O estudo de mercado do ETP oferece as contratações achadas na pesquisa de preços (§175).
+  const exemplos = useExemplosDeMercado(active?.painel === "ata" ? processoId : "")
+  // O que os outros documentos do processo já disseram sobre o assunto desta seção (§178).
+  const origens = useOrigensDaSecao(processoId, tipo, active?.id ?? null).data ?? []
+  const sigilo = useOrcamentoSigiloso(processoId)
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
 
   const [secaoSincronizada, setSecaoSincronizada] = useState<string | null>(null)
   /** O texto do servidor que o campo recebeu por último. */
@@ -303,8 +342,12 @@ export default function EditorDocumento() {
   const textoDoServidor = semLinhasEmBranco(active?.conteudo ?? "")
   if (active && activeSection === secaoSincronizada && textoDoServidor !== textoSincronizado) {
     setTextoSincronizado(textoDoServidor)
-    if (semLinhasEmBranco(rascunho) === textoSincronizado) setRascunho(textoDoServidor)
+    if (semLinhasEmBranco(digitado) === textoSincronizado) setRascunho(textoDoServidor)
   }
+  // Encerrado com o editor aberto: a tela mostra o que está gravado, e o digitado volta se o processo reabrir (§183).
+  const rascunho = encerrado ? textoDoServidor : digitado
+  const rascunhoAtualRef = useRef(rascunho)
+  useEffect(() => { rascunhoAtualRef.current = rascunho }, [rascunho])
 
   // O subtópico complementa a seção-mãe (ADR-061 do back-end): não conta no
   // "Seção N de M", mas conta no progresso, porque vai ao papel.
@@ -336,6 +379,7 @@ export default function EditorDocumento() {
     ...(rascunho.trim() === "" && foiDispensada(secao)
       ? { justificativaDispensa: secao.justificativaDispensa }
       : {}),
+    ...(origensUsadas.length > 0 ? { origens: origensUsadas } : {}),
     ...(conferidas.secao === secao.id && conferidas.textos.length > 0 ? { sugestoesConferidas: conferidas.textos } : {}),
     ...(resolvidos.secao === secao.id && resolvidos.dados.length > 0 ? { dadosResolvidos: resolvidos.dados } : {}),
   })
@@ -343,7 +387,7 @@ export default function EditorDocumento() {
   /** Há texto na tela que ainda não está gravado na seção. */
   // A linha em branco não conta (§102): o texto gravado antes dela continua o mesmo.
   const igualAoGravado = active != null && semLinhasEmBranco(rascunho) === semLinhasEmBranco(active.conteudo ?? "")
-  const naoGravado = active != null && !igualAoGravado
+  const naoGravado = !encerrado && active != null && !igualAoGravado
   /** Aprovação recusada nesta visita: mostra "Avançar sem Aprovar", com o destino que a pessoa pediu (decisão 200). */
   const [naoAprovada, setNaoAprovada] = useState<{ secao: string; proxima: string } | null>(null)
   const nadaAAprovar =
@@ -366,7 +410,7 @@ export default function EditorDocumento() {
     obrigava a pagar outra. Só se o campo continua como foi gravado — quem já
     digitou não tem o texto trocado por baixo.
   */
-  const propostaPendente = usePropostaPendente(processoId, tipo, naEtapaFinal ? null : activeSection)
+  const propostaPendente = usePropostaPendente(processoId, tipo, naEtapaFinal || encerrado ? null : activeSection)
   const propostaRestauravel = propostaPendente.data
   useEffect(() => {
     if (!propostaRestauravel?.proposalId || secaoSincronizada !== activeSection) return
@@ -415,16 +459,19 @@ export default function EditorDocumento() {
   const textoDaIaIntocado =
     rascunhoDaIaPendente && escrita?.ia === true && escrita.secao === activeSection && rascunho === escrita.escrito
   const local = useRascunhoLocal(
-    active && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
+    active && !encerrado && !naEtapaFinal && secaoSincronizada === activeSection && !propostaPendente.isLoading
       ? chaveDoRascunho(active.id)
       : null,
     {
       rascunho: igualAoGravado || textoDaIaIntocado ? textoSalvo : rascunho,
       orientacao: orientacaoDaSecao.texto,
+      origens: igualAoGravado ? [] : origensUsadas,
     },
-    { rascunho: textoSalvo, orientacao: "" },
+    { rascunho: textoSalvo, orientacao: "", origens: [] as OrigemUsada[] },
     (valores) => {
       setRascunho(valores.rascunho)
+      // O rascunho guardado antes de existir a origem não a tem.
+      setOrigensUsadas(valores.origens ?? [])
       setOrientacao({ secao: activeSection, texto: valores.orientacao, avisos: [] })
     },
   )
@@ -467,6 +514,15 @@ export default function EditorDocumento() {
     irPara(id)
   }
 
+  /** Da análise ou da busca vazia à seção em que se resolve, gravando o digitado como na troca de seção. */
+  const irNaPesquisa = (destino: DestinoDaPesquisa) => {
+    const alvo = lista.find((secao) => secao.painel === PAINEL_DO_DESTINO[destino.para])
+    if (!alvo) return
+    // O achado dos Preços Coletados leva aos preços da própria seção: não há o que trocar.
+    if (alvo.id !== active?.id) trocarSecao(alvo.id)
+    setDestinoDaPesquisa(destino)
+  }
+
   /** Registra quem precisa validar a seção do ETP, salvando junto o texto da tela (decisão 200). */
   const pedirValidacaoTecnica = (pedido: string) => {
     if (!active) return
@@ -483,6 +539,7 @@ export default function EditorDocumento() {
           setRascunhoDaIaPendente(false)
           setPropostaId(null)
           setEscrita(null)
+          setOrigensUsadas([])
           limparPropostaPendente(secaoId)
           esquecerRascunho(chaveDoRascunho(secaoId))
           showToast(pedido ? "Validação técnica registrada." : "Pedido de validação técnica retirado.")
@@ -493,7 +550,7 @@ export default function EditorDocumento() {
   }
 
   const handleSave = (avancar = false, proxima?: string) => {
-    if (!active) return
+    if (!active || encerrado) return
     salvar.mutate(
       {
         ...gravacaoDa(active),
@@ -510,6 +567,7 @@ export default function EditorDocumento() {
           if (itens.length > 0) setAtendidosNoTexto({ secao: active.id, ids: itens })
           setItensDaProposta(null)
           setItensDaTroca(null)
+          setOrigensUsadas([])
           setSaved(true)
           setFontesDoRascunho(null)
           setRascunhoDaIaPendente(false)
@@ -619,6 +677,7 @@ export default function EditorDocumento() {
     setFontesDoRascunho(null)
     setRascunhoDaIaPendente(false)
     setRascunho(semLinhasEmBranco(active.conteudo ?? ""))
+    setOrigensUsadas([])
     showToast("Rascunho da IA descartado.")
   }
 
@@ -637,6 +696,7 @@ export default function EditorDocumento() {
       setRascunhoDaIaPendente(false)
     }
     setRascunho(escrita.anterior)
+    if (escrita.origensDeAntes) setOrigensUsadas(escrita.origensDeAntes)
     setEscrita(null)
     setItensDaTroca(null)
     showToast("Texto anterior restaurado.")
@@ -661,6 +721,20 @@ export default function EditorDocumento() {
     showToast("Revisão aplicada. Revise o texto e salve para aceitá-la.")
   }
 
+  /** Uma escrita sem IA (§114). A que vem de outro documento guarda também a origem, para a gravação levar (§178). */
+  const registrarEscrita = ({
+    origem,
+    ...nova
+  }: {
+    anterior: string
+    escrito: string
+    rotulo: string
+    origem?: OrigemUsada
+  }) => {
+    setEscrita({ secao: activeSection, ...nova, ia: false, origensDeAntes: origensUsadas })
+    if (origem) setOrigensUsadas([...origensUsadas.filter((usada) => !mesmaOrigem(usada, origem)), origem])
+  }
+
   /** A troca literal entra como as escritas sem IA (§114): "Desfazer" volta o texto, e salvar a grava. */
   const aplicarTroca = (pedido: TrocaPendente) => {
     if (!active || pedido.secao !== active.id) return
@@ -676,6 +750,14 @@ export default function EditorDocumento() {
       ids: [...(itensDaTroca?.secao === active.id ? itensDaTroca.ids : []), ...pedido.troca.apontamentoIds],
     })
     showToast("Troca aplicada. Revise o texto e salve.")
+  }
+
+  /** Traz de novo a origem que mudou (§178): troca o trecho antigo, ou acrescenta ao fim se ele já foi mudado. */
+  const trazerDeNovo = (origem: OrigemDaSecao) => {
+    const escrito = comAOrigemDeNovo(rascunho, origem.textoTrazido ?? "", origem.texto ?? "")
+    registrarEscrita({ anterior: rascunho, escrito, rotulo: origem.rotulo, origem: usadaDe(origem) })
+    setRascunho(escrito)
+    showToast("Texto da origem trazido. Revise e salve.")
   }
 
   const descartarAtendimento = (pedido: AtendimentoPendente) => {
@@ -824,6 +906,10 @@ export default function EditorDocumento() {
     )
   }
 
+  const avisoDoEncerrado = encerrado && (
+    <AvisoDoProcessoEncerrado processo={processo.data} oQue="alterar o documento" className="mb-4" />
+  )
+
   if (documento.data?.escolhaDeModeloPendente) {
     return (
       <div className="p-4 sm:p-5 lg:p-7">
@@ -836,13 +922,18 @@ export default function EditorDocumento() {
           </span>
           Voltar ao Processo
         </Link>
-        <EscolhaDoModelo processoId={processoId} tipo={tipo} modelos={documento.data.modelos} />
+        {avisoDoEncerrado || (
+          <EscolhaDoModelo processoId={processoId} tipo={tipo} modelos={documento.data.modelos} />
+        )}
       </div>
     )
   }
 
   const modelos = documento.data?.modelos ?? []
-  const podeTrocarModelo = modelos.some((modelo) => !modelo.atual)
+  const podeTrocarModelo = !encerrado && modelos.some((modelo) => !modelo.atual)
+
+  // O que o servidor da API acrescenta depois da última seção.
+  const anexosDoTexto = documento.data?.corpo.filter((bloco) => BLOCOS_DEPOIS_DAS_SECOES.includes(bloco.id))
 
   // A orientação da seção aberta, para o cartão "Gerar com IA" — esteja ele no
   // cartão genérico ou num painel especial.
@@ -870,13 +961,30 @@ export default function EditorDocumento() {
       modo: "acrescentar" as const,
       texto: () => anterior.texto,
     })),
+    ...origensParaTrazer(origens, rascunho).map((origem) => ({
+      chave: `origem-${origem.processoAnterior ?? ""}-${origem.documento}-${origem.secaoDeOrigem}`,
+      rotulo: `${origem.rotulo}: ${origem.titulo}`,
+      botao: `Trazer de ${origem.rotulo}`,
+      dica: origem.processoAnterior
+        ? `acrescenta ao fim o texto de "${origem.titulo}" do processo anterior, sem os valores em reais.`
+        : `acrescenta ao fim o texto de "${origem.titulo}" (${origem.rotulo}).`,
+      modo: "acrescentar" as const,
+      texto: () => origem.texto ?? "",
+      // O processo encerrado não muda mais: não há cópia a acompanhar (§180).
+      ...(origem.processoAnterior ? {} : { origem: usadaDe(origem) }),
+    })),
   ]
 
   const contextoDaOrientacao = {
     texto: orientacaoDaSecao.texto,
     onTexto: (texto: string) => setOrientacao({ secao: activeSection, texto, avisos: [] }),
     avisos: orientacaoDaSecao.avisos,
-    fontes: fontesDaIa(tipo, activeSection),
+    fontes: fontesDaIa(tipo, active, {
+      comModelo: documento.data?.estrutura.codigoDoModelo !== undefined,
+      semOrcamento,
+      origens,
+      comExemplos: (exemplos.data?.quantidade ?? 0) > 0,
+    }),
     escrevendo: revelacao.escrevendo,
     // A base do rascunho fica no rodapé do bloco da IA, recolhida (§112).
     ...(fontesDoRascunho
@@ -885,8 +993,7 @@ export default function EditorDocumento() {
     // O que escreve na seção sem IA fica num lugar só (§114): o editor junta a
     // minuta e o modelo anterior às origens de cada painel.
     preenchimentos: preenchimentosDoEditor,
-    registrarEscrita: (nova: { anterior: string; escrito: string; rotulo: string }) =>
-      setEscrita({ secao: activeSection, ...nova, ia: false }),
+    registrarEscrita,
     // Completar só faz sentido com texto na seção: sem ele, é a redação de sempre (ADR 188).
     ...(rascunho.trim() ? { onCompletar: handleCompletarIA } : {}),
     ...(desfazerValido && escrita
@@ -898,6 +1005,10 @@ export default function EditorDocumento() {
   }
 
   return (
+    <SomenteLeitura value={encerrado}>
+    <NavegacaoDaPesquisa
+      value={tipo === "Cotação" && !encerrado ? { destino: destinoDaPesquisa, onIr: irNaPesquisa } : null}
+    >
     <OrientacaoDaIaContexto.Provider value={contextoDaOrientacao}>
     {/*
       A área inteira, e não só o campo: o primeiro clique ou tecla durante a
@@ -985,11 +1096,11 @@ export default function EditorDocumento() {
             )}
             {documento.data?.alteradoDesdeAVersao && (
               <div className="mt-1.5 rounded-sm bg-tint-warning-bg px-2 py-1 text-2xs leading-snug text-tint-warning-fg">
-                Alterado desde a última geração.
+                Mudou desde a última versão: texto ou dados do processo.
               </div>
             )}
           </div>
-          <ProgressBar percent={progress} label={`Progresso do ${tipo}`} sub={resumoDaVerificacao(lista) ?? `${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
+          <ProgressBar percent={progress} label={`Progresso ${doTipo(tipo)}`} sub={resumoDaVerificacao(lista) ?? `${completedCount} de ${lista.length} ${comSubtopicos ? "seções e subtópicos concluídos" : "seções concluídas"}`} />
         </div>
 
         {/*
@@ -1136,7 +1247,7 @@ export default function EditorDocumento() {
           */}
           {/* O que a IA consulta do que veio de fora (§159): só aparece com documento incorporado. */}
           <DocumentosIncorporados processoId={processoId} />
-          {!naEtapaFinal && (
+          {!naEtapaFinal && !encerrado && (
             <span
               role="status"
               title="O texto é salvo ao avançar, ao trocar de seção e ao sair do editor. Ctrl+S salva sem avançar."
@@ -1148,6 +1259,7 @@ export default function EditorDocumento() {
         </div>
 
         <div className="relative flex-1 overflow-y-auto p-4 lg:p-6">
+          {avisoDoEncerrado}
 
           {documentoGerado && retificando && !naEtapaFinal && (
             <InfoBanner tone="warning" className="mb-4">
@@ -1165,11 +1277,17 @@ export default function EditorDocumento() {
             </InfoBanner>
           )}
 
+          {semOrcamento && !encerrado && (
+            <div className="mb-4">
+              <LinhaDeAtencao tom="neutro">{lembreteDoSigilo(tipo)}</LinhaDeAtencao>
+            </div>
+          )}
+
           {/*
             Os subtópicos dos contextos que alguém tirou (ADR-061): uma linha,
             só enquanto houver o que restaurar. Os demais entram sozinhos.
           */}
-          {documento.data && documento.data.topicosDoContexto.some((topico) => topico.secao === undefined) && (
+          {!encerrado && documento.data && documento.data.topicosDoContexto.some((topico) => topico.secao === undefined) && (
             <div className="mb-4">
               <TopicosDoContexto
                 processoId={processoId}
@@ -1189,7 +1307,9 @@ export default function EditorDocumento() {
               {tipo === "ETP" && (
                 <RevisaoDoEtp processoId={processoId} secoes={lista} onAbrirSecao={trocarSecao} />
               )}
-              <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />
+              {!encerrado && (
+                <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />
+              )}
             </div>
           )}
           {naEtapaFinal && documento.data && (
@@ -1204,7 +1324,19 @@ export default function EditorDocumento() {
             </div>
           )}
 
-          {naEtapaFinal && (
+          {naEtapaFinal && encerrado && (
+            <LeituraDoDocumento
+              processoId={processoId}
+              tipo={tipo}
+              secoes={lista}
+              jaGerado={jaGerado}
+              abertura={documento.data?.abertura}
+              anexos={anexosDoTexto}
+              onIrParaSecao={trocarSecao}
+              onVisualizar={() => router.push(rotaDoDocumentoGerado(processoId, tipo))}
+            />
+          )}
+          {naEtapaFinal && !encerrado && (
             /*
               Uma etapa só para gerar, regerar e retificar. A retificação tinha
               painel próprio — na capa e, com o modelo trocado, aqui no lugar
@@ -1220,9 +1352,11 @@ export default function EditorDocumento() {
               alteradoDesdeAVersao={documento.data?.alteradoDesdeAVersao ?? false}
               retificacaoExigida={documento.data?.retificacaoExigida ?? false}
               abertura={documento.data?.abertura}
+              anexos={anexosDoTexto}
               verificacao={documento.data?.verificacao}
               onAbrirSecao={trocarSecao}
               onEditarCapa={() => router.push(`/processos/detalhe?id=${encodeURIComponent(processoId)}`)}
+              onIrParaSecao={trocarSecao}
               pendente={gerarDocumento.isPending}
               onGerar={(regerar, elaboracao, retificacao, incorporacao) =>
                 gerarDocumento.mutate(
@@ -1266,6 +1400,11 @@ export default function EditorDocumento() {
           ) : null}
           {!naEtapaFinal && active ? (
             <div className="mb-3 empty:hidden">
+              <PrecosAntigosDaSecao secao={active} />
+            </div>
+          ) : null}
+          {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
               <AvisosDeCoerencia
                 processoId={processoId}
                 tipo={tipo}
@@ -1274,7 +1413,7 @@ export default function EditorDocumento() {
             </div>
           ) : null}
 
-          {!naEtapaFinal && active?.verificacao ? (
+          {!naEtapaFinal && !encerrado && active?.verificacao ? (
             <EstadoDaSecaoDoEtp
               key={active.id}
               secao={active}
@@ -1287,13 +1426,26 @@ export default function EditorDocumento() {
             />
           ) : null}
           {!naEtapaFinal && active ? (
+            <div className="mb-3 empty:hidden">
+              <MudancasNasOrigens
+                processoId={processoId}
+                tipo={tipo}
+                // A que acabou de ser trazida de novo espera só o salvamento.
+                origens={origens.filter((origem) => origem.mudou && !origensUsadas.some((usada) => mesmaOrigem(usada, origem)))}
+                onTrazer={trazerDeNovo}
+              />
+            </div>
+          ) : null}
+
+          {/* Encerrado, não há o que conferir nem campo onde localizar. */}
+          {!naEtapaFinal && !encerrado && active ? (
             <SugestoesDaIa
               sugestoes={sugestoesNaTela}
               onLocalizar={localizarSugestao}
               onConferir={conferirSugestao}
             />
           ) : null}
-          {!naEtapaFinal && active?.verificacao ? (
+          {!naEtapaFinal && !encerrado && active?.verificacao ? (
             <DadosDoOrgao
               key={`dados-${active.id}`}
               dados={dadosDoOrgao}
@@ -1303,7 +1455,7 @@ export default function EditorDocumento() {
               onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
             />
           ) : null}
-          {!naEtapaFinal && active?.id === "4" && active.verificacao ? (
+          {!naEtapaFinal && !encerrado && active?.id === "4" && active.verificacao ? (
             <CalculoDaQuantidade processoId={processoId} onLevarAoTexto={levarMemoria} />
           ) : null}
           {local.recuperado && !naEtapaFinal ? (
@@ -1323,6 +1475,7 @@ export default function EditorDocumento() {
                   setRascunho={setRascunho}
                   gerando={gerandoRascunho}
                   onGerarComIa={handleGerarIA}
+                  tipo={tipo}
                 />
               </>
             ) : !naEtapaFinal && active ? (
@@ -1338,20 +1491,20 @@ export default function EditorDocumento() {
                   aqui que o texto da minuta ficava fora de alcance (§114).
                 */}
                 <div className="flex flex-col gap-3">
-                  <Textarea
+                  <CampoDaSecao
                     ref={campoDoTexto}
-                    value={rascunho}
-                    onChange={(e) => setRascunho(e.target.value)}
+                    texto={rascunho}
+                    onChange={setRascunho}
                     rows={6}
                     ariaLabel={active.titulo}
                     placeholder="Preencha o conteúdo desta seção..."
                   />
-                  <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
                   <CaminhosDaSecao
                     gerando={gerandoRascunho}
                     onGerarComIa={handleGerarIA}
                     texto={rascunho}
                     setTexto={setRascunho}
+                    preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
                   />
                 </div>
               </SectionBlock>
@@ -1362,7 +1515,7 @@ export default function EditorDocumento() {
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo
             `rascunho`, e quem decide quais tirar é quem assina (ADR 117).
           */}
-          {!naEtapaFinal && active && (
+          {!naEtapaFinal && !encerrado && active && (
             <div className="mb-4">
               <ApontamentosDaSecao
                 processoId={processoId}
@@ -1380,7 +1533,7 @@ export default function EditorDocumento() {
               />
             </div>
           )}
-          {!naEtapaFinal && active && (
+          {!naEtapaFinal && !encerrado && active && (
             <ClausulasCondicionais
               processoId={processoId}
               tipo={tipo}
@@ -1391,14 +1544,15 @@ export default function EditorDocumento() {
           )}
 
           {/* A adesão à ATA e as alternativas de mercado são ferramentas distintas da seção V. */}
-          {active?.painel === "ata" && <PainelATA processoId={processoId} />}
+          {active?.painel === "ata" && !encerrado && <PainelATA processoId={processoId} />}
           {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
           {active?.painel === "ata" && <AlternativasPropostas processoId={processoId} />}
 
           {/*
-            As seções da Cotação. A pesquisa de preços é uma só — a série
-            coletada —, e as quatro seções leem dela em vez de pedir que alguém
-            redigite o mesmo número quatro vezes (IN SEGES/ME nº 65/2021, Art. 3º).
+            As seções da Cotação. A pesquisa de preços é uma só: fontes, preços
+            coletados e análise crítica leem da série coletada, e o preço de
+            referência vem calculado do servidor da API (§166). Ninguém redigita
+            o mesmo número quatro vezes.
           */}
           {active?.painel === "fontes" && (
             <PainelDasFontes
@@ -1457,6 +1611,7 @@ export default function EditorDocumento() {
               // A alínea 'j' do TR pede a dotação **e** a previsão no PCA; o
               // Art. 150 e o Art. 92, VIII pedem só o crédito.
               comPrevisaoNoPca={tipo === "TR"}
+              tipo={tipo}
             />
           )}
 
@@ -1515,7 +1670,7 @@ export default function EditorDocumento() {
             />
           )}
 
-          {trocandoModelo && documento.data && (
+          {trocandoModelo && !encerrado && documento.data && (
             <TrocaDeModelo
               processoId={processoId}
               tipo={tipo}
@@ -1532,9 +1687,11 @@ export default function EditorDocumento() {
             se gera na etapa final, depois de a pessoa ver o todo (§69).
           */}
           <div className="mt-6 flex flex-wrap justify-between gap-2.5">
-            <p id="motivo-secao-anterior" className="sr-only">
-              Esta é a primeira seção do documento.
-            </p>
+            {activeSection === lista[0]?.id && (
+              <p id="motivo-secao-anterior" className="sr-only">
+                Esta é a primeira seção do documento.
+              </p>
+            )}
             <Button
               variant="secondary"
               disabled={activeSection === lista[0]?.id}
@@ -1568,11 +1725,13 @@ export default function EditorDocumento() {
                     // seguinte, e antes ele simplesmente não existia.
                     const proxima = lista[idx + 1]?.id ?? ETAPA_FINAL
                     // No ETP, em branco ou já aprovada e sem mudança, não há o que aprovar: só avança.
-                    if (nadaAAprovar) irPara(proxima)
+                    if (encerrado || nadaAAprovar) irPara(proxima)
                     else handleSave(true, proxima)
                   }}
                 >
-                  {!active?.verificacao
+                  {encerrado
+                    ? "Próxima Seção →"
+                    : !active?.verificacao
                     ? "Salvar e Avançar →"
                     : nadaAAprovar
                       ? "Avançar →"
@@ -1587,6 +1746,8 @@ export default function EditorDocumento() {
       </div>
     </div>
     </OrientacaoDaIaContexto.Provider>
+    </NavegacaoDaPesquisa>
+    </SomenteLeitura>
   )
 }
 

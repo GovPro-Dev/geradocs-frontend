@@ -52,7 +52,8 @@ const secoesCotacao: SecaoDocumento[] = secoes([
   },
   {
     titulo: "Preços Coletados",
-    fundamentoLegal: "Art. 23, § 2º, Lei 14.133/21",
+    // O § 2º do Art. 23 é o de obras e serviços de engenharia: a série de preços é a dos parâmetros do § 1º (§166).
+    fundamentoLegal: "Art. 23, § 1º, Lei 14.133/21",
     hint: "Registre os preços obtidos por fonte, com data da coleta, prazo de validade das propostas e identificação do fornecedor.",
     painel: "coletas",
   },

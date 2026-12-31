@@ -25,6 +25,7 @@ import {
   type VersoesPorTipo,
 } from "@/lib/dominio"
 import { Lista } from "@/components/shared/lista"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import { doTipo } from "@/lib/documentos"
 import { dataBrasiliaISO, formatarBytes } from "@/lib/format"
@@ -495,6 +496,7 @@ export function PendenciaDaIncorporacao({
   chave: ChaveDoEnvio
   noProcesso: string[]
 }) {
+  const somenteLeitura = useSomenteLeitura()
   const pendencias = usePendenciasDaIncorporacao(processoId)
   const pendencia = pendencias[chave]
   const faltam = nomesQueFaltam(pendencia, noProcesso)
@@ -505,18 +507,22 @@ export function PendenciaDaIncorporacao({
         {faltam.length === 1 ? "Não subiu na incorporação" : "Não subiram na incorporação"}: {faltam.join(", ")}.
         {pendencia?.motivo && ` Motivo: ${pendencia.motivo}`}
       </span>
-      <span className="mt-1 block">
-        {chave === "DFD"
-          ? "Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso."
-          : chave === "Outras"
-            ? "Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso."
-            : "Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso."}
-      </span>
-      <span className="mt-2 block">
-        <Button size="sm" variant="secondary" onClick={() => dispensarPendencia(processoId, chave)}>
-          Dispensar Aviso
-        </Button>
-      </span>
+      {!somenteLeitura && (
+        <>
+          <span className="mt-1 block">
+            {chave === "DFD"
+              ? "Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso."
+              : chave === "Outras"
+                ? "Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso."
+                : "Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso."}
+          </span>
+          <span className="mt-2 block">
+            <Button size="sm" variant="secondary" onClick={() => dispensarPendencia(processoId, chave)}>
+              Dispensar Aviso
+            </Button>
+          </span>
+        </>
+      )}
     </InfoBanner>
   )
 }

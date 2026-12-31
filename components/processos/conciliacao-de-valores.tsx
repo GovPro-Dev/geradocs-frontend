@@ -1,10 +1,19 @@
 "use client"
 
 import { Button, Tag } from "@/components/ui"
-import { useAtualizarProcesso, useColetasDoProcesso, useDfdsDoProcesso, useProcesso } from "@/lib/api/hooks"
+import {
+  useAtualizarProcesso,
+  useConsolidacaoDaDemanda,
+  useDfdsDoProcesso,
+  usePrecoDeReferencia,
+  useValorDaContratacao,
+} from "@/lib/api/hooks"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
-import { apurar, chaveDoItem, porItem } from "@/lib/dominio/pesquisa-de-precos"
-import { formatBRL, formatNumeroBR, parseValorBR } from "@/lib/format"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
+import { compraDifereDaDemanda } from "@/lib/dominio/itens-da-solucao"
+import { fraseDoErro } from "@/lib/dominio/pesquisa-de-precos"
+import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
 
 /**
  * Os três valores do processo, lado a lado.
@@ -16,8 +25,8 @@ import { formatBRL, formatNumeroBR, parseValorBR } from "@/lib/format"
  *   <li>a <b>estimativa preliminar</b> de cada item no DFD — exigida pelo
  *       Decreto 10.947/2022, Art. 8º, IV, "por meio de procedimento
  *       simplificado", e que alimenta o PCA;</li>
- *   <li>o <b>valor declarado na abertura</b> do processo, que é a referência de
- *       planejamento e o único disponível antes dos DFDs;</li>
+ *   <li>o <b>valor declarado no processo</b>, que é a referência de planejamento e o único
+ *       disponível antes dos DFDs. Começa com o da abertura e muda na edição e na conclusão da Cotação;</li>
  *   <li>o <b>valor apurado na pesquisa de preços</b>, que é o valor da
  *       contratação do Art. 23 da Lei 14.133/21.</li>
  * </ul>
@@ -26,6 +35,21 @@ import { formatBRL, formatNumeroBR, parseValorBR } from "@/lib/format"
  * divergência fica à vista e há como adotar o número que a demanda mostra — sem
  * trocar sozinho, porque quem responde pelo processo é quem decide qual valor
  * ele declara.
+ *
+ * <p>O apurado é o preço de referência calculado pelo servidor da API (§166): o
+ * mesmo número da Cotação e do painel de valor do ETP e do TR.
+ *
+ * <p>Consulta em erro não é resposta vazia. Sem os DFDs não há o que conciliar, e
+ * a capa diz o erro. Sem o preço de referência, o apurado fica sem valor, e não
+ * em R$ 0,00, e a capa não aponta diferença nem oferece adotar valor: não se sabe
+ * qual deles a demanda sustenta. Enquanto as consultas carregam, nada aparece.
+ *
+ * <p>Na releitura do preço de referência ou da demanda, os valores da leitura anterior seguem na tela, e a capa
+ * não deixa adotar: o número em cache pode ser o de antes de uma mudança na Cotação. O botão
+ * diz "Conferindo o valor..." até a resposta chegar.
+ *
+ * <p>O valor que os documentos usam leva a etiqueta "Vale nos Documentos" (§175): o apurado quando a pesquisa
+ * está completa, senão o declarado. Quem diz qual é o servidor da API.
  */
 export function ConciliacaoDeValores({
   processoId,
@@ -35,46 +59,63 @@ export function ConciliacaoDeValores({
   valorDeclarado: number
 }) {
   const dfds = useDfdsDoProcesso(processoId)
-  const coletas = useColetasDoProcesso(processoId)
-  // O apurado segue a forma de cálculo do processo (ADR-051 do back-end) — a
-  // mesma que o ETP, o TR e a Cotação usam.
-  const metodo = useProcesso(processoId).data?.estimativa?.metodo ?? "media"
+  const referencia = usePrecoDeReferencia(processoId)
+  const consolidacao = useConsolidacaoDaDemanda(processoId)
+  const vale = useValorDaContratacao(processoId)
   const atualizar = useAtualizarProcesso()
   const showToast = useToast()
+  const somenteLeitura = useSomenteLeitura()
 
-  if (dfds.isPending || coletas.isPending) return null
+  if (dfds.isError) {
+    return (
+      <div className="mt-4 rounded-xl border border-border bg-ice px-4 py-3.5">
+        <p className="m-0 text-sm text-danger">
+          {fraseDoErro("Não foi possível carregar os itens dos DFDs.", dfds.error)}
+        </p>
+      </div>
+    )
+  }
+  if (dfds.isPending || referencia.isPending || consolidacao.isPending) return null
 
-  const itens = (dfds.data ?? []).flatMap((dfd) => dfd.itens)
+  const itens = dfds.data.flatMap((dfd) => dfd.itens)
   if (itens.length === 0) return null
-
-  const pesquisados = porItem(coletas.data ?? [])
-  const apuradoDe = (descricao: string) =>
-    pesquisados.find((i) => chaveDoItem(i.item) === chaveDoItem(descricao))
 
   const preliminar = itens.reduce(
     (soma, item) =>
       soma + parseValorBR(item.quantidade) * parseValorBR(item.valorUnitario ?? "0"),
     0,
   )
-  const comPesquisa = itens.filter((item) => apuradoDe(item.descricao) != null)
-  const apurado = itens.reduce((soma, item) => {
-    const pesquisa = apuradoDe(item.descricao)
-    return pesquisa == null
-      ? soma
-      : soma + parseValorBR(item.quantidade) * apurar(pesquisa, metodo)
-  }, 0)
+  // Com a consulta em erro, o que ficou de uma leitura anterior não é o preço de agora.
+  const calculo = referencia.isError ? null : referencia.data
+  // Os itens da demanda consolidada, sem os preços de item que não está nela.
+  const daDemanda = (calculo?.itens ?? []).filter((item) => item.pendencia !== "fora-da-demanda")
+  const comPreco = daDemanda.filter((item) => item.subtotal != null)
+  const comColeta = daDemanda.filter((item) => item.considerados > 0)
+  // Pesquisado é o item com preço coletado, mesmo que ele ainda não tenha preço apurado.
+  const pesquisados = daDemanda.filter((item) => item.coletados > 0)
+  // A forma que esta versão da tela não conhece está declarada: o apurado vale, sem o aviso de declarar.
+  const semMetodo = calculo?.metodo == null && !calculo?.formaDesconhecida && comColeta.length > 0
 
-  /** O valor que a demanda sustenta hoje: o apurado quando a pesquisa cobre tudo. */
-  const sugerido = comPesquisa.length === itens.length ? apurado : preliminar
-  const divergente = Math.abs(sugerido - valorDeclarado) >= 0.01
+  // A solução escolhida compra outro item (§181): a preliminar dos DFDs é de outra coisa, e não serve de valor.
+  // Sem a demanda lida não se sabe o que se compra, e a preliminar também não é oferecida.
+  const outraCompra = consolidacao.isError || compraDifereDaDemanda(consolidacao.data)
+
+  /**
+   * O valor que a demanda sustenta hoje: o apurado quando a pesquisa cobre tudo. Sem o cálculo não
+   * se sabe qual é, e a capa não aponta diferença nem oferece adotar.
+   */
+  const sugerido = calculo == null ? null : calculo.completo ? calculo.total : outraCompra ? null : preliminar
+
+  const origem = vale.isError ? undefined : vale.data?.origem
 
   return (
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5">
         <Valor
-          rotulo="Declarado na abertura"
+          rotulo="Declarado no processo"
           valor={valorDeclarado}
           detalhe="Referência de planejamento"
+          vale={origem === "DECLARED"}
         />
         <Valor
           rotulo="Estimativa preliminar dos DFDs"
@@ -83,39 +124,62 @@ export function ConciliacaoDeValores({
         />
         <Valor
           rotulo="Apurado na pesquisa"
-          valor={apurado}
+          valor={calculo == null ? null : calculo.total}
+          vale={origem === "PRICE_RESEARCH" && calculo != null}
+          preliminar={calculo?.preliminar === true && comPreco.length > 0}
           detalhe={
-            comPesquisa.length === 0
-              ? "Nenhum item pesquisado"
-              : `${comPesquisa.length} de ${itens.length} ${itens.length === 1 ? "item" : "itens"} · Art. 23`
+            calculo == null
+              ? "Art. 23, Lei 14.133/21"
+              : semMetodo
+                ? "Forma de cálculo não declarada"
+                : pesquisados.length === 0
+                  ? "Nenhum item pesquisado"
+                  : `${comPreco.length} de ${daDemanda.length} ${daDemanda.length === 1 ? "item" : "itens"} · Art. 23`
           }
         />
       </div>
-      {divergente && (
+      {referencia.isError && (
+        // A mesma frase do painel da Cotação, com a mensagem do erro quando houver.
+        <p className="m-0 text-sm text-danger">
+          {fraseDoErro("Não foi possível calcular o preço de referência.", referencia.error)}
+        </p>
+      )}
+      {consolidacao.isError && calculo?.completo === false && (
+        <p className="m-0 text-sm text-danger">
+          {fraseDoErro("Não foi possível carregar o que se cota.", consolidacao.error)}
+        </p>
+      )}
+      {sugerido != null && Math.abs(sugerido - valorDeclarado) >= 0.01 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tag tone="warning">
             O valor declarado difere em {formatBRL(Math.abs(sugerido - valorDeclarado))} do que a
             demanda sustenta
           </Tag>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={atualizar.isPending}
-            onClick={() =>
-              atualizar.mutate(
-                { id: processoId, valorEstimado: formatNumeroBR(sugerido) },
-                {
-                  onSuccess: () => showToast("Valor estimado do processo atualizado."),
-                  onError: (erro) =>
-                    showToast(
-                      erro instanceof Error ? erro.message : "Não foi possível atualizar o valor.",
-                    ),
-                },
-              )
-            }
-          >
-            {atualizar.isPending ? "Atualizando..." : `Adotar ${formatBRL(sugerido)}`}
-          </Button>
+          {!somenteLeitura && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={atualizar.isPending || referencia.isFetching || consolidacao.isFetching}
+              onClick={() =>
+                atualizar.mutate(
+                  { id: processoId, valorEstimado: formatNumeroBR(sugerido) },
+                  {
+                    onSuccess: () => showToast("Valor estimado do processo atualizado."),
+                    onError: (erro) =>
+                      showToast(
+                        erro instanceof Error ? erro.message : "Não foi possível atualizar o valor.",
+                      ),
+                  },
+                )
+              }
+            >
+              {atualizar.isPending
+                ? "Atualizando..."
+                : referencia.isFetching || consolidacao.isFetching
+                  ? "Conferindo o valor..."
+                  : `Adotar ${formatBRL(sugerido)}`}
+            </Button>
+          )}
         </div>
       )}
     </div>
@@ -126,16 +190,31 @@ function Valor({
   rotulo,
   valor,
   detalhe,
+  vale = false,
+  preliminar = false,
 }: {
   rotulo: string
-  valor: number
+  /** É o valor que os documentos do processo usam agora. */
+  vale?: boolean
+  /** É o da pesquisa, e falta concluir a Cotação com ele (§199). */
+  preliminar?: boolean
+  /** `null` quando o valor não pôde ser lido: a capa não mostra zero no lugar dele. */
+  valor: number | null
   detalhe: string
 }) {
   return (
     <div className="min-w-0">
       <div className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</div>
-      <div className="mt-0.5 font-mono text-base font-bold text-petroleum">{formatBRL(valor)}</div>
+      <div className="mt-0.5 font-mono text-base font-bold text-petroleum">
+        {valor == null ? SEM_VALOR : formatBRL(valor)}
+      </div>
       <div className="text-xs text-text-3">{detalhe}</div>
+      {(vale || preliminar) && (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {vale && <Tag tone="info">Vale nos Documentos</Tag>}
+          {preliminar && <ValorPreliminar compacta />}
+        </div>
+      )}
     </div>
   )
 }

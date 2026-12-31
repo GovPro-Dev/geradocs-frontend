@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useState, type ReactNode } from "react"
 
 import { Button, InfoBanner, Tag } from "@/components/ui"
-import { IconArrowRight, IconCheckCircle, IconChevronRight, IconDownload, IconPencil } from "@/components/ui/icons"
+import { IconArrowRight, IconCheckCircle, IconChevronRight, IconDownload, IconEye, IconPencil } from "@/components/ui/icons"
 import { BaixarArquivos } from "@/components/documentos/baixar-arquivos"
 import { ConteudoDoDocumento } from "@/components/documentos/conteudo-do-documento"
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
@@ -133,6 +133,8 @@ export default function DocumentoGerado() {
 
   const meta = CATALOGO[tipo]
   const proc = processo.data
+  // Encerrado, o editor só mostra (§183): a página não convida a elaborar nem a revisar.
+  const encerrado = proc.status === "concluido"
   const gerado = documentos.data.find((d) => d.processoId === processoId && d.tipo === tipo)
   const editor = `/processos/documento?id=${encodeURIComponent(processoId)}&tipo=${meta.slug}`
   const capa = `/processos/detalhe?id=${encodeURIComponent(processoId)}`
@@ -176,10 +178,15 @@ export default function DocumentoGerado() {
           {gerado && <BaixarArquivos documento={gerado} />}
         </div>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border-soft pt-4">
-          <Button size="sm" variant="secondary" icon={<IconPencil size={13} />} onClick={() => router.push(editor)}>
-            {gerado ? "Revisar Seções" : "Elaborar Documento"}
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={encerrado ? <IconEye size={13} /> : <IconPencil size={13} />}
+            onClick={() => router.push(editor)}
+          >
+            {encerrado ? "Ver Seções" : gerado ? "Revisar Seções" : "Elaborar Documento"}
           </Button>
-          {gerado && proc.status !== "concluido" && (
+          {gerado && !encerrado && (
             <Button size="sm" variant="ghost" onClick={() => router.push(`${editor}&retificar=1`)}>
               Retificar
             </Button>
@@ -198,9 +205,11 @@ export default function DocumentoGerado() {
       {!gerado ? (
         <div className="rounded-card border border-border bg-surface">
           <EmptyState message="Este documento ainda não foi gerado">
-            <Link href={editor} className="text-sm font-semibold text-royal">
-              Abrir o editor para elaborá-lo
-            </Link>
+            {!encerrado && (
+              <Link href={editor} className="text-sm font-semibold text-royal">
+                Abrir o editor para elaborá-lo
+              </Link>
+            )}
           </EmptyState>
         </div>
       ) : (

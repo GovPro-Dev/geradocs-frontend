@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
+import { documentosConsultados } from "@/lib/documentos/avisos-do-rascunho"
 import { documentoApi, secaoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -248,23 +249,34 @@ describe("gerar texto da seção", () => {
   })
 
   it("a revisão devolve os documentos incorporados consultados, vazia quando o servidor não manda (§159)", async () => {
-    let consultados: string[] | undefined = ["TR, revisão 2 (vigente), p. 3"]
+    let evidence: object[] | undefined = [
+      { source: "Processo", fact: "Modalidade: pregão" },
+      { source: "Documento incorporado", fact: "TR, revisão 2 (vigente), p. 3" },
+    ]
+    const corpos: unknown[] = []
     servidor.use(
-      http.post(`${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/generate`, () =>
-        HttpResponse.json({ text: "Texto revisto.", ...(consultados ? { consultedDocuments: consultados } : {}) }),
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpos.push(await request.json())
+          return HttpResponse.json({
+            documentType: "ETP", sectionCode: "1", content: "Texto revisto.", proposalId: "p-1",
+            missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."], ...(evidence ? { evidence } : {}),
+          })
+        },
       ),
     )
-    const { gerarSecaoComConsulta } = await carregarClienteLimpo()
+    const { revisarSecaoComFontes } = await carregarClienteLimpo()
 
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: ["TR, revisão 2 (vigente), p. 3"],
+    const revisada = await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto.")
+    expect(revisada).toMatchObject({
+      content: "Texto revisto.", proposalId: "p-1", missingFacts: ["Prazo de entrega"], warnings: ["Virou lacuna a frase."],
     })
-    consultados = undefined
-    expect(await gerarSecaoComConsulta(PROCESSO, "ETP", "1", "Texto.", "revisao")).toEqual({
-      texto: "Texto revisto.",
-      consultados: [],
-    })
+    expect(documentosConsultados(revisada)).toEqual(["TR, revisão 2 (vigente), p. 3"])
+    evidence = undefined
+    expect(documentosConsultados(await revisarSecaoComFontes(PROCESSO, "ETP", "1", "Texto."))).toEqual([])
+    // Sem apontamento, o pedido não leva o campo: é a revisão de sempre (§87).
+    expect(corpos[0]).toEqual({ draft: "Texto.", mode: "REVIEW" })
   })
 })
 
@@ -333,6 +345,10 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
           return HttpResponse.json({
             documentType: "ETP", sectionCode: "1", content: "Rascunho da necessidade.",
             missingFacts: ["Problema não informado."], evidence: [{ source: "DFD 1", fact: "10 notebooks" }],
+            sectionsRead: [
+              { document: "TR", sectionCode: "TC3", title: "Requisitos", hash: "h", partial: true },
+              { document: "NOVO", sectionCode: "1", title: "Outro", hash: "h", partial: false },
+            ],
           })
         },
       ),
@@ -346,6 +362,8 @@ describe("a orientação do servidor na redação com fontes (ADR-068)", () => {
     expect(await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto atual.")).toEqual({
       content: "Rascunho da necessidade.", missingFacts: ["Problema não informado."],
       warnings: [], evidence: [{ source: "DFD 1", fact: "10 notebooks" }], guidanceWarnings: [],
+      // O documento que a tela não conhece fica de fora.
+      secoesLidas: [{ tipo: "TR", secaoId: "TC3", titulo: "Requisitos", parcial: true }],
     })
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "Enfatizar lotes.")
     await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "1", "Texto.", "   ")
@@ -593,6 +611,73 @@ describe("elaboração na conclusão", () => {
     expect(versao?.corpo).toEqual([
       { id: "1", titulo: "Necessidade", texto: "Texto da v1.", dispensada: false },
       { id: "3", titulo: "Requisitos", texto: "", dispensada: true },
+    ])
+  })
+
+  it("o anexo dos comprovantes da Cotação chega sem número, na versão e no texto vigente (§173)", async () => {
+    const ANEXO = {
+      sectionCode: "ANEXO_COMPROVANTES",
+      title: "Anexo: Comprovantes dos Preços",
+      text: "Item: Papel A4",
+      dispensed: false,
+      headingNumber: "",
+    }
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions`, () =>
+        HttpResponse.json([
+          {
+            version: 1,
+            note: "Geração inicial",
+            generatedAt: "2026-12-22T12:00:00-03:00",
+            contentHash: "a".repeat(64),
+            body: [{ sectionCode: "5", title: "Preço de Referência", text: "Memória.", dispensed: false, headingNumber: "5" }, ANEXO],
+          },
+        ]),
+      ),
+    )
+    const { versoesComTexto, corpoDaVersaoVigente, ANEXO_DOS_COMPROVANTES } = await carregarClienteLimpo()
+    const anexoNaTela = {
+      id: ANEXO_DOS_COMPROVANTES,
+      titulo: "Anexo: Comprovantes dos Preços",
+      texto: "Item: Papel A4",
+      dispensada: false,
+      // Vazio é "sem número": sem ele a prévia imprimiria o código do bloco antes do título.
+      numero: "",
+    }
+
+    const [versao] = await versoesComTexto(PROCESSO, "Cotação")
+    expect(versao?.corpo).toEqual([
+      { id: "5", titulo: "Preço de Referência", texto: "Memória.", dispensada: false },
+      anexoNaTela,
+    ])
+    expect((await corpoDaVersaoVigente(PROCESSO, "Cotação")).at(-1)).toEqual(anexoNaTela)
+  })
+})
+
+describe("a Cotação com a pesquisa mudada depois de escrita (§199)", () => {
+  it("diz em cada seção se o texto é de antes dos preços de hoje", async () => {
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo`, () =>
+        HttpResponse.json({
+          ...documentoApi,
+          outdatedPriceSections: ["Seção 2"],
+          sections: documentoApi.sections.map((secao) => ({ ...secao, pricesOutdated: secao.sectionCode === "2" })),
+        }),
+      ),
+    )
+    const { abrirDocumento } = await carregarClienteLimpo()
+    const { secoes } = await abrirDocumento(PROCESSO, "Cotação")
+    expect(secoes.filter((secao) => secao.precosDesatualizados).map((secao) => secao.titulo)).toEqual(["Seção 2"])
+    expect(secoes[0]).not.toHaveProperty("precosDesatualizados")
+  })
+
+  it("os blocos depois das seções vêm na ordem do arquivo, com as justificativas antes dos outros anexos", async () => {
+    const { BLOCOS_DEPOIS_DAS_SECOES } = await carregarClienteLimpo()
+    expect(BLOCOS_DEPOIS_DAS_SECOES).toEqual([
+      "ANEXO_JUSTIFICATIVAS",
+      "ANEXO_PESQUISA_DIRETA",
+      "ANEXO_COMPROVANTES",
+      "ORCAMENTO_SIGILOSO",
     ])
   })
 })
@@ -1322,7 +1407,7 @@ describe("propostas de IA (ADR-066)", () => {
     )
     const { salvarSecao } = await carregarClienteLimpo()
 
-    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, ["150 mesas."])
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], ["150 mesas."])
     await salvarSecao(PROCESSO, "ETP", "1", "Texto.")
 
     expect(corpos[0]).toMatchObject({ confirmedSuggestions: ["150 mesas."] })
@@ -1358,8 +1443,8 @@ describe("propostas de IA (ADR-066)", () => {
     )
     const { salvarSecao } = await carregarClienteLimpo()
 
-    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { aprovar: true })
-    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { validacaoTecnica: "", dadosResolvidos: ["Convidados"] })
+    const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], [], { aprovar: true })
+    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], [], { validacaoTecnica: "", dadosResolvidos: ["Convidados"] })
 
     expect(corpos[0]).toMatchObject({ approve: true })
     expect(corpos[0]).not.toHaveProperty("technicalReview")
@@ -1751,6 +1836,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
           sent: [0, 3],
           leftOut: [],
           truncated: [3],
+          unplaced: [
+            { block: 0, start: 40, cause: "NOT_READ" },
+            { block: 5, cause: "SUBJECT_CONFLICT" },
+          ],
         })
       }),
     )
@@ -1777,6 +1866,10 @@ describe("sugestão da IA na divisão (ADR-110 do back-end)", () => {
       enviados: [0, 3],
       foraDoEnvio: [],
       cortados: [3],
+      paraColocar: [
+        { bloco: 0, inicio: 40, causa: "nao_lido" },
+        { bloco: 5, causa: "assunto_de_outra" },
+      ],
     })
   })
 

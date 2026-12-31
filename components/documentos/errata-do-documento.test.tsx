@@ -61,6 +61,29 @@ describe("errata do documento", () => {
     expect(pediu).toBe(false)
   })
 
+  it.each([
+    ["ANEXO_JUSTIFICATIVAS", "Anexo: Justificativas da Pesquisa"],
+    ["ANEXO_COMPROVANTES", "Anexo: Comprovantes dos Preços"],
+  ])("o anexo entra pelo nome, sem o código %s", async (sectionCode, title) => {
+    comVersoes(2)
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/documents/:tipo/versions/comparison`, () =>
+        HttpResponse.json({
+          from: 1,
+          to: 2,
+          sections: [],
+          errata: [{ sectionCode, title, ondeSeLe: "Texto de antes.", leiaSe: "Texto de agora." }],
+        }),
+      ),
+    )
+    renderizar(<ErrataDoDocumento {...padrao} />)
+    await escolher("Versão de origem da errata", 1)
+    await escolher("Versão de destino da errata", 2)
+
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(sectionCode))).not.toBeInTheDocument()
+  })
+
   it("mostra onde se lê e leia-se do que o servidor recortou", async () => {
     comVersoes(2)
     servidor.use(

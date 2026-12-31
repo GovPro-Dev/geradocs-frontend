@@ -1,12 +1,15 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import { Button, Tag } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
-import type { AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
+import { rotaDoEditor } from "@/lib/documentos/rotas"
+import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -29,14 +32,13 @@ export function AvisosDoTexto({
   processoId,
   tipo,
   avisos,
-  podeMudar = true,
 }: {
   processoId: string
   tipo: TipoDocumento
   avisos: AvisoDoTexto[]
-  podeMudar?: boolean
 }) {
   const showToast = useToast()
+  const podeMudar = !useSomenteLeitura()
   const ciente = useCienteDoAviso(processoId, tipo)
   const levar = useLevarAvisoAoPainel(processoId, tipo)
   const [cientes, setCientes] = useState<ReadonlySet<string>>(new Set())
@@ -49,7 +51,8 @@ export function AvisosDoTexto({
       <div>
         <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
         <p className="m-0 text-sm text-text-3">
-          Conferência sem IA. Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel.
+          Conferência sem IA.
+          {podeMudar && " Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel."}
         </p>
       </div>
       {visiveis.map((aviso) => {
@@ -138,16 +141,18 @@ export function AvisosDeCoerencia({
   tipo,
   avisos,
   comSecao = false,
-  podeMudar = true,
+  onIrParaSecao,
 }: {
   processoId: string
   tipo: TipoDocumento
   avisos: AvisoDeCoerencia[]
   /** Na etapa final a lista é do documento inteiro: cada aviso diz a seção. */
   comSecao?: boolean
-  podeMudar?: boolean
+  /** Abre a seção do aviso no editor; sem ele, o botão não aparece. */
+  onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
+  const podeMudar = !useSomenteLeitura()
   const ciente = useCienteDaCoerencia(processoId, tipo)
   if (avisos.length === 0) return null
 
@@ -161,30 +166,71 @@ export function AvisosDeCoerencia({
           </p>
         </div>
       )}
+      {avisos.map((aviso) => {
+        const { secao } = aviso
+        return (
+          <LinhaDeAtencao
+            key={aviso.id}
+            fraseLonga
+            acoes={
+              <>
+                {onIrParaSecao && secao && (
+                  <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.codigo)}>
+                    Ir para a Seção
+                  </Button>
+                )}
+                {podeMudar && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={ciente.isPending}
+                    onClick={() =>
+                      ciente.mutate(aviso.id, {
+                        onSuccess: () => showToast("Ciência registrada na trilha do processo."),
+                        onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
+                      })
+                    }
+                  >
+                    {ciente.isPending && ciente.variables === aviso.id ? "Registrando..." : "Ciente"}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <strong>Coerência</strong>
+            {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
+          </LinhaDeAtencao>
+        )
+      })}
+    </section>
+  )
+}
+
+/**
+ * Os avisos da pesquisa de preços (§199): o preço que venceu, no edital e no
+ * aviso, e a estimativa que a Cotação ainda não confirmou, no TR. Saem da
+ * pesquisa, e não do texto: não há "Ciente", e somem quando a Cotação é
+ * renovada ou a publicação é declarada.
+ */
+export function AvisosDaPesquisa({ processoId, avisos }: { processoId: string; avisos: AvisoDaPesquisa[] }) {
+  const podeMudar = !useSomenteLeitura()
+  if (avisos.length === 0) return null
+
+  return (
+    <section aria-label="Avisos da pesquisa de preços" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="m-0 font-display text-base font-bold text-text-1">
+          Avisos da Pesquisa de Preços ({avisos.length})
+        </h3>
+        {podeMudar && (
+          <Link href={rotaDoEditor(processoId, "Cotação")} className="text-sm font-semibold text-royal">
+            Abrir a Cotação
+          </Link>
+        )}
+      </div>
       {avisos.map((aviso) => (
-        <LinhaDeAtencao
-          key={aviso.id}
-          fraseLonga
-          acoes={
-            podeMudar && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={ciente.isPending}
-                onClick={() =>
-                  ciente.mutate(aviso.id, {
-                    onSuccess: () => showToast("Ciência registrada na trilha do processo."),
-                    onError: (erro) => showToast(mensagem(erro, "Não foi possível registrar a ciência.")),
-                  })
-                }
-              >
-                {ciente.isPending && ciente.variables === aviso.id ? "Registrando..." : "Ciente"}
-              </Button>
-            )
-          }
-        >
-          <strong>Coerência</strong>
-          {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
+        <LinhaDeAtencao key={aviso.codigo} fraseLonga>
+          {aviso.mensagem} <span className="text-xs">{aviso.fundamento}</span>
         </LinhaDeAtencao>
       ))}
     </section>

@@ -9,6 +9,7 @@ import { useToast } from "@/components/shared/providers"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useClausulasCondicionais, useEstadoDaIa, useSugerirClausulas, useTirarClausulas } from "@/lib/api/hooks"
 import {
+  gruposInteiros,
   idsSugeridosParaTirar,
   ROTULO_DO_VEREDITO,
   saiComAMae,
@@ -97,7 +98,7 @@ export function ClausulasCondicionais({
   const emDia = texto === analisado && !analise.isFetching
   const sugestaoDe = (id: string) => sugestoes?.find((s) => s.clausulaId === id)
   const saem = totalQueSai(clausulas, escolhidas)
-  const sugeridas = sugestoes ? idsSugeridosParaTirar(sugestoes) : []
+  const sugeridas = sugestoes ? idsSugeridosParaTirar(sugestoes, clausulas) : []
 
   const motivoDaIa =
     estadoDaIa === "verificando"
@@ -121,7 +122,7 @@ export function ClausulasCondicionais({
       {
         onSuccess: (resposta) => {
           mudarSelecao({ sugestoes: resposta })
-          if (idsSugeridosParaTirar(resposta).length === 0) {
+          if (resposta.every((sugestao) => sugestao.veredito !== "provavelmente-nao-se-aplica")) {
             showToast("A IA não achou cláusula que claramente não se aplique. Decida pelo texto de cada uma.")
           }
         },
@@ -262,10 +263,14 @@ export function ClausulasCondicionais({
                       <span className="flex flex-wrap items-center gap-1.5">
                         {clausula.alternativa && <Tag tone="info">Alternativa: escolha uma</Tag>}
                         {comAMae && <Tag tone="neutral">Sai junto com a cláusula-mãe</Tag>}
+                        {sugestao?.porRegra && <Tag tone="neutral">Pelo Cadastro</Tag>}
                         {sugestao && <Tag tone={TOM_DO_VEREDITO[sugestao.veredito]}>{ROTULO_DO_VEREDITO[sugestao.veredito]}</Tag>}
                       </span>
                       {sugestao && sugestao.veredito !== "indeterminada" && (
                         <span className="text-sm text-text-3">{sugestao.motivo}</span>
+                      )}
+                      {sugestao?.prova && (
+                        <span className="text-sm break-words text-text-3">No processo: “{sugestao.prova}”</span>
                       )}
                     </span>
                   </label>
@@ -274,6 +279,11 @@ export function ClausulasCondicionais({
             })}
           </ul>
 
+          {gruposInteiros(clausulas, escolhidas).length > 0 && (
+            <InfoBanner tone="warning">
+              Você marcou todas as alternativas de um mesmo assunto. Deixe uma, se ele fizer parte da contratação.
+            </InfoBanner>
+          )}
           <div className="flex flex-col gap-1.5">
             <span>
               <Button

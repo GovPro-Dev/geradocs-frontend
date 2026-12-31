@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchCatalogItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/document-bundles": {
         parameters: {
             query?: never;
@@ -612,6 +628,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/price-search/municipalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["municipalities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/price-search/own-buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ownBuyers"];
+        put: operations["changeOwnBuyers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/price-search/reference-city": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["referenceCity"];
+        put: operations["changeReferenceCity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/price-search/research-norm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["researchNorm"];
+        put: operations["changeResearchNorm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-paths": {
         parameters: {
             query?: never;
@@ -718,6 +798,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/contract-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contractValue"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -868,6 +964,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/price-estimation/update-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["declarePriceUpdateIndex"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/price-quotes": {
         parameters: {
             query?: never;
@@ -900,6 +1012,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/disregard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["disregardQuote"];
+        post?: never;
+        delete: operations["reconsiderQuote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/file": {
         parameters: {
             query?: never;
@@ -909,6 +1037,54 @@ export interface paths {
         };
         get: operations["quoteFile"];
         put: operations["attachQuoteFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/origin-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["originRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/price-quotes/{quoteId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeQuoteWithReason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{id}/price-reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["priceReference"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -958,6 +1134,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/alternative-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alternativePrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/alternative-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alternativeSources"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1020,6 +1228,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["downloadArchiveSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/ata-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAtaReadings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1103,6 +1327,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["processCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/check/{key}/justification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["justifyProcessCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/confidential-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["confidentialBudget"];
+        put: operations["declareConfidentialBudget"];
+        post?: never;
+        delete: operations["liftConfidentialBudget"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1508,6 +1780,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/reuse-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sectionReuseChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections": {
         parameters: {
             query?: never;
@@ -1725,6 +2013,38 @@ export interface paths {
         };
         get?: never;
         put: operations["keepRegulationNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sectionReuse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections/{sectionCode}/reuse/{sourceDocumentType}/{sourceSectionCode}/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["keepSectionReuse"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1951,6 +2271,150 @@ export interface paths {
         put: operations["resolveFinding"];
         post?: never;
         delete: operations["reopenFinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/instrument-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["instrumentDecisions"];
+        put: operations["saveInstrumentDecisions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/catalog-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suggestCatalogCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPublicPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importPublicPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/public-prices/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triagePublicPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchSimilarPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/alternative": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createAlternativeFromPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importSimilarPurchases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/items/{itemId}/similar-purchases/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triageSimilarPurchases"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2356,6 +2820,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/ata-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["acceptAtaReading"];
+        post?: never;
+        delete: operations["removeAtaReading"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define o que se compra na alternativa de mercado */
+        put: operations["saveSolutionItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/items/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propõe com IA o que se compra na alternativa de mercado */
+        post: operations["proposeSolutionItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchase-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchAlternativePurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkAlternativePurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-alternatives/{alternativeId}/purchases/{purchaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unlinkAlternativePurchase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/market-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["marketExamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/notice-publication": {
         parameters: {
             query?: never;
@@ -2510,6 +3088,262 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["declare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/pca/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggestPcaItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-quotes/{quoteId}/origin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["recheckPriceOrigin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["compliance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/items/{itemId}/medicine-ceiling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveMedicineCeiling"];
+        post?: never;
+        delete: operations["removeMedicineCeiling"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/justifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["justify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierRequests"];
+        put?: never;
+        post: operations["createSupplierRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateSupplierRequest"];
+        post?: never;
+        delete: operations["removeSupplierRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["letter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/no-response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["recordNoResponse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["undoOutcome"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-requests/{requestId}/sending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["recordSending"];
+        post?: never;
+        delete: operations["undoSending"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/supplier-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/price-research/union-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["answerUnionTransfer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/purchase-conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchaseConditions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2875,6 +3709,11 @@ export interface components {
             remainingAmount?: number;
             spentAmount: number;
         };
+        AiCompletionConflict: {
+            /** @enum {string} */
+            field: "DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER";
+            options: components["schemas"]["AiCompletionOption"][];
+        };
         AiCompletionDocument: {
             /** Format: int32 */
             characters: number;
@@ -2886,6 +3725,11 @@ export interface components {
             /** Format: int32 */
             count: number;
             marker: string;
+        };
+        AiCompletionOption: {
+            excerpt: string;
+            origin: string;
+            value: string;
         };
         AiCompletionSource: {
             current: boolean;
@@ -2908,6 +3752,12 @@ export interface components {
             origin: string;
             value: string;
         };
+        AiCompletionWarning: {
+            excerpt: string;
+            /** @enum {string} */
+            kind: "CONFIDENTIAL_BUDGET";
+            origin: string;
+        };
         AiDraftEvidence: {
             fact: string;
             source: string;
@@ -2924,6 +3774,7 @@ export interface components {
             proposalId: string;
             sectionCode: string;
             sectionTitle: string;
+            sectionsRead: components["schemas"]["SectionRead"][];
             suggestions: string[];
             warnings: string[];
         };
@@ -2945,6 +3796,100 @@ export interface components {
         };
         AiStatusResponse: {
             available: boolean;
+        };
+        AlternativeFromPurchaseRequest: {
+            ataControlNumber?: string;
+            recordId: string;
+        };
+        AlternativePricesResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            amountsHidden: boolean;
+            purchases: components["schemas"]["AlternativePurchaseView"][];
+            ranges: components["schemas"]["AlternativeRangeView"][];
+        };
+        AlternativePurchaseRequest: {
+            /** Format: uuid */
+            itemId: string;
+            recordId: string;
+        };
+        AlternativePurchaseView: {
+            buyerName: string;
+            city?: string;
+            description: string;
+            /** Format: uuid */
+            id?: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            outOfDemand: boolean;
+            purchaseControlNumber: string;
+            purchaseLink: string;
+            recordId: string;
+            /** Format: date */
+            resultDate: string;
+            /** @enum {string} */
+            situation: "NOT_INFORMED" | "NOT_RECORDED" | "NO_LONGER_VALID" | "VALID";
+            uf?: string;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AlternativeRangeView: {
+            /** Format: int32 */
+            count: number;
+            highest?: number;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            lowest?: number;
+            unit?: string;
+        };
+        AlternativeSourceAtaView: {
+            adhesion?: boolean;
+            ataControlNumber: string;
+            label: string;
+            link: string;
+            /** @enum {string} */
+            status: "CANCELLED" | "EXPIRED" | "IN_FORCE" | "NOT_LISTED" | "NOT_STARTED" | "SUSPECT_PERIOD";
+            /** Format: date */
+            validUntil: string;
+        };
+        AlternativeSourceItemView: {
+            ata?: components["schemas"]["AlternativeSourceAtaView"];
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            limit?: number;
+            recordId: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice: number;
+        };
+        AlternativeSourceNoticeView: {
+            /** @enum {string} */
+            code: "ABOVE_MARKET" | "ADHESION_NOT_INFORMED" | "ADHESION_REFUSED" | "CANCELLED" | "CONSORTIUM" | "ENDS_SOON" | "ENTITY_SPHERE" | "EXPIRED" | "LIMIT" | "LIMIT_UNKNOWN" | "NOT_CHECKED" | "NOT_LISTED" | "NO_LONGER_VALID" | "OWN_REGISTRY" | "PARTIAL_COVERAGE" | "PERIOD_TO_CHECK" | "REMINDER" | "SITUATION_NOT_CHECKED" | "SPHERE_UNKNOWN" | "WHICH_REGISTRY" | "WITHOUT_BIDDING";
+            /** Format: uuid */
+            itemId?: string;
+            /** @enum {string} */
+            level: "INFO" | "WARN";
+            text: string;
+        };
+        AlternativeSourceResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            buyerName: string;
+            /** @enum {string} */
+            checkStatus: "CONFIRMED" | "PARTIAL" | "UNAVAILABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            city?: string;
+            items: components["schemas"]["AlternativeSourceItemView"][];
+            /** @enum {string} */
+            kind: "ADHESION" | "OWN_REGISTRY" | "PREVIOUS_PURCHASE";
+            notices: components["schemas"]["AlternativeSourceNoticeView"][];
+            purchaseControlNumber: string;
+            purchaseLink: string;
+            uf?: string;
         };
         AnalyseProcurementPathsRequest: {
             description: string;
@@ -2975,12 +3920,15 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ArchiveSuggestionDraftSectionResponse: {
             citations: components["schemas"]["ResponseDispatchCitationResponse"][];
             drafted: boolean;
             /** Format: int32 */
             item: number;
+            lines: components["schemas"]["SourcedLine"][];
+            notice?: string;
             reason?: string;
         };
         ArchiveSuggestionProposalResponse: {
@@ -2989,8 +3937,10 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ArchiveSuggestionRequest: {
+            confidentialAcknowledged?: boolean;
             /** Format: int32 */
             expectedVersion?: number;
             text?: string;
@@ -3063,13 +4013,66 @@ export interface components {
             quote: string;
             text: string;
         };
+        AtaItemView: {
+            description: string;
+            quote?: string;
+            registeredQuantity?: number;
+            /** @enum {string} */
+            status: "COVERED" | "NOT_FOUND" | "NOT_READ" | "QUANTITY_TO_CHECK" | "SHORT";
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingItemRequest: {
+            covered: boolean;
+            description: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingItemView: {
+            covered: boolean;
+            description: string;
+            registeredQuantity?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        AtaReadingRequest: {
+            ataObject?: string;
+            items: components["schemas"]["AtaReadingItemRequest"][];
+            label?: string;
+            managingBody: string;
+            /** Format: date */
+            validUntil?: string;
+        };
+        AtaReadingResponse: {
+            /** Format: uuid */
+            alternativeId: string;
+            ataObject?: string;
+            items: components["schemas"]["AtaReadingItemView"][];
+            label?: string;
+            managingBody: string;
+            /** Format: date */
+            validUntil?: string;
+        };
+        AtaRegistryView: {
+            adhesion?: boolean;
+            /** Format: uuid */
+            alternativeId: string;
+            buyerName: string;
+            label: string;
+            notices: string[];
+            /** Format: date */
+            validUntil: string;
+        };
         AtaReviewResponse: {
             ataObject?: string;
             /** @enum {string} */
             compatibility: "COMPATIBLE" | "INCOMPATIBLE" | "PARTIAL" | "UNDETERMINED";
             compatibilityReason: string;
             findings: components["schemas"]["AtaFindingView"][];
+            items: components["schemas"]["AtaItemView"][];
             managingBody?: string;
+            registry?: components["schemas"]["AtaRegistryView"];
             textTruncated: boolean;
             /** Format: date */
             validityDate?: string;
@@ -3093,9 +4096,20 @@ export interface components {
             pieceNumber?: string;
             previous?: boolean;
         };
+        AtualizacaoDoPreco: {
+            baseIndex: number;
+            baseMonth: string;
+            factor: number;
+            /** @enum {string} */
+            index: "INPC" | "IPCA" | "IPCA_E" | "NONE";
+            indexLabel: string;
+            targetIndex: number;
+            targetMonth: string;
+            updatedPrice: number;
+        };
         AuditEntryResponse: {
             /** @enum {string} */
-            action: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+            action: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_CHECK_JUSTIFIED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
             /** Format: uuid */
             actorId: string;
             actorName: string;
@@ -3238,6 +4252,10 @@ export interface components {
             /** Format: int32 */
             responseVersion: number;
         };
+        CalculationPremise: {
+            number: string;
+            source: string;
+        };
         CandidateResponse: {
             code?: string;
             description: string;
@@ -3249,6 +4267,53 @@ export interface components {
         Catalog: {
             agu: components["schemas"]["Summary"][];
             organization: components["schemas"]["OrganizationSummary"][];
+        };
+        CatalogItemView: {
+            active: boolean;
+            code: string;
+            description: string;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            /** Format: int32 */
+            matched: number;
+            /** Format: int32 */
+            matchedInName: number;
+            name: string;
+            /** Format: int32 */
+            pdmCode?: number;
+        };
+        CatalogItemsResponse: {
+            items: components["schemas"]["CatalogItemView"][];
+            mirror: components["schemas"]["CatalogMirrorView"][];
+            terms: string[];
+        };
+        CatalogMirrorView: {
+            /** Format: int64 */
+            items: number;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            /** Format: date-time */
+            loadedAt?: string;
+        };
+        CatalogSuggestionView: {
+            active: boolean;
+            /** Format: date-time */
+            checkedAt?: string;
+            code: string;
+            description: string;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            /** Format: int32 */
+            matched: number;
+            name: string;
+            /** Format: int32 */
+            priceRecords?: number;
+        };
+        CatalogSuggestionsResponse: {
+            items: components["schemas"]["CatalogSuggestionView"][];
+            mirror: components["schemas"]["CatalogMirrorView"][];
+            query: string;
+            usagePending: boolean;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -3283,7 +4348,9 @@ export interface components {
             sectionTitle: string;
         };
         ClauseSuggestionView: {
+            byRule: boolean;
             clauseId: string;
+            evidence?: string;
             reason: string;
             /** @enum {string} */
             verdict: "LIKELY_APPLICABLE" | "LIKELY_NOT_APPLICABLE" | "UNDETERMINED";
@@ -3298,7 +4365,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            datum: "CRITERION" | "DEPARTMENT" | "ESTIMATED_VALUE" | "ITEM" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "VALUE";
+            datum: "APPROPRIATION" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "SOLUTION" | "VALUE";
             datumLabel: string;
             id: string;
             newText?: string;
@@ -3326,6 +4393,7 @@ export interface components {
             alternative: boolean;
             /** Format: int32 */
             firstLine: number;
+            group?: string;
             id: string;
             /** Format: int32 */
             lastLine: number;
@@ -3338,6 +4406,16 @@ export interface components {
         };
         ConditionalClausesResponse: {
             clauses: components["schemas"]["ConditionalClauseView"][];
+        };
+        ConfidentialBudgetRequest: {
+            reason: string;
+        };
+        ConfidentialBudgetResponse: {
+            author?: string;
+            confidential: boolean;
+            /** Format: date-time */
+            decidedAt?: string;
+            reason?: string;
         };
         ConfirmContextsRequest: {
             codes: string[];
@@ -3374,6 +4452,7 @@ export interface components {
             /** Format: int32 */
             page?: number;
             text?: string;
+            unread?: boolean;
         };
         ConfirmedReadingItem: {
             finding?: components["schemas"]["ManifestationFindingRequest"];
@@ -3407,6 +4486,15 @@ export interface components {
             description: string;
             title: string;
             topics: components["schemas"]["TopicView"][];
+        };
+        ContractValueResponse: {
+            amount: number;
+            declared: number;
+            declaredDiffers: boolean;
+            preliminary: boolean;
+            researched?: number;
+            /** @enum {string} */
+            source: "DECLARED" | "NONE" | "PRICE_RESEARCH";
         };
         ContractingContextsResponse: {
             catalogVersion: string;
@@ -3483,6 +4571,7 @@ export interface components {
             demand: string;
             itemCode: string;
             note?: string;
+            suggestedByAi?: boolean;
         };
         DefineAiBudgetRequest: {
             limitAmount: number;
@@ -3496,6 +4585,7 @@ export interface components {
         DemandConsolidationResponse: {
             incongruences: components["schemas"]["IncongruenceView"][];
             items: components["schemas"]["ConsolidatedItemView"][];
+            pricedItems: components["schemas"]["ConsolidatedItemView"][];
         };
         DemandDraftResponse: {
             pending: components["schemas"]["DemandPendingItem"][];
@@ -3657,7 +4747,7 @@ export interface components {
         };
         DocumentFindingItem: {
             /** @enum {string} */
-            checkSituation?: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            checkSituation?: "ALREADY_IN_RECORD" | "ALREADY_IN_TEXT" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
             finding: components["schemas"]["ManifestationFindingResponse"];
             holdBack?: string;
             manifestation: string;
@@ -3693,6 +4783,7 @@ export interface components {
             newerModel?: components["schemas"]["NewerModelView"];
             opening: components["schemas"]["OpeningView"];
             otherModelTexts: components["schemas"]["OtherModelTextView"][];
+            outdatedPriceSections: string[];
             pendingRequiredSections: string[];
             /** Format: uuid */
             processId: string;
@@ -3734,6 +4825,7 @@ export interface components {
         };
         DocumentWarningsResponse: {
             coherence: components["schemas"]["Coherence"][];
+            research: components["schemas"]["Research"][];
             warnings: components["schemas"]["Warning"][];
         };
         DocumentaryBaseAcknowledgementRequest: {
@@ -3778,6 +4870,14 @@ export interface components {
         DraftDemandRequest: {
             departmentName?: string;
             sentence: string;
+        };
+        EffectiveNormView: {
+            label: string;
+            parameters: components["schemas"]["NormParameters"];
+            /** @enum {string} */
+            reason: "CONFIGURED" | "DEFAULT" | "REGULATION_NOT_IN_FORCE" | "REGULATION_REPLACED" | "UNION_TRANSFER";
+            regulationCitation?: string;
+            replacedCitation?: string;
         };
         ErrataEntryView: {
             leiaSe?: string;
@@ -3942,12 +5042,14 @@ export interface components {
         FindingCheckPreviewItem: {
             detections: string[];
             excerpt: string;
+            facts: string[];
             /** Format: uuid */
             findingId: string;
             fits: boolean;
             /** Format: int32 */
             position: number;
             regulations: string[];
+            sections: string[];
             summary: string;
             withoutRegulation: boolean;
         };
@@ -3962,6 +5064,7 @@ export interface components {
             maxCalls: number;
             /** Format: int32 */
             maxTextLength: number;
+            notice?: string;
             process: components["schemas"]["ProcessSentView"];
         };
         FindingCheckRequestBody: {
@@ -3974,6 +5077,7 @@ export interface components {
             checked: string[];
             findings: components["schemas"]["FindingCheckItem"][];
             notChecked: string[];
+            notice?: string;
         };
         FindingLink: {
             /** Format: uuid */
@@ -4002,6 +5106,17 @@ export interface components {
             kind?: "DECLARED" | "EXACT" | "TERMS" | "WIDENED";
             quantity?: number;
             unit?: string;
+        };
+        FontePublicada: {
+            /** @enum {string} */
+            charges?: "EXCLUDED" | "WITHOUT_RELIEF" | "WITH_RELIEF";
+            code?: string;
+            /** @enum {string} */
+            kind: "FEDERAL_TABLE" | "MEDIA" | "SICRO" | "SINAPI" | "WEBSITE";
+            month?: string;
+            title?: string;
+            uf?: string;
+            url?: string;
         };
         FoundBigDecimal: {
             excerpt: string;
@@ -4106,6 +5221,7 @@ export interface components {
             missingData: components["schemas"]["MissingDatum"][];
             /** Format: uuid */
             proposalId: string;
+            sectionsRead: components["schemas"]["SectionRead"][];
             suggestions: string[];
             text: string;
         };
@@ -4151,24 +5267,55 @@ export interface components {
             acknowledged: boolean;
             documents: components["schemas"]["AiCompletionSource"][];
             fields: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
+            /** @enum {string} */
+            modality?: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
             /** Format: uuid */
             readingId?: string;
         };
         IncorporationAiCompletionResponse: {
             /** Format: int32 */
             characters: number;
+            conflicts: components["schemas"]["AiCompletionConflict"][];
             documents: components["schemas"]["AiCompletionDocument"][];
             masked: components["schemas"]["AiCompletionMasked"][];
             missing: ("DEMAND_OBJECT" | "DEPARTMENT" | "DESCRIPTION" | "ESTIMATED_VALUE" | "LEGAL_BASIS" | "NATURE" | "PROCESS_NUMBER")[];
             /** Format: uuid */
             readingId?: string;
             suggestions: components["schemas"]["AiCompletionSuggestion"][];
+            warnings: components["schemas"]["AiCompletionWarning"][];
+        };
+        InstrumentDecisionsBody: {
+            /** @enum {string} */
+            accreditationHypothesis?: "DYNAMIC_MARKET" | "PARALLEL_NON_EXCLUSIVE" | "THIRD_PARTY_SELECTION";
+            ataAdhesion?: boolean;
+            ataMinimumQuantity?: string;
+            ataRenewal?: boolean;
+            /** Format: int32 */
+            ataTermMonths?: number;
+            bidInterval?: string;
+            /** @enum {string} */
+            disputeMode?: "CLOSED" | "CLOSED_OPEN" | "OPEN" | "OPEN_CLOSED";
+            platform?: string;
+            priceRegistration?: boolean;
+            publicBudget?: boolean;
         };
         Item: {
             /** @enum {string} */
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             /** Format: int32 */
             documentVersion: number;
+        };
+        Justification: {
+            /** Format: date-time */
+            at: string;
+            by?: string;
+            reason: string;
+        };
+        JustificationView: {
+            /** Format: date-time */
+            at: string;
+            author?: string;
+            text: string;
         };
         LastFindingCheck: {
             /** Format: date-time */
@@ -4185,8 +5332,10 @@ export interface components {
             /** @enum {string} */
             regulationScope?: "GENERAL" | "ORGANIZATION";
             regulationVersions?: string;
+            sectionExcerpt?: string;
+            sectionOrigin?: string;
             /** @enum {string} */
-            situation: "ALREADY_IN_RECORD" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
+            situation: "ALREADY_IN_RECORD" | "ALREADY_IN_TEXT" | "NO_DIVERGENCE" | "POSSIBLE_DIVERGENCE" | "UNDETERMINED";
             withoutRegulation: boolean;
         };
         LeadReceivedResponse: {
@@ -4222,6 +5371,13 @@ export interface components {
             timing: "AGORA" | "CONHECER" | "ESTE_ANO" | "TRES_MESES";
             uf: string;
             website?: string;
+        };
+        LetterFileView: {
+            /** Format: int64 */
+            byteSize: number;
+            fileName: string;
+            format: string;
+            sha256: string;
         };
         LetterheadResponse: {
             footerText: string;
@@ -4377,6 +5533,7 @@ export interface components {
             /** Format: int32 */
             calls: number;
             homologation?: components["schemas"]["ImageHomologation"];
+            interrupted: boolean;
             linkedAlready: boolean;
             moreFindings: boolean;
             /** Format: int32 */
@@ -4390,6 +5547,7 @@ export interface components {
             revision: number;
             /** Format: int64 */
             sentBytes: number;
+            uncovered: components["schemas"]["UncoveredParagraph"][];
         };
         ManifestationReadingConfirmationRequest: {
             homologation?: components["schemas"]["ConfirmedHomologation"];
@@ -4436,6 +5594,7 @@ export interface components {
             /** Format: int32 */
             calls: number;
             homologation?: components["schemas"]["ProposedHomologation"];
+            interrupted: boolean;
             leftOver?: components["schemas"]["ReadingLeftOver"];
             linkedAlready: boolean;
             moreFindings: boolean;
@@ -4444,6 +5603,7 @@ export interface components {
             revision: number;
             /** Format: int32 */
             sentParagraphs: number;
+            uncovered: components["schemas"]["UncoveredParagraph"][];
         };
         ManifestationResponse: {
             /** Format: date-time */
@@ -4529,11 +5689,39 @@ export interface components {
             disadvantages?: string;
             /** Format: uuid */
             id: string;
+            items: components["schemas"]["SolutionItemView"][];
             name: string;
             selected: boolean;
             sourceReference?: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MarketExamplesResponse: {
+            /** Format: int32 */
+            count: number;
+            text: string;
+        };
+        MedicineCeilingRequest: {
+            /** Format: date */
+            listDate: string;
+            packagePrice: number;
+            presentation: string;
+            registration?: string;
+            /** Format: int32 */
+            unitsPerPackage: number;
+        };
+        MedicineCeilingView: {
+            compared: boolean;
+            /** Format: uuid */
+            itemId: string;
+            /** Format: date */
+            listDate: string;
+            packagePrice: number;
+            presentation: string;
+            registration?: string;
+            unitCeiling: number;
+            /** Format: int32 */
+            unitsPerPackage: number;
         };
         MembershipResponse: {
             active: boolean;
@@ -4565,6 +5753,15 @@ export interface components {
         ModelJustificationRequest: {
             text?: string;
         };
+        MunicipalitiesResponse: {
+            items: components["schemas"]["MunicipalityView"][];
+        };
+        MunicipalityView: {
+            /** Format: int32 */
+            code: number;
+            name: string;
+            uf: string;
+        };
         NatureView: {
             label: string;
             /** @enum {string} */
@@ -4576,6 +5773,21 @@ export interface components {
             publishedIn: string;
             title: string;
             version: string;
+        };
+        NormParameters: {
+            approvalWhenBelowMinimum: boolean;
+            /** Format: int32 */
+            directQuoteMonths: number;
+            /** @enum {string} */
+            kind: "IN_65" | "LAW_ONLY" | "ORGANIZATION";
+            /** Format: int32 */
+            minimumPrices: number;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: int32 */
+            researchValidityMonths?: number;
+            /** Format: int32 */
+            similarContractMonths: number;
         };
         Note: {
             findings: components["schemas"]["FindingLink"][];
@@ -4727,6 +5939,28 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        OwnBuyerSuggestionView: {
+            cnpj: string;
+            name?: string;
+            /** Format: int32 */
+            purchases: number;
+            sphere?: string;
+        };
+        OwnBuyerView: {
+            cnpj: string;
+            name?: string;
+            /** Format: int32 */
+            purchases: number;
+        };
+        OwnBuyersRequest: {
+            cnpjs: string[];
+        };
+        OwnBuyersResponse: {
+            buyers: components["schemas"]["OwnBuyerView"][];
+            /** Format: int32 */
+            max: number;
+            suggestions: components["schemas"]["OwnBuyerSuggestionView"][];
+        };
         PageProcurementProcessResponse: {
             content?: components["schemas"]["ProcurementProcessResponse"][];
             empty?: boolean;
@@ -4799,6 +6033,18 @@ export interface components {
             /** Format: int32 */
             year: number;
         };
+        PcaSuggestionView: {
+            code?: string;
+            demand: string;
+            description: string;
+            itemCode: string;
+            reason: string;
+            unit?: string;
+        };
+        PcaSuggestionsResponse: {
+            items: components["schemas"]["PcaSuggestionView"][];
+            warnings: string[];
+        };
         PcaVerificationResponse: {
             absenceRecord?: string;
             citable: boolean;
@@ -4808,6 +6054,7 @@ export interface components {
             findings: components["schemas"]["FindingResponse"][];
             foreseen: boolean;
             plan?: components["schemas"]["PcaPlanResponse"];
+            valueComparison?: components["schemas"]["ValueComparisonResponse"];
         };
         Phase: {
             bidders: boolean;
@@ -4822,7 +6069,53 @@ export interface components {
         PriceEstimationRequest: {
             /** @enum {string} */
             method?: "LOWEST" | "MEAN" | "MEDIAN";
+            reason?: string;
             source?: string;
+        };
+        PriceQuoteDisregardRequest: {
+            reason: string;
+        };
+        PriceQuoteOriginResponse: {
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
+            buyerCity?: string;
+            buyerCode?: string;
+            buyerName?: string;
+            buyerUf?: string;
+            catalogCode?: string;
+            /** @enum {string} */
+            catalogKind: "MATERIAL" | "SERVICE";
+            /** @enum {string} */
+            checkStatus: "CANCELLED" | "CONFIRMED" | "NOT_FOUND" | "UNAVAILABLE";
+            /** Format: date-time */
+            checkedAt: string;
+            discountPercent?: number;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: string[];
+            pncpControlNumber?: string;
+            priceMatchesOrigin: boolean;
+            publicLink: string;
+            /** Format: date */
+            purchaseDate?: string;
+            purchaseId?: string;
+            /** Format: date-time */
+            queriedAt?: string;
+            queryUrl?: string;
+            /** Format: int32 */
+            recordBytes?: number;
+            recordId: string;
+            recordSha256?: string;
+            /** Format: date */
+            resultDate: string;
+            resultStatus?: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            unitEquivalenceDeclared?: boolean;
+            verified: boolean;
+        };
+        PriceQuoteRemovalRequest: {
+            reason?: string;
         };
         PriceQuoteRequest: {
             /** Format: date-time */
@@ -4833,7 +6126,10 @@ export interface components {
             note?: string;
             /** Format: date */
             proposalValidUntil?: string;
+            reference?: components["schemas"]["PublishedReferenceRequest"];
             source: string;
+            /** @enum {string} */
+            sourceKind?: "DIRECT_SUPPLIER" | "INVOICE_BASE" | "OFFICIAL_SYSTEM" | "OTHER" | "PUBLISHED_REFERENCE" | "SIMILAR_CONTRACT";
             supplier?: string;
             supplierDocument?: string;
             unit?: string;
@@ -4842,22 +6138,95 @@ export interface components {
         PriceQuoteResponse: {
             /** Format: date-time */
             collectedAt: string;
+            /** Format: date-time */
+            disregardedAt?: string;
+            disregardedReason?: string;
             file?: components["schemas"]["ArquivoDoPreco"];
             /** Format: uuid */
             id: string;
             item: string;
             /** Format: uuid */
             itemId: string;
+            legalBasis?: string;
             note?: string;
+            origin?: components["schemas"]["PriceQuoteOriginResponse"];
             /** Format: date */
             proposalValidUntil?: string;
+            reference?: components["schemas"]["FontePublicada"];
             /** Format: date-time */
             registeredAt: string;
             source: string;
+            /** @enum {string} */
+            sourceKind: "DIRECT_SUPPLIER" | "INVOICE_BASE" | "OFFICIAL_SYSTEM" | "OTHER" | "PUBLISHED_REFERENCE" | "SIMILAR_CONTRACT";
             supplier?: string;
             supplierDocument?: string;
             unit?: string;
             unitPrice: number;
+            update?: components["schemas"]["AtualizacaoDoPreco"];
+        };
+        PriceReferenceItem: {
+            /** Format: int32 */
+            considered: number;
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            /** @enum {string} */
+            pending?: "NOT_IN_DEMAND" | "NOT_SUMMABLE" | "NO_METHOD" | "NO_PRICES" | "UNIT_MISMATCH";
+            quantity?: number;
+            /** Format: int32 */
+            quotes: number;
+            series?: components["schemas"]["PriceSeries"];
+            subtotal?: number;
+            unit?: string;
+            unitPrice?: number;
+        };
+        PriceReferenceResponse: {
+            complete: boolean;
+            items: components["schemas"]["PriceReferenceItem"][];
+            /** @enum {string} */
+            method?: "LOWEST" | "MEAN" | "MEDIAN";
+            preliminary: boolean;
+            /** @enum {string} */
+            suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
+            total: number;
+            /** Format: int32 */
+            updateEligible: number;
+            /** @enum {string} */
+            updateIndex: "INPC" | "IPCA" | "IPCA_E" | "NONE";
+            updateIndexLabel: string;
+            /** Format: int32 */
+            updateUnavailable: number;
+        };
+        PriceSearchHistoryResponse: {
+            searches: components["schemas"]["Search"][];
+        };
+        PriceSeries: {
+            coefficientOfVariation?: number;
+            /** Format: int32 */
+            count: number;
+            deviatingQuoteIds: string[];
+            highest: number;
+            lowest: number;
+            mean: number;
+            median: number;
+            shortSeries: boolean;
+            variationPercent: number;
+        };
+        PriceUpdateIndexRequest: {
+            /** @enum {string} */
+            index?: "INPC" | "IPCA" | "IPCA_E" | "NONE";
+        };
+        ProcessCheckJustificationRequest: {
+            reason?: string;
+        };
+        ProcessCheckResponse: {
+            item?: string;
+            justification?: components["schemas"]["Justification"];
+            key: string;
+            statements: components["schemas"]["Statement"][];
+            /** @enum {string} */
+            subject: "CRITERION" | "DELIVERY" | "EXECUTION_GUARANTEE" | "EXPENSE_NATURE" | "ITEM_QUANTITY" | "MODALITY" | "OBJECT" | "PRODUCT_WARRANTY" | "TERM" | "VALUE";
+            subjectLabel: string;
         };
         ProcessDfdResponse: {
             department: components["schemas"]["DepartmentView"];
@@ -4912,12 +6281,14 @@ export interface components {
         };
         ProcessSentView: {
             appropriation: boolean;
+            contexts: string[];
             documents: string[];
             estimatedValue: string;
             legalBasis?: string;
             modality: string;
             nature?: string;
             object: string;
+            urgent: boolean;
         };
         ProcessStatisticsResponse: {
             /** Format: int64 */
@@ -4982,6 +6353,9 @@ export interface components {
             /** Format: date-time */
             closedAt?: string;
             closureNote?: string;
+            contractValue?: number;
+            /** @enum {string} */
+            contractValueSource?: "DECLARED" | "NONE" | "PRICE_RESEARCH";
             /** Format: date-time */
             createdAt: string;
             demandObject?: string;
@@ -5044,6 +6418,11 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        ProposalPriceRequest: {
+            /** Format: uuid */
+            itemId?: string;
+            unitPrice?: number;
+        };
         ProposedAlternative: {
             advantages?: string;
             description: string;
@@ -5059,6 +6438,15 @@ export interface components {
             page?: number;
             /** Format: int32 */
             start: number;
+        };
+        ProposedItem: {
+            calculation?: string;
+            description: string;
+            note?: string;
+            premises: components["schemas"]["CalculationPremise"][];
+            quantity?: number;
+            replaces: string[];
+            unit: string;
         };
         ProposedSegment: {
             /** Format: int32 */
@@ -5079,6 +6467,154 @@ export interface components {
         ProvisionalPasswordResponse: {
             provisionalPassword: string;
         };
+        PublicPriceCandidateView: {
+            alreadyImported: boolean;
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
+            blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
+            brand?: string;
+            buyerCity?: string;
+            buyerCode?: string;
+            buyerName?: string;
+            buyerUf?: string;
+            description?: string;
+            detailedDescription?: string;
+            discountPercent?: number;
+            importable: boolean;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_FAR_FROM_ESTIMATE" | "PRICE_FAR_FROM_OTHERS" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REGISTRY_IN_FORCE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_BEFORE_PUBLICATION" | "RESULT_DATE_OUTSIDE_WINDOW" | "SITUATION_NOT_CHECKED" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            /** Format: date */
+            purchaseDate?: string;
+            purchaseId?: string;
+            purchaseObject?: string;
+            quantity?: number;
+            recordId: string;
+            /** Format: date */
+            resultDate: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            sphere?: string;
+            supplierDocument?: string;
+            supplierName?: string;
+            triage?: components["schemas"]["PublicPriceTriageView"];
+            unitPrice: number;
+        };
+        PublicPriceCatalogView: {
+            active?: boolean;
+            code: string;
+            fromItem: boolean;
+            /** @enum {string} */
+            kind: "MATERIAL" | "SERVICE";
+            known: boolean;
+            name?: string;
+        };
+        PublicPriceDiscardView: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            reason: "CODE_MISMATCH" | "NO_DATE" | "NO_IDENTIFIER" | "NO_PRICE";
+        };
+        PublicPriceImportItem: {
+            recordId: string;
+            unitEquivalenceDeclared: boolean;
+        };
+        PublicPriceImportRequest: {
+            candidates: components["schemas"]["PublicPriceImportItem"][];
+            /** Format: uuid */
+            queryId: string;
+        };
+        PublicPriceImportResponse: {
+            imported: components["schemas"]["PriceQuoteResponse"][];
+            refused: components["schemas"]["PublicPriceRefusalView"][];
+        };
+        PublicPriceItemView: {
+            description: string;
+            /** Format: uuid */
+            id: string;
+            unit?: string;
+        };
+        PublicPriceRefusalView: {
+            message: string;
+            /** @enum {string} */
+            reason: "ALREADY_IMPORTED" | "ITEM_LIMIT" | "NOT_IMPORTABLE" | "NOT_IN_QUERY" | "PROCESS_LIMIT" | "RESULT_CANCELLED" | "SOURCE_CHANGED" | "UNIT_EQUIVALENCE_REQUIRED";
+            recordId: string;
+        };
+        PublicPriceSearchResponse: {
+            candidates: components["schemas"]["PublicPriceCandidateView"][];
+            catalog: components["schemas"]["PublicPriceCatalogView"];
+            /** Format: date */
+            from: string;
+            item: components["schemas"]["PublicPriceItemView"];
+            /** Format: int32 */
+            page: number;
+            /** Format: uuid */
+            queryId?: string;
+            /** Format: int32 */
+            size: number;
+            sources: components["schemas"]["PublicPriceSourceView"][];
+            /** @enum {string} */
+            sphere?: "FEDERAL" | "MUNICIPAL" | "STATE";
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            totalCandidates: number;
+            triageAvailable: boolean;
+            uf?: string;
+        };
+        PublicPriceSourceView: {
+            /** @enum {string} */
+            base: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX";
+            /** Format: int32 */
+            candidates: number;
+            discarded: components["schemas"]["PublicPriceDiscardView"][];
+            /** Format: int32 */
+            duplicates: number;
+            /** Format: date-time */
+            fetchedAt?: string;
+            fromCopy: boolean;
+            message?: string;
+            /** Format: int32 */
+            read: number;
+            /** @enum {string} */
+            reason?: "BUSY" | "CAPPED" | "CONTRACT_CHANGED" | "HTTP_ERROR" | "NETWORK" | "TIMEOUT" | "TOO_LARGE" | "UNREADABLE";
+            /** @enum {string} */
+            state: "ANSWERED" | "PARTIAL" | "UNAVAILABLE";
+            /** Format: int32 */
+            totalAtSource: number;
+        };
+        PublicPriceTriageRequest: {
+            /** Format: uuid */
+            queryId: string;
+            recordIds: string[];
+        };
+        PublicPriceTriageResponse: {
+            message?: string;
+            /** @enum {string} */
+            state: "BUDGET_EXHAUSTED" | "BUSY" | "DISABLED" | "DONE" | "FAILED" | "UNAVAILABLE";
+            verdicts: components["schemas"]["PublicPriceVerdictView"][];
+        };
+        PublicPriceTriageView: {
+            byRule: boolean;
+            missing?: string;
+            note?: string;
+            /** @enum {string} */
+            reason: "COMPATIBLE_PRODUCT" | "DIFFERENT_SCOPE" | "DIFFERENT_SPECIFICATION" | "DIFFERENT_UNIT" | "INSUFFICIENT_DESCRIPTION" | "KIT_OR_BUNDLE" | "SAME_OBJECT";
+            undetermined: boolean;
+            /** @enum {string} */
+            verdict: "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
+        };
+        PublicPriceVerdictView: {
+            byRule: boolean;
+            missing?: string;
+            note?: string;
+            /** @enum {string} */
+            reason: "COMPATIBLE_PRODUCT" | "DIFFERENT_SCOPE" | "DIFFERENT_SPECIFICATION" | "DIFFERENT_UNIT" | "INSUFFICIENT_DESCRIPTION" | "KIT_OR_BUNDLE" | "SAME_OBJECT";
+            recordId: string;
+            undetermined: boolean;
+            /** @enum {string} */
+            verdict: "COMPATIBLE" | "DOUBTFUL" | "INCOMPATIBLE";
+        };
         PublishTemplateRequest: {
             bodySizePt: number;
             /** @enum {string} */
@@ -5091,6 +6627,26 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
+        };
+        PublishedReferenceRequest: {
+            /** @enum {string} */
+            charges?: "EXCLUDED" | "WITHOUT_RELIEF" | "WITH_RELIEF";
+            code?: string;
+            /** @enum {string} */
+            kind: "FEDERAL_TABLE" | "MEDIA" | "SICRO" | "SINAPI" | "WEBSITE";
+            month?: string;
+            title?: string;
+            uf?: string;
+            url?: string;
+        };
+        PurchaseConditionResponse: {
+            /** @enum {string} */
+            documentType?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            /** @enum {string} */
+            field: "DELIVERY_DEADLINE" | "DELIVERY_PLACE" | "PAYMENT" | "WARRANTY";
+            sectionCode?: string;
+            sectionTitle?: string;
+            value: string;
         };
         QuantityEstimateRequest: {
             margin?: number;
@@ -5291,6 +6847,7 @@ export interface components {
         ReadingProposal: {
             /** Format: int32 */
             alreadyRecordedItem?: number;
+            conditionNotice?: string;
             conditionedByHomologation: boolean;
             conditionsProgress: boolean;
             excerpt: string;
@@ -5299,11 +6856,15 @@ export interface components {
             index: number;
             /** Format: int32 */
             page?: number;
+            refersTo: components["schemas"]["ReferredItem"][];
+            sectionSuggested: boolean;
             summary: string;
             /** @enum {string} */
             targetDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             targetSectionCode?: string;
             targetSectionTitle?: string;
+            /** @enum {string} */
+            unplannedDocument?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
         };
         Reason: {
             findings: components["schemas"]["FindingLink"][];
@@ -5315,6 +6876,7 @@ export interface components {
         };
         RecordFactsView: {
             appropriationInRecord: boolean;
+            otherPieces: string[];
             requestedInRecord: components["schemas"]["DocumentInRecordView"][];
             similarAttended: components["schemas"]["SimilarFindingView"][];
         };
@@ -5322,6 +6884,24 @@ export interface components {
             replacedByFile: boolean;
             sectionCode: string;
             title: string;
+        };
+        ReferenceCityRequest: {
+            /** Format: int32 */
+            cityCode: number;
+        };
+        ReferenceCityResponse: {
+            city?: components["schemas"]["MunicipalityView"];
+        };
+        ReferredItem: {
+            item: string;
+            manifestation: string;
+            /** Format: uuid */
+            manifestationId: string;
+            /** Format: int32 */
+            position?: number;
+            /** @enum {string} */
+            status?: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
+            text?: string;
         };
         RefusedItem: {
             /** Format: uuid */
@@ -5417,6 +6997,96 @@ export interface components {
         ReorderSectionsRequest: {
             sectionCodesInOrder: string[];
         };
+        ReplacedItemView: {
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            total: number;
+            unit?: string;
+        };
+        RequestOutcome: {
+            kind: string;
+            note?: string;
+            /** Format: date */
+            on: string;
+            proposalSigner?: string;
+        };
+        RequestSending: {
+            channel: string;
+            channelLabel: string;
+            note?: string;
+            /** Format: date */
+            sentOn: string;
+        };
+        RequestedItem: {
+            description: string;
+            /** Format: uuid */
+            itemId: string;
+            quantity: number;
+            unit?: string;
+        };
+        Research: {
+            code: string;
+            legalBasis: string;
+            message: string;
+        };
+        ResearchComplianceResponse: {
+            approvalLine: boolean;
+            canFinalize: boolean;
+            ceilings: components["schemas"]["MedicineCeilingView"][];
+            elements: components["schemas"]["ResearchElement"][];
+            findings: components["schemas"]["ResearchFinding"][];
+            norm: components["schemas"]["EffectiveNormView"];
+            /** @enum {string} */
+            suggestedMethod?: "LOWEST" | "MEAN" | "MEDIAN";
+            unionVoluntaryTransfer?: boolean;
+        };
+        ResearchElement: {
+            applicable: boolean;
+            number: string;
+            pending: boolean;
+            title: string;
+        };
+        ResearchFinding: {
+            element: string;
+            item?: string;
+            /** Format: uuid */
+            itemId?: string;
+            justification?: components["schemas"]["JustificationView"];
+            legalBasis: string;
+            /** @enum {string} */
+            level: "BLOCK" | "JUSTIFY" | "WARN";
+            message: string;
+            open: boolean;
+            /** @enum {string} */
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "ORIGIN_NOT_CHECKED" | "ORIGIN_NOT_VALID" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SAME_COMPANY_SUPPLIERS" | "SIMILAR_CONTRACT_OLD" | "SOLE_SOURCE_COMPETITION" | "SUPPLIER_CHOICE" | "SUPPLIER_NOT_IDENTIFIED";
+        };
+        ResearchJustificationRequest: {
+            /** Format: uuid */
+            itemId?: string;
+            /** @enum {string} */
+            rule: "ABOVE_CMED_CEILING" | "BELOW_MINIMUM" | "CEILING_NOT_COMPARED" | "DEVIATING_KEPT" | "DIRECT_FEWER_THAN_THREE" | "DIRECT_QUOTE_OLD" | "HIGH_VARIATION" | "INVOICE_BASE" | "ITEM_NOT_PRICED" | "NO_METHOD" | "NO_SUPPORT_DOCUMENT" | "ORIGIN_NOT_CHECKED" | "ORIGIN_NOT_VALID" | "PANEL_ABOVE_MEDIAN" | "POSSIBLE_SAME_PURCHASE" | "PRICE_FROM_CHOSEN_REGISTRY" | "PRICE_UPDATE_OFF" | "PRICE_UPDATE_UNAVAILABLE" | "PRIORITY_SOURCES" | "PUBLISHED_REFERENCE_OLD" | "REFERENCE_NOT_IDENTIFIED" | "REQUEST_WITHOUT_OUTCOME" | "SAME_COMPANY_SUPPLIERS" | "SIMILAR_CONTRACT_OLD" | "SOLE_SOURCE_COMPETITION" | "SUPPLIER_CHOICE" | "SUPPLIER_NOT_IDENTIFIED";
+            text?: string;
+        };
+        ResearchNormRequest: {
+            approvalWhenBelowMinimum?: boolean;
+            /** Format: int32 */
+            directQuoteMonths?: number;
+            /** @enum {string} */
+            kind: "IN_65" | "LAW_ONLY" | "ORGANIZATION";
+            /** Format: int32 */
+            minimumPrices?: number;
+            /** Format: uuid */
+            regulationId?: string;
+            /** Format: int32 */
+            researchValidityMonths?: number;
+            /** Format: int32 */
+            similarContractMonths?: number;
+        };
+        ResearchNormResponse: {
+            configured?: components["schemas"]["NormParameters"];
+            effective: components["schemas"]["EffectiveNormView"];
+        };
         ResponseDispatchBoardRowResponse: {
             attendance: string;
             excerpt: string;
@@ -5451,9 +7121,11 @@ export interface components {
             /** Format: int32 */
             findingsTotal: number;
             items: components["schemas"]["ResponseDispatchDraftItemResponse"][];
+            notice?: string;
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ResponseDispatchFileResponse: {
             /** Format: int64 */
@@ -5472,8 +7144,10 @@ export interface components {
             text: string;
             /** Format: int32 */
             version: number;
+            warning?: string;
         };
         ResponseDispatchRequest: {
+            confidentialAcknowledged?: boolean;
             /** Format: int32 */
             expectedVersion?: number;
             text?: string;
@@ -5531,9 +7205,17 @@ export interface components {
             document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
             documentLabel: string;
             earlierLabel: string;
+            /** @enum {string} */
+            earlierStatus: "ATTENDED" | "NOT_ACCEPTED" | "OPEN";
             findingId: string;
             label: string;
             sectionTitle: string;
+        };
+        ReuseOrigin: {
+            /** @enum {string} */
+            documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            hash: string;
+            sectionCode: string;
         };
         Round: {
             /** Format: date */
@@ -5558,7 +7240,30 @@ export interface components {
             content?: string;
             dispensationJustification?: string;
             resolvedData?: string[];
+            reuses?: components["schemas"]["ReuseOrigin"][];
             technicalReview?: string;
+        };
+        Search: {
+            catalogKind?: string;
+            /** Format: int32 */
+            found: number;
+            /** Format: date */
+            from: string;
+            item: string;
+            /** Format: uuid */
+            itemId: string;
+            query: string;
+            scope?: string;
+            /** Format: date-time */
+            searchedAt: string;
+            searchedBy?: string;
+            source: string;
+            sourceLabel: string;
+            sphere?: string;
+            state: string;
+            /** Format: date */
+            to: string;
+            uf?: string;
         };
         Section: {
             code: string;
@@ -5584,6 +7289,14 @@ export interface components {
             message: string;
             passage?: string;
         };
+        SectionRead: {
+            /** @enum {string} */
+            document: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            hash: string;
+            partial: boolean;
+            sectionCode: string;
+            title: string;
+        };
         SectionResponseView: {
             aiSuggestions: string[];
             content: string;
@@ -5600,6 +7313,7 @@ export interface components {
             parentSectionCode?: string;
             /** Format: int32 */
             position: number;
+            pricesOutdated: boolean;
             regulationNotices: components["schemas"]["RegulationNoticeView"][];
             required: boolean;
             resolved: boolean;
@@ -5607,6 +7321,23 @@ export interface components {
             title: string;
             topics: string[];
             verification?: components["schemas"]["SectionVerificationView"];
+        };
+        SectionReuseResponse: {
+            changed: boolean;
+            /** Format: date-time */
+            copiedAt?: string;
+            copiedBy?: string;
+            copiedText?: string;
+            hash?: string;
+            previousProcess?: string;
+            readByAi: boolean;
+            sectionCode: string;
+            /** @enum {string} */
+            sourceDocumentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            sourceLabel: string;
+            sourceSectionCode: string;
+            sourceTitle: string;
+            text?: string;
         };
         SectionText: {
             code: string;
@@ -5636,7 +7367,7 @@ export interface components {
         };
         SegmentationAiDetection: {
             /** @enum {string} */
-            kind: "CPF" | "EMAIL" | "OAB" | "PHONE";
+            kind: "BANK_ACCOUNT" | "CPF" | "EMAIL" | "OAB" | "PHONE" | "REGISTRATION" | "RG";
             value: string;
         };
         SegmentationAiPreviewResponse: {
@@ -5673,6 +7404,15 @@ export interface components {
             sent: number[];
             suggestions: components["schemas"]["SegmentationAiSuggestion"][];
             truncated: number[];
+            unplaced: components["schemas"]["SegmentationAiUnplaced"][];
+        };
+        SegmentationAiUnplaced: {
+            /** Format: int32 */
+            block: number;
+            /** @enum {string} */
+            cause: "HAS_CONTENT" | "NOT_READ" | "NO_SUGGESTION" | "START_NOT_FOUND" | "SUBJECT_CONFLICT" | "UNKNOWN_SECTION";
+            /** Format: int32 */
+            start?: number;
         };
         SessionResponse: {
             activeMembership?: components["schemas"]["MembershipResponse"];
@@ -5706,10 +7446,147 @@ export interface components {
             /** Format: int32 */
             position: number;
         };
+        SimilarIndexView: {
+            /** Format: date-time */
+            lastLoadAt?: string;
+            /** Format: date */
+            loadedThrough?: string;
+            message?: string;
+            /** @enum {string} */
+            state: "EMPTY" | "READY";
+        };
+        SimilarPurchaseCandidateView: {
+            alreadyImported: boolean;
+            blockers: ("INVALID_DISCOUNT" | "PRICE_ABOVE_LIMIT" | "PRICE_BELOW_ONE_CENT")[];
+            buyerCity?: string;
+            buyerName: string;
+            buyerUf?: string;
+            catalogCode?: string;
+            /** @enum {string} */
+            catalogKind: "MATERIAL" | "SERVICE";
+            controlNumber: string;
+            description?: string;
+            estimatedUnitPrice?: number;
+            importable: boolean;
+            /** Format: int32 */
+            itemNumber: number;
+            marks: ("HIGHEST_DISCOUNT" | "JUDICIAL_PURCHASE" | "NATURAL_PERSON_SUPPLIER" | "NO_UNIT" | "PRICE_FAR_FROM_ESTIMATE" | "PRICE_FAR_FROM_OTHERS" | "PRICE_ROUNDED_BY_SOURCE" | "QUANTITY_ONE" | "REGISTRY_IN_FORCE" | "REPEATED_ITEM_IN_PURCHASE" | "RESULT_BEFORE_PUBLICATION" | "RESULT_DATE_OUTSIDE_WINDOW" | "SITUATION_NOT_CHECKED" | "UNIT_DIFFERS_FROM_ITEM" | "UNIT_WITHOUT_SIZE")[];
+            /** Format: int32 */
+            matchedTerms: number;
+            ownPurchase: boolean;
+            /** @enum {string} */
+            proximity?: "CITY" | "COUNTRY" | "REGION" | "STATE";
+            publicLink: string;
+            /** Format: date */
+            purchaseDate: string;
+            purchaseObject?: string;
+            quantity?: number;
+            recordId: string;
+            registry?: components["schemas"]["SimilarRegistryView"];
+            /** Format: date */
+            resultDate: string;
+            sourcePrice: number;
+            sourceUnit?: string;
+            sphere?: string;
+            supplierDocument?: string;
+            supplierName?: string;
+            triage?: components["schemas"]["PublicPriceTriageView"];
+            unitPrice: number;
+        };
+        SimilarPurchaseImportItem: {
+            recordId: string;
+            unitEquivalenceDeclared: boolean;
+        };
+        SimilarPurchaseImportRequest: {
+            candidates: components["schemas"]["SimilarPurchaseImportItem"][];
+        };
+        SimilarPurchaseTriageRequest: {
+            recordIds: string[];
+        };
+        SimilarPurchasesResponse: {
+            candidates: components["schemas"]["SimilarPurchaseCandidateView"][];
+            /** Format: date */
+            from: string;
+            index: components["schemas"]["SimilarIndexView"];
+            item: components["schemas"]["PublicPriceItemView"];
+            /** @enum {string} */
+            kind?: "MATERIAL" | "SERVICE";
+            near?: components["schemas"]["MunicipalityView"];
+            query: string;
+            /** Format: date */
+            registriesSince?: string;
+            /** Format: date */
+            registriesThrough?: string;
+            /** @enum {string} */
+            scope?: "OWN" | "REGISTRY";
+            /** @enum {string} */
+            sphere?: "FEDERAL" | "MUNICIPAL" | "STATE";
+            terms: string[];
+            /** Format: int32 */
+            termsRequired: number;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            totalCandidates: number;
+            triageAvailable: boolean;
+            uf?: string;
+        };
+        SimilarRegistryItemView: {
+            adhesion?: boolean;
+            ataControlNumber: string;
+            label: string;
+            link: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil: string;
+        };
+        SimilarRegistryView: {
+            /** @enum {string} */
+            adhesion: "ACCEPTED" | "MIXED" | "NOT_INFORMED" | "REFUSED";
+            /** Format: date */
+            firstEnd: string;
+            /** Format: date */
+            lastEnd: string;
+            registries: components["schemas"]["SimilarRegistryItemView"][];
+            /** Format: int32 */
+            total: number;
+        };
+        SolutionItemInput: {
+            calculation?: string;
+            catalogCode?: string;
+            description: string;
+            quantity: number;
+            replaces?: string[];
+            unit: string;
+        };
+        SolutionItemView: {
+            assumptions: string[];
+            calculation?: string;
+            catalogCode?: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            quantity: number;
+            replaces: components["schemas"]["ReplacedItemView"][];
+            unit: string;
+            warnings: string[];
+        };
+        SolutionItemsRequest: {
+            items: components["schemas"]["SolutionItemInput"][];
+        };
+        SolutionProposalResponse: {
+            items: components["schemas"]["ProposedItem"][];
+            warnings: string[];
+        };
         SortObject: {
             empty?: boolean;
             sorted?: boolean;
             unsorted?: boolean;
+        };
+        SourcedLine: {
+            sources: string[];
+            text: string;
         };
         StaffMemberResponse: {
             cpf: string;
@@ -5718,6 +7595,14 @@ export interface components {
             jobTitle?: string;
             name: string;
             registrationNumber?: string;
+        };
+        Statement: {
+            /** @enum {string} */
+            documentType?: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+            sectionCode?: string;
+            sectionTitle?: string;
+            sentence: string;
+            value: string;
         };
         StructureModelOption: {
             code: string;
@@ -5746,6 +7631,20 @@ export interface components {
             title: string;
             version: string;
         };
+        SuggestedSupplier: {
+            alreadyQuoted: boolean;
+            alreadyRequested: boolean;
+            document: string;
+            lastBuyer: string;
+            lastCity?: string;
+            lastUf?: string;
+            /** Format: date */
+            lastWin: string;
+            name: string;
+            proximity?: string;
+            /** Format: int32 */
+            wins: number;
+        };
         Summary: {
             code: string;
             description: string;
@@ -5757,6 +7656,82 @@ export interface components {
             source: string;
             title: string;
             version: string;
+        };
+        SupplierProposalRequest: {
+            note?: string;
+            prices?: components["schemas"]["ProposalPriceRequest"][];
+            /** Format: date */
+            proposalDate?: string;
+            signer?: string;
+            supplierDocument?: string;
+            /** Format: date */
+            validUntil?: string;
+        };
+        SupplierRequestDraftRequest: {
+            choiceNote?: string;
+            deliveryDeadline?: string;
+            deliveryPlace?: string;
+            itemIds?: string[];
+            otherConditions?: string;
+            payment?: string;
+            reasons?: ("ACTIVE_IN_FIELD" | "PRIOR_SUPPLIER" | "REGISTERED" | "SERVES_CITY")[];
+            replyTo?: string;
+            /** Format: date */
+            responseDeadline?: string;
+            supplierDocument?: string;
+            supplierEmail?: string;
+            supplierName?: string;
+            supplierPhone?: string;
+            warranty?: string;
+        };
+        SupplierRequestNoResponseRequest: {
+            /** @enum {string} */
+            kind?: "ANSWERED" | "DECLINED" | "NO_ANSWER";
+            note?: string;
+            /** Format: date */
+            on?: string;
+        };
+        SupplierRequestResponse: {
+            choiceNote?: string;
+            choiceText: string;
+            deliveryDeadline: string;
+            deliveryPlace: string;
+            files: components["schemas"]["LetterFileView"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            issuedOn: string;
+            items: components["schemas"]["RequestedItem"][];
+            /** Format: int32 */
+            number: number;
+            otherConditions?: string;
+            outcome?: components["schemas"]["RequestOutcome"];
+            payment: string;
+            quoteIds: string[];
+            reasons: string[];
+            replyTo: string;
+            /** Format: date */
+            responseDeadline: string;
+            sending?: components["schemas"]["RequestSending"];
+            signerName: string;
+            status: string;
+            supplierDocument?: string;
+            supplierEmail?: string;
+            supplierName: string;
+            supplierPhone?: string;
+            warranty?: string;
+        };
+        SupplierRequestSendingRequest: {
+            /** @enum {string} */
+            channel?: "EMAIL" | "IN_PERSON" | "OTHER" | "PROTOCOL";
+            note?: string;
+            /** Format: date */
+            sentOn?: string;
+        };
+        SupplierSuggestionsResponse: {
+            indexEmpty: boolean;
+            nearCity?: string;
+            suppliers: components["schemas"]["SuggestedSupplier"][];
         };
         Target: {
             /** Format: int32 */
@@ -5805,6 +7780,7 @@ export interface components {
             /** Format: int32 */
             page: number;
             text: string;
+            unread: boolean;
         };
         TransferUserOrganizationRequest: {
             confirmed: boolean;
@@ -5815,6 +7791,16 @@ export interface components {
             reason: string;
             /** Format: uuid */
             sourceOrganizationId: string;
+        };
+        UncoveredParagraph: {
+            excerpt: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            paragraph: number;
+        };
+        UnionTransferRequest: {
+            unionVoluntaryTransfer?: boolean;
         };
         Update: {
             description?: string;
@@ -5926,6 +7912,13 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE" | "PENDING_ACTIVATION";
         };
+        ValueComparisonResponse: {
+            contract: number;
+            difference: number;
+            partial: boolean;
+            percent?: number;
+            planned: number;
+        };
         Values: {
             cited: components["schemas"]["CitedValue"][];
             diverge: boolean;
@@ -6007,7 +8000,7 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                action?: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
+                action?: "AI_BUDGET_DEFINED" | "AI_DOCUMENTARY_BASE_USED" | "AI_EXTERNAL_PROCESSING_ACKNOWLEDGED" | "AI_GUIDANCE_BLOCKED" | "AI_GUIDANCE_USED" | "AI_PROPOSAL_ACCEPTED" | "AI_PROPOSAL_REJECTED" | "AUTHORITY_DECISION_UNDONE" | "BUDGET_APPROPRIATION_DECLARED" | "BUDGET_APPROPRIATION_REMOVED" | "BUDGET_APPROPRIATION_UPDATED" | "BUNDLE_EXPORTED" | "CONTRACTING_CONTEXTS_CONFIRMED" | "DEPARTMENT_CREATED" | "DEPARTMENT_DEACTIVATED" | "DEPARTMENT_UPDATED" | "DFD_ATTACHED" | "DFD_REMOVED" | "DFD_UPDATED" | "DOCUMENT_COHERENCE_NOTICE_ACKNOWLEDGED" | "DOCUMENT_DOWNLOADED" | "DOCUMENT_EXTERNAL_PIECE_NUMBER_CHANGED" | "DOCUMENT_EXTERNAL_RECTIFICATION_APPLIED" | "DOCUMENT_EXTERNAL_RECTIFICATION_ATTACHED" | "DOCUMENT_EXTERNAL_VERSION_ATTACHED" | "DOCUMENT_FINALIZED" | "DOCUMENT_GENERATED" | "DOCUMENT_MODEL_JUSTIFIED" | "DOCUMENT_REGULATION_NOTICE_KEPT" | "DOCUMENT_SEGMENTATION_CONFIRMED" | "DOCUMENT_STRUCTURE_CHANGED" | "DOCUMENT_WARNING_ACKNOWLEDGED" | "EXTERNAL_STORAGE_LIMIT_DEFINED" | "FINDING_CHECKED" | "FINDING_EXCLUDED" | "FINDING_RECORDED" | "FINDING_REOPENED" | "FINDING_RESOLVED" | "FINDING_UPDATED" | "LOGIN_FAILED" | "LOGIN_SUCCEEDED" | "MANIFESTATION_ATTACHED" | "MANIFESTATION_EXCLUDED" | "MANIFESTATION_UPDATED" | "MARKET_ALTERNATIVE_RECORDED" | "MARKET_ALTERNATIVE_REMOVED" | "MARKET_ALTERNATIVE_UPDATED" | "NOTICE_PUBLICATION_DECLARED" | "ORGANIZATION_CREATED" | "ORGANIZATION_DEACTIVATED" | "ORGANIZATION_LETTERHEAD_UPDATED" | "ORGANIZATION_UPDATED" | "OTHER_PIECE_ATTACHED" | "OTHER_PIECE_RETIRED" | "OTHER_PIECE_UPDATED" | "PASSWORD_RESET_COMPLETED" | "PASSWORD_RESET_REQUESTED" | "PATH_ASSESSED" | "PATH_CHOSEN" | "PCA_IMPORTED" | "PRICE_QUOTE_RECORDED" | "PRICE_QUOTE_REMOVED" | "PRICE_QUOTE_UPDATED" | "PROCESS_ARCHIVED" | "PROCESS_ARCHIVE_SUGGESTED" | "PROCESS_CHECK_JUSTIFIED" | "PROCESS_RESTARTED_FROM" | "PROCESS_SANITATION_ORDERED" | "PROCUREMENT_PROCESS_CLOSED" | "PROCUREMENT_PROCESS_CREATED" | "PROCUREMENT_PROCESS_IMPORTED" | "PROCUREMENT_PROCESS_REOPENED" | "PROCUREMENT_PROCESS_UPDATED" | "REGULATION_ADDED" | "REGULATION_FILE_REPLACED" | "REGULATION_REINSTATED" | "REGULATION_REMOVED" | "REGULATION_REVOKED" | "REGULATION_UPDATED" | "RESPONSE_DISPATCH_GENERATED" | "SECTION_DISPENSED" | "SECTION_WRITTEN" | "STRUCTURE_MODEL_DEACTIVATED" | "STRUCTURE_MODEL_PUBLISHED" | "TEMPLATE_PUBLISHED" | "USER_CPF_REVEALED" | "USER_CREATED" | "USER_DEACTIVATED" | "USER_ORGANIZATION_TRANSFERRED" | "USER_PASSWORD_RESET" | "USER_UPDATED";
                 actorId?: string;
                 from?: string;
                 page?: number;
@@ -6181,6 +8174,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AuthenticationResponse"];
+                };
+            };
+        };
+    };
+    searchCatalogItems: {
+        parameters: {
+            query?: {
+                code?: null | string;
+                includeInactive?: boolean;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                limit?: number | null;
+                query?: null | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogItemsResponse"];
                 };
             };
         };
@@ -7125,6 +9144,161 @@ export interface operations {
             };
         };
     };
+    municipalities: {
+        parameters: {
+            query?: {
+                query?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MunicipalitiesResponse"];
+                };
+            };
+        };
+    };
+    ownBuyers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OwnBuyersResponse"];
+                };
+            };
+        };
+    };
+    changeOwnBuyers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnBuyersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OwnBuyersResponse"];
+                };
+            };
+        };
+    };
+    referenceCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceCityResponse"];
+                };
+            };
+        };
+    };
+    changeReferenceCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceCityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceCityResponse"];
+                };
+            };
+        };
+    };
+    researchNorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchNormResponse"];
+                };
+            };
+        };
+    };
+    changeResearchNorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchNormRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchNormResponse"];
+                };
+            };
+        };
+    };
     analyse: {
         parameters: {
             query?: never;
@@ -7391,6 +9565,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProcurementProcessResponse"];
+                };
+            };
+        };
+    };
+    contractValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContractValueResponse"];
                 };
             };
         };
@@ -7665,6 +9861,32 @@ export interface operations {
             };
         };
     };
+    declarePriceUpdateIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceUpdateIndexRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceReferenceResponse"];
+                };
+            };
+        };
+    };
     quotes: {
         parameters: {
             query?: never;
@@ -7761,6 +9983,56 @@ export interface operations {
             };
         };
     };
+    disregardQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceQuoteDisregardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    reconsiderQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
     quoteFile: {
         parameters: {
             query?: never;
@@ -7810,6 +10082,78 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    originRecord: {
+        parameters: {
+            query?: {
+                kind?: "PRICE_RECORD" | "RESULT_CHECK";
+            };
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    removeQuoteWithReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PriceQuoteRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    priceReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceReferenceResponse"];
                 };
             };
         };
@@ -7883,6 +10227,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    alternativePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativePricesResponse"][];
+                };
+            };
+        };
+    };
+    alternativeSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativeSourceResponse"][];
+                };
             };
         };
     };
@@ -8003,6 +10391,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    listAtaReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AtaReadingResponse"][];
                 };
             };
         };
@@ -8155,6 +10565,125 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BundleResponseOptionResponse"][];
+                };
+            };
+        };
+    };
+    processCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcessCheckResponse"][];
+                };
+            };
+        };
+    };
+    justifyProcessCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessCheckJustificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcessCheckResponse"][];
+                };
+            };
+        };
+    };
+    confidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
+                };
+            };
+        };
+    };
+    declareConfidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfidentialBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
+                };
+            };
+        };
+    };
+    liftConfidentialBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConfidentialBudgetResponse"];
                 };
             };
         };
@@ -8924,6 +11453,29 @@ export interface operations {
             };
         };
     };
+    sectionReuseChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
     addSection: {
         parameters: {
             query?: never;
@@ -9325,6 +11877,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    sectionReuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
+    keepSectionReuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+                sectionCode: string;
+                sourceDocumentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                sourceSectionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SectionReuseResponse"][];
                 };
             };
         };
@@ -9764,6 +12366,280 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestationFindingResponse"];
+                };
+            };
+        };
+    };
+    instrumentDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstrumentDecisionsBody"];
+                };
+            };
+        };
+    };
+    saveInstrumentDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstrumentDecisionsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstrumentDecisionsBody"];
+                };
+            };
+        };
+    };
+    suggestCatalogCodes: {
+        parameters: {
+            query?: {
+                kind?: "MATERIAL" | "SERVICE" | null;
+                query?: null | string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogSuggestionsResponse"];
+                };
+            };
+        };
+    };
+    searchPublicPrices: {
+        parameters: {
+            query?: {
+                base?: "COMPRAS_GOV_PRICE_SEARCH" | "HEALTH_PRICE_BANK" | "PNCP_INDEX" | null;
+                catalogCode?: null | string;
+                catalogKind?: "MATERIAL" | "SERVICE" | null;
+                from?: null | string;
+                page?: number | null;
+                size?: number | null;
+                sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceSearchResponse"];
+                };
+            };
+        };
+    };
+    importPublicPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicPriceImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceImportResponse"];
+                };
+            };
+        };
+    };
+    triagePublicPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicPriceTriageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceTriageResponse"];
+                };
+            };
+        };
+    };
+    searchSimilarPurchases: {
+        parameters: {
+            query?: {
+                from?: null | string;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                query?: null | string;
+                scope?: "OWN" | "REGISTRY" | null;
+                size?: number | null;
+                sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SimilarPurchasesResponse"];
+                };
+            };
+        };
+    };
+    createAlternativeFromPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlternativeFromPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativeSourceResponse"];
+                };
+            };
+        };
+    };
+    importSimilarPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarPurchaseImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceImportResponse"];
+                };
+            };
+        };
+    };
+    triageSimilarPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimilarPurchaseTriageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicPriceTriageResponse"];
                 };
             };
         };
@@ -10584,6 +13460,208 @@ export interface operations {
             };
         };
     };
+    acceptAtaReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtaReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AtaReadingResponse"][];
+                };
+            };
+        };
+    };
+    removeAtaReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveSolutionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolutionItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketAlternativeResponse"];
+                };
+            };
+        };
+    };
+    proposeSolutionItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SolutionProposalResponse"];
+                };
+            };
+        };
+    };
+    searchAlternativePurchases: {
+        parameters: {
+            query: {
+                from?: null | string;
+                itemId: string;
+                kind?: "MATERIAL" | "SERVICE" | null;
+                query?: null | string;
+                scope?: "OWN" | "REGISTRY" | null;
+                size?: number | null;
+                sphere?: "FEDERAL" | "MUNICIPAL" | "STATE" | null;
+                to?: null | string;
+                uf?: null | string;
+            };
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SimilarPurchasesResponse"];
+                };
+            };
+        };
+    };
+    linkAlternativePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlternativePurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlternativePricesResponse"];
+                };
+            };
+        };
+    };
+    unlinkAlternativePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alternativeId: string;
+                processId: string;
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    marketExamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketExamplesResponse"];
+                };
+            };
+        };
+    };
     declareNoticePublication: {
         parameters: {
             query?: never;
@@ -10879,6 +13957,495 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PcaVerificationResponse"];
+                };
+            };
+        };
+    };
+    suggestPcaItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PcaSuggestionsResponse"];
+                };
+            };
+        };
+    };
+    recheckPriceOrigin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceQuoteResponse"];
+                };
+            };
+        };
+    };
+    compliance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    saveMedicineCeiling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineCeilingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    removeMedicineCeiling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    justify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchJustificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    searches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceSearchHistoryResponse"];
+                };
+            };
+        };
+    };
+    supplierRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"][];
+                };
+            };
+        };
+    };
+    createSupplierRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequestDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    updateSupplierRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequestDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    removeSupplierRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    letter: {
+        parameters: {
+            query?: {
+                format?: null | string;
+            };
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    recordNoResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequestNoResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    undoOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    recordResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    dados: components["schemas"]["SupplierProposalRequest"];
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    recordSending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequestSendingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    undoSending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierRequestResponse"];
+                };
+            };
+        };
+    };
+    suggestions: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierSuggestionsResponse"];
+                };
+            };
+        };
+    };
+    answerUnionTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnionTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResearchComplianceResponse"];
+                };
+            };
+        };
+    };
+    purchaseConditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseConditionResponse"][];
                 };
             };
         };

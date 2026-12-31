@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
   Button,
@@ -41,9 +41,15 @@ import {
   useSecoes,
   useServidoresDoOrgao,
   useSessao,
+  useRetificacoesExternas,
   useVersoesExternas,
+  useValorDaContratacao,
 } from "@/lib/api/hooks"
+import { ConferenciaDoProcesso } from "@/components/processos/conferencia-do-processo"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { ConciliacaoDeValores } from "@/components/processos/conciliacao-de-valores"
+import { EscolhasDoEditalDoProcesso } from "@/components/processos/escolhas-do-edital"
+import { OrcamentoSigilosoDoProcesso } from "@/components/processos/orcamento-sigiloso"
 import { ArquivamentoSugerido } from "@/components/processos/arquivamento-sugerido"
 import { AvisoDaSituacao } from "@/components/processos/aviso-da-situacao"
 import { ResumoDaEstimativa } from "@/components/processos/resumo-da-estimativa"
@@ -61,9 +67,11 @@ import { OutrasPecasDoProcesso } from "@/components/processos/outras-pecas-do-pr
 import { ItensDaDemanda } from "@/components/processos/itens-da-demanda"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-obrigatorios"
+import { ANCORA_DA_REABERTURA, ReaberturaDoProcesso } from "@/components/processos/reabertura-do-processo"
 import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   CATALOGO,
   agruparAnexos,
@@ -123,6 +131,81 @@ import {
   type TipoDocumento,
 } from "@/lib/types"
 
+/** Por quanto tempo a capa segue levando ao cartão depois de o processo carregar. */
+const JANELA_DA_ROLAGEM_MS = 4_000
+
+/** O que diz que a pessoa assumiu a página: daí em diante a capa não rola mais sozinha. */
+const GESTOS_DA_PESSOA = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+
+/**
+ * Rola até o cartão "Reabrir Processo" quando a URL traz a âncora dele.
+ *
+ * <p>É o endereço do link "Abrir o Processo" do aviso do processo encerrado, na Cotação. O cartão só
+ * existe depois de o processo carregar, e a âncora do navegador já passou: sem isto a pessoa cairia
+ * no topo da capa, com o cartão perto do fim. Sem o cartão (processo em andamento, ou encerrado pela
+ * decisão da autoridade) nada rola. Quem pede menos movimento ao sistema vai direto, sem animação.
+ *
+ * <p>O cartão aparece antes do que fica acima dele: os valores, a demanda, as manifestações e as
+ * outras peças têm consulta própria e empurram o cartão para baixo quando chegam. Por isso a capa
+ * rola de novo cada vez que o cartão muda de lugar dentro dela, por alguns segundos, e para assim
+ * que a pessoa rola, toca, clica ou usa o teclado. Sem `ResizeObserver` no navegador, rola uma vez.
+ */
+function useRolarAteAReabertura(carregado: boolean) {
+  useEffect(() => {
+    if (!carregado || window.location.hash !== `#${ANCORA_DA_REABERTURA}`) return
+    const cartao = document.getElementById(ANCORA_DA_REABERTURA)
+    if (cartao === null) return
+    const reduzido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const rolar = () => cartao.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "center" })
+    rolar()
+
+    const capa = cartao.parentElement
+    if (capa === null || typeof ResizeObserver === "undefined") return
+    // A distância do cartão ao topo da capa: só muda quando muda a altura do que está acima dele.
+    const distancia = () => cartao.getBoundingClientRect().top - capa.getBoundingClientRect().top
+    let ultima = distancia()
+    const observador = new ResizeObserver(() => {
+      const agora = distancia()
+      if (agora === ultima) return
+      ultima = agora
+      rolar()
+    })
+    let prazo = 0
+    const parar = () => {
+      observador.disconnect()
+      window.clearTimeout(prazo)
+      for (const gesto of GESTOS_DA_PESSOA) window.removeEventListener(gesto, parar)
+    }
+    prazo = window.setTimeout(parar, JANELA_DA_ROLAGEM_MS)
+    for (const gesto of GESTOS_DA_PESSOA) window.addEventListener(gesto, parar, { passive: true })
+    observador.observe(capa)
+    return parar
+  }, [carregado])
+}
+
+/**
+ * O documento retificado fora da plataforma, que vira a versão seguinte (ADR-117 do back-end). Encerrado o processo,
+ * o botão fica só onde há arquivo enviado: é por ele que se baixa (§183).
+ */
+function RetificadoFora({
+  processoId,
+  tipo,
+  encerrado,
+}: {
+  processoId: string
+  tipo: TipoDocumento
+  encerrado: boolean
+}) {
+  const router = useRouter()
+  const enviados = useRetificacoesExternas(encerrado ? processoId : "", tipo)
+  if (encerrado && !enviados.data?.length) return null
+  return (
+    <Button size="sm" variant="ghost" onClick={() => router.push(rotaDoRetificadoFora(processoId, tipo))}>
+      Retificado Fora
+    </Button>
+  )
+}
+
 export default function HubProcesso() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -130,6 +213,8 @@ export default function HubProcesso() {
   const processoId = searchParams.get("id") ?? ""
 
   const processo = useProcesso(processoId)
+  const valorDaContratacao = useValorDaContratacao(processoId)
+  useRolarAteAReabertura(processo.data != null)
   const documentos = useDocumentos()
   const { data: tenant } = useConfigTenant()
   const atualizar = useAtualizarProcesso()
@@ -163,7 +248,10 @@ export default function HubProcesso() {
   // O anexo de fora aberto: a revisão nova, ou a versão anterior que ficou de fora (ADR-140 do back-end).
   const [anexandoDeFora, setAnexandoDeFora] = useState<{ tipo: TipoDocumento; anterior: boolean } | null>(null)
 
-  const [editando, setEditando] = useState(false)
+  // Encerrado, o servidor da API recusa toda escrita: a capa só mostra, e reabrir é o caminho (§183).
+  const encerrado = processo.data?.status === "concluido"
+  const [emEdicao, setEditando] = useState(false)
+  const editando = emEdicao && !encerrado
   // Os tópicos que cada natureza traz ao ETP, para a dica da escolha, e os
   // contextos declarados, que a edição da capa grava junto (ADR-061).
   const contextos = useContextosDaContratacao(processoId)
@@ -260,16 +348,16 @@ export default function HubProcesso() {
     capaSalva ?? capaNaTela,
     preencherCapa,
   )
-  useAbrirComRascunho(capaSalva && !contextos.isPending ? chaveDaCapa : null, abrirEdicao)
+  useAbrirComRascunho(capaSalva && !encerrado && !contextos.isPending ? chaveDaCapa : null, abrirEdicao)
   // A justificativa do encerramento digitada e não enviada reabre a janela (§150).
   const chaveDoEncerramento = `encerramento:${processoId}`
   useAbrirComRascunho(
-    processo.data && processo.data.status !== "concluido" ? chaveDoEncerramento : null,
+    processo.data && !encerrado ? chaveDoEncerramento : null,
     () => setConfirmandoEncerramento(true),
   )
   // O anexo de fora com autor, data ou peça digitados volta aberto no documento certo (§150).
   useAbrirOQueTemRascunho(
-    processo.data && processo.data.status !== "concluido"
+    processo.data && !encerrado
       ? processo.data.documentos.flatMap((tipo) => [
           { tipo, anterior: false },
           { tipo, anterior: true },
@@ -322,7 +410,6 @@ export default function HubProcesso() {
       : impactoTrocaModalidade(proc.modalidade, novaModalidade, proc.documentos, tiposGeradosAgora, formas)
 
   const trocaDeModalidade = novaModalidade !== null && impacto !== null && houveTroca(proc.modalidade, novaModalidade, formas)
-  const encerrado = proc.status === "concluido"
   const pendente = atualizar.isPending || confirmarContextos.isPending
   // Moeda em reais, positiva e com duas casas: a máscara do campo já garante o
   // formato, e aqui só falta o maior que zero.
@@ -376,7 +463,7 @@ export default function HubProcesso() {
       })
       const mudaramOsContextos =
         contextosEscolhidos.length !== declarados.length || contextosEscolhidos.some((c) => !declarados.includes(c))
-      if (!encerrado && mudaramOsContextos) {
+      if (mudaramOsContextos) {
         await confirmarContextos.mutateAsync(contextosEscolhidos)
       }
       localDaCapa.concluir()
@@ -429,7 +516,10 @@ export default function HubProcesso() {
   const pendentes = documentosPendentes(proc, tiposGeradosAgora)
   const temPendencia = pendentes.length > 0 || apontamentosAbertos > 0
   const semCobranca = documentosPorFazerSemCobranca(proc, tiposGeradosAgora)
-  const podeEncerrar = proc.status !== "concluido" && proc.documentos.length > 0
+  const podeEncerrar = !encerrado && proc.documentos.length > 0
+  // O encerrado pela decisão da autoridade que arquiva, revoga ou anula não reabre (ADR-125 do
+  // back-end): o caminho dele é o processo novo. O encerrado comum reabre, com o motivo.
+  const podeReabrir = encerrado && desfecho === null
 
   // Pendência não impede: exige justificativa. A plataforma orienta, não trava.
   const encerrarProcesso = (justificativa: string) => {
@@ -484,9 +574,9 @@ export default function HubProcesso() {
     // A versão 0 vem antes da primeira versão: anexar só cabe sem v1 e com o
     // processo aberto, as mesmas regras do servidor.
     const revisoesDeFora = (versoesExternas.data ?? []).filter((v) => v.tipo === tipo)
-    const podeAnexarDeFora = !finalizado && proc.status !== "concluido"
+    const podeAnexarDeFora = !finalizado && !encerrado
     // A versão que ficou de fora entra no histórico também depois da v1: não muda a vigente.
-    const podeAnexarAnterior = proc.status !== "concluido" && revisoesDeFora.length > 0
+    const podeAnexarAnterior = !encerrado && revisoesDeFora.length > 0
     const anexoAberto =
       anexandoDeFora?.tipo === tipo && (anexandoDeFora.anterior ? podeAnexarAnterior : podeAnexarDeFora)
         ? anexandoDeFora
@@ -589,7 +679,7 @@ export default function HubProcesso() {
             processoId={processoId}
             revisoes={revisoesDeFora}
             podeDividir={podeAnexarDeFora}
-            podeCorrigirPeca={proc.status !== "concluido"}
+            podeCorrigirPeca={!encerrado}
           />
         )}
         {anexoAberto && (
@@ -631,7 +721,7 @@ export default function HubProcesso() {
                 Visualizar Documento
               </Button>
               <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
-                Revisar Seções
+                {encerrado ? "Ver Seções" : "Revisar Seções"}
               </Button>
               {/*
                 Leva ao editor, e não a um painel aqui: retificar é mudar o
@@ -639,18 +729,17 @@ export default function HubProcesso() {
                 natureza e a descrição e gerava a versão nova com as seções como
                 estavam, iguais às da anterior (§93).
               */}
-              {proc.status !== "concluido" && (
-                <>
-                  <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
-                    Retificar
-                  </Button>
-                  {/* O documento retificado fora da plataforma vira a versão seguinte (ADR-117 do back-end). */}
-                  <Button size="sm" variant="ghost" onClick={() => router.push(rotaDoRetificadoFora(processoId, tipo))}>
-                    Retificado Fora
-                  </Button>
-                </>
+              {!encerrado && (
+                <Button size="sm" variant="ghost" onClick={() => router.push(`${editorHref}&retificar=1`)}>
+                  Retificar
+                </Button>
               )}
+              <RetificadoFora processoId={processoId} tipo={tipo} encerrado={encerrado} />
             </>
+          ) : encerrado ? (
+            <Button size="sm" variant="secondary" icon={<IconEye size={13} />} onClick={() => router.push(editorHref)}>
+              Ver Seções
+            </Button>
           ) : obrigatoriasOk ? (
             <>
               {/*
@@ -700,7 +789,7 @@ export default function HubProcesso() {
             Com a versão 0 anexada, o documento já é peça dos autos: retirá-lo
             esconderia o arquivo guardado, que seguiria contando no teto.
           */}
-          {!finalizado && revisoesDeFora.length === 0 && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
+          {!encerrado && !finalizado && revisoesDeFora.length === 0 && !ehObrigatorio(proc.modalidade, tipo, proc.formaDaDispensa) && (
             <Button
               size="sm"
               variant="ghost"
@@ -717,6 +806,7 @@ export default function HubProcesso() {
   }
 
   return (
+    <SomenteLeitura value={encerrado}>
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <Link href="/processos" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-text-3 no-underline">
         <span className="rotate-180">
@@ -724,6 +814,26 @@ export default function HubProcesso() {
         </span>
         Voltar aos Processos
       </Link>
+
+      {/* Um aviso só, no topo: o que segue é leitura e download, e o caminho para alterar. */}
+      {encerrado && (
+        <InfoBanner tone={desfecho ? "info" : "success"} className="mb-4">
+          <span>
+            {desfecho ? `Processo ${desfecho.rotulo.toLowerCase()} por decisão da autoridade.` : "Processo encerrado."}
+          </span>{" "}
+          <span>
+            Só leitura e download.
+            {podeReabrir && (
+              <>
+                {" "}
+                <a href={`#${ANCORA_DA_REABERTURA}`} className="font-semibold underline">
+                  Reabrir Processo
+                </a>
+              </>
+            )}
+          </span>
+        </InfoBanner>
+      )}
 
       {/* Cabeçalho do processo */}
       <div className="mb-6 rounded-card border border-border bg-surface p-5">
@@ -784,7 +894,7 @@ export default function HubProcesso() {
               </p>
             )}
           </div>
-          {!editando ? (
+          {encerrado ? null : !editando ? (
             <Button variant="secondary" size="sm" icon={<IconFile size={13} />} onClick={abrirEdicao}>
               Editar Dados
             </Button>
@@ -887,6 +997,12 @@ export default function HubProcesso() {
             <Campo rotulo="Valor Estimado" editando={editando}>
               {editando ? (
                 <MoneyInput value={valor} onChange={setValor} ariaLabel="Valor estimado" />
+              ) : valorDaContratacao.data?.origem === "PRICE_RESEARCH" ? (
+                <>
+                  {formatBRL(valorDaContratacao.data.valor)}
+                  <span className="mt-0.5 block text-xs font-normal text-text-3">Da pesquisa de preços</span>
+                  {valorDaContratacao.data.preliminar && <ValorPreliminar />}
+                </>
               ) : (
                 formatBRL(proc.valorEstimado)
               )}
@@ -895,8 +1011,8 @@ export default function HubProcesso() {
           </dl>
 
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Campo rotulo="Modalidade" editando={editando && !encerrado && novaModalidade !== null}>
-              {editando && !encerrado && novaModalidade !== null ? (
+            <Campo rotulo="Modalidade" editando={editando && novaModalidade !== null}>
+              {editando && novaModalidade !== null ? (
                 <Dropdown
                   value={novaModalidade}
                   onChange={(v) => setNovaModalidade(v as Modalidade)}
@@ -1029,7 +1145,7 @@ export default function HubProcesso() {
           <dl className="m-0">
 <ContextosDaContratacao
             processoId={processoId}
-            editando={editando && !encerrado}
+            editando={editando}
             marcados={contextosEscolhidos}
             onAlternar={alternarContexto}
           />
@@ -1073,11 +1189,18 @@ export default function HubProcesso() {
 
         {/*
           Os três valores do processo têm estatutos diferentes — preliminar do
-          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado na abertura e apurado
+          DFD (Decreto 10.947/2022, Art. 8º, IV), declarado no processo e apurado
           na pesquisa (Art. 23) — e eram três números soltos (§75).
         */}
         <ResumoDaEstimativa processo={proc} />
         <ConciliacaoDeValores processoId={processoId} valorDeclarado={proc.valorEstimado} />
+        <OrcamentoSigilosoDoProcesso processoId={processoId} somenteLeitura={encerrado} />
+        <EscolhasDoEditalDoProcesso
+          processoId={processoId}
+          modalidade={proc.modalidade}
+          documentos={proc.documentos}
+          somenteLeitura={encerrado}
+        />
       </div>
 
       {/*
@@ -1110,7 +1233,7 @@ export default function HubProcesso() {
             do Edital e a cláusula do contrato — escrito à mão nas três, ele
             diverge em duas.
           */}
-          <DotacoesDoProcesso processoId={processoId} valorEstimado={proc.valorEstimado} />
+          <DotacoesDoProcesso processoId={processoId} valorEstimado={valorDaContratacao.data?.valor ?? proc.valorEstimado} />
         </div>
       </div>
 
@@ -1163,6 +1286,11 @@ export default function HubProcesso() {
         />
       )}
 
+      {/* Onde os documentos não dizem a mesma coisa (§179). Orienta, não trava. */}
+      <div className="mb-3 empty:hidden">
+        <ConferenciaDoProcesso processoId={processoId} comTexto={docsGerados.length > 1} />
+      </div>
+
       {/*
         Um cartão por documento, na ordem do fluxo, cada um com metade da
         linha: o anexo vem logo depois do principal, numerado sob ele (4.1) e
@@ -1178,7 +1306,7 @@ export default function HubProcesso() {
       </div>
 
       {/* Adicionar novos documentos */}
-      {tiposDisponiveis.length > 0 && (
+      {!encerrado && tiposDisponiveis.length > 0 && (
         <div className="mt-4 rounded-card border border-dashed border-border bg-surface px-5 py-4">
           <div className="mb-2.5 text-sm font-semibold text-text-2">Adicionar documento ao processo</div>
           <div className="flex flex-wrap gap-2">
@@ -1200,7 +1328,7 @@ export default function HubProcesso() {
 
       {proc.documentos.length === 0 && (
         <InfoBanner tone="info" className="mt-4">
-          Nenhum documento no processo. Adicione um acima.
+          Nenhum documento no processo.{!encerrado && " Adicione um acima."}
         </InfoBanner>
       )}
 
@@ -1256,11 +1384,8 @@ export default function HubProcesso() {
         />
       )}
 
-      {proc.status === "concluido" && (
-        <InfoBanner tone={desfecho ? "info" : "success"} className="mt-6">
-          {desfecho ? `Processo ${desfecho.rotulo.toLowerCase()} por decisão da autoridade.` : "Processo encerrado."}
-        </InfoBanner>
-      )}
+      {/* Reabrir, no lugar do cartão de encerrar: a Cotação e as manifestações mandam reabrir, e é aqui que se reabre. */}
+      {podeReabrir && <ReaberturaDoProcesso processoId={processoId} />}
 
       {/* O recomeço (ADR-126 do back-end): um processo novo por antigo, só depois da decisão que encerra. */}
       {podeAbrirProcessoNovo(proc) && (
@@ -1295,6 +1420,7 @@ export default function HubProcesso() {
         <TrilhaDoProcesso processoId={processoId} />
       </div>
     </div>
+    </SomenteLeitura>
   )
 }
 

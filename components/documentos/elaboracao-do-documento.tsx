@@ -197,8 +197,9 @@ export function ElaboracaoDoDocumento({
       {escolha.responsavel === "eu" && (
         <>
           <DadosDoCadastro nome={sessao?.usuario.nome ?? ""} cpf={meuCpf} />
+          {/* O aviso aponta a saída que está nesta tela, e não outra pessoa (§168). */}
           {sessao && !sessao.usuario.cpf && (
-            <ValidationMsg type="warn" msg="Seu cadastro não tem CPF. Peça ao coordenador para completá-lo, ou informe outra pessoa." />
+            <ValidationMsg type="warn" msg="Seu cadastro não tem CPF. Escolha Pessoa Externa e informe seu nome e CPF." />
           )}
         </>
       )}

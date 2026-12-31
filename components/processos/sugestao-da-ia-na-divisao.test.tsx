@@ -72,6 +72,7 @@ const SUGESTOES = {
   sent: [0, 2],
   leftOut: [],
   truncated: [],
+  unplaced: [],
 }
 
 function comIa(disponivel = true) {
@@ -341,6 +342,32 @@ describe("sugestão da IA na divisão", () => {
         "A IA não achou destino seguro para o texto sem lugar. Escolha à mão. 1 trecho não coube no envio e segue sem sugestão. 1 trecho foi só em parte, por ser maior que uma chamada.",
       ),
     ).toBeInTheDocument()
+  })
+
+  it("o trecho que a IA não pôde colocar fica sem destino, diz por quê e trava a confirmação até a escolha", async () => {
+    comIa()
+    comPrevia()
+    comSugestoes(() =>
+      HttpResponse.json({
+        ...SUGESTOES,
+        suggestions: [SUGESTOES.suggestions[0], SUGESTOES.suggestions[3]],
+        unplaced: [{ block: 0, start: CORTE_DA_MERENDA, cause: "HAS_CONTENT" }],
+      }),
+    )
+    montar()
+    await waitFor(() => expect(botaoSugerir()).toBeEnabled())
+    await userEvent.click(botaoSugerir())
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Estou ciente/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
+    const aviso = "A IA sugeriu deixar fora, mas o trecho tem conteúdo. Escolha o destino."
+    expect(await screen.findByText(aviso)).toBeInTheDocument()
+    expect(screen.getByText("1 bloco sem destino")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Confirmar Divisão" })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("button", { name: "Destino de Texto antes do primeiro título (parte 2)" }))
+    await userEvent.click(screen.getByRole("option", { name: /Fora do documento/ }))
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Confirmar Divisão" })).toBeEnabled()
   })
 
   it("no plural", async () => {

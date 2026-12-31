@@ -8,37 +8,45 @@ import {
   FormField,
   InfoBanner,
   SectionBlock,
-  Textarea,
 } from "@/components/ui"
 import { IconFileText } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
+import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
+import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
+import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo"
 import { Th } from "@/components/shared/tabela"
 import {
+  usePrecoDeReferencia,
+  useAlternativasDeMercado,
   useColetasDoProcesso,
   useConsolidacaoDaDemanda,
   useDfdsDoProcesso,
+  useOrcamentoSigiloso,
   useProcesso,
   useSecoes,
 } from "@/lib/api/hooks"
-import type { DfdAnexado, ItemConsolidado } from "@/lib/api/procurement-client"
+import type { DfdAnexado, ItemConsolidado, ItemDoDfd } from "@/lib/api/procurement-client"
+import { conversaoDaSolucao, cotadosDaSolucao, type ItemDaCompra, itensDaCompra } from "@/lib/dominio/itens-da-solucao"
 import { metodoCitado } from "@/lib/dominio/estimativa"
-import { fonteDeclarada, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
+import { fonteDeclarada, fontesDaPesquisa, fundamentoDaFonte, PREFIXO_DA_FONTE } from "@/lib/dominio/fontes-de-preco"
 import {
-  apurar,
   chaveDoItem,
-  porItem,
+  fraseDoErro,
+  PENDENCIA_DO_ITEM,
   ROTULO_DO_METODO,
+  SEM_ITENS_NOS_DFDS,
   type MetodoDeApuracao,
 } from "@/lib/dominio/pesquisa-de-precos"
+import { documentoSemOrcamento, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
-import { formatBRL, formatNumeroBR, parseValorBR, SEM_VALOR } from "@/lib/format"
-import type { PainelSecao, Processo, SecaoDocumento } from "@/lib/types"
-import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
+import { formatBRL, formatNumeroBR, formatPrecoUnitario, parseValorBR, SEM_VALOR } from "@/lib/format"
+import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
  * Painéis especiais do editor de documentos.
@@ -64,6 +72,8 @@ interface PainelProps {
    */
   gerando: boolean
   onGerarComIa: () => void
+  /** O documento aberto: o TR, o edital e o aviso não levam o orçamento sigiloso (§175). */
+  tipo?: TipoDocumento
 }
 
 /** Renderiza o painel da seção, quando ela tiver um. */
@@ -111,14 +121,13 @@ function PainelNecessidade({
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3">
         <FormField label="Descrição da Necessidade" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={10}
             placeholder="Descreva o problema a ser resolvido, e não a solução pretendida..."
           />
         </FormField>
-        <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
 
         <CaminhosDaSecao
           gerando={gerando}
@@ -205,6 +214,18 @@ function PainelQuantidades({
   const showToast = useToast()
 
   const itens = consolidacao.data?.itens ?? []
+  // A solução que compra outra coisa entra na memória com tudo o que se compra e a conta que a liga aos DFDs (§181).
+  const alternativas = useAlternativasDeMercado(processoId)
+  const escolhida = alternativas.isSuccess
+    ? alternativas.data.find((alternativa) => alternativa.selecionada && alternativa.itens.length > 0)
+    : undefined
+  const solucao = escolhida && {
+    nome: escolhida.nome,
+    compra: itensDaCompra(escolhida.itens, consolidacao.data?.itensCotados ?? []),
+  }
+  // Em erro ou em releitura não se sabe o que se compra agora, e a memória gravaria a quantidade errada.
+  const sabeOQueSeCompra =
+    consolidacao.isSuccess && !consolidacao.isFetching && alternativas.isSuccess && !alternativas.isFetching
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
@@ -215,27 +236,38 @@ function PainelQuantidades({
           Não foi possível carregar a demanda consolidada.
         </InfoBanner>
       ) : itens.length === 0 ? (
-        <InfoBanner tone="warning">
-          Nenhum item nos DFDs. Cadastre na Demanda Consolidada.
-        </InfoBanner>
+        <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>
       ) : (
         <div className="flex flex-col gap-3">
           <TabelaDeQuantidades itens={itens} />
+          {solucao && (
+            <InfoBanner tone="info">
+              {`Na solução escolhida (${solucao.nome}), cota-se: ${solucao.compra
+                .map((item) =>
+                  item.quantidade === null
+                    ? `${item.descricao}, quantidade não somável`
+                    : `${item.descricao}, ${formatNumeroBR(item.quantidade)} ${rotuloDaUnidade(item.unidade)}`,
+                )
+                .join("; ")}.`}
+            </InfoBanner>
+          )}
+          {alternativas.isError && (
+            <InfoBanner tone="warning">
+              Não foi possível carregar a solução escolhida, e a memória depende dela. Recarregue a página.
+            </InfoBanner>
+          )}
         </div>
       )}
 
       <div className="mt-4">
         <FormField label="Memória de Cálculo" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={8}
             placeholder="Ex: Quantidade estimada com base no levantamento realizado junto às 30 unidades escolares da rede municipal. Média de 5 equipamentos por unidade, considerando substituição de equipamentos com mais de 8 anos de uso..."
           />
         </FormField>
-        <div className="mt-2">
-          <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-        </div>
       </div>
 
       <div className="mt-3">
@@ -245,10 +277,10 @@ function PainelQuantidades({
           texto={rascunho}
           setTexto={setRascunho}
           preenchimentos={
-            itens.length > 0
+            itens.length > 0 && sabeOQueSeCompra
               ? [
                   dadosDoProcesso("escreve a memória a partir das quantidades dos DFDs.", () => {
-                    const texto = memoriaDasQuantidades(itens)
+                    const texto = memoriaDasQuantidades(itens, solucao)
                     showToast("Memória de cálculo preenchida a partir dos DFDs. Revise antes de salvar.")
                     return texto
                   }),
@@ -313,7 +345,10 @@ function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
  * deixa entre colchetes o que só quem conduz o processo sabe: o critério que
  * levou àquela quantidade.
  */
-export function memoriaDasQuantidades(itens: ItemConsolidado[]): string {
+export function memoriaDasQuantidades(
+  itens: ItemConsolidado[],
+  solucao?: { nome: string; compra: ItemDaCompra[] },
+): string {
   // Em tabela (§100): uma linha por pedido de secretaria e, quando mais de uma
   // pediu o mesmo item, a linha do total dele. Unidades divergentes não somam,
   // e a linha do total diz isso em vez de afirmar um número.
@@ -346,6 +381,7 @@ export function memoriaDasQuantidades(itens: ItemConsolidado[]): string {
     "As quantidades abaixo resultam da consolidação dos Documentos de Formalização de Demanda "
       + "apresentados pelas secretarias requisitantes:",
     tabelaEmTexto([["Item", ...(comCodigo ? ["CATMAT/CATSER"] : []), "Secretaria", "Quantidade", "Unidade"], ...linhas]),
+    ...(solucao ? [conversaoDaSolucao(solucao.nome, solucao.compra)] : []),
     "[Descrever o critério que fundamenta as quantidades (histórico de consumo, demanda "
       + "projetada, número de unidades atendidas) e os documentos que lhe dão suporte.]",
   ].join("\n")
@@ -377,10 +413,14 @@ function PainelValor({
   setRascunho,
   gerando,
   onGerarComIa,
+  tipo,
 }: PainelProps) {
+  const sigilo = useOrcamentoSigiloso(processoId)
+  // Com o orçamento sigiloso, este documento cita o art. 24 no lugar da memória de cálculo (§175).
+  const semOrcamento = documentoSemOrcamento(tipo, sigilo.data?.sigiloso)
   const dfds = useDfdsDoProcesso(processoId)
+  const consolidacao = useConsolidacaoDaDemanda(processoId)
   const processo = useProcesso(processoId)
-  const coletas = useColetasDoProcesso(processoId)
   /*
     A forma de cálculo e a fonte são do processo (ADR-051 do back-end): ETP, TR
     e Cotação apuram pela mesma escolha. Antes o ETP seguia o método que a
@@ -388,9 +428,6 @@ function PainelValor({
     escrita à mão, a memória não a tinha, e a escolha se perdia ao salvar.
   */
   const estimativa = processo.data?.estimativa
-  // A conta da tela usa a média enquanto ninguém declara a forma; o texto não a declara (§138).
-  const metodoDoProcesso = estimativa?.metodo ?? null
-  const metodo = metodoDoProcesso ?? "media"
   const fonte = estimativa?.fonte ?? ""
   // Só para trazer ao processo a escolha antiga, que vivia no texto da Cotação.
   const temCotacao = processo.data?.documentos.includes("Cotação") ?? false
@@ -410,76 +447,263 @@ function PainelValor({
     tela diz qual das duas está usando, em vez de apresentar as duas como a mesma
     coisa.
   */
-  const pesquisados = porItem(coletas.data ?? [])
-  const apuradoDe = (descricao: string) =>
-    pesquisados.find((i) => chaveDoItem(i.item) === chaveDoItem(descricao))
+  /*
+    O preço apurado e o total da pesquisa vêm calculados do servidor da API (§166): é o mesmo número
+    da Cotação e da capa do processo. Antes esta tela fazia a própria conta, e os três divergiam.
+  */
+  const referencia = usePrecoDeReferencia(processoId)
+  /*
+    Com a consulta em erro, o que ficou de uma leitura anterior não é o preço de agora: a tela mostra
+    o erro, fica na estimativa preliminar e não afirma nada sobre a pesquisa.
+  */
+  const dadosDaReferencia = referencia.isError ? undefined : referencia.data
+  const itensDaReferencia = dadosDaReferencia?.itens ?? []
+  /*
+    A forma de cálculo que rotula os números da pesquisa é a da própria resposta do servidor: o
+    rótulo e o número saem do mesmo cálculo. Lida do processo, ela podia estar um passo atrás ou à
+    frente do preço, e a memória diria "estimativa preliminar" de um preço apurado. Sem forma
+    declarada não há preço apurado: a tela fica na preliminar e pede a declaração (§166).
 
-  const itens = (dfds.data ?? []).flatMap((dfd) =>
+    A forma que esta versão da tela não conhece (servidor da API mais novo) está declarada: os preços e
+    o total do servidor valem, a tela não nomeia a forma e não pede a declaração.
+  */
+  const metodoDaPesquisa = dadosDaReferencia?.metodo ?? null
+  const formaDeclarada = metodoDaPesquisa != null || dadosDaReferencia?.formaDesconhecida === true
+  const apuradoDe = (chave: string) =>
+    itensDaReferencia.find((i) => i.subtotal != null && chaveDoItem(i.descricao) === chave)
+  // Só conta o preço de item da demanda: o do item que saiu dela não entra na estimativa, com ou sem forma declarada.
+  const pesquisaSemMetodo =
+    !formaDeclarada
+    && itensDaReferencia.some((i) => i.pendencia !== "fora-da-demanda" && i.considerados > 0)
+
+  /*
+    A solução escolhida pode comprar outra coisa (§181): o item do DFD que ela substitui sai da conta, e o
+    dela entra, com a quantidade dela e sem preço preliminar. O item que está nos dois é o dela.
+  */
+  const pedidos = new Set((consolidacao.data?.itens ?? []).map((item) => chaveDoItem(item.descricao)))
+  const daSolucao = consolidacao.data ? cotadosDaSolucao(consolidacao.data) : []
+  const continuam = new Set(
+    (consolidacao.data?.itensCotados ?? [])
+      .filter((item) => !daSolucao.includes(item))
+      .map((item) => chaveDoItem(item.descricao)),
+  )
+  const linhasCotadas = [
+    ...(dfds.data ?? []).map((dfd) => ({
+      nomeDoArquivo: dfd.nomeDoArquivo,
+      secretaria: dfd.secretaria,
+      itens: dfd.itens.filter((item) => {
+        const chave = chaveDoItem(item.descricao)
+        return !pedidos.has(chave) || continuam.has(chave)
+      }),
+    })),
+    {
+      nomeDoArquivo: "",
+      secretaria: "",
+      itens: daSolucao.map((item): ItemDoDfd => ({
+        descricao: item.descricao,
+        unidade: item.unidade,
+        quantidade: formatNumeroBR(item.total),
+        ...(item.codigoCatalogo ? { codigoCatalogo: item.codigoCatalogo } : {}),
+      })),
+    },
+  ]
+  const itens = linhasCotadas.flatMap((dfd) =>
     dfd.itens.map((item) => {
-      const pesquisa = apuradoDe(item.descricao)
+      const chave = chaveDoItem(item.descricao)
+      const apurado = apuradoDe(chave)
       return {
         ...item,
+        /** A chave do item na demanda consolidada: a mesma para as secretarias que o pediram. */
+        chave,
         dfd: dfd.nomeDoArquivo,
         secretaria: dfd.secretaria,
+        /** O item da pesquisa que apurou o preço deste, quando há. */
+        apurado: apurado ?? null,
         /** O preço que vale para este item, e de onde ele veio. */
-        precoApurado: pesquisa ? apurar(pesquisa, metodo) : null,
-        precosColetados: pesquisa?.precos.length ?? 0,
+        precoApurado: apurado?.precoUnitario ?? null,
       }
     }),
   )
-  const precoDe = (item: (typeof itens)[number]) =>
-    item.precoApurado ?? parseValorBR(item.valorUnitario ?? "0")
   const precificados = itens.filter((item) => item.precoApurado != null || item.valorUnitario)
-  const semPreco = itens.filter((item) => item.precoApurado == null && !item.valorUnitario)
   const daPesquisa = itens.filter((item) => item.precoApurado != null)
-  const total = precificados.reduce(
-    (soma, item) => soma + parseValorBR(item.quantidade) * precoDe(item),
-    0,
-  )
+  // O total da pesquisa é o do servidor; o que ainda não tem preço apurado entra pela preliminar do DFD.
+  const preliminarDoResto = precificados
+    .filter((item) => item.precoApurado == null)
+    .reduce((soma, item) => soma + parseValorBR(item.quantidade) * parseValorBR(item.valorUnitario ?? "0"), 0)
+  const total = (daPesquisa.length > 0 ? (dadosDaReferencia?.total ?? 0) : 0) + preliminarDoResto
   const valorDeclarado = processo.data?.valorEstimado ?? 0
+  // A Cotação concluída já diz de onde vieram os preços: o ETP e o TR não perguntam de novo (§199.4).
+  const coletas = useColetasDoProcesso(processoId)
+  const fontesDaCotacao = coletas.isSuccess && !coletas.isFetching ? fontesDaPesquisa(coletas.data) : null
+  const cotacaoConcluida = dadosDaReferencia?.completo === true && !dadosDaReferencia.preliminar
+  const somenteLeitura = useSomenteLeitura()
+
+  /*
+    A contagem é por item consolidado, como na capa do processo e no servidor da API: o mesmo item
+    pedido por duas secretarias é um item só. A soma acima segue por linha de DFD, porque cada
+    secretaria estimou o seu preço preliminar.
+  */
+  const consolidados = itens
+    .filter((item, posicao) => itens.findIndex((outro) => outro.chave === item.chave) === posicao)
+    .map((primeiro) => ({
+      chave: primeiro.chave,
+      descricao: primeiro.descricao,
+      apurado: primeiro.apurado,
+      linhas: itens.filter((item) => item.chave === primeiro.chave),
+    }))
+  const apurados = consolidados.filter((item) => item.apurado != null)
+  // Entra no total pela preliminar o item sem preço apurado que algum DFD precificou.
+  const naPreliminar = consolidados.filter(
+    (item) => item.apurado == null && item.linhas.some((linha) => linha.valorUnitario),
+  )
+  /*
+    Sem preço unitário: o item sem preço apurado que algum DFD não precificou. Quando outro DFD o
+    precificou, ele entra no total por esse preço, e a tela diz de qual secretaria falta.
+  */
+  const semPreco = consolidados.flatMap((item) => {
+    if (item.apurado != null) return []
+    const faltam = item.linhas.filter((linha) => !linha.valorUnitario)
+    if (faltam.length === 0) return []
+    if (faltam.length === item.linhas.length) return [item.descricao]
+    return [`${item.descricao} (${[...new Set(faltam.map((linha) => linha.secretaria))].join(", ")})`]
+  })
+  /*
+    O item da demanda com preço coletado na Cotação e sem preço apurado, com o que falta nele: dizer
+    "sem pesquisa" desse item seria falso. O item sem nenhum preço coletado é só contado. A forma de
+    cálculo não declarada fica fora da lista, porque o aviso de declará-la já a diz.
+  */
+  const comPendencia = itensDaReferencia.flatMap((item) =>
+    item.coletados > 0
+    && item.pendencia != null
+    && item.pendencia !== "fora-da-demanda"
+    && item.pendencia !== "sem-metodo"
+      ? [{ itemId: item.itemId, descricao: item.descricao, motivo: PENDENCIA_DO_ITEM[item.pendencia] }]
+      : [],
+  )
+  /*
+    A memória só é escrita com a demanda e o preço de referência lidos: antes disso o total é provisório.
+    A releitura em voo conta como não lido: o número em cache pode ser o de antes de um preço
+    desconsiderado na Cotação, e a memória o gravaria no documento. O total segue na tela e troca
+    quando a resposta chega; o "Preencher" volta com ela.
+  */
+  const erroDosItens = dfds.error ?? consolidacao.error
+  const comOsNumeros = dfds.isSuccess && consolidacao.isSuccess && !consolidacao.isFetching && referencia.isSuccess && !referencia.isFetching && !sigilo.isPending
+
+  /*
+    As linhas da memória. O item com preço apurado entra uma vez, com a quantidade consolidada, o
+    preço e o valor total do servidor: duas secretarias que pedem o mesmo item são uma linha só, e o
+    valor dela é o da Cotação, centavo a centavo. Refeita aqui, a conta de 1.250,50 m a R$ 4,85 dava
+    R$ 6.064,92 na linha e R$ 6.064,93 no total. O item ainda na preliminar entra como cada DFD o pediu.
+  */
+  const linhasDaMemoria = () => {
+    const escritos = new Set<string>()
+    return precificados.flatMap((item): LinhaDaMemoriaDoValor[] => {
+      const apurado = item.apurado
+      if (apurado == null) {
+        return [
+          {
+            descricao: item.descricao,
+            unidade: item.unidade,
+            quantidade: item.quantidade,
+            valorUnitario: item.valorUnitario,
+            ...(item.codigoCatalogo ? { codigoCatalogo: item.codigoCatalogo } : {}),
+          },
+        ]
+      }
+      if (escritos.has(apurado.itemId)) return []
+      escritos.add(apurado.itemId)
+      // O código do catálogo é o do primeiro DFD que o informou, como na consolidação.
+      const codigoCatalogo = itens.find(
+        (outro) => outro.apurado?.itemId === apurado.itemId && outro.codigoCatalogo,
+      )?.codigoCatalogo
+      return [
+        {
+          descricao: item.descricao,
+          unidade: item.unidade,
+          quantidade: apurado.quantidade == null ? item.quantidade : formatNumeroBR(apurado.quantidade),
+          precoApurado: apurado.precoUnitario,
+          subtotalApurado: apurado.subtotal,
+          precosColetados: apurado.considerados,
+          ...(codigoCatalogo ? { codigoCatalogo } : {}),
+        },
+      ]
+    })
+  }
 
   return (
     <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
-      {dfds.isPending ? (
+      {erroDosItens ? (
+        // A consulta em erro não é demanda vazia: a tela não diz que o processo não tem itens.
+        <InfoBanner tone="warning">
+          {fraseDoErro("Não foi possível carregar os itens dos DFDs.", erroDosItens)}
+        </InfoBanner>
+      ) : dfds.isPending || consolidacao.isPending || referencia.isPending || processo.isPending ? (
         <InlineSpinner label="Somando os itens precificados..." />
       ) : itens.length === 0 ? (
-        <InfoBanner tone="warning">
-          Nenhum item nos DFDs. Cadastre na Demanda Consolidada.
-        </InfoBanner>
+        <InfoBanner tone="warning">{SEM_ITENS_NOS_DFDS}</InfoBanner>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ValorApurado
               rotulo="Total dos itens precificados"
               valor={total}
+              preliminar={dadosDaReferencia?.preliminar === true && daPesquisa.length > 0}
               detalhe={
-                daPesquisa.length > 0
-                  ? `${daPesquisa.length} de ${itens.length} ${itens.length === 1 ? "item" : "itens"} com preço apurado na pesquisa (${ROTULO_DO_METODO[metodo].toLowerCase()})`
-                  : `${precificados.length} de ${itens.length} ${itens.length === 1 ? "item" : "itens"} com preço informado`
+                apurados.length > 0 && formaDeclarada
+                  ? `${apurados.length} de ${consolidados.length} ${consolidados.length === 1 ? "item" : "itens"} com preço apurado na pesquisa${metodoDaPesquisa == null ? "" : ` (${ROTULO_DO_METODO[metodoDaPesquisa].toLowerCase()})`}`
+                  : `${apurados.length + naPreliminar.length} de ${consolidados.length} ${consolidados.length === 1 ? "item" : "itens"} com preço informado`
               }
             />
             <ValorApurado
-              rotulo="Valor declarado na abertura"
+              rotulo="Valor declarado no processo"
               valor={valorDeclarado}
               detalhe={
                 total === 0 || valorDeclarado === 0
                   ? "Sem base de comparação"
-                  : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
+                  : Math.abs(valorDeclarado - total) < 0.01
+                    ? "Igual ao total dos itens"
+                    : `Diferença de ${formatBRL(Math.abs(valorDeclarado - total))} (${total > valorDeclarado ? "acima" : "abaixo"} do declarado)`
               }
             />
           </div>
 
-          {daPesquisa.length < precificados.length && (
+          {referencia.isError && (
+            // A mesma frase do painel da Cotação, com a mensagem do erro quando houver.
+            <InfoBanner tone="warning">
+              {fraseDoErro("Não foi possível calcular o preço de referência.", referencia.error)}
+            </InfoBanner>
+          )}
+
+          {pesquisaSemMetodo && (
+            <InfoBanner tone="warning">
+              Há preços coletados na Cotação. Declare a forma de cálculo abaixo para usá-los na estimativa.
+            </InfoBanner>
+          )}
+
+          {!pesquisaSemMetodo && naPreliminar.length > 0 && (
             <InfoBanner tone="info">
-              {daPesquisa.length === 0
-                ? "Total com o preço preliminar dos DFDs, sem pesquisa na Cotação."
-                : `${precificados.length - daPesquisa.length} item(ns) com o preço preliminar do DFD, sem pesquisa na Cotação.`}
+              {referencia.isError
+                ? "Total com o preço preliminar dos DFDs."
+                : apurados.length === 0
+                  ? "Total com o preço preliminar dos DFDs, sem preço apurado na Cotação."
+                  : `${naPreliminar.length} item(ns) com o preço preliminar do DFD, sem preço apurado na Cotação.`}
+            </InfoBanner>
+          )}
+
+          {comPendencia.length > 0 && (
+            <InfoBanner tone="warning">
+              <p className="m-0">Com preço coletado na Cotação e sem preço apurado:</p>
+              <ul className="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-4">
+                {comPendencia.map((item) => (
+                  <li key={item.itemId}>{`${item.descricao}: ${item.motivo}`}</li>
+                ))}
+              </ul>
             </InfoBanner>
           )}
 
           {semPreco.length > 0 && (
             <InfoBanner tone="warning">
-              Sem preço unitário: {semPreco.map((i) => i.descricao).join(", ")}.
+              Sem preço unitário: {semPreco.join(", ")}.
             </InfoBanner>
           )}
 
@@ -491,35 +715,41 @@ function PainelValor({
           processoId={processoId}
           legado={{
             metodo: metodoCitado(memoriaDaCotacao) ?? metodoCitado(rascunho),
-            fonte: fonteDeclarada(rascunho),
+            fonte: fonteDeclarada(rascunho) ?? (cotacaoConcluida && !somenteLeitura ? fontesDaCotacao : null),
           }}
+          fontesDaCotacao={fontesDaCotacao}
         />
       </div>
 
       <div className="mt-4">
         <FormField label="Memória de Cálculo" required>
-          <Textarea
-            value={rascunho}
-            onChange={(e) => setRascunho(e.target.value)}
+          <CampoDaSecao
+            texto={rascunho}
+            onChange={setRascunho}
             rows={8}
-            placeholder="Ex: Valor de referência apurado pela mediana de 5 preços coletados no PNCP entre 01/06 e 15/06, descartado 1 preço excessivamente elevado..."
+            placeholder="Ex: Valor de referência apurado pela mediana de 5 preços coletados no PNCP entre 01/06 e 15/06, desconsiderado 1 preço, com o motivo..."
           />
         </FormField>
-        <div className="mt-2">
-          <TabelasDaSecao texto={rascunho} onChange={setRascunho} />
-        </div>
       </div>
 
-      <AvisoDaMemoria
-        rascunho={rascunho}
-        setRascunho={setRascunho}
-        estimativa={estimativa}
-        comPesquisa={daPesquisa.length > 0}
-      />
+      {!semOrcamento && (
+        <AvisoDaMemoria
+          rascunho={rascunho}
+          setRascunho={setRascunho}
+          estimativa={estimativa}
+          comPesquisa={daPesquisa.length > 0}
+        />
+      )}
 
-      {precificados.length > 0 && fonte.trim() === "" && (
+      {!semOrcamento && comOsNumeros && precificados.length > 0 && fonte.trim() === "" && (
         <p className="mt-4 m-0 text-xs text-text-muted">
           Escolha a fonte para escrever a memória a partir dos itens.
+        </p>
+      )}
+
+      {!semOrcamento && referencia.isError && precificados.length > 0 && (
+        <p className="mt-4 m-0 text-xs text-text-muted">
+          A memória a partir dos itens depende do preço de referência. Recarregue a página.
         </p>
       )}
 
@@ -533,25 +763,27 @@ function PainelValor({
             /*
               Sem a fonte não há rascunho a montar: o parágrafo afirma de onde
               saiu o preço, e escrevê-lo sem isso deixaria a lacuna que o
-              Art. 23, § 1º não admite.
+              Art. 23, § 1º não admite. Sem o preço de referência lido também não:
+              a memória chamaria de preliminar um preço que a pesquisa pode ter apurado.
             */
-            precificados.length > 0 && fonte.trim() !== ""
+            semOrcamento
+              ? [
+                  dadosDoProcesso("cita o art. 24 no lugar do valor.", () => {
+                    showToast("Texto do orçamento sigiloso preenchido. Revise antes de salvar.")
+                    return TEXTO_DO_ORCAMENTO_SIGILOSO
+                  }),
+                ]
+              : comOsNumeros && precificados.length > 0 && fonte.trim() !== ""
               ? [
                   dadosDoProcesso("escreve a memória a partir dos itens precificados.", () => {
                     const texto = memoriaDoValor(
-                      precificados.map((item) => ({
-                        descricao: item.descricao,
-                        unidade: item.unidade,
-                        quantidade: item.quantidade,
-                        valorUnitario: item.valorUnitario,
-                        precoApurado: item.precoApurado,
-                        precosColetados: item.precosColetados,
-                        ...(item.codigoCatalogo ? { codigoCatalogo: item.codigoCatalogo } : {}),
-                      })),
+                      linhasDaMemoria(),
                       total,
                       valorDeclarado,
                       fonte,
-                      metodoDoProcesso,
+                      metodoDaPesquisa,
+                      pesquisaSemMetodo,
+                      daSolucao.length > 0,
                     )
                     showToast("Memória de cálculo preenchida a partir dos itens. Revise antes de salvar.")
                     return texto
@@ -571,18 +803,35 @@ function ValorApurado({
   rotulo,
   valor,
   detalhe,
+  preliminar = false,
 }: {
   rotulo: string
   valor: number
   detalhe: string
+  /** Tem preço da pesquisa, e falta concluir a Cotação com ele (§199). */
+  preliminar?: boolean
 }) {
   return (
     <div className="rounded-xl border border-border bg-ice px-4 py-3.5">
       <div className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</div>
       <div className="mt-1 font-mono text-lg font-bold text-petroleum">{formatBRL(valor)}</div>
       <div className="mt-0.5 text-xs text-text-3">{detalhe}</div>
+      {preliminar && <ValorPreliminar />}
     </div>
   )
+}
+
+/** Uma linha da memória do valor: o item, a quantidade e o preço que vale para ele. */
+interface LinhaDaMemoriaDoValor {
+  descricao: string
+  unidade: string
+  quantidade: string
+  valorUnitario?: string
+  precoApurado?: number | null
+  /** O valor total do item apurado, como o servidor da API o calculou: a memória não refaz a conta (§166). */
+  subtotalApurado?: number | null
+  precosColetados?: number
+  codigoCatalogo?: string
 }
 
 /**
@@ -595,41 +844,47 @@ function ValorApurado({
  * afirmar uma pesquisa que não houve.
  */
 export function memoriaDoValor(
-  itens: Array<{
-    descricao: string
-    unidade: string
-    quantidade: string
-    valorUnitario?: string
-    precoApurado?: number | null
-    precosColetados?: number
-    codigoCatalogo?: string
-  }>,
+  itens: LinhaDaMemoriaDoValor[],
   total: number,
   declarado: number,
   fonte: string,
-  /** `null` enquanto a forma de cálculo não foi declarada (§138). */
-  metodo: MetodoDeApuracao | null = "media",
+  /**
+   * `null` enquanto a forma de cálculo não foi declarada (§138), e também quando ela está declarada e
+   * esta versão da tela não sabe nomeá-la: aí o item traz o preço apurado, e a origem não cita a forma.
+   */
+  metodo: MetodoDeApuracao | null = null,
+  /** Há preços coletados, mas a forma de cálculo não foi declarada: a pesquisa ainda não entra (§166). */
+  pesquisaSemMetodo = false,
+  /** A solução escolhida compra item que não é o dos DFDs (§181). */
+  comSolucao = false,
 ): string {
+  const quantidades = comSolucao
+    ? "quantidades dos Documentos de Formalização de Demanda e da solução escolhida:"
+    : "quantidades consolidadas dos Documentos de Formalização de Demanda:"
   // Em tabela (§100). A origem de cada preço fica na linha dele, com a frase
   // do método por extenso: é ela que a estimativa relê (metodoCitado) e troca
   // quando o método do processo muda (memoriaEmDia).
   const comCodigo = itens.some((item) => item.codigoCatalogo)
   const linhas = itens.map((item) => {
     const unitario = item.precoApurado ?? parseValorBR(item.valorUnitario ?? "0")
-    const subtotal = parseValorBR(item.quantidade) * unitario
+    const subtotal =
+      item.precoApurado != null && item.subtotalApurado != null
+        ? item.subtotalApurado
+        : parseValorBR(item.quantidade) * unitario
+    // Sem forma de cálculo declarada não há preço apurado: nenhuma média é assumida (§166). O preço
+    // apurado sem o nome da forma é o da forma que a tela não conhece: a origem são os preços considerados.
     const origem =
       item.precoApurado == null
         ? "estimativa preliminar do DFD"
         : metodo == null
-          // Sem a frase do método: é ela que a estimativa relê e grava como escolha do processo (§138).
-          ? `referência provisória: média simples de ${item.precosColetados} preço(s) coletado(s), forma de cálculo não declarada`
-          : `${ROTULO_DO_METODO[metodo].toLowerCase()} de ${item.precosColetados} preço(s) coletado(s)`
+          ? `preço apurado de ${item.precosColetados} preço(s) considerado(s)`
+          : `${ROTULO_DO_METODO[metodo].toLowerCase()} de ${item.precosColetados} preço(s) considerado(s)`
     return [
       item.descricao,
       ...(comCodigo ? [item.codigoCatalogo ?? ""] : []),
       item.quantidade,
       item.unidade,
-      formatBRL(unitario),
+      formatPrecoUnitario(unitario),
       origem,
       formatBRL(subtotal),
     ]
@@ -638,10 +893,9 @@ export function memoriaDoValor(
   const partes = [
     daPesquisa === itens.length
       ? "O valor estimado da contratação resulta dos preços unitários apurados na pesquisa de"
-        + " preços, aplicados às quantidades consolidadas dos Documentos de Formalização de"
-        + " Demanda:"
+        + ` preços, aplicados às ${quantidades}`
       : "O valor estimado da contratação resulta dos preços unitários referenciais aplicados às "
-        + "quantidades consolidadas dos Documentos de Formalização de Demanda:",
+        + quantidades,
     tabelaEmTexto([
       [
         "Item",
@@ -656,10 +910,10 @@ export function memoriaDoValor(
       ["Total", ...(comCodigo ? [""] : []), "", "", "", "", formatBRL(total)],
     ]),
     `Valor total estimado: ${formatBRL(total)}.`,
-    ...(metodo == null && daPesquisa > 0
+    ...(pesquisaSemMetodo
       ? [
-          "[Declarar a forma de cálculo da estimativa (média, mediana ou menor preço): até lá, o preço"
-            + " apurado acima é a média simples, só como referência.]",
+          "[Declarar a forma de cálculo da estimativa (média, mediana ou menor preço) para usar os preços"
+            + " coletados na pesquisa: até lá, o valor acima é o da estimativa preliminar do DFD.]",
         ]
       : []),
     ...(daPesquisa < itens.length
@@ -678,16 +932,17 @@ export function memoriaDoValor(
     `${PREFIXO_DA_FONTE} ${fonte}${fundamento ? ` (${fundamento})` : ""}.`,
   )
   if (declarado > 0 && Math.abs(declarado - total) >= 0.01) {
-    // A divergência é dito, e não escondida: o valor da abertura consta do
+    // A divergência é dito, e não escondida: o valor declarado consta do
     // processo, e quem lê depois vai comparar os dois de qualquer forma.
     partes.push(
-      `O valor declarado na abertura do processo foi de ${formatBRL(declarado)}. `
-        + "[Justificar a diferença entre a estimativa apurada e o valor inicialmente declarado.]",
+      `O valor declarado no processo é de ${formatBRL(declarado)}. `
+        + "[Justificar a diferença entre a estimativa apurada e o valor declarado.]",
     )
   }
+  // O vocabulário é o da Cotação: o preço é desconsiderado no cálculo, com o motivo (§166).
   partes.push(
-    "[Anexar os documentos de suporte da pesquisa de preços e registrar eventuais preços "
-      + "descartados por excessividade ou inexequibilidade.]",
+    "[Anexar os documentos de suporte da pesquisa de preços e registrar os preços desconsiderados,"
+      + " com o motivo.]",
   )
   return partes.join("\n")
 }
@@ -710,9 +965,8 @@ export function PainelATA({ processoId }: { processoId: string }) {
         <div className="flex-1">
           <div className="mb-1 font-display text-md font-bold text-on-dark">A solução proposta é Adesão de ATA?</div>
           <p className="m-0 text-base text-on-dark-65">
-            Se o levantamento de mercado concluir que a solução mais vantajosa é a Adesão a Ata de Registro de Preços,
-            anexe a ATA aqui para que o modelo leia o documento e aponte o que ele diz. A busca de ATAs não é feita pela
-            plataforma: a ATA vem do PNCP ou do órgão gerenciador, e a escolha é sua.
+            Anexe a ATA para a IA ler e apontar o que ela diz. Para procurar uma, use Buscar Atas e Compras Anteriores,
+            abaixo. A escolha é sua.
           </p>
         </div>
         <Button size="sm" onClick={() => setAberto(!aberto)}>
@@ -737,6 +991,7 @@ export function PainelATA({ processoId }: { processoId: string }) {
           </FormField>
         </div>
       )}
+      <LeiturasDaAtaGuardadas processoId={processoId} />
     </div>
   )
 }

@@ -36,6 +36,8 @@ const RESPOSTA = {
   masked: [{ marker: "[CPF]", count: 2 }],
   missing: [],
   suggestions: [],
+  conflicts: [],
+  warnings: [{ kind: "CONFIDENTIAL_BUDGET", origin: "TR", excerpt: "orçamento sigiloso" }],
 }
 
 const PREVIA_ESPERADA = {
@@ -48,6 +50,7 @@ const PREVIA_ESPERADA = {
   ],
   caracteres: 10,
   mascarados: [{ marcador: "[CPF]", quantidade: 2 }],
+  sigilosos: [{ origem: "TR", trecho: "orçamento sigiloso" }],
 }
 
 describe("previaDoCompletar", () => {
@@ -61,7 +64,7 @@ describe("previaDoCompletar", () => {
     )
     const { previaDoCompletar } = await cliente()
 
-    const previa = await previaDoCompletar({ fontes: FONTES, campos: ["secretaria", "valorRef", "naturezaDoObjeto"] })
+    const previa = await previaDoCompletar({ fontes: FONTES, campos: ["secretaria", "valorRef", "naturezaDoObjeto"], modalidade: "Concorrência" })
 
     expect(corpo).toEqual({
       acknowledged: false,
@@ -72,6 +75,7 @@ describe("previaDoCompletar", () => {
         { kind: "OTHER_PIECE", pieceKind: "CERTIFICATE", current: true, name: "Certidão negativa", text: "" },
       ],
       fields: ["DEPARTMENT", "ESTIMATED_VALUE", "NATURE"],
+      modality: "COMPETITION",
     })
     expect(previa).toEqual(PREVIA_ESPERADA)
   })
@@ -93,6 +97,7 @@ describe("completarComIa", () => {
             { field: "LEGAL_BASIS", value: "Art. 75", display: "Art. 75", origin: "TR", excerpt: "art. 75, II" },
           ],
           missing: ["DEPARTMENT", "ESTIMATED_VALUE", "NATURE"],
+          conflicts: [{ field: "ESTIMATED_VALUE", options: [{ value: "10.00", origin: "TR", excerpt: "R$ 10,00" }] }],
         })
       }),
     )
@@ -116,6 +121,7 @@ describe("completarComIa", () => {
         { campo: "fundamento", valor: "Art. 75", exibicao: "Art. 75", origem: "TR", trecho: "art. 75, II" },
       ],
       faltaram: ["secretaria", "valorRef", "naturezaDoObjeto"],
+      divergencias: [{ campo: "valorRef", opcoes: [{ valor: "10.00", origem: "TR", trecho: "R$ 10,00" }] }],
     })
   })
 

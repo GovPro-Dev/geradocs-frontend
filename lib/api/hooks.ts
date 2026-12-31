@@ -1,6 +1,14 @@
 "use client"
 
-import { keepPreviousData, type QueryClient, skipToken, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  type QueryClient,
+  skipToken,
+  useIsMutating,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
@@ -22,6 +30,56 @@ import {
   removerFotoDePerfil,
 } from "@/lib/api/avatar-client"
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
+import {
+  consultarConferenciaDaPesquisa,
+  gravarTetoDaCmed,
+  justificarRegraDaPesquisa,
+  lerNormaDaPesquisa,
+  responderRecursoDaUniao,
+  retirarTetoDaCmed,
+  trocarNormaDaPesquisa,
+  type ConferenciaDaPesquisa,
+  type DadosDoTeto,
+  type EscolhaDaNorma,
+} from "@/lib/api/conferencia-da-pesquisa-client"
+import {
+  gravarPedidoDeCotacao,
+  listarPedidosDeCotacao,
+  sugerirFornecedores,
+  type GravacaoDoPedido,
+} from "@/lib/api/pesquisa-direta-client"
+import {
+  lerCnpjsDoOrgao,
+  listarOrigensDasAlternativas,
+  salvarCnpjsDoOrgao,
+  usarComoAlternativa,
+} from "@/lib/api/atas-client"
+import { desligarContratacao, ligarContratacao, listarPrecosDasAlternativas } from "@/lib/api/contratacoes-da-alternativa-client"
+import {
+  buscarPrecosPorTexto,
+  buscarPrecosPublicos,
+  importarPrecosDoIndice,
+  importarPrecosPublicos,
+  lerMunicipioDeReferencia,
+  procurarMunicipios,
+  procurarNoCatalogo,
+  reconferirOrigemDaColeta,
+  sugerirCodigosDoCatalogo,
+  triarPrecosDoIndice,
+  triarPrecosPublicos,
+  trocarMunicipioDeReferencia,
+  type EscolhidoParaImportar,
+  type FiltrosDaBusca,
+  type FiltrosDaBuscaPorTexto,
+  type TipoDoCatalogo,
+} from "@/lib/api/busca-de-precos-client"
+import { listarBuscasRealizadas } from "@/lib/api/buscas-realizadas-client"
+import {
+  consultarExemplosDeMercado,
+  consultarOrcamentoSigiloso,
+  consultarValorDaContratacao,
+  decidirOrcamentoSigiloso,
+} from "@/lib/api/valor-da-contratacao-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
 import { escreverDemanda, melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
@@ -41,7 +99,19 @@ import {
   darCienciaDaBaseDocumental,
   obterBaseDocumental,
 } from "@/lib/api/base-documental-client"
-import { revisarAta } from "@/lib/api/ata-client"
+import {
+  guardarLeituraDaAta,
+  listarLeiturasDaAta,
+  revisarAta,
+  tirarLeituraDaAta,
+  type LeituraParaGuardar,
+} from "@/lib/api/ata-client"
+import {
+  consultarEscolhasDoEdital,
+  gravarEscolhasDoEdital,
+  type EscolhasDoEdital,
+} from "@/lib/api/escolhas-do-edital-client"
+import { sugerirItensDoPca, type PrevisaoDeclarada } from "@/lib/api/pca-client"
 import {
   analisarClausulasCondicionais,
   confirmarDivisao,
@@ -109,15 +179,22 @@ import {
   registrarAlternativaDeMercado,
   atualizarAlternativaDeMercado,
   removerAlternativaDeMercado,
+  proporItensDaSolucao,
+  salvarItensDaSolucao,
   aceitarProposta,
   descartarProposta,
   listarPropostasDeAlternativa,
   proporAlternativas,
   registrarDfd,
   removerColeta,
+  consultarPrecoDeReferencia,
+  declararIndiceDeAtualizacao,
+  desconsiderarColeta,
+  reconsiderarColeta,
   removerDfd,
   removerDotacao,
   type DadosDaColeta,
+  type IndiceDeAtualizacao,
   type AlternativaProposta,
   type DadosDaAlternativaDeMercado,
   type DadosDaDotacao,
@@ -133,6 +210,7 @@ import {
 import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
 import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
+import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
 import {
@@ -177,6 +255,9 @@ import {
   trocarArquivoDaManifestacao,
 } from "@/lib/api/manifestacoes-client"
 import { declararPublicacaoDoEdital, quadroDoCaminho } from "@/lib/api/quadro-do-caminho-client"
+import { justificarDivergencia, lerConferenciaDoProcesso } from "@/lib/api/conferencia-client"
+import { lerCondicoesDaCompra } from "@/lib/api/condicoes-da-compra-client"
+import { lerOrigensDaSecao, lerOrigensMudadas, manterTextoDaOrigem } from "@/lib/api/reaproveitamento-client"
 import { avaliacaoDoCaminho, avaliarCaminhoComIa, escolherCaminho } from "@/lib/api/avaliacao-do-caminho-client"
 import {
   confirmarSugestaoDeArquivamento,
@@ -191,6 +272,7 @@ import {
 } from "@/lib/api/decisao-da-autoridade-client"
 import type { DocumentoEmElaboracao } from "@/lib/api/authoring-client"
 import type { ListaProcessosParams } from "@/lib/api/client"
+import { intervaloDaSugestao, municipioProcuravel } from "@/lib/dominio/busca-de-precos"
 import type { CampoLido } from "@/lib/dominio/leitura-dos-documentos"
 import { entradaDoApontamento } from "@/lib/dominio/atender-apontamentos"
 import { apagarRascunhos } from "@/lib/navegador/rascunho-local"
@@ -231,7 +313,39 @@ export const chaves = {
   versoesDfd: (processoId: string, dfdId: string) => ["versoes-dfd", processoId, dfdId] as const,
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
+  precoDeReferencia: (id: string) => ["preco-de-referencia", id] as const,
+  valorDaContratacao: (id: string) => ["valor-da-contratacao", id] as const,
+  escolhasDoEdital: (id: string) => ["escolhas-do-edital", id] as const,
+  orcamentoSigiloso: (id: string) => ["orcamento-sigiloso", id] as const,
+  exemplosDeMercado: (id: string) => ["exemplos-de-mercado", id] as const,
+  todosOsExemplosDeMercado: ["exemplos-de-mercado"] as const,
+  conferenciaDaPesquisa: (id: string) => ["conferencia-da-pesquisa", id] as const,
+  condicoesDaCompra: (id: string) => ["condicoes-da-compra", id] as const,
+  pedidosDeCotacao: (id: string) => ["pedidos-de-cotacao", id] as const,
+  todosOsFornecedoresSugeridos: (id: string) => ["fornecedores-sugeridos", id] as const,
+  fornecedoresSugeridos: (id: string, itemId: string) => ["fornecedores-sugeridos", id, itemId] as const,
+  buscasRealizadas: (id: string) => ["buscas-realizadas", id] as const,
+  todasAsConferenciasDaPesquisa: ["conferencia-da-pesquisa"] as const,
+  normaDaPesquisa: ["norma-da-pesquisa"] as const,
+  buscasDePrecos: (processoId: string) => ["busca-de-precos", processoId] as const,
+  buscaDePrecos: (
+    processoId: string,
+    itemId: string,
+    filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto | null,
+    vez: number,
+  ) => ["busca-de-precos", processoId, itemId, filtros, vez] as const,
+  todasAsBuscasDePrecos: ["busca-de-precos"] as const,
+  municipioDeReferencia: ["municipio-de-referencia"] as const,
+  municipios: (texto: string) => ["municipios", texto] as const,
+  triagemDePrecos: (processoId: string) => ["triagem-de-precos", processoId] as const,
+  sugestoesDeCodigo: (processoId: string, itemId: string, texto: string) =>
+    ["sugestoes-de-codigo", processoId, itemId, texto] as const,
+  catalogo: (texto: string, tipo: TipoDoCatalogo | "") => ["catalogo", texto, tipo] as const,
+  leiturasDaAta: (id: string) => ["leituras-da-ata", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
+  origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
+  precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
+  cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
   caminhos: (necessidade: Necessidade | null) => ["caminhos", necessidade] as const,
   revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
   calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
@@ -279,6 +393,14 @@ export const chaves = {
     ["apontamentos-do-documento", processoId, tipo] as const,
   avisosDosDocumentos: (processoId: string) => ["avisos-do-documento", processoId] as const,
   avisosDoDocumento: (processoId: string, tipo: TipoDocumento) => ["avisos-do-documento", processoId, tipo] as const,
+  /** O que as seções trazem dos outros documentos (§178): muda com qualquer seção do processo. */
+  /** Dentro dos avisos do processo: relida sempre que um dado ou uma versão muda (§179). */
+  conferenciaDoProcesso: (processoId: string) => ["avisos-do-documento", processoId, "conferencia"] as const,
+  origensDoProcesso: (processoId: string) => ["origens-das-secoes", processoId] as const,
+  origensDaSecao: (processoId: string, tipo: TipoDocumento, secaoId: string) =>
+    ["origens-das-secoes", processoId, tipo, "secao", secaoId] as const,
+  origensMudadas: (processoId: string, tipo: TipoDocumento) =>
+    ["origens-das-secoes", processoId, tipo, "mudadas"] as const,
   conferencia: (processoId: string, manifestacaoId: string) =>
     ["conferencia-dos-apontamentos", processoId, manifestacaoId] as const,
   despachos: (processoId: string, manifestacaoId: string) => ["despachos", processoId, manifestacaoId] as const,
@@ -501,6 +623,8 @@ export function useAtualizarProcesso() {
       // O valor e o inciso são o que a conferência compara: mantê-la velha
       // mostraria um alerta que a edição acabou de resolver.
       void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processo.id) })
+      void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processo.id) })
+      void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processo.id) })
       // Objeto, modalidade, valor e secretaria trocados viram aviso de coerência nos documentos (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processo.id) })
     },
@@ -568,6 +692,8 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       justificativaDispensa?: string
       /** A proposta de IA de onde o texto veio (ADR-066): salvar é aceitá-la. */
       propostaId?: string
+      /** De quais seções de outros documentos o texto foi trazido (§178). */
+      origens?: import("@/lib/types").OrigemUsada[]
       /** As sugestões da IA que o servidor marcou como conferidas (ADR 188). */
       sugestoesConferidas?: string[]
       /** Aprova o texto do ETP (decisão 200). */
@@ -591,6 +717,7 @@ export function useAtualizarSecao(processoId: string, tipo: TipoDocumento) {
       )
       // Os avisos do texto e os de coerência saem do texto salvo (ADR-115 do back-end).
       void queryClient.invalidateQueries({ queryKey: chaves.avisosDoDocumento(processoId, tipo) })
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
       return queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
     },
   })
@@ -618,6 +745,7 @@ export function useTrocarModelo(processoId: string, tipo: TipoDocumento) {
     onSuccess: (documento) => {
       queryClient.setQueryData(chaves.secoes(processoId, tipo), documento)
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
     },
   })
 }
@@ -716,6 +844,30 @@ export function useRevisarAta(processoId: string) {
   return useMutation({ mutationFn: (arquivo: File) => acompanharIa(() => revisarAta(processoId, arquivo)) })
 }
 
+/** As leituras de Ata guardadas nas alternativas do processo. */
+export function useLeiturasDaAta(processoId: string) {
+  return useQuery({
+    queryKey: chaves.leiturasDaAta(processoId),
+    queryFn: () => listarLeiturasDaAta(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Guardar substitui a leitura da mesma alternativa; tirar a apaga. */
+export function useGuardarLeituraDaAta(processoId: string) {
+  const queryClient = useQueryClient()
+  const recarregar = () => queryClient.invalidateQueries({ queryKey: chaves.leiturasDaAta(processoId) })
+  const guardar = useMutation({
+    mutationFn: (leitura: LeituraParaGuardar) => guardarLeituraDaAta(processoId, leitura),
+    onSuccess: recarregar,
+  })
+  const tirar = useMutation({
+    mutationFn: (alternativaId: string) => tirarLeituraDaAta(processoId, alternativaId),
+    onSuccess: recarregar,
+  })
+  return { guardar, tirar }
+}
+
 /** O texto sem as cláusulas escolhidas. Não grava: quem escolheu confere e salva pelo caminho de sempre. */
 export function useTirarClausulas(processoId: string, tipo: TipoDocumento) {
   return useMutation({
@@ -782,12 +934,25 @@ function invalidarProcesso(queryClient: ReturnType<typeof useQueryClient>, proce
   void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
 }
 
+/**
+ * Encerra o processo, com a justificativa quando há documento pendente.
+ *
+ * <p>Grava no cache o processo que o servidor devolveu, além de invalidar: só invalidar deixava
+ * "Encerrar Processo" habilitado na capa entre a resposta e a nova consulta.
+ *
+ * <p>A recusa também manda reler o processo e a trilha: o servidor recusa quando o processo já não
+ * está como a tela o mostra (outra pessoa o encerrou), e a capa não pode contradizer a frase dele.
+ */
 export function useEncerrarProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { processoId: string; justificativa?: string }) =>
       api.encerrarProcesso(input.processoId, input.justificativa ?? ""),
-    onSuccess: (processo) => invalidarProcesso(queryClient, processo.id),
+    onSuccess: (processo) => {
+      queryClient.setQueryData(chaves.processo(processo.id), processo)
+      invalidarProcesso(queryClient, processo.id)
+    },
+    onError: (_erro, input) => invalidarProcesso(queryClient, input.processoId),
   })
 }
 
@@ -800,7 +965,7 @@ export function useEncerrarProcesso() {
  * <p>As gravações vão uma de cada vez, na ordem em que foram pedidas, e cada uma
  * parte do que a anterior gravou: trocar a forma de cálculo logo depois de
  * digitar a fonte não devolve a fonte antiga, e vice-versa. O campo ausente na
- * mudança fica como está; a forma de cálculo `null` volta à média (padrão).
+ * mudança fica como está; a forma de cálculo `null` é a não declarada, e nenhuma é assumida (§166).
  */
 export function useDeclararEstimativa() {
   const queryClient = useQueryClient()
@@ -810,26 +975,50 @@ export function useDeclararEstimativa() {
       processoId: string
       metodo?: MetodoDaEstimativa | null
       fonte?: string
+      /** Por que a forma já escolhida mudou (§199). */
+      motivo?: string
     }) => {
       const gravada = queryClient.getQueryData<Processo>(chaves.processo(input.processoId))?.estimativa
+      // Sem mudança na forma, vai a gravada. A que a tela não sabe nomear vai pelo código do servidor.
+      const forma =
+        input.metodo === undefined
+          ? { metodo: gravada?.metodo, formaNoServidor: gravada?.formaNoServidor }
+          : { metodo: input.metodo ?? undefined }
       return api.declararEstimativa(input.processoId, {
-        metodo: input.metodo === undefined ? gravada?.metodo : (input.metodo ?? undefined),
+        ...forma,
         fonte: input.fonte ?? gravada?.fonte,
+        motivo: input.motivo,
       })
     },
     onSuccess: (processo) => {
       queryClient.setQueryData(chaves.processo(processo.id), processo)
       invalidarProcesso(queryClient, processo.id)
+      recarregarPrecoDeReferencia(queryClient, processo.id)
     },
   })
 }
 
+/**
+ * Reabre o processo encerrado, com o motivo, que vai para a trilha.
+ *
+ * <p>Grava no cache o processo que o servidor devolveu, além de invalidar: a capa, a Cotação e
+ * os documentos leem o encerramento desta chave, e só invalidar deixaria o processo encerrado
+ * na tela até a nova consulta voltar.
+ *
+ * <p>A recusa também manda reler o processo e a trilha: quando outra pessoa já o reabriu, o
+ * servidor responde "Só é possível reabrir um processo encerrado.", e a capa seguia com
+ * "Processo encerrado." até a página ser recarregada.
+ */
 export function useReabrirProcesso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { processoId: string; motivo: string }) =>
       api.reabrirProcesso(input.processoId, input.motivo),
-    onSuccess: (processo) => invalidarProcesso(queryClient, processo.id),
+    onSuccess: (processo) => {
+      queryClient.setQueryData(chaves.processo(processo.id), processo)
+      invalidarProcesso(queryClient, processo.id)
+    },
+    onError: (_erro, input) => invalidarProcesso(queryClient, input.processoId),
   })
 }
 
@@ -935,13 +1124,18 @@ export function usePrevisaoNoPca(processoId: string) {
     enabled: processoId !== "",
   })
   const marcar = useMutation({
-    mutationFn: (entrada: { demanda: string; codigo: string; nota?: string }) =>
+    mutationFn: (entrada: PrevisaoDeclarada) =>
       api.declararPrevisaoNoPca(processoId, entrada),
     // Aguarda a verificação recarregar (§139): sem isso o formulário fechava com a lista
     // ainda antiga, e o mesmo item podia ser informado de novo nesse intervalo.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chave }),
   })
   return { verificacao, marcar }
+}
+
+/** A IA procura no plano o item de cada demanda sem previsão. Não grava nada. */
+export function useSugerirItensDoPca(processoId: string) {
+  return useMutation({ mutationFn: () => acompanharIa(() => sugerirItensDoPca(processoId)) })
 }
 
 /** O PCA do órgão, na tela de configurações. */
@@ -1115,14 +1309,15 @@ function depoisDaNovaVersao(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["versao-zero"] })
   void queryClient.invalidateQueries({ queryKey: ["geracoes"] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
+  // A Cotação concluída fixa o valor estimado do processo (ADR-160 do back-end), que deixa de ser preliminar (§199).
+  // Com ele voltam o quadro do caminho e os avisos: o que saiu do texto na versão nova vira aviso nos outros
+  // documentos (ADR-115 do back-end).
+  recarregarPrecoDeReferencia(queryClient, processoId)
   // A geração preenche a versão que atendeu os itens marcados como atendidos por retificação (ADR-114).
   void queryClient.invalidateQueries({ queryKey: chaves.apontamentosDosDocumentos(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.manifestacoes(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["manifestacao", processoId] })
-  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
-  // O que saiu do texto na versão nova vira aviso de coerência nos outros documentos (ADR-115 do back-end).
-  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
 }
 
 /** As gerações do documento, cada uma com os seus arquivos — a mais recente primeiro. */
@@ -1473,10 +1668,16 @@ export function useRegistrarDfd(processoId: string) {
  *
  * <p>A consolidação sai dos itens dos DFDs, e é dela que saem o painel de
  * quantidades do ETP e a Cotação: mantê-la velha faria a tela mostrar um total
- * que já mudou.
+ * que já mudou. Os preços, os pedidos e as buscas apontam para o item, que pode
+ * ter saído ou trocado de id com a gravação: tudo que os lista é relido (§199).
  */
 function recarregarDemanda(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
+  // A conta da solução escolhida é conferida contra os DFDs (§181).
+  void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
+  recarregarColetas(queryClient, processoId)
+  void queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
   void queryClient.invalidateQueries({ queryKey: chaves.dfds(processoId) })
   void queryClient.invalidateQueries({ queryKey: ["versoes-dfd", processoId] })
   void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
@@ -1655,13 +1856,17 @@ export function useDefinirNumeroDaPeca(processoId: string) {
   })
 }
 
-/** Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. */
+/**
+ * Anexa o documento feito fora; a lista, a trilha e o espaço do órgão mudam juntos. A Cotação feita fora conta como
+ * concluída, e o valor da pesquisa deixa de ser preliminar (§199).
+ */
 export function useAnexarVersaoExterna(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { tipo: TipoDocumento } & AnexoExternoInput) =>
       anexarVersaoExterna(processoId, input.tipo, input),
-    onSuccess: () => {
+    onSuccess: (_versao, { tipo }) => {
+      if (tipo === "Cotação") recarregarPrecoDeReferencia(queryClient, processoId)
       void queryClient.invalidateQueries({ queryKey: chaves.versoesExternas(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
     },
@@ -1763,12 +1968,17 @@ export function useDotacoesDoProcesso(processoId: string) {
   })
 }
 
+/** A dotação que muda avisa os documentos que citam a de antes (§177). */
+function recarregarDotacoes(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+}
+
 export function useDeclararDotacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (dados: DadosDaDotacao) => declararDotacao(processoId, dados),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1778,8 +1988,7 @@ export function useAtualizarDotacao(processoId: string) {
   return useMutation({
     mutationFn: (input: { dotacaoId: string; dados: DadosDaDotacao }) =>
       atualizarDotacao(processoId, input.dotacaoId, input.dados),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1788,8 +1997,7 @@ export function useRemoverDotacao(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (dotacaoId: string) => removerDotacao(processoId, dotacaoId),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: chaves.dotacoes(processoId) }),
+    onSuccess: () => recarregarDotacoes(queryClient, processoId),
   })
 }
 
@@ -1822,8 +2030,270 @@ export function useColetasDoProcesso(processoId: string) {
   })
 }
 
+/**
+ * O que muda quando um preço coletado muda: a lista, o preço de referência e a trilha.
+ *
+ * <p>O servidor grava um evento a cada alteração de preço (registrar, corrigir, anexar o
+ * comprovante, retirar, desconsiderar com o motivo e reconsiderar). Sem recarregar a trilha, quem
+ * ia da Cotação à capa do processo em menos de 30 segundos via a trilha de antes.
+ */
 function recarregarColetas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
+  recarregarPrecoDeReferencia(queryClient, processoId)
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+  // A sugestão de fornecedores diz quem já recebeu pedido e quem já deu preço (§199).
+  void queryClient.invalidateQueries({ queryKey: chaves.todosOsFornecedoresSugeridos(processoId) })
+}
+
+/** As buscas de preço já feitas no processo, da mais recente à mais antiga (§199). */
+export function useBuscasRealizadas(processoId: string) {
+  return useQuery({
+    queryKey: chaves.buscasRealizadas(processoId),
+    queryFn: () => listarBuscasRealizadas(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * O preço de referência muda com as coletas, a demanda e a forma de cálculo do processo. A conferência da
+ * pesquisa (§172) lê o mesmo cálculo e muda junto.
+ */
+function recarregarPrecoDeReferencia(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.precoDeReferencia(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+  // Os avisos da alternativa comparam com o que se cota e com a mediana da pesquisa (§182).
+  void queryClient.invalidateQueries({ queryKey: chaves.origensDasAlternativas(processoId) })
+  // A coleta que o PNCP diz que não vale mais sai também da faixa da alternativa (§199).
+  void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
+  recarregarValorDaContratacao(queryClient, processoId)
+}
+
+/** O valor da contratação sai do preço de referência, e a mudança dele avisa os documentos que citam o antigo (§175). */
+function recarregarValorDaContratacao(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.valorDaContratacao(processoId) })
+  // O limite da dispensa e o painel de caminhos conferem com o mesmo valor (§177).
+  void queryClient.invalidateQueries({ queryKey: chaves.dispensa(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
+  // O PCA mostra o previsto ao lado do valor da contratação (§199).
+  void queryClient.invalidateQueries({ queryKey: ["previsao-pca", processoId] })
+  void queryClient.invalidateQueries({ queryKey: chaves.exemplosDeMercado(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
+  // A Cotação leva o anexo dos comprovantes (§173) e diz qual seção foi escrita com os preços de antes (§199).
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "Cotação") })
+  // A lista de processos mostra o mesmo valor (§199).
+  void queryClient.invalidateQueries({ queryKey: ["processos"] })
+}
+
+/** O valor que todos os documentos do processo usam (§175). Relido a cada tela, como o preço de referência. */
+export function useValorDaContratacao(processoId: string) {
+  return useQuery({
+    queryKey: chaves.valorDaContratacao(processoId),
+    queryFn: () => consultarValorDaContratacao(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/** Se o orçamento do processo é sigiloso, e por quê (Art. 24, Lei 14.133/21; §175). */
+export function useOrcamentoSigiloso(processoId: string) {
+  return useQuery({
+    queryKey: chaves.orcamentoSigiloso(processoId),
+    queryFn: () => consultarOrcamentoSigiloso(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** Declara o sigilo do orçamento, ou o retira com `null`. */
+export function useDecidirOrcamentoSigiloso(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (justificativa: string | null) => decidirOrcamentoSigiloso(processoId, justificativa),
+    onSuccess: async (sigilo) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima dela.
+      await queryClient.cancelQueries({ queryKey: chaves.orcamentoSigiloso(processoId) })
+      queryClient.setQueryData(chaves.orcamentoSigiloso(processoId), sigilo)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+      // O TR, o edital e o aviso ganham ou perdem o bloco do Art. 24, e a versão gerada passa a dizer que mudou.
+      void queryClient.invalidateQueries({ queryKey: ["secoes", processoId] })
+      // Com o sigilo, a faixa de preço das alternativas vem sem valor (§199).
+      void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
+    },
+  })
+}
+
+/** As escolhas do edital, do aviso e da ata; tudo opcional. */
+export function useEscolhasDoEdital(processoId: string) {
+  return useQuery({
+    queryKey: chaves.escolhasDoEdital(processoId),
+    queryFn: () => consultarEscolhasDoEdital(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+export function useGravarEscolhasDoEdital(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolhas: EscolhasDoEdital) => gravarEscolhasDoEdital(processoId, escolhas),
+    onSuccess: async (escolhas) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima dela.
+      await queryClient.cancelQueries({ queryKey: chaves.escolhasDoEdital(processoId) })
+      queryClient.setQueryData(chaves.escolhasDoEdital(processoId), escolhas)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** As contratações semelhantes que a pesquisa achou, para o estudo de mercado do ETP (§175). */
+export function useExemplosDeMercado(processoId: string) {
+  return useQuery({
+    queryKey: chaves.exemplosDeMercado(processoId),
+    queryFn: () => consultarExemplosDeMercado(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/**
+ * O que a pesquisa de preços do processo ainda pede, pela norma que vale nele (§172). É relida a cada tela
+ * que a abre, como o preço de referência: depende das coletas, da demanda, da forma de cálculo e da norma.
+ */
+export function useConferenciaDaPesquisa(processoId: string, ligada = true) {
+  return useQuery({
+    queryKey: chaves.conferenciaDaPesquisa(processoId),
+    queryFn: () => consultarConferenciaDaPesquisa(processoId),
+    enabled: ligada && processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/**
+ * Põe na tela a conferência que a gravação devolveu. A leitura em voo saiu antes da gravação (a tela relê
+ * quando a janela ganha foco): é cancelada, para a resposta dela não cobrir a que acabou de ser gravada.
+ */
+async function conferenciaGravada(queryClient: QueryClient, processoId: string, conferencia: ConferenciaDaPesquisa) {
+  await queryClient.cancelQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+  queryClient.setQueryData(chaves.conferenciaDaPesquisa(processoId), conferencia)
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+}
+
+/** Grava a justificativa de uma regra da pesquisa; com o texto vazio, retira. A trilha ganha a linha. */
+export function useJustificarRegraDaPesquisa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { regra: string; itemId: string | null; texto: string }) =>
+      justificarRegraDaPesquisa(processoId, entrada),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Grava o teto da CMED de um item (§176): a conferência volta já comparada com ele. */
+export function useGravarTetoDaCmed(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (entrada: { itemId: string; dados: DadosDoTeto }) =>
+      gravarTetoDaCmed(processoId, entrada.itemId, entrada.dados),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Retira o teto da CMED de um item. */
+export function useRetirarTetoDaCmed(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (itemId: string) => retirarTetoDaCmed(processoId, itemId),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** Grava se o processo usa recurso da União por transferência voluntária: com sim, vale a IN 65. */
+export function useResponderRecursoDaUniao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (resposta: boolean | null) => responderRecursoDaUniao(processoId, resposta),
+    onSuccess: (conferencia) => conferenciaGravada(queryClient, processoId, conferencia),
+  })
+}
+
+/** A norma da pesquisa de preços da entidade (§172). */
+export function useNormaDaPesquisa() {
+  return useQuery({
+    queryKey: chaves.normaDaPesquisa,
+    queryFn: lerNormaDaPesquisa,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** Troca a norma da pesquisa de preços da entidade. As conferências em tela são relidas: dependem dela. */
+export function useTrocarNormaDaPesquisa() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (escolha: EscolhaDaNorma) => trocarNormaDaPesquisa(escolha),
+    onSuccess: async (norma) => {
+      // A leitura em voo saiu antes da troca: é cancelada, para não cobrir a norma recém-gravada.
+      await queryClient.cancelQueries({ queryKey: chaves.normaDaPesquisa })
+      queryClient.setQueryData(chaves.normaDaPesquisa, norma)
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsConferenciasDaPesquisa })
+    },
+  })
+}
+
+/**
+ * O preço de referência do processo, calculado pelo servidor da API (§166).
+ *
+ * <p>É o único cálculo do total: a Cotação, o painel de valor do ETP, do TR e do aviso e a capa
+ * do processo leem daqui. A consulta é refeita a cada tela que a abre, porque o valor depende
+ * das coletas, da demanda e da forma de cálculo, que mudam em outras telas.
+ */
+export function usePrecoDeReferencia(processoId: string, ligada = true) {
+  return useQuery({
+    queryKey: chaves.precoDeReferencia(processoId),
+    queryFn: () => consultarPrecoDeReferencia(processoId),
+    enabled: ligada && processoId !== "",
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+/**
+ * Troca o índice que atualiza os preços importados do processo (§173). O preço de referência novo vale na
+ * hora; as coletas, a conferência e a trilha são relidas, porque mudam com ele.
+ */
+export function useDeclararIndiceDeAtualizacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (indice: IndiceDeAtualizacao | null) => declararIndiceDeAtualizacao(processoId, indice),
+    onSuccess: async (referencia) => {
+      // A leitura que saiu antes da gravação não pode voltar por cima do cálculo novo.
+      await queryClient.cancelQueries({ queryKey: chaves.precoDeReferencia(processoId) })
+      queryClient.setQueryData(chaves.precoDeReferencia(processoId), referencia)
+      void queryClient.invalidateQueries({ queryKey: chaves.coletas(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDaPesquisa(processoId) })
+      recarregarValorDaContratacao(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** Tira um preço do cálculo, com o motivo: ele segue na pesquisa. */
+export function useDesconsiderarColeta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { coletaId: string; motivo: string }) =>
+      desconsiderarColeta(processoId, input.coletaId, input.motivo),
+    onSuccess: () => recarregarColetas(queryClient, processoId),
+  })
+}
+
+/** Devolve ao cálculo um preço desconsiderado. */
+export function useReconsiderarColeta(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (coletaId: string) => reconsiderarColeta(processoId, coletaId),
+    onSuccess: () => recarregarColetas(queryClient, processoId),
+  })
 }
 
 export function useRegistrarColeta(processoId: string) {
@@ -1854,11 +2324,300 @@ export function useAnexarDocumentoDaColeta(processoId: string) {
   })
 }
 
-/** Retira uma coleta da pesquisa. */
+/** Retira uma coleta da pesquisa. O pedido de cotação de onde ela veio perde a ligação (§174). */
 export function useRemoverColeta(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (coletaId: string) => removerColeta(processoId, coletaId),
+    mutationFn: (input: { coletaId: string; motivo?: string }) =>
+      removerColeta(processoId, input.coletaId, input.motivo),
+    onSuccess: () => {
+      recarregarColetas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+    },
+  })
+}
+
+/** Os pedidos de cotação da pesquisa direta com fornecedores (§174). */
+export function usePedidosDeCotacao(processoId: string) {
+  return useQuery({
+    queryKey: chaves.pedidosDeCotacao(processoId),
+    queryFn: () => listarPedidosDeCotacao(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/**
+ * As condições da compra que os documentos já dizem, para o primeiro pedido (§180). Relidas a cada abertura: o
+ * formulário nasce com elas, e o TR pode ter mudado desde a última vez.
+ */
+export function useCondicoesDaCompra(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.condicoesDaCompra(processoId),
+    queryFn: () => lerCondicoesDaCompra(processoId),
+    enabled: processoId !== "" && ligada,
+    gcTime: 0,
+    // É ajuda ao preenchimento: na falha, o formulário abre em branco na hora, sem esperar outra tentativa.
+    retry: false,
+  })
+}
+
+/**
+ * As gravações do pedido de cotação. Todas mudam a lista, a conferência, a trilha e o anexo da Cotação; a
+ * proposta registrada muda também os preços coletados e o de referência.
+ */
+export function useGravarPedidoDeCotacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (gravacao: GravacaoDoPedido) => gravarPedidoDeCotacao(processoId, gravacao),
+    onSuccess: async (_, gravacao) => {
+      recarregarColetas(queryClient, processoId)
+      const lista = queryClient.invalidateQueries({ queryKey: chaves.pedidosDeCotacao(processoId) })
+      // Espera a lista nova: a tela fecha o formulário já com o pedido no lugar. Na exclusão não espera: a
+      // linha sairia da tela antes de ela dizer que excluiu.
+      if (gravacao.acao !== "excluir") await lista
+    },
+  })
+}
+
+/** Quem venceu compras parecidas com o item no PNCP. Só sai quando o servidor pede. */
+export function useFornecedoresSugeridos(processoId: string, itemId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.fornecedoresSugeridos(processoId, itemId),
+    queryFn: () => sugerirFornecedores(processoId, itemId),
+    enabled: ligada && processoId !== "" && itemId !== "",
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/**
+ * A busca de preços do item em base pública (§170).
+ *
+ * <p>Só sai quando o servidor pede: `filtros` nulo é a tela ainda sem busca. `vez` muda a cada clique em
+ * Buscar, para o mesmo filtro voltar ao servidor da API, que responde da cópia quando a tem. A fonte fora do
+ * ar vem na resposta, e não em erro: por isso não há nova tentativa automática.
+ */
+export function useBuscaDePrecos(
+  processoId: string,
+  itemId: string,
+  filtros: FiltrosDaBusca | FiltrosDaBuscaPorTexto | null,
+  vez: number,
+) {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: chaves.buscaDePrecos(processoId, itemId, filtros, vez),
+    // Os filtros com código são da busca no Compras.gov.br; sem ele, da busca por texto no índice do PNCP (§171).
+    queryFn: () =>
+      (filtros !== null && "codigo" in filtros
+        ? buscarPrecosPublicos(processoId, itemId, filtros)
+        : buscarPrecosPorTexto(processoId, itemId, filtros as FiltrosDaBuscaPorTexto)
+      ).finally(() => {
+        // A própria busca grava o critério no servidor da API (§199). A de ligar contratação, não.
+        if (filtros !== null && "alternativaId" in filtros) return
+        void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
+      }),
+    enabled: filtros !== null && itemId !== "",
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * O município de onde a entidade mede a proximidade das compras na busca por texto (§171). Nulo enquanto
+ * ninguém informou.
+ */
+export function useMunicipioDeReferencia(ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.municipioDeReferencia,
+    queryFn: lerMunicipioDeReferencia,
+    enabled: ligada,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** Os municípios do IBGE que casam com o texto. Só sai com duas letras ou mais. */
+export function useMunicipios(texto: string) {
+  return useQuery({
+    queryKey: chaves.municipios(texto),
+    queryFn: () => procurarMunicipios(texto),
+    enabled: municipioProcuravel(texto),
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * Informa ou troca o município de referência da entidade. As buscas em tela são relidas: a ordem delas
+ * depende dele. Os CNPJs também: as sugestões são os órgãos do município (§182).
+ */
+export function useTrocarMunicipioDeReferencia() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (codigo: number) => trocarMunicipioDeReferencia(codigo),
+    onSuccess: (municipio) => {
+      queryClient.setQueryData(chaves.municipioDeReferencia, municipio)
+      void queryClient.invalidateQueries({ queryKey: chaves.cnpjsDoOrgao })
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsBuscasDePrecos })
+    },
+  })
+}
+
+/** Os CNPJs com que a entidade compra, para a busca nas compras do próprio órgão (§182). */
+export function useCnpjsDoOrgao(ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.cnpjsDoOrgao,
+    queryFn: lerCnpjsDoOrgao,
+    enabled: ligada,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/**
+ * Troca os CNPJs do órgão. As buscas em tela são relidas: a ordem e o recorte delas dependem deles. As contratações
+ * semelhantes também, em todo processo da entidade: o texto delas diz quais são do próprio órgão.
+ */
+export function useSalvarCnpjsDoOrgao() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (cnpjs: string[]) => salvarCnpjsDoOrgao(cnpjs),
+    onSuccess: (cnpjs) => {
+      queryClient.setQueryData(chaves.cnpjsDoOrgao, cnpjs)
+      void queryClient.invalidateQueries({ queryKey: chaves.todosOsExemplosDeMercado })
+      void queryClient.invalidateQueries({ queryKey: chaves.todasAsBuscasDePrecos })
+    },
+  })
+}
+
+/** De onde saiu cada alternativa que nasceu de uma compra do PNCP, com os avisos de hoje (§182). */
+export function useOrigensDasAlternativas(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.origensDasAlternativas(processoId),
+    queryFn: () => listarOrigensDasAlternativas(processoId),
+    enabled: ligada && processoId !== "",
+  })
+}
+
+/** Põe a compra de um preço da busca nas alternativas do ETP, ou define a Ata da que já está lá (§182). */
+export function useUsarComoAlternativa(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { itemId: string; registro: string; ata: string | null }) =>
+      usarComoAlternativa(processoId, input.itemId, input.registro, input.ata),
+    onSuccess: () => {
+      recarregarAlternativas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** As contratações ligadas a cada alternativa do estudo de mercado, com a faixa de preço (§199). */
+export function usePrecosDasAlternativas(processoId: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.precosDasAlternativas(processoId),
+    queryFn: () => listarPrecosDasAlternativas(processoId),
+    enabled: ligada && processoId !== "",
+  })
+}
+
+/** As alternativas são origem do estudo de mercado do ETP: o que mudou nelas é oferecido na seção. */
+function recarregarContratacoesLigadas(queryClient: QueryClient, processoId: string) {
+  void queryClient.invalidateQueries({ queryKey: chaves.precosDasAlternativas(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
+  void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+}
+
+/** Liga a uma alternativa a contratação de um preço da busca (§199). */
+export function useLigarContratacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; itemId: string; registro: string }) =>
+      ligarContratacao(processoId, input.alternativaId, input.itemId, input.registro),
+    onSuccess: () => recarregarContratacoesLigadas(queryClient, processoId),
+  })
+}
+
+/** Desliga da alternativa uma contratação. A busca a liga de novo (§199). */
+export function useDesligarContratacao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; ligacaoId: string }) =>
+      desligarContratacao(processoId, input.alternativaId, input.ligacaoId),
+    // A que outra pessoa já desligou também sai da lista.
+    onSettled: () => recarregarContratacoesLigadas(queryClient, processoId),
+  })
+}
+
+/** Os códigos do catálogo que casam com o item, ou com o texto digitado, e quantos preços cada um tem. */
+export function useSugestoesDeCodigo(processoId: string, itemId: string, texto: string, ligada: boolean) {
+  return useQuery({
+    queryKey: chaves.sugestoesDeCodigo(processoId, itemId, texto),
+    queryFn: () => sugerirCodigosDoCatalogo(processoId, itemId, texto),
+    enabled: ligada && itemId !== "",
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    // A base pode demorar para dizer o uso de uma família: o servidor da API responde logo e segue perguntando.
+    refetchInterval: (consulta) => intervaloDaSugestao(consulta.state.data?.usoPendente, consulta.state.dataUpdateCount),
+  })
+}
+
+/** Os itens do catálogo que casam com o texto. Só procura quando a pessoa pede: sem texto, nada é consultado. */
+export function useProcurarNoCatalogo(texto: string, tipo: TipoDoCatalogo | "") {
+  return useQuery({
+    queryKey: chaves.catalogo(texto, tipo),
+    queryFn: () => procurarNoCatalogo(texto, tipo || undefined),
+    enabled: texto !== "",
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/**
+ * Importa os preços escolhidos na busca.
+ *
+ * <p>Recarrega as coletas, o preço de referência e a trilha mesmo quando a importação para no meio: os
+ * lotes anteriores já estão gravados. As buscas em tela são relidas para marcar o que já entrou.
+ */
+export function useImportarPrecos(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    // Sem consulta, os escolhidos são da busca por texto: o recorte é o índice do PNCP (§171).
+    mutationFn: (input: { itemId: string; consulta: string | null; escolhidos: EscolhidoParaImportar[] }) =>
+      input.consulta === null
+        ? importarPrecosDoIndice(processoId, input.itemId, input.escolhidos)
+        : importarPrecosPublicos(processoId, input.itemId, input.consulta, input.escolhidos),
+    onSuccess: () => {
+      recarregarColetas(queryClient, processoId)
+      void queryClient.invalidateQueries({ queryKey: chaves.buscasDePrecos(processoId) })
+    },
+  })
+}
+
+/**
+ * Pede as marcas da IA para os candidatos à vista. A tela pede um lote por vez.
+ *
+ * <p>A tela pede a triagem dentro de um efeito, assim que os candidatos chegam. Por isso a resposta vem
+ * pela promessa de `triar`, e o "em curso" vem da fila de envios do processo, e não do observador desta
+ * tela: o React, no modo estrito, desmonta e monta a tela de novo logo depois do pedido, e o observador
+ * que pediu deixa de ouvir a resposta. Com o "em curso" lido da fila, a busca seguinte também espera a
+ * triagem da anterior terminar, e o servidor nunca recebe duas triagens do mesmo processo ao mesmo tempo.
+ */
+export function useTriarPrecos(processoId: string) {
+  const chave = chaves.triagemDePrecos(processoId)
+  const { mutateAsync: triar } = useMutation({
+    mutationKey: chave,
+    mutationFn: (input: { itemId: string; consulta: string | null; registros: string[] }) =>
+      input.consulta === null
+        ? triarPrecosDoIndice(processoId, input.itemId, input.registros)
+        : triarPrecosPublicos(processoId, input.itemId, input.consulta, input.registros),
+  })
+  const triando = useIsMutating({ mutationKey: chave }) > 0
+  return { triar, triando }
+}
+
+/** Refaz a conferência do resultado da compra de um preço importado. */
+export function useReconferirOrigem(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (coletaId: string) => reconferirOrigemDaColeta(processoId, coletaId),
     onSuccess: () => recarregarColetas(queryClient, processoId),
   })
 }
@@ -1873,6 +2632,10 @@ export function useAlternativasDeMercado(processoId: string) {
 
 function recarregarAlternativas(queryClient: QueryClient, processoId: string) {
   void queryClient.invalidateQueries({ queryKey: chaves.alternativasMercado(processoId) })
+  // A solução escolhida define o que se cota: mudam os itens, o preço e o valor (§181), e com o valor os avisos dos
+  // documentos que citam a de antes (§177).
+  void queryClient.invalidateQueries({ queryKey: ["consolidacao-demanda", processoId] })
+  recarregarPrecoDeReferencia(queryClient, processoId)
 }
 
 export function useRegistrarAlternativaDeMercado(processoId: string) {
@@ -1889,6 +2652,23 @@ export function useAtualizarAlternativaDeMercado(processoId: string) {
     mutationFn: (input: { id: string; dados: DadosDaAlternativaDeMercado }) =>
       atualizarAlternativaDeMercado(processoId, input.id, input.dados),
     onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** Troca o que se compra na alternativa (§181). */
+export function useSalvarItensDaSolucao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { alternativaId: string; linhas: LinhaDaSolucao[] }) =>
+      salvarItensDaSolucao(processoId, input.alternativaId, input.linhas),
+    onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** A proposta da IA do que se compra na alternativa. Não grava nada. */
+export function useProporItensDaSolucao(processoId: string) {
+  return useMutation({
+    mutationFn: (alternativaId: string) => acompanharIa(() => proporItensDaSolucao(processoId, alternativaId)),
   })
 }
 
@@ -2137,7 +2917,11 @@ export function useServidoresDoOrgao(habilitado: boolean) {
 export function useNormas() {
   const queryClient = useQueryClient()
   const normas = useQuery({ queryKey: CHAVE_NORMAS, queryFn: listarNormas })
-  const recarregar = () => void queryClient.invalidateQueries({ queryKey: CHAVE_NORMAS })
+  const recarregar = () => {
+    void queryClient.invalidateQueries({ queryKey: CHAVE_NORMAS })
+    // Revogar, restabelecer ou excluir a norma escolhida muda a norma da pesquisa de preços que vale (§172).
+    void queryClient.invalidateQueries({ queryKey: chaves.normaDaPesquisa })
+  }
   return {
     normas,
     cadastrar: useMutation({ mutationFn: cadastrarNorma, onSuccess: recarregar }),
@@ -2513,6 +3297,8 @@ export function useDeclararPublicacaoDoEdital(processoId: string) {
     mutationFn: (publicadoEm: string | null) => declararPublicacaoDoEdital(processoId, publicadoEm),
     onSuccess: (quadro) => queryClient.setQueryData(chaves.quadroDoCaminho(processoId), quadro),
     onSettled: () => {
+      // Publicado o edital, os avisos de preço vencido saem; desfeita a publicação, voltam (§199).
+      void queryClient.invalidateQueries({ queryKey: chaves.avisosDosDocumentos(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.quadroDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.avaliacaoDoCaminho(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
@@ -2560,8 +3346,8 @@ export function useEscolherCaminho(processoId: string) {
 export function useConfirmarDespacho(processoId: string, manifestacaoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
-      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada),
+    mutationFn: (input: { texto: string; versaoEsperada: number; cienteDoSigilo: boolean }) =>
+      confirmarDespacho(processoId, manifestacaoId, input.texto, input.versaoEsperada, input.cienteDoSigilo),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.despachos(processoId, manifestacaoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.despachosDaJuntada(processoId) })
@@ -2624,8 +3410,8 @@ export function useSugestoesDeArquivamento(processoId: string) {
 export function useConfirmarSugestaoDeArquivamento(processoId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { texto: string; versaoEsperada: number }) =>
-      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada),
+    mutationFn: (input: { texto: string; versaoEsperada: number; cienteDoSigilo: boolean }) =>
+      confirmarSugestaoDeArquivamento(processoId, input.texto, input.versaoEsperada, input.cienteDoSigilo),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chaves.sugestoesDeArquivamento(processoId) })
       void queryClient.invalidateQueries({ queryKey: chaves.processo(processoId) })
@@ -2805,6 +3591,62 @@ export function useAvisosDoDocumento(processoId: string, tipo: TipoDocumento, ha
     queryFn: () => lerAvisosDoDocumento(processoId, tipo),
     enabled: processoId !== "" && habilitado,
     staleTime: 0,
+  })
+}
+
+/** O que a seção pode trazer dos outros documentos (§178). Relido a cada abertura: a origem muda noutra tela. */
+export function useOrigensDaSecao(processoId: string, tipo: TipoDocumento, secaoId: string | null) {
+  return useQuery({
+    queryKey: chaves.origensDaSecao(processoId, tipo, String(secaoId)),
+    queryFn: () => lerOrigensDaSecao(processoId, tipo, String(secaoId)),
+    enabled: processoId !== "" && secaoId !== null,
+    staleTime: 0,
+  })
+}
+
+/** As seções do documento com texto trazido de uma origem que mudou (§178). */
+export function useOrigensMudadas(processoId: string, tipo: TipoDocumento) {
+  return useQuery({
+    queryKey: chaves.origensMudadas(processoId, tipo),
+    queryFn: () => lerOrigensMudadas(processoId, tipo),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** Onde os documentos do processo não dizem a mesma coisa (§179). Relida a cada abertura: o texto muda noutra tela. */
+export function useConferenciaDoProcesso(processoId: string) {
+  return useQuery({
+    queryKey: chaves.conferenciaDoProcesso(processoId),
+    queryFn: () => lerConferenciaDoProcesso(processoId),
+    enabled: processoId !== "",
+    staleTime: 0,
+  })
+}
+
+/** A justificativa da divergência que fica como está; em branco, a retira. */
+export function useJustificarDivergencia(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { chave: string; texto: string }) => justificarDivergencia(processoId, input.chave, input.texto),
+    onSettled: () => {
+      // Também no erro: a divergência que já foi corrigida some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.conferenciaDoProcesso(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
+  })
+}
+
+/** "Manter o Texto": a origem mudou, e a seção fica como está. */
+export function useManterTextoDaOrigem(processoId: string, tipo: TipoDocumento) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (origem: import("@/lib/types").OrigemDaSecao) => manterTextoDaOrigem(processoId, tipo, origem),
+    onSettled: () => {
+      // Também no erro: a origem que já saiu some na releitura.
+      void queryClient.invalidateQueries({ queryKey: chaves.origensDoProcesso(processoId) })
+      void queryClient.invalidateQueries({ queryKey: chaves.trilha(processoId) })
+    },
   })
 }
 

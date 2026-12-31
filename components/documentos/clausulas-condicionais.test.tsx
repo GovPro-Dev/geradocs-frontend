@@ -89,6 +89,36 @@ describe("cláusulas condicionais da minuta", () => {
     expect(pedidos).toEqual([{ rota: "analysis", corpo: { content: TEXTO } }])
   })
 
+  it("as alternativas do mesmo assunto não são marcadas todas, e marcar todas à mão avisa", async () => {
+    comServidor({
+      clausulas: [
+        { ...CLAUSULAS[0], alternative: true, group: "g1" },
+        { ...CLAUSULAS[2], alternative: true, group: "g1" },
+      ],
+      sugestoes: ["c2", "c4"].map((clauseId) => ({
+        clauseId,
+        verdict: "LIKELY_NOT_APPLICABLE",
+        reason: "É aquisição de bens.",
+        evidence: "Natureza: bens",
+        byRule: true,
+      })),
+    })
+    renderizarPainel()
+    await userEvent.click(await screen.findByRole("button", { name: "Sugerir com IA" }))
+
+    expect(await screen.findAllByText("No processo: “Natureza: bens”")).toHaveLength(2)
+    expect(screen.getAllByText("Pelo Cadastro")).toHaveLength(2)
+    expect(screen.queryByRole("button", { name: /Marcar as Sugeridas/ })).not.toBeInTheDocument()
+
+    const aviso = /Você marcou todas as alternativas de um mesmo assunto/
+    const [primeira, segunda] = screen.getAllByRole("checkbox")
+    await userEvent.click(primeira!)
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument()
+    await userEvent.click(segunda!)
+    expect(screen.getByText(aviso)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Tirar 2 Cláusulas" })).toBeEnabled()
+  })
+
   it("sem escolha o botão de tirar vem desabilitado com o motivo antes do clique", async () => {
     comServidor()
     renderizarPainel()

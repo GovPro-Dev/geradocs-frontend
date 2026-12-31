@@ -81,6 +81,8 @@ export function TabelaDeProcessos({
         <tbody>
           {processos.map((p, i) => {
             const modalidade = rotuloDaModalidade(p.modalidade, p.formaDaDispensa)
+            // O mesmo valor da capa: o da contratação e, sem ele, o declarado (§199).
+            const valor = p.valorDaContratacao ?? p.valorEstimado
             return (
               <tr
                 key={p.id}
@@ -110,7 +112,7 @@ export function TabelaDeProcessos({
                     {p.incorporacao && <Tag tone="neutral">Incorporado</Tag>}
                   </div>
                   <div className="mt-1 text-xs text-text-3 @min-[76rem]:hidden" data-no-lugar-de="modalidade-e-valor">
-                    {modalidade} · <span className="font-mono font-semibold text-petroleum">{formatBRL(p.valorEstimado)}</span>
+                    {modalidade} · <span className="font-mono font-semibold text-petroleum">{formatBRL(valor)}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 @lg:hidden" data-no-lugar-de="status">
                     <Situacao processo={p} />
@@ -123,7 +125,7 @@ export function TabelaDeProcessos({
                   <div className="flex flex-col items-start gap-1">
                     <Tag tone="info">{modalidade}</Tag>
                     <span className="font-mono text-sm font-semibold whitespace-nowrap text-petroleum">
-                      {formatBRL(p.valorEstimado)}
+                      {formatBRL(valor)}
                     </span>
                   </div>
                 </td>

@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import ConferirDivisao from "@/app/(app)/processos/conferir-divisao/page"
-import { documentoApi } from "@/lib/teste/fixtures-api"
+import { documentoApi, processoApi } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { servidor } from "@/lib/teste/servidor-msw"
@@ -265,5 +265,23 @@ describe("conferir a divisão", () => {
     consulta = new URLSearchParams({ id: PROCESSO, tipo: "nada" })
     expect(() => renderizar(<ConferirDivisao />)).toThrow()
     expect(naoEncontrada).toHaveBeenCalled()
+  })
+})
+
+describe("o processo encerrado (decisão 183)", () => {
+  it("no lugar do que grava, fica o aviso com o caminho para reabrir", async () => {
+    servidor.use(
+      http.get(BASE, () =>
+        HttpResponse.json({ ...processoApi, id: PROCESSO, status: "CLOSED", closedAt: "2026-12-20T12:00:00Z" }),
+      ),
+      http.get(`${BASE}/documents/ETP`, () => HttpResponse.json(documentoApi)),
+    )
+    consulta = new URLSearchParams({ id: PROCESSO, tipo: "etp" })
+    renderizar(<ConferirDivisao />)
+    expect(await screen.findByRole("link", { name: "Abrir o Processo" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("#reabrir-processo"),
+    )
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })

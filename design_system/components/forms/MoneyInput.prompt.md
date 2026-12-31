@@ -9,6 +9,12 @@ Use them for **every** monetary and quantity field. A plain `<Input prefix="R$">
 <QuantityInput value={qtd} onChange={setQtd} suffix="un" />   // "1.500,00 un"
 ```
 
+**Unit price below R$ 1,00.** A tablet can cost R$ 0,0749. `<MoneyInput unitario>` keeps up to four decimals while the value is below one real and goes back to two from R$ 1,00 on. Use it only for the price of one unit; totals and estimates stay with two decimals. To display it, use `formatPrecoUnitario`.
+
+```jsx
+<MoneyInput unitario value={preco} onChange={setPreco} />     // "0,0749" · "24,90"
+```
+
 To get the number back for calculations, parse the string — do not re-implement the parsing:
 
 ```js

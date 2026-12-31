@@ -455,7 +455,7 @@ test.describe("o despacho de sugestão de arquivamento", () => {
     await expect(confirmar).toBeEnabled()
     await confirmar.click()
     await expect(page.getByText("Despacho de sugestão versão 1 gerado.")).toBeVisible()
-    expect(enviados).toEqual([{ text: pronto, expectedVersion: 0 }])
+    expect(enviados).toEqual([{ text: pronto, expectedVersion: 0, confidentialAcknowledged: false }])
     const versoes = page.getByRole("list", { name: "Versões do despacho de sugestão" })
     await expect(versoes.getByRole("listitem")).toHaveCount(1)
     await expect(versoes.getByRole("listitem").first()).toContainText("2 vícios")
@@ -626,7 +626,7 @@ test.describe("a leitura pela IA", () => {
               excerpt: "inclusão da justificativa do quantitativo estimado",
               page: 1,
               conditionsProgress: true,
-              conditionedByHomologation: false,
+              conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
               inHomologation: false,
             },
             {
@@ -635,7 +635,7 @@ test.describe("a leitura pela IA", () => {
               excerpt: "condicionado à juntada da matriz de riscos",
               page: 2,
               conditionsProgress: true,
-              conditionedByHomologation: false,
+              conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
               inHomologation: true,
             },
           ],
@@ -644,6 +644,8 @@ test.describe("a leitura pela IA", () => {
           sentParagraphs: 2,
           calls: 1,
           moreFindings: false,
+          interrupted: false,
+          uncovered: [],
         },
       })
     })
@@ -816,7 +818,7 @@ test.describe("a leitura da imagem pela IA", () => {
               excerpt: "juntar a certidão negativa de débitos trabalhistas",
               page: 3,
               conditionsProgress: true,
-              conditionedByHomologation: false,
+              conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
               inHomologation: false,
             },
             {
@@ -825,7 +827,7 @@ test.describe("a leitura da imagem pela IA", () => {
               excerpt: "determino a republicação do aviso",
               page: 5,
               conditionsProgress: false,
-              conditionedByHomologation: false,
+              conditionedByHomologation: false, sectionSuggested: false, refersTo: [],
               inHomologation: true,
             },
           ],
@@ -834,6 +836,8 @@ test.describe("a leitura da imagem pela IA", () => {
           calls: 1,
           sentBytes: 300 * 1024,
           moreFindings: false,
+          interrupted: false,
+          uncovered: [],
           processCheck: { cited: [], matches: false, mismatch: false },
         },
       })
@@ -1036,8 +1040,8 @@ test.describe("o despacho de resposta", () => {
     await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
     await expect(page.getByText("Despacho versão 2 gerado.")).toBeVisible()
     expect(enviados).toEqual([
-      { text: `${PROPOSTO} Revisado.`, expectedVersion: 0 },
-      { text: `${PROPOSTO} Revisado.`, expectedVersion: 1 },
+      { text: `${PROPOSTO} Revisado.`, expectedVersion: 0, confidentialAcknowledged: false },
+      { text: `${PROPOSTO} Revisado.`, expectedVersion: 1, confidentialAcknowledged: false },
     ])
     const versoes = page.getByRole("list", { name: "Versões do despacho" })
     await expect(versoes.getByRole("listitem")).toHaveCount(2)
@@ -1156,7 +1160,7 @@ test.describe("o despacho de resposta", () => {
 
     await page.getByRole("button", { name: "Confirmar e Gerar" }).click()
     await expect(page.getByText("Despacho versão 1 gerado.")).toBeVisible()
-    expect(enviados).toEqual([{ text: REDIGIDO, expectedVersion: 0 }])
+    expect(enviados).toEqual([{ text: REDIGIDO, expectedVersion: 0, confidentialAcknowledged: false }])
   })
 })
 

@@ -8,6 +8,7 @@ import {
   fontesDaIa,
   juntarSugestoes,
   opcoesDaIa,
+  opcoesDasDivergencias,
   resumoDoCompletar,
   temTextoParaIa,
   type SugestaoDaIa,
@@ -151,6 +152,34 @@ describe("opcoesDaIa", () => {
     ])
 
     expect(opcoes).toEqual({})
+  })
+})
+
+describe("opcoesDasDivergencias", () => {
+  it("traz todos os valores do campo, com o nome da secretaria; o que o campo recusaria não entra", () => {
+    const opcoes = opcoesDasDivergencias(
+      [
+        {
+          campo: "secretaria",
+          opcoes: [
+            { valor: "s-1", origem: "TR", trecho: "Saúde" },
+            { valor: "s-9", origem: "ETP", trecho: "Outra" },
+          ],
+        },
+        {
+          campo: "valorRef",
+          opcoes: [
+            { valor: "10.00", origem: "TR", trecho: "R$ 10,00" },
+            { valor: "12.50", origem: "ETP", trecho: "R$ 12,50" },
+          ],
+        },
+        { campo: "naturezaDoObjeto", opcoes: [{ valor: "BENS", origem: "TR", trecho: "bens" }] },
+      ],
+      [{ id: "s-1", nome: "Secretaria de Saúde" }],
+    )
+    expect(opcoes.secretaria?.map((opcao) => opcao.exibicao)).toEqual(["Secretaria de Saúde"])
+    expect(opcoes.valorRef?.map((opcao) => opcao.valor)).toEqual(["10,00", "12,50"])
+    expect(opcoes.naturezaDoObjeto).toBeUndefined()
   })
 })
 

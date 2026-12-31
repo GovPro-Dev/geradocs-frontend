@@ -4,8 +4,10 @@ import { useState } from "react"
 
 import { Dropdown, Input } from "@/components/ui"
 import {
+  canonica,
   ehFonteCanonica,
   FONTES_DE_PRECO,
+  fundamentoDaFonte,
   OUTRA_FONTE,
 } from "@/lib/dominio/fontes-de-preco"
 
@@ -26,12 +28,15 @@ export function CampoDeFonteDePreco({
   value,
   onChange,
   onSairDoCampoLivre,
+  daPesquisa,
   ariaLabel = "Fonte de pesquisa de preços",
 }: {
   value: string
   onChange: (fonte: string) => void
   /** A pessoa saiu do campo da fonte digitada: quem grava depois de uma espera grava já. */
   onSairDoCampoLivre?: () => void
+  /** As fontes que a pesquisa do processo usou, oferecidas na lista quando são mais de uma. */
+  daPesquisa?: string | null
   ariaLabel?: string
 }) {
   // Fonte fora da lista é campo livre — inclusive a que chega depois, gravada
@@ -43,6 +48,9 @@ export function CampoDeFonteDePreco({
   if (digitada && !escolheuOutra) setEscolheuOutra(true)
   if (ehFonteCanonica(value) && escolheuOutra) setEscolheuOutra(false)
   const livre = escolheuOutra || digitada
+  const juntas = [...new Set([value, daPesquisa ?? ""])].filter(
+    (fonte) => ehFonteCanonica(fonte) && !FONTES_DE_PRECO.some((daLista) => daLista.rotulo === canonica(fonte)),
+  )
 
   return (
     <div className="flex flex-col gap-2">
@@ -60,6 +68,8 @@ export function CampoDeFonteDePreco({
         }}
         options={[
           { value: "", label: "Selecione a fonte..." },
+          // A pesquisa que usou mais de uma fonte grava todas juntas (§199.4).
+          ...juntas.map((fonte) => ({ value: fonte, label: `${fonte} (${fundamentoDaFonte(fonte)})` })),
           ...FONTES_DE_PRECO.map((fonte) => ({
             value: fonte.rotulo,
             label: `${fonte.rotulo} (${fonte.fundamento})`,

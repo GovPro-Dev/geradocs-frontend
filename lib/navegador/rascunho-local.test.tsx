@@ -257,6 +257,22 @@ describe("useAbrirComRascunho", () => {
   })
 })
 
+describe("o formulário desligado e religado na mesma tela", () => {
+  it("lê de novo o que ficou na aba, em vez de apagá-lo", () => {
+    const { result, rerender } = renderHook(({ chave }) => useFormulario(chave), {
+      initialProps: { chave: "secao:1" as string | null },
+    })
+    act(() => result.current.setCampos({ resumo: "Digitado", pagina: "" }))
+    rerender({ chave: null })
+    act(() => result.current.setCampos(VAZIO))
+    expect(guardado("secao:1")?.valores.resumo).toBe("Digitado")
+
+    rerender({ chave: "secao:1" })
+    expect(result.current.campos.resumo).toBe("Digitado")
+    expect(guardado("secao:1")?.valores.resumo).toBe("Digitado")
+  })
+})
+
 describe("rascunhos de quem está na aba", () => {
   it("sair da conta apaga só os rascunhos", () => {
     window.sessionStorage.setItem("geradocs:rascunho:a", "{}")

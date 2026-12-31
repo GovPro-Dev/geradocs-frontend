@@ -1,7 +1,8 @@
 "use client"
 
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { InfoBanner } from "@/components/ui"
-import { useDocumentos, useProcesso } from "@/lib/api/hooks"
+import { useContextosDaContratacao, useDocumentos, useProcesso } from "@/lib/api/hooks"
 import { CATALOGO, anexosDoArquivo } from "@/lib/documentos"
 import type { TipoDocumento } from "@/lib/types"
 
@@ -46,5 +47,27 @@ export function AnexosDoArquivo({ processoId, tipo }: { processoId: string; tipo
         </InfoBanner>
       )}
     </>
+  )
+}
+
+/** O contexto da contratação, do catálogo do servidor da API, em que o edital leva também a minuta da Ata. */
+const REGISTRO_DE_PRECOS = "REGISTRO_DE_PRECOS"
+
+/**
+ * No registro de preços, o Edital e o Aviso também levam a minuta da Ata, que a plataforma ainda não gera (§199). Só
+ * lembra: nada trava a geração.
+ */
+export function DicaDaMinutaDaAta({ processoId, tipo }: { processoId: string; tipo: TipoDocumento }) {
+  const somenteLeitura = useSomenteLeitura()
+  const cabe = !somenteLeitura && (tipo === "Edital" || tipo === "Aviso")
+  const contextos = useContextosDaContratacao(cabe ? processoId : "")
+  const deRegistro = contextos.data?.contextos.some(
+    (contexto) => contexto.codigo === REGISTRO_DE_PRECOS && contexto.confirmado,
+  )
+  if (!cabe || !deRegistro) return null
+  return (
+    <InfoBanner tone="info">
+      Registro de preços: anexe à parte a minuta da Ata. A plataforma ainda não gera esse documento.
+    </InfoBanner>
   )
 }

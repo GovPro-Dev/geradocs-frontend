@@ -4,15 +4,22 @@ import { useContext, useEffect, useId, useRef, useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
+import { nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
+import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { ETAPAS_DA_REDACAO } from "@/lib/dominio/revelacao"
 import { FONTES_PADRAO } from "@/lib/documentos/fontes-da-ia"
-import { separarAvisosDoRascunho } from "@/lib/documentos/avisos-do-rascunho"
-import { LIMITE_DO_TEXTO_PARA_A_IA, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
+import {
+  DOCUMENTO_INCORPORADO,
+  documentosConsultados,
+  separarAvisosDoRascunho,
+} from "@/lib/documentos/avisos-do-rascunho"
+import { LIMITE_DO_TEXTO_PARA_A_IA, tamanhoParaAIa, textoGrandeDemaisParaAIa } from "@/lib/documentos/orientacao"
 import { formatContagemBR } from "@/lib/format"
+import type { OrigemUsada } from "@/lib/types"
 
 import { CampoDeOrientacao, OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 
@@ -25,6 +32,7 @@ import { CampoDeOrientacao, OrientacaoDaIaContexto } from "@/components/document
  * @param dica   de onde vem o texto, dito na dica, depois de "Sem IA:"
  * @param modo   substituir o texto da seção, ou acrescentar ao fim dele
  * @param texto  o texto a escrever, montado na hora do clique
+ * @param origem a seção de outro documento de onde o texto vem (§178): salvar guarda de onde ele veio
  */
 export interface Preenchimento {
   chave: string
@@ -33,6 +41,7 @@ export interface Preenchimento {
   dica: string
   modo: "substituir" | "acrescentar"
   texto: () => string
+  origem?: OrigemUsada
 }
 
 /** A origem "dados do processo" de um painel: rótulo e botão iguais em toda seção. */
@@ -82,6 +91,7 @@ export function CaminhosDaSecao({
   // O que a IA lê *nesta* seção: o editor sabe qual está aberta. Fora dele, o
   // mínimo que vale em toda seção.
   const editor = useContext(OrientacaoDaIaContexto)
+  const somenteLeitura = useSomenteLeitura()
   const fontes = editor?.fontes ?? FONTES_PADRAO
   // O campo só existe no editor, que é quem guarda a orientação da seção
   // aberta; sem IA disponível, não há a quem orientar.
@@ -90,8 +100,10 @@ export function CaminhosDaSecao({
   const semTeto = estado === "sem-teto"
   const origens = setTexto ? [...preenchimentos, ...(editor?.preenchimentos ?? [])] : []
   // A minuta da AGU de uma seção chega a 36 mil caracteres, e a IA recebe até
-  // 20 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
+  // 40 mil (ADR 132): o botão avisa antes, em vez de devolver "campos inválidos".
   const grandeDemais = textoGrandeDemaisParaAIa(texto)
+
+  if (somenteLeitura) return null
 
   // Enquanto a resposta não chega, o botão fica desabilitado com o motivo. O
   // contrário (habilitar por otimismo) devolveria o clique que dá erro.
@@ -103,7 +115,7 @@ export function CaminhosDaSecao({
         : semTeto
           ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
           : grandeDemais
-            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, e esta tem ${formatContagemBR(texto?.length ?? 0)}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
+            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas, e esta tem ${formatContagemBR(tamanhoParaAIa(texto))}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
             : null
   // De onde a IA tira o rascunho fica na dica do botão (§111): escrito no
   // cartão, repetia o que o próprio botão já diz.
@@ -116,7 +128,12 @@ export function CaminhosDaSecao({
     const escrito =
       origem.modo === "acrescentar" && anterior.trim() !== "" ? semLinhasEmBranco(`${anterior}\n${novo}`) : novo
     setTexto(escrito)
-    editor?.registrarEscrita?.({ anterior, escrito, rotulo: origem.rotulo })
+    editor?.registrarEscrita?.({
+      anterior,
+      escrito,
+      rotulo: origem.rotulo,
+      ...(origem.origem ? { origem: origem.origem } : {}),
+    })
   }
 
   return (
@@ -398,9 +415,6 @@ function contagem(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
 }
 
-/** A fonte com que o servidor marca cada trecho de documento incorporado consultado (ADR-143 do back-end). */
-const DOCUMENTO_INCORPORADO = "Documento incorporado"
-
 /**
  * A base do rascunho da IA, no rodapé do bloco (§112).
  *
@@ -414,21 +428,32 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   const detalhesId = useId()
   const avisos = separarAvisosDoRascunho(fontes.warnings)
   // Os documentos incorporados que a IA consultou (§159) vêm entre os dados de origem; a seção os mostra à parte.
-  const consultados = fontes.evidence.filter((item) => item.source === DOCUMENTO_INCORPORADO).map((item) => item.fact)
+  const consultados = documentosConsultados(fontes)
   const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
+  const lidas = nomesDasLidas(fontes.secoesLidas)
   const partes = [
     contagem(dados.length, "dado de origem", "dados de origem"),
+    ...(lidas.length > 0 ? [contagem(lidas.length, "seção lida", "seções lidas")] : []),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
     ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
   ]
 
   return (
     <div className="flex flex-col gap-2 border-t border-border-soft pt-2.5 text-xs text-text-muted">
-      {avisos.federais.map((aviso) => (
-        <InfoBanner key={aviso} tone="warning">
-          {aviso}
+      {avisos.aVista.length > 0 && (
+        <InfoBanner tone="warning">
+          {avisos.aVista.length === 1 ? (
+            avisos.aVista[0]
+          ) : (
+            // Um quadro só: cada aviso em um quadro próprio empurrava o texto da seção para fora da tela.
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+              {avisos.aVista.map((aviso) => (
+                <li key={aviso}>{aviso}</li>
+              ))}
+            </ul>
+          )}
         </InfoBanner>
-      ))}
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5">
           <IconInfo size={13} />
@@ -458,6 +483,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
           <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
           {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
+          {lidas.length > 0 && <ListaDaBase titulo="Seções lidas" itens={lidas} />}
           {dados.length > 0 && (
             <ListaDaBase titulo="Dados de origem" itens={dados.map((item) => `${item.source}: ${item.fact}`)} />
           )}

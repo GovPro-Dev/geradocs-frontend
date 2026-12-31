@@ -8,7 +8,14 @@ import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-aponta
 import { Lista } from "@/components/shared/lista"
 import { CATALOGO } from "@/lib/documentos/catalogo"
 import { formatContagemBR } from "@/lib/format"
-import type { ApontamentoInput, DadosDaManifestacao, PropostaDaLeitura, TipoDocumento } from "@/lib/types"
+import type {
+  ApontamentoInput,
+  DadosDaManifestacao,
+  PedidoSemProposta,
+  PropostaDaLeitura,
+  SituacaoDoApontamento,
+  TipoDocumento,
+} from "@/lib/types"
 
 /**
  * O que as leituras pela IA mostram depois da resposta (ADR-112 e ADR-127 do
@@ -42,6 +49,69 @@ export function emRevisao(proposta: PropostaDaLeitura): PropostaEmRevisao {
       condicionaSeguimento: proposta.condicionaSeguimento,
     },
   }
+}
+
+/** O pedido que a IA deixou passar entra na lista aberto, para o servidor escrever o resumo. */
+export function propostaDoPedido(pedido: PedidoSemProposta, propostas: PropostaEmRevisao[]): PropostaEmRevisao {
+  const indice = Math.max(-1, ...propostas.map((p) => p.proposta.indice)) + 1
+  return {
+    ...emRevisao({
+      indice,
+      resumo: "",
+      trecho: pedido.trecho,
+      ...(pedido.pagina ? { pagina: pedido.pagina } : {}),
+      condicionaSeguimento: false,
+      citadoPelaHomologacao: false,
+      naHomologacao: false,
+    }),
+    editando: true,
+  }
+}
+
+const SITUACAO_DO_CITADO: Record<SituacaoDoApontamento, string> = {
+  aberto: "em aberto",
+  atendido: "atendido",
+  nao_acolhido: "não acolhido",
+}
+
+/** Os parágrafos que pedem algo e a IA não propôs: nenhum pedido some sem o servidor ver (ADR-190 do back-end). */
+export function PedidosSemProposta({
+  pedidos,
+  onRegistrar,
+  onDescartar,
+}: {
+  pedidos: PedidoSemProposta[]
+  onRegistrar: (pedido: PedidoSemProposta) => void
+  onDescartar: (pedido: PedidoSemProposta) => void
+}) {
+  if (pedidos.length === 0) return null
+  return (
+    <section aria-label="Pedidos sem proposta" className="flex flex-col gap-2">
+      <InfoBanner tone="warning">
+        {plural(pedidos.length, "parágrafo parece pedir", "parágrafos parecem pedir")} algo e a IA não propôs. Registre
+        ou descarte.
+      </InfoBanner>
+      <Lista dentro rotulo="Parágrafos sem proposta">
+        {pedidos.map((pedido) => (
+          <li key={pedido.paragrafo} className="flex flex-col gap-2">
+            <blockquote className="m-0 border-l-2 border-border pl-3 text-sm break-words whitespace-pre-line text-text-2">
+              {pedido.trecho}
+            </blockquote>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" onClick={() => onRegistrar(pedido)}>
+                Registrar Como Apontamento{" "}
+                <span className="sr-only">o parágrafo {pedido.paragrafo + 1}</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => onDescartar(pedido)}>
+                Descartar <span className="sr-only">o parágrafo {pedido.paragrafo + 1}</span>
+              </Button>
+              {pedido.pagina && <span className="text-xs text-text-3">Página {pedido.pagina}</span>}
+            </div>
+          </li>
+        ))}
+      </Lista>
+    </section>
+  )
 }
 
 export const HOMOLOGACAO_EM_BRANCO: DadosDaManifestacao = {
@@ -140,7 +210,7 @@ export function ListaDePropostas({
                 />
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-semibold break-words text-text-1">
-                    {numero}. {p.valor.resumo}
+                    {numero}. {p.valor.resumo || "Sem resumo"}
                   </span>
                   <span className="flex flex-wrap gap-1.5">
                     <Tag tone="neutral">
@@ -167,6 +237,25 @@ export function ListaDePropostas({
                 O trecho é da homologação. Marque o registro da homologação para gravá-lo.
               </p>
             )}
+            {p.proposta.documentoForaDoProcesso && !p.valor.documentoAlvo && (
+              <p className="m-0 text-sm text-text-3">
+                O pedido é sobre {CATALOGO[p.proposta.documentoForaDoProcesso].titulo}, que não está previsto neste
+                processo.
+              </p>
+            )}
+            {p.proposta.avisoDaCondicao && <p className="m-0 text-sm text-text-3">{p.proposta.avisoDaCondicao}</p>}
+            {p.proposta.secaoPrevista && p.valor.secaoAlvo && (
+              <p className="m-0 text-sm text-text-3">
+                A seção é a prevista no modelo: o documento ainda não foi aberto ou dividido.
+              </p>
+            )}
+            {p.proposta.refereA?.map((citado) => (
+              <p key={`${citado.manifestacao}-${citado.item}`} className="m-0 text-sm break-words text-text-3">
+                Cita o item {citado.item} de {citado.manifestacao}
+                {citado.situacao ? `, ${SITUACAO_DO_CITADO[citado.situacao]}` : ""}
+                {citado.texto ? `: “${citado.texto}”` : "."}
+              </p>
+            ))}
             {p.editando && !bloqueada ? (
               <div className="flex flex-col gap-3">
                 <CamposDoApontamento
