@@ -112,6 +112,7 @@ describe("sugestão do código no item da demanda", () => {
     const pedidos = comCatalogo()
     comDfd(Array.from({ length: 60 }, (_, i) => ({ description: `Item ${i}`, unit: "UN", quantity: 1, specification: null })))
     renderizar(<ItensDaDemanda processoId={PROCESSO} />)
+    await userEvent.click(await screen.findByRole("button", { name: "Ver Todos" }))
     await userEvent.click((await screen.findAllByRole("button", { name: "Editar" }))[30]!)
 
     expect(botaoSugerir()).toBeEnabled()

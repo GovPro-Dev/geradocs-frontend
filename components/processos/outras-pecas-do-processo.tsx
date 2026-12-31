@@ -10,6 +10,7 @@ import {
   PendenciaDaIncorporacao,
   type PecaDoAssistente,
 } from "@/components/processos/documentos-da-incorporacao"
+import { BlocoRecolhivel, PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { Lista } from "@/components/shared/lista"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
@@ -56,31 +57,41 @@ export function OutrasPecasDoProcesso({
   const ativas = (pecas.data ?? []).filter((peca) => !peca.retirada)
 
   return (
-    <section
-      aria-label="Outras Peças dos Autos"
-      className="mt-6 rounded-card border border-border bg-surface p-5"
-    >
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 font-display text-md font-bold text-text-1">
-            Outras Peças dos Autos{pecas.data ? ` (${ativas.length})` : ""}
-          </h2>
-          <p className="m-0 mt-1 text-sm text-text-3">
-            Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. Cada peça
-            fica guardada como chegou.
-          </p>
-        </div>
-        {!encerrado && !anexando && (
+    <BlocoRecolhivel
+      titulo="Outras Peças dos Autos"
+      resumo={
+        pecas.isPending
+          ? "Carregando..."
+          : pecas.isError
+            ? "Não foi possível carregar."
+            : ativas.length === 0
+              ? "Nenhuma peça anexada."
+              : ativas.length === 1
+                ? "1 peça"
+                : `${ativas.length} peças`
+      }
+      acao={(abrir) =>
+        !encerrado &&
+        !anexando && (
           <Button
             size="sm"
             variant="secondary"
             icon={<IconPlus size={13} strokeWidth={2.5} />}
-            onClick={() => setAnexando(true)}
+            onClick={() => {
+              abrir()
+              setAnexando(true)
+            }}
           >
             Anexar Peças
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
+      <PendenciaDoBloco quando={pecas.isError} />
+      <p className="m-0 mb-3 text-sm text-text-3">
+        Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. Cada peça fica
+        guardada como chegou.
+      </p>
 
       {pecas.data && (
         <PendenciaDaIncorporacao
@@ -102,11 +113,8 @@ export function OutrasPecasDoProcesso({
           onRetry={() => void pecas.refetch()}
         />
       ) : pecas.data.length === 0 ? (
-        !anexando && (
-          <p className="m-0 mt-3 rounded-lg border border-dashed border-border px-3.5 py-3 text-sm text-text-muted">
-            Nenhuma peça anexada.
-          </p>
-        )
+        // O resumo da linha já diz que não há nenhuma.
+        null
       ) : (
         <Lista dentro className="mt-3">
           {pecas.data.map((peca) => (
@@ -114,7 +122,7 @@ export function OutrasPecasDoProcesso({
           ))}
         </Lista>
       )}
-    </section>
+    </BlocoRecolhivel>
   )
 }
 

@@ -100,7 +100,7 @@ describe("a IA não escreve a seção de valor", () => {
     expect(await screen.findByText(RECUSA)).toBeInTheDocument()
     expect(toast).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole("button", { name: "Ver Dados do Processo" }))
-    expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${processoApi.id}`)
+    expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${processoApi.id}#dados-da-contratacao`)
   })
 
   it("quando o serviço de IA não responde, o aviso é o de sempre", async () => {

@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { Button, Tag } from "@/components/ui"
 import {
   useAtualizarProcesso,
@@ -8,6 +10,7 @@ import {
   usePrecoDeReferencia,
   useValorDaContratacao,
 } from "@/lib/api/hooks"
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
@@ -65,10 +68,12 @@ export function ConciliacaoDeValores({
   const atualizar = useAtualizarProcesso()
   const showToast = useToast()
   const somenteLeitura = useSomenteLeitura()
+  const [composicao, setComposicao] = useState(false)
 
   if (dfds.isError) {
     return (
       <div className="mt-4 rounded-xl border border-border bg-ice px-4 py-3.5">
+        <PendenciaDoBloco />
         <p className="m-0 text-sm text-danger">
           {fraseDoErro("Não foi possível carregar os itens dos DFDs.", dfds.error)}
         </p>
@@ -107,9 +112,32 @@ export function ConciliacaoDeValores({
   const sugerido = calculo == null ? null : calculo.completo ? calculo.total : outraCompra ? null : preliminar
 
   const origem = vale.isError ? undefined : vale.data?.origem
+  const difere = sugerido != null && Math.abs(sugerido - valorDeclarado) >= 0.01
 
   return (
     <div className="mt-4 flex flex-col gap-2 rounded-xl border border-border bg-ice px-4 py-3.5">
+      <PendenciaDoBloco quando={difere || referencia.isError || consolidacao.isError} />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-text-3">
+        <span>
+          <span className="font-semibold text-text-1">Valor nos documentos:</span>{" "}
+          {vale.isPending
+            ? "conferindo..."
+            : origem === undefined || vale.data === undefined
+              ? "não foi possível conferir agora"
+              : origem === "NONE"
+                ? "ainda sem valor"
+                : `${formatBRL(vale.data.valor)}, ${origem === "PRICE_RESEARCH" ? "da pesquisa de preços" : "declarado no processo"}`}
+        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          ariaExpanded={composicao}
+          onClick={() => setComposicao(!composicao)}
+        >
+          {composicao ? "Ocultar Composição" : "Ver Composição"}
+        </Button>
+      </div>
+      {composicao && (
       <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5">
         <Valor
           rotulo="Declarado no processo"
@@ -138,6 +166,7 @@ export function ConciliacaoDeValores({
           }
         />
       </div>
+      )}
       {referencia.isError && (
         // A mesma frase do painel da Cotação, com a mensagem do erro quando houver.
         <p className="m-0 text-sm text-danger">
@@ -149,7 +178,7 @@ export function ConciliacaoDeValores({
           {fraseDoErro("Não foi possível carregar o que se cota.", consolidacao.error)}
         </p>
       )}
-      {sugerido != null && Math.abs(sugerido - valorDeclarado) >= 0.01 && (
+      {difere && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tag tone="warning">
             O valor declarado difere em {formatBRL(Math.abs(sugerido - valorDeclarado))} do que a

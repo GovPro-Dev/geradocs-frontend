@@ -40,7 +40,13 @@ import {
 } from "@/lib/api/hooks"
 import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
 import { fontesDaIa, usaPesquisaDePrecos } from "@/lib/documentos/fontes-da-ia"
-import { rotaDaSecao, rotaDoDocumentoGerado, rotaDoProcesso } from "@/lib/documentos/rotas"
+import {
+  ANCORA_DOS_DADOS,
+  rotaDaSecao,
+  rotaDoBlocoDoProcesso,
+  rotaDoDocumentoGerado,
+  rotaDoProcesso,
+} from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
@@ -1547,9 +1553,10 @@ function EditorDocumento() {
                       : router.push(rotaDaSecao(processoId, "Cotação", SECAO_DOS_PRECOS))
                   }
                   onIrParaProcesso={() => router.push(rotaDoProcesso(processoId))}
+                  onVerDados={() => router.push(rotaDoBlocoDoProcesso(processoId, ANCORA_DOS_DADOS))}
                 />
               ) : (
-                <TextoRecusado mensagem={recusa.mensagem} onVerDados={() => router.push(rotaDoProcesso(processoId))} />
+                <TextoRecusado mensagem={recusa.mensagem} onVerDados={() => router.push(rotaDoBlocoDoProcesso(processoId, ANCORA_DOS_DADOS))} />
               )}
             </div>
           ) : null}

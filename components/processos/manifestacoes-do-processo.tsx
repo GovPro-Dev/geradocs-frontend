@@ -19,7 +19,7 @@ export function ManifestacoesDoProcesso({ processoId }: { processoId: string }) 
 
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_220px]">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="m-0 font-display text-md font-bold text-text-1">Manifestações</h2>
           {abertos > 0 && <Tag tone="warning">{apontamentosAbertosPorExtenso(abertos)}</Tag>}

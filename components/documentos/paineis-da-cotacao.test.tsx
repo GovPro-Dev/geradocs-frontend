@@ -1580,7 +1580,7 @@ describe("registrar preço sem item na demanda consolidada", () => {
     expect(await screen.findByText(/O processo ainda não tem itens\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir a Demanda Consolidada" })).toHaveAttribute(
       "href",
-      `/processos/detalhe?id=${PROCESSO}`,
+      `/processos/detalhe?id=${PROCESSO}#demanda`,
     );
     expect(screen.queryByLabelText(/Item Pesquisado/)).not.toBeInTheDocument();
     const registrar = screen.getByRole("button", { name: "Registrar Preço" });

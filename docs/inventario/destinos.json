@@ -5,5 +5,9 @@
   "ação · Analisar Caminhos": "Mesmo lugar, agora Ver o Caminho (§214)",
   "aviso · Analisando os caminhos...": "Mesmo lugar, agora \"Procurando o caminho...\" (§214)",
   "aviso · Recomendado: {…}. {…} {…}. A decisão é sua.": "Quadro Caminho Indicado, com o motivo; o artigo e \"A decisão é sua\" ficam em Ver Outros Caminhos (§214)",
-  "aviso · Nenhum caminho pode ser recomendado ainda. Veja as condições de cada um.": "Mesmo lugar, com \"indicado\" no lugar de \"recomendado\" (§214)"
+  "aviso · Nenhum caminho pode ser recomendado ainda. Veja as condições de cada um.": "Mesmo lugar, com \"indicado\" no lugar de \"recomendado\" (§214)",
+  "bloco · Status": "A situação fica no topo, logo abaixo do objeto, sem o rótulo (§215)",
+  "título · Demanda Consolidada": "Mesmo nome, no título do bloco que recolhe, com o resumo na linha (§215)",
+  "título · Outras Peças dos Autos({…})": "Mesmo nome, no título do bloco que recolhe; a quantidade fica no resumo da linha (§215)",
+  "título · Outras Peças dos Autos": "Mesmo nome, no título do bloco que recolhe (§215)"
 }

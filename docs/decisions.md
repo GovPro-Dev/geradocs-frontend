@@ -2632,3 +2632,12 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **O tipo da demanda** vem das regras e, sem elas, da IA (ADR-226 do back-end). O que a IA propõe só vale depois que o servidor confirma. Sem IA, uma lista curta de tipos. Nada trava.
 - **A consulta é no clique,** e não a cada letra. Mudar o texto é pedido novo: o tipo e o caminho do anterior saem da tela.
 - **A Identificação já vem preenchida** com descrição, natureza, valor dito no texto e secretaria, quando o órgão tem uma só. Só preenche campo vazio ou o que ela mesma preencheu. Na dúvida fica vazio: serviço que pode ter mão de obra dedicada, dois valores no texto, preço por unidade ou por mês.
+
+## 215. O processo com os documentos na frente (31/12/2026)
+
+- **O topo** tem o objeto, a situação, um valor só com a origem e o próximo passo, com um botão. Sem alguma das consultas, por espera ou por erro, ele não afirma passo nenhum. No encerrado, não há próximo passo.
+- **Documentos do Processo** vem logo abaixo. Depois, recolhidos e com o resumo na linha: Dados da Contratação, Demanda Consolidada e Outras Peças dos Autos. Manifestações e Trilha já eram uma linha.
+- **`BlocoRecolhivel`**: o conteúdo continua montado e só não aparece, então nada digitado se perde. Abrem sozinhos a pendência, o rascunho recuperado da aba, a edição e o link com a âncora do bloco. Depois de aberto, só a pessoa fecha. Pendência nova dentro de um bloco usa `PendenciaDoBloco`.
+- **O valor que vale nos documentos** é o que aparece. Declarado, preliminar e apurado ficam em Ver Composição. Adotar só aparece quando há diferença.
+- **Lista de itens** com mais de dez mostra os dez primeiros, com busca e Ver Todos (`useListaCurta`). Até dez, nada muda.
+- **Os links que mandam conferir um dado** chegam com o bloco certo aberto (`rotaDoBlocoDoProcesso`).

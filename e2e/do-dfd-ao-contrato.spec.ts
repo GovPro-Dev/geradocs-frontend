@@ -1,3 +1,4 @@
+import { abrirBloco } from "./blocos"
 import { expect, test, type Page } from "@playwright/test"
 
 import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
@@ -179,6 +180,7 @@ test("o objeto e o valor atravessam o processo sem ser digitados de novo", async
 
   // O DFD e o item: a única vez em que o objeto é digitado.
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+  await abrirBloco(page, "Demanda Consolidada")
   await page.getByRole("button", { name: "Registrar DFD" }).click()
   await page.getByLabel("Identificação do DFD").fill("DFD 014/2026")
   await page.getByRole("button", { name: "Secretaria que formalizou" }).click()
@@ -231,8 +233,9 @@ test("o objeto e o valor atravessam o processo sem ser digitados de novo", async
   expect(estado.textos.get("COTACAO/5")).toMatch(/Papel A4 75 g\/m2[\s\S]*R\$ 15\.000,00/)
 
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
-  await expect(page.getByText("Da pesquisa de preços")).toBeVisible()
+  await expect(page.getByText("Da pesquisa de preços", { exact: true })).toBeVisible()
   await expect(page.getByText("R$ 15.000,00").first()).toBeVisible()
+  await abrirBloco(page, "Demanda Consolidada")
   await page.getByRole("button", { name: "Declarar Dotação" }).click()
   await page.getByLabel("Unidade Orçamentária").fill("02.01 Secretaria de Educação")
   await page.getByLabel("Programa de Trabalho").fill("12.361.0004.2.045")

@@ -7,6 +7,7 @@ import { IconPlus, IconTrash } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import {
@@ -65,7 +66,10 @@ export function DotacoesDoProcesso({
   }
   if (dotacoes.isError) {
     return (
-      <div className="text-sm text-danger">Não foi possível listar a dotação orçamentária.</div>
+      <div className="text-sm text-danger">
+        <PendenciaDoBloco />
+        Não foi possível listar a dotação orçamentária.
+      </div>
     )
   }
 
@@ -157,6 +161,7 @@ function Cobertura({
   const falta = valorEstimado - total
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
+      <PendenciaDoBloco quando={falta > 0} />
       <span className="text-sm text-text-3">
         Total declarado{" "}
         <strong className="font-mono text-base text-petroleum">{formatBRL(total)}</strong> · valor

@@ -122,7 +122,7 @@ import {
 import type { Reconferencia } from "@/lib/api/busca-de-precos-client";
 import { useDevolverOFoco } from "@/lib/navegador/devolver-o-foco";
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
-import { rotaDoProcesso } from "@/lib/documentos/rotas";
+import { ANCORA_DA_DEMANDA, rotaDoBlocoDoProcesso } from "@/lib/documentos/rotas";
 import type { Processo, SecaoDocumento } from "@/lib/types";
 
 /** A etiqueta do parâmetro da fonte: o tipo vem classificado do servidor da API (§166). */
@@ -906,7 +906,7 @@ function FormularioDaColeta({
           <InfoBanner tone="warning">
             O processo ainda não tem itens. Cadastre-os na <strong>Demanda Consolidada</strong> e volte para
             registrar os preços.{" "}
-            <Link className="font-semibold underline" href={rotaDoProcesso(processoId)}>
+            <Link className="font-semibold underline" href={rotaDoBlocoDoProcesso(processoId, ANCORA_DA_DEMANDA)}>
               Abrir a Demanda Consolidada
             </Link>
           </InfoBanner>
