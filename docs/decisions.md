@@ -2158,3 +2158,11 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Levar a Memória ao Texto"** escreve a memória pronta, sem IA, com o "Desfazer" de sempre. Levar de novo troca a memória anterior e preserva o resto do texto.
 - **Usar é opcional.** Quem já tem a memória escreve direto na seção. Cálculo começado e incompleto segura a aprovação da seção; "Retirar o Cálculo" desfaz isso.
 - **Com a API anterior, sem a rota, o painel não aparece.**
+
+## 204. O PCA mostra os itens parecidos, e o servidor diz qual é (30/12/2026)
+
+- **Contexto:** a seção do PCA respondia "não encontrado" quando o plano usava outro nome ("locação de automóveis" para "veículos"). O back-end passou a mandar até cinco itens parecidos e o registro da busca (ADR-195 de lá).
+- **"É Este Item"** em cada candidato, no painel que já existia. Confirmar usa a mesma declaração de antes. O item só é citado depois disso.
+- **"Confirmado por você"** quando o item escolhido está no plano; "Informado por você" continua para o que o plano anexado não traz.
+- **Sem item correspondente**, "Preencher com dados do processo" escreve o registro da busca, com data, plano e termos, e deixa o motivo da ausência para o servidor.
+- **O plano sem numeração** mostra a descrição, sem "item" vazio.

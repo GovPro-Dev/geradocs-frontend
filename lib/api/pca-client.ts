@@ -68,6 +68,20 @@ export interface AchadoDoPca {
    * Agora cada item responde pela sua (ADR-038).
    */
   notaDeclarada?: string;
+  /** O item citado está no plano anexado. Falso no que o servidor informou e o plano não traz. */
+  noPlano: boolean;
+  /** Os itens parecidos, para o servidor confirmar; vazio quando já há correspondência (decisão 204). */
+  candidatos: CandidatoDoPca[];
+}
+
+export interface CandidatoDoPca {
+  /** O que identifica o item ao confirmar: o código ou, no plano sem numeração, a descrição. */
+  referencia: string;
+  codigo?: string;
+  descricao: string;
+  unidade?: string;
+  quantidade?: number;
+  valorEstimado?: number;
 }
 
 export interface VerificacaoPca {
@@ -87,6 +101,8 @@ export interface VerificacaoPca {
   citavel: boolean;
   /** O parágrafo que entra na seção, para a pessoa ler antes de gravar. */
   citacao?: string;
+  /** O registro da busca que não localizou nada: data, plano e termos. */
+  registroDaBusca?: string;
   achados: AchadoDoPca[];
 }
 
@@ -105,6 +121,7 @@ interface VerificacaoApi {
   foreseen: boolean;
   citable: boolean;
   citation?: string;
+  absenceRecord?: string | null;
   findings: {
     demand: string;
     foreseen: boolean;
@@ -115,6 +132,15 @@ interface VerificacaoApi {
     quantity?: number;
     estimatedValue?: number;
     declaredNote?: string;
+    inPlan?: boolean;
+    candidates?: {
+      reference: string;
+      code?: string | null;
+      description: string;
+      unit?: string | null;
+      quantity?: number | null;
+      estimatedValue?: number | null;
+    }[];
   }[];
 }
 
@@ -136,6 +162,7 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
     previsto: resposta.foreseen,
     citavel: resposta.citable,
     citacao: resposta.citation,
+    registroDaBusca: resposta.absenceRecord ?? undefined,
     achados: resposta.findings.map((achado) => ({
       demanda: achado.demand,
       previsto: achado.foreseen,
@@ -146,6 +173,15 @@ function mapear(resposta: VerificacaoApi): VerificacaoPca {
       quantidade: achado.quantity,
       valorEstimado: achado.estimatedValue,
       notaDeclarada: achado.declaredNote,
+      noPlano: achado.inPlan ?? false,
+      candidatos: (achado.candidates ?? []).map((item) => ({
+        referencia: item.reference,
+        codigo: item.code ?? undefined,
+        descricao: item.description,
+        unidade: item.unit ?? undefined,
+        quantidade: item.quantity ?? undefined,
+        valorEstimado: item.estimatedValue ?? undefined,
+      })),
     })),
   };
 }

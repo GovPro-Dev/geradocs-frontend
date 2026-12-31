@@ -1016,6 +1016,30 @@
         "required" : [ "manifestationId", "manifestationLabel", "responseVersion" ],
         "type" : "object"
       },
+      "CandidateResponse" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "estimatedValue" : {
+            "type" : "number"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "reference" ],
+        "type" : "object"
+      },
       "Catalog" : {
         "properties" : {
           "agu" : {
@@ -1775,7 +1799,7 @@
             "type" : "string"
           },
           "itemCode" : {
-            "maxLength" : 40,
+            "maxLength" : 500,
             "minLength" : 0,
             "type" : "string"
           },
@@ -3142,6 +3166,12 @@
       },
       "FindingResponse" : {
         "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CandidateResponse"
+            },
+            "type" : "array"
+          },
           "code" : {
             "type" : "string"
           },
@@ -3160,6 +3190,9 @@
           "foreseen" : {
             "type" : "boolean"
           },
+          "inPlan" : {
+            "type" : "boolean"
+          },
           "kind" : {
             "enum" : [ "DECLARED", "EXACT", "TERMS", "WIDENED" ],
             "type" : "string"
@@ -3171,7 +3204,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "demand", "foreseen" ],
+        "required" : [ "candidates", "demand", "foreseen", "inPlan" ],
         "type" : "object"
       },
       "FoundBigDecimal" : {
@@ -5360,6 +5393,9 @@
       },
       "PcaVerificationResponse" : {
         "properties" : {
+          "absenceRecord" : {
+            "type" : "string"
+          },
           "citable" : {
             "type" : "boolean"
           },
