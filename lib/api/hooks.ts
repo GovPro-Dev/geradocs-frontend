@@ -123,6 +123,13 @@ import {
   type DadosDaDotacao,
   type ItemDoDfd,
 } from "@/lib/api/procurement-client"
+import {
+  buscarCalculoDaQuantidade,
+  gravarCalculoDaQuantidade,
+  retirarCalculoDaQuantidade,
+  type CalculoDaQuantidade,
+  type DadosDaQuantidade,
+} from "@/lib/api/quantidade-client"
 import * as api from "@/lib/api/client"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
 import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
@@ -223,6 +230,7 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
+  calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
   iaDisponivel: ["ia-disponivel"] as const,
@@ -1885,6 +1893,37 @@ export function useRemoverAlternativaDeMercado(processoId: string) {
   return useMutation({
     mutationFn: (id: string) => removerAlternativaDeMercado(processoId, id),
     onSuccess: () => recarregarAlternativas(queryClient, processoId),
+  })
+}
+
+/** O cálculo da quantidade do ETP 4 (decisão 203). */
+export function useCalculoDaQuantidade(processoId: string) {
+  return useQuery({
+    queryKey: chaves.calculoDaQuantidade(processoId),
+    queryFn: () => buscarCalculoDaQuantidade(processoId),
+    enabled: processoId !== "",
+  })
+}
+
+/** A conta muda o que a seção 4 precisa ter para ser aprovada: as seções são relidas. */
+function aplicarCalculo(queryClient: QueryClient, processoId: string, calculo: CalculoDaQuantidade) {
+  queryClient.setQueryData(chaves.calculoDaQuantidade(processoId), calculo)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useGravarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (dados: DadosDaQuantidade) => gravarCalculoDaQuantidade(processoId, dados),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+export function useRetirarCalculoDaQuantidade(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => retirarCalculoDaQuantidade(processoId),
+    onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
   })
 }
 
