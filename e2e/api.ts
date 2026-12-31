@@ -390,6 +390,10 @@ export async function comProcessoEDocumento(page: Page) {
       },
     }),
   )
+  // O tipo da demanda (ADR-226): nem as regras nem a IA reconhecem.
+  await page.route(`${API}/procurement-paths/kind-suggestion`, (rota) =>
+    rota.fulfill({ json: { kind: null, source: "NONE" } }),
+  )
   // A revisão do ETP inteiro (ADR-196): ninguém revisou ainda.
   for (const endereco of ["etp-review", "documents/*/review"]) {
     await page.route(`${API}/procurement-processes/*/${endereco}`, (rota) =>

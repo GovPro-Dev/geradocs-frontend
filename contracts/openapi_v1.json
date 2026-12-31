@@ -601,7 +601,7 @@
             "type" : "number"
           },
           "kind" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "soleSupplier" : {
@@ -2751,6 +2751,20 @@
           }
         },
         "required" : [ "description", "quantity", "unit" ],
+        "type" : "object"
+      },
+      "DemandKindSuggestionResponse" : {
+        "properties" : {
+          "kind" : {
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "type" : "string"
+          },
+          "source" : {
+            "enum" : [ "AI", "NONE", "RULES" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "source" ],
         "type" : "object"
       },
       "DemandPendingItem" : {
@@ -7629,7 +7643,7 @@
       "ProcurementPathKind" : {
         "properties" : {
           "code" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "label" : {
@@ -7661,7 +7675,7 @@
             "type" : "array"
           },
           "kind" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "kindSuggested" : {
@@ -11429,6 +11443,17 @@
         "required" : [ "code", "publishedIn", "source", "sourceUrl", "title", "version" ],
         "type" : "object"
       },
+      "SuggestDemandKindRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 3100,
+            "minLength" : 3,
+            "type" : "string"
+          }
+        },
+        "required" : [ "description" ],
+        "type" : "object"
+      },
       "SuggestedSupplier" : {
         "properties" : {
           "alreadyQuoted" : {
@@ -14157,6 +14182,34 @@
           }
         },
         "tags" : [ "procurement-path-controller" ]
+      }
+    },
+    "/api/v1/procurement-paths/kind-suggestion" : {
+      "post" : {
+        "operationId" : "suggest_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuggestDemandKindRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DemandKindSuggestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "demand-kind-suggestion-controller" ]
       }
     },
     "/api/v1/procurement-processes" : {

@@ -1,5 +1,9 @@
 {
   "título · Revisão do ETP com IA": "Mesmo lugar. O título leva o nome do documento: ETP, TR, Edital, Aviso ou Contrato (§213)",
   "ação · Revisar o ETP": "Mesmo lugar. O botão leva o nome do documento (§213)",
-  "bloco · Lendo o ETP inteiro": "Mesmo lugar. A espera leva o nome do documento (§213)"
+  "bloco · Lendo o ETP inteiro": "Mesmo lugar. A espera leva o nome do documento (§213)",
+  "ação · Analisar Caminhos": "Mesmo lugar, agora Ver o Caminho (§214)",
+  "aviso · Analisando os caminhos...": "Mesmo lugar, agora \"Procurando o caminho...\" (§214)",
+  "aviso · Recomendado: {…}. {…} {…}. A decisão é sua.": "Quadro Caminho Indicado, com o motivo; o artigo e \"A decisão é sua\" ficam em Ver Outros Caminhos (§214)",
+  "aviso · Nenhum caminho pode ser recomendado ainda. Veja as condições de cada um.": "Mesmo lugar, com \"indicado\" no lugar de \"recomendado\" (§214)"
 }

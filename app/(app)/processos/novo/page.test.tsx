@@ -410,7 +410,9 @@ describe("novo processo: o digitado e não criado (decisão 150)", () => {
     renderizar(<NovoProcesso />)
     await userEvent.click(await screen.findByRole("button", { name: "Descartar o recuperado" }))
     expect(screen.queryByText("Recuperamos o que você digitou aqui e não salvou.")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
+    // Sem necessidade escrita nem caminho, só há o que escrever e o que analisar.
+    expect(screen.queryByRole("button", { name: /Continuar/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ver o Caminho" })).toBeDisabled()
     expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
   })
 })
@@ -452,7 +454,8 @@ describe("novo processo: a tela não abre com erro", () => {
   const descricao = () => screen.getByPlaceholderText(/Modernização dos laboratórios/)
 
   it("ao chegar, nada em vermelho: uma linha diz o que falta preencher", async () => {
-    comSecretarias([secretaria])
+    // Com uma só, a secretaria já viria escolhida (decisão 214).
+    comSecretarias([secretaria, { id: "02753761-6201-45f7-a9d9-2a1abf6d4f3d", name: "Secretaria de Obras" }])
     renderizar(<NovoProcesso />)
     await irParaIdentificacao()
 
