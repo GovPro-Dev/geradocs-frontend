@@ -33,6 +33,7 @@ test.describe("rolagem do shell", () => {
   test("o documento não rola: quem rola é o conteúdo", async ({ page }) => {
     await comSessao(page)
     await page.goto(rota("/processos/novo"))
+    await page.getByRole("button", { name: "Já Sei o Caminho" }).click()
     await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
     await page.getByRole("button", { name: /Continuar/ }).click()
 
@@ -46,6 +47,7 @@ test.describe("rolagem do shell", () => {
   test("texto longo sem espaços não arrasta a tela para o lado", async ({ page }) => {
     await comSessao(page)
     await page.goto(rota("/processos/novo"))
+    await page.getByRole("button", { name: "Já Sei o Caminho" }).click()
     await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
     await page.getByRole("button", { name: /Continuar/ }).click()
     await page.getByRole("textbox").nth(1).fill(`Descrição ${TEXTO_SEM_ESPACO}`)
@@ -61,6 +63,7 @@ test.describe("rolagem do shell", () => {
   test("o fim do formulário continua sendo o fim da página", async ({ page }) => {
     await comSessao(page)
     await page.goto(rota("/processos/novo"))
+    await page.getByRole("button", { name: "Já Sei o Caminho" }).click()
     await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
     await page.getByRole("button", { name: /Continuar/ }).click()
 

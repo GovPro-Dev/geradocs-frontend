@@ -2175,3 +2175,14 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Sem apontamento" vem com o que foi verificado.** Quando a IA não diz, a tela pede para conferir a seção.
 - **Texto que mudou depois da revisão** aparece como "Texto Alterado", e a tela pede revisar de novo.
 - **A revisão por seção sai do ETP** e continua nos outros documentos. "Atender Apontamentos" continua em todos, e no ETP só aparece quando há apontamento de parecer em aberto.
+
+## 206. O processo novo começa pela necessidade, e as regras mostram os caminhos (30/12/2026)
+
+- **Contexto:** a primeira tela pedia a modalidade antes de saber o que seria contratado. O manual da inteligência (módulo 1) pede a ordem inversa. O back-end passou a ter o motor de regras (ADR-197 de lá), sem IA.
+- **O passo "Modalidade" vira "Necessidade"**, só no processo novo. A pessoa escreve o que precisa, ou anexa o DFD, e "Analisar Caminhos" mostra três grupos: possíveis, com condição e inadequados, cada caminho com motivo e artigo. O texto vai para o Objeto da Demanda.
+- **O DFD anexado preenche a necessidade vazia**, com a leitura por regras que a incorporação já usa. O que a pessoa escreveu fica.
+- **O tipo da demanda é sugerido pelo texto e trocado pelo servidor.** As perguntas que faltam aparecem uma vez, e cada resposta refaz a análise. O caminho recomendado não vem marcado.
+- **"Já Sei o Caminho"** abre a lista de sempre. As mesmas regras conferem a escolha com o que for escrito depois.
+- **Caminho inadequado pede justificativa**, que vai para a trilha. As outras saídas são trocar o caminho e corrigir o tipo. **Leilão para comprar continua sem essa válvula** (decisão 201).
+- **Sem resposta do servidor, nada trava:** a tela avisa e mostra a lista de sempre.
+- **Ficam como estão** a incorporação e o processo novo a partir do antigo.

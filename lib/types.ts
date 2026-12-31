@@ -272,6 +272,8 @@ export interface NovoProcessoInput {
   formaDaDispensa?: FormaDaDispensa
   /** A natureza do objeto (ADR-053), quando já se sabe. */
   naturezaDoObjeto?: NaturezaDoObjeto
+  /** Por que seguir por um caminho que a análise deu como inadequado (ADR-197 do back-end); vai para a trilha. */
+  justificativaDoCaminho?: string
   secretaria: string
   valorEstimado?: number
   fundamentoLegal?: string
