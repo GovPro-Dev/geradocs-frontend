@@ -81,11 +81,11 @@ describe("o processo encerrado com o editor aberto", () => {
 
   it("a sugestão da IA a conferir só aparece com o processo aberto (§188)", async () => {
     const { mudarPara } = await abrirEditor()
-    expect(await screen.findByRole("region", { name: "1 Sugestão da IA para Conferir" })).toBeInTheDocument()
+    expect(await screen.findByRole("group", { name: "Conferência dos trechos da IA" })).toBeInTheDocument()
     await mudarPara("CLOSED")
     expect(await screen.findByText(/O processo está encerrado/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Conferi" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Localizar" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Conferir" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("marcas-no-texto")).not.toBeInTheDocument()
   })
 
   it("o digitado volta também quando, em leitura, a pessoa passou por outra seção", async () => {

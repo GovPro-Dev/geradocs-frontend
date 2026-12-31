@@ -594,3 +594,11 @@ export async function comDocumentoDe(
     await rota.fulfill({ json: documento() })
   })
 }
+
+/** Na seção com texto, as formas de pedir à IA ficam no botão único (decisão 216). */
+export async function melhorarComIa(page: Page, forma: "Completar" | "Melhorar a Redação" | "Gerar de Novo") {
+  const botao = page.getByRole("button", { name: "Melhorar com IA" })
+  await expect(botao).toBeEnabled()
+  await botao.click()
+  await page.getByRole("menuitem", { name: new RegExp(`^${forma}`) }).click()
+}

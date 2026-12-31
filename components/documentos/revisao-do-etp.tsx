@@ -107,7 +107,7 @@ export function RevisaoDoDocumento({
             ariaDescribedBy={motivo ? `${id}-motivo` : undefined}
             onClick={pedir}
           >
-            {revisao?.revisadoEm ? "Revisar de Novo" : `Revisar ${COM_ARTIGO[tipo]}`}
+            {revisao?.revisadoEm ? "Revisar de Novo" : "Revisar com IA"}
           </Button>
         </span>
       </div>

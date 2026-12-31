@@ -1,12 +1,13 @@
 "use client"
 
-import { useContext, useEffect, useId, useRef, useState } from "react"
+import { useContext, useId, useState } from "react"
 
 import { Button, InfoBanner } from "@/components/ui"
 import { IconChevronDown, IconChevronRight, IconFileText, IconInfo, IconSparkles } from "@/components/ui/icons"
 import { nomesDasLidas } from "@/lib/dominio/apoio-da-revisao"
 import type { RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import { IaTrabalhando } from "@/components/shared/ia-magica"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useEstadoDaIa } from "@/lib/api/hooks"
 import { semLinhasEmBranco } from "@/lib/dominio/tabela"
@@ -96,6 +97,15 @@ export function CaminhosDaSecao({
   // O campo só existe no editor, que é quem guarda a orientação da seção
   // aberta; sem IA disponível, não há a quem orientar.
   const comOrientacao = estado === "disponivel" && editor !== null
+  // Abre por seção: trocar de seção recolhe de novo.
+  const secao = editor?.chaveDasTabelas ?? ""
+  const [abertaEm, setAbertaEm] = useState<string | null>(null)
+  const idDasOpcoes = useId()
+  // O que já foi escrito, e o motivo de a orientação ter sido recusada, não ficam escondidos.
+  const orientando = editor !== null && (editor.texto.trim() !== "" || editor.erro !== undefined || editor.avisos.length > 0)
+  // Uma vez aberta, apagar o texto não some com o campo em que a pessoa está.
+  if (orientando && abertaEm !== secao) setAbertaEm(secao)
+  const opcoesAbertas = abertaEm === secao
   const semModelo = estado === "sem-modelo"
   const semTeto = estado === "sem-teto"
   const origens = setTexto ? [...preenchimentos, ...(editor?.preenchimentos ?? [])] : []
@@ -141,8 +151,8 @@ export function CaminhosDaSecao({
       className={`flex flex-col gap-3 rounded-xl px-4 py-3.5 ${gerando ? "ia-aura" : "border border-border bg-ice"}`}
     >
       {/*
-        Sem título nem frase de fontes (§111): o botão "Gerar com IA" já diz o
-        que o cartão faz. O cartão só escreve algo quando a IA não pode
+        Sem título nem frase de fontes (§111): o botão da IA já diz o que o
+        cartão faz. O cartão só escreve algo quando a IA não pode
         responder, e aí o motivo vem antes do clique (guarda-corpo nº 7).
       */}
       {motivo && (
@@ -156,42 +166,63 @@ export function CaminhosDaSecao({
         </p>
       )}
       {/*
-        O bloco é um compositor (§113): a orientação ocupa a largura toda, e
-        embaixo dela fica a barra de ações, alinhada às bordas do campo.
+        Um botão de IA por momento (§216): na seção vazia, Gerar com IA; na que tem texto, Melhorar com IA, com as três
+        formas dentro. O resto fica em Mais Opções, que abre a orientação em cima da barra.
 
-        "Gerar com IA" vem primeiro no código e fica à direita (ml-auto): é a
-        ação principal, no fim da leitura, e o Tab vai do campo direto a ela.
-        O preenchimento sem IA fica à esquerda (order-first).
+        A IA vem primeiro no código e fica à direita (ml-auto): é a ação principal. O preenchimento sem IA fica à
+        esquerda (order-first).
       */}
-      {comOrientacao && <CampoDeOrientacao />}
+      {comOrientacao && opcoesAbertas && (
+        <div id={idDasOpcoes}>
+          <CampoDeOrientacao />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button
-          size="sm"
-          variant="dark"
-          icon={<IconSparkles size={13} />}
-          disabled={estado !== "disponivel" || gerando || grandeDemais}
-          // O guarda-corpo nº 7: botão desabilitado sem motivo anunciado é
-          // motivo que só existe para quem enxerga a tela.
-          ariaDescribedBy={motivo ? "motivo-da-ia" : undefined}
-          title={motivo ? undefined : dicaDoBotao}
-          className="ml-auto max-xs:w-full"
-          onClick={onGerarComIa}
-        >
-          {gerando ? "Gerando com IA..." : "Gerar com IA"}
-        </Button>
-        {editor?.onCompletar && (
-          // Completar (ADR 188): o texto da seção fica, e a IA só acrescenta o que falta, como sugestão a conferir.
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<IconSparkles size={13} />}
+        {editor?.onCompletar && editor.onMelhorar ? (
+          <MenuDeOpcoes
+            rotulo={gerando ? "Gerando com IA..." : "Melhorar com IA"}
+            icone={<IconSparkles size={13} />}
+            estilo="destaque"
+            alinhar="direita"
+            className="ml-auto"
             disabled={estado !== "disponivel" || gerando || grandeDemais}
             ariaDescribedBy={motivo ? "motivo-da-ia" : undefined}
-            title={motivo ? undefined : "Mantém o texto da seção e acrescenta o que falta, como sugestão a conferir."}
-            className="max-xs:w-full"
-            onClick={editor.onCompletar}
+            title={motivo ? undefined : dicaDoBotao}
+            opcoes={[
+              {
+                chave: "completar",
+                rotulo: "Completar",
+                descricao: "Mantém o seu texto e acrescenta o que falta",
+                onEscolher: editor.onCompletar,
+              },
+              {
+                chave: "melhorar",
+                rotulo: "Melhorar a Redação",
+                descricao: "Corrige e deixa mais claro o que já está escrito",
+                onEscolher: editor.onMelhorar,
+              },
+              {
+                chave: "gerar",
+                rotulo: "Gerar de Novo",
+                descricao: "Escreve outra vez. Dá para desfazer",
+                onEscolher: onGerarComIa,
+              },
+            ]}
+          />
+        ) : (
+          <Button
+            size="sm"
+            variant="dark"
+            icon={<IconSparkles size={13} />}
+            disabled={estado !== "disponivel" || gerando || grandeDemais}
+            // O guarda-corpo nº 7: botão desabilitado sem motivo anunciado é
+            // motivo que só existe para quem enxerga a tela.
+            ariaDescribedBy={motivo ? "motivo-da-ia" : undefined}
+            title={motivo ? undefined : dicaDoBotao}
+            className="ml-auto max-xs:w-full"
+            onClick={onGerarComIa}
           >
-            Completar com IA
+            {gerando ? "Gerando com IA..." : "Gerar com IA"}
           </Button>
         )}
         {origens.length === 1 && (
@@ -206,7 +237,34 @@ export function CaminhosDaSecao({
             {origens[0]!.botao}
           </Button>
         )}
-        {origens.length > 1 && <MenuDePreenchimento origens={origens} onEscolher={preencher} />}
+        {origens.length > 1 && (
+          <MenuDeOpcoes
+            rotulo="Preencher com"
+            icone={<IconFileText size={13} />}
+            className="order-first"
+            opcoes={origens.map((origem) => ({
+              chave: origem.chave,
+              rotulo: origem.rotulo,
+              // O nome da origem e o que ela faz com o texto da seção.
+              descricao: origem.modo === "acrescentar" ? "Acrescenta ao fim do texto" : "Substitui o texto da seção",
+              dica: `Sem IA: ${origem.dica}`,
+              onEscolher: () => preencher(origem),
+            }))}
+          />
+        )}
+        {comOrientacao && !orientando && (
+          <span className={origens.length > 0 ? "-order-1" : "order-first"}>
+            <Button
+              size="sm"
+              variant="ghost"
+              ariaExpanded={opcoesAbertas}
+              ariaControls={idDasOpcoes}
+              onClick={() => setAbertaEm(opcoesAbertas ? null : secao)}
+            >
+              {opcoesAbertas ? "Menos Opções" : "Mais Opções"}
+            </Button>
+          </span>
+        )}
       </div>
       {/* A IA trabalhando, nas cores da marca (§107): o lugar do antigo "aguarde". */}
       {gerando &&
@@ -216,99 +274,6 @@ export function CaminhosDaSecao({
           <IaTrabalhando etapas={ETAPAS_DA_REDACAO} anuncio="Gerando o rascunho da seção com IA." moldura={false} />
         ))}
       {!gerando && <RodapeDoBloco />}
-    </div>
-  )
-}
-
-/**
- * O menu "Preencher com" (§114), quando a seção tem mais de uma origem.
- *
- * <p>Menu de verdade: abre e fecha no botão, Esc fecha e devolve o foco, o
- * clique fora fecha, e as setas andam entre as opções. Cada opção diz na dica
- * de onde vem o texto e, quando acrescenta em vez de substituir, diz isso no
- * próprio nome.
- */
-function MenuDePreenchimento({
-  origens,
-  onEscolher,
-}: {
-  origens: Preenchimento[]
-  onEscolher: (origem: Preenchimento) => void
-}) {
-  const [aberto, setAberto] = useState(false)
-  const raiz = useRef<HTMLDivElement>(null)
-  const gatilho = useRef<HTMLButtonElement>(null)
-  const menuId = useId()
-
-  useEffect(() => {
-    if (!aberto) return
-    const fora = (e: MouseEvent) => {
-      if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false)
-    }
-    document.addEventListener("mousedown", fora)
-    raiz.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
-    return () => document.removeEventListener("mousedown", fora)
-  }, [aberto])
-
-  const teclado = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!aberto) return
-    if (e.key === "Escape") {
-      e.stopPropagation()
-      setAberto(false)
-      gatilho.current?.focus()
-      return
-    }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-    e.preventDefault()
-    const itens = Array.from(raiz.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
-    const atual = itens.indexOf(document.activeElement as HTMLButtonElement)
-    const proximo = e.key === "ArrowDown" ? (atual + 1) % itens.length : (atual - 1 + itens.length) % itens.length
-    itens[proximo]?.focus()
-  }
-
-  return (
-    <div ref={raiz} className="relative order-first max-xs:w-full" onKeyDown={teclado}>
-      <button
-        ref={gatilho}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={aberto}
-        aria-controls={menuId}
-        onClick={() => setAberto((estava) => !estava)}
-        className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.75 rounded-md border border-border bg-surface px-3.5 font-body text-base font-semibold whitespace-nowrap text-text-3 transition-colors hover:bg-ice max-xs:w-full"
-      >
-        <IconFileText size={13} />
-        Preencher com
-        <IconChevronDown size={13} />
-      </button>
-      {aberto && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label="Preencher com"
-          className="absolute bottom-full left-0 z-20 mb-1.5 flex min-w-72 flex-col rounded-md border border-border bg-surface py-1 max-xs:w-full"
-        >
-          {origens.map((origem) => (
-            <button
-              key={origem.chave}
-              type="button"
-              role="menuitem"
-              title={`Sem IA: ${origem.dica}`}
-              onClick={() => {
-                setAberto(false)
-                onEscolher(origem)
-              }}
-              className="flex cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-3.5 py-2 text-left hover:bg-ice focus-visible:bg-ice"
-            >
-              {/* Duas linhas fixas: o nome da origem e o que ela faz com o texto da seção. */}
-              <span className="text-base font-semibold text-text-2">{origem.rotulo}</span>
-              <span className="text-xs text-text-muted">
-                {origem.modo === "acrescentar" ? "Acrescenta ao fim do texto" : "Substitui o texto da seção"}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

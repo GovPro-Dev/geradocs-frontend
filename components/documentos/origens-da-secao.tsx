@@ -21,6 +21,7 @@ export function MudancasNasOrigens({
   tipo,
   origens,
   secoes,
+  semTitulo = false,
   onTrazer,
   onIrParaSecao,
 }: {
@@ -29,6 +30,7 @@ export function MudancasNasOrigens({
   origens: OrigemDaSecao[]
   /** Na etapa final a lista é do documento inteiro: cada linha diz a seção. */
   secoes?: SecaoDocumento[]
+  semTitulo?: boolean
   /** Põe o texto de agora na seção aberta. */
   onTrazer?: (origem: OrigemDaSecao) => void
   /** Abre a seção que recebeu o texto. */
@@ -41,7 +43,7 @@ export function MudancasNasOrigens({
 
   return (
     <section aria-label="Mudanças nas origens" className="flex flex-col gap-2">
-      {secoes && (
+      {secoes && !semTitulo && (
         <div>
           <h3 className="m-0 font-display text-base font-bold text-text-1">Origens que Mudaram ({origens.length})</h3>
           <p className="m-0 text-sm text-text-3">Seções escritas a partir de outro documento ou de um dado do processo, que mudou depois.</p>

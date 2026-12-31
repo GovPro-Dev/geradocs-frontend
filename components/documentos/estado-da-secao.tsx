@@ -45,7 +45,10 @@ export function EstadoDaSecaoDoEtp({
   const id = useId()
   const [pedindo, setPedindo] = useState(false)
   const [pedido, setPedido] = useState("")
-  const { estado, motivos, validacaoTecnica } = verificacao
+  const { estado, validacaoTecnica } = verificacao
+  // O trecho da IA já está marcado no texto, com a conferência logo acima dele: aqui, só a contagem (§216).
+  const motivos = verificacao.motivos.filter((motivo) => !motivo.sugestaoDaIa)
+  const porConferir = verificacao.motivos.length - motivos.length
   const origens = origensDaReabertura(verificacao, secoes)
   const temTexto = secao.conteudo.trim() !== ""
 
@@ -95,6 +98,13 @@ export function EstadoDaSecaoDoEtp({
             ))}
           </ul>
         </>
+      )}
+
+      {porConferir > 0 && (
+        <p className="m-0 text-sm text-text-2">
+          Para aprovar, confira {porConferir === 1 ? "o trecho da IA marcado" : `os ${porConferir} trechos da IA marcados`} no
+          texto.
+        </p>
       )}
 
       {validacaoTecnica && (

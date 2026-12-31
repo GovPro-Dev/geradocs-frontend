@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { IaTrabalhando, TextoRevelado } from "@/components/shared/ia-magica"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { ApiError } from "@/lib/api/auth-client"
 import { useEscreverDemanda, useEstadoDaIa, useMelhorarSituacaoProblema, type EstadoDaIa } from "@/lib/api/hooks"
@@ -59,7 +60,7 @@ interface Sugestao {
 const normalizar = (texto: string) => texto.replace(/\s+/g, " ").trim()
 
 /**
- * "Melhorar a redação" da situação-problema do DFD (ADR-072 do back-end).
+ * A IA na situação-problema do DFD (ADR-072 do back-end).
  *
  * <p>A IA só reescreve o que a pessoa escreveu, com a mesma informação. A tela
  * mostra a sugestão ao lado do que há no campo, e quem escreveu decide: usar,
@@ -67,7 +68,8 @@ const normalizar = (texto: string) => texto.replace(/\s+/g, " ").trim()
  * salva, como sempre.
  *
  * <p>"Escrever a partir da frase" (ADR-198 do back-end) é para quem só tem uma
- * frase: a IA monta o texto e lista o que falta saber, com onde achar.
+ * frase: a IA monta o texto e lista o que falta saber, com onde achar. As duas
+ * formas ficam num botão só (decisão 216).
  */
 export function MelhorarRedacao({
   processoId,
@@ -118,28 +120,28 @@ export function MelhorarRedacao({
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<IconSparkles size={13} />}
+        <MenuDeOpcoes
+          rotulo={ocupada ? "Trabalhando..." : "Escrever com IA"}
+          icone={<IconSparkles size={13} />}
           disabled={bloqueio !== null || ocupada}
           ariaDescribedBy={idDoMotivo}
-          onClick={() => pedir("escrever")}
-        >
-          {escrever.isPending ? "Escrevendo..." : "Escrever a partir da frase"}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<IconSparkles size={13} />}
-          disabled={bloqueio !== null || ocupada}
-          ariaDescribedBy={idDoMotivo}
-          onClick={() => pedir("melhorar")}
-        >
-          {melhorar.isPending ? "Melhorando..." : "Melhorar a redação"}
-        </Button>
+          opcoes={[
+            {
+              chave: "escrever",
+              rotulo: "Escrever a Partir da Frase",
+              descricao: "A IA monta o texto e lista o que falta saber",
+              onEscolher: () => pedir("escrever"),
+            },
+            {
+              chave: "melhorar",
+              rotulo: "Melhorar a Redação",
+              descricao: "Só melhora a escrita do texto que você já tem",
+              onEscolher: () => pedir("melhorar"),
+            },
+          ]}
+        />
         <span id={idDoMotivo} className="text-xs text-text-3">
-          {bloqueio ?? "Tem só uma frase? A IA monta o texto e lista o que falta. Já tem o texto? Ela só melhora a escrita. Você decide o que usar."}
+          {bloqueio ?? "Você decide se usa o que ela escrever."}
         </span>
       </div>
 

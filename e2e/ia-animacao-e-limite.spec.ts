@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota, salvarSemAvancar } from "./api"
+import { comProcessoEDocumento, comSessao, melhorarComIa, processo, rota, salvarSemAvancar } from "./api"
 
 /**
  * A IA no editor de seção, no navegador de verdade:
@@ -88,6 +88,7 @@ test("o texto da IA é escrito no campo, e salvar no meio da escrita grava o tex
 
   // Escrever a orientação enquanto a IA escreve: o texto digitado fica, e a
   // escrita da IA segue. Na captura, o React re-renderizava antes e apagava.
+  await page.getByRole("button", { name: "Mais Opções" }).click()
   const orientacao = page.getByRole("textbox", { name: "Orientação para a IA (opcional)" })
   await orientacao.fill("Enfatizar a entrega em lotes.")
   await expect(orientacao).toHaveValue("Enfatizar a entrega em lotes.")
@@ -132,11 +133,10 @@ test("o limite de IA do plano esgotado abre o aviso com o contato da GovPro, e o
       : r.fulfill(recusaPorLimite),
   )
 
-  const gerar = await abrirEditor(page)
+  await abrirEditor(page)
   const campo = page.getByLabel("Descrição da Necessidade")
   await campo.fill("Texto que a pessoa já escreveu.")
-  page.once("dialog", (dialog) => dialog.accept())
-  await gerar.click()
+  await melhorarComIa(page, "Gerar de Novo")
 
   const aviso = page.getByRole("alertdialog", { name: "Limite de IA Atingido" })
   await expect(aviso).toBeVisible()
@@ -153,16 +153,14 @@ test("o limite de IA do plano esgotado abre o aviso com o contato da GovPro, e o
   await page.keyboard.press("Escape")
   await expect(aviso).toHaveCount(0)
   // O botão não desliga: tentar de novo abre o aviso de novo.
-  await expect(gerar).toBeEnabled()
-  page.once("dialog", (dialog) => dialog.accept())
-  await gerar.click()
+  await expect(page.getByRole("button", { name: "Melhorar com IA" })).toBeEnabled()
+  await melhorarComIa(page, "Gerar de Novo")
   await expect(aviso).toBeVisible()
   await aviso.getByRole("button", { name: "Entendi" }).click()
 
   // Limite renovado: o clique seguinte gera normalmente, sem recarregar a tela.
   renovado = true
-  page.once("dialog", (dialog) => dialog.accept())
-  await gerar.click()
+  await melhorarComIa(page, "Gerar de Novo")
   await expect(campo).toHaveValue(TEXTO)
   await expect(aviso).toHaveCount(0)
 })
@@ -203,12 +201,12 @@ test("sem popup do navegador: gerar sobre texto escrito tem Desfazer, e trocar d
     await r.fallback()
   })
 
-  const gerar = await abrirEditor(page)
+  await abrirEditor(page)
   const campo = page.getByLabel("Descrição da Necessidade")
   await campo.fill("Texto que a pessoa escreveu.")
 
   // Gerar com texto na seção não pergunta nada: o rodapé oferece desfazer.
-  await gerar.click()
+  await melhorarComIa(page, "Gerar de Novo")
   await expect(campo).toHaveValue(TEXTO)
   await page.getByRole("button", { name: "Desfazer" }).click()
   await expect(campo).toHaveValue("Texto que a pessoa escreveu.")
@@ -216,7 +214,7 @@ test("sem popup do navegador: gerar sobre texto escrito tem Desfazer, e trocar d
   await expect.poll(() => rejeitadas.length).toBe(1)
 
   // Gera de novo, e sai da seção sem salvar: o rascunho é salvo (e aceito) sozinho.
-  await gerar.click()
+  await melhorarComIa(page, "Gerar de Novo")
   await expect(campo).toHaveValue(TEXTO)
   await page.getByRole("button", { name: /Seção 2 do ETP/ }).first().click()
   await expect.poll(() => gravados.length).toBe(1)

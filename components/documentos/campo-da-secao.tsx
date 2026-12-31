@@ -3,6 +3,7 @@
 import type { Ref } from "react"
 
 import { Textarea } from "@/components/ui"
+import { ConferenciaNoTexto } from "@/components/documentos/conferencia-no-texto"
 import { TabelasDaSecao } from "@/components/documentos/tabelas-da-secao"
 import { TextoComTabelas } from "@/components/documentos/texto-com-tabelas"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
@@ -42,14 +43,17 @@ export function CampoDaSecao({
   }
   return (
     <div className="flex flex-col gap-3">
-      <Textarea
-        ref={ref}
-        value={texto}
-        onChange={(e) => onChange(e.target.value)}
-        rows={rows}
-        ariaLabel={ariaLabel}
-        placeholder={placeholder}
-      />
+      <ConferenciaNoTexto texto={texto}>
+        <Textarea
+          ref={ref}
+          value={texto}
+          onChange={(e) => onChange(e.target.value)}
+          rows={rows}
+          className="block"
+          ariaLabel={ariaLabel}
+          placeholder={placeholder}
+        />
+      </ConferenciaNoTexto>
       <TabelasDaSecao texto={texto} onChange={onChange} />
     </div>
   )

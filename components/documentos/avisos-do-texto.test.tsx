@@ -279,7 +279,7 @@ describe("texto diferente das escolhas do processo (§213)", () => {
       "Disputa: O texto diz fechado.",
     )
     expect(screen.getByText("O texto diz fora do plano.")).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Abrir Seção" }))
+    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção" }))
     expect(abrir).toHaveBeenCalledWith("4")
   })
 

@@ -418,7 +418,7 @@ export type EstadoDaSecao =
 export interface VerificacaoDaSecao {
   estado: EstadoDaSecao
   /** Por que o texto não pode ser aprovado. Vazio quando pode. */
-  motivos: { trecho?: string; mensagem: string }[]
+  motivos: { trecho?: string; mensagem: string; /** O trecho da IA por conferir, que o texto já marca (§216). */ sugestaoDaIa?: true }[]
   /** Os códigos das seções que mudaram depois da aprovação; "SOLUTION" é a solução escolhida. */
   reabertaPor: string[]
   /** Quem precisa validar, e o quê. */

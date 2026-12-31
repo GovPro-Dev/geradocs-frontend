@@ -291,7 +291,7 @@ describe("o editor do processo encerrado", () => {
     expect(pesquisa.getByText("Pendente")).toBeInTheDocument()
     expect(pesquisa.getByText("Falta a forma de cálculo.")).toBeInTheDocument()
     expect(pesquisa.queryByText(/resolva nas seções/)).not.toBeInTheDocument()
-    expect(await screen.findByText(/Avisos do Texto \(1\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/O Que Conferir no Documento \(1\)/)).toBeInTheDocument()
     expect(rotulos()).toEqual([])
     unmount()
 

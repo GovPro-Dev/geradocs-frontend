@@ -35,9 +35,12 @@ export function ConferenciaDoProcesso({
   processoId,
   tipo,
   comTexto = false,
+  semTitulo = false,
   onIrParaSecao,
 }: {
   processoId: string
+  /** Dentro da lista única da etapa final, que já tem o título (§216). */
+  semTitulo?: boolean
   tipo?: TipoDocumento
   onIrParaSecao?: (codigo: string) => void
   comTexto?: boolean
@@ -64,14 +67,16 @@ export function ConferenciaDoProcesso({
 
   return (
     <section aria-label="Conferência do Processo" className="flex flex-col gap-2">
-      <div>
-        <h3 className="m-0 font-display text-base font-bold text-text-1">
-          Conferência do Processo ({abertas === 1 ? "1 divergência aberta" : `${abertas} divergências abertas`})
-        </h3>
-        {!somenteLeitura && (
-          <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
-        )}
-      </div>
+      {!semTitulo && (
+        <div>
+          <h3 className="m-0 font-display text-base font-bold text-text-1">
+            Conferência do Processo ({abertas === 1 ? "1 divergência aberta" : `${abertas} divergências abertas`})
+          </h3>
+          {!somenteLeitura && (
+            <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
+          )}
+        </div>
+      )}
       {divergencias.map((divergencia) => (
         <Divergencia
           key={divergencia.chave}

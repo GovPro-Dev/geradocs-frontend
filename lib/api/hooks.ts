@@ -116,6 +116,7 @@ import {
   analisarClausulasCondicionais,
   confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
+  type ModoDaRedacao,
   atenderApontamentosComIa,
   lerPropostaPendenteDaSecao,
   previaDaIaNaDivisao,
@@ -800,7 +801,7 @@ export function useRejeitarPropostaDeIa(processoId: string, tipo: TipoDocumento)
  */
 export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
-    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string; completar?: boolean }) =>
+    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string; modo?: ModoDaRedacao }) =>
       comCienciaDaBase(processoId, () =>
         acompanharIa(() =>
           gerarRascunhoDaSecaoComFontes(
@@ -809,7 +810,7 @@ export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento)
             input.secaoId,
             input.rascunho,
             input.orientacao,
-            input.completar ? "completar" : "redigir",
+            input.modo ?? "redigir",
           ),
         ),
       ),
