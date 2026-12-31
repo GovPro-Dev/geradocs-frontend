@@ -947,7 +947,7 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(campo).toHaveValue("Toner para impressora");
     expect(screen.queryByRole("textbox", { name: "Código do Catálogo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sugestões de Código" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Compras de todo o país publicadas no PNCP, pelo texto/)).toBeInTheDocument();
+    expect(screen.getByText(/Compras publicadas no PNCP, pelo texto/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
     await waitFor(() => expect(pedidos).toHaveLength(1));

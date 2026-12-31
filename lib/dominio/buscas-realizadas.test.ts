@@ -47,14 +47,14 @@ describe("as buscas realizadas", () => {
     [{ uf: null, sphere: "FEDERAL" }, "todo o país, esfera federal"],
     [{ uf: null, sphere: "STATE" }, "todo o país, esfera estadual"],
     [{ uf: null, sphere: "OUTRA" }, "todo o país"],
-    [{ uf: null, sphere: null, source: "PNCP_INDEX" }, "todo o país, só material"],
+    [{ uf: null, sphere: null, source: "PNCP_INDEX" }, "sem filtro de estado, só material"],
     [
       { uf: null, sphere: null, source: "PNCP_INDEX", catalogKind: "SERVICE", scope: "OWN" },
-      "todo o país, só serviço, só compras do próprio órgão",
+      "sem filtro de estado, só serviço, só compras do próprio órgão",
     ],
     [
       { uf: null, sphere: null, source: "PNCP_INDEX", catalogKind: null, scope: "REGISTRY" },
-      "todo o país, só compras com Ata vigente",
+      "sem filtro de estado, só compras com Ata vigente",
     ],
   ])("diz os filtros, sempre com a abrangência (%o)", async (extras, esperado) => {
     expect(filtrosDaBusca(await lida(extras))).toBe(esperado)

@@ -2583,3 +2583,9 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Contexto:** "a)" e hifens saíam como parágrafos soltos na prévia e no arquivo (manual da inteligência, módulo 8). O back-end passou a gerar lista no Word e no PDF (ADR-199 de lá).
 - **A prévia lê a linha com a mesma regra** (`itemDeLista`): o traço vira tópico, a letra e o número ficam como escritos, e o texto do item sai recuado. O inciso ("I - ") continua parágrafo.
 - **O texto do editor não muda.** Quem escreve continua digitando "- " ou "a) ".
+
+## 209. A busca do PNCP não diz "todo o país" (31/12/2026)
+
+- **Contexto:** o índice do PNCP passa a guardar só os estados em que o GeraDocs atende, a começar pelo Sudeste (ADR-218 do back-end).
+- **O texto da busca** diz "Compras publicadas no PNCP", e a busca realizada sem UF diz "sem filtro de estado", como no anexo da Cotação. A do Compras.gov.br continua "todo o país".
+- **Estado ainda não carregado:** a tela mostra o aviso que o servidor manda, e não "nenhum preço".
