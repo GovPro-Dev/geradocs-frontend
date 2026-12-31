@@ -42,8 +42,9 @@ import {
   usePerfil,
   useRegistrarCompletarComIa,
   useAnaliseDosCaminhos,
+  useProporTipoDaDemanda,
 } from "@/lib/api/hooks";
-import type { Necessidade } from "@/lib/api/enquadramento-client";
+import type { Necessidade, TipoDaDemanda } from "@/lib/api/enquadramento-client";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
 import { Lista } from "@/components/shared/lista";
@@ -76,9 +77,11 @@ import {
 import {
   CaminhoInadequado,
   CaminhosDaContratacao,
+  ConfirmarTipo,
+  EscolhaDoTipo,
   type RespostasDoEnquadramento,
   SEM_RESPOSTAS,
-} from "@/components/processos/caminhos-da-contratacao"
+} from "@/components/processos/caminhos-da-contratacao";
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
@@ -118,14 +121,17 @@ import {
   type SugestoesDosDados,
   comDataLida,
   comPecaLida,
+  descricaoDaNecessidade,
   descreveAquisicao,
   fontesLidas,
   moverArquivo,
+  naturezaDaNecessidade,
   sugestoesDosDados,
   type CampoLido,
   type DestinoDoArquivo,
   type EstadoDaLeitura,
   type ValoresDosCampos,
+  valorDaNecessidade,
 } from "@/lib/dominio";
 import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao";
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -302,6 +308,12 @@ export function AssistenteDeAbertura(
     tenantCarregado && (tenant?.secretarias.length ?? 0) === 0;
 
   const [step, setStep] = useState(1);
+  const raiz = useRef<HTMLDivElement>(null);
+  /** Troca de passo e volta ao começo da tela: o primeiro campo do passo novo não pode nascer escondido. */
+  const irParaOPasso = (novo: number) => {
+    setStep(novo);
+    raiz.current?.scrollIntoView({ block: "start" });
+  };
   /*
     Ao incorporar (§154), a modalidade é a vigente, e os documentos vêm antes
     dos dados: de qualquer tipo, com todas as versões, cada arquivo anexado como
@@ -348,6 +360,12 @@ export function AssistenteDeAbertura(
   const [analisar, setAnalisar] = useState(false);
   const [jaSei, setJaSei] = useState(false);
   const [justificativaDoCaminho, setJustificativaDoCaminho] = useState("");
+  // O tipo que a IA propôs e o servidor ainda não confirmou (decisão 214; ADR-226 do back-end).
+  const [tipoDaIa, setTipoDaIa] = useState<TipoDaDemanda | "">("");
+  // O servidor recusou o tipo proposto: escolhe na lista.
+  const [escolherTipo, setEscolherTipo] = useState(false);
+  // O que a necessidade preencheu sozinha: só isso ela pode trocar depois.
+  const [daNecessidade, setDaNecessidade] = useState({ objeto: "", natureza: "", valor: "" });
 
   // Passo 2 — identificação
   const [secretaria, setSecretaria] = useState(dados?.secretariaId ?? "");
@@ -464,6 +482,10 @@ export function AssistenteDeAbertura(
     respostas,
     analisar,
     justificativaDoCaminho,
+    jaSei,
+    tipoDaIa,
+    escolherTipo,
+    daNecessidade,
   };
   const local = useRascunhoLocal(
     `abertura:${modo}${partida ? `:${partida.processoId}` : ""}`,
@@ -485,6 +507,10 @@ export function AssistenteDeAbertura(
       respostas: SEM_RESPOSTAS,
       analisar: false,
       justificativaDoCaminho: "",
+      jaSei: false,
+      tipoDaIa: "",
+      escolherTipo: false,
+      daNecessidade: { objeto: "", natureza: "", valor: "" },
     } satisfies typeof preenchido,
     (valores) => {
       setStep(1);
@@ -505,7 +531,10 @@ export function AssistenteDeAbertura(
       setRespostas(valores.respostas ?? SEM_RESPOSTAS);
       setAnalisar(valores.analisar ?? false);
       setJustificativaDoCaminho(valores.justificativaDoCaminho ?? "");
-      setJaSei(false);
+      setJaSei(valores.jaSei ?? (valores.modalidade !== "" && !valores.analisar));
+      setTipoDaIa(valores.tipoDaIa ?? "");
+      setEscolherTipo(valores.escolherTipo ?? false);
+      setDaNecessidade(valores.daNecessidade ?? { objeto: "", natureza: "", valor: "" });
     },
   );
 
@@ -756,8 +785,69 @@ export function AssistenteDeAbertura(
     caminhoEscolhido?.estado === "NOT_APPLICABLE" && !leilaoParaComprar ? caminhoEscolhido : undefined;
   const faltaJustificar = caminhoInadequado !== undefined && justificativaDoCaminho.trim() === "";
   // Quem já sabe o caminho, ou ficou sem a análise, escolhe na lista de sempre.
-  const mostraALista =
-    !naNecessidade || (!(analisar && analise) && (jaSei || modalidade !== "" || analiseDosCaminhos.isError));
+  const mostraALista = !naNecessidade || (!(analisar && analise) && (jaSei || analiseDosCaminhos.isError));
+  // A análise anterior fica guardada enquanto a nova não chega, mas o caminho de outro pedido ou de outro tipo não aparece.
+  const naAnalise =
+    naNecessidade &&
+    analisar &&
+    analise !== undefined &&
+    analise.texto === necessidade?.texto &&
+    (respostas.tipo === "" || analise.tipo === respostas.tipo);
+  const confirmaTipo = naAnalise && respostas.tipo === "" && tipoDaIa !== "";
+  const escolheTipo = naAnalise && respostas.tipo === "" && !confirmaTipo && (escolherTipo || !analise.tipo);
+  const mostraOCaminho = naAnalise && !confirmaTipo && !escolheTipo;
+  // O caminho indicado tem o seu botão de seguir: o do rodapé seria o segundo.
+  const semContinuar =
+    naNecessidade && (modalidade === "" || (mostraOCaminho && modalidadeSel?.valor === analise.recomendado));
+
+  /*
+    O tipo da demanda sai das regras e, sem elas, da IA. Pedido no clique, e não
+    a cada letra: a IA é paga. Sem resposta, a análise segue só com as regras.
+  */
+  const proporTipo = useProporTipoDaDemanda();
+  const pedidoDoTipo = useRef("");
+  const verOCaminho = () => {
+    const texto = textoDaNecessidade.slice(0, 3000);
+    pedidoDoTipo.current = texto;
+    setJaSei(false);
+    // O valor dito no texto já conta na análise da dispensa.
+    const valor = valorDaNecessidade(objetoDemanda);
+    if (valorRef === daNecessidade.valor) setValorRef(valor);
+    setDaNecessidade({ ...daNecessidade, valor });
+    proporTipo.mutate(texto, {
+      onSettled: (proposta) => {
+        // O texto mudou durante a espera: a resposta é de outro pedido.
+        if (pedidoDoTipo.current !== texto) return;
+        setTipoDaIa(proposta?.origem === "AI" ? (proposta.tipo ?? "") : "");
+        setAnalisar(true);
+      },
+    });
+  };
+  /** O texto novo é outro pedido: o tipo e o caminho do anterior não valem para ele. */
+  const mudarNecessidade = (texto: string) => {
+    setObjetoDemanda(texto);
+    pedidoDoTipo.current = "";
+    setAnalisar(false);
+    setTipoDaIa("");
+    setEscolherTipo(false);
+    setRespostas(SEM_RESPOSTAS);
+  };
+  /** Leva a necessidade para a Identificação: só no campo vazio ou no que ela mesma preencheu. */
+  const levarANecessidade = () => {
+    const texto = objetoDemanda.trim();
+    const novo = {
+      objeto: descricaoDaNecessidade(texto),
+      natureza: naturezaDaNecessidade(analise?.tipo, texto),
+      valor: valorDaNecessidade(texto),
+    };
+    if (objeto.trim() === "" || objeto === daNecessidade.objeto) setObjeto(novo.objeto);
+    if (naturezaDoObjeto === daNecessidade.natureza) setNaturezaDoObjeto(novo.natureza);
+    if (valorRef === daNecessidade.valor) setValorRef(novo.valor);
+    setDaNecessidade(novo);
+    // Com uma secretaria só, não há o que escolher.
+    const [unica, ...outrasSecretarias] = tenant?.secretarias ?? [];
+    if (secretaria === "" && unica && outrasSecretarias.length === 0) setSecretaria(unica.id);
+  };
 
   /*
     O DFD também descreve a necessidade (manual, módulo 1): a leitura por regras
@@ -1085,7 +1175,7 @@ export function AssistenteDeAbertura(
 
 
   return (
-    <div className="w-full p-4 sm:p-5 lg:p-7">
+    <div ref={raiz} className="w-full p-4 sm:p-5 lg:p-7">
       <TituloDaPagina
         titulo={
           incorporar ? "Incorporar Processo" : modo === "recomecar" ? "Processo Novo a Partir do Antigo" : "Novo Processo"
@@ -1132,15 +1222,15 @@ export function AssistenteDeAbertura(
                 <>
                   <h2 className={headingClasses}>O Que o Órgão Precisa?</h2>
                   <p className={subtextClasses}>
-                    Escreva com as suas palavras. A análise mostra os caminhos da Lei 14.133/21 que cabem, com o
-                    motivo e o artigo de cada um.
+                    Escreva do seu jeito: cadeiras novas para a escola, conserto do telhado do posto, gasolina para os
+                    carros.
                   </p>
                   <div className="mb-6 flex flex-col gap-4">
                     <div {...erros.campo("objeto")}>
                       <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
                         <Textarea
                           value={objetoDemanda}
-                          onChange={(e) => setObjetoDemanda(e.target.value)}
+                          onChange={(e) => mudarNecessidade(e.target.value)}
                           placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
                           rows={3}
                         />
@@ -1170,16 +1260,16 @@ export function AssistenteDeAbertura(
                       )}
                     </FormField>
                     <p id="motivo-analisar" className="sr-only">
-                      Escreva a necessidade para analisar.
+                      Escreva a necessidade para ver o caminho.
                     </p>
                     <div className="flex flex-wrap gap-3">
                       {!analisar && (
                         <Button
-                          disabled={textoDaNecessidade.length < 3}
+                          disabled={objetoDemanda.trim().length < 3 || proporTipo.isPending}
                           ariaDescribedBy="motivo-analisar"
-                          onClick={() => setAnalisar(true)}
+                          onClick={verOCaminho}
                         >
-                          Analisar Caminhos
+                          Ver o Caminho
                         </Button>
                       )}
                       {!mostraALista && !analise && (
@@ -1189,9 +1279,9 @@ export function AssistenteDeAbertura(
                       )}
                     </div>
                   </div>
-                  {analisar && analiseDosCaminhos.isLoading && (
+                  {(proporTipo.isPending || (analisar && !naAnalise && !analiseDosCaminhos.isError)) && (
                     <p role="status" className="m-0 mb-6 text-sm text-text-3">
-                      Analisando os caminhos...
+                      Procurando o caminho...
                     </p>
                   )}
                   {analiseDosCaminhos.isError && (
@@ -1199,7 +1289,20 @@ export function AssistenteDeAbertura(
                       Não foi possível analisar os caminhos agora. Escolha na lista abaixo.
                     </InfoBanner>
                   )}
-                  {analisar && analise && (
+                  {confirmaTipo && (
+                    <ConfirmarTipo
+                      rotulo={analise.tipos.find((tipo) => tipo.valor === tipoDaIa)?.rotulo ?? ""}
+                      onConfirmar={() => setRespostas({ ...respostas, tipo: tipoDaIa })}
+                      onRecusar={() => {
+                        setTipoDaIa("");
+                        setEscolherTipo(true);
+                      }}
+                    />
+                  )}
+                  {escolheTipo && (
+                    <EscolhaDoTipo tipos={analise.tipos} onEscolher={(tipo) => setRespostas({ ...respostas, tipo })} />
+                  )}
+                  {mostraOCaminho && (
                     <div className="mb-6">
                       <CaminhosDaContratacao
                         analise={analise}
@@ -1209,6 +1312,13 @@ export function AssistenteDeAbertura(
                         onValorEstimado={setValorRef}
                         selecionada={modalidadeSel?.valor}
                         onEscolher={(valor) => escolherModalidade(modalidades.find((m) => m.valor === valor)?.key ?? "")}
+                        onSeguir={(valor) => {
+                          escolherModalidade(modalidades.find((m) => m.valor === valor)?.key ?? "");
+                          // O leilão para comprar fica aqui, com o aviso de sempre.
+                          if (problemaNoObjeto || (valor === "Leilão" && descreveAquisicao(textoDaNecessidade))) return;
+                          levarANecessidade();
+                          irParaOPasso(2);
+                        }}
                         iconeDe={(valor) => modalidades.find((m) => m.valor === valor)?.icon}
                       />
                     </div>
@@ -1933,7 +2043,7 @@ export function AssistenteDeAbertura(
               <Button
                 variant="secondary"
                 size="lg"
-                onClick={() => setStep((s) => s - 1)}
+                onClick={() => irParaOPasso(step - 1)}
               >
                 Voltar
               </Button>
@@ -1958,7 +2068,7 @@ export function AssistenteDeAbertura(
                   descrição trata de uma aquisição.{" "}
                   <button
                     type="button"
-                    onClick={() => setStep(1)}
+                    onClick={() => irParaOPasso(1)}
                     className="cursor-pointer border-none bg-transparent p-0 font-semibold text-royal"
                   >
                     Escolha outro caminho
@@ -1967,41 +2077,46 @@ export function AssistenteDeAbertura(
                 </span>
               </InfoBanner>
             )}
-            <p id="motivo-avancar" className={faltam.length > 0 ? "m-0 w-full text-sm text-text-3" : "sr-only"}>
-              {faltam.length > 0
-                ? `Falta preencher: ${emLista(faltam)}.`
-                : "Preencha os campos obrigatórios desta etapa para avançar."}
-            </p>
-            <Button
-              size="lg"
-              disabled={
-                !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
-              }
-              ariaDescribedBy={leilaoParaComprar ? "motivo-leilao" : faltaJustificar ? "motivo-caminho" : "motivo-avancar"}
-              onClick={() => {
-                if (step < ultimoPasso) setStep((s) => s + 1);
-                else handleCreate();
-              }}
-            >
-              {abrirProcessoNovo.isPending
-                ? "Abrindo processo novo..."
-                : enviarDocumentos.isPending
-                ? "Enviando os arquivos..."
-                : criarProcesso.isPending
-                ? incorporar
-                  ? "Incorporando processo..."
-                  : "Criando processo..."
-                : step === ultimoPasso && incorporar
-                  ? "Incorporar Processo →"
-                  : step === ultimoPasso && partida
-                  ? "Abrir Processo Novo →"
-                  : step === ultimoPasso
-                  ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
-                    // lista. Promessa de navegação que não se cumpre é pior que
-                    // rótulo genérico: a pessoa procura a tela que não abriu.
-                    "Criar Processo →"
-                  : "Continuar →"}
-            </Button>
+            {!semContinuar && (
+              <>
+                <p id="motivo-avancar" className={faltam.length > 0 ? "m-0 w-full text-sm text-text-3" : "sr-only"}>
+                  {faltam.length > 0
+                    ? `Falta preencher: ${emLista(faltam)}.`
+                    : "Preencha os campos obrigatórios desta etapa para avançar."}
+                </p>
+                <Button
+                  size="lg"
+                  disabled={
+                    !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
+                  }
+                  ariaDescribedBy={leilaoParaComprar ? "motivo-leilao" : faltaJustificar ? "motivo-caminho" : "motivo-avancar"}
+                  onClick={() => {
+                    if (naNecessidade) levarANecessidade();
+                    if (step < ultimoPasso) irParaOPasso(step + 1);
+                    else handleCreate();
+                  }}
+                >
+                  {abrirProcessoNovo.isPending
+                    ? "Abrindo processo novo..."
+                    : enviarDocumentos.isPending
+                    ? "Enviando os arquivos..."
+                    : criarProcesso.isPending
+                    ? incorporar
+                      ? "Incorporando processo..."
+                      : "Criando processo..."
+                    : step === ultimoPasso && incorporar
+                      ? "Incorporar Processo →"
+                      : step === ultimoPasso && partida
+                      ? "Abrir Processo Novo →"
+                      : step === ultimoPasso
+                      ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
+                        // lista. Promessa de navegação que não se cumpre é pior que
+                        // rótulo genérico: a pessoa procura a tela que não abriu.
+                        "Criar Processo →"
+                      : "Continuar →"}
+                </Button>
+              </>
+            )}
           </div>
           )}
         </div>

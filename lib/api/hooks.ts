@@ -207,7 +207,7 @@ import {
   type CalculoDaQuantidade,
   type DadosDaQuantidade,
 } from "@/lib/api/quantidade-client"
-import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
+import { analisarCaminhos, proporTipoDaDemanda, type Necessidade } from "@/lib/api/enquadramento-client"
 import {
   afastarApontamento,
   buscarRevisaoDoDocumento,
@@ -2739,6 +2739,11 @@ export function useAnaliseDosCaminhos(necessidade: Necessidade | null) {
     placeholderData: keepPreviousData,
     staleTime: Infinity,
   })
+}
+
+/** O tipo da demanda pelo texto. Só no clique: a IA de reserva é paga, e não roda a cada letra. */
+export function useProporTipoDaDemanda() {
+  return useMutation({ mutationFn: proporTipoDaDemanda })
 }
 
 export function useRevisaoDoDocumento(processoId: string, tipo: DocumentoRevisavel) {

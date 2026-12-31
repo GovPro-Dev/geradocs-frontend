@@ -2,7 +2,7 @@ import { requisicaoProtegida } from "@/lib/api/auth-client"
 import type { components } from "@/lib/api/gerado/v1"
 import type { TipoDocumento } from "@/lib/types"
 
-/** A revisão do documento inteiro (decisões 205 e 213; ADR-196 e ADR-224 do back-end). Só `revisarDocumento` chama a IA. */
+/** A revisão do documento inteiro (decisões 205 e 213; ADR-196 e ADR-225 do back-end). Só `revisarDocumento` chama a IA. */
 
 type RespostaApi = components["schemas"]["EtpReviewResponse"]
 export type GravidadeDoApontamento = components["schemas"]["EtpReviewPoint"]["severity"]

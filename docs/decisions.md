@@ -2619,8 +2619,16 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 ## 213. Revisão do documento inteiro e avisos das escolhas (31/12/2026)
 
-- **A revisão com IA do documento inteiro** (decisão 205) vale também para TR, Edital, Aviso e Contrato (ADR-224 do back-end). Neles o apontamento crítico só avisa; no ETP continua segurando a aprovação da seção.
+- **A revisão com IA do documento inteiro** (decisão 205) vale também para TR, Edital, Aviso e Contrato (ADR-225 do back-end). Neles o apontamento crítico só avisa; no ETP continua segurando a aprovação da seção.
 - **O texto que contraria o que o processo decidiu** aparece na etapa final: escolha do edital, Plano de Contratações Anual e contexto retirado. Some sozinho quando o texto ou a escolha mudam.
 - **Melhorar a redação da demanda** avisa quando o texto diz algo diferente do processo. A IA não corrige o número: quem escreveu confere.
 - **A linha da IA diz de onde veio o texto**, pelo nome: "A IA se baseou em: DFDs do processo, Dotação". Antes dizia só quantos "dados de origem". A lista completa segue em Ver Detalhes.
 - **O texto recusado pela plataforma não some num aviso passageiro.** A mensagem fica na seção, diz o dado contrariado e tem o botão Ver Dados do Processo. Quando dá para tirar só a frase errada, o servidor recebe o texto sem ela, com o aviso do que conferir.
+
+## 214. Novo Processo com uma pergunta e um caminho (31/12/2026)
+
+- **Uma pergunta:** "O que o órgão precisa?", com exemplos do dia a dia. Ver o Caminho mostra um caminho só, o motivo em uma frase e Seguir por Este Caminho.
+- **Ver Outros Caminhos** guarda as perguntas, a dispensa, a inexigibilidade, as outras modalidades, os artigos e o que conferir. Abre sozinho quando nenhum caminho é indicado ou quando o servidor já escolheu outro.
+- **O tipo da demanda** vem das regras e, sem elas, da IA (ADR-226 do back-end). O que a IA propõe só vale depois que o servidor confirma. Sem IA, uma lista curta de tipos. Nada trava.
+- **A consulta é no clique,** e não a cada letra. Mudar o texto é pedido novo: o tipo e o caminho do anterior saem da tela.
+- **A Identificação já vem preenchida** com descrição, natureza, valor dito no texto e secretaria, quando o órgão tem uma só. Só preenche campo vazio ou o que ela mesma preencheu. Na dúvida fica vazio: serviço que pode ter mão de obra dedicada, dois valores no texto, preço por unidade ou por mês.

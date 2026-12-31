@@ -169,6 +169,7 @@ export const handlers = [
   http.get(`${API}/procurement-processes/:id/documents/:tipo`, () => HttpResponse.json(documentoApi)),
   // A análise dos caminhos (ADR-197) sem tipo sugerido: nenhum caminho, nenhuma conferência.
   http.post(`${API}/procurement-paths`, () => HttpResponse.json(semCaminhos)),
+  http.post(`${API}/procurement-paths/kind-suggestion`, () => HttpResponse.json({ kind: null, source: "NONE" })),
   http.get(`${API}/procurement-processes/:id/documents/:tipo/review`, () =>
     HttpResponse.json({ reviewedAt: null, points: [], sections: [] }),
   ),

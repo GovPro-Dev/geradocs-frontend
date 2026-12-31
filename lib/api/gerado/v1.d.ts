@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-paths/kind-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggest_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -3927,7 +3943,7 @@ export interface components {
             description: string;
             estimatedValue?: number;
             /** @enum {string} */
-            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             soleSupplier?: boolean;
             usualStandard?: boolean;
             yearSpend?: number;
@@ -4649,6 +4665,12 @@ export interface components {
             specification?: string;
             unit: string;
             unitPrice?: number;
+        };
+        DemandKindSuggestionResponse: {
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            /** @enum {string} */
+            source: "AI" | "NONE" | "RULES";
         };
         DemandPendingItem: {
             question: string;
@@ -6367,7 +6389,7 @@ export interface components {
         };
         ProcurementPathKind: {
             /** @enum {string} */
-            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             label: string;
         };
         ProcurementPathQuestion: {
@@ -6378,7 +6400,7 @@ export interface components {
         ProcurementPathsResponse: {
             checks: string[];
             /** @enum {string} */
-            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             kindSuggested: boolean;
             kinds: components["schemas"]["ProcurementPathKind"][];
             paths: components["schemas"]["ProcurementPath"][];
@@ -7674,6 +7696,9 @@ export interface components {
             sourceUrl: string;
             title: string;
             version: string;
+        };
+        SuggestDemandKindRequest: {
+            description: string;
         };
         SuggestedSupplier: {
             alreadyQuoted: boolean;
@@ -9364,6 +9389,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProcurementPathsResponse"];
+                };
+            };
+        };
+    };
+    suggest_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestDemandKindRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemandKindSuggestionResponse"];
                 };
             };
         };

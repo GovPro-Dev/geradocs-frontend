@@ -1,8 +1,9 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 
-import { ChoiceCard, Dropdown, FormField, InfoBanner, MoneyInput, Textarea } from "@/components/ui"
+import { Button, ChoiceCard, Dropdown, FormField, InfoBanner, MoneyInput, Textarea } from "@/components/ui"
+import { IconChevronDown, IconChevronRight } from "@/components/ui/icons"
 import type {
   AnaliseDosCaminhos,
   CaminhoAnalisado,
@@ -78,9 +79,74 @@ export function TipoDaDemandaSugerido({
   )
 }
 
+/** Os tipos que respondem pela maioria dos pedidos; os outros ficam em Ver Outros Tipos. */
+const TIPOS_COMUNS: TipoDaDemanda[] = ["PURCHASE", "SERVICE", "WORKS", "ENGINEERING_SERVICE", "RENTAL", "REAL_ESTATE"]
+
+/** A lista curta de tipos, para quando nem as regras nem a IA reconhecem o pedido (decisão 214). */
+export function EscolhaDoTipo({
+  tipos,
+  onEscolher,
+}: {
+  tipos: AnaliseDosCaminhos["tipos"]
+  onEscolher: (tipo: TipoDaDemanda) => void
+}) {
+  const [todos, setTodos] = useState(false)
+  const visiveis = todos ? tipos : tipos.filter((tipo) => TIPOS_COMUNS.includes(tipo.valor))
+  return (
+    <section aria-label="Escolha o Tipo da Demanda">
+      <h3 className="m-0 mb-2.5 text-base font-semibold text-text-2">Qual destes é o seu caso?</h3>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {visiveis.map((tipo) => (
+          <ChoiceCard
+            key={tipo.valor}
+            size="small"
+            title={tipo.rotulo}
+            selected={false}
+            onClick={() => onEscolher(tipo.valor)}
+          />
+        ))}
+      </div>
+      {visiveis.length < tipos.length && (
+        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setTodos(true)}>
+          Ver Outros Tipos
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/** O tipo que a IA propôs: só vale depois que o servidor confirma. */
+export function ConfirmarTipo({
+  rotulo,
+  onConfirmar,
+  onRecusar,
+}: {
+  rotulo: string
+  onConfirmar: () => void
+  onRecusar: () => void
+}) {
+  return (
+    <section
+      aria-label="Confirme o Tipo da Demanda"
+      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
+    >
+      <p role="status" className="m-0 text-md text-text-1">
+        A IA entendeu que o pedido é: <strong>{rotulo}</strong>. Está certo?
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={onConfirmar}>Sim, É Isso</Button>
+        <Button variant="secondary" onClick={onRecusar}>
+          Não, Escolher Outro
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /**
- * O resultado da análise da necessidade (decisão 206; ADR-197 do back-end): a recomendação, as perguntas que faltam e
- * os caminhos em três grupos, cada um com o motivo e o artigo.
+ * O resultado da análise da necessidade (decisões 206 e 214; ADR-197 do back-end): o caminho indicado com o motivo e um
+ * botão. As perguntas, os outros caminhos e os artigos ficam em Ver Outros Caminhos, que abre sozinho quando nenhum é
+ * indicado ou quando o servidor já escolheu outro.
  */
 export function CaminhosDaContratacao({
   analise,
@@ -90,6 +156,7 @@ export function CaminhosDaContratacao({
   onValorEstimado,
   selecionada,
   onEscolher,
+  onSeguir,
   iconeDe,
 }: {
   analise: AnaliseDosCaminhos
@@ -99,106 +166,202 @@ export function CaminhosDaContratacao({
   onValorEstimado: (valor: string) => void
   selecionada?: Modalidade
   onEscolher: (modalidade: Modalidade) => void
+  /** Escolhe o caminho indicado e vai para o passo seguinte. */
+  onSeguir: (modalidade: Modalidade) => void
   iconeDe: (modalidade: Modalidade) => ReactNode
 }) {
-  const pergunta = (codigo: PerguntaDoEnquadramento) => analise.perguntas.find((item) => item.codigo === codigo)?.texto
+  const [trocando, setTrocando] = useState(false)
+  const [abertura, setAbertura] = useState<boolean>()
+  const outrosId = useId()
   const responder = (mudanca: Partial<RespostasDoEnquadramento>) => onResponder({ ...respostas, ...mudanca })
-  // A pergunta respondida continua na tela, para poder mudar a resposta.
-  const unico = respostas.fornecedorUnico || (analise.fornecedorUnico ? "sim" : "")
   const recomendado = analise.caminhos.find((caminho) => caminho.modalidade === analise.recomendado)
+  const aberto = abertura ?? (!recomendado || (selecionada !== undefined && selecionada !== recomendado.modalidade))
+  const tipo = analise.tipos.find((item) => item.valor === analise.tipo)
 
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-label="Perguntas da Análise" className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4">
-        <TipoDaDemandaSugerido analise={analise} valor={respostas.tipo} onChange={(tipo) => responder({ tipo })} />
-        {(pergunta("USUAL_STANDARD") || respostas.padraoUsual) && (
-          <FormField label="O mercado especifica isto de forma usual, com qualidade que dá para medir?">
-            <Dropdown
-              value={respostas.padraoUsual}
-              onChange={(escolha) => responder({ padraoUsual: escolha as RespostasDoEnquadramento["padraoUsual"] })}
-              ariaLabel="Especificação usual de mercado"
-              options={SIM_OU_NAO}
-            />
-          </FormField>
-        )}
-        {(pergunta("SOLE_SUPPLIER") || unico) && (
-          <FormField label="Só existe um fornecedor capaz de atender?">
-            <Dropdown
-              value={unico}
-              onChange={(escolha) =>
-                responder({ fornecedorUnico: escolha as RespostasDoEnquadramento["fornecedorUnico"] })
-              }
-              ariaLabel="Fornecedor único"
-              // Dito no texto, só um "não" desfaz.
-              options={analise.fornecedorUnico && !respostas.fornecedorUnico ? SIM_OU_NAO.slice(1) : SIM_OU_NAO}
-            />
-          </FormField>
-        )}
-        {(pergunta("ESTIMATED_VALUE") || pergunta("YEAR_SPEND") || respostas.gastoNoExercicio) && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Valor Estimado" hint="Só conta para a dispensa por valor.">
-              <MoneyInput value={valorEstimado} onChange={onValorEstimado} />
-            </FormField>
-            <FormField
-              label="Já Gasto no Exercício"
-              hint="Da unidade gestora, com objetos do mesmo ramo (Art. 75, § 1º). Sem gasto, escreva 0."
-            >
-              <MoneyInput
-                value={respostas.gastoNoExercicio}
-                onChange={(gastoNoExercicio) => responder({ gastoNoExercicio })}
-              />
-            </FormField>
-          </div>
-        )}
-      </section>
-
-      {analise.caminhos.length > 0 && (
-        <InfoBanner tone={recomendado ? "success" : "info"}>
-          {recomendado ? (
-            <>
-              <strong>Recomendado: {MODALIDADE_LABEL[recomendado.modalidade]}.</strong> {recomendado.motivo}{" "}
-              {recomendado.fundamento}. A decisão é sua.
-            </>
-          ) : (
-            "Nenhum caminho pode ser recomendado ainda. Veja as condições de cada um."
-          )}
-        </InfoBanner>
+    <div className="flex flex-col gap-5">
+      {trocando ? (
+        <TipoDaDemandaSugerido analise={analise} valor={respostas.tipo} onChange={(novo) => responder({ tipo: novo })} />
+      ) : (
+        <p className="m-0 text-md text-text-2">
+          Tipo da demanda: <strong>{tipo?.rotulo}</strong>{" "}
+          <button
+            type="button"
+            aria-label="Trocar o tipo da demanda"
+            onClick={() => setTrocando(true)}
+            className="cursor-pointer border-none bg-transparent p-0 font-semibold text-royal"
+          >
+            Trocar
+          </button>
+        </p>
       )}
 
-      {GRUPOS.map((grupo) => {
-        const caminhos = analise.caminhos.filter((caminho) => grupo.estados.includes(caminho.estado))
-        return (
-          caminhos.length > 0 && (
-            <section key={grupo.titulo} aria-label={grupo.titulo} className="flex flex-col gap-2.5">
-              <div>
-                <h3 className="m-0 text-base font-semibold text-text-2">{grupo.titulo}</h3>
-                <p className="m-0 mt-0.5 text-sm text-text-3">{grupo.explicacao}</p>
-              </div>
-              {caminhos.map((caminho) => (
-                <Caminho
-                  key={caminho.modalidade}
-                  caminho={caminho}
-                  icone={iconeDe(caminho.modalidade)}
-                  selecionado={selecionada === caminho.modalidade}
-                  onEscolher={() => onEscolher(caminho.modalidade)}
-                />
-              ))}
-            </section>
-          )
-        )
-      })}
-
-      {analise.conferencias.length > 0 && (
-        <section aria-label="Confira em Qualquer Caminho">
-          <h3 className="m-0 text-base font-semibold text-text-2">Confira em Qualquer Caminho</h3>
-          <ul className="m-0 mt-1.5 flex list-disc flex-col gap-1 pl-5 text-sm text-text-2">
-            {analise.conferencias.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+      {recomendado ? (
+        <section
+          aria-label="Caminho Indicado"
+          className="flex flex-col items-start gap-3 rounded-card border-2 border-royal bg-surface p-5"
+        >
+          <div>
+            <p className="m-0 text-sm font-semibold text-text-3">Caminho Indicado</p>
+            <h3 className="m-0 mt-0.5 font-display text-xl font-bold text-text-1">
+              {MODALIDADE_LABEL[recomendado.modalidade]}
+            </h3>
+            <p className="m-0 mt-1 text-md text-text-2">{recomendado.motivo}</p>
+          </div>
+          {recomendado.estado === "CONDITIONAL" && <Condicoes caminho={recomendado} />}
+          <Button size="lg" onClick={() => onSeguir(recomendado.modalidade)}>
+            Seguir por Este Caminho →
+          </Button>
         </section>
+      ) : (
+        <InfoBanner>Nenhum caminho pode ser indicado ainda. Veja as condições de cada um.</InfoBanner>
+      )}
+
+      <div>
+        <button
+          type="button"
+          aria-expanded={aberto}
+          aria-controls={outrosId}
+          onClick={() => setAbertura(!aberto)}
+          className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-base font-semibold text-royal"
+        >
+          {aberto ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
+          {aberto ? "Ocultar Outros Caminhos" : "Ver Outros Caminhos"}
+        </button>
+        {!aberto && (
+          <p className="m-0 mt-1 text-sm text-text-3">
+            Dispensa, inexigibilidade e as outras modalidades, com os artigos da lei. A decisão é sua.
+          </p>
+        )}
+      </div>
+
+      {aberto && (
+        <div id={outrosId} className="flex flex-col gap-6">
+          <PerguntasDaAnalise
+            analise={analise}
+            respostas={respostas}
+            responder={responder}
+            valorEstimado={valorEstimado}
+            onValorEstimado={onValorEstimado}
+          />
+          {GRUPOS.map((grupo) => {
+            const caminhos = analise.caminhos.filter((caminho) => grupo.estados.includes(caminho.estado))
+            return (
+              caminhos.length > 0 && (
+                <section key={grupo.titulo} aria-label={grupo.titulo} className="flex flex-col gap-2.5">
+                  <div>
+                    <h3 className="m-0 text-base font-semibold text-text-2">{grupo.titulo}</h3>
+                    <p className="m-0 mt-0.5 text-sm text-text-3">{grupo.explicacao}</p>
+                  </div>
+                  {caminhos.map((caminho) => (
+                    <Caminho
+                      key={caminho.modalidade}
+                      caminho={caminho}
+                      icone={iconeDe(caminho.modalidade)}
+                      selecionado={selecionada === caminho.modalidade}
+                      onEscolher={() => onEscolher(caminho.modalidade)}
+                    />
+                  ))}
+                </section>
+              )
+            )
+          })}
+
+          {analise.conferencias.length > 0 && (
+            <section aria-label="Confira em Qualquer Caminho">
+              <h3 className="m-0 text-base font-semibold text-text-2">Confira em Qualquer Caminho</h3>
+              <ul className="m-0 mt-1.5 flex list-disc flex-col gap-1 pl-5 text-sm text-text-2">
+                {analise.conferencias.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
     </div>
+  )
+}
+
+/** As perguntas que mudam o resultado. A respondida continua na tela, para poder mudar a resposta. */
+function PerguntasDaAnalise({
+  analise,
+  respostas,
+  responder,
+  valorEstimado,
+  onValorEstimado,
+}: {
+  analise: AnaliseDosCaminhos
+  respostas: RespostasDoEnquadramento
+  responder: (mudanca: Partial<RespostasDoEnquadramento>) => void
+  valorEstimado: string
+  onValorEstimado: (valor: string) => void
+}) {
+  const pergunta = (codigo: PerguntaDoEnquadramento) => analise.perguntas.some((item) => item.codigo === codigo)
+  const unico = respostas.fornecedorUnico || (analise.fornecedorUnico ? "sim" : "")
+  const padrao = pergunta("USUAL_STANDARD") || respostas.padraoUsual !== ""
+  const fornecedor = pergunta("SOLE_SUPPLIER") || unico !== ""
+  const valores = pergunta("ESTIMATED_VALUE") || pergunta("YEAR_SPEND") || respostas.gastoNoExercicio !== ""
+  if (!padrao && !fornecedor && !valores) return null
+  return (
+    <section
+      aria-label="Perguntas da Análise"
+      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4"
+    >
+      <p className="m-0 text-sm text-text-3">Responda o que souber: a lista de caminhos se ajusta.</p>
+      {padrao && (
+        <FormField label="O mercado especifica isto de forma usual, com qualidade que dá para medir?">
+          <Dropdown
+            value={respostas.padraoUsual}
+            onChange={(escolha) => responder({ padraoUsual: escolha as RespostasDoEnquadramento["padraoUsual"] })}
+            ariaLabel="Especificação usual de mercado"
+            options={SIM_OU_NAO}
+          />
+        </FormField>
+      )}
+      {fornecedor && (
+        <FormField label="Só existe um fornecedor capaz de atender?">
+          <Dropdown
+            value={unico}
+            onChange={(escolha) =>
+              responder({ fornecedorUnico: escolha as RespostasDoEnquadramento["fornecedorUnico"] })
+            }
+            ariaLabel="Fornecedor único"
+            // Dito no texto, só um "não" desfaz.
+            options={analise.fornecedorUnico && !respostas.fornecedorUnico ? SIM_OU_NAO.slice(1) : SIM_OU_NAO}
+          />
+        </FormField>
+      )}
+      {valores && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Valor Estimado" hint="Só conta para a dispensa por valor.">
+            <MoneyInput value={valorEstimado} onChange={onValorEstimado} />
+          </FormField>
+          <FormField
+            label="Já Gasto no Exercício"
+            hint="Da unidade gestora, com objetos do mesmo ramo (Art. 75, § 1º). Sem gasto, escreva 0."
+          >
+            <MoneyInput
+              value={respostas.gastoNoExercicio}
+              onChange={(gastoNoExercicio) => responder({ gastoNoExercicio })}
+            />
+          </FormField>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Condicoes({ caminho }: { caminho: CaminhoAnalisado }) {
+  return (
+    <ul
+      aria-label={`Condições: ${MODALIDADE_LABEL[caminho.modalidade]}`}
+      className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-sm text-text-3"
+    >
+      {caminho.condicoes.map((condicao) => (
+        <li key={condicao}>{condicao}</li>
+      ))}
+    </ul>
   )
 }
 
@@ -223,14 +386,9 @@ function Caminho({
         desc={`${caminho.motivo} ${caminho.fundamento}.`}
       />
       {caminho.condicoes.length > 0 && (
-        <ul
-          aria-label={`Condições: ${MODALIDADE_LABEL[caminho.modalidade]}`}
-          className="m-0 mt-1.5 flex list-disc flex-col gap-0.5 pl-9 text-sm text-text-3"
-        >
-          {caminho.condicoes.map((condicao) => (
-            <li key={condicao}>{condicao}</li>
-          ))}
-        </ul>
+        <div className="mt-1.5 pl-4">
+          <Condicoes caminho={caminho} />
+        </div>
       )}
     </div>
   )
