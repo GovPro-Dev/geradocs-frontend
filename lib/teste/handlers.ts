@@ -44,6 +44,22 @@ export const conferenciaNeutraApi = {
   ceilings: [],
 }
 
+/** A análise dos caminhos quando o texto não sugere o tipo: nada a conferir. */
+export const semCaminhos = {
+  kind: null,
+  kindSuggested: false,
+  soleSupplier: null,
+  kinds: [
+    { code: "PURCHASE", label: "Compra de bens" },
+    { code: "WORKS", label: "Obra" },
+    { code: "DISPOSAL", label: "Venda ou outra alienação de bens do órgão" },
+  ],
+  questions: [],
+  paths: [],
+  checks: [],
+  recommended: null,
+}
+
 /** Caminho feliz. Cada teste sobrescreve o que precisa com `servidor.use`. */
 /** O quadro do caminho do processo novo: sem publicação, sem rodada, sem valor citado. */
 export const quadroVazioApi = {
@@ -151,6 +167,11 @@ export const handlers = [
   ),
   http.patch(`${API}/procurement-processes/:id`, () => HttpResponse.json(processoApi)),
   http.get(`${API}/procurement-processes/:id/documents/:tipo`, () => HttpResponse.json(documentoApi)),
+  // A análise dos caminhos (ADR-197) sem tipo sugerido: nenhum caminho, nenhuma conferência.
+  http.post(`${API}/procurement-paths`, () => HttpResponse.json(semCaminhos)),
+  http.get(`${API}/procurement-processes/:id/etp-review`, () =>
+    HttpResponse.json({ reviewedAt: null, points: [], sections: [] }),
+  ),
   http.put(
     `${API}/procurement-processes/:id/documents/:tipo/sections/:secao`,
     () => HttpResponse.json(documentoApi),

@@ -3,6 +3,7 @@
 import {
   keepPreviousData,
   type QueryClient,
+  skipToken,
   useIsMutating,
   useQueries,
   useQuery,
@@ -206,6 +207,8 @@ import {
   type CalculoDaQuantidade,
   type DadosDaQuantidade,
 } from "@/lib/api/quantidade-client"
+import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
+import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
 import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
@@ -343,6 +346,8 @@ export const chaves = {
   origensDasAlternativas: (id: string) => ["origens-das-alternativas", id] as const,
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
+  caminhos: (necessidade: Necessidade | null) => ["caminhos", necessidade] as const,
+  revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
   calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
@@ -2703,6 +2708,52 @@ export function useRetirarCalculoDaQuantidade(processoId: string) {
   return useMutation({
     mutationFn: () => retirarCalculoDaQuantidade(processoId),
     onSuccess: (calculo) => aplicarCalculo(queryClient, processoId, calculo),
+  })
+}
+
+/** A última revisão do ETP inteiro (decisão 205). Relida ao abrir a etapa: o texto pode ter mudado desde ela. */
+/**
+ * Os caminhos que cabem para a necessidade (decisão 206). Nula desliga. A análise anterior fica na tela enquanto a nova
+ * não chega: responder uma pergunta não pode apagar a lista.
+ */
+export function useAnaliseDosCaminhos(necessidade: Necessidade | null) {
+  return useQuery({
+    queryKey: chaves.caminhos(necessidade),
+    queryFn: necessidade === null ? skipToken : () => analisarCaminhos(necessidade),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })
+}
+
+export function useRevisaoDoEtp(processoId: string) {
+  return useQuery({
+    queryKey: chaves.revisaoDoEtp(processoId),
+    queryFn: () => buscarRevisaoDoEtp(processoId),
+    enabled: processoId !== "",
+    refetchOnMount: "always",
+  })
+}
+
+/** O apontamento crítico segura a aprovação da seção: as seções são relidas. */
+function aplicarRevisao(queryClient: QueryClient, processoId: string, revisao: RevisaoDoEtp) {
+  queryClient.setQueryData(chaves.revisaoDoEtp(processoId), revisao)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+}
+
+export function useRevisarEtp(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => revisarEtp(processoId),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+  })
+}
+
+/** Com motivo, afasta o apontamento; sem motivo, ele volta a valer. */
+export function useAfastarApontamentoDaRevisao(processoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => afastarApontamento(processoId, id, motivo),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
   })
 }
 

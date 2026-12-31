@@ -589,6 +589,35 @@
         "required" : [ "alternativeId", "buyerName", "checkStatus", "checkedAt", "items", "kind", "notices", "purchaseControlNumber", "purchaseLink" ],
         "type" : "object"
       },
+      "AnalyseProcurementPathsRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 3100,
+            "minLength" : 3,
+            "type" : "string"
+          },
+          "estimatedValue" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          },
+          "kind" : {
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "type" : "string"
+          },
+          "soleSupplier" : {
+            "type" : "boolean"
+          },
+          "usualStandard" : {
+            "type" : "boolean"
+          },
+          "yearSpend" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          }
+        },
+        "required" : [ "description" ],
+        "type" : "object"
+      },
       "AnnexVersionResponse" : {
         "properties" : {
           "documentType" : {
@@ -1567,6 +1596,30 @@
         "required" : [ "number", "source" ],
         "type" : "object"
       },
+      "CandidateResponse" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "estimatedValue" : {
+            "type" : "number"
+          },
+          "quantity" : {
+            "type" : "number"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "reference" ],
+        "type" : "object"
+      },
       "Catalog" : {
         "properties" : {
           "agu" : {
@@ -2449,6 +2502,12 @@
             "enum" : [ "IMPORTED", "NATIVE" ],
             "type" : "string"
           },
+          "pathJustification" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*",
+            "type" : "string"
+          },
           "urgency" : {
             "type" : "boolean"
           }
@@ -2909,6 +2968,17 @@
           }
         },
         "required" : [ "byteSize", "mediaType", "sha256" ],
+        "type" : "object"
+      },
+      "DismissReviewPointRequest" : {
+        "properties" : {
+          "justification" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "justification" ],
         "type" : "object"
       },
       "DispensationCheckResponse" : {
@@ -3429,6 +3499,88 @@
           }
         },
         "required" : [ "sectionCode", "title" ],
+        "type" : "object"
+      },
+      "EtpReviewPoint" : {
+        "properties" : {
+          "affectedSections" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "correction" : {
+            "type" : "string"
+          },
+          "dismissal" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "problem" : {
+            "type" : "string"
+          },
+          "quote" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "enum" : [ "CRITICAL", "HIGH", "LOW", "MODERATE" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "DISMISSED", "OPEN", "TEXT_CHANGED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "affectedSections", "id", "problem", "quote", "reason", "sectionCode", "severity", "status" ],
+        "type" : "object"
+      },
+      "EtpReviewResponse" : {
+        "properties" : {
+          "points" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EtpReviewPoint"
+            },
+            "type" : "array"
+          },
+          "reviewedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sections" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EtpReviewedSection"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "points", "sections" ],
+        "type" : "object"
+      },
+      "EtpReviewedSection" : {
+        "properties" : {
+          "changed" : {
+            "type" : "boolean"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "verified" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "changed", "sectionCode", "title" ],
         "type" : "object"
       },
       "ExternalReadingResponse" : {
@@ -3955,6 +4107,12 @@
       },
       "FindingResponse" : {
         "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CandidateResponse"
+            },
+            "type" : "array"
+          },
           "code" : {
             "type" : "string"
           },
@@ -3973,6 +4131,9 @@
           "foreseen" : {
             "type" : "boolean"
           },
+          "inPlan" : {
+            "type" : "boolean"
+          },
           "kind" : {
             "enum" : [ "DECLARED", "EXACT", "TERMS", "WIDENED" ],
             "type" : "string"
@@ -3980,14 +4141,11 @@
           "quantity" : {
             "type" : "number"
           },
-          "suggestion" : {
-            "$ref" : "#/components/schemas/SimilarPlanItem"
-          },
           "unit" : {
             "type" : "string"
           }
         },
-        "required" : [ "demand", "foreseen" ],
+        "required" : [ "candidates", "demand", "foreseen", "inPlan" ],
         "type" : "object"
       },
       "FontePublicada" : {
@@ -6595,6 +6753,9 @@
       },
       "PcaVerificationResponse" : {
         "properties" : {
+          "absenceRecord" : {
+            "type" : "string"
+          },
           "citable" : {
             "type" : "boolean"
           },
@@ -7363,6 +7524,102 @@
           }
         },
         "required" : [ "event", "occurredAt" ],
+        "type" : "object"
+      },
+      "ProcurementPath" : {
+        "properties" : {
+          "conditions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "legalBasis" : {
+            "type" : "string"
+          },
+          "modality" : {
+            "enum" : [ "ACCREDITATION", "AUCTION", "COMPETITION", "COMPETITIVE_DIALOGUE", "CONTEST", "DIRECT_AWARD_ARTICLE_75", "ELECTRONIC_AUCTION", "SOLE_SOURCE" ],
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "APPLICABLE", "CONDITIONAL", "MISSING_INFORMATION", "NOT_APPLICABLE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "conditions", "legalBasis", "modality", "reason", "status" ],
+        "type" : "object"
+      },
+      "ProcurementPathKind" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "label" ],
+        "type" : "object"
+      },
+      "ProcurementPathQuestion" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "ESTIMATED_VALUE", "KIND", "SOLE_SUPPLIER", "USUAL_STANDARD", "YEAR_SPEND" ],
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "text" ],
+        "type" : "object"
+      },
+      "ProcurementPathsResponse" : {
+        "properties" : {
+          "checks" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "type" : "string"
+          },
+          "kindSuggested" : {
+            "type" : "boolean"
+          },
+          "kinds" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProcurementPathKind"
+            },
+            "type" : "array"
+          },
+          "paths" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProcurementPath"
+            },
+            "type" : "array"
+          },
+          "questions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProcurementPathQuestion"
+            },
+            "type" : "array"
+          },
+          "recommended" : {
+            "enum" : [ "ACCREDITATION", "AUCTION", "COMPETITION", "COMPETITIVE_DIALOGUE", "CONTEST", "DIRECT_AWARD_ARTICLE_75", "ELECTRONIC_AUCTION", "SOLE_SOURCE" ],
+            "type" : "string"
+          },
+          "soleSupplier" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "checks", "kindSuggested", "kinds", "paths", "questions" ],
         "type" : "object"
       },
       "ProcurementProcessResponse" : {
@@ -10021,7 +10278,7 @@
       "SectionIssueView" : {
         "properties" : {
           "kind" : {
-            "enum" : [ "ABSENCE_AS_CONTENT", "CHATBOT_TEXT", "CONTRADICTION", "MISSING_DATA", "NO_DECISION", "QUESTION", "SCRIPT_ECHO", "UNCONFIRMED_SUGGESTION", "UNFILLED_FIELD" ],
+            "enum" : [ "ABSENCE_AS_CONTENT", "CHATBOT_TEXT", "CONTRADICTION", "MISSING_DATA", "NO_DECISION", "QUESTION", "REVIEW_FINDING", "SCRIPT_ECHO", "UNCONFIRMED_SUGGESTION", "UNFILLED_FIELD" ],
             "type" : "string"
           },
           "message" : {
@@ -10530,21 +10787,6 @@
           }
         },
         "required" : [ "state" ],
-        "type" : "object"
-      },
-      "SimilarPlanItem" : {
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "itemCode" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "description", "itemCode" ],
         "type" : "object"
       },
       "SimilarPurchaseCandidateView" : {
@@ -13803,6 +14045,34 @@
           }
         },
         "tags" : [ "research-norm-controller" ]
+      }
+    },
+    "/api/v1/procurement-paths" : {
+      "post" : {
+        "operationId" : "analyse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnalyseProcurementPathsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProcurementPathsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "procurement-path-controller" ]
       }
     },
     "/api/v1/procurement-processes" : {
@@ -18288,6 +18558,136 @@
           }
         },
         "tags" : [ "document-warning-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/etp-review" : {
+      "get" : {
+        "operationId" : "getEtpReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "etp-review-controller" ]
+      },
+      "post" : {
+        "operationId" : "reviewEtp",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "etp-review-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/etp-review/points/{pointId}/dismissal" : {
+      "delete" : {
+        "operationId" : "reopenEtpReviewPoint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pointId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "etp-review-controller" ]
+      },
+      "put" : {
+        "operationId" : "dismissEtpReviewPoint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pointId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DismissReviewPointRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "etp-review-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/external-documents" : {

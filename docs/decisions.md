@@ -2502,6 +2502,11 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - O estado da seção, os dados que só o órgão tem e o cálculo da quantidade (decisões 200, 202 e 203) pedem escrita, e a API recusa toda escrita em processo encerrado. Encerrado, eles não aparecem, e o botão da seção diz "Próxima Seção".
 - Com o ETP aprovado e a pesquisa de preços pendente, a etapa final diz que falta a pesquisa.
 
+### 199.6 Um só lugar para o item parecido do PCA (30/12/2026)
+
+- Os itens parecidos que a busca acha (decisão 204) e o que "Procurar no Plano com IA" sugere (§199) aparecem na mesma lista, com um só botão, "É Este Item". O sugerido pela IA vem primeiro, com o motivo, e o mesmo item não se repete.
+- Com o processo encerrado, a última revisão do ETP (decisão 205) continua à vista. A revisão por seção, que grava texto, não.
+
 ## 200. No ETP, avançar é aprovar, e com pendência ele sai como minuta (30/12/2026)
 
 - **Contexto:** o manual da inteligência (v1.0, 28/12/2026) apontou que a seção salva aparecia como concluída, mesmo com colchete por preencher, pergunta ou sugestão por conferir. O back-end passou a calcular o estado de cada seção do ETP (ADR-191 de lá). A numeração pula de 190 para 200: as do meio estão na branch da cotação.
@@ -2537,3 +2542,31 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **"Levar a Memória ao Texto"** escreve a memória pronta, sem IA, com o "Desfazer" de sempre. Levar de novo troca a memória anterior e preserva o resto do texto.
 - **Usar é opcional.** Quem já tem a memória escreve direto na seção. Cálculo começado e incompleto segura a aprovação da seção; "Retirar o Cálculo" desfaz isso.
 - **Com a API anterior, sem a rota, o painel não aparece.**
+
+## 204. O PCA mostra os itens parecidos, e o servidor diz qual é (30/12/2026)
+
+- **Contexto:** a seção do PCA respondia "não encontrado" quando o plano usava outro nome ("locação de automóveis" para "veículos"). O back-end passou a mandar até cinco itens parecidos e o registro da busca (ADR-195 de lá).
+- **"É Este Item"** em cada candidato, no painel que já existia. Confirmar usa a mesma declaração de antes. O item só é citado depois disso.
+- **"Confirmado por você"** quando o item escolhido está no plano; "Informado por você" continua para o que o plano anexado não traz.
+- **Sem item correspondente**, "Preencher com dados do processo" escreve o registro da busca, com data, plano e termos, e deixa o motivo da ausência para o servidor.
+- **O plano sem numeração** mostra a descrição, sem "item" vazio.
+
+## 205. O ETP é revisado inteiro, e a revisão aponta em vez de reescrever (30/12/2026)
+
+- **Contexto:** "Revisar com IA" ia seção por seção. No teste do manual da inteligência, ela disse "0 com sugestão, 13 sem alteração" num ETP com contradição entre seções. O back-end passou a ter uma chamada que lê o documento inteiro (ADR-196 de lá).
+- **Painel "Revisão do ETP com IA"** (`RevisaoDoEtp`), na etapa final e só no ETP. Cada apontamento traz seção, trecho, problema, gravidade e o que fazer. A última revisão fica gravada e volta ao recarregar.
+- **O crítico em aberto segura a aprovação da seção.** A válvula é "Não Se Aplica", com o motivo, que vai para a trilha. "Reabrir Apontamento" desfaz.
+- **"Sem apontamento" vem com o que foi verificado.** Quando a IA não diz, a tela pede para conferir a seção.
+- **Texto que mudou depois da revisão** aparece como "Texto Alterado", e a tela pede revisar de novo.
+- **A revisão por seção sai do ETP** e continua nos outros documentos. "Atender Apontamentos" continua em todos, e no ETP só aparece quando há apontamento de parecer em aberto.
+
+## 206. O processo novo começa pela necessidade, e as regras mostram os caminhos (30/12/2026)
+
+- **Contexto:** a primeira tela pedia a modalidade antes de saber o que seria contratado. O manual da inteligência (módulo 1) pede a ordem inversa. O back-end passou a ter o motor de regras (ADR-197 de lá), sem IA.
+- **O passo "Modalidade" vira "Necessidade"**, só no processo novo. A pessoa escreve o que precisa, ou anexa o DFD, e "Analisar Caminhos" mostra três grupos: possíveis, com condição e inadequados, cada caminho com motivo e artigo. O texto vai para o Objeto da Demanda.
+- **O DFD anexado preenche a necessidade vazia**, com a leitura por regras que a incorporação já usa. O que a pessoa escreveu fica.
+- **O tipo da demanda é sugerido pelo texto e trocado pelo servidor.** As perguntas que faltam aparecem uma vez, e cada resposta refaz a análise. O caminho recomendado não vem marcado.
+- **"Já Sei o Caminho"** abre a lista de sempre. As mesmas regras conferem a escolha com o que for escrito depois.
+- **Caminho inadequado pede justificativa**, que vai para a trilha. As outras saídas são trocar o caminho e corrigir o tipo. **Leilão para comprar continua sem essa válvula** (decisão 201).
+- **Sem resposta do servidor, nada trava:** a tela avisa e mostra a lista de sempre.
+- **Ficam como estão** a incorporação e o processo novo a partir do antigo.

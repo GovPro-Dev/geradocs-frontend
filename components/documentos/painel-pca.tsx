@@ -17,8 +17,9 @@ import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   FORMA_DA_PREVISAO,
   type AchadoDoPca,
+  type CandidatoDoPca,
   type ComparacaoComOPca,
-  type ItemParecidoDoPca,
+  type SugestaoDoPca,
 } from "@/lib/api/pca-client"
 import { useEstadoDaIa, usePrevisaoNoPca, useSugerirItensDoPca } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
@@ -115,12 +116,12 @@ export function PainelPca({
   const podeSugerir =
     !somenteLeitura && estadoDaIa === "disponivel" && dados.plano !== null && semPrevisao.length > 0
   const erroDaIa = sugerir.isError && !ehLimiteDaIa(sugerir.error) ? sugerir.error : null
-  const confirmar = (demanda: string, item: ItemParecidoDoPca, sugeridoPelaIa: boolean) =>
+  const confirmar = (demanda: string, item: CandidatoDoPca, sugeridoPelaIa: boolean) =>
     marcar.mutate(
       { demanda, codigo: item.referencia, sugeridoPelaIa },
       {
-        onSuccess: () => showToast(`Previsão de ${demanda} confirmada por você.`),
-        onError: () => showToast("Não foi possível confirmar o item. Tente de novo."),
+        onSuccess: () => showToast(`${item.descricao}: item do PCA confirmado por você.`),
+        onError: (erro) => showToast(erro.message || "Não foi possível confirmar o item."),
       },
     )
 
@@ -181,7 +182,7 @@ export function PainelPca({
             {dados.achados.map((achado) => (
               <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
-                {!achado.previsto && !somenteLeitura && (
+                {!achado.previsto && !somenteLeitura && informando !== achado.demanda && (
                   <ItensParecidos
                     achado={achado}
                     daIa={sugerir.data?.itens.filter((item) => item.demanda === achado.demanda)}
@@ -291,7 +292,14 @@ export function PainelPca({
                     return dados.citacao!
                   }),
                 ]
-              : []
+              : dados.registroDaBusca
+                ? [
+                    dadosDoProcesso("registra a busca que a plataforma fez no PCA.", () => {
+                      showToast("Registro da busca preenchido. Informe o motivo da ausência.")
+                      return dados.registroDaBusca!
+                    }),
+                  ]
+                : []
           }
         />
         {/* Com item fora do PCA, o aviso acima já diz o mesmo (§112). */}
@@ -338,15 +346,16 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
       </>
     )
   }
-  const forma = FORMA_DA_PREVISAO[achado.forma]
+  // O item que o servidor escolheu e que está no plano foi confirmado, e não só informado.
+  const forma =
+    achado.forma === "DECLARADA" && achado.noPlano
+      ? { rotulo: "Confirmado por você", explicacao: "" }
+      : FORMA_DA_PREVISAO[achado.forma]
   return (
     <>
       <div className="font-semibold text-text-2">{achado.demanda}</div>
       <p className="m-0 mt-0.5 text-sm text-text-2">
-        <strong>{forma.rotulo}</strong>, item {[achado.codigo, achado.descricao].filter(Boolean).join(": ")}
-        {achado.quantidade != null &&
-          ` · ${formatNumeroBR(achado.quantidade)}${achado.unidade ? ` ${achado.unidade}` : ""}`}
-        {achado.valorEstimado != null && ` · ${formatBRL(achado.valorEstimado)}`}
+        <strong>{forma.rotulo}</strong>, <DescricaoDoItem item={achado} />
       </p>
       {forma.explicacao && <p className="m-0 mt-0.5 text-xs text-text-muted">{forma.explicacao}</p>}
       {achado.notaDeclarada && (
@@ -358,7 +367,21 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
   )
 }
 
-/** O item parecido que a busca viu e o que a IA sugeriu: só viram previsão com a confirmação. */
+/** O item do plano por extenso. O plano sem numeração não tem código a mostrar. */
+function DescricaoDoItem({ item }: { item: Pick<AchadoDoPca, "codigo" | "descricao" | "unidade" | "quantidade" | "valorEstimado"> }) {
+  return (
+    <>
+      {[item.codigo && `item ${item.codigo}`, item.descricao].filter(Boolean).join(": ")}
+      {item.quantidade != null && ` · ${formatNumeroBR(item.quantidade)}${item.unidade ? ` ${item.unidade}` : ""}`}
+      {item.valorEstimado != null && ` · ${formatBRL(item.valorEstimado)}`}
+    </>
+  )
+}
+
+/**
+ * Os itens parecidos do plano, com outro nome (decisão 204), e o que a IA sugeriu (§199), com o motivo. A plataforma
+ * não escolhe: cita só depois que o servidor confirma.
+ */
 function ItensParecidos({
   achado,
   daIa,
@@ -367,42 +390,50 @@ function ItensParecidos({
 }: {
   achado: AchadoDoPca
   /** Ausente antes do pedido; vazio quando a IA não achou. */
-  daIa?: Array<ItemParecidoDoPca & { motivo: string }>
+  daIa?: SugestaoDoPca[]
   pendente: boolean
-  onConfirmar: (item: ItemParecidoDoPca, sugeridoPelaIa: boolean) => void
+  onConfirmar: (item: CandidatoDoPca, sugeridoPelaIa: boolean) => void
 }) {
   // O mesmo item pelos dois caminhos aparece uma vez, com o motivo da IA.
-  const parecido = daIa?.some((item) => item.referencia === achado.parecido?.referencia) ? undefined : achado.parecido
-  const nome = (item: ItemParecidoDoPca) => [item.codigo, item.descricao].filter(Boolean).join(": ")
-  const linha = (rotulo: string, item: ItemParecidoDoPca, sugeridoPelaIa: boolean, motivo?: string) => (
-    <div key={`${rotulo}-${item.referencia}`} className="mt-2 rounded-md bg-ice px-3 py-2 text-sm text-text-2">
-      <p className="m-0">
-        <strong>{rotulo}</strong>, item {nome(item)}
-      </p>
-      {motivo && <p className="m-0 mt-0.5 text-xs text-text-muted">{motivo}</p>}
-      <div className="mt-1.5">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={pendente}
-          onClick={() => onConfirmar(item, sugeridoPelaIa)}
-        >
-          Confirmar Este Item{" "}
-          <span className="sr-only">
-            ({nome(item)}, para {achado.demanda})
-          </span>
-        </Button>
-      </div>
-    </div>
-  )
+  const daBusca = achado.candidatos.filter((item) => !daIa?.some(({ referencia }) => referencia === item.referencia))
+  const itens = [
+    ...(daIa ?? []).map((item) => ({ item, motivo: item.motivo })),
+    ...daBusca.map((item) => ({ item, motivo: undefined })),
+  ]
   return (
-    <>
-      {parecido && linha("Parecido no plano", parecido, false)}
-      {daIa?.map((item) => linha("Sugerido pela IA", item, true, item.motivo))}
+    <div className="mt-2">
       {daIa?.length === 0 && (
-        <p className="m-0 mt-0.5 text-sm text-text-muted">A IA não achou no plano item que o abranja.</p>
+        <p className="m-0 mb-1 text-sm text-text-muted">A IA não achou no plano item que o abranja.</p>
       )}
-    </>
+      {itens.length > 0 && (
+        <>
+          <p className="m-0 text-sm text-text-2">Itens parecidos no plano. Algum é o desta contratação?</p>
+          <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0" aria-label={`Itens parecidos com ${achado.demanda}`}>
+            {itens.map(({ item, motivo }) => (
+              <li key={item.referencia} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 text-sm text-text-2">
+                  <DescricaoDoItem item={item} />
+                  {motivo && (
+                    <span className="block text-xs text-text-muted">
+                      <strong>Sugerido pela IA.</strong> {motivo}
+                    </span>
+                  )}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pendente}
+                  onClick={() => onConfirmar(item, motivo !== undefined)}
+                >
+                  É Este Item
+                  <span className="sr-only">: {item.descricao}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }
 

@@ -45,8 +45,14 @@ function comSecretarias(secretarias: Array<{ id: string; name: string }>) {
   )
 }
 
+/** Quem já sabe o caminho escolhe na lista de sempre, sem a análise da necessidade (decisão 206). */
+async function jaSeiOCaminho(caminho: RegExp) {
+  await userEvent.click(await screen.findByRole("button", { name: "Já Sei o Caminho" }))
+  await userEvent.click(screen.getByRole("button", { name: caminho }))
+}
+
 async function irParaIdentificacao() {
-  await userEvent.click(await screen.findByRole("button", { name: /Pregão Eletrônico/ }))
+  await jaSeiOCaminho(/Pregão Eletrônico/)
   await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
 }
 
@@ -131,7 +137,7 @@ describe("novo processo: a minuta de contrato como anexo do edital", () => {
   async function irParaDocumentos(modalidade: RegExp, forma?: RegExp) {
     comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
     renderizar(<NovoProcesso />)
-    await userEvent.click(await screen.findByRole("button", { name: modalidade }))
+    await jaSeiOCaminho(modalidade)
     if (forma) await userEvent.click(screen.getByRole("button", { name: forma }))
     await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
     await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
@@ -185,7 +191,7 @@ describe("novo processo: as duas formas da dispensa", () => {
   async function irParaDocumentosDaDispensa(forma: RegExp, inciso?: RegExp) {
     comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
     renderizar(<NovoProcesso />)
-    await userEvent.click(await screen.findByRole("button", { name: /Dispensa de Licitação/ }))
+    await jaSeiOCaminho(/Dispensa de Licitação/)
     await userEvent.click(screen.getByRole("button", { name: forma }))
     if (inciso) {
       await userEvent.click(screen.getByRole("button", { name: "Fundamento da Dispensa" }))
@@ -202,7 +208,7 @@ describe("novo processo: as duas formas da dispensa", () => {
   it("sem escolher a forma, não segue — é ela que decide os documentos", async () => {
     comSecretarias([])
     renderizar(<NovoProcesso />)
-    await userEvent.click(await screen.findByRole("button", { name: /Dispensa de Licitação/ }))
+    await jaSeiOCaminho(/Dispensa de Licitação/)
 
     expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
     await userEvent.click(screen.getByRole("button", { name: /^Dispensa com Disputa/ }))
@@ -255,7 +261,8 @@ describe("novo processo: a inexigibilidade", () => {
   it("cita o Art. 74 na escolha e na explicação dos documentos", async () => {
     comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
     renderizar(<NovoProcesso />)
-    const card = await screen.findByRole("button", { name: /Inexigibilidade/ })
+    await userEvent.click(await screen.findByRole("button", { name: "Já Sei o Caminho" }))
+    const card = screen.getByRole("button", { name: /Inexigibilidade/ })
     expect(card).toHaveTextContent("Art. 74 da Lei 14.133/21")
   })
 })
