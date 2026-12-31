@@ -2193,3 +2193,9 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Escrever a partir da frase"**, ao lado de "Melhorar a redação", nos dois lugares em que o DFD pede a situação-problema. A secretaria escolhida vai junto.
 - **"O que falta saber"** lista as perguntas que só o órgão responde, com onde achar. Depois de "Usar sugestão", elas continuam à vista, para a pessoa responder no campo.
 - **Nada trava:** pergunta sem resposta não impede salvar o DFD, e nada é gravado antes de salvar.
+
+## 208. A lista do texto aparece como lista na prévia (30/12/2026)
+
+- **Contexto:** "a)" e hifens saíam como parágrafos soltos na prévia e no arquivo (manual da inteligência, módulo 8). O back-end passou a gerar lista no Word e no PDF (ADR-199 de lá).
+- **A prévia lê a linha com a mesma regra** (`itemDeLista`): o traço vira tópico, a letra e o número ficam como escritos, e o texto do item sai recuado. O inciso ("I - ") continua parágrafo.
+- **O texto do editor não muda.** Quem escreve continua digitando "- " ou "a) ".
