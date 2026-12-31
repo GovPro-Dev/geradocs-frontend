@@ -10,7 +10,7 @@ import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminh
 import { InlineSpinner } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
-import { FORMA_DA_PREVISAO, type AchadoDoPca } from "@/lib/api/pca-client"
+import { FORMA_DA_PREVISAO, type AchadoDoPca, type CandidatoDoPca } from "@/lib/api/pca-client"
 import { usePrevisaoNoPca } from "@/lib/api/hooks"
 import { formatBRL, formatNumeroBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -130,6 +130,21 @@ export function PainelPca({
             {dados.achados.map((achado) => (
               <li key={achado.demanda}>
                 <ItemDoPca achado={achado} />
+                {informando !== achado.demanda && achado.candidatos.length > 0 && (
+                  <Candidatos
+                    achado={achado}
+                    pendente={marcar.isPending}
+                    onConfirmar={(candidato) =>
+                      marcar.mutate(
+                        { demanda: achado.demanda, codigo: candidato.referencia },
+                        {
+                          onSuccess: () => showToast(`${candidato.descricao}: item do PCA confirmado por você.`),
+                          onError: (erro) => showToast(erro.message || "Não foi possível confirmar o item."),
+                        },
+                      )
+                    }
+                  />
+                )}
                 {informando === achado.demanda ? (
                   <FormularioDaPrevisao
                     recuperado={
@@ -225,7 +240,14 @@ export function PainelPca({
                     return dados.citacao!
                   }),
                 ]
-              : []
+              : dados.registroDaBusca
+                ? [
+                    dadosDoProcesso("registra a busca que a plataforma fez no PCA.", () => {
+                      showToast("Registro da busca preenchido. Informe o motivo da ausência.")
+                      return dados.registroDaBusca!
+                    }),
+                  ]
+                : []
           }
         />
         {/* Com item fora do PCA, o aviso acima já diz o mesmo (§112). */}
@@ -248,16 +270,16 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
       </>
     )
   }
-  const forma = FORMA_DA_PREVISAO[achado.forma]
+  // O item que o servidor escolheu e que está no plano foi confirmado, e não só informado.
+  const forma =
+    achado.forma === "DECLARADA" && achado.noPlano
+      ? { rotulo: "Confirmado por você", explicacao: "" }
+      : FORMA_DA_PREVISAO[achado.forma]
   return (
     <>
       <div className="font-semibold text-text-2">{achado.demanda}</div>
       <p className="m-0 mt-0.5 text-sm text-text-2">
-        <strong>{forma.rotulo}</strong>, item {achado.codigo}
-        {achado.descricao ? `: ${achado.descricao}` : ""}
-        {achado.quantidade != null &&
-          ` · ${formatNumeroBR(achado.quantidade)}${achado.unidade ? ` ${achado.unidade}` : ""}`}
-        {achado.valorEstimado != null && ` · ${formatBRL(achado.valorEstimado)}`}
+        <strong>{forma.rotulo}</strong>, <DescricaoDoItem item={achado} />
       </p>
       {forma.explicacao && <p className="m-0 mt-0.5 text-xs text-text-muted">{forma.explicacao}</p>}
       {achado.notaDeclarada && (
@@ -266,6 +288,50 @@ function ItemDoPca({ achado }: { achado: AchadoDoPca }) {
         </p>
       )}
     </>
+  )
+}
+
+/** O item do plano por extenso. O plano sem numeração não tem código a mostrar. */
+function DescricaoDoItem({ item }: { item: Pick<AchadoDoPca, "codigo" | "descricao" | "unidade" | "quantidade" | "valorEstimado"> }) {
+  return (
+    <>
+      {[item.codigo && `item ${item.codigo}`, item.descricao].filter(Boolean).join(": ")}
+      {item.quantidade != null && ` · ${formatNumeroBR(item.quantidade)}${item.unidade ? ` ${item.unidade}` : ""}`}
+      {item.valorEstimado != null && ` · ${formatBRL(item.valorEstimado)}`}
+    </>
+  )
+}
+
+/**
+ * Os itens parecidos do plano, com outro nome (decisão 204). A plataforma não
+ * escolhe: cita só depois que o servidor confirma.
+ */
+function Candidatos({
+  achado,
+  pendente,
+  onConfirmar,
+}: {
+  achado: AchadoDoPca
+  pendente: boolean
+  onConfirmar: (candidato: CandidatoDoPca) => void
+}) {
+  return (
+    <div className="mt-2">
+      <p className="m-0 text-sm text-text-2">Itens parecidos no plano. Algum é o desta contratação?</p>
+      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0" aria-label={`Itens parecidos com ${achado.demanda}`}>
+        {achado.candidatos.map((candidato) => (
+          <li key={candidato.referencia} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 text-sm text-text-2">
+              <DescricaoDoItem item={candidato} />
+            </span>
+            <Button size="sm" variant="secondary" disabled={pendente} onClick={() => onConfirmar(candidato)}>
+              É Este Item
+              <span className="sr-only">: {candidato.descricao}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
