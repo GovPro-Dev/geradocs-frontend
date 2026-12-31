@@ -410,6 +410,13 @@ function Descarte({ pedeConfirmacao, onDescartar }: { pedeConfirmacao: boolean; 
   )
 }
 
+/** As fontes sem repetir, as três primeiras pelo nome (§213). */
+function nomesDasFontes(fontes: string[]) {
+  const nomes = [...new Set(fontes)]
+  const aVista = nomes.slice(0, 3).join(", ")
+  return nomes.length > 3 ? `${aVista} e mais ${nomes.length - 3}` : aVista
+}
+
 /** Plural simples para a linha de resumo. */
 function contagem(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
@@ -431,8 +438,9 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
   const consultados = documentosConsultados(fontes)
   const dados = fontes.evidence.filter((item) => item.source !== DOCUMENTO_INCORPORADO)
   const lidas = nomesDasLidas(fontes.secoesLidas)
+  const fontesDosDados = nomesDasFontes(dados.map((item) => item.source))
   const partes = [
-    contagem(dados.length, "dado de origem", "dados de origem"),
+    ...(fontesDosDados ? [fontesDosDados] : []),
     ...(lidas.length > 0 ? [contagem(lidas.length, "seção lida", "seções lidas")] : []),
     ...(fontes.missingFacts.length > 0 ? [contagem(fontes.missingFacts.length, "lacuna", "lacunas")] : []),
     ...(avisos.demais.length > 0 ? [contagem(avisos.demais.length, "fonte não integrada", "fontes não integradas")] : []),
@@ -458,7 +466,8 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
         <span className="flex items-center gap-1.5">
           <IconInfo size={13} />
           <span>
-            <span className="font-semibold text-text-3">Base do rascunho:</span> {partes.join(" · ")}
+            <span className="font-semibold text-text-3">A IA se baseou em:</span>{" "}
+            {partes.length > 0 ? partes.join(" · ") : "título e orientação da seção"}
           </span>
         </span>
         <button

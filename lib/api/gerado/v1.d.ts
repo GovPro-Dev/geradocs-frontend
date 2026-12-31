@@ -4404,7 +4404,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            datum: "APPROPRIATION" | "ATA_MINIMUM_QUANTITY" | "BID_INTERVAL" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "PLATFORM" | "QUANTITY" | "SOLUTION" | "VALUE";
+            datum: "APPROPRIATION" | "ATA" | "ATA_MINIMUM_QUANTITY" | "BID_INTERVAL" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "PLATFORM" | "QUANTITY" | "SOLUTION" | "VALUE";
             datumLabel: string;
             id: string;
             newText?: string;
