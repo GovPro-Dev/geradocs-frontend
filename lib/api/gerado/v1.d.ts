@@ -1124,6 +1124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/dfds/draft-problem-description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["draftProblemDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/dfds/improve-problem-description": {
         parameters: {
             query?: never;
@@ -3481,6 +3497,10 @@ export interface components {
             incongruences: components["schemas"]["IncongruenceView"][];
             items: components["schemas"]["ConsolidatedItemView"][];
         };
+        DemandDraftResponse: {
+            pending: components["schemas"]["DemandPendingItem"][];
+            text: string;
+        };
         DemandItemRequest: {
             catalogCode?: string;
             /** Format: int32 */
@@ -3500,6 +3520,10 @@ export interface components {
             specification?: string;
             unit: string;
             unitPrice?: number;
+        };
+        DemandPendingItem: {
+            question: string;
+            whereToFind: string;
         };
         DepartmentDemandView: {
             departmentName: string;
@@ -3750,6 +3774,10 @@ export interface components {
             excerpt: string;
             /** Format: int32 */
             page?: number;
+        };
+        DraftDemandRequest: {
+            departmentName?: string;
+            sentence: string;
         };
         ErrataEntryView: {
             leiaSe?: string;
@@ -8175,6 +8203,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ContractingContextsResponse"];
+                };
+            };
+        };
+    };
+    draftProblemDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftDemandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemandDraftResponse"];
                 };
             };
         };

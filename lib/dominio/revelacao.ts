@@ -67,3 +67,9 @@ export const ETAPAS_DA_MELHORIA = [
   "Melhorando a redação",
   "Conferindo se nenhum fato mudou",
 ] as const
+
+export const ETAPAS_DA_DEMANDA = [
+  "Lendo a sua frase",
+  "Escrevendo a demanda",
+  "Separando o que falta saber",
+] as const

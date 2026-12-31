@@ -23,7 +23,7 @@ import {
 } from "@/lib/api/avatar-client"
 import { definirTetoDeIa, lerTetoDeIa } from "@/lib/api/ai-budget-client"
 import { lerAproveitamentoDaIa } from "@/lib/api/ai-proposal-summary-client"
-import { melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
+import { escreverDemanda, melhorarSituacaoProblema } from "@/lib/api/text-improvement-client"
 import { iaDisponivel } from "@/lib/api/ai-client"
 import { enviarLead, municipiosDaUf } from "@/lib/api/onboarding-client"
 import { lerDocumento } from "@/lib/api/leitura-client"
@@ -2065,6 +2065,14 @@ export function useEstadoDaIa(): EstadoDaIa {
 export function useMelhorarSituacaoProblema(processoId: string) {
   return useMutation({
     mutationFn: (texto: string) => acompanharIa(() => melhorarSituacaoProblema(processoId, texto)),
+  })
+}
+
+/** A situação-problema escrita a partir de uma frase (ADR-198 do back-end). Também não grava nada. */
+export function useEscreverDemanda(processoId: string) {
+  return useMutation({
+    mutationFn: ({ frase, unidade }: { frase: string; unidade?: string }) =>
+      acompanharIa(() => escreverDemanda(processoId, frase, unidade)),
   })
 }
 
