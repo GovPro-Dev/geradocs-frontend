@@ -167,7 +167,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
 
   if (coletas.isPending) {
     return (
-      <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+      <SectionBlock hint={props.secao.hint ?? ""}>
         <InlineSpinner label="Consultando os preços coletados..." />
       </SectionBlock>
     );
@@ -181,7 +181,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
   const tipoDe = (fonte: string) => serie.find((c) => c.fonte.trim() === fonte)?.tipoDaFonte ?? "outra";
 
   return (
-    <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+    <SectionBlock hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         {/* Antes da lista: com dezenas de preços ela empurraria o quadro para longe. */}
         <PesquisaDireta processoId={props.processoId} somenteLeitura={processo.data?.encerradoEm != null} />
@@ -297,14 +297,14 @@ export function PainelDasColetas(props: PropsDoPainel) {
 
   if (coletas.isPending) {
     return (
-      <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+      <SectionBlock hint={props.secao.hint ?? ""}>
         <InlineSpinner label="Consultando os preços coletados..." />
       </SectionBlock>
     );
   }
   if (coletas.isError) {
     return (
-      <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+      <SectionBlock hint={props.secao.hint ?? ""}>
         <p className="m-0 text-sm text-danger">{PRECOS_NAO_LISTADOS}</p>
       </SectionBlock>
     );
@@ -315,7 +315,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const itens = porItem(serie, referencia.isSuccess ? referencia.data : undefined);
 
   return (
-    <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+    <SectionBlock hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-text-3">
@@ -1075,7 +1075,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
 
   if (coletas.isPending) {
     return (
-      <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+      <SectionBlock hint={props.secao.hint ?? ""}>
         <InlineSpinner label="Consultando os preços coletados..." />
       </SectionBlock>
     );
@@ -1088,7 +1088,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
   const itens = porItem(serie, calculo);
 
   return (
-    <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+    <SectionBlock hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         {coletas.isError ? (
           <p className="m-0 text-sm text-danger">{fraseDoErro(PRECOS_NAO_LISTADOS, coletas.error)}</p>
@@ -1464,7 +1464,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
 
   if (referencia.isPending) {
     return (
-      <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+      <SectionBlock hint={props.secao.hint ?? ""}>
         <InlineSpinner label="Calculando o preço de referência..." />
       </SectionBlock>
     );
@@ -1478,7 +1478,7 @@ export function PainelDoPrecoDeReferencia(props: PropsDoPainel) {
     && comPrecoColetado({ ...dados, itens: dados.itens.filter((item) => !substituidos.has(item.itemId)) });
 
   return (
-    <SectionBlock title={props.secao.titulo} hint={props.secao.hint ?? ""}>
+    <SectionBlock hint={props.secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         {referencia.isError ? (
           <p className="m-0 text-sm text-danger">{fraseDoErro(CALCULO_NAO_FEITO, referencia.error)}</p>

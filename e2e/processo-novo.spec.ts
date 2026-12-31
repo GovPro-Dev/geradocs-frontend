@@ -119,6 +119,7 @@ test("o antigo arquivado abre o processo novo, com os pontos escolhidos e o vín
   const numero = page.getByLabel(/Número do Processo no Órgão/)
   const continuar = page.getByRole("button", { name: /Continuar/ })
   await numero.fill(" 004321/2025 ")
+  await numero.blur()
   await expect(
     page.getByText(`O processo novo precisa de outro número no órgão: ${NUMERO_ANTIGO} é o do processo antigo.`),
   ).toBeVisible()

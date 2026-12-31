@@ -49,6 +49,8 @@ import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
 import { Lista } from "@/components/shared/lista";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
+import { emLista } from "@/lib/implantacao/prontidao";
+import { useErrosDepoisDoCampo } from "@/components/processos/erros-depois-do-campo";
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
 import { SugestoesDoCampo } from "@/components/processos/sugestoes-do-campo";
 import { CompletarComIa } from "@/components/processos/completar-com-ia";
@@ -777,6 +779,18 @@ export function AssistenteDeAbertura(
     );
   };
 
+  const erros = useErrosDepoisDoCampo();
+  const faltam =
+    passo === "Identificação" || passo === "Dados do Processo" || passo === "Revisão"
+      ? [
+          ...(secretaria === "" ? ["Secretaria Requisitante"] : []),
+          ...(objeto.trim() === "" ? ["Descrição do Processo"] : []),
+          ...(incorporar && numeroNoOrgao.trim() === "" ? ["Número do Processo no Órgão"] : []),
+          ...(incorporar && abertoNoOrgaoEm === "" ? ["Data de Abertura no Órgão"] : []),
+          ...(dfdOuObjeto ? [] : [partida ? "Objeto da Demanda" : "DFD ou Objeto da Demanda"]),
+        ]
+      : [];
+
   const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
   const dadosCompletos =
     secretaria !== "" &&
@@ -1061,8 +1075,8 @@ export function AssistenteDeAbertura(
             enviarOsDocumentos(processo.id);
             return;
           }
-          // A lista já é integrada e exibe o rascunho persistido.
-          router.push("/processos");
+          // Quem cria vai trabalhar nele: cai dentro do processo, e não na lista (decisão 212).
+          router.push(rotaDoProcesso(processo.id));
         },
         onError: (erro) => showToast(erro.message),
       },
@@ -1122,19 +1136,21 @@ export function AssistenteDeAbertura(
                     motivo e o artigo de cada um.
                   </p>
                   <div className="mb-6 flex flex-col gap-4">
-                    <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
-                      <Textarea
-                        value={objetoDemanda}
-                        onChange={(e) => setObjetoDemanda(e.target.value)}
-                        placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
-                        rows={3}
-                      />
-                      {problemaNoObjeto && (
-                        <div className="mt-2">
-                          <ValidationMsg type="error" msg={problemaNoObjeto} />
-                        </div>
-                      )}
-                    </FormField>
+                    <div {...erros.campo("objeto")}>
+                      <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
+                        <Textarea
+                          value={objetoDemanda}
+                          onChange={(e) => setObjetoDemanda(e.target.value)}
+                          placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
+                          rows={3}
+                        />
+                        {problemaNoObjeto && erros.mostra("objeto", objetoDemanda.trim() !== "") && (
+                          <div className="mt-2">
+                            <ValidationMsg type="error" msg={problemaNoObjeto} />
+                          </div>
+                        )}
+                      </FormField>
+                    </div>
                     <FormField label="Ou Anexe o DFD">
                       <FileUpload
                         file={dfdFile}
@@ -1326,135 +1342,143 @@ export function AssistenteDeAbertura(
               )}
 
               <div className="flex flex-col gap-4.5">
-                <FormField label="Secretaria Requisitante" required>
-                  <Dropdown
-                    value={secretaria}
-                    onChange={setSecretaria}
-                    ariaLabel="Secretaria requisitante"
-                    options={[
-                      { value: "", label: "Selecione a secretaria..." },
-                      ...(tenant?.secretarias ?? []).map((s) => ({
-                        value: s.id,
-                        label: s.nome,
-                      })),
-                    ]}
-                  />
-                  {/*
-                    Sem secretaria cadastrada, o seletor só tem o texto de
-                    instrução — e a tela virava um beco: exigia uma escolha que
-                    não existia e não dizia por quê. O servidor exige a
-                    secretaria (é dela que sai a lotação do processo), então a
-                    saída não é liberar: é dizer quem resolve.
-                  */}
-                  {semSecretariaCadastrada ? (
-                    <div className="mt-2">
-                      <InfoBanner tone="warning">
-                        Nenhuma secretaria cadastrada.{" "}
-                        {perfil === "coordenador" ? (
-                          <>
-                            Cadastre a primeira em{" "}
-                            <Link href="/configuracoes/equipe#secretarias" className="font-semibold underline">
-                              Equipe
-                            </Link>
-                            .
-                          </>
-                        ) : (
-                          "Peça ao coordenador para cadastrar uma."
-                        )}
-                      </InfoBanner>
-                    </div>
-                  ) : (
-                    secretaria === "" && (
-                      <div className="mt-2">
-                        <ValidationMsg
-                          type="error"
-                          msg="Selecione a secretaria requisitante para continuar."
-                        />
-                      </div>
-                    )
-                  )}
-                  <SugestoesDoCampo
-                    campo="Secretaria Requisitante"
-                    atual={secretaria}
-                    opcoes={sugestoesNaTela.secretaria}
-                    onUsar={usarLido("secretaria")}
-                  />
-                </FormField>
-
-                <FormField
-                  label="Descrição do Processo"
-                  required
-                >
-                  <Textarea
-                    value={objeto}
-                    onChange={(e) => setObjeto(e.target.value)}
-                    placeholder="Ex: Modernização dos laboratórios de informática das escolas municipais"
-                    rows={2}
-                  />
-                  {problemaNaDescricaoDoProcesso && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Descrição do Processo"
-                    atual={objeto}
-                    opcoes={sugestoesNaTela.objeto}
-                    onUsar={usarLido("objeto")}
-                  />
-                </FormField>
-
-                <FormField
-                  label="Número do Processo no Órgão"
-                  htmlFor="numero-no-orgao"
-                  required={incorporar}
-                  hint={
-                    incorporar
-                      ? "Como está no protocolo do órgão; sai na abertura dos documentos."
-                      : partida
-                        ? "Opcional. O do processo novo no protocolo do órgão, nunca o do antigo."
-                        : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
-                  }
-                >
-                  <Input
-                    id="numero-no-orgao"
-                    value={numeroNoOrgao}
-                    onChange={(e) => setNumeroNoOrgao(e.target.value)}
-                    placeholder="Ex: 004321/2025"
-                  />
-                  {problemaNoNumero && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNoNumero} />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Número do Processo no Órgão"
-                    atual={numeroNoOrgao}
-                    opcoes={sugestoesNaTela.numeroNoOrgao}
-                    onUsar={usarLido("numeroNoOrgao")}
-                  />
-                </FormField>
-
-                {incorporar && (
-                  <FormField
-                    label="Data de Abertura no Órgão"
-                    htmlFor="aberto-no-orgao-em"
-                    required
-                    hint="O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."
-                  >
-                    <DateInput
-                      id="aberto-no-orgao-em"
-                      value={abertoNoOrgaoEm}
-                      onChange={setAbertoNoOrgaoEm}
-                      min={LEI_14133_PUBLICADA}
-                      max={dataBrasiliaISO()}
+                <div {...erros.campo("secretaria")}>
+                  <FormField label="Secretaria Requisitante" required>
+                    <Dropdown
+                      value={secretaria}
+                      onChange={setSecretaria}
+                      ariaLabel="Secretaria requisitante"
+                      options={[
+                        { value: "", label: "Selecione a secretaria..." },
+                        ...(tenant?.secretarias ?? []).map((s) => ({
+                          value: s.id,
+                          label: s.nome,
+                        })),
+                      ]}
                     />
-                    {problemaNaAbertura && (
+                    {/*
+                      Sem secretaria cadastrada, o seletor só tem o texto de
+                      instrução — e a tela virava um beco: exigia uma escolha que
+                      não existia e não dizia por quê. O servidor exige a
+                      secretaria (é dela que sai a lotação do processo), então a
+                      saída não é liberar: é dizer quem resolve.
+                    */}
+                    {semSecretariaCadastrada ? (
                       <div className="mt-2">
-                        <ValidationMsg type="error" msg={problemaNaAbertura} />
+                        <InfoBanner tone="warning">
+                          Nenhuma secretaria cadastrada.{" "}
+                          {perfil === "coordenador" ? (
+                            <>
+                              Cadastre a primeira em{" "}
+                              <Link href="/configuracoes/equipe#secretarias" className="font-semibold underline">
+                                Equipe
+                              </Link>
+                              .
+                            </>
+                          ) : (
+                            "Peça ao coordenador para cadastrar uma."
+                          )}
+                        </InfoBanner>
+                      </div>
+                    ) : (
+                      secretaria === "" && erros.mostra("secretaria", false) && (
+                        <div className="mt-2">
+                          <ValidationMsg
+                            type="error"
+                            msg="Selecione a secretaria requisitante para continuar."
+                          />
+                        </div>
+                      )
+                    )}
+                    <SugestoesDoCampo
+                      campo="Secretaria Requisitante"
+                      atual={secretaria}
+                      opcoes={sugestoesNaTela.secretaria}
+                      onUsar={usarLido("secretaria")}
+                    />
+                  </FormField>
+                </div>
+
+                <div {...erros.campo("descricao")}>
+                  <FormField
+                    label="Descrição do Processo"
+                    required
+                  >
+                    <Textarea
+                      value={objeto}
+                      onChange={(e) => setObjeto(e.target.value)}
+                      placeholder="Ex: Modernização dos laboratórios de informática das escolas municipais"
+                      rows={2}
+                    />
+                    {problemaNaDescricaoDoProcesso && erros.mostra("descricao", objeto.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
                       </div>
                     )}
+                    <SugestoesDoCampo
+                      campo="Descrição do Processo"
+                      atual={objeto}
+                      opcoes={sugestoesNaTela.objeto}
+                      onUsar={usarLido("objeto")}
+                    />
                   </FormField>
+                </div>
+
+                <div {...erros.campo("numero")}>
+                  <FormField
+                    label="Número do Processo no Órgão"
+                    htmlFor="numero-no-orgao"
+                    required={incorporar}
+                    hint={
+                      incorporar
+                        ? "Como está no protocolo do órgão; sai na abertura dos documentos."
+                        : partida
+                          ? "Opcional. O do processo novo no protocolo do órgão, nunca o do antigo."
+                          : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
+                    }
+                  >
+                    <Input
+                      id="numero-no-orgao"
+                      value={numeroNoOrgao}
+                      onChange={(e) => setNumeroNoOrgao(e.target.value)}
+                      placeholder="Ex: 004321/2025"
+                    />
+                    {problemaNoNumero && erros.mostra("numero", numeroNoOrgao.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNoNumero} />
+                      </div>
+                    )}
+                    <SugestoesDoCampo
+                      campo="Número do Processo no Órgão"
+                      atual={numeroNoOrgao}
+                      opcoes={sugestoesNaTela.numeroNoOrgao}
+                      onUsar={usarLido("numeroNoOrgao")}
+                    />
+                  </FormField>
+                </div>
+
+                {incorporar && (
+                  <div {...erros.campo("abertura")}>
+                    <FormField
+                      label="Data de Abertura no Órgão"
+                      htmlFor="aberto-no-orgao-em"
+                      required
+                      hint="O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."
+                    >
+                      <DateInput
+                        id="aberto-no-orgao-em"
+                        value={abertoNoOrgaoEm}
+                        onChange={setAbertoNoOrgaoEm}
+                        min={LEI_14133_PUBLICADA}
+                        max={dataBrasiliaISO()}
+                      />
+                      {problemaNaAbertura && erros.mostra("abertura", abertoNoOrgaoEm !== "") && (
+                        <div className="mt-2">
+                          <ValidationMsg type="error" msg={problemaNaAbertura} />
+                        </div>
+                      )}
+                    </FormField>
+                  </div>
                 )}
 
                 {/*
@@ -1488,43 +1512,45 @@ export function AssistenteDeAbertura(
                 </div>
                 )}
 
-                <FormField
-                  label="Objeto da Demanda"
-                  required={!temDfd}
-                  hint={temDfd ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
-                >
-                  <Textarea
-                    value={objetoDemanda}
-                    onChange={(e) => setObjetoDemanda(e.target.value)}
-                    placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
-                    rows={3}
-                  />
-                  {problemaNoObjeto && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNoObjeto} />
-                    </div>
-                  )}
-                  {!dfdOuObjeto && (
-                    <div className="mt-2">
-                      <ValidationMsg
-                        type="error"
-                        msg={
-                          partida
-                            ? "Preencha o Objeto da Demanda para continuar."
-                            : incorporar
-                              ? "Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."
-                              : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
-                        }
-                      />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Objeto da Demanda"
-                    atual={objetoDemanda}
-                    opcoes={sugestoesNaTela.objetoDemanda}
-                    onUsar={usarLido("objetoDemanda")}
-                  />
-                </FormField>
+                <div {...erros.campo("objeto")}>
+                  <FormField
+                    label="Objeto da Demanda"
+                    required={!temDfd}
+                    hint={temDfd ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
+                  >
+                    <Textarea
+                      value={objetoDemanda}
+                      onChange={(e) => setObjetoDemanda(e.target.value)}
+                      placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
+                      rows={3}
+                    />
+                    {problemaNoObjeto && erros.mostra("objeto", objetoDemanda.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNoObjeto} />
+                      </div>
+                    )}
+                    {!dfdOuObjeto && erros.mostra("objeto", false) && (
+                      <div className="mt-2">
+                        <ValidationMsg
+                          type="error"
+                          msg={
+                            partida
+                              ? "Preencha o Objeto da Demanda para continuar."
+                              : incorporar
+                                ? "Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."
+                                : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
+                          }
+                        />
+                      </div>
+                    )}
+                    <SugestoesDoCampo
+                      campo="Objeto da Demanda"
+                      atual={objetoDemanda}
+                      opcoes={sugestoesNaTela.objetoDemanda}
+                      onUsar={usarLido("objetoDemanda")}
+                    />
+                  </FormField>
+                </div>
 
                 <FormField
                   label="Natureza do Objeto"
@@ -1941,8 +1967,10 @@ export function AssistenteDeAbertura(
                 </span>
               </InfoBanner>
             )}
-            <p id="motivo-avancar" className="sr-only">
-              Preencha os campos obrigatórios desta etapa para avançar.
+            <p id="motivo-avancar" className={faltam.length > 0 ? "m-0 w-full text-sm text-text-3" : "sr-only"}>
+              {faltam.length > 0
+                ? `Falta preencher: ${emLista(faltam)}.`
+                : "Preencha os campos obrigatórios desta etapa para avançar."}
             </p>
             <Button
               size="lg"
@@ -2050,17 +2078,13 @@ export function AssistenteDeAbertura(
                       },
                     ]
                   : []),
-              ].map((item) => (
+              ].filter((item) => item.valor).map((item) => (
                 <div key={item.rotulo}>
                   <dt className="text-2xs font-semibold tracking-caps text-text-muted uppercase">
                     {item.rotulo}
                   </dt>
                   <dd className="m-0 mt-0.5 text-base break-words text-text-1">
-                    {item.valor ? (
-                      item.valor
-                    ) : (
-                      <span className="text-text-faint">Não definido</span>
-                    )}
+                    {item.valor}
                   </dd>
                 </div>
               ))}

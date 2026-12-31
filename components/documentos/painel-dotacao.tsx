@@ -71,7 +71,7 @@ export function PainelDotacao({
 
   if (dotacoes.isPending || processo.isPending || valor.isPending || sigilo.isPending) {
     return (
-      <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+      <SectionBlock hint={secao.hint ?? ""}>
         <InlineSpinner label="Consultando a dotação orçamentária do processo..." />
       </SectionBlock>
     )
@@ -85,7 +85,7 @@ export function PainelDotacao({
   const previstos = pca?.achados.filter((a) => a.previsto).length ?? 0
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         {creditos.length === 0 ? (
           <InfoBanner tone="warning">

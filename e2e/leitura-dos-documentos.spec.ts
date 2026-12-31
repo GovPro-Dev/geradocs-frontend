@@ -153,7 +153,7 @@ test("só com o TR na inexigibilidade: os dados vêm lidos, com origem e trecho,
   await expect(page.getByLabel("Lido para Valor de Referência Estimado")).toContainText("Lido do TR, p. 2")
 
   // A data de abertura no órgão fica com a pessoa.
-  await expect(page.getByText("Informe a data de abertura do processo no órgão.")).toBeVisible()
+  await expect(page.getByText("Falta preencher: Data de Abertura no Órgão.")).toBeVisible()
   await page.getByLabel(/Data de Abertura no Órgão/).fill("2025-03-10")
 
   // A secretaria lida pode estar errada: a pessoa troca, e a leitura não volta a escrever.

@@ -2605,3 +2605,14 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **O que muda de nome ou de lugar** ganha uma linha em `docs/inventario/destinos.json`, com o novo lugar.
 - **`scripts/medir-telas.mjs`** mede cada tela no computador e no celular: palavras à vista, ações, botões de IA, altura e onde começa o que importa. A lista de telas e as contas de teste ficam fora do repositório.
 - **Não barram o CI.** São rodados em cada mudança de tela, por quem a faz.
+
+## 212. Correções rápidas das telas (31/12/2026)
+
+- **Obrigatório que falta** no processo vira cartão, com Adicionar. No encerrado, sem o botão. Antes, só a conta "0 de 1" o denunciava.
+- **Quem cria o processo cai dentro dele**, e não na lista. Vale também para o incorporado.
+- **Erro de campo só depois de sair dele.** Até lá, uma linha neutra diz o que falta preencher. Valor lido de arquivo é conferido na hora.
+- **O Resumo do Processo** mostra só o que já foi preenchido.
+- **O título da seção** fica só no cabeçalho do editor.
+- **Abertura no futuro** é dita como tal: "Abre em 10/03/2027, daqui a 69 dias."
+- **Seção de valor que a IA não escreve por falta de preços:** a mensagem diz isso e leva a Preços Coletados. Se o processo não tem a Cotação, leva a adicioná-la. Com preços, vale o motivo do servidor.
+- **Cada documento tem o seu editor:** ir direto de um a outro abria o segundo na seção em que o primeiro estava.

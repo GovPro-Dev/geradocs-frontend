@@ -181,6 +181,7 @@ describe("processo novo a partir do antigo: a identificação", () => {
     const numero = screen.getByLabelText(/Número do Processo no Órgão/)
 
     await userEvent.type(numero, " 004321/2025-a ")
+    await userEvent.tab()
     expect(
       screen.getByText("O processo novo precisa de outro número no órgão: 004321/2025-A é o do processo antigo."),
     ).toBeInTheDocument()
@@ -197,6 +198,7 @@ describe("processo novo a partir do antigo: a identificação", () => {
     renderizar(<ProcessoNovo />)
     await userEvent.click(await screen.findByRole("button", { name: /Continuar/ }))
     await userEvent.clear(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/))
+    await userEvent.tab()
 
     expect(screen.getByText("Preencha o Objeto da Demanda para continuar.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()

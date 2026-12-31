@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
+import { FalhaDaSecaoDeValor } from "@/components/documentos/falha-da-secao-de-valor"
 import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
@@ -15,6 +16,7 @@ import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-proces
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
+import { ApiError } from "@/lib/api/auth-client"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
 import { BLOCOS_DEPOIS_DAS_SECOES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
@@ -37,8 +39,8 @@ import {
   useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
 import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
-import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
-import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
+import { fontesDaIa, usaPesquisaDePrecos } from "@/lib/documentos/fontes-da-ia"
+import { rotaDaSecao, rotaDoDocumentoGerado, rotaDoProcesso } from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
@@ -100,6 +102,9 @@ import { CalculoDaQuantidade } from "@/components/documentos/calculo-da-quantida
 import { textoComMemoria } from "@/lib/documentos/quantidade"
 import { dadosPendentes } from "@/lib/documentos/dados-do-orgao"
 
+/** Preços Coletados, na Cotação. */
+const SECAO_DOS_PRECOS = "3"
+
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
   "Em andamento": { dot: "bg-status-progress-dot", chip: "bg-tint-royal-bg text-royal-hover" },
@@ -155,7 +160,16 @@ const mesmaOrigem = (usada: OrigemUsada, origem: { documento: TipoDocumento; sec
 const PARAMETRO_DA_SECAO = "secao"
 const PARAMETRO_DO_APONTAMENTO = "apontamento"
 
-export default function EditorDocumento() {
+/**
+ * Cada documento tem o seu editor (decisão 212). Indo direto de um a outro, o Next mantém a tela montada, e a seção
+ * aberta do primeiro sobrava no segundo. Ao desmontar, o texto por salvar segue pela gravação da saída.
+ */
+export default function PaginaDoEditor() {
+  const searchParams = useSearchParams()
+  return <EditorDocumento key={`${searchParams.get("id")}/${searchParams.get("tipo")}`} />
+}
+
+function EditorDocumento() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const showToast = useToast()
@@ -221,6 +235,8 @@ export default function EditorDocumento() {
   })
   const orientacaoDaSecao =
     orientacao.secao === activeSection ? orientacao : { secao: activeSection, texto: "", avisos: [] }
+  // A seção de valor que a IA não escreveu, com o motivo do servidor (decisão 212).
+  const [falhaDeValor, setFalhaDeValor] = useState<{ secao: string; mensagem: string } | null>(null)
   const [fontesDoRascunho, setFontesDoRascunho] = useState<RascunhoEtpComFontes | null>(null)
   /*
     A última escrita automática na seção, da IA ou sem IA (§114). Enquanto o
@@ -867,6 +883,8 @@ export default function EditorDocumento() {
     // o mesmo contexto — preços, PCA, mercado, lacunas e evidências.
     const orientacaoDoPedido = orientacaoComDados ?? orientacaoDaSecao.texto
     const texto = orientacaoDoPedido.trim() ? orientacaoDoPedido : undefined
+    const secaoDeValor = usaPesquisaDePrecos(tipo, active, documento.data?.estrutura.codigoDoModelo !== undefined)
+    setFalhaDeValor(null)
     gerar.mutate(
       { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
       {
@@ -880,6 +898,11 @@ export default function EditorDocumento() {
           // tem culpa.
           if (ehLimiteDaIa(erro)) return
           const mensagem = erro.message || "Não foi possível gerar o rascunho. Tente novamente."
+          // Só o texto recusado pode ser falta de preço: serviço fora do ar ou ocupado é outra coisa.
+          if (secaoDeValor && erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
+            setFalhaDeValor({ secao: secaoId, mensagem })
+            return
+          }
           if (texto) setOrientacao({ secao: secaoId, texto, avisos: [], erro: mensagem })
           else showToast(mensagem)
         },
@@ -1479,7 +1502,7 @@ export default function EditorDocumento() {
                 />
               </>
             ) : !naEtapaFinal && active ? (
-              <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
+              <SectionBlock hint={active.hint ?? ""}>
                 {active.desvioDaMinuta && (
                   <div className="mb-3">
                     <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
@@ -1510,6 +1533,21 @@ export default function EditorDocumento() {
               </SectionBlock>
             ) : null}
           </div>
+          {!naEtapaFinal && !encerrado && falhaDeValor && falhaDeValor.secao === active?.id ? (
+            <div role="status" className="mt-3 empty:hidden">
+              <FalhaDaSecaoDeValor
+                processoId={processoId}
+                mensagem={falhaDeValor.mensagem}
+                comCotacao={processo.data.documentos.includes("Cotação")}
+                onIrParaPrecos={() =>
+                  tipo === "Cotação"
+                    ? trocarSecao(SECAO_DOS_PRECOS)
+                    : router.push(rotaDaSecao(processoId, "Cotação", SECAO_DOS_PRECOS))
+                }
+                onIrParaProcesso={() => router.push(rotaDoProcesso(processoId))}
+              />
+            </div>
+          ) : null}
 
           {/*
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo

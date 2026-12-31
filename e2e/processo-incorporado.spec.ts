@@ -72,13 +72,15 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
   await page.getByPlaceholder(/Aquisição de 150 microcomputadores/).fill("Carteiras e mesas")
 
   const continuar = page.getByRole("button", { name: /Continuar/ })
-  await expect(page.getByText("Informe o número do processo no órgão: o processo incorporado precisa dele.")).toBeVisible()
-  await expect(page.getByText("Informe a data de abertura do processo no órgão.")).toBeVisible()
+  // Nada em vermelho antes da hora: uma linha diz o que falta (decisão 212).
+  await expect(page.getByText("Falta preencher: Número do Processo no Órgão e Data de Abertura no Órgão.")).toBeVisible()
+  await expect(page.getByText("Informe a data de abertura do processo no órgão.")).toHaveCount(0)
   await expect(continuar).toBeDisabled()
 
   await page.getByLabel(/Número do Processo no Órgão/).fill("004521/2025")
   const abertura = page.getByLabel(/Data de Abertura no Órgão/)
   await abertura.fill("2021-03-31")
+  await abertura.blur()
   await expect(page.getByText(/não pode ser anterior a 01\/04\/2021/)).toBeVisible()
   await expect(continuar).toBeDisabled()
   await abertura.fill("2099-01-01")
@@ -97,12 +99,13 @@ test("incorpora pelo assistente: número e abertura obrigatórios, e o processo 
   await expect(page.getByText(/Sem arquivo, ficam para elaborar na plataforma/)).toBeVisible()
   await page.getByRole("button", { name: "Incorporar Processo →" }).click()
 
-  await expect(page).toHaveURL(/\/processos\/?$/)
+  await expect(page).toHaveURL(/\/processos\/detalhe\/?\?id=/)
   await expect.poll(() => criados.length).toBe(1)
   expect(criados[0]).toContain('"origin":"IMPORTED"')
   expect(criados[0]).toContain('"externalOpenedOn":"2025-10-07"')
   expect(criados[0]).toContain('"externalProtocolNumber":"004521/2025"')
   // Na lista, o incorporado se distingue pela etiqueta.
+  await page.goto(rota("/processos"))
   const linha = page.getByRole("row", { name: /PROC-2026-000008/ })
   await expect(linha.getByText("Incorporado", { exact: true })).toBeVisible()
 })
