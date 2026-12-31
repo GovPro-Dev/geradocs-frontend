@@ -1292,6 +1292,7 @@ describe("propostas de IA (ADR-066)", () => {
           return HttpResponse.json({
             documentType: "ETP", sectionCode: "3", content: "Festa.\n- 150 mesas.", proposalId: "p-3",
             suggestions: ["150 mesas."],
+            missingData: [{ what: "Convidados", why: "define as mesas", who: "cerimonial", where: "lista" }],
           })
         },
       ),
@@ -1302,6 +1303,10 @@ describe("propostas de IA (ADR-066)", () => {
 
     expect(corpo).toMatchObject({ draft: "Festa.", mode: "COMPLETE" })
     expect(rascunho.sugestoes).toEqual(["150 mesas."])
+    // O que só o órgão sabe vem fora do texto (decisão 202).
+    expect(rascunho.dadosQueFaltam).toEqual([
+      { dado: "Convidados", porQue: "define as mesas", quemInforma: "cerimonial", ondeAchar: "lista" },
+    ])
   })
 
   it("salvar leva as sugestões conferidas, e a seção traz as que faltam conferir (ADR 188)", async () => {
@@ -1354,11 +1359,12 @@ describe("propostas de IA (ADR-066)", () => {
     const { salvarSecao } = await carregarClienteLimpo()
 
     const documento = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { aprovar: true })
-    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { validacaoTecnica: "" })
+    const semObjeto = await salvarSecao(PROCESSO, "ETP", "1", "Texto.", undefined, undefined, [], { validacaoTecnica: "", dadosResolvidos: ["Convidados"] })
 
     expect(corpos[0]).toMatchObject({ approve: true })
     expect(corpos[0]).not.toHaveProperty("technicalReview")
-    expect(corpos[1]).toMatchObject({ technicalReview: "" })
+    expect(corpos[0]).not.toHaveProperty("resolvedData")
+    expect(corpos[1]).toMatchObject({ technicalReview: "", resolvedData: ["Convidados"] })
     expect(corpos[1]).not.toHaveProperty("approve")
     expect(documento.verificacao).toEqual({ completo: false, objeto: "O objeto não corresponde." })
     expect(semObjeto.verificacao).toEqual({ completo: false })
