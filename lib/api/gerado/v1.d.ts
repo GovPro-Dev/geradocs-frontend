@@ -7511,7 +7511,10 @@ export interface components {
             item: components["schemas"]["PublicPriceItemView"];
             /** @enum {string} */
             kind?: "MATERIAL" | "SERVICE";
+            /** @enum {string} */
+            live?: "ANSWERED" | "PENDING" | "UNAVAILABLE";
             near?: components["schemas"]["MunicipalityView"];
+            otherStates: boolean;
             query: string;
             /** Format: date */
             registriesSince?: string;
@@ -7731,6 +7734,7 @@ export interface components {
         SupplierSuggestionsResponse: {
             indexEmpty: boolean;
             nearCity?: string;
+            pending: boolean;
             suppliers: components["schemas"]["SuggestedSupplier"][];
         };
         Target: {

@@ -78,6 +78,8 @@ export interface SugestoesDeFornecedores {
   fornecedores: FornecedorSugerido[];
   /** O índice do PNCP ainda não foi carregado neste ambiente. */
   indiceVazio: boolean;
+  /** O PNCP ainda está respondendo: a mesma pergunta, daqui a pouco, traz o resto (§210). */
+  pendente: boolean;
   perto: string | null;
 }
 
@@ -251,6 +253,7 @@ export async function sugerirFornecedores(processoId: string, itemId: string): P
   );
   return {
     indiceVazio: sugestoes.indexEmpty,
+    pendente: sugestoes.pending === true,
     perto: sugestoes.nearCity ?? null,
     fornecedores: sugestoes.suppliers.map((fornecedor) => ({
       nome: fornecedor.name,

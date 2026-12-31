@@ -2386,6 +2386,8 @@ export function useFornecedoresSugeridos(processoId: string, itemId: string, lig
     queryFn: () => sugerirFornecedores(processoId, itemId),
     enabled: ligada && processoId !== "" && itemId !== "",
     staleTime: 5 * 60 * 1000,
+    refetchInterval: ({ state }) =>
+      state.status === "error" ? false : intervaloDaSugestao(state.data?.pendente, state.dataUpdateCount),
   })
 }
 
@@ -2395,6 +2397,9 @@ export function useFornecedoresSugeridos(processoId: string, itemId: string, lig
  * <p>Só sai quando o servidor pede: `filtros` nulo é a tela ainda sem busca. `vez` muda a cada clique em
  * Buscar, para o mesmo filtro voltar ao servidor da API, que responde da cópia quando a tem. A fonte fora do
  * ar vem na resposta, e não em erro: por isso não há nova tentativa automática.
+ *
+ * <p>Enquanto o PNCP consultado na hora responde (§210), a mesma busca é relida sozinha. A releitura que falha
+ * é tentada de novo e, se não der, fica o que já veio.
  */
 export function useBuscaDePrecos(
   processoId: string,
@@ -2403,8 +2408,9 @@ export function useBuscaDePrecos(
   vez: number,
 ) {
   const queryClient = useQueryClient()
+  const queryKey = chaves.buscaDePrecos(processoId, itemId, filtros, vez)
   return useQuery({
-    queryKey: chaves.buscaDePrecos(processoId, itemId, filtros, vez),
+    queryKey,
     // Os filtros com código são da busca no Compras.gov.br; sem ele, da busca por texto no índice do PNCP (§171).
     queryFn: () =>
       (filtros !== null && "codigo" in filtros
@@ -2416,8 +2422,12 @@ export function useBuscaDePrecos(
         void queryClient.invalidateQueries({ queryKey: chaves.buscasRealizadas(processoId) })
       }),
     enabled: filtros !== null && itemId !== "",
-    retry: false,
+    retry: (falhas) => falhas < 3 && queryClient.getQueryData(queryKey) !== undefined,
     staleTime: Infinity,
+    refetchInterval: ({ state }) =>
+      state.status === "error"
+        ? false
+        : intervaloDaSugestao(state.data?.texto?.aoVivo === "PENDING", state.dataUpdateCount),
   })
 }
 
