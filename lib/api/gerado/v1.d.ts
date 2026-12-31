@@ -612,6 +612,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["analyse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -2914,6 +2930,15 @@ export interface components {
         AiStatusResponse: {
             available: boolean;
         };
+        AnalyseProcurementPathsRequest: {
+            description: string;
+            estimatedValue?: number;
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            soleSupplier?: boolean;
+            usualStandard?: boolean;
+            yearSpend?: number;
+        };
         AnnexVersionResponse: {
             /** @enum {string} */
             documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
@@ -3417,6 +3442,7 @@ export interface components {
             objectNature?: "GOODS" | "SERVICES" | "SERVICES_WITH_DEDICATED_LABOR" | "WORKS_AND_ENGINEERING";
             /** @enum {string} */
             origin?: "IMPORTED" | "NATIVE";
+            pathJustification?: string;
             urgency: boolean;
         };
         CreateUserRequest: {
@@ -4889,6 +4915,37 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             reason?: string;
+        };
+        ProcurementPath: {
+            conditions: string[];
+            legalBasis: string;
+            /** @enum {string} */
+            modality: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            reason: string;
+            /** @enum {string} */
+            status: "APPLICABLE" | "CONDITIONAL" | "MISSING_INFORMATION" | "NOT_APPLICABLE";
+        };
+        ProcurementPathKind: {
+            /** @enum {string} */
+            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            label: string;
+        };
+        ProcurementPathQuestion: {
+            /** @enum {string} */
+            code: "ESTIMATED_VALUE" | "KIND" | "SOLE_SUPPLIER" | "USUAL_STANDARD" | "YEAR_SPEND";
+            text: string;
+        };
+        ProcurementPathsResponse: {
+            checks: string[];
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kindSuggested: boolean;
+            kinds: components["schemas"]["ProcurementPathKind"][];
+            paths: components["schemas"]["ProcurementPath"][];
+            questions: components["schemas"]["ProcurementPathQuestion"][];
+            /** @enum {string} */
+            recommended?: "ACCREDITATION" | "AUCTION" | "COMPETITION" | "COMPETITIVE_DIALOGUE" | "CONTEST" | "DIRECT_AWARD_ARTICLE_75" | "ELECTRONIC_AUCTION" | "SOLE_SOURCE";
+            soleSupplier?: boolean;
         };
         ProcurementProcessResponse: {
             /** Format: date-time */
@@ -7036,6 +7093,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    analyse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyseProcurementPathsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProcurementPathsResponse"];
                 };
             };
         };

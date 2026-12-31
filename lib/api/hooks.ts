@@ -1,6 +1,6 @@
 "use client"
 
-import { keepPreviousData, type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, skipToken, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 // O envio igual, em curso, não sai duas vezes: o duplo clique não grava em dobro.
@@ -130,6 +130,7 @@ import {
   type CalculoDaQuantidade,
   type DadosDaQuantidade,
 } from "@/lib/api/quantidade-client"
+import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
 import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
@@ -231,6 +232,7 @@ export const chaves = {
   dotacoes: (id: string) => ["dotacoes", id] as const,
   coletas: (id: string) => ["coletas", id] as const,
   alternativasMercado: (id: string) => ["alternativas-mercado", id] as const,
+  caminhos: (necessidade: Necessidade | null) => ["caminhos", necessidade] as const,
   revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
   calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
@@ -1930,6 +1932,19 @@ export function useRetirarCalculoDaQuantidade(processoId: string) {
 }
 
 /** A última revisão do ETP inteiro (decisão 205). Relida ao abrir a etapa: o texto pode ter mudado desde ela. */
+/**
+ * Os caminhos que cabem para a necessidade (decisão 206). Nula desliga. A análise anterior fica na tela enquanto a nova
+ * não chega: responder uma pergunta não pode apagar a lista.
+ */
+export function useAnaliseDosCaminhos(necessidade: Necessidade | null) {
+  return useQuery({
+    queryKey: chaves.caminhos(necessidade),
+    queryFn: necessidade === null ? skipToken : () => analisarCaminhos(necessidade),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })
+}
+
 export function useRevisaoDoEtp(processoId: string) {
   return useQuery({
     queryKey: chaves.revisaoDoEtp(processoId),

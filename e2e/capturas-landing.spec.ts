@@ -167,6 +167,7 @@ test.describe.configure({ mode: "serial" })
 test("etapa 1: abrir o processo", async ({ page }) => {
   await prepararApp(page)
   await page.goto(rota("/processos/novo"))
+  await page.getByRole("button", { name: "Já Sei o Caminho" }).click()
   await fotografar(page, "abertura", page.getByText("Pregão Eletrônico", { exact: true }).first())
 })
 
