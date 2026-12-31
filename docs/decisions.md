@@ -2166,3 +2166,12 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Confirmado por você"** quando o item escolhido está no plano; "Informado por você" continua para o que o plano anexado não traz.
 - **Sem item correspondente**, "Preencher com dados do processo" escreve o registro da busca, com data, plano e termos, e deixa o motivo da ausência para o servidor.
 - **O plano sem numeração** mostra a descrição, sem "item" vazio.
+
+## 205. O ETP é revisado inteiro, e a revisão aponta em vez de reescrever (30/12/2026)
+
+- **Contexto:** "Revisar com IA" ia seção por seção. No teste do manual da inteligência, ela disse "0 com sugestão, 13 sem alteração" num ETP com contradição entre seções. O back-end passou a ter uma chamada que lê o documento inteiro (ADR-196 de lá).
+- **Painel "Revisão do ETP com IA"** (`RevisaoDoEtp`), na etapa final e só no ETP. Cada apontamento traz seção, trecho, problema, gravidade e o que fazer. A última revisão fica gravada e volta ao recarregar.
+- **O crítico em aberto segura a aprovação da seção.** A válvula é "Não Se Aplica", com o motivo, que vai para a trilha. "Reabrir Apontamento" desfaz.
+- **"Sem apontamento" vem com o que foi verificado.** Quando a IA não diz, a tela pede para conferir a seção.
+- **Texto que mudou depois da revisão** aparece como "Texto Alterado", e a tela pede revisar de novo.
+- **A revisão por seção sai do ETP** e continua nos outros documentos. "Atender Apontamentos" continua em todos, e no ETP só aparece quando há apontamento de parecer em aberto.
