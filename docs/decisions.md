@@ -2149,3 +2149,12 @@ No reteste de tela em produção de 15/12/2026, sete em cada dez "Gerar com IA" 
 - **"Já Está Resolvido"** tira o dado da lista: na hora, com o texto gravado; no próximo salvamento, com texto por salvar.
 - **Nada trava.** A seção pode ser aprovada com dado em aberto, e a conclusão do ETP passa a ser "adequada com condicionantes".
 - **A resposta não é guardada como campo do processo.** Ela entra no texto da seção. Os números da quantidade ganham formulário próprio na próxima etapa.
+
+## 203. A quantidade do ETP é calculada na seção 4, com os números que o servidor informa (30/12/2026)
+
+- **Contexto:** a seção da quantidade respondia que o processo não tinha os dados. O back-end passou a ter a biblioteca de métodos e a fazer a conta (ADR-193 de lá).
+- **Painel "Cálculo da Quantidade"** (`CalculoDaQuantidade`), só na seção 4 do ETP e recolhido. O método vem sugerido pelo objeto e pode ser trocado. Cada local tem os seus números; a fonte e o período são de cada dado, uma vez só.
+- **A tela não calcula.** Manda os dados e mostra os passos, o total ou o que falta. Campo em branco não vira zero.
+- **"Levar a Memória ao Texto"** escreve a memória pronta, sem IA, com o "Desfazer" de sempre. Levar de novo troca a memória anterior e preserva o resto do texto.
+- **Usar é opcional.** Quem já tem a memória escreve direto na seção. Cálculo começado e incompleto segura a aprovação da seção; "Retirar o Cálculo" desfaz isso.
+- **Com a API anterior, sem a rota, o painel não aparece.**

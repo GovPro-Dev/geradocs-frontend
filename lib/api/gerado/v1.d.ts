@@ -2452,6 +2452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-processes/{processId}/quantity-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQuantityEstimate"];
+        put: operations["saveQuantityEstimate"];
+        post?: never;
+        delete: operations["removeQuantityEstimate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes/{processId}/restart": {
         parameters: {
             query?: never;
@@ -4917,6 +4933,72 @@ export interface components {
             marginLeftMm: number;
             marginRightMm: number;
             marginTopMm: number;
+        };
+        QuantityEstimateRequest: {
+            margin?: number;
+            marginReason?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            places: components["schemas"]["QuantityPlaceRequest"][];
+            sources: {
+                [key: string]: string;
+            };
+            unit?: string;
+        };
+        QuantityEstimateResponse: {
+            estimate?: components["schemas"]["QuantityEstimateView"];
+            methods: components["schemas"]["QuantityMethodView"][];
+            /** @enum {string} */
+            suggested: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+        };
+        QuantityEstimateView: {
+            closing: string[];
+            margin?: number;
+            marginReason?: string;
+            memory?: string;
+            /** @enum {string} */
+            method: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            missing: string[];
+            places: components["schemas"]["QuantityPlaceView"][];
+            results: components["schemas"]["QuantityPlaceResult"][];
+            sources: {
+                [key: string]: string;
+            };
+            total?: string;
+            unit?: string;
+        };
+        QuantityMethodView: {
+            /** @enum {string} */
+            code: "CLEANING" | "COMPUTERS" | "CONSUMPTION" | "ENGINEERING" | "MEDICINES" | "SERVED_DEMAND" | "SOFTWARE" | "VEHICLES";
+            formula: string;
+            label: string;
+            rationale: string;
+            unit: string;
+            variables: components["schemas"]["QuantityVariableView"][];
+        };
+        QuantityPlaceRequest: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityPlaceResult: {
+            name: string;
+            steps: string[];
+        };
+        QuantityPlaceView: {
+            name: string;
+            values: {
+                [key: string]: number;
+            };
+        };
+        QuantityVariableView: {
+            code: string;
+            label: string;
+            percent: boolean;
+            unit: string;
+            whereFound: string;
+            zeroAllowed: boolean;
         };
         Reach: {
             /** Format: int32 */
@@ -10495,6 +10577,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PcaVerificationResponse"];
+                };
+            };
+        };
+    };
+    getQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    saveQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuantityEstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
+                };
+            };
+        };
+    };
+    removeQuantityEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuantityEstimateResponse"];
                 };
             };
         };

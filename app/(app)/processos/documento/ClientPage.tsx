@@ -80,6 +80,8 @@ import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
 import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
 import { DadosDoOrgao } from "@/components/documentos/dados-do-orgao"
+import { CalculoDaQuantidade } from "@/components/documentos/calculo-da-quantidade"
+import { textoComMemoria } from "@/lib/documentos/quantidade"
 import { dadosPendentes } from "@/lib/documentos/dados-do-orgao"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
@@ -731,6 +733,15 @@ export default function EditorDocumento() {
     if (!naoGravado && !rascunhoDaIaPendente) salvar.mutate({ ...gravacaoDa(active), dadosResolvidos: dados })
   }
 
+  /** A memória do cálculo entra no texto como escrita sem IA, com o "Desfazer" (decisão 203). */
+  const levarMemoria = (memoria: string) => {
+    if (!active) return
+    const escrito = textoComMemoria(rascunho, memoria)
+    setEscrita({ secao: active.id, anterior: rascunho, escrito, rotulo: "Cálculo", ia: false })
+    setRascunho(escrito)
+    showToast("Memória de cálculo levada ao texto. Confira e salve.")
+  }
+
   const gerarComIa = (completar: boolean, orientacaoComDados?: string) => {
     if (!active) return
     if (gerandoRascunho) return
@@ -1287,6 +1298,9 @@ export default function EditorDocumento() {
               orientacao={orientacaoDaSecao.texto}
               onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
             />
+          ) : null}
+          {!naEtapaFinal && active?.id === "4" && active.verificacao ? (
+            <CalculoDaQuantidade processoId={processoId} onLevarAoTexto={levarMemoria} />
           ) : null}
           {local.recuperado && !naEtapaFinal ? (
             <RascunhoRecuperado recuperado={local.recuperado} onDescartar={descartarRecuperado} className="mb-3" />

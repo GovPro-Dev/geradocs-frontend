@@ -6076,6 +6076,218 @@
         "required" : [ "bodySizePt", "font", "footerText", "headerText", "headingSizePt", "lineHeight", "marginBottomMm", "marginLeftMm", "marginRightMm", "marginTopMm" ],
         "type" : "object"
       },
+      "QuantityEstimateRequest" : {
+        "properties" : {
+          "margin" : {
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "marginReason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "method" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "places" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceRequest"
+            },
+            "maxItems" : 40,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "sources" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "unit" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "method", "places", "sources" ],
+        "type" : "object"
+      },
+      "QuantityEstimateResponse" : {
+        "properties" : {
+          "estimate" : {
+            "$ref" : "#/components/schemas/QuantityEstimateView"
+          },
+          "methods" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityMethodView"
+            },
+            "type" : "array"
+          },
+          "suggested" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "methods", "suggested" ],
+        "type" : "object"
+      },
+      "QuantityEstimateView" : {
+        "properties" : {
+          "closing" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "margin" : {
+            "type" : "number"
+          },
+          "marginReason" : {
+            "type" : "string"
+          },
+          "memory" : {
+            "type" : "string"
+          },
+          "method" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "missing" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "places" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceView"
+            },
+            "type" : "array"
+          },
+          "results" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityPlaceResult"
+            },
+            "type" : "array"
+          },
+          "sources" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "closing", "method", "missing", "places", "results", "sources" ],
+        "type" : "object"
+      },
+      "QuantityMethodView" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "CLEANING", "COMPUTERS", "CONSUMPTION", "ENGINEERING", "MEDICINES", "SERVED_DEMAND", "SOFTWARE", "VEHICLES" ],
+            "type" : "string"
+          },
+          "formula" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "rationale" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "variables" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuantityVariableView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "code", "formula", "label", "rationale", "unit", "variables" ],
+        "type" : "object"
+      },
+      "QuantityPlaceRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 160,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "values" : {
+            "additionalProperties" : {
+              "type" : "number"
+            },
+            "type" : "object"
+          }
+        },
+        "required" : [ "name", "values" ],
+        "type" : "object"
+      },
+      "QuantityPlaceResult" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "steps" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "name", "steps" ],
+        "type" : "object"
+      },
+      "QuantityPlaceView" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "values" : {
+            "additionalProperties" : {
+              "type" : "number"
+            },
+            "type" : "object"
+          }
+        },
+        "required" : [ "name", "values" ],
+        "type" : "object"
+      },
+      "QuantityVariableView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "boolean"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "whereFound" : {
+            "type" : "string"
+          },
+          "zeroAllowed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "code", "label", "percent", "unit", "whereFound", "zeroAllowed" ],
+        "type" : "object"
+      },
       "Reach" : {
         "properties" : {
           "conditioning" : {
@@ -15662,6 +15874,93 @@
           }
         },
         "tags" : [ "pca-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/quantity-estimate" : {
+      "delete" : {
+        "operationId" : "removeQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
+      },
+      "get" : {
+        "operationId" : "getQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveQuantityEstimate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuantityEstimateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuantityEstimateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quantity-estimate-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/restart" : {
