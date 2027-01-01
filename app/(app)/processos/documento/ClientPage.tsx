@@ -2,12 +2,12 @@
 
 import Link from "next/link"
 import { notFound, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
 import { FalhaDaSecaoDeValor, TextoRecusado } from "@/components/documentos/falha-da-secao-de-valor"
-import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
+import { PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -89,8 +89,8 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
-import { AlternativasPropostas } from "@/components/documentos/alternativas-propostas"
-import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { LevantamentoDeMercado } from "@/components/documentos/levantamento-de-mercado"
+import { exemplosNaSecao } from "@/components/documentos/painel-alternativas-mercado"
 import {
   foiDispensada,
   foiRetificado,
@@ -1036,6 +1036,16 @@ function EditorDocumento() {
     ...(active ? { chaveDasTabelas: `tabela:${processoId}:${tipo}:${active.id}` } : {}),
   }
 
+  /** No Levantamento de Mercado, o campo é o terceiro passo (§217). */
+  const comLevantamento = (campo: ReactNode) =>
+    active?.painel === "ata" ? (
+      <LevantamentoDeMercado processoId={processoId} encerrado={encerrado} temTexto={rascunho.trim() !== ""}>
+        {campo}
+      </LevantamentoDeMercado>
+    ) : (
+      campo
+    )
+
   return (
     <SomenteLeitura value={encerrado}>
     <NavegacaoDaPesquisa
@@ -1510,35 +1520,37 @@ function EditorDocumento() {
                 />
               </>
             ) : !naEtapaFinal && active ? (
-              <SectionBlock hint={active.hint ?? ""}>
-                {active.desvioDaMinuta && (
-                  <div className="mb-3">
-                    <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+              comLevantamento(
+                <SectionBlock hint={active.hint ?? ""}>
+                  {active.desvioDaMinuta && (
+                    <div className="mb-3">
+                      <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+                    </div>
+                  )}
+                  {/*
+                    O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
+                    dos painéis (§112). A seção concluída também os mostra: era só
+                    aqui que o texto da minuta ficava fora de alcance (§114).
+                  */}
+                  <div className="flex flex-col gap-3">
+                    <CampoDaSecao
+                      ref={campoDoTexto}
+                      texto={rascunho}
+                      onChange={setRascunho}
+                      rows={6}
+                      ariaLabel={active.titulo}
+                      placeholder="Preencha o conteúdo desta seção..."
+                    />
+                    <CaminhosDaSecao
+                      gerando={gerandoRascunho}
+                      onGerarComIa={handleGerarIA}
+                      texto={rascunho}
+                      setTexto={setRascunho}
+                      preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
+                    />
                   </div>
-                )}
-                {/*
-                  O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
-                  dos painéis (§112). A seção concluída também os mostra: era só
-                  aqui que o texto da minuta ficava fora de alcance (§114).
-                */}
-                <div className="flex flex-col gap-3">
-                  <CampoDaSecao
-                    ref={campoDoTexto}
-                    texto={rascunho}
-                    onChange={setRascunho}
-                    rows={6}
-                    ariaLabel={active.titulo}
-                    placeholder="Preencha o conteúdo desta seção..."
-                  />
-                  <CaminhosDaSecao
-                    gerando={gerandoRascunho}
-                    onGerarComIa={handleGerarIA}
-                    texto={rascunho}
-                    setTexto={setRascunho}
-                    preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
-                  />
-                </div>
-              </SectionBlock>
+                </SectionBlock>
+              )
             ) : null}
           </div>
           {!naEtapaFinal && !encerrado && recusa && recusa.secao === active?.id ? (
@@ -1593,11 +1605,6 @@ function EditorDocumento() {
               onTextoChange={(texto) => setRascunho(semLinhasEmBranco(texto))}
             />
           )}
-
-          {/* A adesão à ATA e as alternativas de mercado são ferramentas distintas da seção V. */}
-          {active?.painel === "ata" && !encerrado && <PainelATA processoId={processoId} />}
-          {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
-          {active?.painel === "ata" && <AlternativasPropostas processoId={processoId} />}
 
           {/*
             As seções da Cotação. A pesquisa de preços é uma só: fontes, preços

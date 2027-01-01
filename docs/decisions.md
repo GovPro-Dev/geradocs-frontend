@@ -2650,3 +2650,11 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **A revisão tem uma lista só,** O Que Conferir no Documento, com o que eram cinco blocos. O aviso de coerência sai da lista quando a divergência ou a origem que mudou já mostra o mesmo dado na mesma seção; na dúvida, fica. No editor da seção ele continua.
 - **Uma revisão com IA por documento.** Onde existe a do documento inteiro, melhorar o texto seção a seção fica em Mais Opções. A seção sem texto é contada na revisão e nomeada só em "falta preencher".
 - **`MenuDeOpcoes`** é o menu de todo botão com mais de uma forma.
+
+## 217. Levantamento de Mercado em três passos (31/12/2026)
+
+- **Três passos à vista:** Levantar as Alternativas, Escolher Uma, Escrever o Texto. Orientam e não travam: Escrever Agora abre o campo antes da escolha. Com texto na seção ou solução escolhida, ele já vem aberto, e uma vez aberto não se fecha.
+- **Adicionar Alternativa** reúne Buscar Compras Parecidas, Aderir a uma Ata e Escrever por Conta Própria. Passar de um para outro não perde o que foi digitado nem a ata lida. O quadro "A solução proposta é Adesão de ATA?" saiu.
+- **A leitura da ata cria a alternativa.** Guardar registra a adesão com o que a pessoa conferiu no formulário, sem escolhê-la. A mesma ata volta para a alternativa dela, e quem quiser guarda em outra que já exista. Guardada, a leitura se recolhe. Se guardar falhar depois de criar, a nova tentativa usa a criada.
+- **Um botão de IA por momento:** Propor Alternativas até a escolha; depois, Gerar com IA. Propor outras continua em Adicionar Alternativa, e a proposta sem resposta não some da tela.
+- **Sem IA ou com a leitura recusada,** a tela diz como registrar a adesão à mão.

@@ -33,6 +33,7 @@ export function MenuDeOpcoes({
   title,
   className = "",
   alinhar = "esquerda",
+  lado = "cima",
 }: {
   rotulo: string
   icone?: ReactNode
@@ -44,6 +45,8 @@ export function MenuDeOpcoes({
   className?: string
   /** O lado do botão em que o menu encosta. */
   alinhar?: "esquerda" | "direita"
+  /** Para que lado o menu abre. */
+  lado?: "cima" | "baixo"
 }) {
   const [aberto, setAberto] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
@@ -101,7 +104,7 @@ export function MenuDeOpcoes({
           id={menuId}
           role="menu"
           aria-label={rotulo}
-          className={`absolute bottom-full z-20 mb-1.5 flex min-w-72 flex-col rounded-md border border-border bg-surface py-1 max-xs:w-full ${alinhar === "direita" ? "right-0" : "left-0"}`}
+          className={`absolute z-20 ${lado === "cima" ? "bottom-full mb-1.5" : "top-full mt-1.5"} flex min-w-72 flex-col rounded-md border border-border bg-surface py-1 max-xs:w-full ${alinhar === "direita" ? "right-0" : "left-0"}`}
         >
           {opcoes.map((opcao) => (
             <button

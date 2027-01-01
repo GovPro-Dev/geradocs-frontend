@@ -58,6 +58,10 @@ describe("a marca no próprio texto (decisão 216)", () => {
     expect(sugestoesEmOrdem(texto, dentro)).toEqual(["Garantia de 12 meses.", "12 meses"])
   })
 
+  it("começando juntas, fica a mais longa", () => {
+    expect(marcasNoTexto(texto, ["Prazo de 30", "Prazo de 30 dias."])[0]?.sugestao).toBe("Prazo de 30 dias.")
+  })
+
   it("sem o trecho no texto não há marca, e ele vai para o fim da ordem", () => {
     expect(marcasNoTexto(texto, ["2 garçons.", " "])).toEqual([])
     expect(sugestoesEmOrdem(texto, ["2 garçons.", "Prazo de 30 dias."])).toEqual(["Prazo de 30 dias.", "2 garçons."])
