@@ -52,6 +52,8 @@ export interface PlanoPca {
    * oferecer o download deles prometeria o que não existe.
    */
   arquivoGuardado: boolean;
+  /** O que conferir depois de importar: abas de fora, linhas sem número. Só vem na resposta da importação. */
+  avisos: string[];
 }
 export interface AchadoDoPca {
   demanda: string;
@@ -138,6 +140,7 @@ interface PlanoApi {
   indexedItems: number;
   importedBy: string;
   fileStored: boolean;
+  warnings?: string[];
 }
 
 interface VerificacaoApi {
@@ -184,6 +187,7 @@ function mapearPlano(plano: PlanoApi): PlanoPca {
     itensIndexados: plano.indexedItems,
     importadoPor: plano.importedBy,
     arquivoGuardado: plano.fileStored,
+    avisos: plano.warnings ?? [],
   };
 }
 

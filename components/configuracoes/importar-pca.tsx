@@ -13,8 +13,12 @@ import { baixarPlanoPca } from "@/lib/api/client"
 import { anoBrasilia, formatData, formatarBytes } from "@/lib/format"
 import type { PlanoPca } from "@/lib/api/pca-client"
 
-/** O que a plataforma lê. O XLS antigo é binário e de outro formato. */
-const FORMATOS = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+/** O que a plataforma lê: as planilhas que os órgãos usam (§230). */
+const FORMATOS = [
+  ".xlsx", ".xls", ".ods", ".csv", "text/csv", "application/vnd.ms-excel",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+].join(",")
 
 /**
  * O PCA do órgão: anexar, indexar e ver o que ficou procurável.
@@ -23,8 +27,8 @@ const FORMATOS = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocum
  * separa "guardei o plano" de "a plataforma consegue procurar nele" — e é a
  * busca que a seção do inciso II precisa para demonstrar a previsão.
  *
- * CSV e XLSX — a planilha como ela sai do PNCP, do Excel e do LibreOffice. O
- * que a plataforma não lê está escrito na tela: aceitar PDF e dizer "carregado
+ * A planilha como ela sai do PNCP, do Excel, do LibreOffice e do sistema do
+ * órgão, com as colunas e as abas que ele usa. O que a plataforma não lê está escrito na tela: aceitar PDF e dizer "carregado
  * com sucesso" seria afirmar ter lido um arquivo que ninguém leu.
  *
  * **Um plano por exercício, e todos ficam.** O PCA de um ano descreve o que o
@@ -47,7 +51,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
 
   return (
     <div className="flex flex-col gap-8">
-      <SecaoDaPagina id="importar" titulo="Importar Plano" descricao="XLSX ou CSV. Usado no inciso II do ETP.">
+      <SecaoDaPagina id="importar" titulo="Importar Plano" descricao="Planilha do órgão ou CSV do PNCP. Usado no inciso II do ETP.">
         <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5">
           <div className="flex flex-wrap items-end gap-4">
             <FormField label="Exercício">
@@ -92,8 +96,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
           )}
 
           <p className="m-0 text-xs text-text-muted">
-            Colunas da primeira aba: <code>código</code>, <code>descrição</code>,{" "}
-            <code>unidade</code>, <code>quantidade</code> e <code>valor</code>. CSV com ponto e vírgula.
+            XLSX, XLS, ODS ou CSV, com uma coluna de <code>descrição</code> ou <code>objeto</code>.
           </p>
           {importar.isError && (
             <InfoBanner tone="warning">
@@ -102,6 +105,17 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
               {importar.error instanceof Error
                 ? importar.error.message
                 : "Não foi possível importar o plano."}
+            </InfoBanner>
+          )}
+
+          {importar.data && importar.data.avisos.length > 0 && (
+            <InfoBanner tone="warning">
+              <div className="font-semibold">PCA {importar.data.ano} importado. Confira:</div>
+              <ul className="m-0 mt-1 list-disc pl-5">
+                {importar.data.avisos.map((aviso) => (
+                  <li key={aviso} className="break-words">{aviso}</li>
+                ))}
+              </ul>
             </InfoBanner>
           )}
 

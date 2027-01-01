@@ -6789,12 +6789,18 @@
           "sourceFileName" : {
             "type" : "string"
           },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "year" : {
             "format" : "int32",
             "type" : "integer"
           }
         },
-        "required" : [ "fileStored", "importedAt", "importedBy", "indexedItems", "sourceFileName", "year" ],
+        "required" : [ "fileStored", "importedAt", "importedBy", "indexedItems", "sourceFileName", "warnings", "year" ],
         "type" : "object"
       },
       "PcaSuggestionView" : {

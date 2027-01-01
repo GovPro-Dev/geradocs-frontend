@@ -56,6 +56,7 @@ describe("planoVigente", () => {
       itensIndexados: 247,
       importadoPor: "Maria Costa Andrade",
       arquivoGuardado: true,
+      avisos: [],
     })
   })
 

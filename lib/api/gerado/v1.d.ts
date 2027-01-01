@@ -6093,6 +6093,7 @@ export interface components {
             /** Format: int32 */
             indexedItems: number;
             sourceFileName: string;
+            warnings: string[];
             /** Format: int32 */
             year: number;
         };
