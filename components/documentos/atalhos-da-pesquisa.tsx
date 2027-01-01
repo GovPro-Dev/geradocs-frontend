@@ -73,6 +73,12 @@ export function AtalhosDoMinimo({ itemId, item }: { itemId: string | null; item:
   )
 }
 
+/** Como ir ao pedido a fornecedores. Nulo fora do editor da Cotação e no processo encerrado. */
+export function useIrAoPedido(): (() => void) | null {
+  const navegacao = useContext(Contexto)
+  return navegacao && (() => navegacao.onIr({ para: "pedido" }))
+}
+
 export function PedirAFornecedores() {
   const navegacao = useContext(Contexto)
   if (!navegacao) return null

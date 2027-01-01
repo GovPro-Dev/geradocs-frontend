@@ -54,6 +54,7 @@ import {
 } from "@/lib/dominio/atas";
 import {
   avisoDeAfrouxamento,
+  compativeisPrimeiro,
   casamentoParcial,
   codigoInicial,
   codigoValido,
@@ -93,7 +94,7 @@ const SUGESTOES_A_VISTA = 5;
 
 const IA_SEM_RESPOSTA = "A IA não respondeu agora. A busca segue sem as marcas.";
 const INDICE_SEM_CARGA =
-  "As compras do PNCP ainda não foram carregadas nesta instalação. A busca pelo código e o preço digitado seguem funcionando.";
+  "As compras do PNCP ainda não foram carregadas nesta instalação. A busca pelo código, em Mais Opções, e o preço digitado seguem funcionando.";
 
 /** A busca que liga contratações a uma alternativa do estudo de mercado, em vez de importar preços (§199). */
 export interface LigacaoDaBusca {
@@ -115,8 +116,9 @@ export interface LigacaoDaBusca {
  * cotação não altera a demanda. A marca da IA é sugestão e nunca impede a importação; sem IA, ou com o
  * limite da entidade esgotado, a busca segue sem as marcas.
  *
- * <p>São dois caminhos na mesma tela (§171): pelo código do catálogo, no Compras.gov.br, e pelo texto, nas
- * compras de qualquer ente publicadas no PNCP, com as mais próximas da entidade primeiro.
+ * <p>São dois caminhos na mesma tela (§171): pelo texto, nas compras de qualquer ente publicadas no PNCP, com as mais
+ * próximas da entidade primeiro, e pelo código do catálogo, no Compras.gov.br. A pesquisa abre pelo texto do item e já
+ * busca; o código, os filtros e o Banco de Preços em Saúde ficam em Mais Opções (§218).
  *
  * <p>Pelo texto dá para olhar só as compras com Ata vigente ou só as do próprio órgão (§182). No levantamento de
  * mercado do ETP a busca é essa, sem os outros caminhos.
@@ -130,12 +132,15 @@ export function BuscaDePrecos({
   onFechar,
   fixo,
   itemInicial,
+  doItem: soDoItem = false,
   ligar,
 }: {
   processoId: string;
   onFechar: () => void;
   /** O item do atalho que abriu a busca (§199), ou vazio sem item: a busca recebe o foco, já com ele escolhido. */
   itemInicial?: string | undefined;
+  /** A busca está dentro do item: não há item a escolher. */
+  doItem?: boolean;
   /** Só as Atas vigentes e as compras do próprio órgão, para o ETP. */
   fixo?: "ATAS_E_PROPRIAS";
   ligar?: LigacaoDaBusca;
@@ -152,7 +157,7 @@ export function BuscaDePrecos({
   const itens: { id: string; descricao: string; unidade: string; codigoCatalogo?: string }[] =
     ligar?.itens ?? consolidacao.data?.itensCotados ?? [];
 
-  const [modo, setModo] = useState<ModoDaBusca>(soPeloTexto ? "TEXTO" : "CODIGO");
+  const [modo, setModo] = useState<ModoDaBusca>("TEXTO");
   const porTexto = modo === "TEXTO";
   // O Banco de Preços em Saúde (§176): a mesma busca por código, em outra base e só de material.
   const deSaude = modo === "SAUDE";
@@ -162,8 +167,8 @@ export function BuscaDePrecos({
   // Com um item só não há o que escolher.
   const itemId = itemEscolhido || (itens.length === 1 ? (itens[0]?.id ?? "") : "");
   const item = itens.find((candidato) => candidato.id === itemId);
-  const doItem = item ? codigoInicial(item, coletas.data ?? []) : null;
-  const proposto = deSaude && doItem?.tipo === "SERVICE" ? null : doItem;
+  const codigoDoItem = item ? codigoInicial(item, coletas.data ?? []) : null;
+  const proposto = deSaude && codigoDoItem?.tipo === "SERVICE" ? null : codigoDoItem;
 
   // Nulo enquanto ninguém mexeu: vale o código proposto para o item.
   const [codigoDigitado, setCodigoDigitado] = useState<string | null>(null);
@@ -260,6 +265,26 @@ export function BuscaDePrecos({
     }));
   };
 
+  // Com o item conhecido a pesquisa já começa: o clique que a abriu é o pedido. No ETP e na ligação, quem busca clica.
+  const [buscadoSozinho, setBuscadoSozinho] = useState<string | null>(null);
+  if (!soPeloTexto && porTexto && impedimento === null && buscadoSozinho !== itemId) {
+    setBuscadoSozinho(itemId);
+    buscar();
+  }
+
+  const [maisOpcoes, setMaisOpcoes] = useState(false);
+  // Sem os CNPJs do órgão não há busca: o campo deles não pode ficar escondido.
+  const comOpcoes = soPeloTexto || maisOpcoes || nasDoOrgao;
+  const emUso = [
+    !porTexto,
+    Boolean(tipoEscolhido),
+    Boolean(recorte),
+    uf !== "",
+    esfera !== "",
+    periodo !== "12",
+  ].filter(Boolean).length;
+  const opcoesId = useId();
+
   /** A mesma busca que veio vazia, sem a UF: o que mudou nos campos depois dela não entra. */
   const buscarNoPais = () => {
     setUf("");
@@ -305,14 +330,8 @@ export function BuscaDePrecos({
         </Button>
       </div>
 
-      {!soPeloTexto && (
-        <div>
-          <FilterTabs options={MODOS_DA_BUSCA} active={modo} onChange={trocarDeModo} />
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <FormField label="Item Pesquisado" required>
+      <div className="grid grid-cols-1 items-start gap-4 empty:hidden sm:grid-cols-2">
+        {!soDoItem && <FormField label="Item Pesquisado" required>
           <Dropdown
             value={itemId}
             onChange={trocarDeItem}
@@ -320,16 +339,9 @@ export function BuscaDePrecos({
             placeholder="Selecione o item..."
             options={itens.map((i) => ({ value: i.id, label: `${i.descricao} · ${i.unidade}` }))}
           />
-        </FormField>
+        </FormField>}
         {porTexto ? (
-          <FormField label="Tipo do Item">
-            <Dropdown
-              value={tipo}
-              onChange={(valor) => setTipoEscolhido(valor as TipoDoCatalogo | "")}
-              ariaLabel="Tipo do Item"
-              options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
-            />
-          </FormField>
+          soPeloTexto && <TipoDoItem value={tipo} onChange={setTipoEscolhido} />
         ) : (
           <div className={`grid items-start gap-3 ${deSaude ? "grid-cols-1" : "grid-cols-2"}`}>
             <FormField
@@ -467,7 +479,14 @@ export function BuscaDePrecos({
         </div>
       )}
 
+      <div id={opcoesId} hidden={!comOpcoes} className="flex flex-col gap-3.5">
+      {!soPeloTexto && (
+        <div>
+          <FilterTabs options={MODOS_DA_BUSCA} active={modo} onChange={trocarDeModo} />
+        </div>
+      )}
       <div className={`grid grid-cols-1 items-start gap-4 ${porTexto ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        {porTexto && !soPeloTexto && <TipoDoItem value={tipo} onChange={setTipoEscolhido} />}
         {porTexto && (
           <FormField label="Compras Pesquisadas">
             <Dropdown
@@ -495,7 +514,8 @@ export function BuscaDePrecos({
         )}
       </div>
 
-      {nasDoOrgao ? <CnpjsDoOrgao /> : porTexto && <MunicipioDeReferencia />}
+      {nasDoOrgao ? <CnpjsDoOrgao /> : porTexto && comOpcoes && <MunicipioDeReferencia />}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -507,6 +527,17 @@ export function BuscaDePrecos({
         >
           {buscando ? "Buscando..." : "Buscar"}
         </Button>
+        {!soPeloTexto && !nasDoOrgao && (
+          <Button
+            size="sm"
+            variant="ghost"
+            ariaExpanded={maisOpcoes}
+            ariaControls={opcoesId}
+            onClick={() => setMaisOpcoes(!maisOpcoes)}
+          >
+            {maisOpcoes ? "Menos Opções" : `Mais Opções da Busca${emUso > 0 ? ` (${emUso} em uso)` : ""}`}
+          </Button>
+        )}
         <p id={oQueFalta} className={impedimento ? "m-0 text-xs text-text-muted" : "sr-only"}>
           {impedimento ?? "Tudo certo para buscar."}
         </p>
@@ -542,6 +573,19 @@ export function BuscaDePrecos({
         />
       )}
     </section>
+  );
+}
+
+function TipoDoItem({ value, onChange }: { value: string; onChange: (tipo: TipoDoCatalogo | "") => void }) {
+  return (
+    <FormField label="Tipo do Item">
+      <Dropdown
+        value={value}
+        onChange={(valor) => onChange(valor as TipoDoCatalogo | "")}
+        ariaLabel="Tipo do Item"
+        options={[{ value: "", label: "Material ou serviço" }, ...TIPOS_DO_CATALOGO]}
+      />
+    </FormField>
   );
 }
 
@@ -732,6 +776,10 @@ function ResultadoDaBusca({
     );
 
   const candidatos = busca.candidatos.slice(0, aVista);
+  // A lista que a pessoa já está marcando não troca de ordem debaixo do clique.
+  const [ordemFixa, setOrdemFixa] = useState<readonly string[] | null>(null);
+  const emOrdem = compativeisPrimeiro(candidatos, vereditos, ordemFixa);
+  const fixarAOrdem = () => setOrdemFixa((fixa) => fixa ?? emOrdem.map(({ registro }) => registro));
   const { consulta, texto } = busca;
   const triagemDisponivel = busca.triagemDisponivel && !ligar;
   // Na busca por código a importação e a triagem recortam da consulta guardada; na por texto, do índice.
@@ -776,13 +824,15 @@ function ResultadoDaBusca({
   const marcaveis = candidatos.filter(selecionavel);
   const todosMarcados = marcaveis.length > 0 && marcaveis.every((candidato) => marcados.has(candidato.registro));
 
-  const marcar = (registro: string, marcado: boolean) =>
+  const marcar = (registro: string, marcado: boolean) => {
+    fixarAOrdem();
     setMarcados((atuais) => {
       const novos = new Set(atuais);
       if (marcado) novos.add(registro);
       else novos.delete(registro);
       return novos;
     });
+  };
 
   const importarOsMarcados = () => {
     if (!temRecorte) return;
@@ -921,7 +971,7 @@ function ResultadoDaBusca({
           )}
 
           <Lista dentro rotulo={ligar ? "Contratações Encontradas" : "Preços Encontrados"}>
-            {candidatos.map((candidato) => (
+            {emOrdem.map((candidato) => (
               <LinhaDoCandidato
                 key={candidato.registro}
                 candidato={candidato}

@@ -25,6 +25,8 @@ const ESTILOS = {
  */
 export function MenuDeOpcoes({
   rotulo,
+  de,
+  largo = true,
   icone,
   opcoes,
   estilo = "secundario",
@@ -36,6 +38,10 @@ export function MenuDeOpcoes({
   lado = "cima",
 }: {
   rotulo: string
+  /** De que linha é o menu, para o leitor de tela distinguir menus iguais: "do preço de R$ 24,00". */
+  de?: string
+  /** No celular, o botão ocupa a linha inteira. */
+  largo?: boolean
   icone?: ReactNode
   opcoes: Opcao[]
   estilo?: keyof typeof ESTILOS
@@ -82,7 +88,7 @@ export function MenuDeOpcoes({
   }
 
   return (
-    <div ref={raiz} className={`relative max-xs:w-full ${className}`} onKeyDown={teclado}>
+    <div ref={raiz} className={`relative ${largo ? "max-xs:w-full" : "shrink-0"} ${className}`} onKeyDown={teclado}>
       <button
         ref={gatilho}
         type="button"
@@ -97,6 +103,9 @@ export function MenuDeOpcoes({
       >
         {icone}
         {rotulo}
+        {/* O espaço é um texto à parte: sem ele, o nome lido seria "Opçõesdo preço". */}
+        {de && " "}
+        {de && <span className="sr-only">{de}</span>}
         <IconChevronDown size={13} />
       </button>
       {aberto && (
@@ -114,6 +123,8 @@ export function MenuDeOpcoes({
               title={opcao.dica}
               onClick={() => {
                 setAberto(false)
+                // A opção some com o menu: sem conduzir, o foco cairia no corpo da página.
+                gatilho.current?.focus()
                 opcao.onEscolher()
               }}
               className="flex cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-3.5 py-2 text-left hover:bg-ice focus-visible:bg-ice"

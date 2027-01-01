@@ -252,8 +252,9 @@ test.describe("pesquisa de preços", () => {
     await verBuscas.click()
     await expect(page.getByRole("list", { name: "Buscas realizadas" })).toContainText("Ana Souza")
 
-    // Os botões do preço quebram de linha: nenhum passa da borda do quadro.
-    const retirar = page.getByRole("button", { name: /^Retirar/ }).first()
+    // O menu do preço cabe no quadro e na tela do celular.
+    await page.getByRole("button", { name: /^Opções/ }).first().click()
+    const retirar = page.getByRole("menuitem", { name: /^Retirar/ })
     const bordaDireita = (el: Element) => el.getBoundingClientRect().right
     const daLinha = await page.getByRole("listitem").filter({ has: retirar }).first().evaluate(bordaDireita)
     expect(await retirar.evaluate(bordaDireita)).toBeLessThanOrEqual(daLinha)
@@ -362,7 +363,7 @@ test.describe("pesquisa de preços", () => {
     await expect(page.getByText("Destoa da mediana, examine")).toHaveCount(1)
     // Continua na série: o Art. 6º, § 3º exige critério fundamentado e descrito
     // no processo, e quem o descreve é quem responde pelos autos.
-    await expect(page.getByText("R$ 90,00")).toBeVisible()
+    await expect(page.getByText("R$ 90,00", { exact: true })).toBeVisible()
   })
 
   test("sem coleta, as seções mandam registrar em vez de pedir texto solto", async ({ page }) => {
@@ -670,6 +671,7 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     const busca = page.getByRole("region", { name: "Buscar Preços em Base Pública" })
     await expect(busca).toBeFocused()
     await expect(busca).toBeInViewport()
+    await busca.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
     await expect(busca.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveText(/Todo o país/)
     await abrir(page, "Análise Crítica")
 
@@ -1103,6 +1105,8 @@ test.describe("busca assistida de preços", () => {
 
     await abrir(page, "Preços Coletados")
     await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
+    await page.getByRole("button", { name: "Pelo Código do Catálogo" }).click()
 
     // O código que tem preço na base vem primeiro, com o uso.
     const sugestoes = page.getByRole("list", { name: "Sugestões de Código" })
@@ -1140,6 +1144,8 @@ test.describe("busca assistida de preços", () => {
 
     await abrir(page, "Preços Coletados")
     await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
+    await page.getByRole("button", { name: "Pelo Código do Catálogo" }).click()
     await page.getByRole("button", { name: "Usar o Código 484848" }).click()
     await page.getByRole("button", { name: "Buscar", exact: true }).click()
 
@@ -1276,19 +1282,18 @@ test.describe("busca por texto nas compras do PNCP", () => {
 
     await abrir(page, "Preços Coletados")
     await page.getByRole("button", { name: "Buscar Preços" }).click()
-    await page.getByRole("button", { name: "Pelo Texto, no PNCP" }).click()
 
-    // O texto começa pela descrição do item, e a busca funciona antes de o município ser informado.
+    // O texto é a descrição do item, e a busca já sai sozinha, antes de o município ser informado (§218).
     await expect(page.getByRole("textbox", { name: "Texto da Busca" })).toHaveValue("Toner para impressora")
-    await expect(
-      page.getByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
-    ).toBeVisible()
-    await page.getByRole("button", { name: "Buscar", exact: true }).click()
     const encontrados = page.getByRole("list", { name: "Preços Encontrados" })
     await expect(encontrados.getByRole("listitem")).toHaveCount(3)
     await expect(encontrados.getByText("Mesmo município")).toHaveCount(0)
 
     // Quem está buscando informa o município, e a busca em tela é relida com a proximidade.
+    await page.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
+    await expect(
+      page.getByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
+    ).toBeVisible()
     await page.getByRole("button", { name: "Informar Município" }).click()
     await page.getByRole("textbox", { name: "Procurar Município" }).fill("vitoria")
     await page.getByRole("button", { name: "Procurar", exact: true }).click()
@@ -1328,7 +1333,8 @@ test.describe("fontes complementares (§176)", () => {
     await comBuscaAssistida(page, serie, () => ({ state: "DISABLED", verdicts: [] }))
 
     await abrir(page, "Preços Coletados")
-    await page.getByRole("button", { name: "Registrar Preço" }).click()
+    await page.getByRole("button", { name: "Mais Opções", exact: true }).click()
+    await page.getByRole("menuitem", { name: /^Registrar Preço/ }).click()
     await page.getByRole("button", { name: "Item Pesquisado" }).click()
     await page.getByRole("option", { name: /Toner para impressora/ }).click()
     await page.getByRole("button", { name: "Fonte Consultada" }).click()
@@ -1392,6 +1398,7 @@ test.describe("fontes complementares (§176)", () => {
 
     await abrir(page, "Preços Coletados")
     await page.getByRole("button", { name: "Buscar Preços" }).click()
+    await page.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
     await page.getByRole("button", { name: "Banco de Preços em Saúde" }).click()
     await page.getByLabel("Código do Catálogo").fill("268861")
     await page.getByRole("button", { name: "Buscar", exact: true }).click()

@@ -215,6 +215,27 @@ export function selecionavel(candidato: Pick<CandidatoDePreco, "importavel" | "j
   return candidato.importavel && !candidato.jaImportado
 }
 
+const ORDEM_DO_VEREDITO = { COMPATIBLE: 0, DOUBTFUL: 2, INCOMPATIBLE: 3 } as const
+
+/**
+ * Os compatíveis primeiro, e no fim os incompatíveis (§218). O que ainda não tem marca fica no meio, e entre iguais
+ * vale a ordem do servidor. Com `fixa`, a lista que a pessoa já está marcando não muda de lugar.
+ */
+export function compativeisPrimeiro<T extends Pick<CandidatoDePreco, "registro" | "ia">>(
+  candidatos: readonly T[],
+  vereditos: Readonly<Record<string, MarcaDaIa>>,
+  fixa: readonly string[] | null = null,
+): T[] {
+  const ordem = (candidato: T) => {
+    const marca = candidato.ia ?? vereditos[candidato.registro]
+    if (!marca) return 1
+    return marca.indeterminado ? ORDEM_DO_VEREDITO.DOUBTFUL : ORDEM_DO_VEREDITO[marca.veredito]
+  }
+  const lugar = new Map(fixa?.map((registro, indice) => [registro, indice]))
+  const fixo = ({ registro }: T) => lugar.get(registro) ?? lugar.size
+  return candidatos.toSorted((a, b) => fixo(a) - fixo(b) || (lugar.has(a.registro) ? 0 : ordem(a) - ordem(b)))
+}
+
 /** O candidato cuja unidade na fonte difere da do item: só entra com a equivalência declarada. */
 export function pedeEquivalencia(candidato: Pick<CandidatoDePreco, "marcas">): boolean {
   return candidato.marcas.includes("UNIT_DIFFERS_FROM_ITEM")

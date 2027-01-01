@@ -2658,3 +2658,14 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **A leitura da ata cria a alternativa.** Guardar registra a adesão com o que a pessoa conferiu no formulário, sem escolhê-la. A mesma ata volta para a alternativa dela, e quem quiser guarda em outra que já exista. Guardada, a leitura se recolhe. Se guardar falhar depois de criar, a nova tentativa usa a criada.
 - **Um botão de IA por momento:** Propor Alternativas até a escolha; depois, Gerar com IA. Propor outras continua em Adicionar Alternativa, e a proposta sem resposta não some da tela.
 - **Sem IA ou com a leitura recusada,** a tela diz como registrar a adesão à mão.
+
+## 218. Preços em poucos cliques e um item por linha (31/12/2026)
+
+- **Buscar Preços já busca,** pelo texto do item, sem código do catálogo. Com mais de um item, escolher o item é o pedido. Mais Opções da Busca guarda o código, o Banco de Preços em Saúde, o tipo, os filtros e o município, e diz quantos estão em uso. A busca do ETP e a de ligar a compra a uma alternativa não mudaram.
+- **Os compatíveis vêm primeiro;** depois os sem marca, os duvidosos e os incompatíveis. Ao marcar o primeiro preço, a ordem se fixa: a marca da IA que chega depois não move a linha debaixo do clique.
+- **No preço coletado,** Corrigir, Desconsiderar, Reconsiderar e Retirar ficam em Opções. Reconferir continua à vista, porque é o próximo passo de quem tem um preço que a base não confirmou. O texto usa a largura toda.
+- **Registrar Preço e Pedir a Fornecedores** ficam em Mais Opções, ao lado de Buscar Preços.
+- **Com mais de três itens** (`MUITOS_ITENS`), cada um é uma linha com a situação, os pendentes primeiro, e abre ao clicar (`LinhaRecolhivel`). O item sem preço já abre buscando. O que a conferência apontou sobre o item fica dentro dele; o do processo segue no topo. A ordem é a de quando a tela abriu.
+- **`LinhaRecolhivel` só monta o conteúdo na primeira abertura,** ao contrário do `BlocoRecolhivel`, e depois o mantém: 80 itens abrem leves e nada digitado se perde.
+- **Análise Crítica e Preço de Referência:** os apontamentos seguem a mesma regra, e a tabela com mais de dez itens mostra os pendentes primeiro, com busca e Ver Todos.
+- **Medida:** 80 itens com 96 ações à vista, contra 976. O preço entra em três cliques: abrir o item, marcar, importar.
