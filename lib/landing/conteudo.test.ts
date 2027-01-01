@@ -76,14 +76,11 @@ describe("copy", () => {
   it("não anuncia QR Code nem código de verificação: o arquivo não os imprime (ADR-146 do back-end)", () => {
     expect(texto).not.toMatch(/\bQR\b|código de verificação/i)
     expect(JSON.stringify(PRODUTOS)).not.toMatch(/\bQR\b|código de verificação/i)
-    expect(CONTEUDO.confianca.identificacao.itens.map((item) => item.titulo)).toContain("Carimbo com processo, documento e versão")
-    expect(CONTEUDO.confianca.identificacao.nota).not.toMatch(/código/i)
-    expect(CONTEUDO.documentos.carimbo).toEqual({
-      processo: "PROCESSO",
-      documento: "DOCUMENTO",
-      versao: "VERSÃO DE",
-      nota: "Elaboração assistida",
-    })
+  })
+
+  it("não anuncia marca d'água, tarja nem carimbo: o papel é só da entidade (ADR-234 do back-end)", () => {
+    expect(texto).not.toMatch(/marca d'água|tarja|carimbo/i)
+    expect(CONTEUDO.confianca.identificacao.itens.map((item) => item.titulo)).toContain("Timbre da entidade")
   })
 
   it("não anuncia número de clientes nem depoimento", () => {
