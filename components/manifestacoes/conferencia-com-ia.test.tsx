@@ -454,8 +454,8 @@ describe("a prévia e o envio", () => {
     expect(screen.getByText("Termo de Referência (versão 0, peça 4)")).toBeInTheDocument()
     expect(screen.getByText("CPF mascarado")).toBeInTheDocument()
     expect(screen.getByText("Normas: Lei nº 14.133/2021, art. 18")).toBeInTheDocument()
-    expect(screen.getByText(/não vai à IA e fica indeterminado/)).toBeInTheDocument()
-    expect(screen.getByText(/Sem a norma no acervo, a IA não aponta divergência/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem norma cadastrada sobre este ponto: não vai à IA\./)).toBeInTheDocument()
+    expect(screen.getByText(/Sem a norma, a IA não aponta divergência\./)).toBeInTheDocument()
     expect(screen.getByText(/1 item vai em 1 chamada\. 1 fica indeterminado sem norma cadastrada\./)).toBeInTheDocument()
     expect(previas[0]).toEqual({ excludedFindings: [] })
 

@@ -131,7 +131,7 @@ describe("revisão do ETP inteiro (decisão 205)", () => {
     comServidor(vazia, { ia: false })
     const { unmount } = mostrar()
     const botao = await screen.findByRole("button", { name: "Revisar com IA" })
-    await waitFor(() => expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação."))
+    await waitFor(() => expect(botao).toHaveAccessibleDescription("IA não configurada."))
     unmount()
 
     comServidor(vazia)

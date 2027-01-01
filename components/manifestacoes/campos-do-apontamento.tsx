@@ -79,7 +79,7 @@ export function CamposDoApontamento({
         label="Trecho da Manifestação"
         required
         htmlFor={`${id}-trecho`}
-        hint="Copie do arquivo, exatamente como está. Quebras de linha e espaços a mais não contam."
+        hint="Copie do arquivo, exatamente como está."
       >
         <Textarea
           id={`${id}-trecho`}
@@ -90,7 +90,7 @@ export function CamposDoApontamento({
         {trechoFora && (
           <ValidationMsg
             type="error"
-            msg="O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela."
+            msg="Trecho não encontrado na manifestação. Copie exatamente como está."
           />
         )}
       </FormField>

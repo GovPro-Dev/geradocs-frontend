@@ -208,5 +208,5 @@ export function resumoDoCompletar(sugeridos: number, pedidos: number): string {
   if (sugeridos === 0) return "A IA não achou nos documentos nada que confira para os campos vazios."
   return pedidos === 1
     ? "A IA sugeriu o campo vazio. Confira com a origem e o trecho."
-    : `A IA sugeriu ${sugeridos} de ${pedidos} campos vazios. Confira cada um com a origem e o trecho.`
+    : `A IA sugeriu ${sugeridos} de ${pedidos} campos vazios. Confira cada um.`
 }

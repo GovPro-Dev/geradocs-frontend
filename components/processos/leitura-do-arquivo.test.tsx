@@ -63,7 +63,7 @@ describe("LeituraDoArquivo", () => {
 
   it("o PDF sem texto avisa que os dados ficam com a pessoa", () => {
     renderizar(<LeituraDoArquivo id="a" onde="TR" leituras={lista({ estado: "lido", leitura: leitura({ textoDisponivel: false }) })} />)
-    expect(screen.getByText(/Sem texto para ler, como num PDF digitalizado/)).toBeInTheDocument()
+    expect(screen.getByText(/Arquivo sem texto para ler\./)).toBeInTheDocument()
   })
 
   it("o arquivo que parece de outro tipo tem o botão de mover; a modalidade citada diferente é aviso", async () => {
@@ -75,7 +75,7 @@ describe("LeituraDoArquivo", () => {
     expect(screen.getByText("Parece um TR.")).toBeInTheDocument()
     expect(
       screen.getByText(
-        "O texto cita Pregão Eletrônico, e a modalidade vigente é Dispensa de Licitação. Se o processo mudou de modalidade, está certo; se não, confira a modalidade escolhida.",
+        "O texto cita Pregão Eletrônico, e a modalidade vigente é Dispensa de Licitação. Confira a modalidade escolhida.",
       ),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Mover para TR" }))

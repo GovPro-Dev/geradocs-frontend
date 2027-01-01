@@ -92,7 +92,7 @@ describe("vincular à seção", () => {
 describe("por que o Atender com IA não segue", () => {
   it("diz o motivo de cada trava, na ordem em que a pessoa resolve", () => {
     expect(motivoParaNaoAtender("verificando", "texto", 1)).toBe("Verificando a IA...")
-    expect(motivoParaNaoAtender("sem-modelo", "texto", 1)).toMatch(/Nenhum modelo/)
+    expect(motivoParaNaoAtender("sem-modelo", "texto", 1)).toMatch(/IA não configurada\./)
     expect(motivoParaNaoAtender("sem-teto", "texto", 1)).toMatch(/não está liberada/)
     expect(motivoParaNaoAtender("disponivel", "  \n ", 1)).toMatch(/Escreva o texto da seção/)
     expect(motivoParaNaoAtender("disponivel", "texto", 0)).toBe("Marque ao menos um apontamento.")

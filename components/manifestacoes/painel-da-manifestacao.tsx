@@ -129,23 +129,19 @@ export function PainelDaManifestacao({
 
       {manifestacao.herdada ? (
         <InfoBanner tone="info">
-          Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados do processo antigo.
-          Cada ponto funciona como os demais itens e avisa na geração de cada documento até ser marcado como atendido;
-          o grupo não troca arquivo, não é corrigido nem excluído.
+          Pontos de atenção herdados do processo antigo. Cada um avisa na geração dos documentos até ser marcado como atendido. O grupo não pode ser editado nem excluído.
         </InfoBanner>
       ) : (
         manifestacao.interna && (
           <InfoBanner tone="info">
-            Escrita pela plataforma com as frases levadas dos avisos do texto. Cada item funciona como os demais; o
-            grupo não troca arquivo, não é corrigido nem excluído e fica fora do detalhe da retificação.
+            Frases levadas dos avisos do texto. O grupo não pode ser editado nem excluído e fica fora do detalhe da retificação.
           </InfoBanner>
         )
       )}
 
       {manifestacao.origem && (
         <InfoBanner tone="info">
-          Veio no arquivo de {origem ? origem.rotulo : "outra manifestação"}, revisão {manifestacao.origem.revisao}, e o
-          texto dela começa onde a homologação começa. Trocar o arquivo, transcrever e ler com IA se faz na de origem.
+          Veio no arquivo de {origem ? origem.rotulo : "outra manifestação"}, revisão {manifestacao.origem.revisao}, a partir da homologação. Trocar o arquivo, transcrever e ler com IA se faz na de origem.
           {origem && (
             <>
               {" "}
@@ -186,7 +182,7 @@ export function PainelDaManifestacao({
               </span>
             ) : (
               <span className="text-sm text-tint-warning-fg">
-                O arquivo não tem texto. Cole a transcrição para registrar os apontamentos.
+                Arquivo sem texto. Cole a transcrição para registrar apontamentos.
               </span>
             )}
             {podeMudarOArquivo && edicao === "nenhuma" && (
@@ -372,8 +368,7 @@ function TrocarArquivo({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-4">
       <p className="m-0 text-sm text-text-3">
-        O arquivo novo vira a revisão {manifestacao.arquivoVigente.revisao + 1}. Os apontamentos já registrados
-        continuam conferidos na revisão em que foram feitos.
+        O arquivo novo vira a revisão {manifestacao.arquivoVigente.revisao + 1}. Os apontamentos já registrados ficam na revisão em que foram feitos.
       </p>
       <FileUpload
         file={arquivo?.name ?? null}
@@ -441,7 +436,7 @@ function Transcrever({
         Transcrição da manifestação
       </label>
       <p className="m-0 text-sm text-text-3">
-        Cole o texto do arquivo, no todo ou só a parte que interessa. Os trechos dos apontamentos são conferidos nele.
+        Cole o texto do arquivo, inteiro ou só a parte que interessa.
       </p>
       <Textarea id={id} rows={10} value={valor} onChange={(e) => setDigitado(e.target.value)} />
       <Rodape
@@ -494,8 +489,7 @@ function Excluir({
         Por que a manifestação sai do processo?
       </label>
       <p className="m-0 text-sm text-text-3">
-        Nada é apagado: a manifestação sai das listas ativas, os apontamentos dela deixam de contar como abertos e o
-        motivo fica na trilha.
+        Ela sai das listas, e os apontamentos deixam de contar como abertos. Nada é apagado, e o motivo fica na trilha.
       </p>
       <Textarea id={id} rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
       <Rodape

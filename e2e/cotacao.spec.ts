@@ -692,7 +692,7 @@ test.describe("conferência da pesquisa de preços (§172)", () => {
     // De volta à etapa final: tudo conferido, a linha "De acordo" avisada e o botão liberado.
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao&etapa=revisao`))
     await expect(quadro.getByText("Conferido")).toHaveCount(7)
-    await expect(quadro.getByText(/sai com a linha "De acordo" para a assinatura/)).toBeVisible()
+    await expect(quadro.getByText(/Item abaixo do mínimo pede aprovação da autoridade: a Análise Crítica sai com a linha "De acordo" para assinar\./)).toBeVisible()
     await expect(page.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled()
   })
 })
@@ -937,7 +937,7 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
     await expect(antigas.getByRole("button")).toHaveCount(3)
     await antigas.getByRole("button", { name: "Ir para a Seção Análise Crítica dos Preços Obtidos" }).click()
     await expect(page.getByRole("heading", { name: "Análise Crítica dos Preços Obtidos", level: 2 })).toBeVisible()
-    await expect(page.getByText(/A pesquisa de preços mudou desde que esta seção foi escrita\./)).toBeVisible()
+    await expect(page.getByText(/A pesquisa de preços mudou\./)).toBeVisible()
   })
 })
 
@@ -1292,7 +1292,7 @@ test.describe("busca por texto nas compras do PNCP", () => {
     // Quem está buscando informa o município, e a busca em tela é relida com a proximidade.
     await page.getByRole("button", { name: /^Mais Opções da Busca/ }).click()
     await expect(
-      page.getByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
+      page.getByText("Informe o município para ver primeiro as compras próximas."),
     ).toBeVisible()
     await page.getByRole("button", { name: "Informar Município" }).click()
     await page.getByRole("textbox", { name: "Procurar Município" }).fill("vitoria")

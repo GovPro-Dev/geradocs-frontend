@@ -480,7 +480,7 @@ export async function redefinirSenhaDeUsuario(id: string): Promise<string> {
     // A senha já foi trocada no servidor a esta altura: dizer isso é melhor do
     // que deixar a pessoa achar que nada aconteceu e tentar de novo.
     throw new Error(
-      "A senha foi redefinida, mas não veio na resposta. Redefina novamente para obter uma nova.",
+      "A senha nova não apareceu. Redefina de novo.",
     )
   }
   return resposta.provisionalPassword

@@ -252,7 +252,7 @@ describe("o editor do processo encerrado", () => {
     expect(await screen.findByText("Os itens dos DFDs.")).toBeInTheDocument()
     await waitFor(() => expect(rotulos()).toEqual([]))
     semCampo()
-    expect(screen.queryByText(/Registre somente/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Registre só soluções e fontes pesquisadas: elas embasam o rascunho da IA\./)).not.toBeInTheDocument()
   })
 
   it("a última etapa mostra o documento, sem gerar", async () => {
@@ -307,7 +307,7 @@ describe("o editor do processo encerrado", () => {
     emLeitura(
       <LeituraDoDocumento processoId={PROCESSO} tipo="Cotação" secoes={[secao()]} jaGerado={false} onVisualizar={vi.fn()} />,
     )
-    expect(await screen.findByText("Não foi possível ler a conferência da pesquisa de preços. Recarregue a página para vê-la.")).toBeInTheDocument()
-    expect(await screen.findByText("Não foi possível ler os avisos do texto. Recarregue a página para vê-los.")).toBeInTheDocument()
+    expect(await screen.findByText("Não foi possível ler a conferência da pesquisa de preços. Recarregue a página.")).toBeInTheDocument()
+    expect(await screen.findByText("Não foi possível ler os avisos do texto. Recarregue a página.")).toBeInTheDocument()
   })
 })

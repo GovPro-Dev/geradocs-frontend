@@ -210,7 +210,7 @@ export function EstruturaDoDocumento({
               ]}
             />
             <p id={motivoId} className="sr-only">
-              Informe o título e escolha a seção em que ela se ancora.
+              Informe o título e onde ela entra.
             </p>
             <Button
               size="sm"

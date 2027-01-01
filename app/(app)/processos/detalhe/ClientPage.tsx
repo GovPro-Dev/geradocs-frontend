@@ -1179,8 +1179,8 @@ export default function HubProcesso() {
                 <p className="m-0 mt-1 text-xs text-text-3">
                   {problemaNoNumero ??
                     (incorporacao
-                      ? "Obrigatório no processo incorporado. Sai na abertura dos documentos concluídos a partir de agora."
-                      : "Opcional. Sai na abertura dos documentos concluídos a partir de agora.")}
+                      ? "Obrigatório. Sai nos próximos documentos concluídos."
+                      : "Opcional. Sai nos próximos documentos concluídos.")}
                 </p>
               </Campo>
             </dl>
@@ -1453,7 +1453,7 @@ export default function HubProcesso() {
             <p id="ajuda-encerrar" className="m-0 mt-1 text-sm text-text-3">
               {pendentes.length === 0
                 ? apontamentosAbertos === 0
-                  ? "Obrigatórios gerados. Protocole os arquivos no sistema da entidade."
+                  ? "Obrigatórios gerados. Protocole os arquivos."
                   : `Obrigatórios gerados, com ${apontamentosAbertosPorExtenso(apontamentosAbertos)}. Encerrar exige justificativa.`
                 : `Faltam: ${pendentes.map((t) => CATALOGO[t].titulo).join(", ")}${
                     apontamentosAbertos > 0 ? `, e há ${apontamentosAbertosPorExtenso(apontamentosAbertos)}` : ""
@@ -1498,9 +1498,7 @@ export default function HubProcesso() {
           <div className="min-w-0 flex-[1_1_220px]">
             <div className="font-display text-md font-bold text-text-1">Abrir Processo Novo</div>
             <p className="m-0 mt-1 text-sm text-text-3">
-              Com o objeto, a secretaria e a modalidade deste para revisar, sem DFD e sem o valor estimado, e com os
-              pontos de atenção que você escolher. Este processo fica como referência, e o registro da decisão não
-              pode mais ser desfeito.
+              Leva objeto, secretaria, modalidade e os pontos de atenção que você escolher. DFD e valor estimado não vão. Depois disso, a decisão daqui não pode ser desfeita.
             </p>
           </div>
           <Link

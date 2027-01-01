@@ -94,7 +94,7 @@ export function LevantamentoDeMercado({
             <div className="min-w-0 flex-1 basis-64">
               <h3 className="m-0 font-display text-md font-bold text-text-1">Texto da Seção</h3>
               <p className="m-0 mt-1 text-sm text-text-3">
-                Escolha a solução, e a IA escreve a comparação a partir das alternativas.
+                Escolha a solução, e a IA escreve a comparação.
               </p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setEscrevendo(true)}>

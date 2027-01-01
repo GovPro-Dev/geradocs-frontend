@@ -59,7 +59,7 @@ export function AvisosDoTexto({
           <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
           <p className="m-0 text-sm text-text-3">
             Conferência sem IA.
-            {podeMudar && " Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel."}
+            {podeMudar && " Nenhum aviso trava: dê ciência ou leve ao painel."}
           </p>
         </div>
       )}
@@ -178,7 +178,7 @@ export function AvisosDeCoerencia({
         <div>
           <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos de Coerência ({avisos.length})</h3>
           <p className="m-0 text-sm text-text-3">
-            Dados que mudaram no processo ou saíram de outro documento e ainda aparecem neste texto.
+            Dados antigos que ainda aparecem neste texto.
           </p>
         </div>
       )}

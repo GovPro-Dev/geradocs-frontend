@@ -189,7 +189,7 @@ export function VersoesDoTipo({
               ? naArea
                 ? "A versão que o processo tem hoje."
                 : "A versão que o processo tem hoje. Outras versões, retificações ou anteriores, entram abaixo."
-              : "Da mais antiga à mais nova: a última é a vigente. Use as setas para acertar a ordem."}
+              : "Da mais antiga à mais nova: a última é a vigente."}
           </p>
           <Lista como="ol" dentro>
             {versoes.map((versao, i) => {
@@ -300,7 +300,7 @@ export function VersoesDoTipo({
           {foraDeOrdem && (
             <InfoBanner tone="warning">
               <span className="block">
-                As datas informadas não seguem a ordem da lista. A última da lista vira a versão vigente.
+                As datas não seguem a ordem da lista. A última vira a vigente.
               </span>
               <span className="mt-2 block">
                 <Button size="sm" variant="secondary" onClick={() => onChange(ordenarPelaData(versoes))}>
@@ -601,10 +601,10 @@ export function PendenciaDaIncorporacao({
         <>
           <span className="mt-1 block">
             {chave === "DFD"
-              ? "Registre cada um em Registrar DFD. Se já resolveu de outro jeito, dispense o aviso."
+              ? "Registre cada um em Registrar DFD ou dispense o aviso."
               : chave === "Outras"
-                ? "Anexe cada uma em Anexar Peças. Se já resolveu de outro jeito, dispense o aviso."
-                : "Anexe cada um aqui, na ordem em que aparecem. Se já resolveu de outro jeito, dispense o aviso."}
+                ? "Anexe cada uma em Anexar Peças ou dispense o aviso."
+                : "Anexe cada um aqui, na ordem em que aparecem, ou dispense o aviso."}
           </span>
           <span className="mt-2 block">
             <Button size="sm" variant="secondary" onClick={() => dispensarPendencia(processoId, chave)}>

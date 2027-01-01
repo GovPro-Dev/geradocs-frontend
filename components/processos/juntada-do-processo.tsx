@@ -176,7 +176,7 @@ export function JuntadaDoProcesso({
             Juntada dos Documentos
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
-            Os documentos gerados num arquivo só, na ordem escolhida. Os despachos de resposta abrem a juntada.
+            Os documentos gerados num arquivo só, na ordem escolhida.
           </p>
         </div>
         <div role="group" aria-label="Formato da juntada">

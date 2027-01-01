@@ -58,7 +58,7 @@ describe("escolhas do edital e da ata", () => {
   it("no pregão, grava a disputa e as regras da ata, e resume o decidido", async () => {
     comEscolhas()
     tela()
-    expect(await screen.findByText(/Nenhuma informada\. São opcionais/)).toBeInTheDocument()
+    expect(await screen.findByText(/Opcionais\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Informar Escolhas" }))
 
     expect(screen.queryByRole("button", { name: /Hipótese do Credenciamento/ })).not.toBeInTheDocument()

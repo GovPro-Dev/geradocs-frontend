@@ -97,7 +97,7 @@ describe("normas do órgão", () => {
     comNormas([{ ...decreto, currentFile: { ...decreto.currentFile, textAvailable: false, textCharacters: 0 } }])
     renderizar(<NormasDoOrgao />)
 
-    expect(await screen.findByText(/a IA não consegue lê-lo/)).toBeInTheDocument()
+    expect(await screen.findByText(/Arquivo sem texto legível: a IA não consegue ler\./)).toBeInTheDocument()
     expect(screen.getByText(/Envie uma versão com texto/)).toBeInTheDocument()
   })
 
@@ -153,12 +153,12 @@ describe("normas do órgão", () => {
       screen.getByLabelText(/Clique para selecionar a norma/),
       new File(["Art. 1º"], "decreto.txt", { type: "text/plain" }),
     )
-    expect(screen.queryByText(/a substituída é revogada/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/A substituída é revogada, e os documentos que a citam recebem aviso\./)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Norma que esta substitui" }))
     expect(screen.queryByRole("option", { name: /Decreto nº 8.000/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("option", { name: "Decreto nº 10.210, de 05/03/2025" }))
     expect(
-      screen.getByText("Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso."),
+      screen.getByText("A substituída é revogada, e os documentos que a citam recebem aviso."),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar Norma" }))
 
@@ -275,7 +275,7 @@ describe("normas do órgão", () => {
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: /Ementa ou assunto/ })).toHaveValue("Regulamenta a dispensa"),
     )
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem("geradocs:rascunho:norma-nova")).toBeNull()
   })

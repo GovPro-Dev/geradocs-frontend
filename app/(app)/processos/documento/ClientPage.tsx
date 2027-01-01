@@ -1812,9 +1812,9 @@ function EditorDocumento() {
 
 /**
  * O que o trilho mostra no lugar do número: o da minuta, quando ela o define
- * (o preâmbulo não tem, e mostra um traço), ou o próprio código.
+ * (o preâmbulo não tem, e mostra um ponto), ou o próprio código.
  */
 function numeroNoTrilho(secao: SecaoDocumento): string {
   if (secao.numero === undefined) return secao.id
-  return secao.numero === "" ? "–" : secao.numero
+  return secao.numero === "" ? "•" : secao.numero
 }

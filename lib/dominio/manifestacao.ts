@@ -122,7 +122,7 @@ export function problemaNoApontamento(apontamento: ApontamentoInput, texto?: str
     return `Copie o trecho da manifestação, com ${TRECHO_MINIMO} a ${TRECHO_MAXIMO} caracteres.`
   }
   if (texto !== undefined && !trechoEstaNoTexto(trecho, texto)) {
-    return "O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela."
+    return "Trecho não encontrado na manifestação. Copie exatamente como está."
   }
   if (apontamento.pagina !== null && (!Number.isInteger(apontamento.pagina) || apontamento.pagina < 1)) {
     return "A página começa em 1."

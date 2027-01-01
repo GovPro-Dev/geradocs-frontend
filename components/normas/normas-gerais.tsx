@@ -26,7 +26,7 @@ export function NormasGerais() {
   return (
     <Dica rotulo="Lei 14.133 já incluída">
       <p className="m-0 mb-3 text-sm text-text-2">
-        Estas normas já vêm com o GeraDocs e se atualizam sozinhas. Não precisa cadastrá-las.
+        Já vêm com o GeraDocs e se atualizam sozinhas.
       </p>
       {normas.isPending ? (
         <LoadingState label="Carregando normas gerais..." />

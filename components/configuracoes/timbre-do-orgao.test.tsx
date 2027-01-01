@@ -101,7 +101,7 @@ describe("timbre do órgão", () => {
 
     renderizar(<Timbre />)
     expect(await screen.findByDisplayValue("Antigo e revisado")).toBeInTheDocument()
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
     expect(screen.getByDisplayValue("Antigo")).toBeInTheDocument()
     expect(Object.keys(window.sessionStorage).filter((chave) => chave.includes("rascunho:timbre"))).toEqual([])

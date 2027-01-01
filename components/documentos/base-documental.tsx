@@ -258,7 +258,7 @@ export function DocumentosIncorporados({ processoId }: { processoId: string }) {
       {aberto && base.data && (
         <Janela
           titulo="Documentos Incorporados"
-          descricao="A IA consulta trechos destes documentos ao redigir e revisar as seções, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB mascarados. A seção mostra o que foi consultado."
+          descricao="A IA consulta estes documentos ao redigir, com CPF, RG, contatos e conta bancária mascarados. A seção mostra o que foi consultado."
           lateral
           onFechar={() => setAberto(false)}
         >
@@ -270,8 +270,8 @@ export function DocumentosIncorporados({ processoId }: { processoId: string }) {
           {semTexto > 0 && (
             <InfoBanner tone="info">
               {semTexto === 1
-                ? "1 documento sem texto (digitalizado ou planilha) não é consultado pela IA."
-                : `${semTexto} documentos sem texto (digitalizados ou planilhas) não são consultados pela IA.`}
+                ? "1 documento digitalizado ou planilha não é lido pela IA."
+                : `${semTexto} documentos digitalizados ou planilhas não são lidos pela IA.`}
             </InfoBanner>
           )}
           <Lista dentro rotulo="Documentos incorporados">
@@ -310,7 +310,7 @@ function DialogoDaCiencia({ processoId, onResponder }: { processoId: string; onR
   return (
     <Janela
       titulo="Ciência dos Documentos Incorporados"
-      descricao="Para redigir esta seção, a IA consulta trechos dos documentos incorporados ao processo. O texto deles vai ao provedor de IA, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB mascarados. A ciência vale para este processo até entrar documento novo."
+      descricao="A IA de um terceiro vai ler trechos dos documentos incorporados, com CPF, RG, contatos e conta bancária mascarados; nomes de pessoas, não. A ciência vale até entrar documento novo."
       onFechar={() => onResponder(false)}
     >
       {base.isPending && <p className="m-0 text-sm text-text-muted">Carregando os documentos...</p>}

@@ -114,7 +114,7 @@ describe("RecorteDoPdf", () => {
     renderizar(<RecorteDoPdf arquivo={await pdf(4, 290 * MB)} onRecorte={onRecorte} />)
     expect(
       screen.getByText(
-        "O arquivo tem 290,0 MB, acima de 20 MB. Recorte as páginas da manifestação: só elas sobem, e o arquivo inteiro fica no seu computador.",
+        "O arquivo tem 290,0 MB, acima de 20 MB. Recorte as páginas da manifestação.",
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Se o arquivo for a íntegra/)).not.toBeInTheDocument()

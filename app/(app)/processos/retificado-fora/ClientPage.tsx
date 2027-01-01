@@ -154,7 +154,7 @@ function Retificado({ processoId, tipo }: { processoId: string; tipo: TipoDocume
         </h1>
         <p className="m-0 mt-1 text-base text-text-3">
           {encerrado
-            ? "Os arquivos retificados fora da plataforma, como chegaram."
+            ? "Os arquivos retificados fora da plataforma."
             : versao >= 1
               ? `O arquivo é dividido nas seções da v${versao}, comparado seção a seção e, confirmado, vira a v${versao + 1} como retificação.`
               : "O arquivo retificado fora vira a versão seguinte como retificação."}
@@ -196,7 +196,7 @@ function EnvioDoArquivo({
     <section aria-label="Arquivo retificado" className="rounded-card border border-border bg-surface p-5">
       <h2 className="m-0 mb-1 font-display text-md font-bold text-text-1">Arquivo Retificado</h2>
       <p className="m-0 mb-3 text-sm text-text-3">
-        PDF ou DOCX de até 20 MB. Fica guardado como chegou, com o SHA-256, e a nota da versão nova o cita.
+        PDF ou DOCX de até 20 MB. O original fica guardado, e a nota da versão nova o cita.
       </p>
       <FileUpload
         file={arquivo?.name ?? null}
@@ -542,7 +542,7 @@ function Confirmacao({
             <div>
               <h2 className="m-0 font-display text-md font-bold text-text-1">Retificação (v{comparacao.versaoNova})</h2>
               <p className="m-0 mt-0.5 text-sm text-text-3">
-                A nota da versão cita o arquivo, a revisão e o SHA-256 depois do detalhe.
+                A nota da versão cita o arquivo e a revisão.
               </p>
             </div>
             {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}

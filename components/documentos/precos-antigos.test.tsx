@@ -24,7 +24,7 @@ describe("seção escrita com preços antigos", () => {
     rerender(<PrecosAntigosDaSecao secao={secao("4", "Análise Crítica", true)} />)
     expect(
       screen.getByText(
-        "A pesquisa de preços mudou desde que esta seção foi escrita. Preencha de novo ou confira o texto.",
+        "A pesquisa de preços mudou. Preencha de novo ou confira o texto.",
       ),
     ).toBeInTheDocument()
   })
@@ -42,7 +42,7 @@ describe("seção escrita com preços antigos", () => {
       />,
     )
     expect(screen.getByRole("region", { name: "Seções com preços antigos" })).toHaveTextContent(
-      "A pesquisa de preços mudou desde que estas seções foram escritas. Preencha de novo ou confira o texto.",
+      "A pesquisa de preços mudou. Preencha de novo ou confira o texto.",
     )
     expect(screen.queryByRole("button", { name: /Análise Crítica/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção Preço de Referência" }))
@@ -55,7 +55,7 @@ describe("seção escrita com preços antigos", () => {
     )
     expect(container).toBeEmptyDOMElement()
     rerender(<SecoesComPrecosAntigos secoes={[secao("3", "Preços Coletados", true)]} />)
-    expect(screen.getByRole("region")).toHaveTextContent(/desde que esta seção foi escrita/)
+    expect(screen.getByRole("region")).toHaveTextContent(/A pesquisa de preços mudou\./)
     // Sem para onde ir, o nome da seção fica escrito.
     expect(screen.getByText("Preços Coletados")).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()

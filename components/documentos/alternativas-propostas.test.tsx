@@ -90,9 +90,9 @@ describe("AlternativasPropostas (decisão 189)", () => {
   it("sem modelo de IA, o botão fica desabilitado e diz por quê", async () => {
     comServidor({ inicial: VAZIO, ia: false })
     abrir()
-    expect(await screen.findByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument()
+    expect(await screen.findByText(/IA não configurada\./)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Propor Alternativas com IA" })).toHaveAccessibleDescription(
-      /Nenhum modelo de IA configurado/,
+      /IA não configurada\./,
     )
   })
 

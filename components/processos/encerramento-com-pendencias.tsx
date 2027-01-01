@@ -159,7 +159,7 @@ export function EncerramentoComPendencias({
               pendentes.length === 0
                 ? "Explique por que o processo pode ser encerrado com apontamentos abertos."
                 : apontamentosAbertos > 0
-                  ? "Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos."
+                  ? "Explique por que encerrar assim."
                   : "Explique por que o processo pode ser encerrado sem esses documentos."
             }
             rows={4}

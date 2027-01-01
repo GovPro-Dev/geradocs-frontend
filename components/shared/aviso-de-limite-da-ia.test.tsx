@@ -55,8 +55,8 @@ describe("aviso de limite de IA", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
 
     const aviso = await screen.findByRole("alertdialog", { name: "Limite de IA Atingido" })
-    expect(aviso).toHaveAccessibleDescription(/limite de geração por IA do plano contratado/)
-    expect(aviso).toHaveTextContent("Para contratar mais limite de uso, fale com a GovPro.")
+    expect(aviso).toHaveAccessibleDescription(/O limite de IA do plano acabou neste mês\./)
+    expect(aviso).toHaveTextContent("Para ampliar, fale com a GovPro.")
     expect(aviso).toHaveTextContent("A redação manual continua disponível.")
     const contato = screen.getByRole("link", { name: "Falar com a GovPro" })
     expect(contato).toHaveAttribute("href", expect.stringMatching(/^mailto:contato@govpro\.com\.br\?subject=/))

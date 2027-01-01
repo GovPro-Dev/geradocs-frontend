@@ -76,7 +76,7 @@ describe("a página das manifestações", () => {
     abrir({ id: PROCESSO })
     expect(await screen.findByRole("heading", { name: "Manifestações do Processo" })).toBeInTheDocument()
     expect(screen.getByText(processoApi.processNumber)).toBeInTheDocument()
-    expect(screen.getByText(/Nenhuma manifestação anexada/)).toBeInTheDocument()
+    expect(screen.getByText(/Nenhuma manifestação\./)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /Voltar ao Processo/ })).toHaveAttribute(
       "href",
       `/processos/detalhe?id=${PROCESSO}`,
@@ -84,7 +84,7 @@ describe("a página das manifestações", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Anexar Manifestação" }))
     expect(screen.getByRole("heading", { name: "Anexar Manifestação" })).toBeInTheDocument()
-    expect(screen.queryByText(/Nenhuma manifestação anexada/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nenhuma manifestação\./)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
@@ -146,7 +146,7 @@ describe("a página das manifestações", () => {
     abrir({ id: PROCESSO })
     expect(await screen.findByRole("heading", { name: "Anexar Manifestação" })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText(/Órgão ou Unidade Emissora/)).toHaveValue("Procuradoria"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Anexar" })).toBeDisabled()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:manifestacao-nova:${PROCESSO}`)).toBeNull()

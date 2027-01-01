@@ -45,10 +45,10 @@ export function SugestaoDaIaNaDivisao({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. Escolha os destinos à mão."
+        ? "IA não configurada. Escolha os destinos à mão."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA sugere o destino só do texto que ficou sem lugar. Nada muda até você confirmar a divisão."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA sugere o destino do texto sem lugar. Nada muda até você confirmar."
 
   const abrir = () => {
     sugerir.reset()
@@ -112,7 +112,7 @@ export function SugestaoDaIaNaDivisao({
 
       {aberta && aberta.blocos.length === 0 && (
         <>
-          <InfoBanner tone="info">Todo o texto já tem lugar. Não há o que pedir à IA.</InfoBanner>
+          <InfoBanner tone="info">Todo o texto já tem lugar.</InfoBanner>
           <div>
             <Button size="sm" variant="secondary" onClick={() => setAberta(null)}>
               Fechar
@@ -124,7 +124,7 @@ export function SugestaoDaIaNaDivisao({
       {aberta && aberta.blocos.length > 0 && (
         <>
           <p className="m-0 text-sm text-text-2">
-            Vai à IA só o texto sem lugar, com os dados pessoais trocados por marcadores. Tire o que não deve ir.
+            Vai à IA só o texto sem lugar. Tire o que não deve ir.
           </p>
           <Lista dentro>
             {aberta.blocos.map((bloco) => {
@@ -180,8 +180,7 @@ export function SugestaoDaIaNaDivisao({
               className="mt-0.5"
             />
             <span>
-              Estou ciente de que os trechos marcados vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem
-              mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+              Estou ciente de que os trechos marcados vão para a IA de um terceiro. CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
             </span>
           </label>
 

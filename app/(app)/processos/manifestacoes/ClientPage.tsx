@@ -171,8 +171,7 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
       {todas.length === 0 ? (
         !anexando && (
           <InfoBanner tone="info">
-            Nenhuma manifestação anexada. Anexe o parecer ou o despacho que o processo recebeu para registrar o que ele
-            pede.
+            Nenhuma manifestação. Anexe o parecer ou o despacho recebido.
           </InfoBanner>
         )
       ) : (

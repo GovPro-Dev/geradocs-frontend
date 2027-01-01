@@ -112,7 +112,7 @@ export function PainelAlternativasMercado({
           <h3 className="m-0 font-display text-md font-bold text-text-1">Alternativas Pesquisadas</h3>
           {!encerrado && (
             <p className="mb-0 mt-1 text-base text-text-muted">
-              Registre somente soluções e fontes efetivamente pesquisadas. Esses dados fundamentam o rascunho da IA.
+              Registre só soluções e fontes pesquisadas: elas embasam o rascunho da IA.
             </p>
           )}
         </div>
@@ -223,7 +223,7 @@ export function PainelAlternativasMercado({
       {alternativas.length === 0 ? (
         <p className="mt-4 rounded-lg bg-ice p-3 text-sm text-text-muted">
           Nenhuma alternativa cadastrada.
-          {!encerrado && " A IA indicará essa lacuna em vez de inventar pesquisa de mercado."}
+          {!encerrado && " A IA vai apontar a falta, sem inventar pesquisa."}
         </p>
       ) : (
         <Lista como="div" dentro className="mt-4">

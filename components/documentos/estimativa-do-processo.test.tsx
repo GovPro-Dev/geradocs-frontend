@@ -18,7 +18,7 @@ import { servidor } from "@/lib/teste/servidor-msw"
  */
 const FORMA_NOVA = "TRIMMED_MEAN"
 const NAO_CONHECIDA =
-  "Esta versão da tela não conhece a forma de cálculo declarada no processo. Recarregue a página para atualizar."
+  "Recarregue a página para ver a forma de cálculo declarada."
 
 const opcoesDaForma = async () => (await screen.findAllByRole("option")).map((opcao) => opcao.textContent)
 

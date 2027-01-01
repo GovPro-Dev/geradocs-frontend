@@ -195,7 +195,7 @@ describe("o painel", () => {
 
   it("as Pendências internas explicam o grupo e não se corrigem, não trocam arquivo nem se excluem", () => {
     renderizarPainel({ ...manifestacao, interna: true })
-    expect(screen.getByText(/Escrita pela plataforma com as frases levadas dos avisos do texto/)).toBeInTheDocument()
+    expect(screen.getByText(/Frases levadas dos avisos do texto\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
@@ -204,9 +204,9 @@ describe("o painel", () => {
   it("as Orientações herdadas explicam de onde vieram e seguem as regras do grupo interno (ADR-126)", () => {
     renderizarPainel({ ...manifestacao, interna: true, herdada: true })
     expect(
-      screen.getByText(/Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados/),
+      screen.getByText(/Pontos de atenção herdados do processo antigo\./),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/frases levadas dos avisos do texto/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Frases levadas dos avisos do texto\./)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
   })
@@ -392,7 +392,7 @@ describe("o painel", () => {
     )
     renderizarPainel({ ...manifestacao, arquivoVigente: { ...revisao2, temTexto: false } })
 
-    expect(screen.getByText(/O arquivo não tem texto\. Cole a transcrição/)).toBeInTheDocument()
+    expect(screen.getByText(/Arquivo sem texto\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Colar Transcrição" }))
     const salvarTexto = screen.getByRole("button", { name: "Salvar Transcrição" })
     await waitFor(() =>
@@ -759,7 +759,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
 
     renderizarPainel()
     await waitFor(() => expect(screen.getByLabelText(/Órgão ou Unidade Emissora/)).toHaveValue("Controladoria"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:manifestacao:dados:${MANIFESTACAO}`)).toBeNull()
   })

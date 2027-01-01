@@ -22,9 +22,9 @@ function motivoDoEstado(estado: EstadoDaIa): string | null {
     case "verificando":
       return "Verificando a IA..."
     case "sem-modelo":
-      return "Nenhum modelo de IA configurado nesta instalação."
+      return "IA não configurada."
     case "sem-teto":
-      return "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+      return "A IA não está liberada para esta entidade. Fale com o administrador."
     case "disponivel":
       return null
   }
@@ -39,8 +39,8 @@ function motivoDoEstado(estado: EstadoDaIa): string | null {
 function mensagemDoErro(erro: Error, pedido: Pedido): string {
   if (erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
     return pedido === "melhorar"
-      ? "Não foi possível melhorar este texto sem mudar o que ele diz. O seu texto foi mantido."
-      : "Não foi possível escrever a demanda sem acrescentar o que você não informou. O seu texto foi mantido. Conte um pouco mais e peça de novo."
+      ? "Não dá para melhorar sem mudar o sentido. Seu texto foi mantido."
+      : "Faltam informações para escrever a demanda. Seu texto foi mantido. Conte um pouco mais e peça de novo."
   }
   return erro.message
 }
@@ -96,7 +96,7 @@ export function MelhorarRedacao({
   const longo = texto.length > LIMITE
   const idDoMotivo = `motivo-melhorar-${processoId}`
   const bloqueio =
-    motivo ?? (vazio ? "Escreva em uma frase o que a unidade precisa. A IA monta o texto a partir dela." : longo ? "O texto passa de 2000 caracteres." : null)
+    motivo ?? (vazio ? "Escreva em uma frase o que a unidade precisa, e a IA monta o texto." : longo ? "O texto passa de 2000 caracteres." : null)
 
   const ocupada = melhorar.isPending || escrever.isPending
 
@@ -160,7 +160,7 @@ export function MelhorarRedacao({
             <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">Sugestão de redação</span>
           )}
           {sugestao.usada ? null : igual ? (
-            <p className="m-0 text-sm text-text-2">A IA não sugeriu mudanças: devolveu o mesmo texto que você escreveu. Isso não quer dizer que ele esteja bem escrito. Se tem gírias ou abreviações, reescreva essas partes e peça de novo.</p>
+            <p className="m-0 text-sm text-text-2">A IA não sugeriu mudanças. Se o texto tem gírias ou abreviações, reescreva essas partes e peça de novo.</p>
           ) : (
             <>
               {/* A sugestão aparece escrita (§107); "Usar" leva o texto inteiro. */}
@@ -181,7 +181,7 @@ export function MelhorarRedacao({
                 ))}
               </ul>
               <p className="m-0 text-xs text-text-3">
-                Acrescente ao texto o que você já souber. O que ficar sem resposta não impede salvar o DFD.
+                Acrescente o que souber. Dá para salvar o DFD sem isso.
               </p>
             </div>
           )}

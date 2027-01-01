@@ -62,7 +62,7 @@ const botao = (name: string | RegExp) => screen.findByRole("button", { name }, E
 describe("a solução escolhida define o que se cota (decisão 181)", () => {
   it("escolhe outra solução pela lista, e ela passa a mostrar os itens dela para alterar", async () => {
     abrir()
-    expect(await screen.findByText(/Os itens dos DFDs. Se esta solução compra outra coisa/)).toBeInTheDocument()
+    expect(await screen.findByText(/Os itens dos DFDs\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Alterar Itens" })).not.toBeInTheDocument()
     expect(screen.getByText(/100\.000,00 Página, no lugar de Toner preto/)).toBeInTheDocument()
     expect(screen.getByText("Conta: 40 × 2.500 = 100.000")).toBeInTheDocument()
@@ -316,7 +316,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
       return HttpResponse.json(lista[0])
     }))
     await userEvent.click(await botao("Remover Item 1"))
-    expect(screen.getByText(/Sem itens aqui, o processo cota os itens dos DFDs/)).toBeInTheDocument()
+    expect(screen.getByText(/Sem itens aqui, valem os dos DFDs\./)).toBeInTheDocument()
     await userEvent.click(await botao("Salvar Itens"))
     expect(await screen.findByText("O processo volta a cotar os itens dos DFDs.")).toBeInTheDocument()
     expect(gravado).toEqual({ items: [] })

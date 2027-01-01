@@ -37,11 +37,11 @@ test("o texto da seção volta depois de atualizar; descartar volta ao salvo", a
 
   expect(await atualizar(page)).toBe(true)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Necessidade digitada e não salva.")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeVisible()
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toBeVisible()
 
   await page.getByRole("button", { name: "Descartar o recuperado" }).click()
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toHaveCount(0)
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toHaveCount(0)
   expect(await atualizar(page)).toBe(false)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("")
 })
@@ -54,7 +54,7 @@ test("salvar apaga a cópia da aba: atualizar não pergunta e mostra o salvo, se
 
   expect(await atualizar(page)).toBe(false)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Necessidade salva.")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toHaveCount(0)
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toHaveCount(0)
 })
 
 test("trocar de seção salva o texto e o rascunho dela não volta", async ({ page }) => {
@@ -67,7 +67,7 @@ test("trocar de seção salva o texto e o rascunho dela não volta", async ({ pa
   expect(await atualizar(page)).toBe(false)
   await page.getByRole("button", { name: /Seção 1 do ETP/ }).click()
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Texto salvo na troca.")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toHaveCount(0)
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toHaveCount(0)
 })
 
 test("o digitado por cima da proposta da IA volta, e salvar ainda aceita a proposta (ADR-066)", async ({ page }) => {
@@ -99,14 +99,14 @@ test("o digitado por cima da proposta da IA volta, e salvar ainda aceita a propo
   await expect(editor).toHaveValue("Texto da IA.")
   expect(await atualizar(page)).toBe(false)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Texto da IA.")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toHaveCount(0)
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toHaveCount(0)
 
   await page.getByLabel("Descrição da Necessidade").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" Revisado.")
   expect(await atualizar(page)).toBe(true)
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Texto da IA. Revisado.")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeVisible()
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toBeVisible()
 
   // Descartar o recuperado volta ao texto da IA, que segue à espera de salvar.
   await page.getByRole("button", { name: "Descartar o recuperado" }).click()
@@ -133,7 +133,7 @@ test("a edição da capa volta aberta com o digitado; cancelar a apaga", async (
 
   expect(await atualizar(page)).toBe(true)
   await expect(page.getByRole("textbox", { name: "Número do processo no órgão" })).toHaveValue("004321/2025")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeVisible()
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toBeVisible()
 
   await page.getByRole("button", { name: "Cancelar" }).click()
   await expect(page.getByRole("button", { name: "Editar Dados" })).toBeVisible()

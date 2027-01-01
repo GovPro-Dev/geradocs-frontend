@@ -169,7 +169,7 @@ describe("itens da demanda", () => {
     renderizar(<ItensDaDemanda processoId={PROCESSO} />)
     await waitFor(() => expect(screen.getByPlaceholderText("Ex: Papel A4 75 g/m2")).toHaveValue("Papel A4"))
     expect(screen.getByLabelText(/Quantidade/)).toHaveValue("1.200")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:item-novo:${PROCESSO}`)).toBeNull()
   })

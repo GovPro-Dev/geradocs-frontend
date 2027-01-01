@@ -95,8 +95,8 @@ function ConferenciasDoDocumento({
       {falhou && (
         <InfoBanner tone="warning">
           {somenteLeitura
-            ? "Não foi possível ler a conferência da pesquisa de preços. Recarregue a página para vê-la."
-            : "Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar."}
+            ? "Não foi possível ler a conferência da pesquisa de preços. Recarregue a página."
+            : "Não foi possível conferir a pesquisa de preços agora. Ela é conferida ao gerar."}
         </InfoBanner>
       )}
       {avisosDoDocumento.data && (
@@ -106,8 +106,8 @@ function ConferenciasDoDocumento({
       {avisosDoDocumento.isError && (
         <InfoBanner tone="warning">
           {somenteLeitura
-            ? "Não foi possível ler os avisos do texto. Recarregue a página para vê-los."
-            : "Não foi possível ler os avisos do texto. A geração não depende deles; recarregue a página para vê-los."}
+            ? "Não foi possível ler os avisos do texto. Recarregue a página."
+            : "Não foi possível ler os avisos do texto. Você pode gerar assim mesmo."}
         </InfoBanner>
       )}
     </>
@@ -279,14 +279,13 @@ export function EtapaFinal({
             ? "1 apontamento das manifestações segue aberto"
             : `${abertosDoDocumento} apontamentos das manifestações seguem abertos`}
         </strong>{" "}
-        para este documento. A geração não espera por eles: atenda nas seções ou registre como forem resolvidos.
+        para este documento. Não impedem gerar: atenda nas seções ou registre a solução.
       </>
     ),
     herdadosAbertos > 0 && (
       <>
         <strong>{pontosHerdadosAbertosPorExtenso(herdadosAbertos)}</strong> nas Orientações herdadas do processo
-        antigo. A geração não espera por eles: marque cada um como atendido no painel quando o processo novo cuidar
-        dele.
+        antigo. Não impedem gerar: marque cada um como atendido no painel.
       </>
     ),
   ].filter(Boolean)
@@ -379,10 +378,10 @@ export function EtapaFinal({
         <p id="motivo-da-geracao" className="sr-only">
           {!pronto
             ? verificacao
-              ? "O ETP tem pendências, listadas acima. Enquanto isso, baixe a minuta."
+              ? "O ETP tem pendências, listadas acima. Por ora, baixe a minuta."
               : `Faltam seções obrigatórias: ${titulos(obrigatorias)}.`
             : pesquisaPendente
-              ? "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços."
+              ? "Falta resolver a Conferência da Pesquisa de Preços."
               : "Tudo certo para gerar."}
         </p>
         {versaoNova ? (

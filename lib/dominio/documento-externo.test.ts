@@ -166,13 +166,13 @@ describe("os arquivos contra o espaço do órgão", () => {
 
   it("teto zero: o envio está desligado", () => {
     expect(problemaDeEspaco([1], espaco(0, 0))).toBe(
-      "O envio de documentos feitos fora está desligado para o órgão. Fale com o administrador da plataforma para liberar.",
+      "O envio de documentos feitos fora está desligado para o órgão. Fale com o administrador.",
     )
   })
 
   it("nada sobrando, inclusive com o teto baixado abaixo do ocupado: chegou ao limite", () => {
     const limite =
-      "Os documentos feitos fora do órgão chegaram ao limite de 100 MB. Fale com o administrador da plataforma para enviar outro arquivo."
+      "Os documentos feitos fora do órgão chegaram ao limite de 100 MB. Fale com o administrador."
     expect(problemaDeEspaco([1], espaco(100 * MB, 100 * MB))).toBe(limite)
     expect(problemaDeEspaco([1], espaco(100 * MB, 150 * MB))).toBe(limite)
   })
@@ -180,13 +180,13 @@ describe("os arquivos contra o espaço do órgão", () => {
   it("um arquivo maior que o que resta: a mesma recusa do servidor", () => {
     expect(problemaDeEspaco([1.5 * MB], espaco(2 * MB, 0.5 * MB))).toBeNull()
     expect(problemaDeEspaco([1.5 * MB + 1], espaco(2 * MB, 0.5 * MB))).toBe(
-      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite.",
+      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador.",
     )
   })
 
   it("vários arquivos que, somados, não cabem: diz a soma", () => {
     expect(problemaDeEspaco([MB, 0, MB], espaco(2 * MB, 0.5 * MB))).toBe(
-      "Os documentos de fora somam 2 MB, e restam 1,5 MB de 2 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
+      "Os documentos de fora somam 2 MB, e restam 1,5 MB de 2 MB no espaço do órgão. Fale com o administrador.",
     )
   })
 })

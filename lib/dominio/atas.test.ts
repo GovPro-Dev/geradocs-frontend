@@ -55,11 +55,11 @@ describe("compras pesquisadas", () => {
 
   it("o vazio e o jeito de restringir mudam com o recorte", () => {
     expect(vazioDaBusca(undefined)).toBe(
-      "Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF.",
+      "Nenhum preço encontrado. Troque as palavras, o período ou a UF.",
     )
     expect(vazioDaBusca("REGISTRY")).toBe("Nenhuma Ata vigente com estas palavras. Troque as palavras ou a UF.")
     expect(vazioDaBusca("OWN", 1)).toBe(
-      "Nenhuma compra do órgão com estas palavras neste período. Troque as palavras ou o período. Tem o contrato? Registre o preço e anexe.",
+      "Nenhuma compra do órgão com estas palavras neste período. Troque a busca ou registre o preço do contrato.",
     )
     expect(comoRestringir(undefined)).toBe("restrinja por UF, esfera ou período")
     expect(comoRestringir("REGISTRY")).toBe("restrinja por UF ou esfera")
@@ -74,7 +74,7 @@ describe("compras pesquisadas", () => {
   it("sem CNPJ informado, ou sem saber se há, não afirma que o órgão não comprou", () => {
     expect(vazioDaBusca("OWN", 0)).toBe("Informe os CNPJs do órgão para ver as compras dele.")
     expect(vazioDaBusca("OWN", undefined)).toBe(
-      "Não deu para confirmar os CNPJs do órgão. Recarregue a página e busque de novo.",
+      "Não deu para confirmar os CNPJs do órgão. Recarregue a página.",
     )
   })
 

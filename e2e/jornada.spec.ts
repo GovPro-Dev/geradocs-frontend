@@ -227,7 +227,7 @@ test.describe("elaboração do ETP", () => {
     // expectativa. Agora o motivo está escrito antes.
     const gerar = page.getByRole("button", { name: /Gerar com IA/ })
     await expect(gerar).toBeDisabled()
-    await expect(page.getByText(/Nenhum modelo de IA configurado/)).toBeVisible()
+    await expect(page.getByText(/IA não configurada\./)).toBeVisible()
 
     // E o caminho manual continua inteiro — sem cartão nenhum a anunciá-lo: o
     // campo está aberto na tela, e escrever nele é o que sempre foi.

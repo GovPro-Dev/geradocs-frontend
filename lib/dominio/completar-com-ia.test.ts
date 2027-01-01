@@ -214,7 +214,7 @@ describe("resumoDoCompletar", () => {
     expect(resumoDoCompletar(0, 3)).toBe("A IA não achou nos documentos nada que confira para os campos vazios.")
     expect(resumoDoCompletar(1, 1)).toBe("A IA sugeriu o campo vazio. Confira com a origem e o trecho.")
     expect(resumoDoCompletar(2, 5)).toBe(
-      "A IA sugeriu 2 de 5 campos vazios. Confira cada um com a origem e o trecho.",
+      "A IA sugeriu 2 de 5 campos vazios. Confira cada um.",
     )
   })
 })

@@ -232,9 +232,9 @@ function FormularioDaDotacao({
     dados.unidadeOrcamentaria.trim() === ""
       ? "Informe a unidade orçamentária responsável pelo crédito."
       : dados.programaDeTrabalho.trim() === ""
-        ? "Informe o programa de trabalho, que é a classificação funcional programática do Art. 92, VIII."
+        ? "Informe o programa de trabalho (Art. 92, VIII)."
         : dados.naturezaDaDespesa.trim() === ""
-          ? "Informe a natureza da despesa, de onde sai a categoria econômica do Art. 92, VIII."
+          ? "Informe a natureza da despesa (Art. 92, VIII)."
           : dados.fonteDeRecurso.trim() === ""
             ? "Informe a fonte ou destinação de recurso."
             : parseValorBR(dados.valor) <= 0

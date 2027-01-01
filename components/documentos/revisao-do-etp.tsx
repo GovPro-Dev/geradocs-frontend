@@ -30,8 +30,8 @@ const GRAVIDADE: Record<GravidadeDoApontamento, { rotulo: string; tom: "danger" 
 
 const MOTIVO_DA_IA: Record<EstadoDaIa, string | null> = {
   verificando: "Verificando a IA...",
-  "sem-modelo": "Nenhum modelo de IA configurado nesta instalação.",
-  "sem-teto": "A IA não está liberada para esta entidade. Fale com o administrador da plataforma.",
+  "sem-modelo": "IA não configurada.",
+  "sem-teto": "A IA não está liberada para esta entidade. Fale com o administrador.",
   disponivel: null,
 }
 
@@ -90,7 +90,7 @@ export function RevisaoDoDocumento({
             Revisão d{COM_ARTIGO[tipo]} com IA
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
-            Lê as seções salvas de uma vez e aponta contradição entre elas e trecho sem base. Nada muda no texto.
+            Aponta contradição entre as seções e trecho sem base. Nada muda no texto.
           </p>
         </div>
         <span className="flex flex-wrap items-center gap-2">

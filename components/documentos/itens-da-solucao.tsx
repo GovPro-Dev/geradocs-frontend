@@ -73,7 +73,7 @@ export function ItensDaSolucao({ processoId, alternativa }: { processoId: string
       {itens.length === 0 ? (
         <p className="m-0 text-sm text-text-3">
           {podeEditar
-            ? "Os itens dos DFDs. Se esta solução compra outra coisa, como páginas impressas no lugar de toner, informe."
+            ? "Os itens dos DFDs. Se a solução compra outra coisa, informe."
             : "Os itens dos DFDs."}
         </p>
       ) : (
@@ -223,7 +223,7 @@ function CamposDaSolucao({
         {antesDaIa && (
           <InfoBanner tone="info">
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Proposta da IA. Confira cada item e a conta antes de salvar.</span>
+              <span>Proposta da IA. Confira os itens e a conta.</span>
               <Button
                 size="sm"
                 variant="ghost"
@@ -245,7 +245,7 @@ function CamposDaSolucao({
         ))}
 
         {linhas.length === 0 && (
-          <p className="m-0 text-sm text-text-3">Sem itens aqui, o processo cota os itens dos DFDs.</p>
+          <p className="m-0 text-sm text-text-3">Sem itens aqui, valem os dos DFDs.</p>
         )}
         {naLista.map(({ chave, linha }, posicao) => (
           <CamposDoItem

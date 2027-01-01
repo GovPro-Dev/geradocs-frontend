@@ -119,7 +119,7 @@ describe("painel de adesão a ATA", () => {
     expect(screen.getByText("Itens")).toBeInTheDocument()
     expect(screen.getByText("Item 3 - Pasta suspensa marmorizada")).toBeInTheDocument()
     // É apoio, e não parecer: a tela nunca diz que a ATA é válida.
-    expect(screen.getByText(/Não é parecer jurídico/)).toBeInTheDocument()
+    expect(screen.getByText(/Leitura de apoio, não parecer jurídico\./)).toBeInTheDocument()
     expect(screen.queryByText(/ATA Válida/)).not.toBeInTheDocument()
     expect(pedidos).toHaveLength(1)
     expect(pedidos[0]?.arquivo).toBe("ata.pdf")
@@ -139,7 +139,7 @@ describe("painel de adesão a ATA", () => {
       HttpResponse.json(leitura({ validityStatus: "UNKNOWN", validityDate: undefined, validityText: undefined })),
     )
     await userEvent.click(screen.getByRole("button", { name: "Revisar de Novo com IA" }))
-    expect(await screen.findByText(/Não há data de vigência legível/)).toBeInTheDocument()
+    expect(await screen.findByText(/Vigência não encontrada no texto da ATA\./)).toBeInTheDocument()
     expect(screen.queryByText(/Como a ATA escreve/)).not.toBeInTheDocument()
   })
 
@@ -238,7 +238,7 @@ describe("painel de adesão a ATA", () => {
 
     const botao = await screen.findByRole("button", { name: "Revisar a ATA com IA" })
     await waitFor(() => expect(botao).toBeDisabled())
-    expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação.")
+    expect(botao).toHaveAccessibleDescription("IA não configurada.")
   })
 
   const ITENS = [
@@ -296,7 +296,7 @@ describe("painel de adesão a ATA", () => {
     })
     expect(secao).toHaveTextContent("Adesão à Ata")
     expect(secao).toHaveTextContent(/ATA 12\/2026, Prefeitura Municipal de Cidade Exemplo, vigente até 30\/11\/2027/)
-    expect(screen.getByText("Esta leitura substitui a que está guardada na alternativa.")).toBeInTheDocument()
+    expect(screen.getByText("Substitui a leitura guardada.")).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Tirar Leitura" }))
     await waitFor(() => expect(screen.queryByRole("region", { name: "Leituras de ATA guardadas" })).not.toBeInTheDocument())
@@ -375,7 +375,7 @@ describe("painel de adesão a ATA", () => {
     await lerAta({})
     await userEvent.type(await screen.findByRole("textbox", { name: /Número da ATA/ }), "12/2026")
     expect(screen.getByRole("button", { name: /Alternativa de Mercado/ })).toHaveTextContent("Adesão à Ata")
-    expect(screen.getByText("Esta leitura substitui a que está guardada na alternativa.")).toBeInTheDocument()
+    expect(screen.getByText("Substitui a leitura guardada.")).toBeInTheDocument()
   })
 
   it("as leituras guardadas aparecem sem anexar nada, e a falha ao carregá-las é dita", async () => {

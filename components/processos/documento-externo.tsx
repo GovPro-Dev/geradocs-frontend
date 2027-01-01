@@ -223,7 +223,7 @@ export function VersaoZero({
       )}
       {!vigente.temTexto && (
         <InfoBanner tone="warning" className="mt-2">
-          O arquivo não tem texto selecionável, como um PDF digitalizado. Ele fica guardado como chegou.
+          Arquivo sem texto para ler. Ele fica guardado como chegou.
         </InfoBanner>
       )}
       {anteriores.length > 0 && (
@@ -451,10 +451,10 @@ export function AnexarDocumentoExterno({
     >
       <p className="m-0 mb-3 text-sm text-text-3">
         {anterior
-          ? "Para a versão que ficou de fora: o arquivo entra no histórico, antes da vigente. A vigente, a versão do processo e a divisão conferida não mudam."
+          ? "Entra no histórico, antes da vigente. Nada mais muda."
           : jaTemRevisao
-            ? "O arquivo novo vira a revisão seguinte da versão 0. A anterior continua baixável."
-            : "O arquivo fica guardado como chegou, como versão 0, e pode ser baixado a qualquer momento."}
+            ? "Vira a revisão seguinte da versão 0. A anterior continua baixável."
+            : "Fica guardado como chegou, como versão 0."}
       </p>
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
       {local.recuperado && <p className="m-0 mb-3 text-sm text-text-3">O arquivo não fica guardado: escolha-o de novo.</p>}

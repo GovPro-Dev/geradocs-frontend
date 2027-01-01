@@ -151,7 +151,7 @@ describe("DFDs do processo", () => {
     renderizar(<DfdsDoProcesso processoId={PROCESSO} />)
     await waitFor(() => expect(screen.getByLabelText("Identificação do DFD")).toHaveValue("DFD 007/2026"))
     expect(screen.getByLabelText("Situação-Problema")).toHaveValue("Fila registrada.")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:dfd-novo:${PROCESSO}`)).toBeNull()
   })

@@ -95,7 +95,7 @@ function Conferencia({
     if (!vigente.temTexto) {
       return (
         <InfoBanner tone="warning">
-          O arquivo não tem texto selecionável, como um PDF digitalizado. Ele fica guardado como chegou, e {artigo} {tipo}{" "}
+          Arquivo sem texto para ler. Ele fica guardado como chegou, e {artigo} {tipo}{" "}
           se escreve no editor.
         </InfoBanner>
       )
@@ -164,7 +164,7 @@ function Conferencia({
       <div className="mb-4 rounded-card border border-border bg-surface p-5">
         <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-text-1">Conferir Divisão d{artigo} {tipo}</h1>
         <p className="m-0 mt-1 text-base text-text-3">
-          Confira para onde vai cada bloco do original. O texto vai para o rascunho, e a divisão fica registrada.
+          Confira para onde vai cada bloco do original.
         </p>
         {vigente && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -286,7 +286,7 @@ describe("a prévia", () => {
     expect(screen.getByText(/Página 1 · 51 caracteres/)).toBeInTheDocument()
     expect(screen.getByText("CPF mascarado")).toBeInTheDocument()
     expect(screen.getByText(/3 parágrafos vão em 1 chamada\. A IA propõe até 15 apontamentos\./)).toBeInTheDocument()
-    expect(screen.queryByText(/Confira se o arquivo é deste processo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Confira se o arquivo é o certo\./)).not.toBeInTheDocument()
 
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })
     expect(enviar).toBeDisabled()
@@ -318,7 +318,7 @@ describe("a prévia", () => {
     montar()
     await abrirPrevia()
     expect(
-      screen.getByText(/cita os processos 7788\/2025, 9911\/2025, e este é o 4321\/2026\. Confira se o arquivo é deste processo/),
+      screen.getByText(/cita os processos 7788\/2025, 9911\/2025, e este é o 4321\/2026\. Confira se o arquivo é o certo/),
     ).toBeInTheDocument()
     expect(screen.getByText(/A homologação deste arquivo já foi registrada/)).toBeInTheDocument()
   })
@@ -460,7 +460,7 @@ describe("as propostas", () => {
     await waitFor(() =>
       expect(within(lista).getByRole("checkbox", { name: "Registrar a proposta 2" })).not.toBeChecked(),
     )
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     // A IA não foi chamada de novo.
     expect(leituras).toHaveLength(1)
 
@@ -574,7 +574,7 @@ describe("as propostas", () => {
     const registrar = screen.getByRole("button", { name: "Registrar 1 Apontamento" })
     expect(registrar).toBeDisabled()
     expect(registrar).toHaveAccessibleDescription(
-      "Proposta 2: O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela.",
+      "Proposta 2: Trecho não encontrado na manifestação. Copie exatamente como está.",
     )
 
     await userEvent.clear(trecho)
@@ -657,13 +657,13 @@ describe("o que não foi lido", () => {
     const previas = await lerEConfirmar({ ...UMA, moreFindings: true, leftOver: { paragraph: 1, page: 2 } })
     expect(
       screen.getByText(
-        "A IA achou mais apontamentos do que cabem numa leitura. O texto a partir da página 2 não foi lido. Depois de confirmar, leia o resto.",
+        "Há mais apontamentos do que cabem numa leitura. O texto a partir da página 2 não foi lido. Depois de confirmar, leia o resto.",
       ),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Registrar 1 Apontamento" }))
     expect(
       await screen.findByText(
-        "A IA achou mais apontamentos do que cabem numa leitura. O texto a partir da página 2 não foi lido. Leia o resto para ver o que falta.",
+        "Há mais apontamentos do que cabem numa leitura. O texto a partir da página 2 não foi lido. Leia o resto para ver o que falta.",
       ),
     ).toBeInTheDocument()
 
@@ -733,7 +733,7 @@ describe("o que não foi lido", () => {
     })
     expect(screen.getByText(/O pedido é sobre .*Edital.*, que não está previsto neste/)).toBeInTheDocument()
     expect(screen.getByText("O trecho não diz com clareza. Confira.")).toBeInTheDocument()
-    expect(screen.getByText(/A seção é a prevista no modelo/)).toBeInTheDocument()
+    expect(screen.getByText(/Seção prevista no modelo: o documento ainda não foi aberto\./)).toBeInTheDocument()
     expect(screen.getByText("Cita o item 4 de Parecer nº 9/2026, atendido: “Juntar a certidão”")).toBeInTheDocument()
     expect(screen.getByText("Cita o item 2 de Parecer nº 8/2026.")).toBeInTheDocument()
   })

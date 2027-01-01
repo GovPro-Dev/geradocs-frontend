@@ -42,7 +42,7 @@ describe("aviso de senha provisória", () => {
     void comSessao(true)
     renderizar(<AvisoDeSenhaProvisoria />)
 
-    expect(await screen.findByText(/foi gerada pelo sistema/)).toBeInTheDocument()
+    expect(await screen.findByText(/Sua senha é provisória e conhecida por quem cadastrou você\./)).toBeInTheDocument()
     // O caminho da troca precisa estar aqui: sem ele o aviso vira cobrança sem
     // endereço, e a pessoa procura em Configurações.
     expect(screen.getByRole("link", { name: "Trocar senha" })).toHaveAttribute("href", "/perfil")
@@ -55,18 +55,18 @@ describe("aviso de senha provisória", () => {
     // Sem esperar a resposta, "não apareceu" seria só "ainda não carregou".
     await sessaoPedida
     await waitFor(() =>
-      expect(screen.queryByText(/foi gerada pelo sistema/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/Sua senha é provisória e conhecida por quem cadastrou você\./)).not.toBeInTheDocument(),
     )
   })
 
   it("some ao ser dispensado, sem impedir o uso da plataforma", async () => {
     void comSessao(true)
     renderizar(<AvisoDeSenhaProvisoria />)
-    await screen.findByText(/foi gerada pelo sistema/)
+    await screen.findByText(/Sua senha é provisória e conhecida por quem cadastrou você\./)
 
     await userEvent.click(screen.getByRole("button", { name: "Agora não" }))
 
-    expect(screen.queryByText(/foi gerada pelo sistema/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sua senha é provisória e conhecida por quem cadastrou você\./)).not.toBeInTheDocument()
   })
 
   it("não duplica o recado na própria tela de perfil", async () => {
@@ -77,7 +77,7 @@ describe("aviso de senha provisória", () => {
     // Mesma sessão do primeiro teste, onde o aviso aparece: o que muda é a rota.
     await sessaoPedida
     await waitFor(() =>
-      expect(screen.queryByText(/foi gerada pelo sistema/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/Sua senha é provisória e conhecida por quem cadastrou você\./)).not.toBeInTheDocument(),
     )
   })
 })

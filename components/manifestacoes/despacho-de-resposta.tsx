@@ -172,8 +172,7 @@ function Redacao({
           Texto do despacho
         </label>
         <p className="m-0 text-sm text-text-3">
-          Proposto no molde dos despachos, com uma frase por item. Revise e ajuste antes de confirmar: o arquivo sai
-          com este texto.
+          Revise antes de confirmar: o arquivo sai com este texto.
         </p>
         <RedigirComIa
           processoId={processoId}
@@ -296,10 +295,10 @@ function RedigirComIa({
       : estadoDaIa === "verificando"
         ? "Verificando a IA..."
         : estadoDaIa === "sem-modelo"
-          ? "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível."
+          ? "IA não configurada. O texto proposto continua disponível."
           : estadoDaIa === "sem-teto"
-            ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-            : "A IA redige o parágrafo de cada item resolvido citando só o que está nas suas notas e nas normas."
+            ? "A IA não está liberada para esta entidade. Fale com o administrador."
+            : "A IA redige cada item resolvido só com as suas notas e as normas."
   // O limite do plano abre o aviso próprio (ADR 109): repetir aqui seria dizer a mesma coisa duas vezes.
   const erro = redigir.isError && !ehLimiteDaIa(redigir.error) ? redigir.error : null
 
@@ -341,8 +340,7 @@ function RedigirComIa({
   return (
     <section aria-label="Redigir com IA" className="flex flex-col gap-2.5 rounded-md border border-border bg-ice p-3.5">
       <p className="m-0 text-sm text-text-2">
-        Vão à IA {plural(resolvidos, "item resolvido", "itens resolvidos")}, com a sua decisão, a nota e as normas do
-        acervo. Os itens abertos ficam com a frase de pendência. O texto que voltar substitui o da caixa.
+        Vão à IA {plural(resolvidos, "item resolvido", "itens resolvidos")}, com a sua decisão, a nota e as normas. O texto que voltar substitui o da caixa.
       </p>
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
         <Checkbox
@@ -353,7 +351,7 @@ function RedigirComIa({
         />
         <span>
           Estou ciente de que os apontamentos resolvidos, as minhas notas e os dados do processo vão para a IA de um
-          terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          terceiro. CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={erro.message} />}

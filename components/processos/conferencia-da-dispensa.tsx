@@ -68,8 +68,7 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
     <div className="flex flex-col gap-1">
       <Estado dados={dados} processoId={processoId} daPesquisa={daPesquisa} />
       <p className="text-xs text-text-3">
-        Limite de {dados.exercicioDoLimite} ({dados.decretoDoLimite}). O ato de atualização de {dados.exercicio} ainda
-        não foi localizado; quando for, o limite é trocado sozinho.
+        Limite de {dados.exercicioDoLimite} ({dados.decretoDoLimite}). O ato de atualização de {dados.exercicio} ainda não foi localizado. O limite se atualiza sozinho.
       </p>
     </div>
   )

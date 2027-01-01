@@ -82,7 +82,7 @@ export function ReaberturaDoProcesso({ processoId }: { processoId: string }) {
         <div className="min-w-0 flex-1">
           <div className="font-display text-md font-bold text-text-1">Reabrir Processo</div>
           <p className="m-0 mt-1 text-sm text-text-3">
-            O processo volta a ser editado, e a reabertura fica na trilha com o motivo.
+            O processo volta a ser editado, e o motivo fica na trilha.
           </p>
         </div>
         <Button icon={<IconArrowRight size={14} strokeWidth={2.5} />} onClick={() => setPedindoOMotivo(true)}>
@@ -181,7 +181,7 @@ function MotivoDaReabertura({
           Reabrir Processo
         </h2>
         <p id={descricaoId} className="m-0 text-sm text-text-3">
-          O processo volta a ser editado. O motivo fica na trilha, com autor e data.
+          O processo volta a ser editado, e o motivo fica na trilha.
         </p>
 
         {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}

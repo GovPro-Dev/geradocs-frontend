@@ -91,7 +91,7 @@ export function CampoDeOrientacao() {
         onChange={(e) => orientacao.onTexto(e.target.value)}
         rows={2}
         className="min-h-16 max-h-60 field-sizing-content"
-        placeholder="Diga em uma frase o que a seção precisa ter. Ex.: entrega em lotes mensais; escolas rurais sem armazenamento."
+        placeholder="Diga o que a seção precisa ter. Ex.: entrega em lotes mensais."
       />
       {orientacao.erro && <InfoBanner tone="danger">{orientacao.erro}</InfoBanner>}
       {orientacao.avisos.length > 0 && (

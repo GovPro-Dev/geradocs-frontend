@@ -91,9 +91,9 @@ describe("dotações do processo", () => {
 
     expect(motivo()).toMatch(/unidade orçamentária/)
     await userEvent.type(screen.getByLabelText("Unidade Orçamentária"), "02.01 - Educação")
-    expect(motivo()).toMatch(/classificação funcional programática/)
+    expect(motivo()).toMatch(/Informe o programa de trabalho \(Art\. 92, VIII\)\./)
     await userEvent.type(screen.getByLabelText("Programa de Trabalho"), "12.361.0004.2.045")
-    expect(motivo()).toMatch(/categoria econômica/)
+    expect(motivo()).toMatch(/Informe a natureza da despesa \(Art\. 92, VIII\)\./)
     await userEvent.type(screen.getByLabelText("Natureza da Despesa"), "3.3.90.30.00")
     expect(motivo()).toMatch(/fonte ou destinação/)
     await userEvent.type(screen.getByLabelText("Fonte de Recurso"), "1.500.1001")
@@ -155,7 +155,7 @@ describe("dotações do processo", () => {
 
     renderizar(<DotacoesDoProcesso processoId={PROCESSO} valorEstimado={1250000} />)
     await waitFor(() => expect(screen.getByLabelText("Unidade Orçamentária")).toHaveValue("02.01 - Educação"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:dotacao-nova:${PROCESSO}`)).toBeNull()
   })

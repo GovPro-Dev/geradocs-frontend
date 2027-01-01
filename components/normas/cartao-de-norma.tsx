@@ -172,7 +172,7 @@ export function CartaoDeNorma({ norma, coordenador }: { norma: Norma; coordenado
 
       {!norma.arquivo.textoDisponivel && (
         <InfoBanner tone="warning" className="mt-2.5">
-          Arquivo sem texto legível (PDF digitalizado?): a IA não consegue lê-lo.
+          Arquivo sem texto legível: a IA não consegue ler.
           {coordenador ? " Envie uma versão com texto." : ""}
         </InfoBanner>
       )}

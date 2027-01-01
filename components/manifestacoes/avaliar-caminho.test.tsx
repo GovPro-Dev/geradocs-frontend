@@ -212,7 +212,7 @@ describe("a sugestão da IA", () => {
     comPainel(painel({ assessment: { ...avaliacao, stale: true, openFindings: 18, sentFindings: 15 } }))
     montar()
     const sugestao = await screen.findByRole("region", { name: "Sugestão da IA" })
-    expect(sugestao).toHaveTextContent("Os apontamentos abertos mudaram depois desta avaliação.")
+    expect(sugestao).toHaveTextContent("Os apontamentos mudaram depois desta avaliação.")
     expect(sugestao).toHaveTextContent("Foram à IA 15 de 18 apontamentos abertos; os demais ficaram de fora")
   })
 
@@ -221,7 +221,7 @@ describe("a sugestão da IA", () => {
     const { unmount } = montar()
     const botao = await screen.findByRole("button", { name: "Avaliar com IA" })
     expect(botao).toBeDisabled()
-    await waitFor(() => expect(botao).toHaveAccessibleDescription(/Nenhum modelo de IA configurado/))
+    await waitFor(() => expect(botao).toHaveAccessibleDescription(/IA não configurada\./))
     unmount()
 
     let liberar: () => void = () => undefined
@@ -256,7 +256,7 @@ describe("a sugestão da IA", () => {
     montar()
     const botao = await screen.findByRole("button", { name: "Avaliar com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
-    expect(botao).toHaveAccessibleDescription(/A IA lê o quadro e os apontamentos abertos/)
+    expect(botao).toHaveAccessibleDescription(/A IA sugere um caminho, com os motivos\./)
     await userEvent.click(botao)
     const pedido = screen.getByRole("region", { name: "Avaliar com IA" })
     expect(pedido).toHaveTextContent("até 15 dos 3 apontamentos abertos")
@@ -309,7 +309,7 @@ describe("a sugestão da IA", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })
     await userEvent.click(enviar)
-    expect(await screen.findByText(/A IA não devolveu uma sugestão conferida/)).toBeInTheDocument()
+    expect(await screen.findByText(/A IA não chegou a uma sugestão\./)).toBeInTheDocument()
     expect(screen.queryByText("Rascunho de IA rejeitado")).not.toBeInTheDocument()
 
     await userEvent.click(enviar)
@@ -479,7 +479,7 @@ describe("o digitado e não confirmado sobrevive à atualização da página (de
     montar()
     const escolher = await screen.findByRole("group", { name: "Escolher Responder" })
     await waitFor(() => expect(within(escolher).getByRole("textbox")).toHaveValue("Nota longa."))
-    expect(within(escolher).getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(within(escolher).getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(within(escolher).getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:caminho:${PROCESSO}:responder`)).toBeNull()
   })
