@@ -219,7 +219,7 @@ import {
 import * as api from "@/lib/api/client"
 import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
-import { declararDimensionamento, obterDimensionamento, obterProntidao } from "@/lib/api/implantation-client"
+import { obterProntidao } from "@/lib/api/implantation-client"
 import {
   cadastrarNorma,
   corrigirNorma,
@@ -2986,21 +2986,6 @@ export function useNormasGerais() {
 }
 
 /* ── Implantação do órgão (ADR-097) ─────────────────────────────────────────── */
-
-const CHAVE_DIMENSIONAMENTO = ["implantacao", "dimensionamento"] as const
-
-/** Número de servidores e média de processos por mês, e o uso real do mês. */
-export function useDimensionamento() {
-  const queryClient = useQueryClient()
-  const dimensionamento = useQuery({ queryKey: CHAVE_DIMENSIONAMENTO, queryFn: obterDimensionamento })
-  return {
-    dimensionamento,
-    declarar: useMutation({
-      mutationFn: declararDimensionamento,
-      onSuccess: (salvo) => queryClient.setQueryData(CHAVE_DIMENSIONAMENTO, salvo),
-    }),
-  }
-}
 
 /**
  * O painel de prontidão do órgão (ADR-101). Lido de novo a cada vez que a tela

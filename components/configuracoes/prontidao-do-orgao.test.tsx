@@ -46,8 +46,8 @@ describe("prontidão do órgão", () => {
     expect(barra).toHaveAttribute("aria-valuetext", "0 de 6 obrigatórios")
     expect(barra.querySelectorAll('[data-segmento="obrigatorio-falta"]')).toHaveLength(6)
     const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
-    expect(dosOpcionais).toHaveAttribute("aria-valuetext", "0 de 3 opcionais")
-    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(3)
+    expect(dosOpcionais).toHaveAttribute("aria-valuetext", "0 de 2 opcionais")
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-falta"]')).toHaveLength(2)
     const decreto = cartao("Decreto que Regulamenta a Lei 14.133")
     expect(within(decreto).getByText("Pendente")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
@@ -119,13 +119,13 @@ describe("prontidão do órgão", () => {
 
     expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
     expect(screen.queryByText("Pendente")).not.toBeInTheDocument()
-    // Os seis obrigatórios e os três opcionais, que também ficam prontos.
-    expect(screen.getAllByText("Pronto")).toHaveLength(9)
+    // Os seis obrigatórios e os dois opcionais, que também ficam prontos.
+    expect(screen.getAllByText("Pronto")).toHaveLength(8)
     const barra = screen.getByRole("progressbar", { name: "Itens obrigatórios prontos" })
     expect(barra).toHaveAttribute("aria-valuenow", "100")
     expect(barra.querySelectorAll('[data-segmento="obrigatorio-feito"]')).toHaveLength(6)
     const dosOpcionais = screen.getByRole("progressbar", { name: "Itens opcionais prontos" })
-    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(3)
+    expect(dosOpcionais.querySelectorAll('[data-segmento="opcional-feito"]')).toHaveLength(2)
   })
 
   it("erro ao carregar oferece tentar de novo", async () => {
@@ -155,8 +155,8 @@ describe("a prontidão no topo dos Padrões do Órgão (§220)", () => {
     await userEvent.click(within(cartao("Timbre")).getByRole("link", { name: "Abrir Timbre" }))
     expect(window.location.hash).toBe("#timbre")
 
-    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (8)" }))
-    expect(screen.getAllByRole("listitem")).toHaveLength(9)
+    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (7)" }))
+    expect(screen.getAllByRole("listitem")).toHaveLength(8)
     expect(screen.getByRole("progressbar", { name: "Itens opcionais prontos" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Ocultar Prontos e Opcionais" }))
     expect(screen.getAllByRole("listitem")).toHaveLength(1)
@@ -172,7 +172,7 @@ describe("a prontidão no topo dos Padrões do Órgão (§220)", () => {
     expect(await screen.findByText("0 de 6 prontos.")).toBeInTheDocument()
     expect(screen.getByRole("list", { name: "Itens obrigatórios pendentes" }).children).toHaveLength(6)
     // Sem nenhum obrigatório pronto, o recolhido traz só os opcionais.
-    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (3)" }))
+    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (2)" }))
     expect(screen.queryByRole("list", { name: "Itens obrigatórios prontos" })).not.toBeInTheDocument()
   })
 
