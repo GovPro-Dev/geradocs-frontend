@@ -103,7 +103,7 @@ export function navegacao(perfil: PerfilAcesso): ItemNav[] {
   }
   return [
     ...trabalho,
-    { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
+    { href: "/configuracoes/pca", label: "Painel PCA", icone: "pca" },
     { href: ROTA_PADROES, label: "Padrões do Órgão", icone: "padroes" },
     { href: ROTA_EQUIPE, label: "Equipe", icone: "equipe" },
   ]

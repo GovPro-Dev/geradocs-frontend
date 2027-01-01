@@ -59,7 +59,15 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
                 className="w-40"
               />
             </FormField>
-            <FileButton accept={FORMATOS} ariaLabel="Planilha do PCA" onArquivo={setArquivo}>
+            <FileButton
+              accept={FORMATOS}
+              ariaLabel="Planilha do PCA"
+              onArquivo={(escolhido) => {
+                setArquivo(escolhido)
+                // O motivo da recusa é da planilha anterior.
+                importar.reset()
+              }}
+            >
               {arquivo ? "Trocar planilha" : "Escolher planilha"}
             </FileButton>
             {arquivo && (
@@ -76,7 +84,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
             <InfoBanner tone="warning">
               <div className="font-semibold">Já existe um PCA de {ano}.</div>
               <p className="m-0 mt-1">
-                {substituira.arquivo} · {substituira.itensIndexados} itens · importado por{" "}
+                {substituira.arquivo} · {itens(substituira.itensIndexados)} · importado por{" "}
                 {substituira.importadoPor} em {formatData(substituira.importadoEm)}. Importar
                 substitui esse plano.
               </p>
@@ -111,7 +119,7 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
                   {
                     onSuccess: (importado) => {
                       setArquivo(null)
-                      showToast(`PCA ${importado.ano} indexado: ${importado.itensIndexados} itens.`)
+                      showToast(`PCA ${importado.ano} indexado: ${itens(importado.itensIndexados)}.`)
                     },
                   },
                 )
@@ -155,6 +163,10 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
 
     </div>
   )
+}
+
+function itens(quantidade: number) {
+  return quantidade === 1 ? "1 item" : `${quantidade} itens`
 }
 
 /** Um exercício já importado, com o que dele ficou procurável e o arquivo. */
@@ -205,7 +217,7 @@ function LinhaDoPlano({
           plataforma consegue procurar. */}
       <span className="flex items-center gap-1.5 text-sm font-semibold text-text-2">
         <IconCheck size={14} strokeWidth={2.5} />
-        {plano.itensIndexados} itens indexados
+        {itens(plano.itensIndexados)} {plano.itensIndexados === 1 ? "indexado" : "indexados"}
       </span>
       {doExercicioCorrente && <Tag tone="success">Exercício corrente</Tag>}
       {plano.arquivoGuardado ? (

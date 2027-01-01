@@ -94,7 +94,7 @@ test.describe("navegação por perfil", () => {
     await expect(menuLateral(page).getByRole("link")).toHaveText([
       "Processos",
       "Documentos",
-      "PCA",
+      "Painel PCA",
       "Padrões do Órgão",
       "Equipe",
     ])

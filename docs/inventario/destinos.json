@@ -121,5 +121,8 @@
   "campo · Média de processos por mês": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
   "campo · Ex.: 6": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
   "opção · Dados do Órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
-  "campo · Em branco, sem prazo próprio": "Mesmo lugar, agora o check Sem prazo próprio, ao lado do campo (§227)"
+  "campo · Em branco, sem prazo próprio": "Mesmo lugar, agora o check Sem prazo próprio, ao lado do campo (§227)",
+  "aviso · Já existe um PCA de {…}. {…} · {…} itens · importado por {…} em {…}. Importar substitui esse plano.": "Mesmo aviso, com o plural certo (§229)",
+  "aviso · Nenhum PCA de {…} anexado. Anexe em Configurações ou informe o item abaixo.": "Mesmo lugar: Anexe no Painel PCA, para o coordenador; Informe o item abaixo, para o servidor (§229)",
+  "ação · Anexe em Configurações": "Anexe no Painel PCA, no mesmo lugar, só para o coordenador (§229)"
 }

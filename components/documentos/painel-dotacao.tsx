@@ -136,7 +136,12 @@ export function PainelDotacao({
               {pca.achados.length === 1 ? "demanda prevista" : "demandas previstas"}
             </span>
             {pca.previsto ? (
-              <Tag tone="success">A contratação consta do plano</Tag>
+              // O que só o servidor informou não foi encontrado no plano, e a tela não diz que foi.
+              pca.achados.every((a) => a.noPlano) ? (
+                <Tag tone="success">A contratação consta do plano</Tag>
+              ) : (
+                <Tag tone="info">Previsão informada por você, não conferida no plano</Tag>
+              )
             ) : (
               <Tag tone="warning">Há demanda sem previsão: justifique na seção</Tag>
             )}

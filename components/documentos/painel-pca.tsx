@@ -21,7 +21,7 @@ import {
   type ComparacaoComOPca,
   type SugestaoDoPca,
 } from "@/lib/api/pca-client"
-import { useEstadoDaIa, usePrevisaoNoPca, useSugerirItensDoPca } from "@/lib/api/hooks"
+import { useEstadoDaIa, usePerfil, usePrevisaoNoPca, useSugerirItensDoPca } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { formatBRL, formatNumeroBR, formatPercentualBR } from "@/lib/format"
 import { useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -62,6 +62,7 @@ export function PainelPca({
   const estadoDaIa = useEstadoDaIa()
   const showToast = useToast()
   const somenteLeitura = useSomenteLeitura()
+  const coordenador = usePerfil() === "coordenador"
   // A demanda que está sendo informada; nula quando não há formulário aberto.
   // Era um formulário só por processo, e a declaração valia para qualquer item
   // não encontrado — com todos encontrados, ela não se ligava a nada (ADR-038).
@@ -142,15 +143,19 @@ export function PainelPca({
           */
           <InfoBanner tone="info">
             Nenhum PCA de {dados.exercicio} anexado.
-            {!somenteLeitura && (
-              <>
-                {" "}
-                <Link href="/configuracoes/pca" className="underline">
-                  Anexe em Configurações
-                </Link>{" "}
-                ou informe o item abaixo.
-              </>
-            )}
+            {/* Só o coordenador importa o plano; o servidor segue pelo que ele mesmo pode fazer. */}
+            {!somenteLeitura &&
+              (coordenador ? (
+                <>
+                  {" "}
+                  <Link href="/configuracoes/pca" className="underline">
+                    Anexe no Painel PCA
+                  </Link>{" "}
+                  ou informe o item abaixo.
+                </>
+              ) : (
+                " Informe o item abaixo."
+              ))}
           </InfoBanner>
         )}
 
