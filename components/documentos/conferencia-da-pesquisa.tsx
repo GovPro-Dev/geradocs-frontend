@@ -5,6 +5,8 @@ import { useId, useState } from "react"
 
 import { Button, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { AtalhosDoMinimo, PedirAFornecedores, VerOsPrecos } from "@/components/documentos/atalhos-da-pesquisa"
+import { Lista } from "@/components/shared/lista"
+import { LinhaRecolhivel, MUITOS_ITENS } from "@/components/shared/linha-recolhivel"
 import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import type { AchadoDaPesquisa, ConferenciaDaPesquisa } from "@/lib/api/conferencia-da-pesquisa-client"
@@ -22,6 +24,7 @@ import {
   MAXIMO_DA_JUSTIFICATIVA,
   pendenciasDaVersaoFinal,
 } from "@/lib/dominio/conferencia-da-pesquisa"
+import { pendentesPrimeiro } from "@/lib/dominio/itens-da-pesquisa"
 import { ROTULO_DO_METODO } from "@/lib/dominio/pesquisa-de-precos"
 import { ANCORA_DOS_DADOS, rotaDoBlocoDoProcesso } from "@/lib/documentos/rotas"
 import { formatDataHora } from "@/lib/format"
@@ -37,11 +40,20 @@ import { formatDataHora } from "@/lib/format"
 const DOS_PRECOS_DO_ITEM = ["ORIGIN_NOT_VALID", "ORIGIN_NOT_CHECKED", "SUPPLIER_NOT_IDENTIFIED"]
 
 /** O atalho para onde o achado se resolve (§199). A regra que se resolve no próprio lugar não tem. */
-function AtalhoDoAchado({ processoId, achado }: { processoId: string; achado: AchadoDaPesquisa }) {
+function AtalhoDoAchado({
+  processoId,
+  achado,
+  dentroDoItem,
+}: {
+  processoId: string
+  achado: AchadoDaPesquisa
+  /** Os preços do item já estão logo abaixo. */
+  dentroDoItem: boolean
+}) {
   const { regra, itemId, item } = achado
   if (regra === "BELOW_MINIMUM") return <AtalhosDoMinimo itemId={itemId} item={item} />
   const atalho =
-    itemId !== null && DOS_PRECOS_DO_ITEM.includes(regra) ? (
+    !dentroDoItem && itemId !== null && DOS_PRECOS_DO_ITEM.includes(regra) ? (
       <VerOsPrecos itemId={itemId} item={item} />
     ) : regra === "SAME_COMPANY_SUPPLIERS" ? (
       <PedirAFornecedores />
@@ -53,18 +65,29 @@ function AtalhoDoAchado({ processoId, achado }: { processoId: string; achado: Ac
   return atalho && <div className="mt-2 empty:hidden">{atalho}</div>
 }
 
-/** Os achados das regras de uma seção. Com o processo encerrado a justificativa só é lida. */
+/**
+ * Os achados das regras de uma seção. Com o processo encerrado a justificativa só é lida.
+ *
+ * <p>Com muitos itens apontados, cada item é uma linha que abre ao clicar (§218). `doItem` e `foraDe` servem à lista que
+ * já mostra os achados dentro de cada item.
+ */
 export function AchadosDaPesquisa({
   processoId,
   regras,
   comDesconhecidas = false,
   somenteLeitura = false,
+  doItem,
+  foraDe,
 }: {
   processoId: string
   regras: readonly string[]
   /** Mostra também o achado de regra que esta versão da tela não conhece. */
   comDesconhecidas?: boolean
   somenteLeitura?: boolean
+  /** Só os deste item. */
+  doItem?: string
+  /** Menos os destes itens. */
+  foraDe?: ReadonlySet<string>
 }) {
   const conferencia = useConferenciaDaPesquisa(processoId)
   if (!conferencia.isSuccess) return null
@@ -72,8 +95,78 @@ export function AchadosDaPesquisa({
   const achados = [
     ...achadosDasRegras(dados, regras),
     ...(comDesconhecidas ? achadosDeRegraDesconhecida(dados) : []),
-  ]
+  ].filter(
+    ({ itemId }) => (doItem === undefined || itemId === doItem) && (itemId === null || foraDe?.has(itemId) !== true),
+  )
   if (achados.length === 0) return null
+  const comItem = achados.filter(({ itemId }) => itemId !== null)
+  const emLinhas = doItem === undefined && new Set(comItem.map(({ itemId }) => itemId)).size > MUITOS_ITENS
+  const props = { processoId, somenteLeitura, dentroDoItem: doItem !== undefined }
+  if (!emLinhas) return <Achados achados={achados} {...props} />
+  const gerais = achados.filter(({ itemId }) => itemId === null)
+  return (
+    <div className="flex flex-col gap-2.5">
+      {gerais.length > 0 && <Achados achados={gerais} {...props} />}
+      <AchadosPorItem achados={comItem} {...props} />
+    </div>
+  )
+}
+
+/** Um item por linha, com os que estão em aberto primeiro. */
+function AchadosPorItem({
+  achados,
+  ...props
+}: {
+  achados: readonly AchadoDaPesquisa[]
+  processoId: string
+  somenteLeitura: boolean
+  dentroDoItem: boolean
+}) {
+  const porItem = [...new Set(achados.map(({ itemId }) => itemId))].map((itemId) => ({
+    itemId,
+    doItem: achados.filter((achado) => achado.itemId === itemId),
+  }))
+  const aberto = (doItem: readonly AchadoDaPesquisa[]) => doItem.some((achado) => achado.emAberto)
+  // A ordem é a de quando a tela abriu: justificar um item não o tira do lugar.
+  const [pendentes] = useState(
+    () => new Set(porItem.filter(({ doItem }) => aberto(doItem)).map(({ itemId }) => String(itemId))),
+  )
+  return (
+    <Lista dentro rotulo="Itens a conferir">
+      {pendentesPrimeiro(porItem, pendentes).map(({ itemId, doItem }) => (
+        <li key={itemId}>
+          <LinhaRecolhivel
+            titulo={doItem[0]?.item ?? "Item"}
+            resumo={doItem.map((achado) => achado.mensagem).join(" ")}
+            etiqueta={
+              aberto(doItem) ? (
+                <Tag tone="warning">Pendente</Tag>
+              ) : doItem.some((achado) => achado.justificativa) ? (
+                <Tag tone="success">Justificado</Tag>
+              ) : (
+                <Tag tone="neutral">Aviso</Tag>
+              )
+            }
+          >
+            <Achados achados={doItem} {...props} />
+          </LinhaRecolhivel>
+        </li>
+      ))}
+    </Lista>
+  )
+}
+
+function Achados({
+  achados,
+  processoId,
+  somenteLeitura,
+  dentroDoItem,
+}: {
+  achados: readonly AchadoDaPesquisa[]
+  processoId: string
+  somenteLeitura: boolean
+  dentroDoItem: boolean
+}) {
   return (
     <div className="flex flex-col gap-2.5">
       {achados.map((achado) =>
@@ -84,11 +177,12 @@ export function AchadosDaPesquisa({
             processoId={processoId}
             achado={achado}
             somenteLeitura={somenteLeitura}
+            dentroDoItem={dentroDoItem}
           />
         ) : (
           <InfoBanner key={`${achado.regra}:${achado.itemId ?? ""}`} tone={achado.nivel === "BLOCK" ? "danger" : "warning"}>
             {linhaDoAchado(achado)} <span className="text-sm opacity-80">({achado.baseLegal})</span>
-            {!somenteLeitura && <AtalhoDoAchado processoId={processoId} achado={achado} />}
+            {!somenteLeitura && <AtalhoDoAchado processoId={processoId} achado={achado} dentroDoItem={dentroDoItem} />}
           </InfoBanner>
         ),
       )}
@@ -100,10 +194,12 @@ function JustificativaDoAchado({
   processoId,
   achado,
   somenteLeitura,
+  dentroDoItem,
 }: {
   processoId: string
   achado: AchadoDaPesquisa
   somenteLeitura: boolean
+  dentroDoItem: boolean
 }) {
   const showToast = useToast()
   const justificar = useJustificarRegraDaPesquisa(processoId)
@@ -144,7 +240,7 @@ function JustificativaDoAchado({
         </p>
       ) : (
         <>
-          <AtalhoDoAchado processoId={processoId} achado={achado} />
+          <AtalhoDoAchado processoId={processoId} achado={achado} dentroDoItem={dentroDoItem} />
           <label htmlFor={campoId} className="mt-2 mb-1 block text-sm font-semibold text-text-1">
             Justificativa
           </label>

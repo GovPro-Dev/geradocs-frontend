@@ -7,6 +7,7 @@ import {
   casamentoParcial,
   codigoInicial,
   codigoValido,
+  compativeisPrimeiro,
   etiquetaDaProximidade,
   MAXIMO_DO_TEXTO_DA_BUSCA,
   MODOS_DA_BUSCA,
@@ -373,5 +374,23 @@ describe("procuravelNoCatalogo", () => {
   it("pede uma palavra com três letras ou um número, como o servidor", () => {
     for (const texto of ["", "  ", "a", "de", "para", "dos", "kg", "-- .", "É um"]) expect(procuravelNoCatalogo(texto)).toBe(false)
     for (const texto of ["pá 10", "Giz", "A4", "75g", "Óleo", "caneta azul"]) expect(procuravelNoCatalogo(texto)).toBe(true)
+  })
+})
+
+describe("compatíveis primeiro (§218)", () => {
+  const marca = (veredito: MarcaDaIa["veredito"], indeterminado?: boolean) =>
+    ({ veredito, ...(indeterminado ? { indeterminado } : {}) }) as MarcaDaIa
+  const candidatos = ["a", "b", "c", "d", "e"].map((registro) => ({ registro, ia: null as MarcaDaIa | null }))
+  const ordem = (lista: { registro: string }[]) => lista.map(({ registro }) => registro).join("")
+
+  it("compatível, sem marca, duvidoso e incompatível; a marca que veio com o candidato também vale", () => {
+    const vereditos = { a: marca("INCOMPATIBLE"), b: marca("DOUBTFUL"), d: marca("COMPATIBLE", true) }
+    const lista = candidatos.map((c) => (c.registro === "e" ? { ...c, ia: marca("COMPATIBLE") } : c))
+    expect(ordem(compativeisPrimeiro(lista, vereditos))).toBe("ecbda")
+  })
+
+  it("com a ordem fixada, a marca que chega depois não mexe na lista, e o candidato novo entra no fim", () => {
+    const vereditos = { a: marca("INCOMPATIBLE"), d: marca("INCOMPATIBLE"), e: marca("COMPATIBLE") }
+    expect(ordem(compativeisPrimeiro(candidatos, vereditos, ["a", "b", "c"]))).toBe("abced")
   })
 })

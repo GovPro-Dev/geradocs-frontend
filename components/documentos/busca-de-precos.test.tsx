@@ -115,6 +115,22 @@ function renderizarBusca() {
   );
 }
 
+/** Mais Opções guarda o caminho, o tipo, os filtros e o município (§218). */
+async function abrirMaisOpcoes() {
+  await userEvent.click(await screen.findByRole("button", { name: /^Mais Opções/ }));
+}
+
+/** Troca a busca que já está na tela para a do código, que fica em Mais Opções. */
+async function trocarParaOCodigo() {
+  await abrirMaisOpcoes();
+  await userEvent.click(screen.getByRole("button", { name: "Pelo Código do Catálogo" }));
+}
+
+async function renderizarPeloCodigo() {
+  renderizarBusca();
+  await trocarParaOCodigo();
+}
+
 async function escolherNo(campo: string, opcao: string) {
   await userEvent.click(await screen.findByRole("button", { name: campo }));
   await userEvent.click(await screen.findByRole("option", { name: opcao }));
@@ -122,7 +138,7 @@ async function escolherNo(campo: string, opcao: string) {
 
 /** Abre a busca do toner já com o código da sugestão e clica em Buscar. */
 async function buscarOToner() {
-  renderizarBusca();
+  await renderizarPeloCodigo();
   await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
   await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
 }
@@ -137,7 +153,7 @@ describe("escolha do código", () => {
   it("sem código no item, sugere os códigos com o uso de cada um, e o escolhido preenche código e tipo", async () => {
     comItens(TONER);
     const pedidos = comSugestoes();
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     const sugestoes = within(await screen.findByRole("list", { name: "Sugestões de Código" }));
     const linhas = sugestoes.getAllByRole("listitem").map((linha) => linha.textContent);
@@ -162,7 +178,7 @@ describe("escolha do código", () => {
   it("procura no catálogo pelo texto digitado, com o botão ou com Enter", async () => {
     comItens(TONER);
     const pedidos = comSugestoes();
-    renderizarBusca();
+    await renderizarPeloCodigo();
     const campo = await screen.findByRole("textbox", { name: "Procurar no Catálogo" });
 
     await userEvent.type(campo, "toner cf258a");
@@ -176,7 +192,7 @@ describe("escolha do código", () => {
   it("com código na demanda, a busca começa por ele e as sugestões só vêm a pedido", async () => {
     comItens(PAPEL);
     const pedidos = comSugestoes();
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toHaveValue("461819"));
     expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled();
@@ -191,7 +207,7 @@ describe("escolha do código", () => {
   it("com mais de um item, pede a escolha; trocar de item troca o código proposto", async () => {
     comItens(TONER, PAPEL);
     comSugestoes();
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     expect(await screen.findByText("Escolha o item a pesquisar.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toBeDisabled();
@@ -206,7 +222,7 @@ describe("escolha do código", () => {
 
   it("o código digitado só aceita dígitos, até nove", async () => {
     comItens(PAPEL);
-    renderizarBusca();
+    await renderizarPeloCodigo();
     const campo = await screen.findByRole("textbox", { name: "Código do Catálogo" });
     await waitFor(() => expect(campo).toHaveValue("461819"));
 
@@ -219,7 +235,7 @@ describe("escolha do código", () => {
   it("diz quando o catálogo não foi carregado, quando nada casa e quando a sugestão falha", async () => {
     comItens(TONER);
     comSugestoes([], 0);
-    renderizarBusca();
+    await renderizarPeloCodigo();
     expect(await screen.findByText(/O catálogo ainda não foi carregado nesta instalação/)).toBeInTheDocument();
 
     comSugestoes([]);
@@ -245,7 +261,7 @@ describe("escolha do código", () => {
         }),
       ),
     );
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     expect(await screen.findByText(/A base pública ainda está respondendo/)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Sugestões de Código" })).getAllByRole("listitem").length).toBeGreaterThan(0);
@@ -263,7 +279,7 @@ describe("escolha do código", () => {
         matched: 1,
       })),
     );
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     const lista = await screen.findByRole("list", { name: "Sugestões de Código" });
     expect(within(lista).getAllByRole("listitem")).toHaveLength(5);
@@ -276,7 +292,7 @@ describe("escolha do código", () => {
 
   it("sem itens na demanda, o botão diz por que não busca", async () => {
     comItens();
-    renderizarBusca();
+    await renderizarPeloCodigo();
 
     expect(await screen.findByText("O processo ainda não tem itens na Demanda Consolidada.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar" })).toBeDisabled();
@@ -288,7 +304,7 @@ describe("busca", () => {
     comItens(TONER);
     comSugestoes();
     const pedidos = comBusca(() => busca([candidato("1")]));
-    renderizarBusca();
+    await renderizarPeloCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
@@ -390,7 +406,7 @@ describe("busca", () => {
     comSugestoes();
     const respostas = [busca([]), busca([])];
     const pedidos = comBusca(() => respostas.shift() ?? busca([candidato("1")]));
-    renderizarBusca();
+    await renderizarPeloCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
     await escolherNo("UF do Órgão Comprador", "ES");
     await escolherNo("Esfera", "Municipal");
@@ -420,6 +436,7 @@ describe("busca", () => {
         </NavegacaoDaPesquisa>
       </Providers>,
     );
+    await trocarParaOCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
     await userEvent.click(await screen.findByRole("button", { name: "Pedir a Fornecedores" }));
@@ -437,7 +454,7 @@ describe("busca", () => {
     const fora = busca([], { sources: [{ base: "COMPRAS_GOV_PRICE_SEARCH", state: "UNAVAILABLE", message: "Sem resposta.", fromCopy: false, read: 0, duplicates: 0, discarded: [], candidates: 0 }] });
     const respostas = [fora];
     comBusca(() => respostas.shift() ?? busca([candidato("1")]));
-    renderizarBusca();
+    await renderizarPeloCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
     await escolherNo("UF do Órgão Comprador", "ES");
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
@@ -458,6 +475,7 @@ describe("busca", () => {
     );
     const regiao = await screen.findByRole("region", { name: "Buscar Preços em Base Pública" });
     expect(regiao).toHaveFocus();
+    await trocarParaOCodigo();
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Código do Catálogo" })).toHaveValue("461819"));
     expect(screen.getByRole("button", { name: "Item Pesquisado" })).toHaveTextContent("Papel A4 · RESMA");
     expect(screen.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveTextContent("Todo o país");
@@ -714,6 +732,7 @@ describe("marcas da IA", () => {
         </Providers>
       </StrictMode>,
     );
+    await trocarParaOCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
 
@@ -750,6 +769,7 @@ describe("marcas da IA", () => {
         </Providers>
       </StrictMode>,
     );
+    await trocarParaOCodigo();
     await userEvent.click(await screen.findByRole("button", { name: "Usar o Código 484848" }));
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
 
@@ -928,13 +948,13 @@ describe("busca por texto nas compras do PNCP", () => {
   /** Abre a busca do toner no caminho do texto. */
   async function abrirPorTexto() {
     renderizarBusca();
-    await userEvent.click(await screen.findByRole("button", { name: "Pelo Texto, no PNCP" }));
+    await abrirMaisOpcoes();
     return screen.findByRole("textbox", { name: "Texto da Busca" });
   }
 
   async function buscarPorTexto() {
+    // Com um item só, a pesquisa começa sozinha.
     await abrirPorTexto();
-    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
   }
 
   it("o texto começa pela descrição do item, e o pedido leva o texto, o tipo e os filtros", async () => {
@@ -949,7 +969,7 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(screen.queryByRole("list", { name: "Sugestões de Código" })).not.toBeInTheDocument();
     expect(screen.getByText(/Compras publicadas no PNCP, pelo texto/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    // Com um item só, a pesquisa sai sozinha, sem clicar em Buscar (§218).
     await waitFor(() => expect(pedidos).toHaveLength(1));
     expect(pedidos[0]).toEqual({ query: "Toner para impressora", size: "500" });
 
@@ -990,14 +1010,16 @@ describe("busca por texto nas compras do PNCP", () => {
     const pedidos = comBuscaPorTexto(() => similares([]));
     const campo = await abrirPorTexto();
 
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+
     await userEvent.clear(campo);
     await userEvent.type(campo, "{Enter}");
-    await waitFor(() => expect(pedidos).toHaveLength(1));
-    expect(pedidos[0]).toEqual({ size: "500" });
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[1]).toEqual({ size: "500" });
 
     await userEvent.type(campo, "cartucho{Enter}");
-    await waitFor(() => expect(pedidos).toHaveLength(2));
-    expect(pedidos[1]?.query).toBe("cartucho");
+    await waitFor(() => expect(pedidos).toHaveLength(3));
+    expect(pedidos[2]?.query).toBe("cartucho");
   });
 
   it("mostra o que foi procurado, até onde o PNCP foi lido, a proximidade, o órgão com o município e o link da compra", async () => {
@@ -1288,7 +1310,7 @@ describe("busca por texto nas compras do PNCP", () => {
       await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
 
       const primeira = await linhaDoPreco("R$ 301,00");
-      expect(pedidos).toEqual([{ query: "Toner para impressora", scope: "REGISTRY", uf: "ES", size: "500" }]);
+      expect(pedidos.slice(1)).toEqual([{ query: "Toner para impressora", scope: "REGISTRY", uf: "ES", size: "500" }]);
       expect(primeira.getByText("Ata vigente até 10/01/2027")).toBeInTheDocument();
       expect(primeira.getByText("Adesão não informada")).toBeInTheDocument();
       expect(primeira.getByRole("link", { name: "Ver a Ata 1/2026 (abre em outra aba)" })).toHaveAttribute(
@@ -1359,7 +1381,7 @@ describe("busca por texto nas compras do PNCP", () => {
       expect(cnpjs.listas).toEqual([["11320964000133", "27142058000126"]]);
       await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
       expect(await screen.findByText(/^Nenhuma compra do órgão com estas palavras neste período/)).toBeInTheDocument();
-      expect(pedidos).toEqual([{ query: "Toner para impressora", scope: "OWN", size: "500" }]);
+      expect(pedidos.slice(1)).toEqual([{ query: "Toner para impressora", scope: "OWN", size: "500" }]);
     });
 
     it("Salvar CNPJs leva o que foi digitado sem Adicionar, e não grava com o campo incompleto", async () => {
@@ -1562,15 +1584,85 @@ describe("busca por texto nas compras do PNCP", () => {
     });
   });
 
+  describe("a busca com poucos cliques (§218)", () => {
+    const ordemDosPrecos = async () => {
+      const lista = await screen.findByRole("list", { name: "Preços Encontrados" });
+      return within(lista)
+        .getAllByRole("listitem")
+        .map((linha) => /R\$ 30\d/.exec(linha.textContent)?.[0]);
+    };
+
+    it("escolher o item já pesquisa pelo texto dele, uma vez, com os filtros guardados em Mais Opções", async () => {
+      comReferencia();
+      comItens(TONER, PAPEL);
+      const pedidos = comBuscaPorTexto(() => similares([similar(1)]));
+      renderizarBusca();
+      expect(await screen.findByText("Escolha o item a pesquisar.")).toBeInTheDocument();
+      for (const guardado of ["Pelo Código do Catálogo", "UF do Órgão Comprador", "Tipo do Item"]) {
+        expect(screen.queryByRole("button", { name: guardado })).not.toBeInTheDocument();
+      }
+      expect(pedidos).toEqual([]);
+
+      await escolherNo("Item Pesquisado", "Papel A4 · RESMA");
+      await linhaDoPreco("R$ 301,00");
+      expect(pedidos).toEqual([{ query: "Papel A4", size: "500" }]);
+    });
+
+    it("fechado, Mais Opções diz quantos filtros estão em uso", async () => {
+      comReferencia();
+      comItens(TONER);
+      comBuscaPorTexto(() => similares([]));
+      renderizarBusca();
+      await abrirMaisOpcoes();
+      await escolherNo("UF do Órgão Comprador", "ES");
+      await escolherNo("Esfera", "Municipal");
+      await userEvent.click(screen.getByRole("button", { name: "Menos Opções" }));
+
+      expect(screen.getByRole("button", { name: "Mais Opções da Busca (2 em uso)" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Esfera" })).not.toBeInTheDocument();
+    });
+
+    it("dentro do item, não pede o item de novo", async () => {
+      comReferencia();
+      comItens(TONER, PAPEL);
+      const pedidos = comBuscaPorTexto(() => similares([similar(1)]));
+      render(
+        <Providers>
+          <BuscaDePrecos processoId={PROCESSO} itemInicial={PAPEL.id} doItem onFechar={() => {}} />
+        </Providers>,
+      );
+      await linhaDoPreco("R$ 301,00");
+      expect(pedidos).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Item Pesquisado" })).not.toBeInTheDocument();
+    });
+
+    it("os compatíveis vêm primeiro e os incompatíveis por último; marcar um preço não muda a ordem", async () => {
+      comReferencia();
+      comItens(TONER);
+      comBuscaPorTexto(() =>
+        similares([
+          similar(1, { triage: { verdict: "INCOMPATIBLE", reason: "OTHER_OBJECT" } }),
+          similar(2),
+          similar(3, { triage: { verdict: "COMPATIBLE", reason: "SAME_OBJECT" } }),
+        ]),
+      );
+      renderizarBusca();
+      expect(await ordemDosPrecos()).toEqual(["R$ 303", "R$ 302", "R$ 301"]);
+
+      await userEvent.click((await linhaDoPreco("R$ 302,00")).getByRole("checkbox"));
+      expect(await ordemDosPrecos()).toEqual(["R$ 303", "R$ 302", "R$ 301"]);
+      expect((await linhaDoPreco("R$ 302,00")).getByRole("checkbox")).toBeChecked();
+    });
+  });
+
   it("trocar de item troca o texto proposto", async () => {
     comItens(TONER, PAPEL);
     comSugestoes();
     comReferencia();
     renderizarBusca();
-    await userEvent.click(await screen.findByRole("button", { name: "Pelo Texto, no PNCP" }));
 
-    expect(screen.getByRole("textbox", { name: "Texto da Busca" })).toBeDisabled();
-    expect(screen.getByText("Escolha o item a pesquisar.")).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Texto da Busca" })).toBeDisabled();
+    expect(await screen.findByText("Escolha o item a pesquisar.")).toBeInTheDocument();
 
     await escolherNo("Item Pesquisado", "Toner para impressora · UNIDADE");
     const campo = screen.getByRole("textbox", { name: "Texto da Busca" });
@@ -1771,7 +1863,7 @@ describe("busca por texto nas compras do PNCP", () => {
         ),
       ).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
-      await waitFor(() => expect(buscas).toHaveLength(1));
+      await waitFor(() => expect(buscas).toHaveLength(2));
 
       await userEvent.click(screen.getByRole("button", { name: "Informar Município" }));
       const campo = screen.getByRole("textbox", { name: "Procurar Município" });
@@ -1796,7 +1888,8 @@ describe("Banco de Preços em Saúde", () => {
 
   async function abrirOBps() {
     renderizarBusca();
-    await userEvent.click(await screen.findByRole("button", { name: "Banco de Preços em Saúde" }));
+    await abrirMaisOpcoes();
+    await userEvent.click(screen.getByRole("button", { name: "Banco de Preços em Saúde" }));
   }
 
   it("pede a base e o CATMAT, mostra a fração de centavo, a data da compra e a compra judicial, e importa", async () => {
@@ -1829,7 +1922,7 @@ describe("Banco de Preços em Saúde", () => {
   it("sugere só material, sem a contagem do Compras.gov.br", async () => {
     comItens(TONER);
     comSugestoes([...SUGESTOES, { kind: "SERVICE", code: "999999", name: "RECARGA DE TONER", active: true, matched: 1, priceRecords: 4 }]);
-    renderizarBusca();
+    await renderizarPeloCodigo();
     // No Compras.gov.br o serviço e a contagem seguem à vista.
     expect(await screen.findByRole("button", { name: "Usar o Código 999999" })).toBeInTheDocument();
     expect(screen.getByText(/130 preços em 12 meses/)).toBeInTheDocument();
@@ -1858,7 +1951,7 @@ describe("Banco de Preços em Saúde", () => {
         ]),
       ),
     );
-    renderizarBusca();
+    await renderizarPeloCodigo();
     await waitFor(() => expect(screen.getByLabelText("Código do Catálogo")).toHaveValue("24279"));
 
     await userEvent.click(screen.getByRole("button", { name: "Banco de Preços em Saúde" }));

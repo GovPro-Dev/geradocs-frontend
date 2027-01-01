@@ -85,6 +85,7 @@ describe("os atalhos do item com menos de três preços", () => {
     expect(await screen.findByRole("heading", { name: "Preços Coletados", level: 2 })).toBeInTheDocument()
     expect(await screen.findByRole("region", REGIAO_DA_BUSCA)).toHaveFocus()
     await waitFor(() => expect(screen.getByRole("button", { name: "Item Pesquisado" })).toHaveTextContent("Papel A4 · RESMA"))
+    await userEvent.click(within(screen.getByRole("region", REGIAO_DA_BUSCA)).getByRole("button", { name: /^Mais Opções/ }))
     expect(screen.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveTextContent("Todo o país")
     await waitFor(() => expect(gravacoes).toMatchObject([{ secao: "4", corpo: { content: "O texto gravado. Digitado." } }]))
 

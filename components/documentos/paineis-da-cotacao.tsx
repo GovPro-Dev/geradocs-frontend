@@ -17,9 +17,9 @@ import {
   Tag,
   Textarea,
 } from "@/components/ui";
-import { IconPlus, IconSearch, IconTrash } from "@/components/ui/icons";
+import { IconPlus, IconSearch } from "@/components/ui/icons";
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos";
-import { useChegada, useDestinoDaPesquisa } from "@/components/documentos/atalhos-da-pesquisa";
+import { useChegada, useDestinoDaPesquisa, useIrAoPedido } from "@/components/documentos/atalhos-da-pesquisa";
 import { BuscasRealizadas } from "@/components/documentos/buscas-realizadas";
 import { CopiaDoRegistro } from "@/components/documentos/copia-do-registro";
 import { RetiradaDoPreco } from "@/components/documentos/retirada-do-preco";
@@ -32,6 +32,9 @@ import { DocumentoDaColeta } from "@/components/documentos/documento-da-coleta";
 import { PesquisaDireta } from "@/components/documentos/pesquisa-direta";
 import { AvisoDaMemoria, EstimativaDoProcesso } from "@/components/documentos/estimativa-do-processo";
 import { Lista } from "@/components/shared/lista";
+import { BuscaNaLista, useListaCurta, VerTodos } from "@/components/shared/lista-curta";
+import { LinhaRecolhivel, MUITOS_ITENS } from "@/components/shared/linha-recolhivel";
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes";
 import { CampoDeFonteDePreco } from "@/components/shared/campo-de-fonte-de-preco";
 import { InlineSpinner } from "@/components/shared/estados";
 import { MAXIMO_DO_MOTIVO } from "@/components/shared/motivo-opcional";
@@ -69,7 +72,6 @@ import {
   REGRAS_DAS_COLETAS,
   REGRAS_DAS_FONTES,
   REGRAS_DO_PRECO_DE_REFERENCIA,
-  menosQueOMinimo,
 } from "@/lib/dominio/conferencia-da-pesquisa";
 import {
   ajusteDaUnidade,
@@ -81,7 +83,6 @@ import {
   fraseDoErro,
   INCISO_DO_TIPO,
   metodoDeclarado,
-  pedeMaisPrecos,
   PENDENCIA_DO_ITEM,
   porItem,
   ROTULO_DO_METODO,
@@ -93,6 +94,14 @@ import {
   textoDoPrecoDeReferencia,
   usouFontePrioritaria,
 } from "@/lib/dominio/pesquisa-de-precos";
+import {
+  itensDaLista,
+  type ItemDaLista,
+  pendentesPrimeiro,
+  resumoDoItem,
+  situacaoDoItem,
+  type SituacaoDoItem,
+} from "@/lib/dominio/itens-da-pesquisa";
 import { itensSubstituidos } from "@/lib/dominio/itens-da-solucao";
 import {
   FONTE_EM_BRANCO,
@@ -277,6 +286,8 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const coletas = useColetasDoProcesso(props.processoId);
   const referencia = usePrecoDeReferencia(props.processoId);
   const conferencia = useConferenciaDaPesquisa(props.processoId);
+  const consolidacao = useConsolidacaoDaDemanda(props.processoId);
+  const irAoPedido = useIrAoPedido();
   const processo = useProcesso(props.processoId).data;
   const encerrado = processo?.encerradoEm != null;
   // O editor já diz no topo que o processo está encerrado (§183).
@@ -287,6 +298,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const [buscando, setBuscando] = useState(atalho !== null);
   const [itemDaBusca, setItemDaBusca] = useState(atalho ? (atalho.itemId ?? "") : undefined);
   const [editando, setEditando] = useState<string | null>(null);
+  const [pendentes, setPendentes] = useState<ReadonlySet<string> | null>(null);
   // O preço digitado e não gravado volta com o formulário aberto (§150).
   useAbrirComRascunho(chaveDaColeta(props.processoId), () => setRegistrando(true));
   useAbrirOQueTemRascunho(
@@ -313,6 +325,18 @@ export function PainelDasColetas(props: PropsDoPainel) {
   const serie = coletas.data;
   // A releitura que falhou deixa o cálculo antigo no cache: a tela não o usa, diz o erro.
   const itens = porItem(serie, referencia.isSuccess ? referencia.data : undefined);
+  const lista = itensDaLista(itens, consolidacao.data?.itensCotados ?? []);
+  const muitos = lista.length > MUITOS_ITENS;
+  // Sem o cálculo do servidor a tela não diz que o item está pronto.
+  const conferido = referencia.isSuccess && !conferencia.isPending;
+  const situacaoDe = (item: ItemDaLista) =>
+    conferido || item.pesquisado === null ? situacaoDoItem(item, REGRAS_DAS_COLETAS, conferencia.data) : null;
+  // A ordem é a de quando a tela abriu: o item que se resolve não sai do lugar.
+  if (pendentes === null && (conferido || referencia.isError) && !consolidacao.isPending) {
+    setPendentes(new Set(lista.filter((item) => situacaoDe(item)?.pendente).map(({ itemId }) => itemId)));
+  }
+  const quantosPendentes = lista.filter((item) => situacaoDe(item)?.pendente).length;
+  const emOrdem = muitos && pendentes ? pendentesPrimeiro(lista, pendentes) : lista;
 
   return (
     <SectionBlock hint={props.secao.hint ?? ""}>
@@ -320,6 +344,7 @@ export function PainelDasColetas(props: PropsDoPainel) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-text-3">
             {serie.length} preço(s) obtido(s) em {itens.length} item(ns).
+            {muitos && quantosPendentes > 0 && ` ${quantosPendentes} de ${lista.length} itens pendentes.`}
           </span>
           {!encerrado && (!registrando || !buscando) && (
             <div className="flex flex-wrap items-center gap-2">
@@ -327,7 +352,6 @@ export function PainelDasColetas(props: PropsDoPainel) {
               {!buscando && (
                 <Button
                   size="sm"
-                  variant="secondary"
                   icon={<IconSearch size={13} />}
                   onClick={() => setBuscando(true)}
                 >
@@ -335,14 +359,31 @@ export function PainelDasColetas(props: PropsDoPainel) {
                 </Button>
               )}
               {!registrando && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={<IconPlus size={13} strokeWidth={2.5} />}
-                  onClick={() => setRegistrando(true)}
-                >
-                  Registrar Preço
-                </Button>
+                <MenuDeOpcoes
+                  rotulo="Mais Opções"
+                  largo={false}
+                  icone={<IconPlus size={13} strokeWidth={2.5} />}
+                  lado="baixo"
+                  alinhar="direita"
+                  opcoes={[
+                    {
+                      chave: "registrar",
+                      rotulo: "Registrar Preço",
+                      descricao: "O que você já tem: proposta, site ou tabela",
+                      onEscolher: () => setRegistrando(true),
+                    },
+                    ...(irAoPedido
+                      ? [
+                          {
+                            chave: "pedido",
+                            rotulo: "Pedir a Fornecedores",
+                            descricao: "Prepara o pedido de cotação",
+                            onEscolher: irAoPedido,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               )}
             </div>
           )}
@@ -352,7 +393,12 @@ export function PainelDasColetas(props: PropsDoPainel) {
           <AvisoDoProcessoEncerrado processo={processo} oQue="alterar a pesquisa de preços" />
         )}
 
-        <AchadosDaPesquisa processoId={props.processoId} regras={REGRAS_DAS_COLETAS} somenteLeitura={encerrado} />
+        <AchadosDaPesquisa
+          processoId={props.processoId}
+          regras={REGRAS_DAS_COLETAS}
+          somenteLeitura={encerrado}
+          foraDe={muitos ? new Set(lista.map(({ itemId }) => itemId)) : undefined}
+        />
 
         {referencia.isError && serie.length > 0 && (
           <p className="m-0 text-sm text-danger">
@@ -379,46 +425,28 @@ export function PainelDasColetas(props: PropsDoPainel) {
           />
         )}
 
-        {serie.length === 0
-          ? // O vazio aparece sempre que o formulário não está na tela: encerrado, o rascunho não o abre.
-            !(registrando && !encerrado) && (
-              <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
-                Nenhum preço coletado.
-              </p>
-            )
-          : itens.map((item) => (
-              <PrecosDoItem key={item.itemId} itemId={item.itemId} item={item.item}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="m-0 font-display text-sm font-bold text-text-1">{item.item}</h4>
-                  {!conferencia.isPending && pedeMaisPrecos(item, conferencia.data) && (
-                    <Tag tone="warning">{menosQueOMinimo(conferencia.data).replace("menos", "Menos")}: justifique</Tag>
-                  )}
-                </div>
-                <Lista dentro>
-                  {item.coletas.map((coleta) =>
-                    editando === coleta.id && !encerrado ? (
-                      <li key={coleta.id}>
-                        <FormularioDaColeta
-                          processoId={props.processoId}
-                          coleta={coleta}
-                          onPronto={() => setEditando(null)}
-                          onCancelar={() => setEditando(null)}
-                        />
-                      </li>
-                    ) : (
-                      <LinhaDaColeta
-                        key={coleta.id}
-                        processoId={props.processoId}
-                        coleta={coleta}
-                        paraExame={item.paraExame.includes(coleta)}
-                        encerrado={encerrado}
-                        onEditar={() => setEditando(coleta.id)}
-                      />
-                    ),
-                  )}
-                </Lista>
-              </PrecosDoItem>
-            ))}
+        {/* O vazio aparece sempre que o formulário não está na tela: encerrado, o rascunho não o abre. */}
+        {serie.length === 0 && !(registrando && !encerrado) && (
+          <p className="m-0 rounded-lg border border-dashed border-border bg-surface px-3.5 py-3 text-sm text-text-muted">
+            Nenhum preço coletado.
+          </p>
+        )}
+        {(() => {
+          const linha = (item: ItemDaLista) => (
+            <ItemDaPesquisa
+              key={item.itemId}
+              processoId={props.processoId}
+              item={item}
+              situacao={situacaoDe(item)}
+              emLinha={muitos}
+              encerrado={encerrado}
+              editando={editando}
+              onEditar={setEditando}
+              comBusca={lista.length > 1}
+            />
+          );
+          return muitos ? <Lista dentro rotulo="Itens da pesquisa">{emOrdem.map(linha)}</Lista> : emOrdem.map(linha);
+        })()}
 
         <BuscasRealizadas processoId={props.processoId} />
 
@@ -445,14 +473,108 @@ export function PainelDasColetas(props: PropsDoPainel) {
   );
 }
 
-/** Os preços de um item: é aonde o atalho do achado da conferência leva (§199). */
-function PrecosDoItem({ itemId, item, children }: { itemId: string; item: string; children: ReactNode }) {
+/**
+ * Os preços de um item: é aonde o atalho do achado da conferência leva (§199).
+ *
+ * <p>Com poucos itens, tudo fica à vista. Com muitos, o item é uma linha com a situação dele, que abre ao clicar (§218):
+ * o que ainda não tem preço já abre buscando.
+ */
+function ItemDaPesquisa({
+  processoId,
+  item: { itemId, item, pesquisado },
+  situacao,
+  emLinha,
+  encerrado,
+  editando,
+  onEditar,
+  comBusca,
+}: {
+  processoId: string;
+  item: ItemDaLista;
+  situacao: SituacaoDoItem | null;
+  emLinha: boolean;
+  encerrado: boolean;
+  editando: string | null;
+  onEditar: (coletaId: string | null) => void;
+  /** Com um item só, o botão do topo já é o dele. */
+  comBusca: boolean;
+}) {
   const destino = useDestinoDaPesquisa("precos");
-  const quadro = useChegada<HTMLDivElement>(destino?.itemId === itemId ? destino : null);
+  const chegou = destino?.itemId === itemId;
+  const quadro = useChegada<HTMLDivElement>(chegou ? destino : null);
+  // Nulo enquanto ninguém mexeu: na linha, o item sem preço já abre buscando.
+  const [buscou, setBuscou] = useState<boolean | null>(null);
+  const buscando = !encerrado && (buscou ?? (emLinha && pesquisado === null));
+  const coletas = pesquisado?.coletas ?? [];
+  const etiqueta = situacao && (emLinha || situacao.pendente) && (
+    <Tag tone={situacao.pendente ? "warning" : "success"}>{situacao.rotulo}</Tag>
+  );
+
+  const conteudo = (
+    <>
+      {emLinha && (
+        <AchadosDaPesquisa processoId={processoId} regras={REGRAS_DAS_COLETAS} somenteLeitura={encerrado} doItem={itemId} />
+      )}
+      {comBusca && !encerrado && !buscando && (
+        <div>
+          <Button size="sm" variant="secondary" icon={<IconSearch size={13} />} onClick={() => setBuscou(true)}>
+            Buscar Preços <span className="sr-only">de {item}</span>
+          </Button>
+        </div>
+      )}
+      {buscando && <BuscaDePrecos processoId={processoId} itemInicial={itemId} doItem onFechar={() => setBuscou(false)} />}
+      {coletas.length > 0 && (
+        <Lista dentro>
+          {coletas.map((coleta) =>
+            editando === coleta.id && !encerrado ? (
+              <li key={coleta.id}>
+                <FormularioDaColeta
+                  processoId={processoId}
+                  coleta={coleta}
+                  onPronto={() => onEditar(null)}
+                  onCancelar={() => onEditar(null)}
+                />
+              </li>
+            ) : (
+              <LinhaDaColeta
+                key={coleta.id}
+                processoId={processoId}
+                coleta={coleta}
+                paraExame={pesquisado?.paraExame.includes(coleta) === true}
+                encerrado={encerrado}
+                onEditar={() => onEditar(coleta.id)}
+              />
+            ),
+          )}
+        </Lista>
+      )}
+    </>
+  );
+
+  if (!emLinha) {
+    return (
+      <div ref={quadro} tabIndex={-1} role="group" aria-label={`Preços de ${item}`} className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="m-0 font-display text-sm font-bold text-text-1">{item}</h4>
+          {etiqueta}
+        </div>
+        {conteudo}
+      </div>
+    );
+  }
   return (
-    <div ref={quadro} tabIndex={-1} role="group" aria-label={`Preços de ${item}`} className="flex flex-col gap-1.5">
-      {children}
-    </div>
+    <li>
+      <div ref={quadro} tabIndex={-1} role="group" aria-label={`Preços de ${item}`}>
+        <LinhaRecolhivel
+          titulo={item}
+          resumo={resumoDoItem({ itemId, item, pesquisado })}
+          etiqueta={etiqueta}
+          abrir={chegou || (!encerrado && coletas.some(({ id }) => id === editando))}
+        >
+          <div className="flex flex-col gap-2.5">{conteudo}</div>
+        </LinhaRecolhivel>
+      </div>
+    </li>
   );
 }
 
@@ -544,6 +666,7 @@ function LinhaDaColeta({
   const reconferir = useReconferirOrigem(processoId);
   const showToast = useToast();
   const fora = coleta.desconsiderada;
+  const preco = formatPrecoUnitario(parseValorBR(coleta.valorUnitario));
   // A conferência que a fonte não respondeu pode ser refeita (§170), e a da compra suspensa, que pode voltar a valer
   // (§183). O cancelado e o conferido não.
   const podeReconferir =
@@ -555,30 +678,27 @@ function LinhaDaColeta({
   const faltaOMotivo = motivo.trim() === "";
   const oQueFalta = useId();
   /*
-    O foco de quem usa o teclado: abrir o motivo desmonta os botões da linha, e fechar desmonta o
+    O foco de quem usa o teclado: abrir o motivo tira o menu da linha, e fechar desmonta o
     campo. Sem conduzir, o foco caía no corpo da página nas duas vezes. Ao abrir ele vai ao campo do
-    motivo; ao gravar ou cancelar, volta ao botão que abre o campo (Desconsiderar, que vira
-    Reconsiderar no mesmo lugar depois de gravar). Só volta se ficou sem dono: quem já saiu da linha
+    motivo; ao gravar ou cancelar, volta ao menu. Só volta se ficou sem dono: quem já saiu da linha
     enquanto o servidor gravava não é puxado de volta.
   */
   const campoDoMotivo = useRef<HTMLTextAreaElement>(null);
-  const botaoDoMotivo = useRef<HTMLSpanElement>(null);
-  const botaoDeRetirar = useRef<HTMLSpanElement>(null);
+  const menuDaLinha = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (desconsiderando) campoDoMotivo.current?.focus();
   }, [desconsiderando]);
-  useDevolverOFoco(desconsiderando, botaoDoMotivo);
-  useDevolverOFoco(retirando, botaoDeRetirar);
+  useDevolverOFoco(desconsiderando || retirando, menuDaLinha);
 
   return (
     <li className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <span
               className={`font-mono text-sm font-semibold ${fora ? "text-text-muted line-through" : "text-petroleum"}`}
             >
-              {formatPrecoUnitario(parseValorBR(coleta.valorUnitario))}
+              {preco}
             </span>
             <span className="text-sm text-text-1">{coleta.fonte}</span>
             {fora && <Tag tone="neutral">Desconsiderado no cálculo</Tag>}
@@ -588,98 +708,101 @@ function LinhaDaColeta({
               <Tag tone="warning">{coleta.origem ? "Resultado há mais de um ano" : "Coletado há mais de um ano"}</Tag>
             )}
           </div>
-          <p className="m-0 mt-0.5 text-xs text-text-3">
-            {valeAHoraDoAcesso(coleta.referencia) ? formatDataHora(coleta.coletadoEm) : formatData(coleta.coletadoEm)}
-            {coleta.fornecedor ? ` · ${coleta.fornecedor}` : ""}
-            {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
-            {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
-            {coleta.referencia?.endereco && (
-              <>
-                {" · "}
-                <a
-                  className="font-semibold underline"
-                  href={coleta.referencia.endereco}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Abrir a página da fonte ${coleta.fonte} (abre em outra aba)`}
-                >
-                  Abrir a página
-                </a>
-              </>
-            )}
-          </p>
-          {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
-          {coleta.origem?.resumoDoRegistro && <CopiaDoRegistro processoId={processoId} coletaId={coleta.id} />}
-          {coleta.atualizacao && (
-            <p className="m-0 mt-1 text-xs font-semibold text-text-1">{fraseDaAtualizacao(coleta.atualizacao)}</p>
+          {!encerrado && !desconsiderando && !retirando && (
+            // O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta.
+            <span ref={menuDaLinha} className="contents">
+              <MenuDeOpcoes
+                rotulo={reconsiderar.isPending ? "Reconsiderando..." : "Opções"}
+                de={`do preço de ${preco}, ${coleta.fonte}`}
+                largo={false}
+                lado="baixo"
+                alinhar="direita"
+                disabled={reconsiderar.isPending || reconferir.isPending}
+                opcoes={[
+                  // O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido.
+                  ...(coleta.origem
+                    ? []
+                    : [{ chave: "corrigir", rotulo: "Corrigir", descricao: "Muda o que foi digitado", onEscolher: onEditar }]),
+                  fora
+                    ? {
+                        chave: "reconsiderar",
+                        rotulo: "Reconsiderar",
+                        descricao: "O preço volta ao cálculo",
+                        onEscolher: () =>
+                          reconsiderar.mutate(coleta.id, {
+                            onSuccess: () => showToast("Preço de volta ao cálculo."),
+                            onError: aoFalhar("Não foi possível reconsiderar o preço."),
+                          }),
+                      }
+                    : {
+                        chave: "desconsiderar",
+                        rotulo: "Desconsiderar",
+                        descricao: "Fica na pesquisa, fora do cálculo, com o motivo",
+                        onEscolher: () => setDesconsiderando(true),
+                      },
+                  {
+                    chave: "retirar",
+                    rotulo: "Retirar",
+                    descricao: "Para o preço registrado por engano",
+                    onEscolher: () => setRetirando(true),
+                  },
+                ]}
+              />
+            </span>
           )}
-          {fora && <p className="m-0 mt-1 text-xs text-text-3">Motivo: {fora.motivo}</p>}
-          {/*
-            O lastro do preço: a IN exige os "documentos que lhe dão suporte", e o
-            preço de sítio eletrônico só se comprova pela captura da página com
-            data e hora visíveis (Art. 5º, III).
-          */}
-          <div className="mt-2">
-            <DocumentoDaColeta processoId={processoId} coleta={coleta} somenteLeitura={encerrado} />
-          </div>
         </div>
-        {!encerrado && !desconsiderando && !retirando && (
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-            {/* O preço importado é o do registro copiado da base: sai do cálculo ou da pesquisa, e não é corrigido. */}
-            {!coleta.origem && (
-              <Button size="sm" variant="secondary" onClick={onEditar}>
-                Corrigir
-              </Button>
-            )}
-            {podeReconferir && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={reconferir.isPending}
-                onClick={() =>
-                  reconferir.mutate(coleta.id, {
-                    onSuccess: (conferencia) => showToast(avisoDaReconferencia(conferencia, coleta.origem?.conferidaEm)),
-                    onError: aoFalhar("Não foi possível reconferir o preço."),
-                  })
-                }
+        <p className="m-0 mt-0.5 text-xs text-text-3">
+          {valeAHoraDoAcesso(coleta.referencia) ? formatDataHora(coleta.coletadoEm) : formatData(coleta.coletadoEm)}
+          {coleta.fornecedor ? ` · ${coleta.fornecedor}` : ""}
+          {coleta.documentoDoFornecedor ? ` (${coleta.documentoDoFornecedor})` : ""}
+          {coleta.validaAte ? ` · válida até ${formatData(coleta.validaAte)}` : ""}
+          {coleta.referencia?.endereco && (
+            <>
+              {" · "}
+              <a
+                className="font-semibold underline"
+                href={coleta.referencia.endereco}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Abrir a página da fonte ${coleta.fonte} (abre em outra aba)`}
               >
-                {reconferir.isPending ? "Reconferindo..." : "Reconferir"}
-              </Button>
-            )}
-            {/* O invólucro não tem caixa (contents): só marca o botão que recebe o foco de volta. */}
-            <span ref={botaoDoMotivo} className="contents">
-              {fora ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={reconsiderar.isPending}
-                  onClick={() =>
-                    reconsiderar.mutate(coleta.id, {
-                      onSuccess: () => showToast("Preço de volta ao cálculo."),
-                      onError: aoFalhar("Não foi possível reconsiderar o preço."),
-                    })
-                  }
-                >
-                  {reconsiderar.isPending ? "Reconsiderando..." : "Reconsiderar"}
-                </Button>
-              ) : (
-                <Button size="sm" variant="secondary" onClick={() => setDesconsiderando(true)}>
-                  Desconsiderar
-                </Button>
-              )}
-            </span>
-            <span ref={botaoDeRetirar} className="contents">
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<IconTrash size={13} />}
-                onClick={() => setRetirando(true)}
-              >
-                Retirar
-              </Button>
-            </span>
+                Abrir a página
+              </a>
+            </>
+          )}
+        </p>
+        {coleta.origem && <OrigemDoPreco origem={coleta.origem} />}
+        {/* Fica à vista: é o próximo passo de quem tem um preço que a base não confirmou. */}
+        {podeReconferir && !encerrado && !desconsiderando && !retirando && (
+          <div className="mt-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={reconferir.isPending}
+              onClick={() =>
+                reconferir.mutate(coleta.id, {
+                  onSuccess: (conferencia) => showToast(avisoDaReconferencia(conferencia, coleta.origem?.conferidaEm)),
+                  onError: aoFalhar("Não foi possível reconferir o preço."),
+                })
+              }
+            >
+              {reconferir.isPending ? "Reconferindo..." : "Reconferir"}
+            </Button>
           </div>
         )}
+        {coleta.origem?.resumoDoRegistro && <CopiaDoRegistro processoId={processoId} coletaId={coleta.id} />}
+        {coleta.atualizacao && (
+          <p className="m-0 mt-1 text-xs font-semibold text-text-1">{fraseDaAtualizacao(coleta.atualizacao)}</p>
+        )}
+        {fora && <p className="m-0 mt-1 text-xs text-text-3">Motivo: {fora.motivo}</p>}
+        {/*
+          O lastro do preço: a IN exige os "documentos que lhe dão suporte", e o
+          preço de sítio eletrônico só se comprova pela captura da página com
+          data e hora visíveis (Art. 5º, III).
+        */}
+        <div className="mt-2">
+          <DocumentoDaColeta processoId={processoId} coleta={coleta} somenteLeitura={encerrado} />
+        </div>
       </div>
       {retirando && !encerrado && (
         <RetiradaDoPreco processoId={processoId} coletaId={coleta.id} onFechar={() => setRetirando(false)} />
@@ -1102,49 +1225,53 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           <p className="m-0 text-sm text-danger">{fraseDoErro(CALCULO_NAO_FEITO, referencia.error)}</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
-                    <th className="py-2 pr-3 font-semibold">Item</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Menor</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Média</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Maior</th>
-                    <th className="py-2 text-right font-semibold">Coef. de Variação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {itens.map((item) => {
-                    // Sem preço considerado o servidor não manda série: não há número a mostrar.
-                    const valor = (v: number | undefined) => (v === undefined ? SEM_VALOR : formatPrecoUnitario(v));
-                    return (
-                      <tr key={item.itemId} className="border-b border-border-soft">
-                        <td className="py-2 pr-3 text-text-1">
-                          {item.item}
-                          {item.desconsideradas.length > 0 && (
-                            <span className="ml-2 text-xs text-text-muted">
-                              {item.desconsideradas.length} desconsiderado(s)
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.serie?.precos ?? 0}</td>
-                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.menor)}</td>
-                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.media)}</td>
-                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.mediana)}</td>
-                        <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.maior)}</td>
-                        <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
-                          {item.serie?.coeficienteDeVariacao === undefined
-                            ? SEM_VALOR
-                            : formatPercentualBR(item.serie.coeficienteDeVariacao)}
-                        </td>
+            <LinhasCurtas itens={itens} textoDe={(item) => item.item} pendente={(item) => item.serie === null || item.serieCurta || item.paraExame.length > 0}>
+              {(visiveis) => (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
+                        <th className="py-2 pr-3 font-semibold">Item</th>
+                        <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
+                        <th className="py-2 pr-3 text-right font-semibold">Menor</th>
+                        <th className="py-2 pr-3 text-right font-semibold">Média</th>
+                        <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
+                        <th className="py-2 pr-3 text-right font-semibold">Maior</th>
+                        <th className="py-2 text-right font-semibold">Coef. de Variação</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {visiveis.map((item) => {
+                        // Sem preço considerado o servidor não manda série: não há número a mostrar.
+                        const valor = (v: number | undefined) => (v === undefined ? SEM_VALOR : formatPrecoUnitario(v));
+                        return (
+                          <tr key={item.itemId} className="border-b border-border-soft">
+                            <td className="py-2 pr-3 text-text-1">
+                              {item.item}
+                              {item.desconsideradas.length > 0 && (
+                                <span className="ml-2 text-xs text-text-muted">
+                                  {item.desconsideradas.length} desconsiderado(s)
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.serie?.precos ?? 0}</td>
+                            <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.menor)}</td>
+                            <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.media)}</td>
+                            <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.mediana)}</td>
+                            <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{valor(item.serie?.maior)}</td>
+                            <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
+                              {item.serie?.coeficienteDeVariacao === undefined
+                                ? SEM_VALOR
+                                : formatPercentualBR(item.serie.coeficienteDeVariacao)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </LinhasCurtas>
             {conferida ? (
               <AchadosDaPesquisa
                 processoId={props.processoId}
@@ -1194,6 +1321,28 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
         />
       </div>
     </SectionBlock>
+  );
+}
+
+/** A tabela com muitos itens: os pendentes primeiro, dez à vista, com busca e Ver Todos (§218). A curta não muda. */
+function LinhasCurtas<T>({
+  itens,
+  textoDe,
+  pendente,
+  children,
+}: {
+  itens: readonly T[];
+  textoDe: (item: T) => string;
+  pendente: (item: T) => boolean;
+  children: (visiveis: readonly T[]) => ReactNode;
+}) {
+  const lista = useListaCurta([...itens.filter(pendente), ...itens.filter((item) => !pendente(item))], textoDe);
+  return (
+    <div>
+      <BuscaNaLista lista={lista} rotulo="Buscar item" />
+      {children(lista.longa ? lista.visiveis : itens)}
+      <VerTodos lista={lista} />
+    </div>
   );
 }
 
@@ -1264,81 +1413,89 @@ function NumerosDoPrecoDeReferencia({
     return (
       <>
         {declararApura && <PedidoDaFormaDeCalculo processo={processo} />}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
-                <th className="py-2 pr-3 font-semibold">Item</th>
-                <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
-                <th className="py-2 pr-3 text-right font-semibold">Média</th>
-                <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
-                <th className="py-2 text-right font-semibold">Menor Preço</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dados.itens.map((item) => (
-                <tr key={item.itemId} className="border-b border-border-soft">
-                  <td className="py-2 pr-3 text-text-1">
-                    {item.descricao}
-                    {substituidos.has(item.itemId) && <MarcaDoSubstituido />}
-                  </td>
-                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.considerados}</td>
-                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
-                    {item.serie ? formatPrecoUnitario(item.serie.media) : SEM_VALOR}
-                  </td>
-                  <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
-                    {item.serie ? formatPrecoUnitario(item.serie.mediana) : SEM_VALOR}
-                  </td>
-                  <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
-                    {item.serie ? formatPrecoUnitario(item.serie.menor) : SEM_VALOR}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LinhasCurtas itens={dados.itens} textoDe={(item) => item.descricao} pendente={(item) => item.considerados === 0}>
+          {(visiveis) => (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
+                    <th className="py-2 pr-3 font-semibold">Item</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Considerados</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Média</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Mediana</th>
+                    <th className="py-2 text-right font-semibold">Menor Preço</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiveis.map((item) => (
+                    <tr key={item.itemId} className="border-b border-border-soft">
+                      <td className="py-2 pr-3 text-text-1">
+                        {item.descricao}
+                        {substituidos.has(item.itemId) && <MarcaDoSubstituido />}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">{item.considerados}</td>
+                      <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
+                        {item.serie ? formatPrecoUnitario(item.serie.media) : SEM_VALOR}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
+                        {item.serie ? formatPrecoUnitario(item.serie.mediana) : SEM_VALOR}
+                      </td>
+                      <td className="py-2 text-right font-mono whitespace-nowrap text-text-3">
+                        {item.serie ? formatPrecoUnitario(item.serie.menor) : SEM_VALOR}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </LinhasCurtas>
       </>
     );
   }
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
-              <th className="py-2 pr-3 font-semibold">Item</th>
-              <th className="py-2 pr-3 text-right font-semibold">Preço Apurado</th>
-              <th className="py-2 pr-3 text-right font-semibold">Quantidade</th>
-              <th className="py-2 text-right font-semibold">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {dados.itens.map((item) => (
-              <tr key={item.itemId} className="border-b border-border-soft">
-                <td className="py-2 pr-3 text-text-1">
-                  {item.descricao}
-                  {substituidos.has(item.itemId) ? (
-                    <MarcaDoSubstituido />
-                  ) : (
-                    item.pendencia && (
-                      <span className="ml-2 text-xs text-tint-warning-fg">{PENDENCIA_DO_ITEM[item.pendencia]}</span>
-                    )
-                  )}
-                </td>
-                <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
-                  {item.precoUnitario == null ? SEM_VALOR : formatPrecoUnitario(item.precoUnitario)}
-                </td>
-                <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
-                  {item.quantidade == null ? SEM_VALOR : formatNumeroBR(item.quantidade)}
-                </td>
-                <td className="py-2 text-right font-mono font-semibold text-petroleum">
-                  {item.subtotal == null ? SEM_VALOR : formatBRL(item.subtotal)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <LinhasCurtas itens={dados.itens} textoDe={(item) => item.descricao} pendente={(item) => Boolean(item.pendencia) && !substituidos.has(item.itemId)}>
+        {(visiveis) => (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
+                  <th className="py-2 pr-3 font-semibold">Item</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Preço Apurado</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Quantidade</th>
+                  <th className="py-2 text-right font-semibold">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiveis.map((item) => (
+                  <tr key={item.itemId} className="border-b border-border-soft">
+                    <td className="py-2 pr-3 text-text-1">
+                      {item.descricao}
+                      {substituidos.has(item.itemId) ? (
+                        <MarcaDoSubstituido />
+                      ) : (
+                        item.pendencia && (
+                          <span className="ml-2 text-xs text-tint-warning-fg">{PENDENCIA_DO_ITEM[item.pendencia]}</span>
+                        )
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
+                      {item.precoUnitario == null ? SEM_VALOR : formatPrecoUnitario(item.precoUnitario)}
+                    </td>
+                    <td className="py-2 pr-3 text-right font-mono whitespace-nowrap text-text-3">
+                      {item.quantidade == null ? SEM_VALOR : formatNumeroBR(item.quantidade)}
+                    </td>
+                    <td className="py-2 text-right font-mono font-semibold text-petroleum">
+                      {item.subtotal == null ? SEM_VALOR : formatBRL(item.subtotal)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </LinhasCurtas>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-ice px-3.5 py-3">
         <span className="text-sm text-text-3">
           Preço de referência total{" "}
