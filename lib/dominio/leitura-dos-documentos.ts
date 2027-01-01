@@ -2,6 +2,7 @@ import { doTipo, ordenar } from "@/lib/documentos"
 import { problemaNoArquivoExterno } from "@/lib/dominio/documento-externo"
 import { pecaDoArquivo, type PecaNoAssistente } from "@/lib/dominio/outras-pecas"
 import { problemaNaDescricao, problemaNoNumeroNoOrgao, problemaNoObjetoDaDemanda } from "@/lib/dominio/processo"
+import { tipoPeloNome } from "@/lib/dominio/tipo-pelo-nome"
 import { arquivoJaNaLista, type VersaoNoAssistente, type VersoesPorTipo } from "@/lib/dominio/versoes-de-fora"
 import { formatBRL, formatNumeroBR } from "@/lib/format"
 import {
@@ -341,18 +342,54 @@ export function avisosDoArquivo(
   }
 }
 
-/** Os arquivos anexados no assistente, nas três listas. */
+/** O arquivo que ainda não tem tipo: nem o nome nem o título disseram, e a pessoa escolhe (§219). */
+export interface ArquivoSemTipo<A extends { name: string; size: number } = { name: string; size: number }> {
+  id: string
+  arquivo: A
+}
+
+/** Os arquivos anexados no assistente, nas três listas, e os que ainda não têm tipo. */
 export interface ArquivosDoAssistente<A extends { name: string; size: number }> {
   versoes: VersoesPorTipo<A>
   dfds: Array<{ id: string; arquivo: A }>
   outras: Array<PecaNoAssistente<A>>
+  semTipo: Array<ArquivoSemTipo<A>>
+}
+
+/** Todos os arquivos anexados, cada um com a lista em que está. */
+export function arquivosAnexados<A extends { name: string; size: number }>(
+  arquivos: ArquivosDoAssistente<A>,
+): Array<{ id: string; arquivo: A; onde: DestinoDoArquivo | null }> {
+  return [
+    ...arquivos.semTipo.map(({ id, arquivo }) => ({ id, arquivo, onde: null })),
+    ...arquivos.dfds.map(({ id, arquivo }) => ({ id, arquivo, onde: "DFD" as const })),
+    ...(Object.entries(arquivos.versoes) as Array<[TipoDocumento, VersaoNoAssistente<A>[]]>).flatMap(([tipo, lista]) =>
+      lista.map(({ id, arquivo }) => ({ id, arquivo, onde: tipo })),
+    ),
+    ...arquivos.outras.map(({ id, arquivo }) => ({ id, arquivo, onde: "Outras" as const })),
+  ]
+}
+
+/** As listas em que o arquivo cabe: todas, menos as que já têm outra cópia dele. */
+export function destinosPossiveis<A extends { name: string; size: number }>(
+  arquivos: ArquivosDoAssistente<A>,
+  id: string,
+  destinos: DestinoDoArquivo[],
+): DestinoDoArquivo[] {
+  const todos = arquivosAnexados(arquivos)
+  const este = todos.find((item) => item.id === id)
+  if (!este) return destinos
+  const ocupados = new Set(
+    todos.filter((item) => item.id !== id && arquivoJaNaLista([item], este.arquivo)).map((item) => item.onde),
+  )
+  return destinos.filter((destino) => !ocupados.has(destino))
 }
 
 /**
  * Leva o arquivo de uma lista a outra, com o mesmo id, e por isso com a mesma
- * leitura. A data e o número da peça vão junto; numa lista de versões ele
- * entra por último, como vigente, e a pessoa acerta a ordem. O arquivo que já
- * está no destino fica onde está.
+ * leitura. O autor, a data e o número da peça vão junto; numa lista de versões
+ * ele entra por último, como vigente, e a pessoa acerta a ordem. O arquivo que
+ * já está no destino fica onde está.
  */
 export function moverArquivo<A extends { name: string; size: number }>(
   arquivos: ArquivosDoAssistente<A>,
@@ -360,30 +397,16 @@ export function moverArquivo<A extends { name: string; size: number }>(
   destino: DestinoDoArquivo,
   leitura?: LeituraDoDocumento,
 ): ArquivosDoAssistente<A> {
-  let achado: { arquivo: A; data: string; peca: string } | null = null
-  let origem: DestinoDoArquivo | null = null
-  for (const [tipo, lista] of Object.entries(arquivos.versoes) as Array<[TipoDocumento, VersaoNoAssistente<A>[]]>) {
-    const versao = lista.find((item) => item.id === id)
-    if (versao) {
-      achado = { arquivo: versao.arquivo, data: versao.datadoEm, peca: versao.peca }
-      origem = tipo
-    }
-  }
-  const dfd = arquivos.dfds.find((item) => item.id === id)
-  if (dfd) {
-    achado = { arquivo: dfd.arquivo, data: "", peca: "" }
-    origem = "DFD"
-  }
-  const peca = arquivos.outras.find((item) => item.id === id)
-  if (peca) {
-    achado = { arquivo: peca.arquivo, data: peca.datadaEm, peca: peca.peca }
-    origem = "Outras"
-  }
-  if (!achado || origem === destino) return arquivos
+  const achado = arquivosAnexados(arquivos).find((item) => item.id === id)
+  if (!achado || achado.onde === destino || !destinosPossiveis(arquivos, id, [destino]).includes(destino)) return arquivos
   const { arquivo } = achado
-  const listaDoDestino =
-    destino === "DFD" ? arquivos.dfds : destino === "Outras" ? arquivos.outras : (arquivos.versoes[destino] ?? [])
-  if (arquivoJaNaLista(listaDoDestino, arquivo)) return arquivos
+  const versao = Object.values(arquivos.versoes)
+    .flat()
+    .find((item) => item.id === id)
+  const peca = arquivos.outras.find((item) => item.id === id)
+  const autor = versao?.autor ?? ""
+  const numero = versao?.peca ?? peca?.peca ?? ""
+  const data = (versao?.datadoEm ?? peca?.datadaEm ?? "") || (leitura?.data?.valor ?? "")
 
   const versoes: VersoesPorTipo<A> = {}
   for (const [tipo, lista] of Object.entries(arquivos.versoes) as Array<[TipoDocumento, VersaoNoAssistente<A>[]]>) {
@@ -391,21 +414,60 @@ export function moverArquivo<A extends { name: string; size: number }>(
   }
   let dfds = arquivos.dfds.filter((item) => item.id !== id)
   let outras = arquivos.outras.filter((item) => item.id !== id)
+  const semTipo = arquivos.semTipo.filter((item) => item.id !== id)
   if (destino === "DFD") {
     dfds = [...dfds, { id, arquivo }]
   } else if (destino === "Outras") {
     const nova = pecaDoArquivo(id, arquivo)
-    outras = [
-      ...outras,
-      { ...nova, especie: leitura?.especie ?? nova.especie, datadaEm: achado.data, peca: achado.peca },
-    ]
+    outras = [...outras, { ...nova, especie: leitura?.especie ?? nova.especie, datadaEm: data, peca: numero }]
   } else {
-    versoes[destino] = [
-      ...(versoes[destino] ?? []),
-      { id, arquivo, autor: "", datadoEm: achado.data, peca: achado.peca },
-    ]
+    versoes[destino] = [...(versoes[destino] ?? []), { id, arquivo, autor, datadoEm: data, peca: numero }]
   }
-  return { versoes, dfds, outras }
+  return { versoes, dfds, outras, semTipo }
+}
+
+/**
+ * Recebe os arquivos da área única (§219): cada um vai para a lista que o nome
+ * diz, e o que o nome não diz espera a leitura do título ou a pessoa. O que já
+ * está anexado não entra de novo.
+ */
+export function receberArquivos<A extends { name: string; size: number }>(
+  arquivos: ArquivosDoAssistente<A>,
+  novos: Array<ArquivoSemTipo<A>>,
+): { arquivos: ArquivosDoAssistente<A>; repetidos: A[] } {
+  let atual = arquivos
+  const repetidos: A[] = []
+  for (const novo of novos) {
+    if (arquivoJaNaLista(arquivosAnexados(atual), novo.arquivo)) {
+      repetidos.push(novo.arquivo)
+      continue
+    }
+    atual = { ...atual, semTipo: [...atual.semTipo, novo] }
+    const destino = tipoPeloNome(novo.arquivo.name)
+    if (destino) atual = moverArquivo(atual, novo.id, destino)
+  }
+  return { arquivos: atual, repetidos }
+}
+
+/**
+ * A leitura chegou: o arquivo sem tipo vai para o que o título diz, e a data e
+ * a espécie completam a linha. O que já tem tipo não muda de lugar sozinho: o
+ * aviso embaixo dele oferece mover.
+ */
+export function comLeitura<A extends { name: string; size: number }>(
+  arquivos: ArquivosDoAssistente<A>,
+  id: string,
+  leitura: LeituraDoDocumento,
+): ArquivosDoAssistente<A> {
+  const destino = leitura.tipo ?? (leitura.especie ? "Outras" : null)
+  if (arquivos.semTipo.some((item) => item.id === id)) {
+    return destino ? moverArquivo(arquivos, id, destino, leitura) : arquivos
+  }
+  return {
+    ...arquivos,
+    versoes: comDataLida(arquivos.versoes, id, leitura),
+    outras: comPecaLida(arquivos.outras, id, leitura),
+  }
 }
 
 /** A data lida vai para a versão ainda sem data; a que a pessoa informou fica. */

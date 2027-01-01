@@ -233,7 +233,7 @@ export function compativeisPrimeiro<T extends Pick<CandidatoDePreco, "registro" 
   }
   const lugar = new Map(fixa?.map((registro, indice) => [registro, indice]))
   const fixo = ({ registro }: T) => lugar.get(registro) ?? lugar.size
-  return candidatos.toSorted((a, b) => fixo(a) - fixo(b) || (lugar.has(a.registro) ? 0 : ordem(a) - ordem(b)))
+  return candidatos.toSorted((a, b) => fixo(a) - fixo(b) || ordem(a) - ordem(b))
 }
 
 /** O candidato cuja unidade na fonte difere da do item: só entra com a equivalência declarada. */

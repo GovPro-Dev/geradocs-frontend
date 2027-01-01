@@ -100,13 +100,18 @@ function montar(somenteLeitura = false) {
 const caminho = (rotulo: string) => screen.getByRole("listitem", { name: rotulo })
 
 describe("os caminhos", () => {
-  it("mostra os três lado a lado com o que cada um exige; sem item aberto, nada a fazer", async () => {
+  it("mostra retificar e responder com o que cada um exige, e recomeçar em Mais Opções; sem item aberto, nada a fazer", async () => {
     servidor.use(http.get(`${ROTA}/path-assessment`, () => HttpResponse.json(caminhosVaziosApi)))
     montar()
     expect(await screen.findByRole("heading", { name: "Avaliar Caminho" })).toBeInTheDocument()
     expect(await screen.findByRole("listitem", { name: "Retificar" })).toHaveTextContent(
       "Nada a fazer neste caminho: não há item aberto.",
     )
+    expect(caminho("Responder")).toBeInTheDocument()
+    expect(screen.queryByRole("listitem", { name: "Recomeçar" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /^Mais Opções/ }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Recomeçar/ }))
+    expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
     const recomecar = within(caminho("Recomeçar")).getByRole("list", { name: "O que Recomeçar exige" })
     expect(within(recomecar).getAllByRole("listitem")).toHaveLength(3)
     expect(screen.queryByRole("region", { name: "Sugestão da IA" })).not.toBeInTheDocument()

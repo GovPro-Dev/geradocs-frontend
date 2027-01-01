@@ -145,11 +145,45 @@ function renderizarLista(
 
 const itens = () => screen.getAllByRole("listitem")
 
+/** Escolhe uma opção do menu Mais Opções da manifestação ou do item. */
+async function emMaisOpcoes(opcao: string, menu: RegExp = /^Mais Opções do item/) {
+  await userEvent.click(await screen.findByRole("button", { name: menu }))
+  await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${opcao}`) }))
+}
+
 describe("a lista", () => {
+  it("o que precisa de resposta vem primeiro; só com respondidos, a lista aparece aberta", async () => {
+    comTexto()
+    const { unmount } = renderizarLista([atendido, apontamento()])
+    expect(itens()).toHaveLength(1)
+    expect(within(itens()[0]!).getByText("Item 1")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Já respondidos (1)" }))
+    await userEvent.click(screen.getByRole("button", { name: "Ocultar os já respondidos" }))
+    expect(itens()).toHaveLength(1)
+    unmount()
+
+    renderizarLista([atendido])
+    expect(within(itens()[0]!).getByText("Atendido")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /respondidos/ })).not.toBeInTheDocument()
+  })
+
+  it("um botão de IA por vez: com itens, conferir; ler de novo fica em Mais Opções", async () => {
+    comTexto()
+    renderizarLista()
+    expect(await screen.findByRole("button", { name: "Conferir com IA" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Ler com IA" })).not.toBeInTheDocument()
+    await emMaisOpcoes("Ler com IA", /^Mais Opções dos apontamentos/)
+    expect(screen.getByRole("button", { name: "Ler com IA" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Conferir com IA" })).not.toBeInTheDocument()
+  })
+
   it("mostra cada item com situação, condição, alvo, trecho, página, revisão e o atendimento", async () => {
     comTexto()
     renderizarLista()
 
+    // Com item a responder, o já respondido começa recolhido.
+    expect(itens()).toHaveLength(1)
+    await userEvent.click(screen.getByRole("button", { name: "Já respondidos (1)" }))
     const [aberto, feito] = itens()
     expect(within(aberto!).getByText("Item 1")).toBeInTheDocument()
     expect(within(aberto!).getByText("Aberto")).toBeInTheDocument()
@@ -177,6 +211,7 @@ describe("a lista", () => {
       apontamento({ id: "ap-sec", ordem: 5, documentoAlvo: "ETP", secaoAlvo: { codigo: "4", titulo: "Requisitos" } }),
       atendido,
     ])
+    await userEvent.click(screen.getByRole("button", { name: "Já respondidos (1)" }))
     const [doProcesso, doDocumento, daSecao, feito] = itens()
     expect(within(doProcesso!).queryByRole("link", { name: "Retificar" })).not.toBeInTheDocument()
     expect(within(doDocumento!).getByRole("link", { name: "Retificar" })).toHaveAttribute(
@@ -202,7 +237,7 @@ describe("a lista", () => {
     // Sem handler do texto: se a tela o pedisse, o servidor de teste falharia a requisição.
     renderizarLista([apontamento(), atendido], { somenteLeitura: true })
     expect(screen.getByText(/^Nenhum|Item 1/)).toBeInTheDocument()
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button").map((botao) => botao.textContent)).toEqual(["Já respondidos (1)"])
   })
 
   it("nas Pendências internas o item de aviso tem a marca e se atende, mas não se acrescenta item nem se usa a IA", async () => {
@@ -240,7 +275,8 @@ describe("a lista", () => {
     renderizarLista()
     expect(await screen.findByText(/Manifestação não encontrada\. Recarregue a página/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /^Mais Opções do item/ }))
+    expect(screen.queryByRole("menuitem", { name: "Corrigir" })).not.toBeInTheDocument()
   })
 })
 
@@ -397,7 +433,7 @@ describe("corrigir", () => {
     )
     renderizarLista([atendido])
 
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    await emMaisOpcoes("Corrigir")
     expect(screen.getByLabelText(/Resumo/)).toHaveValue("Juntar a certidão")
     expect(screen.getByLabelText(/Página/)).toHaveValue("2")
     expect(await screen.findByRole("button", { name: /^Seção/ })).toHaveTextContent("Seção 1")
@@ -427,7 +463,7 @@ describe("corrigir", () => {
         trecho: "com memória de cálculo",
       }),
     ])
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    await emMaisOpcoes("Corrigir")
     expect(screen.getByRole("button", { name: /^Documento/ })).toHaveTextContent("Edital")
     await userEvent.click(await screen.findByRole("button", { name: /^Seção/ }))
     expect(screen.getByRole("option", { name: "Seção Antiga" })).toBeInTheDocument()
@@ -566,12 +602,12 @@ describe("reabrir e excluir", () => {
       }),
     )
     renderizarLista([apontamento()])
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     expect(screen.getByText(/Excluir o item 1\? Ele sai da lista/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(screen.queryByRole("button", { name: "Excluir Item" })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     await userEvent.click(screen.getByRole("button", { name: "Excluir Item" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Item 1 excluído."))
     expect(new URL(url).searchParams.get("version")).toBe("0")
@@ -585,7 +621,7 @@ describe("reabrir e excluir", () => {
       ),
     )
     renderizarLista([apontamento()])
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     await userEvent.click(screen.getByRole("button", { name: "Excluir Item" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou este apontamento."))
     expect(screen.queryByRole("button", { name: "Excluir Item" })).not.toBeInTheDocument()
@@ -656,7 +692,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
   it("a correção volta aberta, e avisa quando o item salvo mudou depois", async () => {
     comTexto()
     const antes = renderizarLista([apontamento()])
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }))
+    await emMaisOpcoes("Corrigir")
     await userEvent.type(screen.getByLabelText(/Resumo/), " e a pesquisa")
     antes.unmount()
 

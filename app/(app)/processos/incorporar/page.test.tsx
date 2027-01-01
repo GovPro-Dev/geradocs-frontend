@@ -253,9 +253,42 @@ async function irARevisao() {
   expect(await screen.findByRole("heading", { name: "Revisão" })).toBeInTheDocument()
 }
 
-/** Escolhe arquivos na área de um documento, como a janela do sistema os entrega. */
+/** Solta arquivos na área única, como a janela do sistema os entrega. */
+function soltar(...arquivos: File[]) {
+  fireEvent.change(screen.getByLabelText("Arquivos do processo"), { target: { files: arquivos } })
+}
+
+const OPCAO_DO_TIPO: Record<string, string> = {
+  "Arquivos do DFD": "Documento de Formalização de Demanda (DFD)",
+  "Arquivos do ETP": "Estudo Técnico Preliminar",
+  "Arquivos do TR": "Termo de Referência",
+  "Arquivos do Mapa": "Mapa de Riscos",
+  "Arquivos do Edital": "Edital de Licitação",
+  "Arquivos do Aviso": "Aviso de Contratação Direta",
+  "Arquivos das outras peças": "Outra Peça dos Autos",
+}
+
+/** Abre a escolha dos documentos do processo. */
+async function abrirEscolha() {
+  await userEvent.click(screen.getByRole("button", { name: "Escolher os Documentos do Processo" }))
+}
+
+/** Diz na linha do arquivo o tipo dele. */
+function dizerTipo(nome: string, opcao: string) {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Tipo de ${nome.replace(/[.()]/g, "\\$&")}`) }))
+  fireEvent.click(screen.getByRole("option", { name: opcao }))
+}
+
+/** Solta os arquivos e, ao que o nome não disse, dá o tipo na mão. */
 function escolher(rotulo: string, ...arquivos: File[]) {
-  fireEvent.change(screen.getByLabelText(rotulo), { target: { files: arquivos } })
+  soltar(...arquivos)
+  const opcao = OPCAO_DO_TIPO[rotulo]
+  if (!opcao) throw new Error(`sem o tipo de ${rotulo}`)
+  for (const arquivo of arquivos) {
+    const semTipo = screen.queryByRole("listitem", { name: `Sem tipo: ${arquivo.name}` })
+    // O que não serve mostra o motivo e não pede tipo.
+    if (semTipo && within(semTipo).queryByText("Que documento é este?")) dizerTipo(arquivo.name, opcao)
+  }
 }
 
 /** As linhas das versões de um tipo, na ordem da tela. */
@@ -280,7 +313,7 @@ describe("incorporar processo: a modalidade vigente", () => {
     expect(await screen.findByText(/já foi aberto no órgão, fora da plataforma/)).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Modalidade Vigente" })).toBeInTheDocument()
     expect(screen.getByText(/Em que modalidade o processo está hoje\?/)).toBeInTheDocument()
-    expect(screen.getByText(/os documentos da anterior entram no próximo passo, em Outros Documentos/)).toBeInTheDocument()
+    expect(screen.getByText(/os documentos da anterior entram no próximo passo, com os demais/)).toBeInTheDocument()
     for (const passo of ["Documentos do Processo", "Dados do Processo", "Revisão"]) {
       expect(screen.getAllByText(passo).length).toBeGreaterThan(0)
     }
@@ -369,7 +402,7 @@ describe("incorporar processo: os dados", () => {
     ).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
     // O upload do DFD não está nos dados: está no passo dos documentos.
-    expect(screen.queryByLabelText("Arquivos do DFD")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Arquivos do processo")).not.toBeInTheDocument()
   })
 
   it("com DFD, o objeto da demanda deixa de ser obrigatório", async () => {
@@ -424,21 +457,67 @@ describe("incorporar processo: os limites dos textos (§156)", () => {
 })
 
 describe("incorporar processo: os documentos do processo", () => {
-  it("mostra os da modalidade vigente com as versões e, à parte, os de fora dela", async () => {
+  it("abre só com a área única e o que fica para elaborar; a escolha dos documentos é opcional", async () => {
     await irAosDocumentos()
 
-    // Obrigatórios travados, com a área de arquivos aberta.
+    expect(screen.getByLabelText("Arquivos do processo")).toHaveAttribute("multiple")
+    expect(screen.queryByRole("region", { name: "DFD" })).not.toBeInTheDocument()
+    const elaborar = screen.getByRole("region", { name: "Para Elaborar na Plataforma" })
+    expect(within(elaborar).getByText(/Sem arquivo, ficam para elaborar aqui: .*Termo de Referência/)).toBeInTheDocument()
+    expect(within(elaborar).queryByRole("button", { name: /^.*Obrigatório/ })).not.toBeInTheDocument()
+
+    await abrirEscolha()
+    // Obrigatórios travados.
     expect(screen.getByRole("button", { name: /Termo de Referência/ })).toHaveAttribute("aria-pressed", "true")
-    for (const rotulo of ["Arquivos do ETP", "Arquivos do TR", "Arquivos do Edital", "Arquivos da Cotação"]) {
-      expect(screen.getByLabelText(rotulo)).toHaveAttribute("multiple")
-    }
-    // No pregão, o aviso da contratação direta é de outra modalidade.
-    const outros = screen.getByRole("region", { name: "Aviso de Contratação Direta" })
-    expect(within(outros).getByText("Fora da modalidade vigente")).toBeInTheDocument()
-    expect(within(outros).getByLabelText("Arquivos do Aviso")).toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "DFD" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Termo de Referência/ }))
+    expect(screen.getByRole("button", { name: /Termo de Referência/ })).toHaveAttribute("aria-pressed", "true")
+    await userEvent.click(screen.getByRole("button", { name: "Fechar a Escolha" }))
+    expect(screen.queryByRole("button", { name: /Termo de Referência/ })).not.toBeInTheDocument()
     // Sem arquivo nenhum, segue: tudo fica para elaborar na plataforma.
     expect(continuar()).toBeEnabled()
+  })
+
+  it("solta tudo de uma vez: o nome diz o tipo, e o de outra modalidade entra como histórico", async () => {
+    await irAosDocumentos()
+    soltar(pdf("dfd.pdf"), pdf("tr-v1.pdf"), pdf("tr-v2.pdf"), pdf("aviso de dispensa.pdf"), pdf("parecer 12.pdf"))
+
+    expect(within(screen.getByRole("region", { name: "DFD" })).getByText("dfd.pdf")).toBeInTheDocument()
+    expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: tr-v1.pdf", "TR, versão 2 de 2: tr-v2.pdf"])
+    const aviso = screen.getByRole("region", { name: "Aviso de Contratação Direta" })
+    expect(within(aviso).getByText("Fora da modalidade vigente")).toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "Outras Peças dos Autos" })).getByText("parecer 12.pdf")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Escolha o Tipo" })).not.toBeInTheDocument()
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("o não reconhecido pede a escolha e segura o passo; o tipo errado se corrige na linha", async () => {
+    await irAosDocumentos()
+    soltar(pdf("scan1.pdf"), pdf("scan2.pdf"), pdf("tr.pdf"))
+    expect(screen.getByText(/Não deu para reconhecer estes 2 arquivos/)).toBeInTheDocument()
+    expect(continuar()).toBeDisabled()
+
+    dizerTipo("scan1.pdf", "Estudo Técnico Preliminar")
+    expect(versoesNaTela("ETP")).toEqual(["ETP, versão 1 de 1: scan1.pdf"])
+    expect(screen.getByText(/Não deu para reconhecer este arquivo/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Remover scan2.pdf" }))
+    expect(continuar()).toBeEnabled()
+
+    dizerTipo("tr.pdf", "Edital de Licitação")
+    expect(versoesNaTela("TR")).toEqual([])
+    expect(versoesNaTela("Edital")).toEqual(["Edital, versão 1 de 1: tr.pdf"])
+  })
+
+  it("os dados opcionais ficam recolhidos, com a data à vista", async () => {
+    await irAosDocumentos()
+    soltar(pdf("tr.pdf"))
+    expect(screen.getByText("Sem data")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Quem Elaborou" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Informar Data, Autor e Nº/ }))
+    await userEvent.type(screen.getByRole("textbox", { name: "Quem Elaborou" }), "Ana")
+    fireEvent.change(screen.getByLabelText("Data do Documento"), { target: { value: "2025-03-01" } })
+    fireEvent.change(screen.getByLabelText("Nº da Peça"), { target: { value: "12" } })
+    await userEvent.click(screen.getByRole("button", { name: /^Fechar/ }))
+    expect(screen.getByText("De 01/03/2025 · Ana · peça 12")).toBeInTheDocument()
   })
 
   it("aceita várias versões de um tipo, na ordem escolhida; a última é a vigente, e as setas acertam a ordem", async () => {
@@ -470,15 +549,21 @@ describe("incorporar processo: os documentos do processo", () => {
     expect(screen.getByText("Documentos de fora").nextElementSibling).toHaveTextContent("TR (2 versões)")
   })
 
-  it("o mesmo arquivo duas vezes no tipo não entra de novo; em outro tipo, entra com aviso", async () => {
+  it("o mesmo arquivo não entra de novo; se traz dois documentos, entra no outro tipo com aviso", async () => {
     await irAosDocumentos()
     escolher("Arquivos do TR", pdf("termo.pdf"))
     escolher("Arquivos do TR", pdf("termo.pdf"), pdf("termo-2.pdf"))
 
-    expect(screen.getByText('"termo.pdf" já está na lista do TR e não entrou de novo.')).toBeInTheDocument()
+    expect(screen.getByText('"termo.pdf" já está anexado e não entrou de novo.')).toBeInTheDocument()
+    
     expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: termo.pdf", "TR, versão 2 de 2: termo-2.pdf"])
 
-    escolher("Arquivos do ETP", pdf("termo.pdf"))
+    soltar(pdf("termo.pdf"))
+    await userEvent.click(screen.getByRole("button", { name: "Ele Traz Outro Documento" }))
+    const copia = within(screen.getByRole("listitem", { name: "Sem tipo: termo.pdf" }))
+    fireEvent.click(copia.getByRole("button", { name: /^Tipo de termo\.pdf/ }))
+    expect(screen.queryByRole("option", { name: "Termo de Referência" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("option", { name: "Estudo Técnico Preliminar" }))
     expect(
       within(linha("ETP", "termo.pdf")).getByText("O mesmo arquivo está também em TR. Confira se é o documento certo."),
     ).toBeInTheDocument()
@@ -487,13 +572,13 @@ describe("incorporar processo: os documentos do processo", () => {
 
   it("cada versão segue as regras da versão 0, e corrigir libera", async () => {
     await irAosDocumentos()
-    escolher("Arquivos do TR", new File(["texto"], "tr.txt"), new File([], "vazio.pdf"), pdf("grande.pdf", 20 * MB + 1))
+    escolher("Arquivos do TR", new File(["texto"], "tr.txt"), new File([], "tr-vazio.pdf"), pdf("tr-grande.pdf", 20 * MB + 1))
 
     expect(within(linha("TR", "tr.txt")).getByText("O documento precisa ser PDF ou DOCX.")).toBeInTheDocument()
-    expect(within(linha("TR", "vazio.pdf")).getByText("O documento está vazio.")).toBeInTheDocument()
-    expect(within(linha("TR", "grande.pdf")).getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
+    expect(within(linha("TR", "tr-vazio.pdf")).getByText("O documento está vazio.")).toBeInTheDocument()
+    expect(within(linha("TR", "tr-grande.pdf")).getByText("O documento precisa ter no máximo 20 MB.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
-    for (const nome of ["tr.txt", "vazio.pdf", "grande.pdf"]) {
+    for (const nome of ["tr.txt", "tr-vazio.pdf", "tr-grande.pdf"]) {
       await userEvent.click(screen.getByRole("button", { name: `Remover ${nome}` }))
     }
     expect(continuar()).toBeEnabled()
@@ -537,6 +622,7 @@ describe("incorporar processo: os documentos do processo", () => {
 
   it("o opcional com arquivo fica no processo até os arquivos saírem", async () => {
     await irAosDocumentos()
+    await abrirEscolha()
     const mapa = () => screen.getByRole("button", { name: /Mapa de Riscos/ })
     expect(mapa()).toHaveAttribute("aria-pressed", "true")
     escolher("Arquivos do Mapa", pdf("mapa.pdf"))
@@ -549,7 +635,7 @@ describe("incorporar processo: os documentos do processo", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remover mapa.pdf" }))
     await userEvent.click(mapa())
     expect(mapa()).toHaveAttribute("aria-pressed", "false")
-    expect(screen.queryByLabelText("Arquivos do Mapa")).not.toBeInTheDocument()
+    expect(screen.getByText(/ficam para elaborar aqui/)).not.toHaveTextContent("Mapa de Riscos")
   })
 
   it("na dispensa direta, o ETP opcional entra desmarcado e, marcado, recebe as versões", async () => {
@@ -557,11 +643,12 @@ describe("incorporar processo: os documentos do processo", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Dispensa/ }))
     await userEvent.click(screen.getByRole("button", { name: /^Dispensa Direta/ }))
     await userEvent.click(continuar())
-    expect(await screen.findByText(/recomendados entram marcados/)).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Documentos do Processo" })).toBeInTheDocument()
+    await abrirEscolha()
+    expect(screen.getByText(/recomendados entram marcados/)).toBeInTheDocument()
 
     const etp = () => screen.getByRole("button", { name: /Estudo Técnico Preliminar/ })
     expect(etp()).toHaveAttribute("aria-pressed", "false")
-    expect(screen.queryByLabelText("Arquivos do ETP")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Cotação de Mercado/ })).toHaveAttribute("aria-pressed", "true")
 
     await userEvent.click(etp())
@@ -579,7 +666,7 @@ describe("incorporar processo: os documentos do processo", () => {
     expect(screen.getByText("Documentos").nextElementSibling).not.toHaveTextContent("Aviso")
   })
 
-  it("trocar a modalidade vigente leva o documento com arquivo para Outros Documentos, sem perder as versões", async () => {
+  it("trocar a modalidade vigente marca o documento com arquivo como de fora, sem perder as versões", async () => {
     await irAosDocumentos()
     escolher("Arquivos do Edital", pdf("edital-pregao.pdf"), pdf("edital-retificado.pdf"))
     await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
@@ -606,7 +693,7 @@ describe("incorporar processo: os documentos do processo", () => {
     expect(dfds.getByRole("listitem", { name: "DFD: dfd-grande.pdf" })).toHaveTextContent(
       "O DFD precisa ter no máximo 10 MB.",
     )
-    expect(dfds.getByText('"dfd-1.pdf" já está entre os DFDs e não entrou de novo.')).toBeInTheDocument()
+    expect(screen.getByText('"dfd-1.pdf" já está anexado e não entrou de novo.')).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
 
     await userEvent.click(screen.getByRole("button", { name: "Remover dfd.txt" }))
@@ -838,7 +925,6 @@ describe("incorporar processo: as outras peças dos autos (ADR-141 do back-end)"
   it("cada arquivo é uma peça com o nome do arquivo e a espécie do nome; sobem por último, com os dados", async () => {
     const { envios } = servidorDaIncorporacao()
     await irAosDocumentos()
-    expect(screen.getByRole("region", { name: "Outras Peças dos Autos" })).toBeInTheDocument()
     escolher("Arquivos das outras peças", pdf("Parecer_juridico 31-2025.pdf"), pdf("ata da sessão.pdf"))
 
     const parecer = peca("Parecer_juridico 31-2025.pdf")
@@ -895,7 +981,7 @@ describe("incorporar processo: as outras peças dos autos (ADR-141 do back-end)"
     expect(continuar()).toBeEnabled()
 
     escolher("Arquivos das outras peças", pdf("despacho.pdf"), new File(["x"], "planilha.xlsx"))
-    expect(screen.getByText('"despacho.pdf" já está entre as peças e não entrou de novo.')).toBeInTheDocument()
+    expect(screen.getByText('"despacho.pdf" já está anexado e não entrou de novo.')).toBeInTheDocument()
     expect(screen.getByText("O documento precisa ser PDF ou DOCX.")).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
     await userEvent.click(screen.getByRole("button", { name: "Remover planilha.xlsx" }))
@@ -982,7 +1068,7 @@ describe("processo novo: nada muda", () => {
     renderizar(<NovoProcesso />)
     await preencherIdentificacaoDoNovo()
     expect(screen.getByText("Documento de Formalização de Demanda (DFD)")).toBeInTheDocument()
-    expect(screen.queryByLabelText("Arquivos do DFD")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Arquivos do processo")).not.toBeInTheDocument()
   })
 })
 
