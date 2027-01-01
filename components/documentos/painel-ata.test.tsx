@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { PainelATA } from "@/components/documentos/paineis"
 import { Providers } from "@/components/shared/providers"
 import { documentoApi } from "@/lib/teste/fixtures-api"
@@ -19,12 +20,16 @@ let guardadas: object[] = []
 let alternativas: object[] = []
 let gravada: unknown = null
 let recusa: string | null = null
+let recusaCriar: string | null = null
+let criadas: object[] = []
 
 beforeEach(() => {
   guardadas = []
   alternativas = [COMPRA, ADESAO]
   gravada = null
   recusa = null
+  recusaCriar = null
+  criadas = []
 })
 
 /** A resposta do servidor, com o que a IA leu na ATA; cada teste muda só o que importa para ele. */
@@ -51,6 +56,13 @@ function comServidor(resposta: () => Response | Promise<Response>, ia = true) {
   servidor.use(
     http.get(`${RAIZ}/ata-readings`, () => HttpResponse.json(guardadas)),
     http.get(`${RAIZ}/market-alternatives`, () => HttpResponse.json(alternativas)),
+    http.post(`${RAIZ}/market-alternatives`, async ({ request }) => {
+      if (recusaCriar) return HttpResponse.json({ title: "Falha", detail: recusaCriar }, { status: 400 })
+      const nova = { id: `nova-${criadas.length + 1}`, items: [], ...((await request.json()) as object) }
+      criadas.push(nova)
+      alternativas = [...alternativas, nova]
+      return HttpResponse.json(nova, { status: 201 })
+    }),
     http.put(`${RAIZ}/market-alternatives/:a/ata-reading`, async ({ request, params }) => {
       gravada = await request.json()
       if (recusa) return HttpResponse.json({ title: "Falha", detail: recusa }, { status: 400 })
@@ -73,8 +85,7 @@ function comServidor(resposta: () => Response | Promise<Response>, ia = true) {
 }
 
 async function anexarAta(nome = "ata.pdf") {
-  renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
-  await userEvent.click(screen.getByRole("button", { name: "Anexar ATA" }))
+  renderizar(<Providers><PainelATA processoId={PROCESSO} onFechar={() => {}} /><LeiturasDaAtaGuardadas processoId={PROCESSO} /></Providers>)
   const arquivo = new File(["%PDF-1.4"], nome, { type: "application/pdf" })
   await userEvent.upload(document.querySelector("input[type=file]") as HTMLInputElement, arquivo)
 }
@@ -88,8 +99,7 @@ async function anexarAta(nome = "ata.pdf") {
 describe("painel de adesão a ATA", () => {
   it("sem arquivo anexado não há botão de revisão", async () => {
     comServidor(() => HttpResponse.json(leitura()))
-    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
-    await userEvent.click(screen.getByRole("button", { name: "Anexar ATA" }))
+    renderizar(<Providers><PainelATA processoId={PROCESSO} onFechar={() => {}} /><LeiturasDaAtaGuardadas processoId={PROCESSO} /></Providers>)
 
     expect(screen.queryByRole("button", { name: /Revisar a ATA com IA/ })).not.toBeInTheDocument()
   })
@@ -294,12 +304,10 @@ describe("painel de adesão a ATA", () => {
 
   it("sem a ATA no PNCP a pessoa escolhe a alternativa e completa o que a IA não leu", async () => {
     await lerAta({ managingBody: undefined, ataObject: undefined, validityDate: undefined, validityStatus: "UNKNOWN" })
-    const guardar = await screen.findByRole("button", { name: "Guardar na Alternativa" })
-    expect(guardar).toBeDisabled()
-    expect(guardar).toHaveAccessibleDescription("Escolha a alternativa de mercado desta ATA.")
-
     await userEvent.click(await screen.findByRole("button", { name: /Alternativa de Mercado/ }))
     await userEvent.click(screen.getByRole("option", { name: "Adesão à Ata" }))
+    const guardar = screen.getByRole("button", { name: "Guardar na Alternativa" })
+    expect(guardar).toBeDisabled()
     expect(guardar).toHaveAccessibleDescription("Informe o órgão gerenciador.")
     await userEvent.type(screen.getByRole("textbox", { name: /Órgão Gerenciador/ }), "Município Vizinho")
     await userEvent.type(screen.getByRole("textbox", { name: /Objeto da ATA/ }), "Papel")
@@ -318,11 +326,56 @@ describe("painel de adesão a ATA", () => {
     expect(await screen.findByText("Não foi possível tirar agora.")).toBeInTheDocument()
   })
 
-  it("sem alternativa registrada, diz o que fazer antes de guardar", async () => {
+  it("sem alternativa registrada, guardar cria a da adesão, sem escolhê-la (decisão 217)", async () => {
     alternativas = []
     await lerAta({})
-    expect(await screen.findByText(/registre antes a adesão como alternativa de mercado/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Guardar na Alternativa" })).not.toBeInTheDocument()
+    await userEvent.type(await screen.findByRole("textbox", { name: /Número da ATA/ }), "12/2026")
+    const botao = screen.getByRole("button", { name: "Guardar e Criar Alternativa" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    await userEvent.click(botao)
+
+    await waitFor(() => expect(gravada).toMatchObject({ label: "12/2026" }))
+    expect(criadas).toEqual([
+      expect.objectContaining({
+        name: "Adesão à Ata de Registro de Preços 12/2026: Prefeitura Municipal de Cidade Exemplo",
+        selected: false,
+      }),
+    ])
+    expect(guardadas).toEqual([expect.objectContaining({ alternativeId: "nova-1" })])
+    // Guardar outra vez corrige a mesma alternativa.
+    await userEvent.click(await screen.findByRole("button", { name: "Guardar na Alternativa" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Guardar na Alternativa" })).toBeEnabled())
+    expect(criadas).toHaveLength(1)
+  })
+
+  it("se guardar falhar depois de criar, a nova tentativa não cria outra; e a recusa de criar é dita", async () => {
+    alternativas = []
+    recusaCriar = "O processo está encerrado."
+    await lerAta({})
+    const criar = await screen.findByRole("button", { name: "Guardar e Criar Alternativa" })
+    await waitFor(() => expect(criar).toBeEnabled())
+    await userEvent.click(criar)
+    expect(await screen.findByText("O processo está encerrado.")).toBeInTheDocument()
+    expect(gravada).toBeNull()
+
+    recusaCriar = null
+    recusa = "Não foi possível guardar agora."
+    await userEvent.click(criar)
+    expect(await screen.findByText("Não foi possível guardar agora.")).toBeInTheDocument()
+    recusa = null
+    await userEvent.click(await screen.findByRole("button", { name: "Guardar na Alternativa" }))
+    await waitFor(() => expect(guardadas).toHaveLength(1))
+    expect(criadas).toHaveLength(1)
+  })
+
+  it("a ata já guardada volta para a alternativa dela", async () => {
+    guardadas = [
+      { alternativeId: "alt-1", label: "12/2026", managingBody: "Prefeitura Municipal de Cidade Exemplo", items: [] },
+    ]
+    await lerAta({})
+    await userEvent.type(await screen.findByRole("textbox", { name: /Número da ATA/ }), "12/2026")
+    expect(screen.getByRole("button", { name: /Alternativa de Mercado/ })).toHaveTextContent("Adesão à Ata")
+    expect(screen.getByText("Esta leitura substitui a que está guardada na alternativa.")).toBeInTheDocument()
   })
 
   it("as leituras guardadas aparecem sem anexar nada, e a falha ao carregá-las é dita", async () => {
@@ -337,7 +390,7 @@ describe("painel de adesão a ATA", () => {
       },
     ]
     comServidor(() => HttpResponse.json(leitura()))
-    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
+    renderizar(<Providers><PainelATA processoId={PROCESSO} onFechar={() => {}} /><LeiturasDaAtaGuardadas processoId={PROCESSO} /></Providers>)
     const secao = await screen.findByRole("region", { name: "Leituras de ATA guardadas" })
     expect(secao).toHaveTextContent("Alternativa de mercado")
     expect(secao).toHaveTextContent(/Papel A4: 500 Resma · R\$\s25,50 por unidade/)
@@ -347,7 +400,7 @@ describe("painel de adesão a ATA", () => {
   it("a falha ao carregar as leituras guardadas é dita", async () => {
     comServidor(() => HttpResponse.json(leitura()))
     servidor.use(http.get(`${RAIZ}/ata-readings`, () => HttpResponse.json({}, { status: 500 })))
-    renderizar(<Providers><PainelATA processoId={PROCESSO} /></Providers>)
+    renderizar(<Providers><PainelATA processoId={PROCESSO} onFechar={() => {}} /><LeiturasDaAtaGuardadas processoId={PROCESSO} /></Providers>)
     expect(await screen.findByText(/Não foi possível carregar as leituras de ATA guardadas/, {}, { timeout: 4000 })).toBeInTheDocument()
   })
 })

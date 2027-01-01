@@ -1550,7 +1550,7 @@ describe("busca por texto nas compras do PNCP", () => {
           <BuscaDePrecos processoId={PROCESSO} fixo="ATAS_E_PROPRIAS" onFechar={() => {}} />
         </Providers>,
       );
-      expect(await screen.findByRole("region", { name: "Buscar Atas e Compras Anteriores" })).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Buscar Compras Parecidas" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Pelo Código do Catálogo" })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Compras Pesquisadas" }));
       expect(screen.getAllByRole("option").map((opcao) => opcao.textContent)).toEqual(["Com Ata Vigente", "Do Meu Órgão"]);

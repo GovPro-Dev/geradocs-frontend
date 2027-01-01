@@ -145,7 +145,7 @@ export function BuscaDePrecos({
   const titulo = ligar
     ? "Buscar Contratações para Ligar"
     : soAtasEProprias
-      ? "Buscar Atas e Compras Anteriores"
+      ? "Buscar Compras Parecidas"
       : "Buscar Preços em Base Pública";
   const consolidacao = useConsolidacaoDaDemanda(processoId);
   const coletas = useColetasDoProcesso(processoId);

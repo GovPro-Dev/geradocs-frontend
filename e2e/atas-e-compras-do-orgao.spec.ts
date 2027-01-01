@@ -91,7 +91,8 @@ async function abrirOLevantamento(page: Page) {
   })
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
   await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
-  await page.getByRole("button", { name: "Buscar Atas e Compras Anteriores" }).click()
+  await page.getByRole("button", { name: "Adicionar Alternativa" }).click()
+  await page.getByRole("menuitem", { name: /^Buscar Compras Parecidas/ }).click()
   return estado
 }
 

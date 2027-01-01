@@ -3,14 +3,17 @@
 import { useId, useState } from "react"
 
 import { Button, ChoiceCard, FormField, Input, Textarea } from "@/components/ui"
-import { IconPencil, IconPlus, IconSearch, IconTrash } from "@/components/ui/icons"
+import { IconPencil, IconPlus, IconTrash } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { BuscaDePrecos } from "@/components/documentos/busca-de-precos"
 import { ContratacoesDaAlternativa } from "@/components/documentos/contratacoes-da-alternativa"
+import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
+import { PainelATA } from "@/components/documentos/paineis"
 import { ItensDaSolucao } from "@/components/documentos/itens-da-solucao"
 import { OrigemDaAlternativa } from "@/components/documentos/origem-da-alternativa"
 import {
@@ -60,8 +63,15 @@ export function exemplosNaSecao(exemplos: ExemplosDeMercado | undefined): Preenc
   ]
 }
 
-/** Pesquisa factual da seção 5; a IA só recebe o que foi registrado aqui. */
-export function PainelAlternativasMercado({ processoId }: { processoId: string }) {
+/** Pesquisa factual da seção 5; a IA só recebe o que foi registrado aqui. Um botão reúne os caminhos (decisão 217). */
+export function PainelAlternativasMercado({
+  processoId,
+  onProporComIa,
+}: {
+  processoId: string
+  /** Mostra as propostas da IA, quando elas não estão na tela. */
+  onProporComIa?: () => void
+}) {
   const showToast = useToast()
   const query = useAlternativasDeMercado(processoId)
   const registrar = useRegistrarAlternativaDeMercado(processoId)
@@ -70,14 +80,15 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   const encerrado = useProcesso(processoId).data?.encerradoEm != null
   const origens = useOrigensDasAlternativas(processoId, (query.data ?? []).length > 0)
   const precos = usePrecosDasAlternativas(processoId, (query.data ?? []).length > 0)
-  const [buscando, setBuscando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
-  const [aberto, setAberto] = useState(false)
+  const [modo, setModo] = useState<"buscar" | "ata" | "propria" | null>(null)
+  // A ata anexada e lida continua ali ao trocar de caminho.
+  const [ataAberta, setAtaAberta] = useState(false)
   const [form, setForm] = useState(VAZIA)
   // A alternativa digitada e não registrada volta aberta depois de atualizar (§150).
   const chave = `alternativas:${processoId}`
   const local = useRascunhoLocal(encerrado ? null : chave, form, VAZIA, setForm)
-  useAbrirComRascunho(encerrado ? null : chave, () => setAberto(true))
+  useAbrirComRascunho(encerrado ? null : chave, () => setModo("propria"))
   useAbrirOQueTemRascunho(query.data, ({ id }) => chaveDaEdicao(id), ({ id }) => setEditando(id))
 
   if (query.isLoading) return <LoadingState label="Carregando alternativas de mercado..." />
@@ -97,7 +108,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
   return (
     <section className="mt-4 rounded-card border border-border bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-64">
           <h3 className="m-0 font-display text-md font-bold text-text-1">Alternativas Pesquisadas</h3>
           {!encerrado && (
             <p className="mb-0 mt-1 text-base text-text-muted">
@@ -105,23 +116,95 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!buscando && !encerrado && (
-            <Button size="sm" variant="secondary" icon={<IconSearch size={13} />} onClick={() => setBuscando(true)}>
-              Buscar Atas e Compras Anteriores
-            </Button>
-          )}
-          {!encerrado && (
-            <Button size="sm" variant="secondary" icon={<IconPlus size={14} />} onClick={() => setAberto(!aberto)}>
-              {aberto ? "Fechar" : "Adicionar Alternativa"}
-            </Button>
-          )}
-        </div>
+        {!encerrado && (
+          <MenuDeOpcoes
+            rotulo="Adicionar Alternativa"
+            icone={<IconPlus size={14} />}
+            lado="baixo"
+            alinhar="direita"
+            opcoes={[
+              {
+                chave: "buscar",
+                rotulo: "Buscar Compras Parecidas",
+                descricao: "Procura atas e compras do seu órgão e de outros",
+                onEscolher: () => setModo("buscar"),
+              },
+              {
+                chave: "ata",
+                rotulo: "Aderir a uma Ata",
+                descricao: "Anexe a ata: a IA lê, e você confere",
+                onEscolher: () => {
+                  setAtaAberta(true)
+                  setModo("ata")
+                },
+              },
+              {
+                chave: "propria",
+                rotulo: "Escrever por Conta Própria",
+                descricao: "Para a solução que você já pesquisou",
+                onEscolher: () => setModo("propria"),
+              },
+              ...(onProporComIa
+                ? [
+                    {
+                      chave: "ia",
+                      rotulo: "Pedir Propostas à IA",
+                      descricao: "Hipóteses para você avaliar",
+                      onEscolher: onProporComIa,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
       </div>
 
-      {buscando && !encerrado && (
+      {modo === "buscar" && !encerrado && (
         <div className="mt-4">
-          <BuscaDePrecos processoId={processoId} fixo="ATAS_E_PROPRIAS" onFechar={() => setBuscando(false)} />
+          <BuscaDePrecos processoId={processoId} fixo="ATAS_E_PROPRIAS" onFechar={() => setModo(null)} />
+        </div>
+      )}
+      {ataAberta && !encerrado && (
+        <div className="mt-4" hidden={modo !== "ata"}>
+          <PainelATA processoId={processoId} onFechar={() => setModo(null)} />
+        </div>
+      )}
+
+      {modo === "propria" && !encerrado && (
+        <div className="mt-4 grid gap-3 border-t border-border pt-4">
+          {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
+          <CamposDaAlternativa form={form} onTrocar={(mudanca) => setForm({ ...form, ...mudanca })} />
+          <ChoiceCard
+            size="small"
+            selected={form.selecionada}
+            onClick={() => setForm({ ...form, selecionada: !form.selecionada })}
+            title="Solução escolhida pela Administração"
+            desc="Marque somente após comparar as alternativas. Apenas uma pode ficar selecionada."
+          />
+          <div>
+            <span className="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={registrar.isPending || !form.nome.trim() || !form.descricao.trim()}
+              ariaDescribedBy="requisitos-alternativa-mercado"
+              onClick={() => registrar.mutate(form, {
+                onSuccess: () => {
+                  setForm(VAZIA)
+                  setModo(null)
+                  showToast("Alternativa registrada no processo.")
+                },
+                onError: (error) => showToast(error instanceof Error ? error.message : "Não foi possível registrar a alternativa."),
+              })}
+            >
+              {registrar.isPending ? "Registrando..." : "Registrar Alternativa"}
+            </Button>
+            <Button variant="ghost" onClick={() => setModo(null)}>
+              Fechar
+            </Button>
+            </span>
+            <p id="requisitos-alternativa-mercado" className="mb-0 mt-1 text-xs text-text-muted">
+              Informe o nome e a descrição da solução para registrar.
+            </p>
+          </div>
         </div>
       )}
 
@@ -217,38 +300,7 @@ export function PainelAlternativasMercado({ processoId }: { processoId: string }
         </Lista>
       )}
 
-      {aberto && !encerrado && (
-        <div className="mt-4 grid gap-3 border-t border-border pt-4">
-          {local.recuperado && <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} />}
-          <CamposDaAlternativa form={form} onTrocar={(mudanca) => setForm({ ...form, ...mudanca })} />
-          <ChoiceCard
-            size="small"
-            selected={form.selecionada}
-            onClick={() => setForm({ ...form, selecionada: !form.selecionada })}
-            title="Solução escolhida pela Administração"
-            desc="Marque somente após comparar as alternativas. Apenas uma pode ficar selecionada."
-          />
-          <div>
-            <Button
-              disabled={registrar.isPending || !form.nome.trim() || !form.descricao.trim()}
-              ariaDescribedBy="requisitos-alternativa-mercado"
-              onClick={() => registrar.mutate(form, {
-                onSuccess: () => {
-                  setForm(VAZIA)
-                  setAberto(false)
-                  showToast("Alternativa registrada no processo.")
-                },
-                onError: (error) => showToast(error instanceof Error ? error.message : "Não foi possível registrar a alternativa."),
-              })}
-            >
-              {registrar.isPending ? "Registrando..." : "Registrar Alternativa"}
-            </Button>
-            <p id="requisitos-alternativa-mercado" className="mb-0 mt-1 text-xs text-text-muted">
-              Informe o nome e a descrição da solução para registrar.
-            </p>
-          </div>
-        </div>
-      )}
+      {!encerrado && <LeiturasDaAtaGuardadas processoId={processoId} />}
     </section>
   )
 }

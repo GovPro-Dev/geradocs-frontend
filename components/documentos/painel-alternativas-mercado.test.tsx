@@ -20,6 +20,11 @@ type AlternativaDaApi = {
   selected: boolean
 }
 
+async function adicionar(caminho: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "Adicionar Alternativa" }))
+  await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${caminho}`) }))
+}
+
 describe("PainelAlternativasMercado", () => {
   beforeEach(() => toast.mockReset())
 
@@ -40,7 +45,7 @@ describe("PainelAlternativasMercado", () => {
       }),
     )
     renderizar(<PainelAlternativasMercado processoId="processo" />)
-    await userEvent.click(await screen.findByRole("button", { name: "Adicionar Alternativa" }))
+    await adicionar("Escrever por Conta Própria")
     await userEvent.type(screen.getByRole("textbox", { name: /Nome da alternativa/ }), "Compra")
     await userEvent.type(screen.getByRole("textbox", { name: /Descrição da solução/ }), "Aquisição definitiva")
     await userEvent.click(screen.getByText("Solução escolhida pela Administração"))
@@ -52,7 +57,7 @@ describe("PainelAlternativasMercado", () => {
   it("a alternativa digitada volta aberta depois de atualizar; descartar a apaga (decisão 150)", async () => {
     servidor.use(http.get(`${urlDaApi}/procurement-processes/:id/market-alternatives`, () => HttpResponse.json([])))
     renderizar(<PainelAlternativasMercado processoId="processo" />)
-    await userEvent.click(await screen.findByRole("button", { name: "Adicionar Alternativa" }))
+    await adicionar("Escrever por Conta Própria")
     await userEvent.type(screen.getByRole("textbox", { name: /Nome da alternativa/ }), "Locação")
     cleanup()
 
@@ -212,15 +217,15 @@ describe("a alternativa que saiu de uma compra do PNCP (§182)", () => {
   it("a busca de Atas só é montada quando aberta, e não aparece com o processo encerrado", async () => {
     comAlternativas(() => HttpResponse.json([]))
     renderizar(<PainelAlternativasMercado processoId="processo" />)
-    const nome = "Buscar Atas e Compras Anteriores"
-    await screen.findByRole("button", { name: nome })
+    const nome = "Buscar Compras Parecidas"
+    await screen.findByRole("button", { name: "Adicionar Alternativa" })
     expect(screen.queryByRole("region", { name: nome })).not.toBeInTheDocument()
     servidor.use(
       http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () => HttpResponse.json({ items: [], incongruences: [] })),
       http.get(`${urlDaApi}/procurement-processes/:id/price-quotes`, () => HttpResponse.json([])),
       http.get(`${urlDaApi}/price-search/reference-city`, () => HttpResponse.json({})),
     )
-    await userEvent.click(screen.getByRole("button", { name: nome }))
+    await adicionar(nome)
     expect(await screen.findByRole("region", { name: nome })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
     expect(screen.queryByRole("region", { name: nome })).not.toBeInTheDocument()
@@ -233,7 +238,7 @@ describe("a alternativa que saiu de uma compra do PNCP (§182)", () => {
     )
     renderizar(<PainelAlternativasMercado processoId="processo" />)
     await screen.findByText("Locação · Solução Escolhida")
-    await waitFor(() => expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Adicionar Alternativa" })).not.toBeInTheDocument())
   })
 })
 
