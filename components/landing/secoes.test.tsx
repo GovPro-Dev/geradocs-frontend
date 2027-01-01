@@ -77,11 +77,11 @@ describe("seções da página da GovPro", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6)
   })
 
-  it("Confiança cita o fundamento literal e a identificação do documento", () => {
+  it("Confiança cita o fundamento literal e diz que o papel é da entidade", () => {
     render(<Confianca />)
     expect(screen.getByText("Art. 75, § 1º")).toBeInTheDocument()
-    expect(screen.getByText("Carimbo com processo, documento e versão")).toBeInTheDocument()
-    expect(screen.getByText("Qualquer alteração gera uma versão nova, com número e data impressos na tarja e no carimbo.")).toBeInTheDocument()
+    expect(screen.getByText("Processo, documento e versão")).toBeInTheDocument()
+    expect(screen.getByText("Nenhuma marca do GeraDocs no papel. Cada alteração concluída gera uma versão nova, guardada no histórico do processo.")).toBeInTheDocument()
   })
 
   it("Confiança não anuncia QR Code nem código de verificação, nem na lista nem na folha desenhada", () => {
@@ -93,7 +93,7 @@ describe("seções da página da GovPro", () => {
   it("Perfis, Valores, Método e Compromissos trazem as listas da apresentação", () => {
     render(<Perfis />)
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4)
-    expect(screen.getByText("Processo e versão identificados em cada documento")).toBeInTheDocument()
+    expect(screen.getByText("Processo e versão no nome de cada arquivo")).toBeInTheDocument()
     render(<Valores />)
     expect(screen.getByText("Interesse Público em Primeiro Lugar")).toBeInTheDocument()
     expect(screen.getByText("Trilha de auditoria e histórico de versões.")).toBeInTheDocument()

@@ -271,11 +271,8 @@ export const CONTEUDO = {
     rotulo: "Documentos gerados",
     titulo: "Toda a Fase Preparatória, Documento por Documento",
     texto:
-      "Todos os documentos da fase preparatória, coerentes entre si porque leem as mesmas informações do processo. Cada arquivo sai com o timbre da entidade e é identificável.",
+      "Todos os documentos da fase preparatória, coerentes entre si porque leem as mesmas informações do processo. Cada arquivo sai só com o timbre da entidade.",
     timbre: "Timbre da entidade",
-    tarja: "Elaborado com GeraDocs",
-    /** O carimbo como o arquivo o imprime (ADR-146 do back-end): três campos e a nota, sem QR e sem código. */
-    carimbo: { processo: "PROCESSO", documento: "DOCUMENTO", versao: "VERSÃO DE", nota: "Elaboração assistida" },
     nota: "Na contratação direta com disputa, o Aviso de Contratação Direta ocupa o lugar do Edital.",
   },
 
@@ -374,14 +371,13 @@ export const CONTEUDO = {
       { fundamento: "Art. 19, § 2º", titulo: "Minutas da AGU", texto: "Afastar cláusula obrigatória pede justificativa, que fica registrada." },
     ],
     identificacao: {
-      titulo: "Cada Documento Gerado é Identificável",
+      titulo: "O Documento É da Entidade",
       itens: [
-        { rotulo: "Em todas as páginas", titulo: "Marca d'água discreta" },
+        { rotulo: "Em todas as páginas", titulo: "Timbre da entidade" },
         { rotulo: "Ao final do texto", titulo: "Assinatura de quem elaborou" },
-        { rotulo: "Em todas as folhas", titulo: "Tarja na margem" },
-        { rotulo: "Na última página", titulo: "Carimbo com processo, documento e versão" },
+        { rotulo: "No nome do arquivo", titulo: "Processo, documento e versão" },
       ],
-      nota: "Qualquer alteração gera uma versão nova, com número e data impressos na tarja e no carimbo.",
+      nota: "Nenhuma marca do GeraDocs no papel. Cada alteração concluída gera uma versão nova, guardada no histórico do processo.",
     },
     protecoes: [
       {
@@ -419,7 +415,7 @@ export const CONTEUDO = {
       {
         rotulo: "Controle e procuradoria",
         titulo: "Tudo Documentado",
-        lista: ["Fundamento legal literal em cada seção", "Justificativas onde a lei as exige", "Processo e versão identificados em cada documento"],
+        lista: ["Fundamento legal literal em cada seção", "Justificativas onde a lei as exige", "Processo e versão no nome de cada arquivo"],
       },
     ],
   },
