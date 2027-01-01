@@ -933,7 +933,7 @@ test.describe("atualização dos preços pelo índice e anexo dos comprovantes (
 
     // As seções escritas antes da troca do índice avisam e levam a cada uma; nada trava (§199).
     const antigas = page.getByRole("region", { name: "Seções com preços antigos" })
-    await expect(antigas).toContainText("A pesquisa de preços mudou desde que estas seções foram escritas.")
+    await expect(antigas).toContainText("A pesquisa de preços mudou. Preencha de novo ou confira o texto.")
     await expect(antigas.getByRole("button")).toHaveCount(3)
     await antigas.getByRole("button", { name: "Ir para a Seção Análise Crítica dos Preços Obtidos" }).click()
     await expect(page.getByRole("heading", { name: "Análise Crítica dos Preços Obtidos", level: 2 })).toBeVisible()

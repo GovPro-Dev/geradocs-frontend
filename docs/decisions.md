@@ -2732,3 +2732,8 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
   - **Não encurtam:** o texto que entra no documento oficial, a citação legal e o vocabulário de status.
 - **Consequências:** O inventário de telas registra cada aviso reescrito. Nenhum aviso, trava ou caminho saiu: mudou só a redação.
 - **Alternativas consideradas:** esconder os avisos atrás de um botão: o servidor poderia seguir sem vê-los.
+
+## 224. Onde fica agora (01/01/2027)
+
+- **Uma linha por tela** (processo, editor e preços) diz a quem já usava o sistema o que mudou de lugar. Fechada uma vez, não volta naquele navegador.
+- **Só em processo aberto antes de 01/01/2027.** Quem começa depois não vê o aviso, e ele some sozinho quando esses processos terminarem. No encerrado também não aparece.

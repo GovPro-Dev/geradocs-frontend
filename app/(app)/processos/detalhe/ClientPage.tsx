@@ -72,6 +72,7 @@ import { ProgressoDosObrigatorios } from "@/components/processos/progresso-dos-o
 import { ANCORA_DA_REABERTURA, ReaberturaDoProcesso } from "@/components/processos/reabertura-do-processo"
 import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
+import { OndeFicaAgora } from "@/components/processos/onde-fica-agora"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { BlocoRecolhivel } from "@/components/shared/bloco-recolhivel"
 import { rolarAte } from "@/lib/navegador/rolar-ate"
@@ -879,6 +880,8 @@ export default function HubProcesso() {
           </span>
         </InfoBanner>
       )}
+
+      {!encerrado && <OndeFicaAgora tela="processo" criadoEm={proc.criadoEm} className="mb-4" />}
 
       {/* Cabeçalho do processo */}
       <div className="mb-6 rounded-card border border-border bg-surface p-5">
