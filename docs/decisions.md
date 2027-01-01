@@ -2669,3 +2669,19 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **`LinhaRecolhivel` só monta o conteúdo na primeira abertura,** ao contrário do `BlocoRecolhivel`, e depois o mantém: 80 itens abrem leves e nada digitado se perde.
 - **Análise Crítica e Preço de Referência:** os apontamentos seguem a mesma regra, e a tabela com mais de dez itens mostra os pendentes primeiro, com busca e Ver Todos.
 - **Medida:** 80 itens com 96 ações à vista, contra 976. O preço entra em três cliques: abrir o item, marcar, importar.
+
+## 219. Uma área só para incorporar, e a manifestação pelo que precisa de resposta (31/12/2026)
+
+- **Status:** Aceito em 31/12/2026. Etapa 7 do plano da simplicidade. Muda as decisões 154 e 158 no passo dos documentos.
+- **Contexto:** Incorporar pedia o arquivo em oito áreas, e o servidor leigo precisava saber a diferença entre ETP, TR e Mapa antes de enviar. A tela de Manifestações abria com o quadro e os três caminhos mesmo sem manifestação nenhuma.
+- **Decisão:**
+  - O passo dos documentos tem uma área de envio. O tipo sai do nome (`tipoPeloNome`) e, sem ele, do título que a leitura por regras acha. Sem IA. O que os dois não dizem é perguntado, e segura o passo.
+  - Nome com duas pistas não decide: errar o tipo é pior do que perguntar. A peça que fala de um documento ("parecer sobre o edital") é peça.
+  - O arquivo com tipo não muda de lugar sozinho. Se o título diz outro, o aviso oferece mover, e todo tipo se corrige na linha.
+  - O mesmo arquivo não entra duas vezes, mas pode trazer dois documentos: "Ele Traz Outro Documento" o usa em outro tipo.
+  - Data, autor e número ficam atrás de um botão, com o que já se sabe à vista. Com problema, abrem sozinhos.
+  - Sem manifestação, a tela mostra Anexar Manifestação e a data do edital. Os caminhos surgem com a primeira, ou por Mais Opções. Recomeçar fica em Mais Opções até ser pedido, sugerido ou escolhido.
+  - A manifestação aberta mostra primeiro os itens a responder. Os já respondidos ficam recolhidos.
+  - Um botão de IA por vez: sem item, Ler com IA; com item, Conferir com IA.
+- **Consequências:** O envio, a ordem das versões e o que o servidor recebe não mudaram: os testes de incorporar conferem os mesmos pedidos de antes.
+- **Alternativas consideradas:** mandar o texto à IA para dizer o tipo: custa, demora, e o título por regras já resolve.

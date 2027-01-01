@@ -144,19 +144,20 @@ test("no assistente: todos os documentos, com as versões e os DFDs, sobem depoi
   await nosDocumentos(page)
 
   // Cada arquivo do DFD vira um DFD do processo.
-  await page.getByLabel("Arquivos do DFD").setInputFiles([PDF("dfd-saude.pdf"), PDF("dfd-educacao.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("dfd-saude.pdf"), PDF("dfd-educacao.pdf")])
   await expect(page.getByRole("listitem", { name: "DFD: dfd-saude.pdf" })).toBeVisible()
   await expect(page.getByRole("listitem", { name: "DFD: dfd-educacao.pdf" })).toBeVisible()
 
   // O formato errado é barrado antes de subir, e o passo não segue.
   const continuar = page.getByRole("button", { name: /Continuar/ })
-  await page.getByLabel("Arquivos do ETP").setInputFiles({ name: "etp.txt", mimeType: "text/plain", buffer: Buffer.from("x") })
+  await page.getByLabel("Arquivos do processo").setInputFiles({ name: "etp.txt", mimeType: "text/plain", buffer: Buffer.from("x") })
   await expect(page.getByText("O documento precisa ser PDF ou DOCX.")).toBeVisible()
   await expect(continuar).toBeDisabled()
   await page.getByRole("button", { name: "Remover etp.txt" }).click()
 
-  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf"))
   const etp = versao(page, "ETP, versão 1 de 1: etp.pdf")
+  await etp.getByRole("button", { name: /Informar Data, Autor e Nº/ }).click()
   await etp.getByLabel("Quem Elaborou").fill("Maria da Silva")
   await etp.getByLabel("Data do Documento").fill("2099-01-01")
   await expect(etp.getByText("A data do documento não pode ser futura.")).toBeVisible()
@@ -164,15 +165,15 @@ test("no assistente: todos os documentos, com as versões e os DFDs, sobem depoi
   await etp.getByLabel("Data do Documento").fill("2025-10-20")
 
   // Três retificações do TR: a ordem é da pessoa, e a última é a vigente.
-  await page.getByLabel("Arquivos do TR").setInputFiles([PDF("tr-v2.pdf"), PDF("tr-v1.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("tr-v2.pdf"), PDF("tr-v1.pdf")])
   await page.getByRole("button", { name: "Subir tr-v1.pdf" }).click()
   await expect(versao(page, "TR, versão 1 de 2: tr-v1.pdf")).toBeVisible()
   await expect(versao(page, "TR, versão 2 de 2: tr-v2.pdf").getByText("Vigente")).toBeVisible()
 
-  // O documento da modalidade anterior entra em Outros Documentos.
+  // O documento da modalidade anterior entra como histórico.
   const aviso = page.getByRole("region", { name: "Aviso de Contratação Direta" })
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("aviso.pdf"))
   await expect(aviso.getByText("Fora da modalidade vigente")).toBeVisible()
-  await page.getByLabel("Arquivos do Aviso").setInputFiles(PDF("aviso.pdf"))
   await expect(versao(page, "Aviso, versão 1 de 1: aviso.pdf")).toBeVisible()
 
   await ateARevisao(page)
@@ -233,7 +234,7 @@ test("no assistente: o duplo clique em Incorporar Processo cria um processo só 
   })
 
   await nosDocumentos(page)
-  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf"))
   await ateARevisao(page)
   await page.getByRole("button", { name: "Incorporar Processo →" }).dblclick()
 
@@ -246,8 +247,8 @@ test("no assistente: o arquivo recusado fica à vista, e Tentar de Novo sobe só
   await noAssistente(page)
   const { ordem, estado } = await servidorDaIncorporacao(page, { "tr-v2.pdf": "O documento contém macro." })
   await nosDocumentos(page)
-  await page.getByLabel("Arquivos do TR").setInputFiles([PDF("tr-v1.pdf"), PDF("tr-v2.pdf")])
-  await page.getByLabel("Arquivos do Edital").setInputFiles(PDF("edital.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("tr-v1.pdf"), PDF("tr-v2.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("edital.pdf"))
   await ateARevisao(page)
   await page.getByRole("button", { name: "Incorporar Processo →" }).click()
 
@@ -273,8 +274,8 @@ test("no assistente: quem sai com arquivo faltando vê o aviso no cartão, até 
     "dfd-obras.pdf": "O DFD está corrompido.",
   })
   await nosDocumentos(page)
-  await page.getByLabel("Arquivos do DFD").setInputFiles(PDF("dfd-obras.pdf"))
-  await page.getByLabel("Arquivos do TR").setInputFiles([PDF("tr-v1.pdf"), PDF("tr-v2.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("dfd-obras.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("tr-v1.pdf"), PDF("tr-v2.pdf")])
   await ateARevisao(page)
   await page.getByRole("button", { name: "Incorporar Processo →" }).click()
   const painel = page.getByRole("region", { name: "Arquivos que não subiram" })

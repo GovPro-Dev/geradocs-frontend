@@ -309,9 +309,9 @@ test("no assistente de incorporação: as peças sobem depois das versões, com 
   await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
   await page.getByRole("button", { name: /Continuar/ }).click()
   await expect(page.getByRole("heading", { name: "Documentos do Processo" })).toBeVisible()
-  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf"))
   const secao = page.getByRole("region", { name: "Outras Peças dos Autos" })
-  await secao.getByLabel("Arquivos das outras peças").setInputFiles([PDF("despacho de abertura.pdf"), PDF("ata.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("despacho de abertura.pdf"), PDF("ata.pdf")])
   await expect(secao.getByRole("listitem", { name: "Peça: ata.pdf" }).getByLabel(/Espécie/)).toHaveText(/Outra peça/)
 
   await page.getByRole("button", { name: /Continuar/ }).click()

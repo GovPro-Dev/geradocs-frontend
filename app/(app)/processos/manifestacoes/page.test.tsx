@@ -90,6 +90,35 @@ describe("a página das manifestações", () => {
     expect(screen.queryByRole("heading", { name: "Anexar Manifestação" })).not.toBeInTheDocument()
   })
 
+  it("sem manifestação, mostra só a data do edital; os caminhos vêm por Mais Opções", async () => {
+    abrir({ id: PROCESSO })
+    expect(await screen.findByRole("heading", { name: "Publicação do Edital" })).toBeInTheDocument()
+    expect(await screen.findByLabelText("Edital Publicado em")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Quadro do Caminho" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Avaliar Caminho" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais Opções" }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Ver os Caminhos do Processo/ }))
+    expect(screen.getByRole("heading", { name: "Quadro do Caminho" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Avaliar Caminho" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Publicação do Edital" })).not.toBeInTheDocument()
+  })
+
+  it("com a primeira manifestação os caminhos aparecem; a escolha digitada antes dela também os abre", async () => {
+    abrir({ id: PROCESSO }, [manifestacao("m-1")])
+    expect(await screen.findByRole("heading", { name: "Avaliar Caminho" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Publicação do Edital" })).not.toBeInTheDocument()
+    cleanup()
+
+    window.sessionStorage.setItem(
+      `geradocs:rascunho:caminho:${PROCESSO}:responder`,
+      JSON.stringify({ base: JSON.stringify({ nota: "" }), valores: { nota: "Rascunho" } }),
+    )
+    abrir({ id: PROCESSO })
+    expect(await screen.findByRole("heading", { name: "Avaliar Caminho" })).toBeInTheDocument()
+    window.sessionStorage.clear()
+  })
+
   it("anexada, abre a nova pela URL", async () => {
     servidor.use(
       http.post(`${BASE}/manifestations`, () => HttpResponse.json(manifestacao("nova"), { status: 201 })),

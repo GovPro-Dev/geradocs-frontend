@@ -140,6 +140,12 @@ function renderizarPainel(m: Manifestacao = manifestacao, somenteLeitura = false
   )
 }
 
+/** Escolhe uma opção do menu Mais Opções da manifestação ou do item. */
+async function emMaisOpcoes(opcao: string, menu: RegExp = /^Mais Opções/) {
+  await userEvent.click(await screen.findByRole("button", { name: menu }))
+  await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${opcao}`) }))
+}
+
 describe("o painel", () => {
   it("mostra os dados, o arquivo vigente e as revisões anteriores sob demanda", async () => {
     renderizarPainel()
@@ -173,9 +179,10 @@ describe("o painel", () => {
       />,
     )
     expect(screen.getByText(/Veio no arquivo de Parecer jurídico nº 9\/2026, revisão 2/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Corrigir Dados" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /^Mais Opções/ }))
+    expect(screen.getByRole("menuitem", { name: "Corrigir Dados" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Abrir a de origem" }))
     expect(onAbrir).toHaveBeenCalledOnce()
     unmount()
@@ -189,8 +196,7 @@ describe("o painel", () => {
   it("as Pendências internas explicam o grupo e não se corrigem, não trocam arquivo nem se excluem", () => {
     renderizarPainel({ ...manifestacao, interna: true })
     expect(screen.getByText(/Escrita pela plataforma com as frases levadas dos avisos do texto/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Transcri/ })).not.toBeInTheDocument()
   })
@@ -201,8 +207,7 @@ describe("o painel", () => {
       screen.getByText(/Escrita pela plataforma na abertura do processo novo, com os pontos de atenção herdados/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/frases levadas dos avisos do texto/)).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument()
   })
 
@@ -253,7 +258,7 @@ describe("o painel", () => {
     )
     renderizarPainel()
 
-    await userEvent.click(screen.getByRole("button", { name: "Corrigir Dados" }))
+    await emMaisOpcoes("Corrigir Dados")
     const emissor = screen.getByLabelText(/Órgão ou Unidade Emissora/)
     expect(emissor).toHaveValue("Procuradoria Municipal")
     await userEvent.clear(emissor)
@@ -289,7 +294,7 @@ describe("o painel", () => {
       ),
     )
     renderizarPainel({ ...manifestacao, numeroDoEmissor: undefined, protocolo: undefined, emitidaEm: undefined, peca: undefined } as Manifestacao)
-    await userEvent.click(screen.getByRole("button", { name: "Corrigir Dados" }))
+    await emMaisOpcoes("Corrigir Dados")
     await userEvent.click(screen.getByRole("button", { name: "Salvar Dados" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Outra pessoa mudou esta manifestação."))
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
@@ -310,7 +315,7 @@ describe("o painel", () => {
     )
     renderizarPainel()
 
-    await userEvent.click(screen.getByRole("button", { name: "Trocar Arquivo" }))
+    await emMaisOpcoes("Trocar Arquivo")
     expect(screen.getByText(/vira a revisão 3/)).toBeInTheDocument()
     const enviar = () => screen.getAllByRole("button", { name: "Trocar Arquivo" }).at(-1) as HTMLElement
     expect(enviar()).toBeDisabled()
@@ -339,7 +344,7 @@ describe("o painel", () => {
       ),
     )
     renderizarPainel()
-    await userEvent.click(screen.getByRole("button", { name: "Trocar Arquivo" }))
+    await emMaisOpcoes("Trocar Arquivo")
     await userEvent.upload(screen.getByLabelText(/arquivo novo/), new File(["%PDF-1.7"], "novo.pdf", { type: PDF }))
     await userEvent.click(screen.getAllByRole("button", { name: "Trocar Arquivo" }).at(-1) as HTMLElement)
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("O espaço do órgão acabou."))
@@ -354,7 +359,7 @@ describe("o painel", () => {
       }),
     )
     renderizarPainel()
-    await userEvent.click(screen.getByRole("button", { name: "Trocar Arquivo" }))
+    await emMaisOpcoes("Trocar Arquivo")
     const enviar = () => screen.getAllByRole("button", { name: "Trocar Arquivo" }).at(-1) as HTMLElement
     await userEvent.upload(screen.getByLabelText(/arquivo novo/), await pdfDe(8, "integra nova.pdf", 290 * MB))
     expect(screen.getByText(/O arquivo tem 290,0 MB, acima de 20 MB/)).toBeInTheDocument()
@@ -459,7 +464,7 @@ describe("o painel", () => {
       }),
     )
     renderizarPainel()
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     const excluir = screen.getByRole("button", { name: "Excluir Manifestação" })
     expect(excluir).toBeDisabled()
     await userEvent.type(screen.getByLabelText(/Por que a manifestação sai do processo/), "Anexada em duplicidade.")
@@ -475,7 +480,7 @@ describe("o painel", () => {
       ),
     )
     renderizarPainel()
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     await userEvent.type(screen.getByLabelText(/Por que a manifestação sai do processo/), "Duplicada.")
     await userEvent.click(screen.getByRole("button", { name: "Excluir Manifestação" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("O processo está encerrado."))
@@ -492,7 +497,7 @@ describe("o painel", () => {
     })
     expect(screen.getByText("Excluída")).toBeInTheDocument()
     expect(screen.getByText(/Excluída por Ana Souza em .*: Anexada em duplicidade\./)).toBeInTheDocument()
-    for (const nome of ["Corrigir Dados", "Excluir", "Trocar Arquivo", "Colar Transcrição"]) {
+    for (const nome of ["Mais Opções da manifestação", "Colar Transcrição"]) {
       expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument()
     }
     expect(screen.getByRole("button", { name: /^Baixar/ })).toBeInTheDocument()
@@ -500,8 +505,7 @@ describe("o painel", () => {
 
   it("processo encerrado é só leitura", () => {
     renderizarPainel(manifestacao, true)
-    expect(screen.queryByRole("button", { name: "Corrigir Dados" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Trocar Arquivo" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Mais Opções/ })).not.toBeInTheDocument()
   })
 })
 
@@ -748,7 +752,7 @@ describe("o cartão do processo", () => {
 describe("o digitado e não salvo sobrevive à atualização da página (decisão 150)", () => {
   it("a correção dos dados volta aberta, com o que foi digitado", async () => {
     const antes = renderizarPainel()
-    await userEvent.click(screen.getByRole("button", { name: "Corrigir Dados" }))
+    await emMaisOpcoes("Corrigir Dados")
     await userEvent.clear(screen.getByLabelText(/Órgão ou Unidade Emissora/))
     await userEvent.type(screen.getByLabelText(/Órgão ou Unidade Emissora/), "Controladoria")
     antes.unmount()
@@ -775,7 +779,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
     const depois = renderizarPainel(semTexto)
     await waitFor(() => expect(screen.getByLabelText("Transcrição da manifestação")).toHaveValue("Recomenda-se a inclusão."))
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
-    await userEvent.click(screen.getByRole("button", { name: "Excluir" }))
+    await emMaisOpcoes("Excluir")
     await userEvent.type(screen.getByLabelText(/Por que a manifestação sai do processo/), "Em duplicidade.")
     depois.unmount()
 

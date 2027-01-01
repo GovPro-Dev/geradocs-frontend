@@ -66,9 +66,12 @@ export function LeituraComIa({
   manifestacao,
   documentos,
   texto,
+  discreta = false,
 }: {
   processoId: string
   manifestacao: Manifestacao
+  /** Parada, não aparece: quem a chama é Mais Opções dos apontamentos (§219). */
+  discreta?: boolean
   /** Os documentos previstos no processo: só eles podem ser alvo. */
   documentos: TipoDocumento[]
   /** O texto da revisão vigente, em que cada trecho é conferido. */
@@ -164,6 +167,8 @@ export function LeituraComIa({
       />
     )
   }
+
+  if (discreta && !aberta && !restante && !previa.isPending && !erroDaPrevia) return null
 
   return (
     <section aria-label="Leitura pela IA" className="flex flex-col gap-2.5 rounded-card border border-border bg-surface p-4">

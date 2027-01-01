@@ -55,14 +55,8 @@ import { useErrosDepoisDoCampo } from "@/components/processos/erros-depois-do-ca
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
 import { SugestoesDoCampo } from "@/components/processos/sugestoes-do-campo";
 import { CompletarComIa } from "@/components/processos/completar-com-ia";
-import {
-  DfdsDoIncorporado,
-  OutrasPecasDaLista,
-  VersoesDoTipo,
-  type DfdDoAssistente,
-  type PecaDoAssistente,
-  type VersaoDoAssistente,
-} from "@/components/processos/documentos-da-incorporacao";
+import { ArquivosDoIncorporado } from "@/components/processos/arquivos-do-incorporado";
+import { novoId } from "@/components/processos/documentos-da-incorporacao";
 import {
   CATALOGO,
   REGRA_DA_DISPENSA,
@@ -119,12 +113,14 @@ import {
   opcoesDasDivergencias,
   type ResultadoDoCompletar,
   type SugestoesDosDados,
-  comDataLida,
-  comPecaLida,
+  arquivosAnexados,
+  comLeitura,
   descricaoDaNecessidade,
   descreveAquisicao,
   fontesLidas,
   moverArquivo,
+  receberArquivos,
+  type ArquivosDoAssistente,
   naturezaDaNecessidade,
   sugestoesDosDados,
   type CampoLido,
@@ -260,7 +256,6 @@ const CLASSES_SELECAO: Record<
 };
 
 /** Todos os tipos, na ordem do fluxo: ao incorporar, qualquer um pode ter arquivo. */
-const TODOS_OS_TIPOS = ordenar(Object.keys(CATALOGO) as TipoDocumento[]);
 
 /** O rótulo de uma lista do envio, para dizer o que faltou. */
 const rotuloDoEnvio = (chave: ChaveDoEnvio) =>
@@ -393,10 +388,9 @@ export function AssistenteDeAbertura(
     setPontos((atuais) => (atuais.includes(chave) ? atuais.filter((c) => c !== chave) : [...atuais, chave]));
 
   // Ao incorporar: as versões de cada tipo, da mais antiga à vigente, e os DFDs.
-  const [versoes, setVersoes] = useState<Partial<Record<TipoDocumento, VersaoDoAssistente[]>>>({});
-  const [dfds, setDfds] = useState<DfdDoAssistente[]>([]);
-  // As outras peças dos autos (ADR-141 do back-end): parecer, despacho, certidão, publicação ou outra.
-  const [outras, setOutras] = useState<PecaDoAssistente[]>([]);
+  // E as outras peças dos autos (ADR-141 do back-end), e os que ainda não têm tipo (§219).
+  const [arquivos, setArquivos] = useState<ArquivosDoAssistente<File>>({ versoes: {}, dfds: [], outras: [], semTipo: [] });
+  const { versoes, dfds, outras, semTipo } = arquivos;
   const versoesDe = (tipo: TipoDocumento) => versoes[tipo] ?? [];
 
   /*
@@ -407,10 +401,7 @@ export function AssistenteDeAbertura(
   */
   const lerDocumento = useLerDocumento();
   const [leituras, setLeituras] = useState<Record<string, EstadoDaLeitura>>({});
-  // As linhas já mandadas para ler: o segundo aviso de mudança, antes do render, não lê de novo.
-  const pedidas = useRef(new Set<string>());
   const ler = (id: string, arquivo: File) => {
-    pedidas.current.add(id);
     if (!arquivoLegivel(arquivo)) {
       setLeituras((atuais) => ({ ...atuais, [id]: { estado: "fora" } }));
       return;
@@ -419,8 +410,7 @@ export function AssistenteDeAbertura(
     lerDocumento.mutateAsync(arquivo).then(
       (leitura) => {
         setLeituras((atuais) => ({ ...atuais, [id]: { estado: "lido", leitura } }));
-        setVersoes((atuais) => comDataLida(atuais, id, leitura));
-        setOutras((atuais) => comPecaLida(atuais, id, leitura));
+        setArquivos((atuais) => comLeitura(atuais, id, leitura));
       },
       (erro: unknown) =>
         setLeituras((atuais) => ({
@@ -429,27 +419,36 @@ export function AssistenteDeAbertura(
         })),
     );
   };
-  const lerOsNovos = (linhas: Array<{ id: string; arquivo: File }>) => {
-    for (const linha of linhas) if (!pedidas.current.has(linha.id)) ler(linha.id, linha.arquivo);
+  // Os da última escolha que já estavam anexados: a tela avisa e oferece usar em outro tipo.
+  const [repetidos, setRepetidos] = useState<File[]>([]);
+  /** A área única (§219): o nome e, depois, o título dizem o tipo; o resto é perguntado. */
+  const receberDoProcesso = (escolhidos: File[]) => {
+    const novos = escolhidos.map((arquivo) => ({ id: novoId(), arquivo }));
+    const recebidos = receberArquivos(arquivos, novos);
+    setArquivos(recebidos.arquivos);
+    setRepetidos(recebidos.repetidos);
+    for (const novo of novos) if (!recebidos.repetidos.includes(novo.arquivo)) ler(novo.id, novo.arquivo);
   };
-  const mudarDfds = (lista: DfdDoAssistente[]) => {
-    setDfds(lista);
-    lerOsNovos(lista);
+  /** Um arquivo só pode trazer dois documentos: entra de novo, para a pessoa dizer o outro tipo. */
+  const usarDeNovo = (arquivo: File) => {
+    const novo = { id: novoId(), arquivo };
+    setRepetidos((atuais) => atuais.filter((item) => item !== arquivo));
+    setArquivos((atuais) => ({ ...atuais, semTipo: [...atuais.semTipo, novo] }));
+    ler(novo.id, arquivo);
   };
-  const mudarOutras = (lista: PecaDoAssistente[]) => {
-    setOutras(lista);
-    lerOsNovos(lista);
+  const mudarArquivos = (mudanca: Partial<ArquivosDoAssistente<File>>) => {
+    setRepetidos([]);
+    setArquivos((atuais) => ({ ...atuais, ...mudanca }));
   };
-  /** O arquivo que parece de outro tipo vai para a lista dele, com a mesma leitura. */
+  /** O arquivo muda de tipo, com a mesma leitura. */
   const mover = (id: string, destino: DestinoDoArquivo) => {
     const estado = leituras[id];
-    const movidos = moverArquivo({ versoes, dfds, outras }, id, destino, estado?.estado === "lido" ? estado.leitura : undefined);
-    setVersoes(movidos.versoes);
-    setDfds(movidos.dfds);
-    setOutras(movidos.outras);
+    setArquivos((atuais) =>
+      moverArquivo(atuais, id, destino, estado?.estado === "lido" ? estado.leitura : undefined),
+    );
   };
   const lerDeNovo = (id: string) => {
-    const linha = [...Object.values(versoes).flat(), ...dfds, ...outras].find((item) => item.id === id);
+    const linha = arquivosAnexados(arquivos).find((item) => item.id === id);
     if (linha) ler(id, linha.arquivo);
   };
   // O processo criado, e até onde o envio dos arquivos chegou; com pendência, a
@@ -680,42 +679,25 @@ export function AssistenteDeAbertura(
     );
   };
 
-  const mudarVersoes = (tipo: TipoDocumento, lista: VersaoDoAssistente[]) => {
-    setVersoes((atuais) => ({ ...atuais, [tipo]: lista }));
-    lerOsNovos(lista);
-  };
-
-  /**
-   * Ao incorporar: o cartão de seleção e, com o documento no processo, as
-   * versões dele. O que tem arquivo fica marcado até os arquivos saírem.
-   */
-  const documentoComVersoes = (tipo: TipoDocumento, numero: string, anexo = false) => {
-    const lista = versoesDe(tipo);
+  /** Ao incorporar: o cartão de seleção. O que tem arquivo fica marcado até os arquivos saírem. */
+  const documentoDoIncorporado = (tipo: TipoDocumento, numero: string, anexo = false) => {
     const travadoPorArquivo =
-      lista.length > 0 && !(modalidadeSel && ehObrigatorio(modalidadeSel.valor, tipo, forma));
+      versoesDe(tipo).length > 0 && !(modalidadeSel && ehObrigatorio(modalidadeSel.valor, tipo, forma));
     return (
       <div className="flex flex-col gap-2.5">
         {cartaoDocumento(tipo, numero, anexo)}
-        {documentosEscolhidos.includes(tipo) && (
-          <div className="ml-4 sm:ml-6">
-            {travadoPorArquivo && (
-              <p className="m-0 mb-2 text-sm text-text-3">Remova os arquivos para tirar o documento do processo.</p>
-            )}
-            <VersoesDoTipo
-              tipo={tipo}
-              versoes={lista}
-              porTipo={versoes}
-              onChange={(novas) => mudarVersoes(tipo, novas)}
-              leituras={leiturasDaLista}
-            />
-          </div>
+        {travadoPorArquivo && (
+          <p className="m-0 ml-4 text-sm text-text-3 sm:ml-6">
+            Remova os arquivos para tirar o documento do processo.
+          </p>
         )}
       </div>
     );
   };
+  const [verDocumentos, setVerDocumentos] = useState(false);
+  // O que fica para elaborar aqui: os escolhidos que não têm arquivo.
+  const aElaborar = documentosEscolhidos.filter((tipo) => versoesDe(tipo).length === 0);
 
-  // Os tipos fora da modalidade vigente, que ao incorporar entram só com arquivo.
-  const outrosTipos = incorporar ? TODOS_OS_TIPOS.filter((tipo) => !tiposCabiveis.includes(tipo)) : [];
   const obrigatoriosSemArquivo = (regra?.obrigatorios ?? []).filter((tipo) => versoesDe(tipo).length === 0);
 
   // Ao menos um entre DFD e Objeto da Demanda alimenta o ETP — um dos dois é
@@ -753,6 +735,7 @@ export function AssistenteDeAbertura(
       ...dfds.map((dfd) => problemaNoArquivoDoDfd(dfd.arquivo)),
       ...outras.map((peca) => problemaNaPeca(peca)),
       problemaDoEspaco,
+      semTipo.length > 0 ? "Escolha o tipo de cada arquivo." : null,
     ].find((problema) => problema !== null) ?? null;
 
   // Leilão é para alienar (Art. 6º, XL). O incorporado já existe no órgão como está, e a tela não o corrige.
@@ -1329,8 +1312,8 @@ export function AssistenteDeAbertura(
                   <h2 className={headingClasses}>Modalidade Vigente</h2>
                   <p className={subtextClasses}>
                     Em que modalidade o processo está hoje? Escolha a que ele segue agora. Se mudou de
-                    modalidade no caminho, os documentos da anterior entram no próximo passo, em Outros
-                    Documentos.
+                    modalidade no caminho, os documentos da anterior entram no próximo passo, com os
+                    demais.
                   </p>
                 </>
               ) : (
@@ -1834,101 +1817,66 @@ export function AssistenteDeAbertura(
             <div>
               <h2 className={headingClasses}>Documentos do Processo</h2>
               <p className={subtextClasses}>
-                Anexe tudo o que o processo já tem, de qualquer tipo e com todas as versões. Cada arquivo fica
-                guardado como chegou e serve de base para o que for gerado aqui. Sem arquivo, o documento é
-                elaborado na plataforma.
+                Solte aqui tudo o que o processo já tem, com todas as versões. O tipo de cada arquivo é reconhecido
+                pelo nome e pelo título, e você corrige se precisar.
               </p>
-              <div className="mb-4">
+              {leiturasDaLista && (
+                <ArquivosDoIncorporado
+                  arquivos={arquivos}
+                  cabiveis={tiposCabiveis}
+                  leituras={leiturasDaLista}
+                  repetidos={repetidos}
+                  onReceber={receberDoProcesso}
+                  onUsarDeNovo={usarDeNovo}
+                  onChange={mudarArquivos}
+                />
+              )}
+              <div className="mt-4">
                 <EspacoDoOrgao espaco={espacoExterno.data} problema={problemaDoEspaco} />
               </div>
 
-              <section aria-label="DFD" className="mb-6 rounded-card border border-border bg-surface p-4">
-                <div className="mb-3">
-                  <span className="inline-flex flex-wrap items-center gap-2 font-display text-base font-bold text-text-1">
-                    Documento de Formalização de Demanda (DFD)
-                    <Tag tone="warning">Recomendado</Tag>
-                  </span>
-                  <p className="m-0 mt-1 text-sm text-text-3">
-                    Cada arquivo vira um DFD do processo. Sem DFD, informe o Objeto da Demanda no próximo passo.
-                  </p>
-                </div>
-                <DfdsDoIncorporado dfds={dfds} onChange={mudarDfds} leituras={leiturasDaLista} />
-              </section>
-
-              <span className={`mb-1 block ${labelClasses}`}>Da Modalidade Vigente</span>
-              <p className="m-0 mb-3 text-sm text-text-3">
-                Obrigatórios vêm travados; recomendados entram marcados. Marque o documento para anexar os arquivos dele.
-              </p>
-              <div className="flex flex-col gap-3">
-                {agruparAnexos(tiposCabiveis).map((grupo, i) => (
-                  <div key={grupo.tipo} className="flex flex-col gap-3">
-                    {documentoComVersoes(grupo.tipo, `${i + 1}.`)}
-                    {grupo.anexos.map((anexo, j) => (
-                      <div key={anexo} className="ml-4 border-l-2 border-border pl-3 sm:ml-6 sm:pl-4">
-                        {documentoComVersoes(anexo, `${i + 1}.${j + 1}`, true)}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              {orientacao && (
-                <InfoBanner tone="info" className="mt-3">
-                  {orientacao}
-                </InfoBanner>
-              )}
-
-              {/*
-                O que não cabe na modalidade vigente: o processo pode ter mudado
-                de modalidade, e o documento da anterior é parte dos autos. Só
-                entra com arquivo, como histórico, e a barra não o conta (ADR-139).
-              */}
-              {outrosTipos.length > 0 && (
-                <div className="mt-6">
-                  <span className={`mb-1 block ${labelClasses}`}>Outros Documentos</span>
-                  <p className="m-0 mb-3 text-sm text-text-3">
-                    Os de outra modalidade, se o processo mudou no caminho. Entram só com arquivo, como histórico,
-                    e não contam no progresso.
-                  </p>
-                  <div className="flex flex-col gap-3">
-                    {outrosTipos.map((tipo) => (
-                      <section
-                        key={tipo}
-                        aria-label={CATALOGO[tipo].titulo}
-                        className="rounded-card border border-border bg-surface p-4"
-                      >
-                        <div className="mb-3 flex flex-wrap items-center gap-2">
-                          <span className="font-display text-base font-bold text-text-1">
-                            {CATALOGO[tipo].titulo}
-                          </span>
-                          <Tag tone="neutral">Fora da modalidade vigente</Tag>
+              <section
+                aria-label="Para Elaborar na Plataforma"
+                className="mt-6 rounded-card border border-border bg-surface p-4"
+              >
+                <h3 className="m-0 font-display text-base font-bold text-text-1">Para Elaborar na Plataforma</h3>
+                <p className="m-0 mt-1 text-sm text-text-3">
+                  {aElaborar.length === 0
+                    ? "Nenhum: todos os documentos do processo têm arquivo."
+                    : `Sem arquivo, ficam para elaborar aqui: ${aElaborar.map((tipo) => CATALOGO[tipo].titulo).join(", ")}.`}
+                </p>
+                <button
+                  type="button"
+                  aria-expanded={verDocumentos}
+                  onClick={() => setVerDocumentos(!verDocumentos)}
+                  className="mt-2 cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+                >
+                  {verDocumentos ? "Fechar a Escolha" : "Escolher os Documentos do Processo"}
+                </button>
+                {verDocumentos && (
+                  <div className="mt-3">
+                    <p className="m-0 mb-3 text-sm text-text-3">
+                      Obrigatórios vêm travados; recomendados entram marcados.
+                    </p>
+                    <div className="flex flex-col gap-3">
+                      {agruparAnexos(tiposCabiveis).map((grupo, i) => (
+                        <div key={grupo.tipo} className="flex flex-col gap-3">
+                          {documentoDoIncorporado(grupo.tipo, `${i + 1}.`)}
+                          {grupo.anexos.map((anexo, j) => (
+                            <div key={anexo} className="ml-4 border-l-2 border-border pl-3 sm:ml-6 sm:pl-4">
+                              {documentoDoIncorporado(anexo, `${i + 1}.${j + 1}`, true)}
+                            </div>
+                          ))}
                         </div>
-                        <VersoesDoTipo
-                          tipo={tipo}
-                          versoes={versoesDe(tipo)}
-                          porTipo={versoes}
-                          onChange={(lista) => mudarVersoes(tipo, lista)}
-                          leituras={leiturasDaLista}
-                        />
-                      </section>
-                    ))}
+                      ))}
+                    </div>
+                    {orientacao && (
+                      <InfoBanner tone="info" className="mt-3">
+                        {orientacao}
+                      </InfoBanner>
+                    )}
                   </div>
-                </div>
-              )}
-
-              {/*
-                O que fundamenta o processo e não é um dos documentos da
-                plataforma (ADR-141 do back-end): cada arquivo é uma peça, com
-                espécie e nome; a geração passa a consultá-las.
-              */}
-              <section aria-label="Outras Peças dos Autos" className="mt-6 rounded-card border border-border bg-surface p-4">
-                <div className="mb-3">
-                  <span className="font-display text-base font-bold text-text-1">Outras Peças dos Autos</span>
-                  <p className="m-0 mt-1 text-sm text-text-3">
-                    Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. O
-                    nome vem do arquivo e pode ser ajustado; a data e o número da peça são opcionais.
-                  </p>
-                </div>
-                <OutrasPecasDaLista pecas={outras} onChange={mudarOutras} leituras={leiturasDaLista} />
+                )}
               </section>
             </div>
           )}

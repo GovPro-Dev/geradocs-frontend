@@ -6,16 +6,17 @@ import { useEffect, useRef, useState } from "react"
 
 import { Button, InfoBanner, Tag } from "@/components/ui"
 import { IconArrowRight, IconPlus } from "@/components/ui/icons"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { AnexarManifestacao, chaveDaManifestacaoNova } from "@/components/manifestacoes/anexar-manifestacao"
 import { ApontamentosDaManifestacao } from "@/components/manifestacoes/apontamentos-da-manifestacao"
 import { DespachoDeResposta } from "@/components/manifestacoes/despacho-de-resposta"
 import { PainelDaManifestacao } from "@/components/manifestacoes/painel-da-manifestacao"
-import { QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
+import { PublicacaoNoProcesso, QuadroDoCaminho } from "@/components/manifestacoes/quadro-do-caminho"
 import { AvaliarCaminho } from "@/components/manifestacoes/avaliar-caminho"
 import { SugestaoDeArquivamento } from "@/components/manifestacoes/sugestao-de-arquivamento"
 import { DecisaoDaAutoridade } from "@/components/manifestacoes/decisao-da-autoridade"
-import { useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
+import { useAvaliacaoDoCaminho, useDetalheDaManifestacao, useManifestacoes, useProcesso } from "@/lib/api/hooks"
 import {
   apontamentosAbertosPorExtenso,
   avisoDoEncerrado,
@@ -69,6 +70,17 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
   }, [pronta, aberta, aResponder, processoId, router])
   const [anexando, setAnexando] = useState(false)
   const [verExcluidas, setVerExcluidas] = useState(false)
+  /*
+    Os caminhos surgem com a primeira manifestação (§219). Antes dela, só por
+    Mais Opções, ou quando já há o que mostrar: a avaliação, a escolha ou o
+    rascunho de uma.
+  */
+  const [verCaminhos, setVerCaminhos] = useState(false)
+  const avaliacao = useAvaliacaoDoCaminho(processoId)
+  const aberto = processo.data !== undefined && processo.data.status !== "concluido"
+  useAbrirComRascunho(aberto ? `caminho:${processoId}:retificar` : null, () => setVerCaminhos(true))
+  useAbrirComRascunho(aberto ? `caminho:${processoId}:responder` : null, () => setVerCaminhos(true))
+  useAbrirComRascunho(aberto ? `caminho:${processoId}:recomecar` : null, () => setVerCaminhos(true))
   // Os dados da manifestação digitados e não anexados reabrem o formulário (§150).
   useAbrirComRascunho(
     processo.data && processo.data.status !== "concluido" ? chaveDaManifestacaoNova(processoId) : null,
@@ -107,6 +119,8 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
   const todas = manifestacoes.data
   const ativas = todas.filter((m) => !m.excluida)
   const excluidas = todas.filter((m) => m.excluida)
+  const comCaminhos =
+    todas.length > 0 || verCaminhos || Boolean(avaliacao.data?.avaliacao) || Boolean(avaliacao.data?.escolha)
   const abrir = (id: string) => router.replace(rotaDasManifestacoes(processoId, id), { scroll: false })
 
   return (
@@ -135,21 +149,6 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
           )}
         </InfoBanner>
       )}
-
-      {/* Sempre visível, com ou sem manifestação (ADR-121 do back-end). */}
-      <div className="mb-5">
-        <QuadroDoCaminho processoId={processoId} somenteLeitura={encerrado} />
-      </div>
-
-      {/* Os três caminhos, a sugestão da IA e a escolha (ADR-122 do back-end). */}
-      <div className="mb-5">
-        <AvaliarCaminho processoId={processoId} somenteLeitura={encerrado} />
-      </div>
-
-      {/* Com Recomeçar escolhido, ou com versão já confirmada (ADR-123 do back-end); sem isso, nada aparece. */}
-      <div className="mb-5 empty:hidden">
-        <SugestaoDeArquivamento processoId={processoId} somenteLeitura={encerrado} />
-      </div>
 
       {/* Com o arquivamento sugerido, ou com registro feito (ADR-125 do back-end); sem isso, nada aparece. */}
       <div className="mb-5 empty:hidden">
@@ -231,6 +230,41 @@ function Manifestacoes({ processoId, aberta }: { processoId: string; aberta: str
           </div>
         </div>
       )}
+
+      {comCaminhos ? (
+        <>
+          {/* O que pesa nos autos e os caminhos, sem IA e com ela (ADR-121 e ADR-122 do back-end). */}
+          <div className="mt-5">
+            <QuadroDoCaminho processoId={processoId} somenteLeitura={encerrado} />
+          </div>
+          <div className="mt-5">
+            <AvaliarCaminho processoId={processoId} somenteLeitura={encerrado} />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="mt-5">
+            <PublicacaoNoProcesso processoId={processoId} somenteLeitura={encerrado} />
+          </div>
+          <MenuDeOpcoes
+            className="mt-4"
+            rotulo="Mais Opções"
+            opcoes={[
+              {
+                chave: "caminhos",
+                rotulo: "Ver os Caminhos do Processo",
+                descricao: "Retificar, responder ou recomeçar, e o que pesa em cada um.",
+                onEscolher: () => setVerCaminhos(true),
+              },
+            ]}
+          />
+        </>
+      )}
+
+      {/* Com Recomeçar escolhido, ou com versão já confirmada (ADR-123 do back-end); sem isso, nada aparece. */}
+      <div className="mt-5 empty:hidden">
+        <SugestaoDeArquivamento processoId={processoId} somenteLeitura={encerrado} />
+      </div>
     </div>
   )
 }
@@ -295,17 +329,55 @@ function ManifestacaoAberta({
   if (detalhe.isError) {
     return <ErrorState message={detalhe.error.message} onRetry={() => void detalhe.refetch()} />
   }
-  const { manifestacao, arquivos, apontamentos } = detalhe.data
+  return (
+    <ConteudoDaManifestacao
+      processoId={processoId}
+      detalhe={detalhe.data}
+      documentos={documentos}
+      encerrado={encerrado}
+      todas={todas}
+      onAbrir={onAbrir}
+    />
+  )
+}
+
+/**
+ * O parecer aberto mostra primeiro o que precisa de resposta (§219); sem nada
+ * aberto, primeiro o arquivo. A ordem é a da abertura: responder o último item
+ * não troca os blocos de lugar embaixo do cursor.
+ */
+function ConteudoDaManifestacao({
+  processoId,
+  detalhe,
+  documentos,
+  encerrado,
+  todas,
+  onAbrir,
+}: {
+  processoId: string
+  detalhe: NonNullable<ReturnType<typeof useDetalheDaManifestacao>["data"]>
+  documentos: Parameters<typeof ApontamentosDaManifestacao>[0]["documentos"]
+  encerrado: boolean
+  todas: Manifestacao[]
+  onAbrir: (id: string) => void
+}) {
+  const { manifestacao, arquivos, apontamentos } = detalhe
+  const [respostaPrimeiro] = useState(
+    () => !manifestacao.excluida && apontamentos.some((item) => item.situacao === "aberto"),
+  )
   const origem = manifestacao.origem ? todas.find((m) => m.id === manifestacao.origem?.manifestacaoId) : undefined
+  const painel = (
+    <PainelDaManifestacao
+      processoId={processoId}
+      manifestacao={manifestacao}
+      arquivos={arquivos}
+      somenteLeitura={encerrado}
+      {...(origem ? { origem: { rotulo: origem.rotulo, onAbrir: () => onAbrir(origem.id) } } : {})}
+    />
+  )
   return (
     <div className="flex flex-col gap-5">
-      <PainelDaManifestacao
-        processoId={processoId}
-        manifestacao={manifestacao}
-        arquivos={arquivos}
-        somenteLeitura={encerrado}
-        {...(origem ? { origem: { rotulo: origem.rotulo, onAbrir: () => onAbrir(origem.id) } } : {})}
-      />
+      {!respostaPrimeiro && painel}
       <ApontamentosDaManifestacao
         processoId={processoId}
         manifestacao={manifestacao}
@@ -317,6 +389,7 @@ function ManifestacaoAberta({
       {!manifestacao.interna && (
         <DespachoDeResposta processoId={processoId} manifestacao={manifestacao} somenteLeitura={encerrado} />
       )}
+      {respostaPrimeiro && painel}
     </div>
   )
 }

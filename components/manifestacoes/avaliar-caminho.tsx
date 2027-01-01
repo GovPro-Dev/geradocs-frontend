@@ -4,6 +4,7 @@ import { useId, useState } from "react"
 
 import { Button, Checkbox, FormField, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { ErrorState, InlineSpinner, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -43,7 +44,7 @@ function Ligados({ apontamentos }: { apontamentos: ApontamentoLigado[] }) {
 }
 
 /**
- * "Avaliar caminho" (ADR-122 do back-end): os três caminhos lado a lado, com o
+ * "Avaliar caminho" (ADR-122 do back-end): os caminhos lado a lado, com o
  * que cada um exige montado pelo servidor; a sugestão da IA, quando pedida,
  * com os motivos ligados aos apontamentos; e a escolha, que é do servidor.
  * Trocar a sugestão pede a nota, que fica nos autos.
@@ -83,11 +84,23 @@ function Painel({
   somenteLeitura: boolean
 }) {
   const [escolhendo, setEscolhendo] = useState<CaminhoDoProcesso | null>(null)
+  const [verRecomecar, setVerRecomecar] = useState(false)
   const { avaliacao, escolha } = dados
   // A escolha digitada e não confirmada volta aberta depois de atualizar a página (decisão 150).
   useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:retificar`, () => setEscolhendo("retificar"))
   useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:responder`, () => setEscolhendo("responder"))
   useAbrirComRascunho(somenteLeitura ? null : `caminho:${processoId}:recomecar`, () => setEscolhendo("recomecar"))
+
+  /*
+    Recomeçar desfaz o processo e é o caminho raro: fica em Mais Opções até ser
+    pedido, sugerido pela IA ou escolhido (§219).
+  */
+  const comRecomecar =
+    verRecomecar ||
+    escolhendo === "recomecar" ||
+    avaliacao?.sugerido === "recomecar" ||
+    escolha?.caminho === "recomecar"
+  const opcoes = dados.opcoes.filter((opcao) => opcao.caminho !== "recomecar" || comRecomecar)
 
   return (
     <>
@@ -95,8 +108,9 @@ function Painel({
       {avaliacao && <Sugestao avaliacao={avaliacao} />}
       {escolha && <EscolhaVigente dados={dados} />}
 
-      <ul aria-label="Caminhos" className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-3">
-        {dados.opcoes.map((opcao) => {
+      <ul aria-label="Caminhos" className={`m-0 grid list-none grid-cols-1 gap-3 p-0 ${opcoes.length > 2 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}
+      >
+        {opcoes.map((opcao) => {
           const sugerido = avaliacao?.sugerido === opcao.caminho
           const escolhido = escolha?.caminho === opcao.caminho
           const observacoes = avaliacao?.observacoes.filter((nota) => nota.caminho === opcao.caminho) ?? []
@@ -155,6 +169,20 @@ function Painel({
           )
         })}
       </ul>
+      {opcoes.length < dados.opcoes.length && (
+        <MenuDeOpcoes
+          rotulo="Mais Opções"
+          de="de caminho"
+          opcoes={[
+            {
+              chave: "recomecar",
+              rotulo: "Recomeçar",
+              descricao: "Arquivar este processo e abrir outro. Veja o que isso exige.",
+              onEscolher: () => setVerRecomecar(true),
+            },
+          ]}
+        />
+      )}
     </>
   )
 }

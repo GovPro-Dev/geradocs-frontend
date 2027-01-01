@@ -50,32 +50,74 @@ export function QuadroDoCaminho({ processoId, somenteLeitura }: { processoId: st
   )
 }
 
+/**
+ * Só a publicação do edital, para o processo que ainda não recebeu manifestação
+ * (§219): é o que dá para dizer antes dela. O resto do quadro vem com a primeira.
+ */
+export function PublicacaoNoProcesso({ processoId, somenteLeitura }: { processoId: string; somenteLeitura: boolean }) {
+  const tituloId = useId()
+  const quadro = useQuadroDoCaminho(processoId)
+  return (
+    <section aria-labelledby={tituloId} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
+      <h2 id={tituloId} className="m-0 font-display text-md font-bold text-text-1">
+        Publicação do Edital
+      </h2>
+      {quadro.isPending ? (
+        <LoadingState label="Carregando a publicação..." />
+      ) : quadro.isError ? (
+        <ErrorState message={quadro.error.message} onRetry={() => void quadro.refetch()} />
+      ) : (
+        <div className="text-base text-text-1">
+          <FaseDoEdital processoId={processoId} fase={quadro.data.fase} somenteLeitura={somenteLeitura} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Se o edital saiu, por que se sabe, e a data declarada pelo servidor. */
+function FaseDoEdital({
+  processoId,
+  fase,
+  somenteLeitura,
+}: {
+  processoId: string
+  fase: Quadro["fase"]
+  somenteLeitura: boolean
+}) {
+  return (
+    <>
+      <p className="m-0">
+        {fase.editalPublicadoEm
+          ? `Edital publicado em ${formatData(fase.editalPublicadoEm)}.`
+          : fase.sinais.length > 0
+            ? "Edital publicado, pelos autos."
+            : "Edital não publicado."}
+      </p>
+      {fase.sinais.length > 0 && (
+        <ul aria-label="Sinais de publicação" className="m-0 mt-1 list-disc pl-5 text-sm text-text-3">
+          {fase.sinais.map((sinal, indice) => (
+            <li key={`${indice}-${sinal}`}>{sinal}</li>
+          ))}
+        </ul>
+      )}
+      {fase.haLicitantes && (
+        <InfoBanner tone="warning" className="mt-2">
+          Há licitantes: desfazer o certame pede a prévia manifestação dos interessados (art. 71, § 3º, da Lei
+          14.133/2021).
+        </InfoBanner>
+      )}
+      {!somenteLeitura && <PublicacaoDoEdital processoId={processoId} publicadoEm={fase.editalPublicadoEm} />}
+    </>
+  )
+}
+
 function Linhas({ processoId, quadro, somenteLeitura }: { processoId: string; quadro: Quadro; somenteLeitura: boolean }) {
   const { fase, tempo, rodadas, alcance, valores } = quadro
   return (
     <dl className="m-0 grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
       <Linha titulo="Fase">
-        <p className="m-0">
-          {fase.editalPublicadoEm
-            ? `Edital publicado em ${formatData(fase.editalPublicadoEm)}.`
-            : fase.sinais.length > 0
-              ? "Edital publicado, pelos autos."
-              : "Edital não publicado."}
-        </p>
-        {fase.sinais.length > 0 && (
-          <ul aria-label="Sinais de publicação" className="m-0 mt-1 list-disc pl-5 text-sm text-text-3">
-            {fase.sinais.map((sinal, indice) => (
-              <li key={`${indice}-${sinal}`}>{sinal}</li>
-            ))}
-          </ul>
-        )}
-        {fase.haLicitantes && (
-          <InfoBanner tone="warning" className="mt-2">
-            Há licitantes: desfazer o certame pede a prévia manifestação dos interessados (art. 71, § 3º, da Lei
-            14.133/2021).
-          </InfoBanner>
-        )}
-        {!somenteLeitura && <PublicacaoDoEdital processoId={processoId} publicadoEm={fase.editalPublicadoEm} />}
+        <FaseDoEdital processoId={processoId} fase={fase} somenteLeitura={somenteLeitura} />
       </Linha>
 
       <Linha titulo="Tempo">
