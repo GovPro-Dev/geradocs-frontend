@@ -2767,3 +2767,10 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **ETP 2 sem plano:** o link, que dizia "Configurações", vai ao Painel PCA e só aparece para o coordenador. O servidor lê "Informe o item abaixo".
 - **Adequação orçamentária do TR:** "A contratação consta do plano" só aparece quando tudo foi encontrado nele. O que o servidor informou sai como "Previsão informada por você, não conferida no plano".
 - **Importação:** trocar a planilha apaga o motivo da recusa anterior, e o plano de um item fala no singular.
+
+## 230. A importação do PCA aceita a planilha de cada órgão (01/01/2027)
+
+- **Contexto:** a ADR-236 do back-end. Cada órgão publica o PCA num modelo próprio, e a tela pedia cinco colunas na primeira aba.
+- **Formatos:** XLSX, XLS, ODS e CSV. PDF e Word seguem de fora, e a recusa diz para enviar a planilha ou o CSV do PNCP.
+- **Um texto só:** a lista de colunas sai. Basta uma coluna de descrição ou objeto.
+- **Depois de importar,** um quadro curto mostra o que conferir: abas que ficaram de fora e linhas sem número. Sem nada a conferir, não aparece.

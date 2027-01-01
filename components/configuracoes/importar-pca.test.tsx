@@ -208,6 +208,24 @@ describe("importar o PCA do órgão", () => {
     expect((enviado as unknown as File).name).toBe("pca-2026.xlsx")
   })
 
+  it("mostra o que conferir no plano importado, e só enquanto é dele que se fala", async () => {
+    semPlano()
+    servidor.use(
+      http.post(`${urlDaApi}/pca-plan`, () =>
+        HttpResponse.json({ ...plano(EXERCICIO, 39), warnings: ["Abas não lidas: PCA 2025.", "Sem descrição, não importadas: linha 9."] }),
+      ),
+    )
+    renderizar(<ImportarPca anos={ANOS} />)
+
+    await userEvent.upload(await screen.findByLabelText("Planilha do PCA"), arquivoXlsx())
+    await userEvent.click(screen.getByRole("button", { name: "Importar e indexar" }))
+    expect(await screen.findByText(`PCA ${EXERCICIO} importado. Confira:`)).toBeInTheDocument()
+    expect(screen.getByText("Abas não lidas: PCA 2025.")).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText("Planilha do PCA"), arquivoCsv())
+    await waitFor(() => expect(screen.queryByText(/Confira:/)).not.toBeInTheDocument())
+  })
+
   it("o plano importado pode ser baixado", async () => {
     comPlanos([plano(EXERCICIO)])
     let pediu = false
@@ -263,8 +281,9 @@ describe("importar o PCA do órgão", () => {
 
     // A leitura é pelo cabeçalho: o plano municipal chega como planilha de
     // planejamento, e não na ordem de colunas que a plataforma inventaria.
-    expect(await screen.findByText(/Colunas da primeira aba/)).toBeInTheDocument()
-    expect(screen.getByLabelText("Planilha do PCA").getAttribute("accept"))
-      .toContain(".xlsx")
+    expect(await screen.findByText(/XLSX, XLS, ODS ou CSV/)).toBeInTheDocument()
+    const aceita = screen.getByLabelText("Planilha do PCA").getAttribute("accept")?.split(",")
+    expect(aceita).toEqual(expect.arrayContaining([".xlsx", ".xls", ".ods", ".csv"]))
+    expect(aceita).not.toContain(".pdf")
   })
 })
