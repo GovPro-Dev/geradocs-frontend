@@ -21,6 +21,7 @@ import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { celulasDoQuadro, problemaNoTextoDoDespacho, situacaoDosItens } from "@/lib/dominio"
 import { pedeCienciaDoSigilo } from "@/lib/dominio/orcamento-sigiloso"
 import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import { salvarArquivo } from "@/lib/navegador/salvar-arquivo"
 import type {
   ArquivoDoDespacho,
@@ -417,7 +418,7 @@ function ResultadoDaRedacao({ redacao }: { redacao: RedacaoPelaIa }) {
 
 function QuadroDaProposta({ linhas }: { linhas: LinhaDoQuadro[] }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div ref={focoNaRolagem} className="overflow-x-auto rounded-md border border-border">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
@@ -508,7 +509,7 @@ function Versao({
 function QuadroGuardado({ quadro }: { quadro: string }) {
   const { cabecalho, linhas } = celulasDoQuadro(quadro)
   return (
-    <div className="overflow-x-auto rounded-md border border-border bg-surface">
+    <div ref={focoNaRolagem} className="overflow-x-auto rounded-md border border-border bg-surface">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>

@@ -146,6 +146,7 @@ test("da capa à v3: envia o arquivo, confere, compara e confirma a retificaçã
   const { envios, comparacoes, confirmacoes, geracoes } = await comEtpNaV2(page)
 
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+  await page.getByRole("button", { name: /^Mais Opções ?: Estudo Técnico Preliminar/ }).click()
   await page.getByRole("button", { name: "Retificado Fora", exact: true }).click()
   await expect(page).toHaveURL(/\/processos\/retificado-fora\/?\?.*tipo=etp/)
   await expect(page.getByRole("heading", { name: "Retificado Fora: ETP" })).toBeVisible()

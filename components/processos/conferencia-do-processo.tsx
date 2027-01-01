@@ -11,6 +11,7 @@ import { Button } from "@/components/ui"
 import { useConferenciaDoProcesso, useJustificarDivergencia } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
 import { rotaDaSecao } from "@/lib/documentos/rotas"
+import { emLista } from "@/lib/implantacao/prontidao"
 import { temRascunho } from "@/lib/navegador/rascunho-local"
 import type { DivergenciaDoProcesso, LadoDaDivergencia, TipoDocumento } from "@/lib/types"
 
@@ -120,14 +121,13 @@ function AtalhoDaSecao({
   )
 }
 
-/** "Edital: 12 meses" numa linha só, com cada documento uma vez. */
+/** "ETP e Edital: 12 meses · TR: 24 meses": cada valor uma vez, com quem diz (§222). */
 function resumo(divergencia: DivergenciaDoProcesso): string {
-  const porLado = new Map<string, string[]>()
+  const porValor = new Map<string, Set<string>>()
   for (const lado of divergencia.lados) {
-    const nome = lado.documento ?? "Processo"
-    porLado.set(nome, [...(porLado.get(nome) ?? []), lado.valor])
+    porValor.set(lado.valor, (porValor.get(lado.valor) ?? new Set()).add(lado.documento ?? "Processo"))
   }
-  return [...porLado].map(([nome, valores]) => `${nome}: ${valores.join(" e ")}`).join(" · ")
+  return [...porValor].map(([valor, nomes]) => `${emLista([...nomes])}: ${valor}`).join(" · ")
 }
 
 function Divergencia({

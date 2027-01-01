@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 
 import {
   Button,
@@ -180,6 +180,26 @@ function RetificadoFora({
     <Button size="sm" variant="ghost" onClick={() => router.push(rotaDoRetificadoFora(processoId, tipo))}>
       Retificado Fora
     </Button>
+  )
+}
+
+/** O documento pronto mostra o que mais se usa. O resto fica a um clique, com o fundamento (§222). */
+function MaisOpcoesDoDocumento({ titulo, fundamento, children }: { titulo: string; fundamento: string; children: ReactNode }) {
+  const [abertas, setAbertas] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <Button size="sm" variant="ghost" ariaExpanded={abertas} ariaControls={id} onClick={() => setAbertas(!abertas)}>
+        {abertas ? "Menos Opções" : "Mais Opções"}
+        <span className="sr-only">: {titulo}</span>
+      </Button>
+      {abertas && (
+        <div id={id} className="flex w-full flex-wrap items-center gap-2">
+          {children}
+          <span className="w-full font-mono text-xs text-text-muted">{fundamento}</span>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -615,6 +635,8 @@ export default function HubProcesso() {
     */
     const bloqueios = pendencias(tipo, proc.documentos, tiposGerados)
     const dependePendente = bloqueios.length > 0 && !finalizado
+    const fundamento = principal ? `${meta.fundamento} · ${principal.fundamento}` : meta.fundamento
+    const comMaisOpcoes = finalizado && !encerrado
     const editorHref = `/processos/documento?id=${encodeURIComponent(processoId)}&tipo=${meta.slug}`
 
     return (
@@ -653,10 +675,7 @@ export default function HubProcesso() {
                 </span>
               )}
             </div>
-            <div className="mt-0.5 font-mono text-xs text-text-muted">
-              {meta.fundamento}
-              {principal && ` · ${principal.fundamento}`}
-            </div>
+            {!comMaisOpcoes && <div className="mt-0.5 font-mono text-xs text-text-muted">{fundamento}</div>}
             {(principal || foraDaModalidade) && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {principal && <Tag tone="neutral">Anexo do {principal.tipo}</Tag>}
@@ -735,9 +754,11 @@ export default function HubProcesso() {
               >
                 Visualizar Documento
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
-                {encerrado ? "Ver Seções" : "Revisar Seções"}
-              </Button>
+              {encerrado && (
+                <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
+                  Ver Seções
+                </Button>
+              )}
               {/*
                 Leva ao editor, e não a um painel aqui: retificar é mudar o
                 texto, e era o que o painel da capa não deixava fazer — pedia a
@@ -749,7 +770,16 @@ export default function HubProcesso() {
                   Retificar
                 </Button>
               )}
-              <RetificadoFora processoId={processoId} tipo={tipo} encerrado={encerrado} />
+              {encerrado ? (
+                <RetificadoFora processoId={processoId} tipo={tipo} encerrado />
+              ) : (
+                <MaisOpcoesDoDocumento titulo={meta.titulo} fundamento={fundamento}>
+                  <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
+                    Revisar Seções
+                  </Button>
+                  <RetificadoFora processoId={processoId} tipo={tipo} encerrado={false} />
+                </MaisOpcoesDoDocumento>
+              )}
             </>
           ) : encerrado ? (
             <Button size="sm" variant="secondary" icon={<IconEye size={13} />} onClick={() => router.push(editorHref)}>
@@ -1485,12 +1515,7 @@ export default function HubProcesso() {
 
       {/* Trilha — o que o servidor registrou, e não o que esta aba viu (ADR-024) */}
       <div className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 font-display text-lg font-bold text-text-1">Trilha do Processo</h2>
-          <span className="text-sm text-text-3">
-            Registro do que aconteceu, com quem agiu e por quê.
-          </span>
-        </div>
+        <h2 className="m-0 mb-3 font-display text-lg font-bold text-text-1">Trilha do Processo</h2>
         {/* O cartão é do próprio componente: é ele o alvo do clique que abre. */}
         <TrilhaDoProcesso processoId={processoId} />
       </div>

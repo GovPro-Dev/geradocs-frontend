@@ -44,6 +44,7 @@ import { documentoSemOrcamento, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/domini
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
 import { formatBRL, formatNumeroBR, formatPrecoUnitario, parseValorBR, SEM_VALOR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -294,7 +295,7 @@ function PainelQuantidades({
 /** O que cada secretaria pediu e o total por item. */
 function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div ref={focoNaRolagem} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-ice">

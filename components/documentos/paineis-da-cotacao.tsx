@@ -130,6 +130,7 @@ import {
 } from "@/lib/format";
 import type { Reconferencia } from "@/lib/api/busca-de-precos-client";
 import { useDevolverOFoco } from "@/lib/navegador/devolver-o-foco";
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem";
 import { useAbrirComRascunho, useAbrirOQueTemRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local";
 import { ANCORA_DA_DEMANDA, rotaDoBlocoDoProcesso } from "@/lib/documentos/rotas";
 import type { Processo, SecaoDocumento } from "@/lib/types";
@@ -1227,7 +1228,7 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
           <>
             <LinhasCurtas itens={itens} textoDe={(item) => item.item} pendente={(item) => item.serie === null || item.serieCurta || item.paraExame.length > 0}>
               {(visiveis) => (
-                <div className="overflow-x-auto">
+                <div ref={focoNaRolagem} className="overflow-x-auto">
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
@@ -1415,7 +1416,7 @@ function NumerosDoPrecoDeReferencia({
         {declararApura && <PedidoDaFormaDeCalculo processo={processo} />}
         <LinhasCurtas itens={dados.itens} textoDe={(item) => item.descricao} pendente={(item) => item.considerados === 0}>
           {(visiveis) => (
-            <div className="overflow-x-auto">
+            <div ref={focoNaRolagem} className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
@@ -1457,7 +1458,7 @@ function NumerosDoPrecoDeReferencia({
     <>
       <LinhasCurtas itens={dados.itens} textoDe={(item) => item.descricao} pendente={(item) => Boolean(item.pendencia) && !substituidos.has(item.itemId)}>
         {(visiveis) => (
-          <div className="overflow-x-auto">
+          <div ref={focoNaRolagem} className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-text-muted uppercase">

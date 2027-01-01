@@ -5,6 +5,7 @@ import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { Button } from "@/components/ui"
 import { useManterTextoDaOrigem } from "@/lib/api/hooks"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import type { OrigemDaSecao, SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /** O dado do processo que saiu ou deixou de valer, como a proposta trocada, avisa sem texto novo (ADR-170 do back-end). */
@@ -111,7 +112,7 @@ function Trecho({ rotulo, texto }: { rotulo: string; texto: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-2xs font-semibold tracking-caps text-text-muted uppercase">{rotulo}</dt>
-      <dd className="m-0 mt-1 max-h-60 overflow-y-auto text-sm break-words whitespace-pre-line">{texto}</dd>
+      <dd ref={focoNaRolagem} className="m-0 mt-1 max-h-60 overflow-y-auto text-sm break-words whitespace-pre-line">{texto}</dd>
     </div>
   )
 }

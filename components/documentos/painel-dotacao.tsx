@@ -19,6 +19,7 @@ import type { DotacaoOrcamentaria } from "@/lib/api/procurement-client"
 import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatBRL, parseValorBR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -174,7 +175,7 @@ export function PainelDotacao({
 
 function TabelaDeCreditos({ creditos }: { creditos: DotacaoOrcamentaria[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div ref={focoNaRolagem} className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-muted uppercase">
