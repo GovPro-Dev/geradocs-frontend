@@ -67,7 +67,6 @@ describe("painel de prontidão: as frases", () => {
       "pessoas",
       "modelos",
       "jurisprudencia",
-      "dimensionamento",
     ])
     expect(avisosDaPlataforma(completa())).toEqual([])
     expect(itens.filter((i) => i.consequencia !== null)).toEqual([])
@@ -78,9 +77,6 @@ describe("painel de prontidão: as frases", () => {
     expect(item(completa(), "secretarias").frase).toBe("3 secretarias com a ficha completa.")
     expect(item(completa(), "pca").frase).toBe("PCA de 2026 importado.")
     expect(item(completa(), "pessoas").frase).toBe("1 coordenador e 4 servidores. 5 de 10 vagas ocupadas.")
-    expect(item(completa(), "dimensionamento").frase).toBe(
-      "Número de servidores e média de processos por mês informados.",
-    )
     expect(item(completa(), "modelos").frase).toBe("2 modelos ativos.")
     expect(item(completa(), "jurisprudencia").frase).toBe("1 acórdão ou parecer vigente no acervo.")
   })
@@ -108,11 +104,6 @@ describe("painel de prontidão: as frases", () => {
     expect(item(p, "pca").frase).toBe("PCA de 2027 não importado.")
     expect(item(p, "pca").consequencia).toContain("não confere se a contratação está no plano")
     expect(item(p, "pessoas").frase).toBe("Só o coordenador está cadastrado. 1 de 10 vagas ocupadas.")
-    expect(item(p, "dimensionamento").frase).toBe(
-      "Número de servidores e média de processos por mês não informados.",
-    )
-    expect(item(p, "dimensionamento").consequencia).toBeNull()
-    expect(item(p, "dimensionamento").atalho.href).toBe("/configuracoes/orgao#dados-do-orgao")
     expect(item(p, "modelos").frase).toBe("Nenhum modelo do órgão. Os documentos seguem as minutas da AGU.")
     expect(item(p, "jurisprudencia").frase).toBe("Nenhum acórdão ou parecer em consulta no acervo.")
   })
@@ -197,10 +188,10 @@ describe("painel de prontidão: obrigatório ou opcional, e pronto ou pendente",
     const vazio = painelDeProntidao(recemCriada())
     expect(vazio.obrigatorios.map(rotuloDaSituacao)).toEqual(Array(6).fill("Pendente"))
     // O opcional que o órgão não usa não é pendência.
-    expect(vazio.opcionais.map(rotuloDaSituacao)).toEqual(Array(3).fill("Sem cadastro"))
+    expect(vazio.opcionais.map(rotuloDaSituacao)).toEqual(Array(2).fill("Sem cadastro"))
     // E, cadastrado, está pronto como qualquer outro.
     const cheio = painelDeProntidao(completa())
-    expect([...cheio.obrigatorios, ...cheio.opcionais].map(rotuloDaSituacao)).toEqual(Array(9).fill("Pronto"))
+    expect([...cheio.obrigatorios, ...cheio.opcionais].map(rotuloDaSituacao)).toEqual(Array(8).fill("Pronto"))
   })
 
   it("o pendente vem antes do pronto, e a barra enche da esquerda", () => {
@@ -221,10 +212,9 @@ describe("painel de prontidão: obrigatório ou opcional, e pronto ou pendente",
 
   it("os opcionais têm a própria barra, que não muda a dos obrigatórios", () => {
     const { opcionais } = painelDeProntidao({ ...completa(), modelos: { situacao: "opcional", quantidade: 0 } })
-    expect(resumoDoGrupo(opcionais)).toBe("2 de 3 prontos.")
+    expect(resumoDoGrupo(opcionais)).toBe("1 de 2 prontos.")
     expect(segmentosDoGrupo(opcionais)).toEqual([
       { rotulo: "Jurisprudência", obrigatorio: false, feito: true },
-      { rotulo: "Servidores e Processos por Mês", obrigatorio: false, feito: true },
       { rotulo: "Modelos do Órgão", obrigatorio: false, feito: false },
     ])
   })

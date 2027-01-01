@@ -218,22 +218,6 @@ function pessoas(p: Prontidao["pessoas"]): ItemDoPainel {
   }
 }
 
-function dimensionamento(p: Prontidao["dimensionamento"]): ItemDoPainel {
-  const pronto = estaPronto(p.situacao)
-  return {
-    chave: "dimensionamento",
-    titulo: "Servidores e Processos por Mês",
-    obrigatorio: false,
-    pronto: estaPronto(p.situacao),
-    frase: pronto
-      ? "Número de servidores e média de processos por mês informados."
-      : "Número de servidores e média de processos por mês não informados.",
-    consequencia: null,
-    detalhes: [],
-    atalho: { href: "/configuracoes/orgao#dados-do-orgao", tela: "Dados do Órgão" },
-  }
-}
-
 function modelos(p: Prontidao["modelos"]): ItemDoPainel {
   return {
     chave: "modelos",
@@ -287,8 +271,7 @@ export function painelDeProntidao(p: Prontidao): Painel {
       pca(p.pca),
       pessoas(p.pessoas),
     ]),
-    // O tamanho do órgão é informação: não informar não tira nada dos documentos.
-    opcionais: [modelos(p.modelos), jurisprudencia(p.jurisprudencia), dimensionamento(p.dimensionamento)],
+    opcionais: [modelos(p.modelos), jurisprudencia(p.jurisprudencia)],
   }
 }
 
