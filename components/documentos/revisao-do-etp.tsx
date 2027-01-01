@@ -44,7 +44,7 @@ const COM_ARTIGO: Record<DocumentoRevisavel, string> = {
 }
 
 /**
- * A revisão do documento inteiro, na etapa final (decisões 205 e 213; ADR-196 e ADR-225 do back-end).
+ * A revisão do documento inteiro, na etapa final (decisões 205 e 213; ADR-196 e ADR-226 do back-end).
  *
  * <p>A IA aponta e não reescreve. No ETP, o apontamento crítico em aberto segura a aprovação da seção; nos outros, só
  * avisa. O servidor sempre pode afastá-lo com o motivo.

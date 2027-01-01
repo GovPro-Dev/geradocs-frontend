@@ -355,7 +355,7 @@ export function AssistenteDeAbertura(
   const [analisar, setAnalisar] = useState(false);
   const [jaSei, setJaSei] = useState(false);
   const [justificativaDoCaminho, setJustificativaDoCaminho] = useState("");
-  // O tipo que a IA propôs e o servidor ainda não confirmou (decisão 214; ADR-226 do back-end).
+  // O tipo que a IA propôs e o servidor ainda não confirmou (decisão 214; ADR-227 do back-end).
   const [tipoDaIa, setTipoDaIa] = useState<TipoDaDemanda | "">("");
   // O servidor recusou o tipo proposto: escolhe na lista.
   const [escolherTipo, setEscolherTipo] = useState(false);
