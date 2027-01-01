@@ -20,7 +20,7 @@ export const MAXIMO_DA_JUSTIFICATIVA = 2000
 export const ROTULO_DO_TIPO_DA_NORMA: Record<TipoDaNorma, string> = {
   IN_65: "IN SEGES/ME nº 65/2021",
   ORGANIZATION: "Norma do órgão",
-  LAW_ONLY: "Só a Lei nº 14.133/2021",
+  LAW_ONLY: "Lei nº 14.133/2021",
 }
 
 const plural = (quantos: number, um: string, varios: string) => `${quantos} ${quantos === 1 ? um : varios}`
@@ -52,7 +52,7 @@ export function menosQueOMinimo(conferencia?: ConferenciaDaPesquisa): string {
 export function fraseDoMotivo(norma: NormaQueVale): string | null {
   switch (norma.motivo) {
     case "DEFAULT":
-      return "O órgão ainda não escolheu a norma: vale a Instrução Normativa 65."
+      return "Já vem com o GeraDocs e vale até o órgão escolher outra norma."
     case "UNION_TRANSFER":
       return "O processo usa recurso da União por transferência voluntária: vale a Instrução Normativa 65 (art. 1º, § 2º)."
     case "REGULATION_NOT_IN_FORCE":
@@ -76,7 +76,8 @@ export interface FormularioDaNorma {
   mesesDaSimilar: string
   mesesDoOrcamento: string
   aprovacaoAbaixoDoMinimo: boolean
-  /** Em branco quando a norma não dá prazo à pesquisa inteira (§199). */
+  /** A norma não dá prazo à pesquisa inteira (§199): o campo dos meses fica desabilitado (§227). */
+  semPrazoProprio: boolean
   mesesDeValidade: string
 }
 
@@ -89,6 +90,7 @@ export function formularioDaNorma(escolhida: ParametrosDaNorma | null): Formular
     mesesDaSimilar: String(escolhida?.mesesDaSimilar ?? 12),
     mesesDoOrcamento: String(escolhida?.mesesDoOrcamento ?? 6),
     aprovacaoAbaixoDoMinimo: escolhida?.aprovacaoAbaixoDoMinimo ?? true,
+    semPrazoProprio: !escolhida?.mesesDeValidade,
     mesesDeValidade: String(escolhida?.mesesDeValidade ?? ""),
   }
 }
@@ -119,8 +121,8 @@ export function errosDaNorma(formulario: FormularioDaNorma): ErrosDaNorma {
     ...(inteiroEntre(formulario.mesesDoOrcamento, 1, 6) === null
       ? { mesesDoOrcamento: "De 1 a 6 meses (Lei 14.133/21, art. 23, § 1º, IV)." }
       : {}),
-    ...(formulario.mesesDeValidade.trim() !== "" && inteiroEntre(formulario.mesesDeValidade, 1, 12) === null
-      ? { mesesDeValidade: "De 1 a 12 meses, ou em branco." }
+    ...(!formulario.semPrazoProprio && inteiroEntre(formulario.mesesDeValidade, 1, 12) === null
+      ? { mesesDeValidade: "De 1 a 12 meses, ou marque Sem prazo próprio." }
       : {}),
   }
 }
@@ -135,7 +137,7 @@ export function escolhaDaNorma(formulario: FormularioDaNorma): EscolhaDaNorma {
     mesesDaSimilar: Number(formulario.mesesDaSimilar.trim()),
     mesesDoOrcamento: Number(formulario.mesesDoOrcamento.trim()),
     aprovacaoAbaixoDoMinimo: formulario.aprovacaoAbaixoDoMinimo,
-    ...(formulario.mesesDeValidade.trim() ? { mesesDeValidade: Number(formulario.mesesDeValidade.trim()) } : {}),
+    ...(!formulario.semPrazoProprio ? { mesesDeValidade: Number(formulario.mesesDeValidade.trim()) } : {}),
   }
 }
 

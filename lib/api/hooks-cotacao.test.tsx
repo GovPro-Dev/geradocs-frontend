@@ -1130,7 +1130,7 @@ describe("a conferência da pesquisa de preços nos hooks (§172)", () => {
       http.put(`${urlDaApi}/price-search/research-norm`, async ({ request }) => {
         corpos.push(await request.json())
         return HttpResponse.json(
-          normaDaPesquisaApi({ effective: normaQueValeApi({ label: "Só a Lei nº 14.133/2021", reason: "CONFIGURED" }) }),
+          normaDaPesquisaApi({ effective: normaQueValeApi({ label: "Lei nº 14.133/2021", reason: "CONFIGURED" }) }),
         )
       }),
     )
@@ -1149,7 +1149,7 @@ describe("a conferência da pesquisa de preços nos hooks (§172)", () => {
 
     act(() => result.current.gravacao.mutate({ tipo: "LAW_ONLY" }))
 
-    await waitFor(() => expect(result.current.norma.data?.vigente.rotulo).toBe("Só a Lei nº 14.133/2021"))
+    await waitFor(() => expect(result.current.norma.data?.vigente.rotulo).toBe("Lei nº 14.133/2021"))
     await waitFor(() => expect(result.current.conferencia.data?.podeConcluir).toBe(true))
     expect(corpos).toEqual([{ kind: "LAW_ONLY" }])
     expect(consultas).toEqual([PROCESSO, PROCESSO])

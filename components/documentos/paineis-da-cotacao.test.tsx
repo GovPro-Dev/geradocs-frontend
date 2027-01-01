@@ -3065,7 +3065,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
 
     expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument();
     expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument();
-    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeInTheDocument();
+    expect(screen.getByText("Já vem com o GeraDocs e vale até o órgão escolher outra norma.")).toBeInTheDocument();
     expect(screen.getByText(/Forma de cálculo sugerida pela dispersão dos preços/)).toHaveTextContent(
       "Mediana dos preços obtidos",
     );

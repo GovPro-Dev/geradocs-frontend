@@ -3,10 +3,10 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui"
-import { IconPlus, IconScale } from "@/components/ui/icons"
+import { IconPlus } from "@/components/ui/icons"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import { Lista } from "@/components/shared/lista"
-import { EmptyState, ErrorState, LoadingState } from "@/components/shared/estados"
+import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { useToast } from "@/components/shared/providers"
 import { CartaoDeNorma } from "@/components/normas/cartao-de-norma"
 import { FormularioDeNorma } from "@/components/normas/formulario-de-norma"
@@ -69,6 +69,8 @@ export function NormasDoOrgao() {
       {/* A norma da pesquisa de preços fica no alto: é ela que a Cotação segue ao conferir (§172). */}
       <NormaDaPesquisaDePrecos coordenador={coordenador} />
 
+      {/* O título separa o acervo do órgão da norma que já vem com o sistema (§227). */}
+      <h3 className="m-0 mb-1 font-display text-lg font-bold text-text-1">Normas do Órgão</h3>
       <div className="relative mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         {acervo.length > 0 && (
           <p className="m-0 text-sm text-text-3">
@@ -120,16 +122,11 @@ export function NormasDoOrgao() {
           <ErrorState message={normas.error?.message} onRetry={() => void normas.refetch()} />
         </div>
       ) : normas.data.length === 0 ? (
-        <div className="rounded-card border border-border bg-surface">
-          <EmptyState
-            icon={<IconScale size={40} strokeWidth={1.5} />}
-            message={
-              coordenador
-                ? "Nenhuma norma cadastrada. Comece pelo decreto que regulamenta a Lei 14.133/21 no município."
-                : "Nenhuma norma cadastrada ainda. Quem cadastra é o coordenador do órgão."
-            }
-          />
-        </div>
+        <p className="m-0 rounded-card border border-border bg-surface p-5 text-base text-text-2">
+          {coordenador
+            ? "Nenhuma norma própria cadastrada. Comece pelo decreto que regulamenta a Lei 14.133/21 no município."
+            : "Nenhuma norma própria cadastrada. Quem cadastra é o coordenador do órgão."}
+        </p>
       ) : (
         <Lista como="div">
           {emVigor.map((norma) => (
