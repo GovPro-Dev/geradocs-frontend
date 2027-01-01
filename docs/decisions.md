@@ -2737,3 +2737,10 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 - **Uma linha por tela** (processo, editor e preços) diz a quem já usava o sistema o que mudou de lugar. Fechada uma vez, não volta naquele navegador.
 - **Só em processo aberto antes de 01/01/2027.** Quem começa depois não vê o aviso, e ele some sozinho quando esses processos terminarem. No encerrado também não aparece.
+
+## 225. O documento é da entidade: a página deixa de mostrar a marca no papel (01/01/2027)
+
+- **Contexto:** Por decisão do dono do produto, o arquivo gerado sai só com o timbre do órgão (ADR-234 do back-end). A página da GovPro ainda anunciava marca d'água, tarja e carimbo.
+- **Decisão:** A folha desenhada leva só o timbre da entidade. A seção de segurança jurídica passa a dizer o que o documento traz: o timbre, a assinatura de quem elaborou e o processo e a versão no nome do arquivo.
+- **Também sai** o texto de rodapé com o nome da plataforma que o front montava para a entidade e nenhuma tela usava.
+- **Revê** a §125 e a §167 no que desenham ou anunciam da marca no documento.

@@ -1,7 +1,4 @@
-import Image from "next/image"
 import type { ReactNode } from "react"
-
-import marca from "@/design_system/assets/geradocs-mark.svg"
 
 import { CATALOGO } from "@/lib/documentos"
 import { CONTEUDO } from "@/lib/landing/conteudo"
@@ -132,27 +129,15 @@ const MIOLOS: Record<MioloDaFolha, () => ReactNode> = {
 /**
  * A folha impressa, no padrão de todo arquivo que o GeraDocs gera (§125):
  * timbre da entidade, tipo, número do processo, título e objeto, o miolo de quem
- * a usa, e a identificação do GeraDocs: marca d'água ao centro, tarja na margem
- * direita e carimbo de elaboração no pé. Decorativa: o nome vem na legenda.
+ * a usa. Nada do GeraDocs no papel: o documento é da entidade (ADR-234 do
+ * back-end). Decorativa: o nome vem na legenda.
  */
 function FolhaPadrao({ rotulo, chip, titulo, children }: { rotulo: string; chip: string; titulo: string; children: ReactNode }) {
   return (
     <div
       aria-hidden
-      className="relative flex aspect-[210/297] w-full flex-col overflow-hidden rounded-xs border border-border bg-surface py-[8%] pr-[12%] pl-[8%] select-none"
+      className="relative flex aspect-[210/297] w-full flex-col overflow-hidden rounded-xs border border-border bg-surface p-[8%] select-none"
     >
-      <Image src={marca} alt="" width={160} height={160} className="absolute top-1/2 left-1/2 w-1/2 -translate-1/2 opacity-5" />
-
-      {/* Tarja na margem direita, em todas as folhas. */}
-      <span className="absolute inset-y-0 right-0 flex w-[7%] flex-col items-center border-l border-border-soft bg-ice">
-        <span className="h-1/4 w-full bg-marca-azul" />
-        <span className="h-[4%] w-full bg-marca-amarelo" />
-        <span className="h-[4%] w-full bg-marca-verde" />
-        <span className="mt-2 text-2xs font-semibold whitespace-nowrap text-text-muted [writing-mode:vertical-rl]">
-          {documentos.tarja}
-        </span>
-      </span>
-
       {/* Timbre da entidade. */}
       <span className="relative flex items-center gap-2 border-b border-border pb-2">
         <span className="size-5 shrink-0 rounded-full border border-text-faint" />
@@ -172,31 +157,7 @@ function FolhaPadrao({ rotulo, chip, titulo, children }: { rotulo: string; chip:
       </span>
 
       <span className="relative mt-3 flex-1">{children}</span>
-
-      {/* Carimbo de elaboração, como o arquivo o imprime (ADR-146 do back-end): sem QR e sem código. */}
-      <span className="relative mt-2 flex shrink-0 flex-col gap-0.5 overflow-hidden rounded-xs border border-border bg-surface px-1.5 py-1 text-2xs leading-none whitespace-nowrap">
-        <span className="flex gap-2">
-          <CampoDoCarimbo rotulo={documentos.carimbo.processo} />
-          <CampoDoCarimbo rotulo={documentos.carimbo.documento} />
-        </span>
-        {/* A versão fica na segunda linha, sob o processo. */}
-        <span className="flex gap-2">
-          <CampoDoCarimbo rotulo={documentos.carimbo.versao} />
-          <span className="flex-1" />
-        </span>
-        <span className="text-text-muted">{documentos.carimbo.nota}</span>
-      </span>
     </div>
-  )
-}
-
-/** Um campo do carimbo: o rótulo impresso e o valor, desenhado como linha. */
-function CampoDoCarimbo({ rotulo }: { rotulo: string }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-1">
-      <span className="font-semibold text-text-2">{rotulo}</span>
-      <span className="h-1 min-w-0 flex-1 rounded-full bg-border" />
-    </span>
   )
 }
 

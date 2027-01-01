@@ -5,12 +5,12 @@ import { TituloDeSecao } from "@/components/landing/titulo-de-secao"
 import { CONTEUDO } from "@/lib/landing/conteudo"
 import { documentoDaVitrine } from "@/lib/landing/documentos"
 
-/** A folha do ETP serve de exemplo da identificação do documento gerado. */
+/** A folha do ETP serve de exemplo do documento gerado. */
 const ETP = documentoDaVitrine("ETP")
 
 /**
  * Segurança jurídica para quem assina (§125), em grade: os alertas da lei, a
- * identificação do documento gerado, desenhada na folha, e as proteções.
+ * folha do documento gerado, só com o timbre da entidade, e as proteções.
  */
 export function Confianca() {
   const { confianca } = CONTEUDO

@@ -317,7 +317,7 @@ function tenantDa(organization: BackendOrganization | null | undefined): Tenant 
     secretarias: [],
     timbrado: true,
     cabecalho: (organization.name ?? "").toUpperCase(),
-    rodape: "Documento gerado eletronicamente pela plataforma GeraDocs · {data} · Processo nº {processo}",
+    rodape: "",
   }
 }
 
