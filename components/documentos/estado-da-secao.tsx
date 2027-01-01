@@ -145,7 +145,7 @@ export function EstadoDaSecaoDoEtp({
             Cancelar
           </Button>
           <p id={`${id}-ajuda`} className="m-0 w-full text-xs text-text-muted">
-            Diga quem valida e o quê. A seção fica aguardando, e o ETP sai como minuta até você aprová-la.
+            Diga quem valida e o quê. Até você aprovar, o ETP sai como minuta.
           </p>
         </form>
       )}

@@ -18,7 +18,7 @@ import { servidor } from "@/lib/teste/servidor-msw"
  */
 const PROCESSO = "3f2b1a00-1111-4222-8333-444455556666"
 
-const AVISO = "Seu cadastro não tem CPF. Escolha Pessoa Externa e informe seu nome e CPF."
+const AVISO = "Seu cadastro não tem CPF. Use Pessoa Externa."
 
 /** O bloco com a escolha guardada, como a etapa final o usa. */
 function Bloco() {

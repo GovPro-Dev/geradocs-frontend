@@ -110,7 +110,7 @@ describe("cláusulas condicionais da minuta", () => {
     expect(screen.getAllByText("Pelo Cadastro")).toHaveLength(2)
     expect(screen.queryByRole("button", { name: /Marcar as Sugeridas/ })).not.toBeInTheDocument()
 
-    const aviso = /Você marcou todas as alternativas de um mesmo assunto/
+    const aviso = /Todas as alternativas de um assunto estão marcadas\./
     const [primeira, segunda] = screen.getAllByRole("checkbox")
     await userEvent.click(primeira!)
     expect(screen.queryByText(aviso)).not.toBeInTheDocument()
@@ -125,7 +125,7 @@ describe("cláusulas condicionais da minuta", () => {
 
     const botao = await screen.findByRole("button", { name: /Tirar 0 Cláusulas/ })
     expect(botao).toBeDisabled()
-    expect(botao).toHaveAccessibleDescription("Marque as cláusulas que não se aplicam a esta contratação.")
+    expect(botao).toHaveAccessibleDescription("Marque as cláusulas que não se aplicam.")
   })
 
   it("veredito que o front não conhece vale como indeterminado: sem motivo e sem marcar nada", async () => {
@@ -184,7 +184,7 @@ describe("cláusulas condicionais da minuta", () => {
     expect(screen.getByText("Sai junto com a cláusula-mãe")).toBeInTheDocument()
     expect(screen.getByRole("checkbox", { name: /^10\.2\.1\./ })).toBeChecked()
     expect(screen.getByRole("checkbox", { name: /^10\.2\.1\./ })).toBeDisabled()
-    expect(screen.getByText(/Os subitens das cláusulas marcadas saem junto/)).toBeInTheDocument()
+    expect(screen.getByText(/Os subitens saem junto\./)).toBeInTheDocument()
   })
 
   it("sem modelo de IA, a sugestão vem desabilitada com o motivo, e tirar à mão continua possível", async () => {
@@ -193,7 +193,7 @@ describe("cláusulas condicionais da minuta", () => {
 
     const sugerir = await screen.findByRole("button", { name: "Sugerir com IA" })
     await waitFor(() => expect(sugerir).toBeDisabled())
-    expect(sugerir).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação.")
+    expect(sugerir).toHaveAccessibleDescription("IA não configurada.")
     // A IA é facilitadora, nunca bloqueadora.
     expect(screen.getByRole("checkbox", { name: /^10\.3\./ })).toBeEnabled()
   })

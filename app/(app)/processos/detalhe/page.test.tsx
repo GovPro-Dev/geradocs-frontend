@@ -135,7 +135,7 @@ describe("a capa do processo: quando oferece reabrir", () => {
 
     expect(await screen.findByRole("button", { name: "Reabrir Processo" })).toBeEnabled()
     expect(
-      screen.getByText("O processo volta a ser editado, e a reabertura fica na trilha com o motivo."),
+      screen.getByText("O processo volta a ser editado, e o motivo fica na trilha."),
     ).toBeInTheDocument()
     expect(screen.getByText("Processo encerrado.")).toBeInTheDocument()
     expect(botaoDeEncerrar()).not.toBeInTheDocument()

@@ -28,7 +28,7 @@ describe("dados que só o órgão tem (decisão 202)", () => {
 
   it("sem IA, ou acima do limite da orientação, diz por que não gera", () => {
     expect(motivoParaNaoUsar("verificando", "")).toMatch(/Verificando/)
-    expect(motivoParaNaoUsar("sem-modelo", "")).toMatch(/Nenhum modelo/)
+    expect(motivoParaNaoUsar("sem-modelo", "")).toMatch(/IA não configurada\./)
     expect(motivoParaNaoUsar("sem-teto", "")).toMatch(/não está liberada/)
     expect(motivoParaNaoUsar("disponivel", "Frota: 1.")).toBeNull()
     expect(motivoParaNaoUsar("disponivel", "a".repeat(1010))).toMatch(/passam 10 do limite de 1000/)

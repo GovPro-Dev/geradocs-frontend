@@ -120,7 +120,7 @@ describe("encerramento com pendências", () => {
 
     montar()
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("O objeto foi suprido por ata."))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem("geradocs:rascunho:encerramento:p-1")).toBeNull()
   })
@@ -197,7 +197,7 @@ describe("encerramento com pendências", () => {
     )
     expect(screen.getByRole("textbox", { name: /justificativa/i })).toHaveAttribute(
       "placeholder",
-      "Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos.",
+      "Explique por que encerrar assim.",
     )
   })
 

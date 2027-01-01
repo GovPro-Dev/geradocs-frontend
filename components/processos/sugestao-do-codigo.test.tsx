@@ -153,7 +153,7 @@ describe("sugestão do código no item da demanda", () => {
     await userEvent.click(botaoSugerir())
 
     expect(
-      await screen.findByText("O catálogo ainda não foi carregado nesta instalação. Informe o código no campo acima."),
+      await screen.findByText("O catálogo ainda não foi carregado. Informe o código acima."),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Nenhum código/)).not.toBeInTheDocument()
     await userEvent.type(campoDoCodigo(), "461819")

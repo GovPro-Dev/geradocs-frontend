@@ -2720,3 +2720,15 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
   - **O medidor** deixou de contar separador, asterisco e texto só do leitor de tela.
 - **Consequências:** 272 palavras no mesmo processo, com três divergências abertas (eram 699 antes do plano). As 22 acima da meta são desses avisos, que pedem decisão do servidor e por isso não se escondem.
 - **Alternativas consideradas:** recolher as divergências: o servidor poderia encerrar sem vê-las.
+
+## 223. Mensagem curta, sem travessão (01/01/2027)
+
+- **Status:** Aceito em 01/01/2027. Pedido do usuário após a validação do plano da simplicidade.
+- **Contexto:** Avisos, alertas e explicações passavam de duas linhas, repetiam o título ou contavam como o sistema funciona por dentro. O servidor precisa de duas coisas: o fato e o que fazer.
+- **Decisão:**
+  - **Aviso diz o fato e a próxima ação,** nessa ordem. Não repete o título, não explica o mecanismo e não diz o que a própria tela já mostra.
+  - **Ciência do envio à IA:** uma frase igual em todas as telas. Diz o que vai, que vai à IA de um terceiro, o que sai mascarado e que nome de pessoa não sai.
+  - **Sem travessão** em texto de tela. Vírgula, ponto ou dois-pontos.
+  - **Não encurtam:** o texto que entra no documento oficial, a citação legal e o vocabulário de status.
+- **Consequências:** O inventário de telas registra cada aviso reescrito. Nenhum aviso, trava ou caminho saiu: mudou só a redação.
+- **Alternativas consideradas:** esconder os avisos atrás de um botão: o servidor poderia seguir sem vê-los.

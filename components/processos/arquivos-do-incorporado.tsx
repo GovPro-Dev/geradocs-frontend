@@ -104,8 +104,8 @@ export function ArquivosDoIncorporado({
           <h3 className="m-0 font-display text-base font-bold text-text-1">Escolha o Tipo</h3>
           <p className="m-0 mt-1 mb-3 text-sm text-text-3">
             {arquivos.semTipo.length === 1
-              ? "Não deu para reconhecer este arquivo. Diga o que ele é para continuar."
-              : `Não deu para reconhecer estes ${arquivos.semTipo.length} arquivos. Diga o que cada um é para continuar.`}
+              ? "Arquivo não reconhecido. Diga o que ele é."
+              : `Não deu para reconhecer estes ${arquivos.semTipo.length} arquivos. Diga o que cada um é.`}
           </p>
           <Lista dentro>
             {arquivos.semTipo.map(({ id, arquivo }) => {

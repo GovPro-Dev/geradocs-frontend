@@ -72,7 +72,7 @@ describe("CompletarComIa", () => {
   it("sem IA na instalação, o botão fica desligado e diz por quê", async () => {
     comIa(false)
     montar()
-    expect(await screen.findByText(/Nenhum modelo de IA configurado nesta instalação/)).toBeInTheDocument()
+    expect(await screen.findByText(/IA não configurada\./)).toBeInTheDocument()
     expect(botao()).toBeDisabled()
     expect(botao()).toHaveAccessibleDescription(/Preencha os campos à mão/)
   })
@@ -173,7 +173,7 @@ describe("CompletarComIa", () => {
     )
     const { onSugestoes } = montar()
     await waitFor(() => expect(botao()).toBeEnabled())
-    expect(screen.getByText(/A IA lê os documentos anexados/)).toBeInTheDocument()
+    expect(screen.getByText(/A IA sugere só os campos vazios, com a origem\./)).toBeInTheDocument()
     await userEvent.click(botao())
 
     const lista = await screen.findByRole("list", { name: "Documentos do envio" })
@@ -205,7 +205,7 @@ describe("CompletarComIa", () => {
       faltaram: ["secretaria"],
     })
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "A IA sugeriu 1 de 2 campos vazios. Confira cada um com a origem e o trecho. Ficaram sem sugestão: Secretaria Requisitante.",
+      "A IA sugeriu 1 de 2 campos vazios. Confira cada um. Ficaram sem sugestão: Secretaria Requisitante.",
     )
     expect(screen.queryByRole("list", { name: "Documentos do envio" })).not.toBeInTheDocument()
   })

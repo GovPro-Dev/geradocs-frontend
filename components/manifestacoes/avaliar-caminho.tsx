@@ -29,7 +29,7 @@ function plural(n: number, um: string, varios: string): string {
  */
 function mensagemDoErro(erro: Error): string {
   if (erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
-    return "A IA não devolveu uma sugestão conferida. Os caminhos continuam abaixo: escolha pelos fatos do quadro ou avalie de novo."
+    return "A IA não chegou a uma sugestão. Escolha pelos fatos do quadro ou avalie de novo."
   }
   return erro.message
 }
@@ -201,10 +201,10 @@ function PedirAvaliacao({ processoId, abertos }: { processoId: string; abertos: 
       : estadoDaIa === "verificando"
         ? "Verificando a IA..."
         : estadoDaIa === "sem-modelo"
-          ? "Nenhum modelo de IA configurado nesta instalação. Os caminhos e o quadro continuam aqui."
+          ? "IA não configurada. Os caminhos e o quadro continuam aqui."
           : estadoDaIa === "sem-teto"
-            ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-            : "A IA lê o quadro e os apontamentos abertos e sugere um caminho, com os motivos."
+            ? "A IA não está liberada para esta entidade. Fale com o administrador."
+            : "A IA sugere um caminho, com os motivos."
   // O limite do plano abre o aviso próprio (ADR 109): repetir aqui seria dizer a mesma coisa duas vezes.
   const erro = avaliar.isError && !ehLimiteDaIa(avaliar.error) ? avaliar.error : null
 
@@ -245,9 +245,8 @@ function PedirAvaliacao({ processoId, abertos }: { processoId: string; abertos: 
   return (
     <section aria-label="Avaliar com IA" className="flex flex-col gap-2.5 rounded-md border border-border bg-ice p-3.5">
       <p className="m-0 text-sm text-text-2">
-        Vão à IA o quadro do caminho, os dados do processo e até 15 dos{" "}
-        {plural(abertos, "apontamento aberto", "apontamentos abertos")}, com o trecho de cada um. Passando do limite,
-        vão primeiro os que condicionam o seguimento e os que atingem a base econômica.
+        Vão à IA o quadro, os dados do processo e até 15 dos{" "}
+        {plural(abertos, "apontamento aberto", "apontamentos abertos")}, com o trecho de cada um. Acima disso, vão primeiro os mais graves.
       </p>
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
         <Checkbox
@@ -257,8 +256,7 @@ function PedirAvaliacao({ processoId, abertos }: { processoId: string; abertos: 
           className="mt-0.5"
         />
         <span>
-          Estou ciente de que os apontamentos, o quadro e os dados do processo vão para a IA de um terceiro. CPF,
-          RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          Estou ciente de que os apontamentos, o quadro e os dados do processo vão para a IA de um terceiro. CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={mensagemDoErro(erro)} />}
@@ -287,7 +285,7 @@ function Sugestao({ avaliacao }: { avaliacao: NonNullable<AvaliacaoDoCaminho["av
       </div>
       {avaliacao.anteriorAosAutos && (
         <InfoBanner tone="warning">
-          Os apontamentos abertos mudaram depois desta avaliação. Avalie de novo para a IA ler os autos atuais.
+          Os apontamentos mudaram depois desta avaliação. Avalie de novo.
         </InfoBanner>
       )}
       <ol aria-label="Motivos da sugestão" className="m-0 list-decimal pl-5">

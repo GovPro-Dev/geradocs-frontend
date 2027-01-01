@@ -268,7 +268,7 @@ describe("o botão", () => {
     const botao = await botaoLer()
     expect(botao).toBeDisabled()
     await waitFor(() =>
-      expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação. Cole a transcrição."),
+      expect(botao).toHaveAccessibleDescription("IA não configurada. Cole a transcrição."),
     )
     // O aviso de antes continua: colar a transcrição segue valendo.
     expect(screen.getByText(/Cole a transcrição antes de registrar/)).toBeInTheDocument()
@@ -301,7 +301,7 @@ describe("o botão", () => {
     montar()
     const botao = await botaoLer()
     await waitFor(() => expect(botao).toBeEnabled())
-    expect(botao).toHaveAccessibleDescription(/A IA lê as páginas digitalizadas.*Nada é gravado até você conferir\./)
+    expect(botao).toHaveAccessibleDescription(/A IA transcreve as páginas e aponta os pedidos\./)
   })
 
   it("não aparece com texto no arquivo, no DOCX, na ligada, na interna nem só para leitura", async () => {
@@ -348,7 +348,7 @@ describe("a prévia", () => {
     expect(
       screen.getByText("Vão as páginas 1 a 5 do arquivo, 2,0 KB, em 1 chamada. A IA transcreve cada página e propõe até 15 apontamentos."),
     ).toBeInTheDocument()
-    expect(screen.getByText(/As páginas vão como estão, sem mascaramento/)).toBeInTheDocument()
+    expect(screen.getByText(/As páginas vão sem mascaramento: nomes, CPF e assinaturas chegam à IA\./)).toBeInTheDocument()
     expect(screen.queryByText(/A homologação deste arquivo já foi registrada/)).not.toBeInTheDocument()
 
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })
@@ -373,7 +373,7 @@ describe("a prévia", () => {
     await abrirPrevia()
 
     expect(screen.getByText(/O arquivo tem 30 páginas, 3,0 MB/)).toBeInTheDocument()
-    expect(screen.getByText(/O arquivo passa de 15 páginas\. Escolha o intervalo das páginas da manifestação/)).toBeInTheDocument()
+    expect(screen.getByText(/O arquivo passa de 15 páginas\. Escolha as páginas da manifestação/)).toBeInTheDocument()
     expect(screen.queryByText(/Vão as páginas/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("checkbox", { name: /Estou ciente/ }))
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })
@@ -494,8 +494,8 @@ describe("a transcrição", () => {
     expect(screen.getByText("Arquivo · página 3")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Ver a Página 5" }))
     expect(screen.getByTitle("Página 5 do arquivo")).toHaveAttribute("src", "blob:arquivo#page=5")
-    expect(screen.queryByText(/Confira se o arquivo é deste processo/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/A IA achou mais apontamentos/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Confira se o arquivo é o certo\./)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Há mais apontamentos do que cabem numa leitura\./)).not.toBeInTheDocument()
   })
 
   it("uma página lida vem no singular; o processo que não confere e o que sobrou são avisados", async () => {
@@ -514,8 +514,8 @@ describe("a transcrição", () => {
       processCheck: { cited: ["7788/2025"], expected: "4321/2026", matches: false, mismatch: true },
     })
     expect(screen.getByText(/Página 3 lida em 1 chamada/)).toBeInTheDocument()
-    expect(screen.getByText(/cita o processo 7788\/2025, e este é o 4321\/2026\. Confira se o arquivo é deste processo/)).toBeInTheDocument()
-    expect(screen.getByText(/A IA achou mais apontamentos do que cabem numa leitura/)).toBeInTheDocument()
+    expect(screen.getByText(/cita o processo 7788\/2025, e este é o 4321\/2026\. Confira se o arquivo é o certo/)).toBeInTheDocument()
+    expect(screen.getByText(/Há mais apontamentos do que cabem numa leitura\./)).toBeInTheDocument()
   })
 
   it("a página que a IA não leu trava a gravação até ser transcrita ou declarada em branco", async () => {
@@ -531,7 +531,7 @@ describe("a transcrição", () => {
         { page: 4, text: "", unread: true },
       ],
     })
-    expect(screen.getByText(/A IA falhou antes de ler todo o texto transcrito/)).toBeInTheDocument()
+    expect(screen.getByText(/A IA não leu todo o texto\./)).toBeInTheDocument()
     const gravar = screen.getByRole("button", { name: "Gravar a Transcrição e 1 Apontamento" })
     expect(gravar).toBeDisabled()
     expect(gravar).toHaveAccessibleDescription(
@@ -573,7 +573,7 @@ describe("a transcrição", () => {
     await lerAte()
     expect(screen.getByText("Abrindo o arquivo... aguarde.")).toBeInTheDocument()
     liberar()
-    expect(await screen.findByText(/Não foi possível abrir o arquivo aqui\. Baixe-o no painel da manifestação/)).toBeInTheDocument()
+    expect(await screen.findByText(/Não foi possível abrir o arquivo\./)).toBeInTheDocument()
     expect(screen.queryByTitle(/do arquivo/)).not.toBeInTheDocument()
   })
 
@@ -675,7 +675,7 @@ describe("a transcrição", () => {
     const gravar = screen.getByRole("button", { name: "Gravar a Transcrição e 1 Apontamento" })
     expect(gravar).toBeDisabled()
     expect(gravar).toHaveAccessibleDescription(
-      "Proposta 1: O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela.",
+      "Proposta 1: Trecho não encontrado na manifestação. Copie exatamente como está.",
     )
     await userEvent.click(screen.getByRole("checkbox", { name: "Registrar a proposta 1" }))
     const soTranscricao = screen.getByRole("button", { name: "Gravar a Transcrição" })
@@ -701,7 +701,7 @@ describe("a transcrição", () => {
     const gravar = screen.getByRole("button", { name: "Gravar a Transcrição e 3 Apontamentos" })
     expect(gravar).toBeDisabled()
     expect(gravar).toHaveAccessibleDescription(
-      "O começo da homologação não está no começo de uma linha da transcrição. Confira o texto da página.",
+      "A homologação deve começar no início de uma linha. Confira a transcrição.",
     )
   })
 

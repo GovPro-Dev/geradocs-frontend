@@ -165,7 +165,7 @@ export function ApontamentosDaManifestacao({
 
       {podeMudar && precisaTranscricao && (
         <InfoBanner tone="warning">
-          O arquivo da manifestação não tem texto. Cole a transcrição antes de registrar o apontamento.
+          Arquivo sem texto. Cole a transcrição antes de registrar o apontamento.
         </InfoBanner>
       )}
 

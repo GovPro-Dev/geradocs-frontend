@@ -1037,7 +1037,7 @@ describe("redefinirSenhaDeUsuario", () => {
 
     // A senha já foi trocada no servidor a esta altura: fingir que nada
     // aconteceu deixaria a pessoa sem acesso e sem explicação.
-    await expect(redefinirSenhaDeUsuario(usuarioApi.id)).rejects.toThrow(/Redefina novamente/)
+    await expect(redefinirSenhaDeUsuario(usuarioApi.id)).rejects.toThrow(/A senha nova não apareceu\./)
   })
 })
 

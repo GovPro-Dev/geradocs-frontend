@@ -389,7 +389,7 @@ test("na capa: a versão 0 com as revisões, o download como chegou e a revisão
   // Com a versão 0, o documento é peça dos autos: não sai do processo.
   await page.getByRole("button", { name: "Anexar Nova Revisão" }).click()
   const painel = page.getByRole("region", { name: "Anexar ETP feito fora" })
-  await expect(painel.getByText(/vira a revisão seguinte da versão 0/)).toBeVisible()
+  await expect(painel.getByText(/Vira a revisão seguinte da versão 0\./)).toBeVisible()
   await expect(painel.getByRole("button", { name: "Anexar" })).toBeDisabled()
   await painel.locator('input[type="file"]').setInputFiles(PDF("ETP retificado.pdf"))
   await painel.getByRole("button", { name: "Anexar" }).click()
@@ -435,7 +435,7 @@ test("na capa: o primeiro envio pelo cartão, com quem elaborou e a data, e a re
       status: 400,
       json: {
         detail:
-          "Os documentos feitos fora do órgão chegaram ao limite de 100 MB. Fale com o administrador da plataforma para enviar outro arquivo.",
+          "Os documentos feitos fora do órgão chegaram ao limite de 100 MB. Fale com o administrador.",
       },
     }),
   )
@@ -466,7 +466,7 @@ test("na capa: a versão que ficou de fora entra no histórico como anterior, se
 
   await page.getByRole("button", { name: "Anexar Versão Anterior" }).click()
   const painel = page.getByRole("region", { name: "Anexar versão anterior do ETP" })
-  await expect(painel.getByText(/A vigente, a versão do processo e a divisão conferida não mudam/)).toBeVisible()
+  await expect(painel.getByText(/Entra no histórico, antes da vigente\./)).toBeVisible()
   // Com o painel aberto, o cartão não oferece outro anexo ao mesmo tempo.
   await expect(page.getByRole("button", { name: /Anexar Nova Revisão|Anexar Versão Anterior/ })).toHaveCount(0)
   await painel.locator('input[type="file"]').setInputFiles(PDF("etp-2024.pdf"))

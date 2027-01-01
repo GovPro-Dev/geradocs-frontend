@@ -100,13 +100,12 @@ export function RecorteDoPdf({ arquivo, onRecorte }: { arquivo: File; onRecorte:
     <section aria-label="Recorte do PDF" className="flex flex-col gap-2.5 rounded-md border border-border p-3">
       {problemaParaAbrir ? null : obrigatorio ? (
         <InfoBanner tone="warning">
-          O arquivo tem {formatarBytes(arquivo.size)}, acima de 20 MB. Recorte as páginas da manifestação: só elas
-          sobem, e o arquivo inteiro fica no seu computador.
+          O arquivo tem {formatarBytes(arquivo.size)}, acima de 20 MB. Recorte as páginas da manifestação.
         </InfoBanner>
       ) : (
         estado.fase === "fechado" && (
           <p className="m-0 text-sm text-text-3">
-            Se o arquivo for a íntegra, recorte as páginas da manifestação: só elas sobem e ficam guardadas.
+            Se o arquivo for a íntegra, recorte as páginas da manifestação: só elas sobem.
           </p>
         )
       )}

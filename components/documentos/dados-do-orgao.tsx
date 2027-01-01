@@ -48,8 +48,7 @@ export function DadosDoOrgao({
         {dados.length === 1 ? "1 Dado que Só o Órgão Tem" : `${dados.length} Dados que Só o Órgão Tem`}
       </h3>
       <p className="m-0 text-xs text-text-3">
-        Responda o que souber e gere a seção de novo. Dá para aprovar sem isso: a conclusão do ETP sai com
-        condicionantes.
+        Responda o que souber e gere de novo. Sem isso, a conclusão do ETP sai com condicionantes.
       </p>
       <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">
         {dados.map((item, indice) => (

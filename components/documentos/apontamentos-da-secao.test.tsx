@@ -210,7 +210,7 @@ describe("atender com IA", () => {
     montar()
     const botao = await screen.findByRole("button", { name: "Atender com IA" })
     expect(botao).toBeDisabled()
-    await waitFor(() => expect(botao).toHaveAccessibleDescription(/Nenhum modelo de IA/))
+    await waitFor(() => expect(botao).toHaveAccessibleDescription(/IA não configurada\./))
   })
 
   it("sem texto ou sem item marcado, também trava com o motivo", async () => {

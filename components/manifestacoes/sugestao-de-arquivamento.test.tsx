@@ -126,7 +126,7 @@ describe("quando aparece", () => {
     comCaminho("RESTART", 0)
     montar()
     expect(
-      await screen.findByText("Não há apontamento aberto de manifestação: sem vício, não há o que sugerir à autoridade."),
+      await screen.findByText("Sem apontamento aberto, não há o que sugerir à autoridade."),
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Redigir/ })).not.toBeInTheDocument()
     expect(screen.queryByText("Nenhuma versão confirmada.")).not.toBeInTheDocument()
@@ -137,7 +137,7 @@ describe("quando aparece", () => {
     comVersoes(sugestao(1))
     montar()
     expect(await screen.findByText("Versão 1")).toBeInTheDocument()
-    expect(screen.getByText(/O caminho vigente não é Recomeçar/)).toBeInTheDocument()
+    expect(screen.getByText(/Para redigir outra versão, escolha Recomeçar em Avaliar Caminho\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Redigir/ })).not.toBeInTheDocument()
   })
 
@@ -148,7 +148,7 @@ describe("quando aparece", () => {
     const lista = await screen.findByRole("list", { name: "Versões do despacho de sugestão" })
     expect(within(lista).getAllByRole("listitem")).toHaveLength(2)
     expect(screen.queryByRole("button", { name: /Redigir/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/sem vício/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sem apontamento aberto, não há o que sugerir à autoridade\./)).not.toBeInTheDocument()
   })
 
   it("a lista com erro deixa tentar de novo", async () => {
@@ -425,7 +425,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     const botao = screen.getByRole("button", { name: "Redigir com IA" })
     await waitFor(() =>
       expect(botao).toHaveAccessibleDescription(
-        "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível.",
+        "IA não configurada. O texto proposto continua disponível.",
       ),
     )
     expect(botao).toBeDisabled()
@@ -443,7 +443,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     const botao = screen.getByRole("button", { name: "Redigir com IA" })
     await waitFor(() =>
       expect(botao).toHaveAccessibleDescription(
-        "A IA não está liberada para esta entidade. Fale com o administrador da plataforma.",
+        "A IA não está liberada para esta entidade. Fale com o administrador.",
       ),
     )
     expect(botao).toBeDisabled()
@@ -477,7 +477,7 @@ describe("a redação pela IA (ADR-124 do back-end)", () => {
     const botao = screen.getByRole("button", { name: "Redigir com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     expect(botao).toHaveAccessibleDescription(
-      "A IA redige os itens 3 e 6 citando só o que está nos vícios, na sua nota e nas normas do acervo.",
+      "A IA redige os itens 3 e 6 só com os vícios, a sua nota e as normas.",
     )
     await userEvent.click(botao)
 
@@ -649,7 +649,7 @@ describe("o digitado e não confirmado sobrevive à atualização da página (de
 
     montar()
     await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${PROPOSTO} Fim.`))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:arquivamento:${PROCESSO}`)).toBeNull()
   })

@@ -252,7 +252,7 @@ function PainelQuantidades({
           )}
           {alternativas.isError && (
             <InfoBanner tone="warning">
-              Não foi possível carregar a solução escolhida, e a memória depende dela. Recarregue a página.
+              Não foi possível carregar a solução escolhida. Recarregue a página.
             </InfoBanner>
           )}
         </div>
@@ -960,8 +960,7 @@ export function PainelATA({ processoId, onFechar }: { processoId: string; onFech
         <div className="min-w-0 flex-1 basis-64">
           <h4 className="m-0 font-display text-md font-bold text-text-1">Aderir a uma Ata</h4>
           <p className="m-0 mt-1 text-sm text-text-3">
-            A IA lê a ata, compara com os itens do processo, e a alternativa é criada com o que você conferir. Ainda não
-            tem uma? Use Buscar Compras Parecidas.
+            A IA lê a ata e compara com os itens do processo. Ainda não tem uma? Use Buscar Compras Parecidas.
           </p>
         </div>
         <Button size="sm" variant="ghost" onClick={onFechar}>

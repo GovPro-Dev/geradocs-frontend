@@ -272,10 +272,7 @@ export function CadastroDeServidor({
           Cancelar
         </Button>
         <p id={motivoId} className="sr-only">
-          Nome, CPF válido, e-mail válido e a entidade são obrigatórios, e cada
-          campo preenchido precisa estar no formato indicado. A entidade precisa
-          ter vaga no limite de usuários do plano. A senha é sorteada pelo
-          sistema e aparece depois de cadastrar.
+          Informe nome, CPF, e-mail e entidade com vaga no plano. A senha aparece depois de cadastrar.
         </p>
         <Button disabled={salvando || !podeSalvar} ariaDescribedBy={motivoId} onClick={salvar}>
           {salvando ? "Salvando..." : "Cadastrar"}

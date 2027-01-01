@@ -386,7 +386,7 @@ describe("novo processo: o digitado e não criado (decisão 150)", () => {
     cleanup()
 
     renderizar(<NovoProcesso />)
-    expect(await screen.findByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(await screen.findByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     // No primeiro passo, com a modalidade já escolhida: segue sem escolher de novo.
     await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
     expect(await screen.findByLabelText("Número do Processo no Órgão")).toHaveValue("004321/2025")
@@ -409,7 +409,7 @@ describe("novo processo: o digitado e não criado (decisão 150)", () => {
 
     renderizar(<NovoProcesso />)
     await userEvent.click(await screen.findByRole("button", { name: "Descartar o recuperado" }))
-    expect(screen.queryByText("Recuperamos o que você digitou aqui e não salvou.")).not.toBeInTheDocument()
+    expect(screen.queryByText("Recuperamos o que você não salvou.")).not.toBeInTheDocument()
     // Sem necessidade escrita nem caminho, só há o que escrever e o que analisar.
     expect(screen.queryByRole("button", { name: /Continuar/ })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Ver o Caminho" })).toBeDisabled()
@@ -459,7 +459,7 @@ describe("novo processo: a tela não abre com erro", () => {
     renderizar(<NovoProcesso />)
     await irParaIdentificacao()
 
-    expect(screen.queryByText(/para continuar\.$/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Arquivo não reconhecido\./)).not.toBeInTheDocument()
     expect(
       screen.getByText("Falta preencher: Secretaria Requisitante, Descrição do Processo e DFD ou Objeto da Demanda."),
     ).toBeVisible()

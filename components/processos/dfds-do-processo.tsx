@@ -249,7 +249,7 @@ function RegistrarDfd({
       </div>
 
       <div className="mt-3">
-        <FormField label="Situação-Problema" hint="Descreva o problema concreto observado pela unidade. Não antecipe justificativas ou impactos que ainda não foram apurados.">
+        <FormField label="Situação-Problema" hint="Descreva o problema concreto, sem antecipar justificativas ou impactos.">
           <Textarea value={problema} onChange={(e) => setProblema(e.target.value)} rows={3} />
         </FormField>
         <MelhorarRedacao

@@ -66,7 +66,7 @@ describe("dispensa de seção", () => {
 
     montar()
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Item único."))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem("geradocs:rascunho:dispensa:p-1:ETP:7")).toBeNull()
     cleanup()

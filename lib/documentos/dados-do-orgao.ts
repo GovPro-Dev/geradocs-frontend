@@ -36,8 +36,8 @@ export function origemDoDado(dado: DadoDoOrgao): string {
 /** Por que o "Gerar com as Respostas" não segue agora; nulo quando segue. */
 export function motivoParaNaoUsar(estado: EstadoDaIa, orientacao: string): string | null {
   if (estado === "verificando") return "Verificando a IA..."
-  if (estado === "sem-modelo") return "Nenhum modelo de IA configurado nesta instalação."
-  if (estado === "sem-teto") return "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+  if (estado === "sem-modelo") return "IA não configurada."
+  if (estado === "sem-teto") return "A IA não está liberada para esta entidade. Fale com o administrador."
   const passou = -sobraDaOrientacao(orientacao)
   return passou > 0
     ? `As respostas e a orientação passam ${passou} do limite de ${LIMITE_DA_ORIENTACAO} caracteres. Encurte-as.`

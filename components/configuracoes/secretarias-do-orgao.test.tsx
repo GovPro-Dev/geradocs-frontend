@@ -272,7 +272,7 @@ describe("editar secretaria", () => {
       expect(reaberto.getByRole("textbox", { name: /Nome da secretaria/ })).toHaveValue("Secretaria de Cultura"),
     )
     expect(reaberto.getByRole("textbox", { name: "CPF do secretário" })).toHaveValue("")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(reaberto.getByRole("button", { name: "Cancelar" }))
     expect(guardado()).toEqual([])
   })

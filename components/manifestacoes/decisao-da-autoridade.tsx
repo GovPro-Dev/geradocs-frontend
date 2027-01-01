@@ -74,7 +74,7 @@ export function DecisaoDaAutoridade({
             Decisão da Autoridade
           </h2>
           <p className="m-0 mt-0.5 text-sm text-text-3">
-            Registra o que a autoridade decidiu diante do despacho de sugestão, com a manifestação que traz a decisão.
+            Registra o que a autoridade decidiu, com a manifestação que traz a decisão.
           </p>
         </div>
         {podeRegistrar && !registrando && (
@@ -180,8 +180,7 @@ function Registro({
     return (
       <div className="flex flex-col gap-3 rounded-md border border-border p-4">
         <InfoBanner tone="info">
-          Anexe a manifestação do tipo Homologação ou decisão da autoridade com o que a autoridade decidiu para registrar
-          o desfecho.
+          Para registrar o desfecho, anexe a manifestação do tipo Homologação ou decisão da autoridade.
         </InfoBanner>
         <Button size="sm" variant="ghost" className="self-end" onClick={onFechar}>
           Fechar
@@ -226,8 +225,7 @@ function Registro({
 
       {desfecho !== null && encerraOProcesso(desfecho) && (
         <InfoBanner tone="warning">
-          O processo será encerrado como {ROTULO_DO_DESFECHO[desfecho].toLowerCase()} e não poderá ser reaberto. Se o
-          registro for engano, ele pode ser desfeito com o motivo.
+          O processo será encerrado como {ROTULO_DO_DESFECHO[desfecho].toLowerCase()} e não poderá ser reaberto. Registro por engano pode ser desfeito, com o motivo.
         </InfoBanner>
       )}
 
@@ -348,7 +346,7 @@ function Desfazer({ processoId, registro, onFechar }: { processoId: string; regi
       </FormField>
       <p className="m-0 text-sm text-text-3">
         {registro.encerra
-          ? "O processo volta à elaboração e ao arquivamento sugerido. O registro fica no histórico."
+          ? "O processo volta à elaboração. O registro fica no histórico."
           : "O processo volta ao arquivamento sugerido. O registro fica no histórico."}
       </p>
       <div className="flex flex-wrap items-center justify-end gap-2">

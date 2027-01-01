@@ -21,8 +21,8 @@ import type { AlternativaProposta } from "@/lib/api/procurement-client"
 
 const MOTIVO_DA_IA: Record<EstadoDaIa, string> = {
   verificando: "Verificando a IA...",
-  "sem-modelo": "Nenhum modelo de IA configurado nesta instalação.",
-  "sem-teto": "A IA não está liberada para esta entidade. Fale com o administrador da plataforma.",
+  "sem-modelo": "IA não configurada.",
+  "sem-teto": "A IA não está liberada para esta entidade. Fale com o administrador.",
   disponivel: "A IA lê o objeto e os itens do DFD. O que você já registrou não muda.",
 }
 
@@ -62,7 +62,7 @@ export function AlternativasPropostas({ processoId }: { processoId: string }) {
             Alternativas Propostas pela IA
           </h3>
           <p className="mb-0 mt-1 text-base text-text-muted">
-            São hipóteses para você avaliar, e não pesquisa feita. Só entram no levantamento as que você aceitar.
+            São hipóteses, não pesquisa feita. Só entram as que você aceitar.
           </p>
         </div>
         <Button

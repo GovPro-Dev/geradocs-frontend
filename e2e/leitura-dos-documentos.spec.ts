@@ -268,7 +268,7 @@ test("sem texto, falha com nova tentativa, DOCX sem página e a peça com espéc
   await expect(page.getByRole("button", { name: /Continuar/ })).toBeDisabled()
   await page.getByRole("button", { name: /^Tipo de digitalizado\.pdf/ }).click()
   await page.getByRole("option", { name: "Documento de Formalização de Demanda (DFD)" }).click()
-  await expect(page.getByText(/Sem texto para ler, como num PDF digitalizado/)).toBeVisible()
+  await expect(page.getByText(/Arquivo sem texto para ler\./)).toBeVisible()
 
   await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf"))
   const etp = linha(page, "ETP, versão 1 de 1: etp.pdf")

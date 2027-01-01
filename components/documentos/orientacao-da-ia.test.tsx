@@ -88,7 +88,7 @@ describe("orientação à IA", () => {
   it("sem IA disponível, ou fora do editor, não há campo", async () => {
     comIa(false)
     renderizar(<ComOrientacao />)
-    expect(await screen.findByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument()
+    expect(await screen.findByText(/IA não configurada\./)).toBeInTheDocument()
     expect(screen.queryByRole("textbox", { name: "Orientação para a IA (opcional)" })).not.toBeInTheDocument()
   })
 

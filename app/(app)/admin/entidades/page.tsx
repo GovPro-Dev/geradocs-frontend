@@ -217,8 +217,7 @@ export default function AdminEntidades() {
               Cancelar
             </Button>
             <p id="motivo-criar-entidade" className="sr-only">
-              O nome da entidade é obrigatório e precisa ter letras, sem símbolos como dois-pontos ou sublinhado.
-              O limite de usuários é obrigatório, de 1 a 999.
+              Informe o nome, com letras e sem símbolos, e o limite de usuários, de 1 a 999.
             </p>
             <Button
               disabled={criar.isPending || !podeSalvar}

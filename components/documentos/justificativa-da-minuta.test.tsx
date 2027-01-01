@@ -98,7 +98,7 @@ describe("justificativa da minuta", () => {
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: "Justificativa da Alteração" })).toHaveValue("Lei municipal."),
     )
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Salvar Justificativa" }))
     await waitFor(() => expect(pedidos).toHaveLength(1))
     await waitFor(() =>

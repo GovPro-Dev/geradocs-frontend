@@ -30,8 +30,8 @@ export function RascunhoRecuperado({
     <InfoBanner tone={recuperado === "mesma-base" ? "info" : "warning"} className={className}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span>
-          Recuperamos o que você digitou aqui e não salvou.
-          {recuperado === "outra-base" && " O texto salvo mudou depois disso: confira antes de salvar."}
+          Recuperamos o que você não salvou.
+          {recuperado === "outra-base" && " O texto salvo mudou depois: confira."}
         </span>
         <Button variant="ghost" size="sm" onClick={onDescartar}>
           Descartar o recuperado

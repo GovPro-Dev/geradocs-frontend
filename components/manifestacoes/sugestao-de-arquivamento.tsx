@@ -89,7 +89,7 @@ export function SugestaoDeArquivamento({
             Despacho de Sugestão de Arquivamento
           </h2>
           <p className="m-0 mt-0.5 text-sm text-text-3">
-            Leva à autoridade os vícios que a retificação não resolve e as orientações para o processo novo.
+            Leva à autoridade os vícios que a retificação não resolve.
           </p>
         </div>
         {podeRedigir && !redigindo && (
@@ -101,13 +101,12 @@ export function SugestaoDeArquivamento({
 
       {!recomecar && (
         <InfoBanner tone="info">
-          O caminho vigente não é Recomeçar. As versões continuam baixáveis; para redigir outra, escolha Recomeçar em
-          Avaliar Caminho.
+          Para redigir outra versão, escolha Recomeçar em Avaliar Caminho. As atuais continuam baixáveis.
         </InfoBanner>
       )}
       {recomecar && semVicio && !somenteLeitura && (
         <InfoBanner tone="info">
-          Não há apontamento aberto de manifestação: sem vício, não há o que sugerir à autoridade.
+          Sem apontamento aberto, não há o que sugerir à autoridade.
         </InfoBanner>
       )}
 
@@ -176,8 +175,7 @@ function Redacao({ processoId, onFechar }: { processoId: string; onFechar: () =>
           Texto do despacho
         </label>
         <p className="m-0 text-sm text-text-3">
-          Proposto com o quadro do caminho e {vicios(total)}, item a item. Os trechos entre colchetes são seus:
-          preencha antes de confirmar, o arquivo sai com este texto.
+          Proposto com o quadro do caminho e {vicios(total)}, item a item. Preencha os trechos entre colchetes: o arquivo sai com este texto.
         </p>
         <RedigirComIa
           processoId={processoId}
@@ -276,10 +274,10 @@ function RedigirComIa({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível."
+        ? "IA não configurada. O texto proposto continua disponível."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA redige os itens 3 e 6 citando só o que está nos vícios, na sua nota e nas normas do acervo."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA redige os itens 3 e 6 só com os vícios, a sua nota e as normas."
   // O limite do plano abre o aviso próprio (ADR 109): repetir aqui seria dizer a mesma coisa duas vezes.
   const erro = redigir.isError && !ehLimiteDaIa(redigir.error) ? redigir.error : null
 
@@ -321,8 +319,7 @@ function RedigirComIa({
   return (
     <section aria-label="Redigir com IA" className="flex flex-col gap-2.5 rounded-md border border-border bg-ice p-3.5">
       <p className="m-0 text-sm text-text-2">
-        Vão à IA {vicios(total)}, o quadro do caminho, a sua nota e a avaliação seguida. Ela redige só os itens 3 e 6;
-        o resto é da plataforma. O texto que voltar substitui o da caixa.
+        Vão à IA {vicios(total)}, o quadro do caminho, a sua nota e a avaliação seguida. O texto que voltar substitui os itens 3 e 6 da caixa.
       </p>
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
         <Checkbox
@@ -333,7 +330,7 @@ function RedigirComIa({
         />
         <span>
           Estou ciente de que os vícios, o quadro, a minha nota e os dados do processo vão para a IA de um terceiro.
-          CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
         </span>
       </label>
       {erro && <ValidationMsg type="error" msg={erro.message} />}

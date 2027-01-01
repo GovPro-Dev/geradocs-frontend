@@ -113,7 +113,7 @@ describe("conferência da dispensa", () => {
   describe("enquanto o ato do exercício não é localizado (ADR-093)", () => {
     const anterior = { fiscalYear: 2027, limitYear: 2026, limitFromEarlierYear: true }
     const ressalva =
-      "Limite de 2026 (Decreto nº 12.807/2025). O ato de atualização de 2027 ainda não foi localizado; quando for, o limite é trocado sozinho."
+      "Limite de 2026 (Decreto nº 12.807/2025). O ato de atualização de 2027 ainda não foi localizado. O limite se atualiza sozinho."
 
     it("dentro do limite anterior, confirma e mostra a ressalva", async () => {
       comConferencia(anterior)

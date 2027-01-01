@@ -14,7 +14,7 @@ export function PrecosAntigosDaSecao({ secao }: { secao: SecaoDocumento }) {
   if (!secao.precosDesatualizados || somenteLeitura) return null
   return (
     <LinhaDeAtencao>
-      A pesquisa de preços mudou desde que esta seção foi escrita. Preencha de novo ou confira o texto.
+      A pesquisa de preços mudou. Preencha de novo ou confira o texto.
     </LinhaDeAtencao>
   )
 }
@@ -34,9 +34,7 @@ export function SecoesComPrecosAntigos({
   return (
     <section aria-label="Seções com preços antigos">
       <LinhaDeAtencao>
-        A pesquisa de preços mudou desde que{" "}
-        {antigas.length === 1 ? "esta seção foi escrita" : "estas seções foram escritas"}. Preencha de novo ou confira o
-        texto.
+        A pesquisa de preços mudou. Preencha de novo ou confira o texto.
         <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
           {antigas.map((secao) => (
             <li key={secao.id} className="flex flex-wrap items-center justify-between gap-x-3">

@@ -46,7 +46,7 @@ export function documentosConsultados({ evidence }: { evidence: readonly { sourc
 export function avisoDaGeracao(antes: string, depois: string): string {
   const normalizar = (texto: string) => texto.replace(/\r/g, "").replace(/\n\s*\n/g, "\n").trim()
   if (normalizar(antes) !== "" && normalizar(antes) === normalizar(depois)) {
-    return "A IA não encontrou o que mudar: o texto da seção ficou como estava."
+    return "A IA não encontrou o que mudar."
   }
   return "Rascunho gerado. Revise os fatos e as lacunas antes de salvar."
 }

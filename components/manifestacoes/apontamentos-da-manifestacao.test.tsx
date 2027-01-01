@@ -262,7 +262,7 @@ describe("a lista", () => {
   it("arquivo sem texto e sem transcrição avisa e não deixa registrar", async () => {
     comTexto("", true)
     renderizarLista([])
-    expect(await screen.findByText(/não tem texto\. Cole a transcrição/)).toBeInTheDocument()
+    expect(await screen.findByText(/Arquivo sem texto\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Novo Apontamento" })).not.toBeInTheDocument()
   })
 
@@ -301,7 +301,7 @@ describe("registrar", () => {
 
     await userEvent.type(screen.getByLabelText(/Resumo/), "Incluir a memória de cálculo")
     await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "inclusao da justificativa do quantitativo")
-    expect(screen.getByText(/O trecho não está no texto da manifestação/)).toBeInTheDocument()
+    expect(screen.getByText(/Trecho não encontrado na manifestação\./)).toBeInTheDocument()
     expect(registrar).toBeDisabled()
 
     await userEvent.clear(screen.getByLabelText(/Trecho da Manifestação/))
@@ -309,7 +309,7 @@ describe("registrar", () => {
     await userEvent.type(screen.getByLabelText(/Trecho da Manifestação/), "inclusão da justificativa do quantitativo")
     await userEvent.type(screen.getByLabelText(/Página/), "1a")
     await userEvent.click(screen.getByRole("checkbox", { name: /Condiciona o seguimento/ }))
-    expect(screen.queryByText(/O trecho não está no texto/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Trecho não encontrado na manifestação\./)).not.toBeInTheDocument()
     expect(screen.getByText("Escolha o documento primeiro.")).toBeInTheDocument()
     await userEvent.click(registrar)
 
@@ -643,7 +643,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
     renderizarLista([])
     await waitFor(() => expect(screen.getByLabelText(/Resumo/)).toHaveValue("Incluir a memória"))
     expect(screen.getByLabelText(/Página/)).toHaveValue("7")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Descartar o recuperado" }))
     expect(screen.getByLabelText(/Resumo/)).toHaveValue("")
@@ -685,7 +685,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
     renderizarLista([apontamento({ documentoAlvo: "ETP" })])
     await waitFor(() => expect(screen.getByLabelText(/^Nota/)).toHaveValue("Feito na versão 3."))
     expect(screen.getByLabelText(/Versão que Atendeu/)).toHaveValue("3")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await screen.findByRole("button", { name: "Novo Apontamento" })
   })
 
@@ -698,7 +698,7 @@ describe("o digitado e não salvo sobrevive à atualização da página (decisã
 
     renderizarLista([apontamento({ resumo: "Incluir a memória de cálculo do quantitativo", versao: 1 })])
     await waitFor(() => expect(screen.getByLabelText(/Resumo/)).toHaveValue("Incluir a memória de cálculo e a pesquisa"))
-    expect(screen.getByText(/O texto salvo mudou depois disso: confira antes de salvar\./)).toBeInTheDocument()
+    expect(screen.getByText(/O texto salvo mudou depois: confira\./)).toBeInTheDocument()
     await screen.findByRole("button", { name: "Novo Apontamento" })
   })
 })

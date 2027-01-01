@@ -70,7 +70,7 @@ export function ProntidaoDoOrgao() {
           <SecaoDaPagina
             id="opcionais"
             titulo="Opcionais"
-            descricao="Use se quiser. Não contam como pendência."
+            descricao="Não contam como pendência."
           >
             <Progresso itens={painel.opcionais} rotulo="Itens opcionais prontos" />
             <Lista rotulo="Itens opcionais">{linhas(painel.opcionais)}</Lista>
@@ -139,7 +139,7 @@ export function ProntidaoNosPadroes() {
               )}
               <div>
                 <h3 className="m-0 mb-1 text-md font-bold text-text-1">Opcionais</h3>
-                <p className="m-0 mb-2 text-sm text-text-3">Use se quiser. Não contam como pendência.</p>
+                <p className="m-0 mb-2 text-sm text-text-3">Não contam como pendência.</p>
                 <Progresso itens={painel.opcionais} rotulo="Itens opcionais prontos" />
                 <Lista rotulo="Itens opcionais">
                   {painel.opcionais.map((item) => (

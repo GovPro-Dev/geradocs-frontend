@@ -119,7 +119,7 @@ export function ConferenciaNoTexto({ texto, children }: { texto: string; childre
                 <strong>
                   Trecho {emOrdem.indexOf(atual) + 1} de {emOrdem.length}:
                 </strong>{" "}
-                a IA propôs, e não está no processo. Está certo?
+                a IA propôs e não está no processo. Está certo?
                 <span className="sr-only"> {atual}</span>
               </span>
             )}

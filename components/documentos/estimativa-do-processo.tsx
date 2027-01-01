@@ -279,8 +279,7 @@ export function EstimativaDoProcesso({
 
       {formaDesconhecida && (
         <p className="m-0 text-xs text-text-muted">
-          Esta versão da tela não conhece a forma de cálculo declarada no processo. Recarregue a página para
-          atualizar.
+          Recarregue a página para ver a forma de cálculo declarada.
         </p>
       )}
 

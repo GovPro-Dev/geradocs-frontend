@@ -67,7 +67,7 @@ test("no assistente: os arquivos que, somados, não cabem não criam o processo"
   await page.getByLabel("Arquivos do processo").setInputFiles([PDF("tr-v1.pdf", 300 * 1024), PDF("tr-v2.pdf", 300 * 1024)])
   await expect(
     page.getByText(
-      "Os documentos de fora somam 1,2 MB, e restam 1 MB de 2 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
+      "Os documentos de fora somam 1,2 MB, e restam 1 MB de 2 MB no espaço do órgão. Fale com o administrador.",
     ),
   ).toBeVisible()
   await expect(continuar).toBeDisabled()
@@ -99,7 +99,7 @@ test("na capa: o arquivo que não cabe é barrado antes do envio", async ({ page
   await painel.locator('input[type="file"]').setInputFiles(PDF("etp.pdf", 600 * 1024))
   await expect(
     painel.getByText(
-      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 512 KB de 2 MB. Fale com o administrador da plataforma para ampliar o limite.",
+      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 512 KB de 2 MB. Fale com o administrador.",
     ),
   ).toBeVisible()
   await expect(painel.getByRole("button", { name: "Anexar" })).toBeDisabled()

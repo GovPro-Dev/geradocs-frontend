@@ -137,8 +137,7 @@ export function UsuariosDoOrgao() {
         )}
         {lotada && entidadeComVagas?.limiteUsuarios !== undefined && (
           <p id="motivo-limite-de-usuarios" className="m-0 border-b border-border-soft px-5 py-3 text-sm text-text-3">
-            {avisoDeLimiteAtingido(entidadeComVagas.limiteUsuarios)} Para cadastrar, desative um usuário
-            ou peça ao administrador da plataforma para ampliar o limite.
+            {avisoDeLimiteAtingido(entidadeComVagas.limiteUsuarios)} Desative um usuário ou peça mais vagas ao administrador.
           </p>
         )}
         {servidores.isPending && <SkeletonRows rows={4} />}

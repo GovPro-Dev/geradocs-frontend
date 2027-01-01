@@ -470,7 +470,7 @@ export default function Documentos() {
         <div className="flex-[1_1_260px]">
           <h3 className="m-0 mb-1.5 font-display text-md font-extrabold text-on-dark">Gerar Novo Documento</h3>
           <p className="m-0 text-base text-on-dark-60">
-            Os documentos são elaborados no processo. Abra um processo para elaborar e gerar os documentos dele.
+            Os documentos são feitos dentro do processo. Abra um para começar.
           </p>
         </div>
         <button

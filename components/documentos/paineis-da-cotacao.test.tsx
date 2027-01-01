@@ -84,7 +84,7 @@ const PROCESSO_ENCERRADO = "O processo está encerrado. Reabra-o para alterar a 
 const ABRIR_O_PROCESSO = "Abrir o Processo";
 
 /** As duas etiquetas do total: completo e parcial, pelo completo que o servidor da API mandou. */
-const VALOR_COMPLETO = "É este valor que embasa a estimativa do ETP e do TR";
+const VALOR_COMPLETO = "Embasa a estimativa do ETP e do TR";
 const VALOR_PARCIAL = "Parcial: há item da demanda sem preço de referência";
 
 /** A frase da demanda sem itens, a mesma dos painéis de quantidades e de valor. */
@@ -401,7 +401,7 @@ describe("fornecedores e fontes consultadas", () => {
 
     expect((await linhaDe(comCatmat)).getByText("Parâmetro prioritário · Art. 23, § 1º, I")).toBeInTheDocument();
     expect(screen.queryByText("Outra fonte")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nenhuma fonte dos incisos I e II/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço de sistema oficial ou contratação similar \(Art\. 23, § 1º, I e II, Lei 14\.133\/21\)\./)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -430,7 +430,7 @@ describe("fornecedores e fontes consultadas", () => {
     renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     expect(
-      await screen.findByText(/Nenhuma fonte dos incisos I e II do Art\. 23, § 1º, Lei 14\.133\/21/),
+      await screen.findByText(/Nenhum preço de sistema oficial ou contratação similar \(Art\. 23, § 1º, I e II, Lei 14\.133\/21\)\./),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Parâmetro prioritário/)).not.toBeInTheDocument();
     expect(screen.queryByText(/IN SEGES/)).not.toBeInTheDocument();
@@ -445,7 +445,7 @@ describe("fornecedores e fontes consultadas", () => {
     renderizarPainel(PainelDasFontes, FONTES_CONSULTADAS);
 
     expect(await screen.findByText(SIMILARES)).toBeInTheDocument();
-    expect(screen.queryByText(/Nenhuma fonte dos incisos I e II/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço de sistema oficial ou contratação similar \(Art\. 23, § 1º, I e II, Lei 14\.133\/21\)\./)).not.toBeInTheDocument();
   });
 
   it("sem coleta, manda registrar em vez de pedir uma lista digitada à parte", async () => {
@@ -703,7 +703,7 @@ describe("preços coletados", () => {
 
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
     await waitFor(() => expect(screen.getByLabelText(/Preço Obtido/)).toHaveValue("2.490"));
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument();
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull();
     expect(screen.queryByLabelText(/Preço Obtido/)).not.toBeInTheDocument();
@@ -1229,7 +1229,7 @@ describe("preço importado de base pública", () => {
     [{ checkStatus: "CANCELLED", resultStatus: "Compra suspensa" }, "Compra suspensa", true],
     [
       { checkStatus: "CONFIRMED", marks: ["SITUATION_NOT_CHECKED"] },
-      "Resultado confirmado. O PNCP não informou se a compra ainda vale: reconfira.",
+      "Resultado confirmado. Reconfira se a compra ainda vale.",
       true,
     ],
   ])("a situação da compra na linha: %o (decisão 183)", async (extras, texto, reconfere) => {
@@ -1698,7 +1698,7 @@ describe("análise crítica", () => {
 
     const aviso = await screen.findByText(/Há preços que destoam da mediana/);
     expect(aviso).toHaveTextContent(
-      "Mantenha-os, justificando nesta seção, ou desconsidere-os com o motivo em Preços Coletados.",
+      "Justifique aqui ou desconsidere em Preços Coletados.",
     );
   });
 
@@ -2042,7 +2042,7 @@ describe("metodologia e preço de referência", () => {
     const total = screen.getByText(/Preço de referência total/);
     expect(total).toHaveTextContent("R$ 99.583,13");
     expect(total).toHaveTextContent("Média dos preços obtidos");
-    expect(screen.getByText("É este valor que embasa a estimativa do ETP e do TR")).toBeInTheDocument();
+    expect(screen.getByText("Embasa a estimativa do ETP e do TR")).toBeInTheDocument();
     // A tela não refaz a conta do servidor.
     expect(screen.queryByText("R$ 97.933,33")).not.toBeInTheDocument();
     expect(screen.queryByText("R$ 1.643,12")).not.toBeInTheDocument();
@@ -2080,7 +2080,7 @@ describe("metodologia e preço de referência", () => {
     expect(total).not.toHaveTextContent(/dos preços obtidos/);
     expect(screen.getByText(VALOR_COMPLETO)).toBeInTheDocument();
     // A forma já está declarada: a tela não a pede de novo, nem mostra as três formas no lugar do preço.
-    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Mediana" })).not.toBeInTheDocument();
 
     // A memória sai com os números do servidor, sem pedir a declaração e sem nomear a forma.
@@ -2098,7 +2098,7 @@ describe("metodologia e preço de referência", () => {
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     expect(
-      await screen.findByText("Declare a forma de cálculo abaixo para apurar o preço de referência."),
+      await screen.findByText("Declare abaixo a forma de cálculo."),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((coluna) => coluna.textContent)).toEqual([
       "Item",
@@ -2116,7 +2116,7 @@ describe("metodologia e preço de referência", () => {
     ]);
     // Nenhuma média é assumida: sem a forma de cálculo não há total, nem o zero que o servidor manda.
     expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Embasa a estimativa do ETP e do TR/)).not.toBeInTheDocument();
     expect(screen.queryByText("R$ 97.940,00")).not.toBeInTheDocument();
     expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
   });
@@ -2132,7 +2132,7 @@ describe("metodologia e preço de referência", () => {
     comPrecoDeReferencia(() => (gravadas.at(-1)?.method === "LOWEST" ? peloMenor : referenciaSemMetodoApi()));
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
-    expect(await screen.findByText(/Declare a forma de cálculo abaixo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Declare abaixo a forma de cálculo\./)).toBeInTheDocument();
     // A escolha vale para os três documentos, e a tela diz isso.
     expect(await screen.findByText(/Vale para Cotação, ETP e TR/)).toBeInTheDocument();
 
@@ -2143,7 +2143,7 @@ describe("metodologia e preço de referência", () => {
     expect(await screen.findAllByText("R$ 2.000,00")).toHaveLength(2);
     expect(await celulasDaLinha(/Papel A4/)).toEqual(["Papel A4", "R$ 20,00", "100,00", "R$ 2.000,00"]);
     expect(screen.getByText(/Preço de referência total/)).toHaveTextContent("Menor dos preços obtidos");
-    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument();
     expect(gravadas).toEqual([{ method: "LOWEST", source: null }]);
   });
 
@@ -2223,7 +2223,7 @@ describe("metodologia e preço de referência", () => {
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     expect(await screen.findByText(VALOR_PARCIAL)).toBeInTheDocument();
-    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Embasa a estimativa do ETP e do TR/)).not.toBeInTheDocument();
   });
 
   it("com divergência na demanda e todo item apurado, o servidor manda completo e a tela mostra o total sem 'Parcial'", async () => {
@@ -2256,7 +2256,7 @@ describe("metodologia e preço de referência", () => {
     expect(screen.getAllByText(/Parcial/)).toHaveLength(1);
     expect(screen.getByText(VALOR_PARCIAL)).toBeInTheDocument();
     expect(screen.queryByText(/pendência por resolver/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Embasa a estimativa do ETP e do TR/)).not.toBeInTheDocument();
   });
 
   it("sem item na demanda e com preço de item que saiu dela, diz onde cadastrar e não mostra total nem 'Parcial'", async () => {
@@ -2274,7 +2274,7 @@ describe("metodologia e preço de referência", () => {
     expect(await screen.findByText(SEM_ITENS_NA_DEMANDA)).toBeInTheDocument();
     expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/embasa a estimativa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Embasa a estimativa do ETP e do TR/)).not.toBeInTheDocument();
     expect(screen.queryByText("R$ 0,00")).not.toBeInTheDocument();
     // Há preço coletado, do item que saiu da demanda: a tela não manda registrar mais um.
     expect(screen.queryByText(/Nenhum preço coletado/)).not.toBeInTheDocument();
@@ -2291,7 +2291,7 @@ describe("metodologia e preço de referência", () => {
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     expect(await screen.findByText(SEM_ITENS_NA_DEMANDA)).toBeInTheDocument();
-    expect(screen.queryByText(/Declare a forma de cálculo abaixo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument();
     expect(screen.queryByText(/Preço de referência total/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Parcial/)).not.toBeInTheDocument();
   });
@@ -2427,8 +2427,8 @@ describe("metodologia e preço de referência", () => {
   });
 
   describe("sem forma de cálculo declarada", () => {
-    const SEM_FORMA = "A forma de cálculo não foi declarada. Sem ela não há preço de referência.";
-    const DECLARE_ABAIXO = "Declare a forma de cálculo abaixo para apurar o preço de referência.";
+    const SEM_FORMA = "Sem a forma de cálculo não há preço de referência.";
+    const DECLARE_ABAIXO = "Declare abaixo a forma de cálculo.";
 
     it("processo encerrado que reabre: o aviso do encerrado fica no lugar do pedido, com o caminho de reabrir", async () => {
       // Regressão: a seção mandava declarar "abaixo", e com o processo encerrado não há campo abaixo.
@@ -2740,7 +2740,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
       "(IN 65/2021, art. 5º, § 1º)",
     );
     // O aviso genérico de antes da conferência não aparece junto.
-    expect(screen.queryByText(/Se o regulamento do órgão as preferir/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço de sistema oficial ou contratação similar \(Art\. 23, § 1º, I e II, Lei 14\.133\/21\)\./)).not.toBeInTheDocument();
     const salvar = screen.getByRole("button", { name: "Salvar Justificativa" });
     expect(salvar).toBeDisabled();
     expect(salvar).toHaveAccessibleDescription("Escreva a justificativa para salvar.");
@@ -3271,7 +3271,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
         "Sem atualização",
       );
       // Com a atualização dispensada, a frase não promete valor atualizado.
-      expect(screen.getByText(/Sem atualização, eles entram no cálculo como vieram da fonte\./)).toBeInTheDocument();
+      expect(screen.getByText(/Sem atualização, valem como vieram da fonte\./)).toBeInTheDocument();
       expect(screen.queryByText(/O valor atualizado é o que entra no cálculo/)).not.toBeInTheDocument();
       await userEvent.type(screen.getByRole("textbox", { name: "Justificativa" }), "Preços de ata vigente");
       await userEvent.click(screen.getByRole("button", { name: "Salvar Justificativa" }));
@@ -3317,7 +3317,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
 
     expect(
-      await screen.findByText("Não foi possível conferir a pesquisa de preços. A versão final é conferida pelo servidor."),
+      await screen.findByText("Não foi possível conferir a pesquisa de preços agora. Ela é conferida ao gerar."),
     ).toBeInTheDocument();
     expect(screen.getByText(/Preço de referência total/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sim" })).not.toBeInTheDocument();

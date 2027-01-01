@@ -103,7 +103,7 @@ function Escolhas({ processoId, modalidade, documentos, somenteLeitura, gravadas
           <strong>Escolhas do edital e da ata.</strong>{" "}
           {resumo.length > 0
             ? `${resumo.join(". ")}.`
-            : "Nenhuma informada. São opcionais: sem elas, a IA deixa os colchetes para completar."}
+            : "Opcionais. Sem elas, a IA deixa colchetes para completar."}
         </p>
         {!somenteLeitura && !aberto && (
           <Button

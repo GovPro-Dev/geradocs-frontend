@@ -354,7 +354,7 @@ describe("o envio e o desfecho", () => {
     abrir()
 
     await clicar("Não Respondeu")
-    expect(screen.getByText(/Você pode registrar agora e seguir/)).toBeInTheDocument()
+    expect(screen.getByText(/Registre agora: a resposta que chegar depois ainda entra\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /O Que Houve/ }))
     await userEvent.click(await screen.findByRole("option", { name: "Declinou de cotar" }))
     await digitar("Observação do desfecho", "Sem estoque")
@@ -370,7 +370,7 @@ describe("o envio e o desfecho", () => {
     abrir()
     expect(await screen.findByText("Prazo Vencido")).toBeInTheDocument()
     await clicar("Não Respondeu")
-    expect(screen.queryByText(/Você pode registrar agora e seguir/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Registre agora: a resposta que chegar depois ainda entra\./)).not.toBeInTheDocument()
   })
 
   it.each([
@@ -543,8 +543,8 @@ describe("a sugestão de fornecedores", () => {
   })
 
   it.each([
-    [HttpResponse.json({ indexEmpty: true, suppliers: [] }), /ainda não foram carregadas/],
-    [HttpResponse.json({ indexEmpty: false, suppliers: [] }), /Não vieram vencedores de compras parecidas/],
+    [HttpResponse.json({ indexEmpty: true, suppliers: [] }), /Compras do PNCP indisponíveis/],
+    [HttpResponse.json({ indexEmpty: false, suppliers: [] }), /Nenhum vencedor de compra parecida em 12 meses\./],
     [HttpResponse.json(problema(400, "Falhou a sugestão."), { status: 400 }), /Falhou a sugestão/],
   ])("sem o que sugerir, diz o motivo e segue", async (resposta, frase) => {
     comDemanda([ITENS[0]!])
@@ -572,8 +572,8 @@ describe("a sugestão enquanto o PNCP responde (§210)", () => {
     await clicar("Novo Pedido")
     await clicar("Sugerir Fornecedores")
     await waitFor(() => expect(vezes).toBe(1))
-    expect(screen.queryByText(/Não vieram vencedores/)).not.toBeInTheDocument()
-    expect(await screen.findByText(/Não vieram vencedores/, {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.queryByText(/Nenhum vencedor de compra parecida em 12 meses\./)).not.toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum vencedor de compra parecida em 12 meses\./, {}, { timeout: 8000 })).toBeInTheDocument()
     expect(vezes).toBe(2)
   }, 15_000)
 })

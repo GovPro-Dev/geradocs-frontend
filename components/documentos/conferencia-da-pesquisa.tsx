@@ -301,7 +301,7 @@ export function NormaDoProcesso({ processoId, somenteLeitura }: { processoId: st
   if (conferencia.isError) {
     return (
       <p className="m-0 text-sm text-tint-danger-fg">
-        Não foi possível conferir a pesquisa de preços. A versão final é conferida pelo servidor.
+        Não foi possível conferir a pesquisa de preços agora. Ela é conferida ao gerar.
       </p>
     )
   }
@@ -403,8 +403,7 @@ export function ElementosDaPesquisa({ conferencia }: { conferencia: ConferenciaD
       )}
       {conferencia.linhaDeAcordo && (
         <p className="m-0 mt-3 text-sm text-text-3">
-          A norma pede a aprovação da autoridade para o item abaixo do mínimo: a Análise Crítica sai com a linha
-          &quot;De acordo&quot; para a assinatura, e a geração não espera por ela.
+          Item abaixo do mínimo pede aprovação da autoridade: a Análise Crítica sai com a linha &quot;De acordo&quot; para assinar.
         </p>
       )}
     </section>

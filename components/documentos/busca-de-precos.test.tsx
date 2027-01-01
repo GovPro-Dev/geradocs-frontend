@@ -236,11 +236,11 @@ describe("escolha do código", () => {
     comItens(TONER);
     comSugestoes([], 0);
     await renderizarPeloCodigo();
-    expect(await screen.findByText(/O catálogo ainda não foi carregado nesta instalação/)).toBeInTheDocument();
+    expect(await screen.findByText(/O catálogo ainda não foi carregado\./)).toBeInTheDocument();
 
     comSugestoes([]);
     await userEvent.type(screen.getByRole("textbox", { name: "Procurar no Catálogo" }), "xyz{Enter}");
-    expect(await screen.findByText(/Nenhum código casa com este texto/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum código encontrado\./)).toBeInTheDocument();
 
     servidor.use(
       http.get(`${DO_ITEM}/catalog-suggestions`, () => HttpResponse.json(problema(500, "Erro interno."), { status: 500 })),
@@ -263,7 +263,7 @@ describe("escolha do código", () => {
     );
     await renderizarPeloCodigo();
 
-    expect(await screen.findByText(/A base pública ainda está respondendo/)).toBeInTheDocument();
+    expect(await screen.findByText(/A base pública está respondendo\./)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Sugestões de Código" })).getAllByRole("listitem").length).toBeGreaterThan(0);
   });
 
@@ -368,7 +368,7 @@ describe("busca", () => {
 
     expect(await screen.findByText("A base não respondeu a tempo. Registre o preço à mão ou tente mais tarde.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Preços Encontrados" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nenhum preço para este código/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço encontrado\./)).not.toBeInTheDocument();
     // A tela não afirma zero sobre o que a base não respondeu.
     expect(screen.queryByText(/0 preços encontrados/)).not.toBeInTheDocument();
   });
@@ -397,7 +397,7 @@ describe("busca", () => {
     comBusca(() => busca([]));
     await buscarOToner();
 
-    expect(await screen.findByText("Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum preço encontrado. Troque o código, o período ou a UF.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Importar/ })).not.toBeInTheDocument();
   });
 
@@ -420,7 +420,7 @@ describe("busca", () => {
     expect(screen.getByRole("button", { name: "UF do Órgão Comprador" })).toHaveTextContent("Todo o país");
     expect(screen.getByRole("region", { name: "Buscar Preços em Base Pública" })).toHaveFocus();
     // Já no país todo e ainda vazia: o atalho não teria o que mudar.
-    expect(await screen.findByText(/Nenhum preço para este código/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum preço encontrado\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
   });
 
@@ -444,7 +444,7 @@ describe("busca", () => {
     unmount();
 
     await buscarOToner();
-    expect(await screen.findByText(/Nenhum preço para este código/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum preço encontrado\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pedir a Fornecedores" })).not.toBeInTheDocument();
   });
 
@@ -967,7 +967,7 @@ describe("busca por texto nas compras do PNCP", () => {
     expect(campo).toHaveValue("Toner para impressora");
     expect(screen.queryByRole("textbox", { name: "Código do Catálogo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sugestões de Código" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Compras publicadas no PNCP, pelo texto/)).toBeInTheDocument();
+    expect(screen.getByText(/Compras do PNCP, pelo texto\./)).toBeInTheDocument();
 
     // Com um item só, a pesquisa sai sozinha, sem clicar em Buscar (§218).
     await waitFor(() => expect(pedidos).toHaveLength(1));
@@ -1109,7 +1109,7 @@ describe("busca por texto nas compras do PNCP", () => {
 
     mensagem = undefined;
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
-    expect(await screen.findByText(/As compras do PNCP ainda não foram carregadas nesta instalação/)).toBeInTheDocument();
+    expect(await screen.findByText(/As compras do PNCP ainda não foram carregadas\./)).toBeInTheDocument();
   });
 
   /** A consulta direta ao PNCP, no estado que o índice não guarda (§210). */
@@ -1157,7 +1157,7 @@ describe("busca por texto nas compras do PNCP", () => {
 
     resposta = aoVivo([], "ANSWERED");
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
-    expect(await screen.findByText(/Nenhum preço com estas palavras/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum preço encontrado\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buscar em Todo o País" })).not.toBeInTheDocument();
   });
 
@@ -1185,7 +1185,7 @@ describe("busca por texto nas compras do PNCP", () => {
     await buscarPorTexto();
 
     expect(
-      await screen.findByText("Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."),
+      await screen.findByText("Nenhum preço encontrado. Troque as palavras, o período ou a UF."),
     ).toBeInTheDocument();
     expect(screen.getByText(/preços encontrados/)).toHaveTextContent("0 preços encontrados.");
 
@@ -1772,7 +1772,7 @@ describe("busca por texto nas compras do PNCP", () => {
       await abrirPorTexto();
 
       expect(
-        await screen.findByText("Informe o município da entidade para ver primeiro as compras mais próximas."),
+        await screen.findByText("Informe o município para ver primeiro as compras próximas."),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Informar Município" })).toBeInTheDocument();
 
@@ -1857,7 +1857,7 @@ describe("busca por texto nas compras do PNCP", () => {
 
       expect(
         await screen.findByText(
-          "Não foi possível ler o município de referência. A busca segue sem a ordem por proximidade.",
+          "Município de referência indisponível: a busca segue sem ordenar por distância.",
           {},
           { timeout: 5000 },
         ),
@@ -1984,6 +1984,6 @@ describe("Banco de Preços em Saúde", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Buscar" }));
 
     expect(await screen.findByText(/A base pública não respondeu/)).toBeInTheDocument();
-    expect(screen.queryByText(/Nenhum preço para este código/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum preço encontrado\./)).not.toBeInTheDocument();
   });
 });

@@ -37,17 +37,17 @@ export function comprasPesquisadas(soAtasEProprias: boolean): { value: EscopoDaB
 export function vazioDaBusca(escopo: EscopoDaBusca | undefined, cnpjs?: number): string {
   if (escopo === "REGISTRY") return "Nenhuma Ata vigente com estas palavras. Troque as palavras ou a UF."
   if (escopo === "OWN") {
-    if (cnpjs === undefined) return "Não deu para confirmar os CNPJs do órgão. Recarregue a página e busque de novo."
+    if (cnpjs === undefined) return "Não deu para confirmar os CNPJs do órgão. Recarregue a página."
     if (cnpjs === 0) return fraseDosCnpjs(0)
-    return "Nenhuma compra do órgão com estas palavras neste período. Troque as palavras ou o período. Tem o contrato? Registre o preço e anexe."
+    return "Nenhuma compra do órgão com estas palavras neste período. Troque a busca ou registre o preço do contrato."
   }
-  return "Nenhum preço com estas palavras e estes filtros. Troque as palavras, o período ou a UF."
+  return "Nenhum preço encontrado. Troque as palavras, o período ou a UF."
 }
 
 /** O PNCP consultado na hora não respondeu tudo (§210): a tela não diz que não há preço, e mostra o caminho. */
 export function semRespostaDoPncp(achados: number): string {
   return achados === 0
-    ? "Os preços não vieram agora. Busque de novo em alguns minutos, tente pelo código do catálogo ou registre o preço."
+    ? "Os preços não vieram agora. Tente em alguns minutos ou pelo código do catálogo."
     : "Pode haver mais preços no PNCP. Busque de novo em alguns minutos."
 }
 
