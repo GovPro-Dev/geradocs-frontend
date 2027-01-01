@@ -44,6 +44,9 @@ const medir = (page, alvo) =>
     }
     const nome = (e) => (e.innerText || e.getAttribute("aria-label") || e.placeholder || "").trim().replace(/\s+/g, " ")
     const texto = raiz.innerText.trim()
+    // Separador e asterisco não são palavras, e o texto só do leitor de tela não está à vista.
+    const soParaLeitor = [...raiz.querySelectorAll(".sr-only")].filter((e) => e.innerText && !e.parentElement.closest(".sr-only"))
+      .reduce((soma, e) => soma + e.innerText.trim().split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length, 0)
     const acoes = [...raiz.querySelectorAll("button,a[href],input,select,textarea,[role=button],[contenteditable=true]")]
       .filter(visivel)
     let altura = document.scrollingElement.scrollHeight
@@ -56,7 +59,7 @@ const medir = (page, alvo) =>
     const achado = procurado && [...raiz.querySelectorAll("h1,h2,h3,h4,button,a")].filter(visivel)
       .find((e) => nome(e).startsWith(procurado))
     return {
-      palavras: texto ? texto.split(/\s+/).length : 0,
+      palavras: texto.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length - soParaLeitor,
       acoes: acoes.length,
       ia: acoes.filter((e) => /\bIA\b/.test(nome(e))).length,
       altura,

@@ -2700,3 +2700,23 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Consequências:** O coordenador tem cinco entradas no menu. O que o servidor da API recebe não mudou.
 - **Alternativas consideradas:** paginar na API: o acervo já vem inteiro para os filtros e as contagens, e a mudança não traria ganho à tela. Explicar cada sigla ao lado dela: enche a tela de texto repetido.
 - **Medida:** 600 documentos em 2.149 px no computador e 2.954 px no celular, contra 56.200 px.
+
+## 221. A área que rola recebe foco do teclado (01/01/2027)
+
+- **Status:** Aceito em 01/01/2027. Etapa 9 do plano da simplicidade.
+- **Contexto:** A prova final passou o verificador de acessibilidade em 29 telas, no computador e no celular, com tudo o que estava recolhido aberto. Sobrou um defeito, antigo: a tabela larga e a lista alta com rolagem própria não recebiam foco. Quem usa só o teclado não alcançava o que ficava fora da vista.
+- **Decisão:** `focoNaRolagem` (`lib/navegador`) é a referência dessas áreas. Ela só entra na ordem do Tab quando há o que rolar e nada dentro recebe foco. No computador, com a tabela inteira à vista, não há parada a mais.
+- **Consequências:** Nenhuma violação grave nas telas alteradas. Área nova com `overflow-x-auto` e só texto dentro usa a mesma referência.
+- **Alternativas consideradas:** `tabIndex={0}` fixo: cria parada inútil no Tab em toda tabela que cabe na tela.
+
+## 222. Documento pronto com menos botões, e a divergência dita uma vez (01/01/2027)
+
+- **Status:** Aceito em 01/01/2027. Etapa 9 do plano da simplicidade. Completa a decisão 215.
+- **Contexto:** Na medida final, o processo com tudo pronto ainda tinha 361 palavras à vista, com meta de 250. Eram quatro botões em cada documento e avisos que repetiam o valor de todos os documentos, inclusive o dos que concordam.
+- **Decisão:**
+  - **Documento pronto:** Visualizar Documento e Retificar à vista. Revisar Seções, Retificado Fora e o fundamento legal ficam em **Mais Opções**. No processo encerrado, nada muda.
+  - **Divergência:** cada valor aparece uma vez, com quem o diz ("Processo, Cotação e TR: R$ 16.037,50 · ETP e Edital: R$ 13.850,00"). A lista completa continua em Ver e Resolver.
+  - A Trilha perdeu o subtítulo, que repetia o título.
+  - **O medidor** deixou de contar separador, asterisco e texto só do leitor de tela.
+- **Consequências:** 272 palavras no mesmo processo, com três divergências abertas (eram 699 antes do plano). As 22 acima da meta são desses avisos, que pedem decisão do servidor e por isso não se escondem.
+- **Alternativas consideradas:** recolher as divergências: o servidor poderia encerrar sem vê-las.

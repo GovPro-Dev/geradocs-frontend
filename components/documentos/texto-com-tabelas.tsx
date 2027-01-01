@@ -1,4 +1,5 @@
 import { colunaNumerica, itemDeLista, linhaTotalizadora, partesDoTexto } from "@/lib/dominio/tabela"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 
 /**
  * O texto da seção com as tabelas desenhadas como tabela (§100).
@@ -41,7 +42,7 @@ function Tabela({ linhas }: { linhas: string[][] }) {
   const aDireita = cabecalho.map((_, c) => colunaNumerica(linhas, c))
   const alinhar = (c: number) => (aDireita[c] ? "text-right" : "text-left")
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div ref={focoNaRolagem} className="overflow-x-auto rounded-md border border-border">
       <table className="w-full border-collapse text-xs">
         <thead>
           <tr className="bg-ice">

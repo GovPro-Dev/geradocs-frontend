@@ -7,6 +7,7 @@ import { Th } from "@/components/shared/tabela"
 import { INCONGRUENCIA } from "@/lib/api/procurement-client"
 import { useConsolidacaoDaDemanda } from "@/lib/api/hooks"
 import { formatNumeroBR, SEM_VALOR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 
 /**
  * A demanda consolidada de vários DFDs: item × secretaria × total.
@@ -76,7 +77,7 @@ export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
 
       <div>
       <BuscaNaLista lista={lista} rotulo="Buscar na demanda consolidada" />
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
+      <div ref={focoNaRolagem} className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full min-w-[640px] border-collapse">
           <thead>
             <tr className="border-b border-border bg-ice">

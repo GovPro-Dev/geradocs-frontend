@@ -392,6 +392,41 @@ test("o detalhe do processo com os blocos abertos não tem violação grave", as
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+test("no celular, a tabela larga da demanda recebe foco do teclado para rolar (§221)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  const secretarias = ["Educação", "Saúde", "Obras"]
+  const item = { id: "item-1", description: "Papel sulfite A4", unit: "RESMA", total: 90, summable: true, catalogCode: null }
+  await page.route("**/api/v1/procurement-processes/*/dfds", (r) =>
+    r.fulfill({
+      json: secretarias.map((departmentName, i) => ({
+        id: `dfd-${i}`, fileName: `dfd-${i}.pdf`, departmentName, departmentId: `s-${i}`, submittedAt: "2026-08-10T10:00:00-03:00",
+        items: [{ description: item.description, unit: item.unit, quantity: 30, catalogCode: null }],
+        file: null, expectedCompletionDate: null, problemDescription: null,
+      })),
+    }),
+  )
+  await page.route("**/api/v1/procurement-processes/*/demand-consolidation", (r) =>
+    r.fulfill({
+      json: {
+        items: [{ ...item, byDepartment: secretarias.map((departmentName) => ({ departmentName, quantity: 30, unit: item.unit })) }],
+        incongruences: [],
+      },
+    }),
+  )
+  await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+  await abrirBloco(page, "Demanda Consolidada")
+  const areas = page.locator("main .overflow-x-auto:has(table)")
+  await expect(areas.first()).toBeVisible()
+  const semFoco = await areas.evaluateAll(
+    (todas) => todas.filter((a) => a.scrollWidth > a.clientWidth && a.getAttribute("tabindex") !== "0" && !a.querySelector("a,button,input")).length,
+  )
+  expect(semFoco).toBe(0)
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
 test("as manifestações com o quadro do caminho não têm violação grave", async ({ page }) => {
   await comSessao(page)
   await comProcessoEDocumento(page)

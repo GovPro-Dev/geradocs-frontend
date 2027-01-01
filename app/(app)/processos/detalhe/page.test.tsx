@@ -181,6 +181,31 @@ describe("a capa do processo: quando oferece reabrir", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(`/processos/retificado-fora?id=${PROCESSO}&tipo=etp`)
   })
 
+  it("no documento pronto, as ações menos usadas e o fundamento ficam em Mais Opções (§222)", async () => {
+    comOProcesso({ ...processoApi, documentTypes: ["ETP", "TR"] })
+    servidor.use(
+      http.get(`${urlDaApi}/generated-documents`, () =>
+        HttpResponse.json([{ processId: PROCESSO, processNumber: "P", processObject: "Objeto", documentType: "ETP",
+          documentVersion: 1, generatedAt: "2026-12-10T10:00:00Z", files: [] }]),
+      ),
+    )
+    renderizar(<PaginaDoProcesso />)
+    const mais = await screen.findByRole("button", { name: /^Mais Opções ?: Estudo Técnico Preliminar/ })
+    expect(screen.getByRole("button", { name: "Visualizar Documento" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Retificar" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Retificado Fora" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Art. 18, § 1º/)).not.toBeInTheDocument()
+
+    await userEvent.click(mais)
+    expect(screen.getByRole("button", { name: "Retificado Fora" })).toBeInTheDocument()
+    expect(screen.getByText(/^Art. 18, § 1º/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Revisar Seções" }))
+    expect(push).toHaveBeenCalledWith(`/processos/documento?id=${PROCESSO}&tipo=etp`)
+
+    await userEvent.click(screen.getByRole("button", { name: /^Menos Opções ?: Estudo Técnico Preliminar/ }))
+    expect(screen.queryByRole("button", { name: "Retificado Fora" })).not.toBeInTheDocument()
+  })
+
   it("aberto, oferece encerrar, e reabrir não aparece", async () => {
     comOProcesso(processoApi)
     renderizar(<PaginaDoProcesso />)

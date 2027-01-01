@@ -14,6 +14,7 @@ import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useAtualizarItensDoDfd, useDfdsDoProcesso } from "@/lib/api/hooks"
 import type { DfdAnexado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import {
   esquecerRascunho,
   useAbrirComRascunho,
@@ -222,7 +223,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
           ) : (
             <>
             <BuscaNaLista lista={lista} rotulo="Buscar item da demanda" />
-            <div className="overflow-x-auto">
+            <div ref={focoNaRolagem} className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
