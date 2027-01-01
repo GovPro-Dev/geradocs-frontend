@@ -24,7 +24,7 @@ const SECOES = [
  * e a navegação no alto. Os endereços antigos levam à seção correspondente.
  *
  * A Prontidão do Órgão é o topo (decisão 220): diz o que falta e leva à seção onde
- * se resolve. As outras seções nascem recolhidas. Dados do Órgão saiu (decisão 225).
+ * se resolve. As outras seções nascem recolhidas. Dados do Órgão saiu (decisão 226).
  */
 export default function PadroesDoOrgao() {
   return (

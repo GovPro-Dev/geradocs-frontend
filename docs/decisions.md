@@ -2745,7 +2745,7 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Também sai** o texto de rodapé com o nome da plataforma que o front montava para a entidade e nenhuma tela usava.
 - **Revê** a §125 e a §167 no que desenham ou anunciam da marca no documento.
 
-## 225. Dados do Órgão sai da tela (01/01/2027)
+## 226. Dados do Órgão sai da tela (01/01/2027)
 
 - **O bloco Dados do Órgão** (número de servidores e média de processos por mês) sai dos Padrões do Órgão, e o item dele, dos opcionais da Prontidão. Pedia trabalho ao coordenador, com asterisco de obrigatório, e não mudava nada no sistema.
 - **O que já foi preenchido fica no banco.** A API continua igual (ADR-097 do back-end); só a tela deixou de usá-la.
