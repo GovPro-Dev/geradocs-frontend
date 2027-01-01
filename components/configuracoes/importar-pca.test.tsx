@@ -76,6 +76,31 @@ describe("importar o PCA do órgão", () => {
     expect(screen.getByText("Exercício corrente")).toBeInTheDocument()
   })
 
+  it("plano de um item só fala no singular", async () => {
+    comPlanos([plano(EXERCICIO, 1)])
+    renderizar(<ImportarPca anos={ANOS} />)
+
+    expect(await screen.findByText("1 item indexado")).toBeInTheDocument()
+    expect(screen.getByText(/· 1 item · importado por/)).toBeInTheDocument()
+  })
+
+  it("trocar a planilha apaga o motivo da recusa anterior", async () => {
+    semPlano()
+    servidor.use(
+      http.post(`${urlDaApi}/pca-plan`, () =>
+        HttpResponse.json({ status: 400, detail: "Linha 2: a linha tem código e não tem descrição do item." }, { status: 400 }),
+      ),
+    )
+    renderizar(<ImportarPca anos={ANOS} />)
+
+    await userEvent.upload(await screen.findByLabelText("Planilha do PCA"), arquivoCsv())
+    await userEvent.click(screen.getByRole("button", { name: "Importar e indexar" }))
+    expect(await screen.findByText(/Linha 2/)).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText("Planilha do PCA"), arquivoCsv("corrigido.csv"))
+    await waitFor(() => expect(screen.queryByText(/Linha 2/)).not.toBeInTheDocument())
+  })
+
   it("lista um plano por exercício, do mais recente ao mais antigo", async () => {
     comPlanos([plano(EXERCICIO), plano(EXERCICIO - 1, 180)])
     renderizar(<ImportarPca anos={ANOS} />)

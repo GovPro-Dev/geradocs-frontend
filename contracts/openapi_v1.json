@@ -2600,12 +2600,12 @@
       "DeclarePcaForesightRequest" : {
         "properties" : {
           "demand" : {
-            "maxLength" : 500,
+            "maxLength" : 1000,
             "minLength" : 0,
             "type" : "string"
           },
           "itemCode" : {
-            "maxLength" : 500,
+            "maxLength" : 2000,
             "minLength" : 0,
             "type" : "string"
           },
