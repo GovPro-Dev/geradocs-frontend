@@ -2756,3 +2756,14 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **"Só a Lei nº 14.133/2021" vira "Lei nº 14.133/2021"**, como a API já escrevia.
 - **Validade da pesquisa:** o check "Sem prazo próprio" desabilita o campo. Desmarcado, os meses são obrigatórios. O que vai à API não muda.
 - **Aprovação da autoridade** ganha rótulo e moldura, como os outros campos.
+
+## 228. O menu PCA passa a se chamar Painel PCA (01/01/2027)
+
+- **Só o nome do menu muda,** e com ele o atalho da Prontidão que manda para essa tela. O endereço, o título da página e o que a tela faz continuam iguais. Revê a §163 só no rótulo.
+
+## 229. As telas do PCA dizem só o que foi conferido (01/01/2027)
+
+- **Contexto:** correções junto com a ADR-235 do back-end. Nenhum recurso novo.
+- **ETP 2 sem plano:** o link, que dizia "Configurações", vai ao Painel PCA e só aparece para o coordenador. O servidor lê "Informe o item abaixo".
+- **Adequação orçamentária do TR:** "A contratação consta do plano" só aparece quando tudo foi encontrado nele. O que o servidor informou sai como "Previsão informada por você, não conferida no plano".
+- **Importação:** trocar a planilha apaga o motivo da recusa anterior, e o plano de um item fala no singular.

@@ -58,7 +58,7 @@ describe("barra lateral: o menu (§163)", () => {
     renderizar(<Sidebar aberta={false} onNavigate={() => {}} />)
 
     await screen.findByRole("link", { name: "Padrões do Órgão" })
-    expect(entradas()).toEqual(["Processos", "Documentos", "PCA", "Padrões do Órgão", "Equipe"])
+    expect(entradas()).toEqual(["Processos", "Documentos", "Painel PCA", "Padrões do Órgão", "Equipe"])
     expect(screen.queryByText("Principal")).not.toBeInTheDocument()
     expect(screen.queryByText("Configurações")).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument()

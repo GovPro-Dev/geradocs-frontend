@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
 import { PainelPca } from "@/components/documentos/painel-pca"
-import { documentoApi } from "@/lib/teste/fixtures-api"
+import { documentoApi, sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { cleanup, renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
 import { comValorDaContratacao } from "@/lib/teste/valor-da-contratacao"
@@ -137,6 +137,23 @@ describe("painel de previsão no PCA", () => {
     // O ano é dito: o plano que falta é o de 2026, e pode existir um de outro
     // exercício — que não demonstra a previsão desta contratação.
     expect(screen.getByText(/Nenhum PCA de 2026 anexado/)).toBeInTheDocument()
+  })
+
+  it.each([["COORDENADOR", true], ["SERVIDOR", false]])("sem plano, %s só vê o caminho que pode seguir", async (perfil, comLink) => {
+    servidor.use(
+      http.get(`${urlDaApi}/me`, () =>
+        HttpResponse.json({ ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: perfil } }),
+      ),
+    )
+    responder(verificacao({ plan: null, foreseen: false, citable: false, citation: undefined, findings: [] }))
+    renderizar(painel())
+
+    if (comLink) {
+      expect(await screen.findByRole("link", { name: "Anexe no Painel PCA" })).toHaveAttribute("href", "/configuracoes/pca")
+      return
+    }
+    expect(await screen.findByText(/Nenhum PCA de 2026 anexado\. Informe o item abaixo\./)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /Painel PCA/ })).not.toBeInTheDocument()
   })
 
   it("o que o servidor informou não se confunde com o que a plataforma encontrou", async () => {

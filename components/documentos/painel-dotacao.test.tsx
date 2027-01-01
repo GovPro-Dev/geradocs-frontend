@@ -39,7 +39,7 @@ function comDotacoes(dotacoes: unknown[]) {
   )
 }
 
-function comPca(previsto: boolean) {
+function comPca(previsto: boolean, noPlano = previsto) {
   servidor.use(
     http.get(`${urlDaApi}/procurement-processes/:id/pca`, () =>
       HttpResponse.json({
@@ -59,6 +59,7 @@ function comPca(previsto: boolean) {
             foreseen: previsto,
             kind: previsto ? "TERMS" : undefined,
             code: previsto ? "2026-0142" : undefined,
+            inPlan: noPlano,
           },
         ],
       }),
@@ -141,6 +142,15 @@ describe("painel de dotação", () => {
 
     expect(await screen.findByText(/Previsão no PCA 2026/)).toBeInTheDocument()
     expect(screen.getByText("A contratação consta do plano")).toBeInTheDocument()
+  })
+
+  it("o que só o servidor informou não aparece como constante do plano", async () => {
+    comDotacoes([daApi])
+    comPca(true, false)
+    renderizarPainel("TR", "Adequação Orçamentária")
+
+    expect(await screen.findByText("Previsão informada por você, não conferida no plano")).toBeInTheDocument()
+    expect(screen.queryByText("A contratação consta do plano")).not.toBeInTheDocument()
   })
 
   it("demanda sem previsão no PCA aparece como pendência da seção", async () => {

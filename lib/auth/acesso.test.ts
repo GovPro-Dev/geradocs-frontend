@@ -79,7 +79,7 @@ describe("navegação por perfil", () => {
     expect(navegacao("coordenador").map((item) => item.label)).toEqual([
       "Processos",
       "Documentos",
-      "PCA",
+      "Painel PCA",
       "Padrões do Órgão",
       "Equipe",
     ])

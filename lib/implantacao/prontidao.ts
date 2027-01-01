@@ -182,7 +182,7 @@ function pca(p: Prontidao["pca"]): ItemDoPainel {
     frase: pronto ? `PCA de ${p.exercicio} importado.` : `PCA de ${p.exercicio} não importado.`,
     consequencia: pronto ? null : "Sem o PCA do exercício, a plataforma não confere se a contratação está no plano.",
     detalhes: [],
-    atalho: { href: "/configuracoes/pca", tela: "PCA" },
+    atalho: { href: "/configuracoes/pca", tela: "Painel PCA" },
   }
 }
 
