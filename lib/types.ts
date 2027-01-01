@@ -418,7 +418,7 @@ export type EstadoDaSecao =
 export interface VerificacaoDaSecao {
   estado: EstadoDaSecao
   /** Por que o texto não pode ser aprovado. Vazio quando pode. */
-  motivos: { trecho?: string; mensagem: string }[]
+  motivos: { trecho?: string; mensagem: string; /** O trecho da IA por conferir, que o texto já marca (§216). */ sugestaoDaIa?: true }[]
   /** Os códigos das seções que mudaram depois da aprovação; "SOLUTION" é a solução escolhida. */
   reabertaPor: string[]
   /** Quem precisa validar, e o quê. */
@@ -1823,10 +1823,18 @@ export interface AvisoDaPesquisa {
   fundamento: string
 }
 
+/** O texto diz diferente do que o processo decidiu: escolha do edital, plano anual ou contexto retirado (§213). */
+export interface AvisoDeEscolha {
+  codigo: string
+  mensagem: string
+  secao?: { codigo: string; titulo?: string }
+}
+
 export interface AvisosDoDocumento {
   avisos: AvisoDoTexto[]
   coerencia: AvisoDeCoerencia[]
   pesquisa: AvisoDaPesquisa[]
+  escolhas: AvisoDeEscolha[]
 }
 
 /** Uma manifestação na ordem das rodadas do quadro do caminho. */

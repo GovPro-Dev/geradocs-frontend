@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs"
 
 import { expect, test, type Locator, type Page } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota, sessaoServidor } from "./api"
 
 /**
@@ -175,7 +176,7 @@ test("etapa 2: a demanda consolidada", async ({ page }) => {
   await prepararApp(page)
   await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
   const titulo = page.getByRole("heading", { name: "Demanda Consolidada" })
-  await expect(titulo).toBeVisible()
+  await abrirBloco(page, "Demanda Consolidada")
   // O app rola dentro do contêiner do conteúdo, não na janela: `scrollIntoView` acha o contêiner certo.
   await titulo.evaluate((el) => el.scrollIntoView({ block: "start" }))
   await fotografar(page, "demanda", page.getByRole("button", { name: /Registrar DFD/ }))

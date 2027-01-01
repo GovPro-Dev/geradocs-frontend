@@ -18,7 +18,7 @@ vi.mock("@/lib/api/quadro-do-caminho-client", () => ({
   declararPublicacaoDoEdital: vi.fn().mockResolvedValue({}),
 }))
 vi.mock("@/lib/api/avisos-client", () => ({
-  lerAvisosDoDocumento: vi.fn().mockResolvedValue({ avisos: [], coerencia: [], pesquisa: [] }),
+  lerAvisosDoDocumento: vi.fn().mockResolvedValue({ avisos: [], coerencia: [], pesquisa: [], escolhas: [] }),
   darCienciaDoAviso: vi.fn().mockResolvedValue(undefined),
   levarAvisoAoPainel: vi.fn().mockResolvedValue({ id: "ap-1" }),
   darCienciaDaCoerencia: vi.fn().mockRejectedValue(new Error("O aviso já saiu.")),

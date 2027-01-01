@@ -30,14 +30,15 @@ function ComOrientacao({ inicial = {} }: { inicial?: Partial<OrientacaoDaIa> }) 
  * curadoria aparecem no próprio campo.
  */
 describe("orientação à IA", () => {
-  it("com IA, o campo opcional já aparece aberto, em cima da barra de ações, com o contador (§110, §113)", async () => {
+  it("com IA, Mais Opções abre o campo opcional em cima da barra de ações, com o contador (§216)", async () => {
     comIa(true)
     renderizar(<ComOrientacao />)
 
-    // Sem clique para abrir: não há mais `details` recolhido.
+    expect(await screen.findByRole("button", { name: "Gerar com IA" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole("button", { name: "Mais Opções" }))
     const campo = await screen.findByRole("textbox", { name: "Orientação para a IA (opcional)" })
     expect(campo).toBeVisible()
-    expect(document.querySelector("details")).toBeNull()
     // O campo vem antes da barra de ações, na largura toda, e começa com duas linhas.
     const gerar = screen.getByRole("button", { name: "Gerar com IA" })
     expect(campo.compareDocumentPosition(gerar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -128,6 +129,7 @@ describe("orientação à IA", () => {
       </OrientacaoDaIaContexto.Provider>,
     )
 
+    await userEvent.click(await screen.findByRole("button", { name: "Mais Opções" }))
     const campo = await screen.findByRole("textbox", { name: "Orientação para a IA (opcional)" })
     const gerar = screen.getByRole("button", { name: "Gerar com IA" })
     const preencher = screen.getByRole("button", { name: "Preencher com dados do processo" })
@@ -149,5 +151,45 @@ describe("orientação à IA", () => {
     await waitFor(() =>
       expect(botao).toHaveAttribute("title", "Rascunho com base no DFD, no processo e nas normas. Revise antes de salvar."),
     )
+  })
+
+  it("na seção com texto há um botão só, com as três formas dentro (§216)", async () => {
+    comIa(true)
+    const completar = vi.fn()
+    const melhorar = vi.fn()
+    const gerar = vi.fn()
+    renderizar(
+      <OrientacaoDaIaContexto.Provider
+        value={{ texto: "", onTexto: vi.fn(), avisos: [], onCompletar: completar, onMelhorar: melhorar }}
+      >
+        <CaminhosDaSecao gerando={false} onGerarComIa={gerar} />
+      </OrientacaoDaIaContexto.Provider>,
+    )
+    const botao = await screen.findByRole("button", { name: "Melhorar com IA" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    expect(screen.queryByRole("button", { name: /Gerar|Completar/ })).not.toBeInTheDocument()
+    for (const [forma, pedido] of [
+      [/^Completar/, completar],
+      [/^Melhorar a Redação/, melhorar],
+      [/^Gerar de Novo/, gerar],
+    ] as const) {
+      await userEvent.click(botao)
+      await userEvent.click(screen.getByRole("menuitem", { name: forma }))
+      expect(pedido).toHaveBeenCalledOnce()
+    }
+  })
+
+  it("Menos Opções recolhe o campo vazio; com texto escrito ele não se esconde (§216)", async () => {
+    comIa(true)
+    renderizar(<ComOrientacao />)
+    await userEvent.click(await screen.findByRole("button", { name: "Mais Opções" }))
+    await userEvent.click(screen.getByRole("button", { name: "Menos Opções" }))
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Mais Opções" }))
+    await userEvent.type(screen.getByRole("textbox"), "A")
+    expect(screen.queryByRole("button", { name: /Opções/ })).not.toBeInTheDocument()
+    await userEvent.clear(screen.getByRole("textbox"))
+    expect(screen.getByRole("textbox")).toBeInTheDocument()
   })
 })

@@ -116,6 +116,7 @@ import {
   analisarClausulasCondicionais,
   confirmarDivisao,
   gerarRascunhoDaSecaoComFontes,
+  type ModoDaRedacao,
   atenderApontamentosComIa,
   lerPropostaPendenteDaSecao,
   previaDaIaNaDivisao,
@@ -207,8 +208,14 @@ import {
   type CalculoDaQuantidade,
   type DadosDaQuantidade,
 } from "@/lib/api/quantidade-client"
-import { analisarCaminhos, type Necessidade } from "@/lib/api/enquadramento-client"
-import { afastarApontamento, buscarRevisaoDoEtp, revisarEtp, type RevisaoDoEtp } from "@/lib/api/revisao-do-etp-client"
+import { analisarCaminhos, proporTipoDaDemanda, type Necessidade } from "@/lib/api/enquadramento-client"
+import {
+  afastarApontamento,
+  buscarRevisaoDoDocumento,
+  revisarDocumento,
+  type DocumentoRevisavel,
+  type RevisaoDoDocumento,
+} from "@/lib/api/revisao-do-etp-client"
 import * as api from "@/lib/api/client"
 import type { LinhaDaSolucao } from "@/lib/dominio/itens-da-solucao"
 import { listarNormasGerais, semBaseGeral } from "@/lib/api/general-regulation-client"
@@ -347,7 +354,7 @@ export const chaves = {
   precosDasAlternativas: (id: string) => ["precos-das-alternativas", id] as const,
   cnpjsDoOrgao: ["cnpjs-do-orgao"] as const,
   caminhos: (necessidade: Necessidade | null) => ["caminhos", necessidade] as const,
-  revisaoDoEtp: (id: string) => ["revisao-do-etp", id] as const,
+  revisaoDoDocumento: (id: string, tipo: DocumentoRevisavel) => ["revisao-do-documento", id, tipo] as const,
   calculoDaQuantidade: (id: string) => ["calculo-da-quantidade", id] as const,
   alternativasPropostas: (id: string) => ["alternativas-propostas", id] as const,
   dispensa: (id: string) => ["conferencia-dispensa", id] as const,
@@ -794,7 +801,7 @@ export function useRejeitarPropostaDeIa(processoId: string, tipo: TipoDocumento)
  */
 export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento) {
   return useMutation({
-    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string; completar?: boolean }) =>
+    mutationFn: (input: { secaoId: string; rascunho: string; orientacao?: string; modo?: ModoDaRedacao }) =>
       comCienciaDaBase(processoId, () =>
         acompanharIa(() =>
           gerarRascunhoDaSecaoComFontes(
@@ -803,7 +810,7 @@ export function useGerarRascunhoDaSecao(processoId: string, tipo: TipoDocumento)
             input.secaoId,
             input.rascunho,
             input.orientacao,
-            input.completar ? "completar" : "redigir",
+            input.modo ?? "redigir",
           ),
         ),
       ),
@@ -2735,35 +2742,45 @@ export function useAnaliseDosCaminhos(necessidade: Necessidade | null) {
   })
 }
 
-export function useRevisaoDoEtp(processoId: string) {
+/** O tipo da demanda pelo texto. Só no clique: a IA de reserva é paga, e não roda a cada letra. */
+export function useProporTipoDaDemanda() {
+  return useMutation({ mutationFn: proporTipoDaDemanda })
+}
+
+export function useRevisaoDoDocumento(processoId: string, tipo: DocumentoRevisavel) {
   return useQuery({
-    queryKey: chaves.revisaoDoEtp(processoId),
-    queryFn: () => buscarRevisaoDoEtp(processoId),
+    queryKey: chaves.revisaoDoDocumento(processoId, tipo),
+    queryFn: () => buscarRevisaoDoDocumento(processoId, tipo),
     enabled: processoId !== "",
     refetchOnMount: "always",
   })
 }
 
-/** O apontamento crítico segura a aprovação da seção: as seções são relidas. */
-function aplicarRevisao(queryClient: QueryClient, processoId: string, revisao: RevisaoDoEtp) {
-  queryClient.setQueryData(chaves.revisaoDoEtp(processoId), revisao)
-  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, "ETP") })
+/** No ETP, o apontamento crítico segura a aprovação da seção: as seções são relidas. */
+function aplicarRevisao(
+  queryClient: QueryClient,
+  processoId: string,
+  tipo: DocumentoRevisavel,
+  revisao: RevisaoDoDocumento,
+) {
+  queryClient.setQueryData(chaves.revisaoDoDocumento(processoId, tipo), revisao)
+  void queryClient.invalidateQueries({ queryKey: chaves.secoes(processoId, tipo) })
 }
 
-export function useRevisarEtp(processoId: string) {
+export function useRevisarDocumento(processoId: string, tipo: DocumentoRevisavel) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => revisarEtp(processoId),
-    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+    mutationFn: () => revisarDocumento(processoId, tipo),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, tipo, revisao),
   })
 }
 
 /** Com motivo, afasta o apontamento; sem motivo, ele volta a valer. */
-export function useAfastarApontamentoDaRevisao(processoId: string) {
+export function useAfastarApontamentoDaRevisao(processoId: string, tipo: DocumentoRevisavel) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => afastarApontamento(processoId, id, motivo),
-    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, revisao),
+    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => afastarApontamento(processoId, tipo, id, motivo),
+    onSuccess: (revisao) => aplicarRevisao(queryClient, processoId, tipo, revisao),
   })
 }
 

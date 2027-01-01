@@ -7,6 +7,7 @@ import { IconInfo, IconPencil, IconPlus, IconTrash, IconX } from "@/components/u
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { inserirTabela, problemaDaTabela, substituirTabela, tabelaEmBranco, tabelasDoTexto } from "@/lib/dominio/tabela"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import { type RascunhoLocal, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 
 type GradeAberta = { indice: number | null; linhas: string[][] }
@@ -105,6 +106,7 @@ export function TabelasDaSecao({ texto, onChange }: { texto: string; onChange: (
       </div>
       {notasAbertas && (
         <ul
+          ref={focoNaRolagem}
           id={notasId}
           aria-label="Notas da AGU"
           className="m-0 flex max-h-48 list-disc flex-col gap-1 overflow-y-auto rounded-md bg-ice py-2 pr-3 pl-7 text-xs text-text-3"

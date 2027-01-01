@@ -392,7 +392,7 @@ describe("dfd: data prevista e ficha da secretaria", () => {
     expect(screen.getByText(/^(Em \d+ dias?|Vence hoje|Venceu há \d+ dias?)$/)).toBeInTheDocument()
     expect(
       screen.getByText(
-        "UG 020101 · educacao@x.gov.br · Rua Central, 10 · Secretário(a): Ana Souza (CPF ***.982.247-**), Decreto nº 1.234/2025",
+        "Unidade gestora 020101 · educacao@x.gov.br · Rua Central, 10 · Secretário(a): Ana Souza (CPF ***.982.247-**), Decreto nº 1.234/2025",
       ),
     ).toBeInTheDocument()
   })

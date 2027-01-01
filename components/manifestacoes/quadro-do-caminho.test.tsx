@@ -263,3 +263,19 @@ describe("QuadroDoCaminho", () => {
     expect(await screen.findByText("Edital não publicado.")).toBeInTheDocument()
   })
 })
+
+describe("o tempo do processo com a abertura no futuro", () => {
+  it.each([
+    [-69, "Abre em 10/03/2027, daqui a 69 dias."],
+    [-1, "Abre em 10/03/2027, daqui a 1 dia."],
+  ])("com %i dias, diz quando abre, e nunca um número negativo", async (dias, frase) => {
+    servidor.use(
+      http.get(`${ROTA}/path-board`, () =>
+        HttpResponse.json({ ...quadroCheio, timing: { openedOn: "2027-03-10", ageInDays: dias, crossedFiscalYear: false } }),
+      ),
+    )
+    renderizar(<QuadroDoCaminho processoId={PROCESSO} somenteLeitura={false} />)
+    expect(await screen.findByText(frase)).toBeInTheDocument()
+    expect(screen.queryByText(/Aberto em|há -/)).not.toBeInTheDocument()
+  })
+})

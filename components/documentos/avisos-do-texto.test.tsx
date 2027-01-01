@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { AvisosDaPesquisa, AvisosDeCoerencia, AvisosDoTexto, fraseDaCoerencia } from "@/components/documentos/avisos-do-texto"
+import { AvisosDaPesquisa, AvisosDasEscolhas, AvisosDeCoerencia, AvisosDoTexto, fraseDaCoerencia } from "@/components/documentos/avisos-do-texto"
 import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { renderizar, screen, userEvent, waitFor } from "@/lib/teste/renderizar"
@@ -265,5 +265,26 @@ describe("avisos da pesquisa de preços (§199)", () => {
     )
     expect(screen.getByText(/Contratação similar/)).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Abrir a Cotação" })).not.toBeInTheDocument()
+  })
+})
+
+describe("texto diferente das escolhas do processo (§213)", () => {
+  const FECHADO = { codigo: "DISPUTE_MODE", mensagem: "O texto diz fechado.", secao: { codigo: "4", titulo: "Disputa" } }
+  const PLANO = { codigo: "ANNUAL_PLAN", mensagem: "O texto diz fora do plano." }
+
+  it("mostra cada aviso e leva à seção de quem tem seção", async () => {
+    const abrir = vi.fn()
+    renderizar(<AvisosDasEscolhas avisos={[FECHADO, PLANO]} onIrParaSecao={abrir} />)
+    expect(screen.getByRole("region", { name: "Texto diferente das escolhas do processo" })).toHaveTextContent(
+      "Disputa: O texto diz fechado.",
+    )
+    expect(screen.getByText("O texto diz fora do plano.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ir para a Seção" }))
+    expect(abrir).toHaveBeenCalledWith("4")
+  })
+
+  it("sem aviso, não ocupa a tela", () => {
+    renderizar(<AvisosDasEscolhas avisos={[]} />)
+    expect(screen.queryByRole("region")).not.toBeInTheDocument()
   })
 })

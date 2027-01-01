@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@/components/ui"
+import { Button, Dropdown } from "@/components/ui"
 import { IconInfo } from "@/components/ui/icons"
 import {
   avisosDoArquivo,
@@ -16,6 +16,11 @@ export interface LeiturasDaLista {
   vigente: Modalidade | undefined
   onMover: (id: string, destino: DestinoDoArquivo) => void
   onLerDeNovo: (id: string) => void
+  /**
+   * Na área única (§219): os tipos que o arquivo pode ter. Com ela, a lista não
+   * tem envio próprio e cada linha mostra o tipo, para corrigir.
+   */
+  tiposPara?: (id: string) => Array<{ value: string; label: string }>
 }
 
 /**
@@ -82,5 +87,29 @@ export function LeituraDoArquivo({
         </span>
       )}
     </div>
+  )
+}
+
+/** O tipo do arquivo, na linha dele, para corrigir o que foi reconhecido (§219). */
+export function TipoDoArquivo({
+  id,
+  nome,
+  onde,
+  leituras,
+}: {
+  id: string
+  nome: string
+  onde: DestinoDoArquivo
+  leituras: LeiturasDaLista | undefined
+}) {
+  if (!leituras?.tiposPara) return null
+  return (
+    <Dropdown
+      className="mt-2 max-w-md"
+      value={onde}
+      ariaLabel={`Tipo de ${nome}`}
+      onChange={(destino) => leituras.onMover(id, destino as DestinoDoArquivo)}
+      options={leituras.tiposPara(id)}
+    />
   )
 }

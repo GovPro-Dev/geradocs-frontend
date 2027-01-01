@@ -1,5 +1,6 @@
 "use client"
 
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { InfoBanner, Tag } from "@/components/ui"
 import { ContratacaoPreliminar } from "@/components/shared/valor-preliminar"
 import { useConferenciaDaDispensa, useValorDaContratacao } from "@/lib/api/hooks"
@@ -42,6 +43,7 @@ export function ConferenciaDaDispensa({ processoId }: { processoId: string }) {
   if (dados.fundamentoPendente) {
     return (
       <InfoBanner tone="info">
+        <PendenciaDoBloco />
         Declare o inciso do Art. 75 desta dispensa em <strong>Editar Dados</strong>: sem ele, o valor não é
         conferido contra o limite.
       </InfoBanner>
@@ -90,6 +92,7 @@ function Estado({
   if (!dados.ultrapassa && dados.totalDoExercicioUltrapassa) {
     return (
       <InfoBanner tone="warning">
+        <PendenciaDoBloco />
         Possível fracionamento: a entidade já dispensou{" "}
         <strong>{formatBRL(dados.totalDoExercicio)}</strong> por este inciso em {dados.exercicio},
         acima do limite de <strong>{formatBRL(dados.limite ?? 0)}</strong> (Art. 75, § 1º).
@@ -113,6 +116,7 @@ function Estado({
 
   return (
     <InfoBanner tone="warning">
+      <PendenciaDoBloco />
       O valor {daPesquisa ? "da pesquisa de preços, " : "de "}
       <strong>{formatBRL(dados.valorEstimado)}</strong>
       {daPesquisa ? "," : ""} ultrapassa o limite de{" "}

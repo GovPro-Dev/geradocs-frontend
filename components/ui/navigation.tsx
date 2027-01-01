@@ -2,13 +2,16 @@ import type { ReactNode } from "react"
 
 import { IconCheck } from "@/components/ui/icons"
 
-/** Bloco branco de seção do ETP: título 15/700, frase de orientação, divisor suave. */
-export function SectionBlock({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+/**
+ * Bloco branco da seção do documento: frase de orientação e divisor suave.
+ *
+ * <p>Sem título: o cabeçalho do editor já o mostra, e aqui ele aparecia pela segunda vez (decisão 212).
+ */
+export function SectionBlock({ hint, children }: { hint: string; children: ReactNode }) {
   return (
     <div className="rounded-card border border-border bg-surface px-5.5 py-5">
-      <h3 className="m-0 mb-1.5 font-display text-lg font-bold text-text-1">{title}</h3>
-      <p className="m-0 mb-4 text-base leading-normal text-text-3">{hint}</p>
-      <div className="border-t border-border-soft pt-4">{children}</div>
+      {hint && <p className="m-0 mb-4 border-b border-border-soft pb-4 text-base leading-normal text-text-3">{hint}</p>}
+      {children}
     </div>
   )
 }

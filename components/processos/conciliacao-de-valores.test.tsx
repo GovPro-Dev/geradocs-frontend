@@ -124,7 +124,26 @@ function valor(rotulo: string) {
   return within(bloco)
 }
 
+/** Os três valores ficam em Ver Composição (§215): a linha mostra só o que vale. */
+async function verComposicao() {
+  await userEvent.click(await screen.findByRole("button", { name: "Ver Composição" }))
+}
+
 describe("conciliação de valores", () => {
+  it("nasce com o valor que vale e a origem, e os três só em Ver Composição (§215)", async () => {
+    comDemanda([item])
+    comPrecoDeReferencia(referenciaApi())
+    comValorDaContratacao(3000, "PRICE_RESEARCH")
+    renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={3000} />)
+
+    expect(await screen.findByText(/R\$\s*3\.000,00, da pesquisa de preços/)).toBeInTheDocument()
+    expect(screen.queryByText("Apurado na pesquisa")).not.toBeInTheDocument()
+    await verComposicao()
+    expect(screen.getByText("Apurado na pesquisa")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ocultar Composição" }))
+    expect(screen.queryByText("Apurado na pesquisa")).not.toBeInTheDocument()
+  })
+
   it("com a solução que compra outro item, a preliminar dos DFDs não é oferecida como valor (decisão 181)", async () => {
     comDemanda([item])
     comConsolidacao([consolidado("p1", "Papel A4", 100)], [consolidado("i1", "Página impressa", 100000)])
@@ -133,6 +152,7 @@ describe("conciliação de valores", () => {
     comPrecoDeReferencia(referenciaApi({ items: [pagina], total: 0, complete: false }))
     comValorDaContratacao(9000, "DECLARED")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
+    await verComposicao()
     expect(await screen.findByText("Estimativa preliminar dos DFDs")).toBeInTheDocument()
     expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
   })
@@ -146,6 +166,7 @@ describe("conciliação de valores", () => {
     comPrecoDeReferencia(referenciaApi({ total: 0, complete: false,
       items: [semPreco({ itemId: "i1", description: "Página impressa", quantity: 100000 })] }))
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={9000} />)
+    await verComposicao()
     expect(await screen.findByText("Estimativa preliminar dos DFDs")).toBeInTheDocument()
     expect(screen.queryByText(/O valor declarado difere/)).not.toBeInTheDocument()
   })
@@ -162,6 +183,7 @@ describe("conciliação de valores", () => {
   it("mostra os três valores com o fundamento de cada um", async () => {
     comDemanda([item])
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     expect(await screen.findByText("Declarado no processo")).toBeInTheDocument()
     expect(screen.getByText("Decreto 10.947/2022, Art. 8º, IV")).toBeInTheDocument()
@@ -192,6 +214,7 @@ describe("conciliação de valores", () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaApi())
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     // O servidor apurou R$ 30,00 por resma: R$ 3.000,00. É ele que passa a valer,
     // porque o valor da contratação é o do Art. 23.
@@ -221,6 +244,7 @@ describe("conciliação de valores", () => {
       }),
     )
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={6064.93} />)
+    await verComposicao()
 
     // 1.250,50 m a R$ 4,85 são R$ 6.064,925, que o servidor arredonda para
     // R$ 6.064,93. Multiplicando aqui, em ponto flutuante, a capa mostraria
@@ -252,6 +276,7 @@ describe("conciliação de valores", () => {
       }),
     )
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={3240} />)
+    await verComposicao()
 
     // Dois dos três itens da demanda têm preço apurado. O grampeador tem preço
     // coletado e não está mais na demanda: não entra nem no "2" nem no "3".
@@ -272,6 +297,7 @@ describe("conciliação de valores", () => {
       }),
     )
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={3000} />)
+    await verComposicao()
 
     // A preliminar é 100 × R$ 25,00 + 50 × R$ 2,40 = R$ 2.620,00. O apurado de
     // R$ 3.000,00 cobre só o papel: adotá-lo deixaria a caneta fora do valor.
@@ -286,6 +312,7 @@ describe("conciliação de valores", () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaSemMetodoApi())
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     // Nenhuma média é assumida: há três preços, e nenhum valor apurado.
     expect(await screen.findByText("Forma de cálculo não declarada")).toBeInTheDocument()
@@ -300,6 +327,7 @@ describe("conciliação de valores", () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaApi({ method: "TRIMMED_MEAN" }))
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     expect(await screen.findByText("1 de 1 item · Art. 23")).toBeInTheDocument()
     expect(valor("Apurado na pesquisa").getByText("R$ 3.000,00")).toBeInTheDocument()
@@ -314,6 +342,7 @@ describe("conciliação de valores", () => {
       referenciaApi({ items: [semPreco({}), foraDaDemanda()], total: 0, complete: false }),
     )
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     // O preço do item que saiu da demanda não faz dela uma demanda pesquisada.
     expect(await screen.findByText("Nenhum item pesquisado")).toBeInTheDocument()
@@ -324,6 +353,7 @@ describe("conciliação de valores", () => {
     comDemanda([item])
     comPrecoDeReferencia(referenciaSemMetodoApi({ items: [semPreco({}), foraDaDemanda()] }))
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     expect(await screen.findByText("Nenhum item pesquisado")).toBeInTheDocument()
     expect(screen.queryByText("Forma de cálculo não declarada")).not.toBeInTheDocument()
@@ -340,6 +370,7 @@ describe("conciliação de valores", () => {
       }),
     )
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     expect(await screen.findByText("0 de 1 item · Art. 23")).toBeInTheDocument()
     expect(screen.queryByText("Nenhum item pesquisado")).not.toBeInTheDocument()
@@ -379,6 +410,7 @@ describe("conciliação de valores", () => {
       )
       // O declarado é a preliminar: 100 × R$ 25,00 + 50 × R$ 26,00 + 50 × R$ 2,40.
       renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={3920} />)
+      await verComposicao()
 
       expect(await screen.findByText("2 de 2 itens · Art. 23")).toBeInTheDocument()
       expect(valor("Estimativa preliminar dos DFDs").getByText("R$ 3.920,00")).toBeInTheDocument()
@@ -408,6 +440,7 @@ describe("conciliação de valores", () => {
         }),
       )
       renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={130} />)
+      await verComposicao()
 
       // A preliminar é 100 × R$ 25,00 + 30 × R$ 250,00 + 50 × R$ 2,40 = R$ 10.120,00. O apurado
       // de R$ 130,00 cobre só a caneta: adotá-lo deixaria o papel fora do valor.
@@ -425,6 +458,7 @@ describe("conciliação de valores", () => {
       comErroEm("price-reference", "O cálculo do preço de referência falhou.")
       // O declarado difere da preliminar de R$ 2.500,00: com a consulta respondendo, a capa ofereceria adotá-la.
       renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={1000} />)
+      await verComposicao()
 
       // A frase é a do painel da Cotação, com o que o servidor disse.
       expect(
@@ -483,6 +517,7 @@ describe("conciliação de valores", () => {
       expect(container).toBeEmptyDOMElement()
 
       liberar()
+      await verComposicao()
       expect(await screen.findByText("1 de 1 item · Art. 23")).toBeInTheDocument()
       expect(screen.getByRole("button", { name: /Adotar R\$\s*3\.000,00/ })).toBeInTheDocument()
     })
@@ -513,6 +548,7 @@ describe("conciliação de valores", () => {
       }),
     )
     renderizarCom(queryClient, <ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
 
     // O apurado em cache aparece, e a capa não deixa gravá-lo como o valor do processo.
     expect(await screen.findByText("1 de 1 item · Art. 23")).toBeInTheDocument()
@@ -549,6 +585,7 @@ describe("o valor que vale nos documentos (§175)", () => {
     comPrecoDeReferencia(referenciaApi())
     comValorDaContratacao(3000, "PRICE_RESEARCH")
     const { unmount } = renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
     expect(await screen.findByText("Vale nos Documentos")).toBeInTheDocument()
     expect(valeNoCartaoDe("Apurado na pesquisa")).toBeInTheDocument()
     unmount()
@@ -556,6 +593,7 @@ describe("o valor que vale nos documentos (§175)", () => {
     comPrecoDeReferencia(referenciaSemMetodoApi())
     comValorDaContratacao(2500, "DECLARED")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
     expect(await screen.findByText("Vale nos Documentos")).toBeInTheDocument()
     expect(valeNoCartaoDe("Declarado no processo")).toBeInTheDocument()
   })
@@ -565,12 +603,14 @@ describe("o valor que vale nos documentos (§175)", () => {
     comPrecoDeReferencia(referenciaApi({ preliminary: true }))
     comValorDaContratacao(3000, "PRICE_RESEARCH", { preliminary: true })
     const { unmount } = renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
     const cartao = (await screen.findByText("Apurado na pesquisa")).parentElement!
     expect(within(cartao).getByText("Valor Preliminar")).toBeInTheDocument()
     unmount()
 
     comPrecoDeReferencia(referenciaSemMetodoApi({ preliminary: true }))
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={2500} />)
+    await verComposicao()
     expect(await screen.findByText("Apurado na pesquisa")).toBeInTheDocument()
     expect(screen.queryByText("Valor Preliminar")).not.toBeInTheDocument()
   })
@@ -580,6 +620,7 @@ describe("o valor que vale nos documentos (§175)", () => {
     comPrecoDeReferencia(referenciaSemMetodoApi())
     comValorDaContratacao(0, "NONE")
     renderizar(<ConciliacaoDeValores processoId={PROCESSO} valorDeclarado={0} />)
+    await verComposicao()
     expect(await screen.findByText("Declarado no processo")).toBeInTheDocument()
     expect(screen.queryByText("Vale nos Documentos")).not.toBeInTheDocument()
   })

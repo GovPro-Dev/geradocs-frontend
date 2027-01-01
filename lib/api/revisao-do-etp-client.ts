@@ -1,7 +1,8 @@
 import { requisicaoProtegida } from "@/lib/api/auth-client"
 import type { components } from "@/lib/api/gerado/v1"
+import type { TipoDocumento } from "@/lib/types"
 
-/** A revisão do ETP inteiro (decisão 205; ADR-196 do back-end). Só `revisarEtp` chama a IA. */
+/** A revisão do documento inteiro (decisões 205 e 213; ADR-196 e ADR-226 do back-end). Só `revisarDocumento` chama a IA. */
 
 type RespostaApi = components["schemas"]["EtpReviewResponse"]
 export type GravidadeDoApontamento = components["schemas"]["EtpReviewPoint"]["severity"]
@@ -22,7 +23,7 @@ export interface ApontamentoDaRevisao {
   motivo?: string
 }
 
-export interface RevisaoDoEtp {
+export interface RevisaoDoDocumento {
   /** Vazio enquanto ninguém revisou. */
   revisadoEm?: string
   apontamentos: ApontamentoDaRevisao[]
@@ -30,7 +31,7 @@ export interface RevisaoDoEtp {
   secoes: { id: string; titulo: string; verificado?: string; alterada: boolean }[]
 }
 
-function daApi(resposta: RespostaApi): RevisaoDoEtp {
+function daApi(resposta: RespostaApi): RevisaoDoDocumento {
   return {
     revisadoEm: resposta.reviewedAt ?? undefined,
     apontamentos: resposta.points.map((ponto) => ({
@@ -54,19 +55,31 @@ function daApi(resposta: RespostaApi): RevisaoDoEtp {
   }
 }
 
-const rota = (processoId: string) => `/procurement-processes/${encodeURIComponent(processoId)}/etp-review`
+/** Os documentos que têm a revisão do documento inteiro, com o nome na API. */
+const NA_API = { ETP: "ETP", TR: "TR", Edital: "EDITAL", Aviso: "AVISO", Contrato: "CONTRATO" } as const
+export type DocumentoRevisavel = keyof typeof NA_API
 
-export async function buscarRevisaoDoEtp(processoId: string) {
-  return daApi(await requisicaoProtegida<RespostaApi>(rota(processoId)))
+export function temRevisaoInteira(tipo: TipoDocumento): tipo is DocumentoRevisavel {
+  return tipo in NA_API
 }
 
-export async function revisarEtp(processoId: string) {
-  return daApi(await requisicaoProtegida<RespostaApi>(rota(processoId), { method: "POST" }))
+/** A do ETP segue no endereço dela (ADR-196). */
+const rota = (processoId: string, tipo: DocumentoRevisavel) => {
+  const processo = `/procurement-processes/${encodeURIComponent(processoId)}`
+  return tipo === "ETP" ? `${processo}/etp-review` : `${processo}/documents/${NA_API[tipo]}/review`
+}
+
+export async function buscarRevisaoDoDocumento(processoId: string, tipo: DocumentoRevisavel) {
+  return daApi(await requisicaoProtegida<RespostaApi>(rota(processoId, tipo)))
+}
+
+export async function revisarDocumento(processoId: string, tipo: DocumentoRevisavel) {
+  return daApi(await requisicaoProtegida<RespostaApi>(rota(processoId, tipo), { method: "POST" }))
 }
 
 /** Com motivo, afasta o apontamento; sem motivo, ele volta a valer. */
-export async function afastarApontamento(processoId: string, id: string, motivo?: string) {
-  const destino = `${rota(processoId)}/points/${encodeURIComponent(id)}/dismissal`
+export async function afastarApontamento(processoId: string, tipo: DocumentoRevisavel, id: string, motivo?: string) {
+  const destino = `${rota(processoId, tipo)}/points/${encodeURIComponent(id)}/dismissal`
   return daApi(
     await requisicaoProtegida<RespostaApi>(
       destino,

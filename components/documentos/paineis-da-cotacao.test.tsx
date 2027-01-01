@@ -297,6 +297,31 @@ async function linhaDe(texto: string) {
   return within(linha);
 }
 
+/** Abre Mais Opções, no topo dos Preços Coletados, e escolhe o registro à mão. */
+async function abrirORegistro() {
+  await userEvent.click(await screen.findByRole("button", { name: "Mais Opções" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /^Registrar Preço/ }));
+}
+
+type OndeProcurar = Pick<ReturnType<typeof within>, "getByRole" | "queryByRole">;
+
+/** O menu de opções da linha do preço. */
+const menuDaLinha = (onde: OndeProcurar = screen) => onde.getByRole("button", { name: /^Opções/ });
+
+/** Abre o menu da linha e escolhe a ação. */
+async function escolherNaLinha(acao: string, onde: OndeProcurar = screen) {
+  await userEvent.click(menuDaLinha(onde));
+  await userEvent.click(onde.getByRole("menuitem", { name: new RegExp(`^${acao}`) }));
+}
+
+/** As ações que a linha oferece, lidas no menu dela. */
+async function acoesDaLinha(onde: ReturnType<typeof within>) {
+  await userEvent.click(menuDaLinha(onde));
+  const acoes = onde.getAllByRole("menuitem").map((item: HTMLElement) => item.firstElementChild?.textContent);
+  await userEvent.keyboard("{Escape}");
+  return acoes;
+}
+
 /** O texto de cada célula da linha de um item, na ordem das colunas. */
 async function celulasDaLinha(item: RegExp) {
   const linha = await screen.findByRole("row", { name: item });
@@ -607,7 +632,7 @@ describe("preços coletados", () => {
     ).toBeInTheDocument();
     // A pesquisa segue na tela e segue alterável: só as marcas faltam.
     expect(screen.getByText("R$ 24,00")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Registrar Preço" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Mais Opções" })).toBeEnabled();
     expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
   });
 
@@ -632,7 +657,7 @@ describe("preços coletados", () => {
     );
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     const registrar = screen.getByRole("button", { name: "Registrar Preço" });
     expect(registrar).toBeDisabled();
@@ -658,7 +683,7 @@ describe("preços coletados", () => {
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     expect(await screen.findByText("Informe na pesquisa direta com fornecedores.")).toBeInTheDocument();
     // O campo é opcional na tela, e a exigência é de norma federal que o município pode não seguir.
@@ -670,7 +695,7 @@ describe("preços coletados", () => {
     comColetas([]);
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
     // Aberto e sem nada digitado, nada fica na aba, mesmo com a hora já sugerida.
     expect(window.sessionStorage.getItem(`geradocs:rascunho:coleta:${PROCESSO}:nova`)).toBeNull();
     await userEvent.type(screen.getByLabelText(/Preço Obtido/), "2490");
@@ -688,8 +713,7 @@ describe("preços coletados", () => {
     const papel = coleta("Papel A4", PAINEL, 24);
     comColetas([coleta("Caneta", PAINEL, 2), papel]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    const corrigir = await screen.findAllByRole("button", { name: "Corrigir" });
-    await userEvent.click(corrigir[1]!);
+    await escolherNaLinha("Corrigir", await linhaDe("R$ 24,00"));
     await userEvent.type(screen.getByLabelText("Observação"), "frete incluído");
     cleanup();
 
@@ -710,12 +734,13 @@ describe("preços coletados", () => {
     );
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: /Retirar/ }));
+    const linha = await linhaDe("R$ 24,00");
+    await escolherNaLinha("Retirar", linha);
     expect(screen.getByText("Retirar da pesquisa?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(removida).toBe("");
 
-    await userEvent.click(screen.getByRole("button", { name: /Retirar/ }));
+    await escolherNaLinha("Retirar", linha);
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(removida).not.toBe(""));
   });
@@ -731,7 +756,8 @@ describe("preços coletados", () => {
     );
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await screen.findByRole("button", { name: /^Opções/ });
+    await escolherNaLinha("Corrigir");
     // Correção usa campo livre para o item: a coleta já existe e o texto dela é
     // o que precisa ser ajustado.
     const item = screen.getByLabelText(/Item Pesquisado/);
@@ -747,7 +773,7 @@ describe("preços coletados", () => {
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     expect(await screen.findByText("A hora importa para mídia e sítio eletrônico.")).toBeInTheDocument();
     expect(screen.queryByText(/Hora exigida/)).not.toBeInTheDocument();
@@ -787,7 +813,8 @@ describe("corrigir o preço sem unidade ou em unidade diferente da do item", () 
 
   async function abrirACorrecao() {
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await screen.findByRole("button", { name: /^Opções/ });
+    await escolherNaLinha("Corrigir");
   }
 
   it("preço em outra unidade: avisa a troca, e salvar manda a unidade vazia, para o servidor gravar a do item", async () => {
@@ -918,7 +945,7 @@ describe("desconsiderar um preço no cálculo", () => {
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
 
     const motivo = linha.getByRole("textbox", { name: "Motivo de Desconsiderar" });
     const gravar = linha.getByRole("button", { name: "Desconsiderar Preço" });
@@ -943,7 +970,7 @@ describe("desconsiderar um preço no cálculo", () => {
     renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
     await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), `  ${MOTIVO}  `);
     await userEvent.click(linha.getByRole("button", { name: "Desconsiderar Preço" }));
 
@@ -966,7 +993,7 @@ describe("desconsiderar um preço no cálculo", () => {
     expect(longo.length).toBeGreaterThan(1000);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
     const motivo = linha.getByRole("textbox", { name: "Motivo de Desconsiderar" });
     await userEvent.click(motivo);
     await userEvent.paste(longo);
@@ -986,7 +1013,7 @@ describe("desconsiderar um preço no cálculo", () => {
     renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
     await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
     await userEvent.click(linha.getByRole("button", { name: "Desconsiderar Preço" }));
 
@@ -1000,12 +1027,12 @@ describe("desconsiderar um preço no cálculo", () => {
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
     await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
     await userEvent.click(linha.getByRole("button", { name: "Cancelar" }));
 
     expect(linha.queryByRole("textbox", { name: "Motivo de Desconsiderar" })).not.toBeInTheDocument();
-    expect(linha.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+    expect(await acoesDaLinha(linha)).toContain("Desconsiderar");
     expect(linha.queryByText("Desconsiderado no cálculo")).not.toBeInTheDocument();
     expect(pedidos).toEqual([]);
   });
@@ -1016,8 +1043,10 @@ describe("desconsiderar um preço no cálculo", () => {
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    linha.getByRole("button", { name: "Desconsiderar" }).focus();
+    menuDaLinha(linha).focus();
     await userEvent.keyboard("{Enter}");
+    // O menu abre na primeira opção, Corrigir; a seta leva a Desconsiderar.
+    await userEvent.keyboard("{ArrowDown}{Enter}");
 
     expect(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" })).toHaveFocus();
 
@@ -1026,20 +1055,21 @@ describe("desconsiderar um preço no cálculo", () => {
     expect(linha.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
 
-    expect(linha.getByRole("button", { name: "Desconsiderar" })).toHaveFocus();
+    expect(menuDaLinha(linha)).toHaveFocus();
   });
 
-  it("depois de gravar o motivo, o foco volta ao botão que fica no lugar: Reconsiderar", async () => {
+  it("depois de gravar o motivo, o foco volta ao menu da linha, que passa a oferecer Reconsiderar", async () => {
     comPesquisaQueDesconsidera(serie());
     renderizarComAvisos(PainelDasColetas, PRECOS_COLETADOS);
 
     const linha = await linhaDe("R$ 90,00");
-    await userEvent.click(linha.getByRole("button", { name: "Desconsiderar" }));
+    await escolherNaLinha("Desconsiderar", linha);
     await userEvent.type(linha.getByRole("textbox", { name: "Motivo de Desconsiderar" }), MOTIVO);
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
 
-    await waitFor(() => expect(linha.getByRole("button", { name: "Reconsiderar" })).toHaveFocus());
+    await waitFor(() => expect(menuDaLinha(linha)).toHaveFocus());
+    expect(await acoesDaLinha(linha)).toContain("Reconsiderar");
   });
 
   it("o preço desconsiderado mostra o motivo, sai do exame e pode voltar ao cálculo", async () => {
@@ -1064,19 +1094,19 @@ describe("desconsiderar um preço no cálculo", () => {
     expect(linha.getByText(`Motivo: ${MOTIVO}`)).toBeInTheDocument();
     // R$ 90,00 destoaria de 24, 25 e 26: fora do cálculo, não é apontado para exame.
     expect(screen.queryByText("Destoa da mediana, examine")).not.toBeInTheDocument();
-    expect(linha.queryByRole("button", { name: "Desconsiderar" })).not.toBeInTheDocument();
+    expect(await acoesDaLinha(linha)).not.toContain("Desconsiderar");
     // A série conta os três considerados, e a pesquisa, os quatro coletados.
     expect(screen.queryByText("Menos de três preços: justifique")).not.toBeInTheDocument();
     expect(screen.getByText("4 preço(s) obtido(s) em 1 item(ns).")).toBeInTheDocument();
 
-    await userEvent.click(linha.getByRole("button", { name: "Reconsiderar" }));
+    await escolherNaLinha("Reconsiderar", linha);
 
     await waitFor(() => expect(pedidos).toEqual([{ metodo: "DELETE", coletaId: CARO, corpo: null }]));
     expect(await screen.findByText("Preço de volta ao cálculo.")).toBeInTheDocument();
     // De volta ao cálculo, o preço volta a ser apontado para exame.
     expect(await linha.findByText("Destoa da mediana, examine")).toBeInTheDocument();
     expect(linha.queryByText("Desconsiderado no cálculo")).not.toBeInTheDocument();
-    expect(linha.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
+    expect(await acoesDaLinha(linha)).toContain("Desconsiderar");
   });
 
   it("o preço desconsiderado não conta para os três preços da série", async () => {
@@ -1148,14 +1178,10 @@ describe("preço importado de base pública", () => {
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
     const importada = await linhaDe("R$ 19,30");
-    expect(importada.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
-    expect(importada.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
-    expect(importada.getByRole("button", { name: /Retirar/ })).toBeInTheDocument();
+    expect(await acoesDaLinha(importada)).toEqual(["Desconsiderar", "Retirar"]);
 
     const digitada = await linhaDe("R$ 25,00");
-    expect(digitada.getByRole("button", { name: "Corrigir" })).toBeInTheDocument();
-    expect(digitada.getByRole("button", { name: "Desconsiderar" })).toBeInTheDocument();
-    expect(digitada.getByRole("button", { name: /Retirar/ })).toBeInTheDocument();
+    expect(await acoesDaLinha(digitada)).toEqual(["Corrigir", "Desconsiderar", "Retirar"]);
     expect(digitada.queryByText(/resultado em/)).not.toBeInTheDocument();
     expect(digitada.queryByRole("link", { name: /Ver a compra/ })).not.toBeInTheDocument();
     expect(digitada.queryByText("Conferida")).not.toBeInTheDocument();
@@ -1383,8 +1409,7 @@ describe("preço importado de base pública", () => {
     expect(linha.getByText("Motivo: Compra de outro porte.")).toBeInTheDocument();
     expect(linha.getByText("Conferida")).toBeInTheDocument();
     expect(linha.getByRole("link", { name: /Ver a compra/ })).toBeInTheDocument();
-    expect(linha.getByRole("button", { name: "Reconsiderar" })).toBeInTheDocument();
-    expect(linha.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
+    expect(await acoesDaLinha(linha)).toEqual(["Reconsiderar", "Retirar"]);
   });
 
   it("com o processo encerrado a origem segue à vista, sem botão de alterar", async () => {
@@ -1395,14 +1420,14 @@ describe("preço importado de base pública", () => {
     const linha = await linhaDe("R$ 19,30");
     expect(linha.getByText("Conferida")).toBeInTheDocument();
     expect(linha.getByRole("link", { name: /Ver a compra/ })).toBeInTheDocument();
-    for (const botao of ["Corrigir", "Desconsiderar", "Reconsiderar", /Retirar/]) {
+    for (const botao of [/^Opções/, "Corrigir", "Desconsiderar", "Reconsiderar", /Retirar/]) {
       expect(linha.queryByRole("button", { name: botao })).not.toBeInTheDocument();
     }
   });
 });
 
 describe("busca de preços em base pública", () => {
-  it("Buscar Preços abre a busca ao lado de Registrar Preço, e Fechar a tira da tela", async () => {
+  it("Buscar Preços abre a busca ao lado de Mais Opções, e Fechar a tira da tela", async () => {
     comColetas([]);
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
@@ -1413,7 +1438,7 @@ describe("busca de preços em base pública", () => {
     expect(busca.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buscar Preços" })).not.toBeInTheDocument();
     // O preço digitado segue ao alcance com a busca aberta.
-    expect(screen.getByRole("button", { name: "Registrar Preço" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mais Opções" })).toBeInTheDocument();
 
     await userEvent.click(busca.getByRole("button", { name: "Fechar" }));
 
@@ -1435,6 +1460,7 @@ describe("busca de preços em base pública", () => {
     await screen.findByText(/O processo está encerrado/);
     expect(screen.queryByRole("button", { name: "Buscar Preços" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mais Opções" })).not.toBeInTheDocument();
     expect(linha.queryByRole("button", { name: "Reconferir" })).not.toBeInTheDocument();
   });
 });
@@ -1460,6 +1486,8 @@ describe("preços coletados com o processo encerrado", () => {
 
     for (const botao of [
       "Registrar Preço",
+      "Mais Opções",
+      /^Opções/,
       "Corrigir",
       "Desconsiderar",
       "Reconsiderar",
@@ -1476,7 +1504,7 @@ describe("preços coletados com o processo encerrado", () => {
     comColetas([]);
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
     await userEvent.type(screen.getByLabelText(/Preço Obtido/), "2490");
     cleanup();
 
@@ -1486,6 +1514,7 @@ describe("preços coletados com o processo encerrado", () => {
     expect(await screen.findByText(PROCESSO_ENCERRADO)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Preço Obtido/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mais Opções" })).not.toBeInTheDocument();
     // Sem o formulário na tela, o vazio é dito: o rascunho na aba não o esconde.
     expect(screen.getByText("Nenhum preço coletado.")).toBeInTheDocument();
   });
@@ -1538,6 +1567,7 @@ describe("o aviso do processo encerrado na pesquisa de preços", () => {
       // A pesquisa segue só para leitura.
       expect(screen.getByText("R$ 24,00")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Registrar Preço" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Mais Opções" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Corrigir" })).not.toBeInTheDocument();
     },
   );
@@ -1563,7 +1593,7 @@ describe("o aviso do processo encerrado na pesquisa de preços", () => {
     comColetas([coleta("Papel A4", PAINEL, 24)]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    expect(await screen.findByRole("button", { name: "Registrar Preço" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mais Opções" })).toBeInTheDocument();
     expect(screen.queryByText(/O processo está encerrado/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: ABRIR_O_PROCESSO })).not.toBeInTheDocument();
   });
@@ -1575,12 +1605,12 @@ describe("registrar preço sem item na demanda consolidada", () => {
     comConsolidacao([]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     expect(await screen.findByText(/O processo ainda não tem itens\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir a Demanda Consolidada" })).toHaveAttribute(
       "href",
-      `/processos/detalhe?id=${PROCESSO}`,
+      `/processos/detalhe?id=${PROCESSO}#demanda`,
     );
     expect(screen.queryByLabelText(/Item Pesquisado/)).not.toBeInTheDocument();
     const registrar = screen.getByRole("button", { name: "Registrar Preço" });
@@ -1593,7 +1623,7 @@ describe("registrar preço sem item na demanda consolidada", () => {
     comConsolidacao([PAPEL_NA_DEMANDA]);
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     expect(await screen.findByRole("button", { name: "Item Pesquisado" })).toBeInTheDocument();
     expect(screen.queryByText(/O processo ainda não tem itens/)).not.toBeInTheDocument();
@@ -1609,7 +1639,7 @@ describe("registrar preço sem item na demanda consolidada", () => {
     );
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     expect(await screen.findByPlaceholderText("Não foi possível carregar os itens do processo.")).toBeDisabled();
     expect(screen.queryByText(/O processo ainda não tem itens/)).not.toBeInTheDocument();
@@ -1627,7 +1657,7 @@ describe("registrar preço sem item na demanda consolidada", () => {
     const liberar = presa("demand-consolidation", { items: [PAPEL_NA_DEMANDA], incongruences: [] });
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
 
     const registrar = screen.getByRole("button", { name: "Registrar Preço" });
     expect(registrar).toBeDisabled();
@@ -3035,7 +3065,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
 
     expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument();
     expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument();
-    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a IN 65.")).toBeInTheDocument();
+    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeInTheDocument();
     expect(screen.getByText(/Forma de cálculo sugerida pela dispersão dos preços/)).toHaveTextContent(
       "Mediana dos preços obtidos",
     );
@@ -3045,7 +3075,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     await userEvent.click(sim);
 
     expect(await screen.findByText("Respondido: sim.")).toBeInTheDocument();
-    expect(screen.getByText(/O processo usa recurso da União por transferência voluntária: vale a IN 65/)).toBeInTheDocument();
+    expect(screen.getByText(/O processo usa recurso da União por transferência voluntária: vale a Instrução Normativa 65/)).toBeInTheDocument();
     // Marcar de novo a resposta atual volta a "não respondido".
     await userEvent.click(screen.getByRole("button", { name: "Sim" }));
     await waitFor(() => expect(corpos).toEqual([{ unionVoluntaryTransfer: true }, { unionVoluntaryTransfer: null }]));
@@ -3315,7 +3345,7 @@ describe("fontes complementares", () => {
       }),
     );
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Registrar Preço" }));
+    await abrirORegistro();
     await screen.findByRole("button", { name: "Item Pesquisado" });
     await escolher("Item Pesquisado", "Papel A4 · RESMA");
     await escolher("Fonte Consultada", fonte);
@@ -3331,7 +3361,7 @@ describe("fontes complementares", () => {
     await escolher("Tabela", "SINAPI");
     expect(registrar()).toHaveAccessibleDescription("Informe o código da composição ou do insumo.");
     await userEvent.type(screen.getByLabelText("Código na Tabela"), "88309");
-    await escolher("UF da Tabela", "ES");
+    await escolher("Estado da Tabela", "ES");
     await userEvent.type(screen.getByLabelText("Mês de Referência"), "102026");
     expect(screen.getByLabelText("Mês de Referência")).toHaveValue("10/2026");
     expect(registrar()).toHaveAccessibleDescription("Informe o regime dos encargos sociais.");
@@ -3432,7 +3462,7 @@ describe("fontes complementares", () => {
     expect(linha.getByText(/20\/08\/2026 às 11:30/)).toBeInTheDocument();
     expect(linha.getByRole("link", { name: /Abrir a página da fonte/ })).toHaveAttribute("href", "https://loja.com.br/p");
 
-    await userEvent.click(linha.getByRole("button", { name: "Corrigir" }));
+    await escolherNaLinha("Corrigir", linha);
     expect(screen.getByRole("button", { name: "Fonte Consultada" })).toHaveTextContent("mídia especializada");
     expect(screen.getByLabelText("Endereço da Página")).toHaveValue("https://loja.com.br/p");
     await userEvent.type(screen.getByLabelText("Observação"), "frete incluído");
@@ -3446,7 +3476,8 @@ describe("fontes complementares", () => {
     comColetas([coleta("Papel A4", TABELA, 24, { sourceKind: "PUBLISHED_REFERENCE" })]);
     const enviados = comCorrecao();
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await screen.findByRole("button", { name: /^Opções/ });
+    await escolherNaLinha("Corrigir");
 
     const salvar = screen.getByRole("button", { name: "Salvar Correção" });
     await waitFor(() => expect(salvar).toBeEnabled());
@@ -3456,7 +3487,8 @@ describe("fontes complementares", () => {
     window.sessionStorage.clear();
 
     renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
-    await userEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    await screen.findByRole("button", { name: /^Opções/ });
+    await escolherNaLinha("Corrigir");
     await userEvent.click(await screen.findByRole("button", { name: "Salvar Correção" }));
     await waitFor(() => expect(enviados).toHaveLength(1));
     expect(enviados[0]).toMatchObject({ source: TABELA, reference: null });
@@ -3537,7 +3569,7 @@ describe("o teto da CMED no preço de referência", () => {
     const salvar = teto.getByRole("button", { name: "Salvar Teto" });
     expect(salvar).toHaveAccessibleDescription("Copie da lista o produto e a apresentação.");
     await userEvent.type(teto.getByLabelText("Produto e Apresentação"), "Losartana 50 mg, 30 comprimidos");
-    await userEvent.type(teto.getByLabelText("PMVG da Embalagem"), "2,50");
+    await userEvent.type(teto.getByLabelText("Preço Máximo da Embalagem"), "2,50");
     await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "30 cp");
     await userEvent.type(teto.getByLabelText("Data da Lista"), "10122");
     expect(salvar).toHaveAccessibleDescription("Data incompleta. Use dd/mm/aaaa.");
@@ -3622,7 +3654,7 @@ describe("o teto da CMED no preço de referência", () => {
     await teto.findByText("Papel A4");
     await userEvent.click(teto.getByRole("button", { name: "Corrigir" }));
     expect(teto.getByLabelText("Medicamento")).toBeDisabled();
-    expect(teto.getByLabelText("PMVG da Embalagem")).toHaveValue("2,50");
+    expect(teto.getByLabelText("Preço Máximo da Embalagem")).toHaveValue("2,50");
     await userEvent.clear(teto.getByLabelText("Unidades na Embalagem"));
     await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "60");
     await userEvent.click(teto.getByRole("button", { name: "Salvar Teto" }));
@@ -3698,5 +3730,167 @@ describe("o teto da CMED no preço de referência", () => {
     abrir();
     expect(await screen.findByText(/Norma da pesquisa/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Teto da CMED" })).not.toBeInTheDocument());
+  });
+});
+
+describe("pesquisa com muitos itens (§218)", () => {
+  const NOMES = ["Papel A4", "Caneta", "Lápis", "Borracha", "Grampo"];
+  const consolidado = (descricao: string) => ({ ...PAPEL_NA_DEMANDA, id: `id-${descricao}`, description: descricao });
+  const pronto = (descricao: string, extras: Record<string, unknown> = {}) =>
+    itemDaReferenciaApi({ itemId: `id-${descricao}`, description: descricao, ...extras });
+  const tresPrecos = (descricao: string) =>
+    [20, 30, 40].map((valor) =>
+      coleta(descricao, PAINEL, valor, { id: `${descricao}-${valor}`, itemId: `id-${descricao}` }),
+    );
+
+  /** Cinco itens: Lápis está curto, Grampo não tem preço, e os outros estão prontos. */
+  function comCincoItens() {
+    comColetas([
+      ...tresPrecos("Papel A4"),
+      ...tresPrecos("Caneta"),
+      coleta("Lápis", PAINEL, 2, { id: "lapis-2", itemId: "id-Lápis" }),
+      ...tresPrecos("Borracha"),
+    ]);
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/demand-consolidation`, () =>
+        HttpResponse.json({ items: NOMES.map(consolidado), pricedItems: NOMES.map(consolidado), incongruences: [] }),
+      ),
+    );
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: [
+          pronto("Papel A4"),
+          pronto("Caneta"),
+          pronto("Lápis", {
+            quotes: 1,
+            considered: 1,
+            series: serieApi({ count: 1, lowest: 2, highest: 2, mean: 2, median: 2, variationPercent: 0, shortSeries: true }),
+          }),
+          pronto("Borracha"),
+          pronto("Grampo", { quotes: 0, considered: 0, series: null, unitPrice: null, subtotal: null, pending: "NO_PRICES" }),
+        ],
+      }),
+    );
+  }
+  const titulos = async () =>
+    within(await screen.findByRole("list", { name: "Itens da pesquisa" }))
+      .getAllByRole("heading", { level: 4 })
+      .map((titulo) => titulo.textContent);
+
+  it("cada item é uma linha com a situação, os pendentes primeiro, e o preço só aparece ao abrir", async () => {
+    comCincoItens();
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await waitFor(async () => expect(await titulos()).toEqual(["Lápis", "Grampo", "Borracha", "Caneta", "Papel A4"]));
+    expect(screen.getByText("Menos de três preços: justifique")).toBeInTheDocument();
+    expect(screen.getByText("Sem preço")).toBeInTheDocument();
+    expect(screen.getAllByText("Pronto")).toHaveLength(3);
+    expect(screen.getByText(/2 de 5 itens pendentes\./)).toBeInTheDocument();
+    expect(screen.queryByText("R$ 20,00")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Caneta" }));
+    const caneta = within(screen.getByRole("group", { name: "Preços de Caneta" }));
+    expect(caneta.getByText("R$ 20,00")).toBeInTheDocument();
+    expect(caneta.getAllByRole("button", { name: /^Opções/ })).toHaveLength(3);
+  });
+
+  it("abrir o item sem preço já busca pelo texto dele, sem pedir o item", async () => {
+    comCincoItens();
+    const buscas: string[] = [];
+    servidor.use(
+      http.get(`${urlDaApi}/procurement-processes/:id/items/:item/similar-purchases`, ({ request, params }) => {
+        buscas.push(`${String(params.item)}:${new URL(request.url).searchParams.get("query")}`);
+        return HttpResponse.json(problema(500, "Sem resposta."), { status: 500 });
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Grampo" }));
+    const grampo = within(screen.getByRole("group", { name: "Preços de Grampo" }));
+    expect(await grampo.findByRole("region", { name: "Buscar Preços em Base Pública" })).toBeInTheDocument();
+    await waitFor(() => expect(buscas).toEqual(["id-Grampo:Grampo"]));
+    expect(grampo.queryByRole("button", { name: "Item Pesquisado" })).not.toBeInTheDocument();
+
+    await userEvent.click(grampo.getByRole("button", { name: "Fechar" }));
+    expect(grampo.getByRole("button", { name: "Buscar Preços de Grampo" })).toBeInTheDocument();
+  });
+
+  it("o achado de um item fica dentro da linha dele; o do processo segue à vista", async () => {
+    comCincoItens();
+    comConferenciaDaPesquisa(
+      conferenciaApi({
+        findings: [
+          achadoApi({ rule: "NO_SUPPORT_DOCUMENT", level: "WARN", itemId: "id-Caneta", item: "Caneta", message: "Falta o anexo." }),
+          achadoApi({ rule: "NO_SUPPORT_DOCUMENT", level: "WARN", itemId: null, item: null, message: "Aviso do processo." }),
+        ],
+      }),
+    );
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+
+    expect(await screen.findByText(/Aviso do processo\./)).toBeInTheDocument();
+    expect(await screen.findByText("Conferir")).toBeInTheDocument();
+    expect(screen.queryByText(/Falta o anexo\./)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Caneta" }));
+    expect(screen.getByText(/Falta o anexo\./)).toBeInTheDocument();
+  });
+
+  it("a correção em rascunho abre a linha do item", async () => {
+    comCincoItens();
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await userEvent.click(await screen.findByRole("button", { name: "Lápis" }));
+    await escolherNaLinha("Corrigir", within(screen.getByRole("group", { name: "Preços de Lápis" })));
+    await userEvent.type(screen.getByLabelText("Observação"), "frete incluído");
+    cleanup();
+
+    renderizarPainel(PainelDasColetas, PRECOS_COLETADOS);
+    await waitFor(() => expect(screen.getByLabelText("Observação")).toHaveValue("frete incluído"));
+    expect(screen.getByRole("button", { name: "Lápis" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("na análise crítica, com mais de três itens apontados, cada um abre ao clicar, com os em aberto primeiro", async () => {
+    comCincoItens();
+    comConferenciaDaPesquisa(
+      conferenciaComAchadosApi(
+        NOMES.slice(0, 4).map((nome, i) =>
+          achadoApi({
+            itemId: `id-${nome}`,
+            item: nome,
+            message: `Falta preço de ${nome}.`,
+            ...(i === 0 ? { open: false, justification: { text: "Só dois atendem.", at: "2026-12-30T12:00:00Z" } } : {}),
+          }),
+        ),
+      ),
+    );
+    renderizarPainel(PainelDaAnaliseCritica, "Análise Crítica dos Preços Obtidos");
+
+    const lista = within(await screen.findByRole("list", { name: "Itens a conferir" }));
+    expect(lista.getAllByRole("heading", { level: 4 }).map((t) => t.textContent)).toEqual(
+      ["Caneta", "Lápis", "Borracha", "Papel A4"],
+    );
+    expect(lista.getAllByText("Pendente")).toHaveLength(3);
+    expect(lista.getByText("Justificado")).toBeInTheDocument();
+    expect(lista.queryByRole("textbox", { name: "Justificativa" })).not.toBeInTheDocument();
+    await userEvent.click(lista.getByRole("button", { name: "Papel A4" }));
+    expect(lista.getByRole("textbox", { name: "Justificativa" })).toHaveValue("Só dois atendem.");
+  });
+
+  it("a tabela longa mostra dez itens, com os pendentes primeiro, e Ver Todos traz o resto", async () => {
+    const nomes = Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`);
+    comColetas(nomes.flatMap(tresPrecos));
+    comPrecoDeReferencia(
+      referenciaApi({
+        items: nomes.map((nome, i) =>
+          pronto(nome, i === 11 ? { unitPrice: null, subtotal: null, pending: "UNIT_MISMATCH" } : {}),
+        ),
+      }),
+    );
+    renderizarPainel(PainelDoPrecoDeReferencia, PRECO_DE_REFERENCIA);
+
+    const linhas = () => screen.getAllByRole("row").slice(1).map((linha) => linha.firstElementChild?.textContent);
+    await screen.findByText("Mostrando 10 de 12.");
+    expect(linhas()).toHaveLength(10);
+    expect(linhas()[0]).toContain("Item 12");
+    await userEvent.click(screen.getByRole("button", { name: "Ver Todos" }));
+    expect(linhas()).toHaveLength(12);
   });
 });

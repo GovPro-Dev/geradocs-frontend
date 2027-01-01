@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comDocumentoDe, comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
@@ -56,6 +57,7 @@ test.describe("dotação orçamentária", () => {
     await comDocumentoDe(page, "CONTRATO", "9", "Da Dotação Orçamentária")
 
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await abrirBloco(page, "Demanda Consolidada")
     await expect(page.getByText("12.361.0004.2.045").first()).toBeVisible()
     // O valor estimado do processo é R$ 485.000,00: o crédito cobre a despesa.
     await expect(page.getByText("A despesa está coberta").first()).toBeVisible()
@@ -95,7 +97,7 @@ test.describe("dotação orçamentária", () => {
 
     await expect(page.locator("main textarea")).toHaveValue(/12\.361\.0004\.2\.045/)
     // A IA continua ao lado: um rascunho não substitui o botão de gerar (§66).
-    await expect(page.getByRole("button", { name: /Gerar com IA/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Melhorar com IA" })).toBeVisible()
   })
 
   test("com o orçamento sigiloso declarado na capa, o edital sai sem valor e cita o art. 24 (§175)", async ({ page }) => {
@@ -127,6 +129,7 @@ test.describe("dotação orçamentária", () => {
     })
 
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
+    await abrirBloco(page, "Dados da Contratação")
     await page.getByRole("button", { name: "Tornar Sigiloso" }).click()
     await page.getByLabel(/Justificativa do Sigilo/).fill("Mercado com poucos fornecedores.")
     await page.getByRole("button", { name: "Gravar Sigilo" }).click()
@@ -163,6 +166,7 @@ test.describe("dotação orçamentária", () => {
 
     await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp`))
     await page.getByRole("button", { name: /Levantamento de Mercado/ }).first().click()
+    await page.getByRole("button", { name: "Escrever Agora" }).click()
     await page.getByRole("button", { name: "Inserir Contratações Semelhantes" }).click()
     await expect(page.locator("main textarea").first()).toHaveValue(/Município de Teste \| R\$ 24,90/)
   })

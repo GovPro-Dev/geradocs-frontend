@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test"
 import { comSessao, rota, sessaoServidor } from "./api"
 
 /**
- * Prontidão do Órgão (ADR-101 do back-end): o coordenador e o servidor chegam
- * pelo menu de Configurações; o coordenador segue o atalho até a tela.
+ * Prontidão do Órgão (ADR-101 do back-end): o servidor chega pelo menu; para o coordenador
+ * ela é o topo dos Padrões do Órgão, e o atalho abre a seção recolhida (§220).
  */
 const recemCriada = {
   regulatingDecree: { status: "MISSING", reason: "NOT_FOUND", decree: null },
@@ -23,20 +23,23 @@ const recemCriada = {
   jurisprudence: { status: "INFO", count: 0 },
 }
 
-test("o coordenador abre a prontidão pelo menu e segue o atalho do timbre", async ({ page }) => {
+test("o coordenador vê o que falta no topo dos Padrões do Órgão, e o atalho abre o timbre", async ({ page }) => {
   await comSessao(page, { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } })
   await page.route("**/api/v1/organization-readiness", (r) => r.fulfill({ json: recemCriada }))
 
-  await page.goto(rota("/processos"))
-  await page.getByRole("link", { name: "Prontidão do Órgão" }).click()
-  await expect(page).toHaveURL(/\/configuracoes\/prontidao\/?$/)
+  // O endereço antigo leva ao topo dos Padrões.
+  await page.goto(rota("/configuracoes/prontidao"))
+  await expect(page).toHaveURL(/\/configuracoes\/orgao\/?$/)
   await expect(page.getByText("2 de 6 prontos.")).toBeVisible()
+  const cabecalho = page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })
+  await expect(page.getByRole("button", { name: "Timbre", exact: true })).toHaveAttribute("aria-expanded", "false")
+  await expect(cabecalho).toBeHidden()
   const timbre = page.getByRole("listitem", { name: "Timbre" })
   await expect(timbre.getByText("Não configurado.")).toBeVisible()
   await timbre.getByRole("link", { name: "Abrir Timbre" }).click()
-  // O timbre é a primeira seção dos Padrões do Órgão (§163).
   await expect(page).toHaveURL(/\/configuracoes\/orgao\/?#timbre$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Padrões do Órgão" })).toBeVisible()
+  await expect(cabecalho).toBeVisible()
+  await expect(page.getByRole("region", { name: "Timbre" })).toBeInViewport()
 })
 
 test("o servidor vê a prontidão pelo menu, sem atalho para as telas do coordenador", async ({ page }) => {

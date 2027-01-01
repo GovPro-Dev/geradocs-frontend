@@ -9,10 +9,12 @@ import { CampoDeUnidade } from "@/components/shared/campo-de-unidade"
 import { Th } from "@/components/shared/tabela"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { BuscaNaLista, useListaCurta, VerTodos } from "@/components/shared/lista-curta"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useAtualizarItensDoDfd, useDfdsDoProcesso } from "@/lib/api/hooks"
 import type { DfdAnexado, ItemDoDfd } from "@/lib/api/procurement-client"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import {
   esquecerRascunho,
   useAbrirComRascunho,
@@ -70,6 +72,11 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
     abrirItem(null),
   )
   useAbrirOQueTemRascunho(dfds.data && !somenteLeitura ? vinculados : null, (alvo) => chaveDoItem(processoId, alvo), abrirItem)
+
+  const lista = useListaCurta(
+    vinculados,
+    ({ item, dfd }) => `${item.descricao} ${item.codigoCatalogo ?? ""} ${dfd.nomeDoArquivo} ${dfd.secretaria}`,
+  )
 
   if (dfds.isPending || dfds.isError) return null
 
@@ -214,7 +221,9 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
               {somenteLeitura ? "Nenhum item cadastrado." : "Nenhum item cadastrado ainda."}
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <BuscaNaLista lista={lista} rotulo="Buscar item da demanda" />
+            <div ref={focoNaRolagem} className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
@@ -227,7 +236,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {vinculados.map((vinculado) => {
+                  {lista.visiveis.map((vinculado) => {
                     const chave = `${vinculado.dfd.id}-${vinculado.indice}`
                     return (
                       <tr key={chave} className="border-b border-border-soft last:border-b-0">
@@ -235,7 +244,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                           {vinculado.item.descricao}
                           {vinculado.item.codigoCatalogo && (
                             <span className="block font-mono text-2xs font-normal text-text-muted">
-                              CATMAT/CATSER {vinculado.item.codigoCatalogo}
+                              Código do catálogo {vinculado.item.codigoCatalogo}
                             </span>
                           )}
                         </td>
@@ -312,6 +321,8 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                 </tbody>
               </table>
             </div>
+            <VerTodos lista={lista} />
+            </>
           )}
         </>
       )}
@@ -422,7 +433,7 @@ function FormularioDoItem({
           É a coluna que a minuta da AGU pede na tabela do objeto, e o que o
           Painel de Preços usa para achar o mesmo item. Só dígitos, até nove.
         */}
-        <FormField label="CATMAT/CATSER">
+        <FormField label="Código do Catálogo">
           <Input
             id={campoDoCodigo}
             value={codigoCatalogo}

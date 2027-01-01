@@ -242,6 +242,7 @@ test.describe("na página das manifestações", () => {
     await page.getByRole("button", { name: /^Forma de Atendimento/ }).click()
     await page.getByRole("option", { name: "Juntada de documento" }).click()
     await page.getByRole("button", { name: "Salvar Atendimento" }).click()
+    // Respondido o último, a lista dos já respondidos aparece aberta.
     await expect(page.getByText("Juntada de documento")).toBeVisible()
     await expect(page.getByRole("button", { name: "Reabrir" })).toBeVisible()
     expect(enviados.atendimento).toEqual({ form: "DOCUMENT_ATTACHMENT", note: null, attendedVersion: null, version: 0 })
@@ -250,7 +251,7 @@ test.describe("na página das manifestações", () => {
 })
 
 test.describe("o quadro do caminho", () => {
-  test("aparece sem manifestação, declara a publicação do edital e a desfaz", async ({ page }) => {
+  test("sem manifestação, só a publicação do edital; o quadro vem por Mais Opções", async ({ page }) => {
     await comSessao(page)
     await comProcessoEDocumento(page)
     await comManifestacoes(page, [])
@@ -269,8 +270,12 @@ test.describe("o quadro do caminho", () => {
     })
 
     await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
-    await expect(page.getByRole("heading", { name: "Quadro do Caminho" })).toBeVisible()
     await expect(page.getByText("Edital não publicado.")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Quadro do Caminho" })).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Avaliar Caminho" })).toHaveCount(0)
+    await page.getByRole("button", { name: "Mais Opções" }).click()
+    await page.getByRole("menuitem", { name: /Ver os Caminhos do Processo/ }).click()
+    await expect(page.getByRole("heading", { name: "Quadro do Caminho" })).toBeVisible()
     await expect(page.getByText("Nenhuma manifestação de terceiro.")).toBeVisible()
     await expect(page.getByText("R$ 485.000,00")).toBeVisible()
 
@@ -339,6 +344,8 @@ test.describe("avaliar o caminho", () => {
     })
 
     await page.goto(rota(`/processos/manifestacoes?id=${processo.id}`))
+    await page.getByRole("button", { name: "Mais Opções" }).click()
+    await page.getByRole("menuitem", { name: /Ver os Caminhos do Processo/ }).click()
     await expect(page.getByRole("heading", { name: "Avaliar Caminho" })).toBeVisible()
     await page.getByRole("button", { name: "Avaliar com IA" }).click()
     await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
@@ -724,7 +731,9 @@ test.describe("a leitura pela IA", () => {
     // A homologação ligada aparece na lista e, aberta, diz de onde veio e leva de volta.
     await page.getByRole("button", { name: /Homologação ou decisão da autoridade · Gabinete do Prefeito/ }).click()
     await expect(page.getByText(/Veio no arquivo de Parecer jurídico nº 9\/2026 · Procuradoria Municipal, revisão 1/)).toBeVisible()
-    await expect(page.getByRole("button", { name: "Trocar Arquivo" })).toHaveCount(0)
+    await page.getByRole("button", { name: "Mais Opções da manifestação" }).click()
+    await expect(page.getByRole("menuitem", { name: "Trocar Arquivo" })).toHaveCount(0)
+    await page.keyboard.press("Escape")
     await expect(page.getByRole("button", { name: "Ler com IA" })).toHaveCount(0)
   })
 })
@@ -935,6 +944,9 @@ test.describe("a leitura da imagem pela IA", () => {
     // Gravada, a transcrição diz que veio da imagem e quem conferiu; a leitura da imagem sai de cena.
     await expect(page.getByText(/Transcrição lida da imagem pela IA, conferida por Maria Costa Andrade em/)).toBeVisible()
     await expect(page.getByRole("button", { name: "Ler a Imagem com IA" })).toHaveCount(0)
+    // Com itens já registrados, ler de novo fica em Mais Opções.
+    await page.getByRole("button", { name: "Mais Opções dos apontamentos" }).click()
+    await page.getByRole("menuitem", { name: /^Ler com IA/ }).click()
     await expect(page.getByRole("button", { name: "Ler com IA" })).toBeVisible()
   })
 })

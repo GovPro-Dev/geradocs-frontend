@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw"
 import { describe, expect, it } from "vitest"
 
-import { ProntidaoDoOrgao } from "@/components/configuracoes/prontidao-do-orgao"
+import { ProntidaoDoOrgao, ProntidaoNosPadroes } from "@/components/configuracoes/prontidao-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
 import { urlDaApi } from "@/lib/teste/handlers"
 import { prontidaoCompletaApi, prontidaoRecemCriadaApi } from "@/lib/teste/prontidao"
@@ -52,10 +52,7 @@ describe("prontidão do órgão", () => {
     expect(within(decreto).getByText("Pendente")).toBeInTheDocument()
     expect(within(decreto).getByText("Nenhum decreto do acervo diz que regulamenta a Lei 14.133.")).toBeInTheDocument()
     expect(within(decreto).getByText(/a IA não cita a norma do município/)).toBeInTheDocument()
-    expect(within(decreto).getByRole("link", { name: "Abrir Normas" })).toHaveAttribute(
-      "href",
-      "/configuracoes/orgao#normas",
-    )
+    expect(within(decreto).getByRole("link", { name: "Abrir Normas" })).toHaveAttribute("href", "#normas")
 
     const secretarias = cartao("Ficha das Secretarias")
     expect(
@@ -146,5 +143,45 @@ describe("prontidão do órgão", () => {
     falhar = false
     await userEvent.click(tentar)
     expect(await screen.findAllByText("Tudo pronto.")).toHaveLength(2)
+  })
+})
+
+describe("a prontidão no topo dos Padrões do Órgão (§220)", () => {
+  it("mostra só o obrigatório que falta; o resto fica a um clique", async () => {
+    comProntidao({ ...prontidaoCompletaApi, letterhead: prontidaoRecemCriadaApi.letterhead })
+    renderizar(<ProntidaoNosPadroes />)
+    expect(await screen.findByText("5 de 6 prontos.")).toBeInTheDocument()
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+    await userEvent.click(within(cartao("Timbre")).getByRole("link", { name: "Abrir Timbre" }))
+    expect(window.location.hash).toBe("#timbre")
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (8)" }))
+    expect(screen.getAllByRole("listitem")).toHaveLength(9)
+    expect(screen.getByRole("progressbar", { name: "Itens opcionais prontos" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ocultar Prontos e Opcionais" }))
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+  })
+
+  it("com tudo pronto não lista nada, e conferir de novo relê", async () => {
+    comProntidao(prontidaoCompletaApi)
+    renderizar(<ProntidaoNosPadroes />)
+    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
+    comProntidao(prontidaoRecemCriadaApi)
+    await userEvent.click(screen.getByRole("button", { name: "Conferir de Novo" }))
+    expect(await screen.findByText("0 de 6 prontos.")).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "Itens obrigatórios pendentes" }).children).toHaveLength(6)
+    // Sem nenhum obrigatório pronto, o recolhido traz só os opcionais.
+    await userEvent.click(screen.getByRole("button", { name: "Ver Prontos e Opcionais (3)" }))
+    expect(screen.queryByRole("list", { name: "Itens obrigatórios prontos" })).not.toBeInTheDocument()
+  })
+
+  it("erro ao carregar oferece tentar de novo", async () => {
+    servidor.use(http.get(`${urlDaApi}/organization-readiness`, () => HttpResponse.json({ status: 500 }, { status: 500 })))
+    renderizar(<ProntidaoNosPadroes />)
+    const tentar = await screen.findByRole("button", { name: /Tentar/ })
+    comProntidao(prontidaoCompletaApi)
+    await userEvent.click(tentar)
+    expect(await screen.findByText("Tudo pronto.")).toBeInTheDocument()
   })
 })

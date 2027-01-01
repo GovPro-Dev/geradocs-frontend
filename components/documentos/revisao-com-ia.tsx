@@ -89,12 +89,15 @@ export function RevisaoComIa({
   tipo,
   secoes,
   porSecao = true,
+  complementar = false,
 }: {
   processoId: string
   tipo: TipoDocumento
   secoes: SecaoDocumento[]
   /** Falso no ETP, que tem a revisão do documento inteiro (decisão 205): sobra só atender apontamentos. */
   porSecao?: boolean
+  /** O documento tem a revisão inteira, que é a ação de IA da etapa: melhorar as seções uma a uma fica em Mais Opções. */
+  complementar?: boolean
 }) {
   const revisar = useRevisarSecao(processoId, tipo)
   const atualizar = useAtualizarSecao(processoId, tipo)
@@ -104,6 +107,7 @@ export function RevisaoComIa({
   const [resultado, setResultado] = useState<Resultado | null>(null)
   /** As seções que estão sendo refeitas, uma a uma, com o resto do resultado na tela. */
   const [refazendo, setRefazendo] = useState<ReadonlySet<string>>(new Set())
+  const [maisOpcoes, setMaisOpcoes] = useState(false)
   const parar = useRef(false)
   const quadro = useRef<HTMLElement>(null)
   // O pedido refeito parte do texto de agora, e não do que a tela tinha no clique de outra seção.
@@ -270,6 +274,24 @@ export function RevisaoComIa({
   )
 
   if (!porSecao && !atender.haAbertos && !resultado && !andamento) return null
+  // Sem nada em curso nem a atender, o que complementa a revisão cabe num botão (§216).
+  if (complementar && !maisOpcoes && !atender.haAbertos && !resultado && !andamento) {
+    return (
+      <div className="-mt-2 flex justify-end">
+        <Button size="sm" variant="ghost" ariaExpanded={false} onClick={() => setMaisOpcoes(true)}>
+          Mais Opções
+        </Button>
+      </div>
+    )
+  }
+
+  const titulo = !porSecao || (complementar && atender.haAbertos && !maisOpcoes && resultado?.modo !== "revisar")
+    ? "Apontamentos dos Pareceres"
+    : complementar
+      ? "Melhorar o Texto das Seções"
+      : "Revisão com IA"
+  // Com apontamento a atender, a revisão seção a seção espera em Mais Opções.
+  const comRevisar = porSecao && (!complementar || maisOpcoes || resultado?.modo === "revisar")
 
   return (
     <section
@@ -281,22 +303,27 @@ export function RevisaoComIa({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h3 id={`${motivoId}-titulo`} className="m-0 font-display text-md font-bold text-text-1">
-            {porSecao ? "Revisão com IA" : "Apontamentos dos Pareceres"}
+            {titulo}
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
-            {porSecao
+            {comRevisar
               ? "Confere cada seção com a minuta, os dados do processo e as normas do órgão. Nada muda sem você aceitar."
               : "A IA propõe o texto que atende a cada apontamento em aberto. Nada muda sem você aceitar."}
           </p>
         </div>
         {andamento == null && (
           <span className="flex items-center gap-2">
-            {porSecao && motivo && (
+            {comRevisar && motivo && (
               <span id={motivoId} className="text-xs text-text-muted">
                 {motivo}
               </span>
             )}
-            {porSecao && (
+            {porSecao && !comRevisar && (
+              <Button size="sm" variant="ghost" ariaExpanded={false} onClick={() => setMaisOpcoes(true)}>
+                Mais Opções
+              </Button>
+            )}
+            {comRevisar && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -304,7 +331,13 @@ export function RevisaoComIa({
                 ariaDescribedBy={motivo ? motivoId : undefined}
                 onClick={() => void iniciar("revisar")}
               >
-                {resultado?.modo === "revisar" ? "Revisar de Novo" : "Revisar com IA"}
+                {complementar
+                  ? resultado?.modo === "revisar"
+                    ? "Melhorar de Novo"
+                    : "Melhorar com IA"
+                  : resultado?.modo === "revisar"
+                    ? "Revisar de Novo"
+                    : "Revisar com IA"}
               </Button>
             )}
             {atender.haAbertos && (
@@ -357,7 +390,7 @@ export function RevisaoComIa({
           {resultado.vazias.length > 0 && (
             <>
               {" "}
-              · <strong>{resultado.vazias.length}</strong> sem texto
+              · <strong>{resultado.vazias.length}</strong> sem texto, fora da revisão
             </>
           )}
         </p>
@@ -390,12 +423,6 @@ export function RevisaoComIa({
           Não revisadas, porque a IA revisa seções de até {formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas:{" "}
           {`${resultado.grandes.map((g) => `${g.titulo} tem ${formatContagemBR(g.tamanho)} caracteres`).join("; ")}.`}{" "}
           Revise à mão ou tire as alternativas da minuta que não se aplicam.
-        </InfoBanner>
-      )}
-      {resultado && resultado.vazias.length > 0 && (
-        <InfoBanner tone="warning">
-          Sem texto, e por isso fora da revisão: {resultado.vazias.join(", ")}. Escreva ou gere essas seções antes de
-          gerar o documento.
         </InfoBanner>
       )}
       {resultado && resultado.falhas.length > 0 && (

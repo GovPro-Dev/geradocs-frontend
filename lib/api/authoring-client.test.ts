@@ -1394,6 +1394,22 @@ describe("propostas de IA (ADR-066)", () => {
     ])
   })
 
+  it("melhorar pede o modo REVIEW", async () => {
+    let corpo: unknown
+    servidor.use(
+      http.post(
+        `${urlDaApi}/procurement-processes/:id/documents/:tipo/sections/:secao/ai-draft-with-sources`,
+        async ({ request }) => {
+          corpo = await request.json()
+          return HttpResponse.json({ documentType: "ETP", sectionCode: "3", content: "Festa.", proposalId: "p-3" })
+        },
+      ),
+    )
+    const { gerarRascunhoDaSecaoComFontes } = await carregarClienteLimpo()
+    await gerarRascunhoDaSecaoComFontes(PROCESSO, "ETP", "3", "Festa.", undefined, "melhorar")
+    expect(corpo).toMatchObject({ draft: "Festa.", mode: "REVIEW" })
+  })
+
   it("salvar leva as sugestões conferidas, e a seção traz as que faltam conferir (ADR 188)", async () => {
     const corpos: Record<string, unknown>[] = []
     servidor.use(
@@ -1422,7 +1438,8 @@ describe("propostas de IA (ADR-066)", () => {
       { state: "VALIDATED", issues: [], reopenedBy: [] },
       {
         state: "PENDING_ORGANIZATION_DATA",
-        issues: [{ kind: "UNFILLED_FIELD", passage: "[data]", message: "Preencha." }, { kind: "MISSING_DATA", message: "Informe." }],
+        issues: [{ kind: "UNFILLED_FIELD", passage: "[data]", message: "Preencha." }, { kind: "MISSING_DATA", message: "Informe." },
+          { kind: "UNCONFIRMED_SUGGESTION", passage: "150 mesas", message: "Confira." }],
         reopenedBy: ["1"],
         technicalReview: "Setor de TI",
       },
@@ -1457,7 +1474,8 @@ describe("propostas de IA (ADR-066)", () => {
     expect(documento.secoes.map((secao) => secao.status)).toEqual(["Completo", "Em revisão"])
     expect(documento.secoes[1]?.verificacao).toEqual({
       estado: "PENDING_ORGANIZATION_DATA",
-      motivos: [{ trecho: "[data]", mensagem: "Preencha." }, { mensagem: "Informe." }],
+      motivos: [{ trecho: "[data]", mensagem: "Preencha." }, { mensagem: "Informe." },
+        { trecho: "150 mesas", mensagem: "Confira.", sugestaoDaIa: true }],
       reabertaPor: ["1"],
       validacaoTecnica: "Setor de TI",
     })

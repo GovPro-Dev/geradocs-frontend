@@ -601,7 +601,7 @@
             "type" : "number"
           },
           "kind" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "soleSupplier" : {
@@ -1829,6 +1829,25 @@
         "required" : [ "chosenAt", "chosenBy", "label", "path" ],
         "type" : "object"
       },
+      "ChoiceConflict" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "ACCREDITATION_HYPOTHESIS", "ANNUAL_PLAN", "ANNUAL_PLAN_YEAR", "ATA_ADHESION", "ATA_TERM", "CONTEXT_REMOVED", "DISPUTE_MODE", "PRICE_REGISTRATION" ],
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "sectionCode" : {
+            "type" : "string"
+          },
+          "sectionTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "message" ],
+        "type" : "object"
+      },
       "CitedProcessCheck" : {
         "properties" : {
           "cited" : {
@@ -1920,7 +1939,7 @@
             "type" : "string"
           },
           "datum" : {
-            "enum" : [ "APPROPRIATION", "CATALOG_CODE", "CRITERION", "DEMAND_NEED", "DEMAND_OBJECT", "DEPARTMENT", "DISPENSATION_GROUND", "ESTIMATED_VALUE", "EXPECTED_DATE", "ITEM", "ITEM_QUANTITY", "ITEM_SPECIFICATION", "LOT", "MODALITY", "OBJECT", "QUANTITY", "SOLUTION", "VALUE" ],
+            "enum" : [ "APPROPRIATION", "ATA", "ATA_MINIMUM_QUANTITY", "BID_INTERVAL", "CATALOG_CODE", "CRITERION", "DEMAND_NEED", "DEMAND_OBJECT", "DEPARTMENT", "DISPENSATION_GROUND", "ESTIMATED_VALUE", "EXPECTED_DATE", "ITEM", "ITEM_QUANTITY", "ITEM_SPECIFICATION", "LOT", "MODALITY", "OBJECT", "PLATFORM", "QUANTITY", "SOLUTION", "VALUE" ],
             "type" : "string"
           },
           "datumLabel" : {
@@ -2734,6 +2753,20 @@
         "required" : [ "description", "quantity", "unit" ],
         "type" : "object"
       },
+      "DemandKindSuggestionResponse" : {
+        "properties" : {
+          "kind" : {
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "type" : "string"
+          },
+          "source" : {
+            "enum" : [ "AI", "NONE", "RULES" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "source" ],
+        "type" : "object"
+      },
       "DemandPendingItem" : {
         "properties" : {
           "question" : {
@@ -3361,6 +3394,12 @@
       },
       "DocumentWarningsResponse" : {
         "properties" : {
+          "choices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ChoiceConflict"
+            },
+            "type" : "array"
+          },
           "coherence" : {
             "items" : {
               "$ref" : "#/components/schemas/Coherence"
@@ -3380,7 +3419,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "coherence", "research", "warnings" ],
+        "required" : [ "choices", "coherence", "research", "warnings" ],
         "type" : "object"
       },
       "DocumentaryBaseAcknowledgementRequest" : {
@@ -4600,9 +4639,15 @@
         "properties" : {
           "text" : {
             "type" : "string"
+          },
+          "warnings" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "text" ],
+        "required" : [ "text", "warnings" ],
         "type" : "object"
       },
       "IncongruenceView" : {
@@ -7598,7 +7643,7 @@
       "ProcurementPathKind" : {
         "properties" : {
           "code" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "label" : {
@@ -7630,7 +7675,7 @@
             "type" : "array"
           },
           "kind" : {
-            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
+            "enum" : [ "ARTIST", "DISPOSAL", "ENGINEERING_SERVICE", "INNOVATION", "INTELLECTUAL", "PURCHASE", "REAL_ESTATE", "RENTAL", "SERVICE", "WORKS", "WORK_CHOICE" ],
             "type" : "string"
           },
           "kindSuggested" : {
@@ -11398,6 +11443,17 @@
         "required" : [ "code", "publishedIn", "source", "sourceUrl", "title", "version" ],
         "type" : "object"
       },
+      "SuggestDemandKindRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 3100,
+            "minLength" : 3,
+            "type" : "string"
+          }
+        },
+        "required" : [ "description" ],
+        "type" : "object"
+      },
       "SuggestedSupplier" : {
         "properties" : {
           "alreadyQuoted" : {
@@ -14126,6 +14182,34 @@
           }
         },
         "tags" : [ "procurement-path-controller" ]
+      }
+    },
+    "/api/v1/procurement-paths/kind-suggestion" : {
+      "post" : {
+        "operationId" : "suggest_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuggestDemandKindRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DemandKindSuggestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "demand-kind-suggestion-controller" ]
       }
     },
     "/api/v1/procurement-processes" : {
@@ -17436,6 +17520,168 @@
           }
         },
         "tags" : [ "section-reuse-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review" : {
+      "get" : {
+        "operationId" : "getDocumentReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-review-controller" ]
+      },
+      "post" : {
+        "operationId" : "reviewDocument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-review-controller" ]
+      }
+    },
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review/points/{pointId}/dismissal" : {
+      "delete" : {
+        "operationId" : "reopenDocumentReviewPoint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "pointId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-review-controller" ]
+      },
+      "put" : {
+        "operationId" : "dismissDocumentReviewPoint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentType",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "AVISO", "CONTRATO", "COTACAO", "EDITAL", "ETP", "MAPA", "TR" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "pointId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "processId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DismissReviewPointRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtpReviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "document-review-controller" ]
       }
     },
     "/api/v1/procurement-processes/{processId}/documents/{documentType}/sections" : {

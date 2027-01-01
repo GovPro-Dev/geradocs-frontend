@@ -19,6 +19,7 @@ import type { DotacaoOrcamentaria } from "@/lib/api/procurement-client"
 import { documentoSemOrcamento } from "@/lib/dominio/orcamento-sigiloso"
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { formatBRL, parseValorBR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import type { SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -71,7 +72,7 @@ export function PainelDotacao({
 
   if (dotacoes.isPending || processo.isPending || valor.isPending || sigilo.isPending) {
     return (
-      <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+      <SectionBlock hint={secao.hint ?? ""}>
         <InlineSpinner label="Consultando a dotação orçamentária do processo..." />
       </SectionBlock>
     )
@@ -85,7 +86,7 @@ export function PainelDotacao({
   const previstos = pca?.achados.filter((a) => a.previsto).length ?? 0
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3.5">
         {creditos.length === 0 ? (
           <InfoBanner tone="warning">
@@ -174,7 +175,7 @@ export function PainelDotacao({
 
 function TabelaDeCreditos({ creditos }: { creditos: DotacaoOrcamentaria[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div ref={focoNaRolagem} className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-text-muted uppercase">

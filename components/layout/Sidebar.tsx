@@ -27,6 +27,7 @@ import { useBrasao, useLogout, useSessao, useTimbre } from "@/lib/api/hooks";
 import { itemAtivo, navegacao, type IconeNav } from "@/lib/auth/acesso";
 import { PERFIL_ACESSO_LABEL, TIPO_ENTIDADE_LABEL } from "@/lib/types";
 
+import { SiglasDoMenu } from "./siglas-do-menu";
 import { useRotaAtual } from "./use-rota-atual";
 
 /** Mapa de chave de ícone (RBAC) → componente. */
@@ -200,6 +201,8 @@ export default function Sidebar({
           />
         ))}
       </nav>
+
+      {perfil !== "admin_geral" && <SiglasDoMenu />}
 
       {/* Usuário — o cartão inteiro abre o menu (Meu Perfil / Sair) */}
       <div className="relative border-t border-on-dark-border p-2">

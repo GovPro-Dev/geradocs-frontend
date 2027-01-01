@@ -2605,3 +2605,118 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **O que muda de nome ou de lugar** ganha uma linha em `docs/inventario/destinos.json`, com o novo lugar.
 - **`scripts/medir-telas.mjs`** mede cada tela no computador e no celular: palavras à vista, ações, botões de IA, altura e onde começa o que importa. A lista de telas e as contas de teste ficam fora do repositório.
 - **Não barram o CI.** São rodados em cada mudança de tela, por quem a faz.
+
+## 212. Correções rápidas das telas (31/12/2026)
+
+- **Obrigatório que falta** no processo vira cartão, com Adicionar. No encerrado, sem o botão. Antes, só a conta "0 de 1" o denunciava.
+- **Quem cria o processo cai dentro dele**, e não na lista. Vale também para o incorporado.
+- **Erro de campo só depois de sair dele.** Até lá, uma linha neutra diz o que falta preencher. Valor lido de arquivo é conferido na hora.
+- **O Resumo do Processo** mostra só o que já foi preenchido.
+- **O título da seção** fica só no cabeçalho do editor.
+- **Abertura no futuro** é dita como tal: "Abre em 10/03/2027, daqui a 69 dias."
+- **Seção de valor que a IA não escreve por falta de preços:** a mensagem diz isso e leva a Preços Coletados. Se o processo não tem a Cotação, leva a adicioná-la. Com preços, vale o motivo do servidor.
+- **Cada documento tem o seu editor:** ir direto de um a outro abria o segundo na seção em que o primeiro estava.
+
+## 213. Revisão do documento inteiro e avisos das escolhas (31/12/2026)
+
+- **A revisão com IA do documento inteiro** (decisão 205) vale também para TR, Edital, Aviso e Contrato (ADR-226 do back-end). Neles o apontamento crítico só avisa; no ETP continua segurando a aprovação da seção.
+- **O texto que contraria o que o processo decidiu** aparece na etapa final: escolha do edital, Plano de Contratações Anual e contexto retirado. Some sozinho quando o texto ou a escolha mudam.
+- **Melhorar a redação da demanda** avisa quando o texto diz algo diferente do processo. A IA não corrige o número: quem escreveu confere.
+- **A linha da IA diz de onde veio o texto**, pelo nome: "A IA se baseou em: DFDs do processo, Dotação". Antes dizia só quantos "dados de origem". A lista completa segue em Ver Detalhes.
+- **O texto recusado pela plataforma não some num aviso passageiro.** A mensagem fica na seção, diz o dado contrariado e tem o botão Ver Dados do Processo. Quando dá para tirar só a frase errada, o servidor recebe o texto sem ela, com o aviso do que conferir.
+
+## 214. Novo Processo com uma pergunta e um caminho (31/12/2026)
+
+- **Uma pergunta:** "O que o órgão precisa?", com exemplos do dia a dia. Ver o Caminho mostra um caminho só, o motivo em uma frase e Seguir por Este Caminho.
+- **Ver Outros Caminhos** guarda as perguntas, a dispensa, a inexigibilidade, as outras modalidades, os artigos e o que conferir. Abre sozinho quando nenhum caminho é indicado ou quando o servidor já escolheu outro.
+- **O tipo da demanda** vem das regras e, sem elas, da IA (ADR-227 do back-end). O que a IA propõe só vale depois que o servidor confirma. Sem IA, uma lista curta de tipos. Nada trava.
+- **A consulta é no clique,** e não a cada letra. Mudar o texto é pedido novo: o tipo e o caminho do anterior saem da tela.
+- **A Identificação já vem preenchida** com descrição, natureza, valor dito no texto e secretaria, quando o órgão tem uma só. Só preenche campo vazio ou o que ela mesma preencheu. Na dúvida fica vazio: serviço que pode ter mão de obra dedicada, dois valores no texto, preço por unidade ou por mês.
+
+## 215. O processo com os documentos na frente (31/12/2026)
+
+- **O topo** tem o objeto, a situação, um valor só com a origem e o próximo passo, com um botão. Sem alguma das consultas, por espera ou por erro, ele não afirma passo nenhum. No encerrado, não há próximo passo.
+- **Documentos do Processo** vem logo abaixo. Depois, recolhidos e com o resumo na linha: Dados da Contratação, Demanda Consolidada e Outras Peças dos Autos. Manifestações e Trilha já eram uma linha.
+- **`BlocoRecolhivel`**: o conteúdo continua montado e só não aparece, então nada digitado se perde. Abrem sozinhos a pendência, o rascunho recuperado da aba, a edição e o link com a âncora do bloco. Depois de aberto, só a pessoa fecha. Pendência nova dentro de um bloco usa `PendenciaDoBloco`.
+- **O valor que vale nos documentos** é o que aparece. Declarado, preliminar e apurado ficam em Ver Composição. Adotar só aparece quando há diferença.
+- **Lista de itens** com mais de dez mostra os dez primeiros, com busca e Ver Todos (`useListaCurta`). Até dez, nada muda.
+- **Os links que mandam conferir um dado** chegam com o bloco certo aberto (`rotaDoBlocoDoProcesso`).
+
+## 216. Editor com um botão de IA por momento e conferência no texto (31/12/2026)
+
+- **Um botão de IA por momento.** Na seção vazia, Gerar com IA. Na que tem texto, Melhorar com IA, com Completar, Melhorar a Redação e Gerar de Novo dentro. Na demanda, Escrever com IA, com as duas formas dentro. A orientação para a IA abre em Mais Opções e serve a quem só tem uma frase; com texto escrito, recusa ou aviso, ela não se esconde.
+- **Conferência no próprio texto.** O trecho que a IA propôs sem base fica marcado no campo, em qualquer seção. A barra logo acima diz quantos faltam e leva ao próximo, com Está Certo e Corrigir. Editar o trecho também conta como conferido. Continua uma a uma. O estado da seção do ETP só conta quantos faltam, sem repetir cada um.
+- **O campo não colore trecho:** a marca é uma camada por cima, com o mesmo texto invisível, sem receber clique. Trocar fonte, borda ou recuo do `Textarea` pede trocar em `ConferenciaNoTexto`.
+- **A revisão tem uma lista só,** O Que Conferir no Documento, com o que eram cinco blocos. O aviso de coerência sai da lista quando a divergência ou a origem que mudou já mostra o mesmo dado na mesma seção; na dúvida, fica. No editor da seção ele continua.
+- **Uma revisão com IA por documento.** Onde existe a do documento inteiro, melhorar o texto seção a seção fica em Mais Opções. A seção sem texto é contada na revisão e nomeada só em "falta preencher".
+- **`MenuDeOpcoes`** é o menu de todo botão com mais de uma forma.
+
+## 217. Levantamento de Mercado em três passos (31/12/2026)
+
+- **Três passos à vista:** Levantar as Alternativas, Escolher Uma, Escrever o Texto. Orientam e não travam: Escrever Agora abre o campo antes da escolha. Com texto na seção ou solução escolhida, ele já vem aberto, e uma vez aberto não se fecha.
+- **Adicionar Alternativa** reúne Buscar Compras Parecidas, Aderir a uma Ata e Escrever por Conta Própria. Passar de um para outro não perde o que foi digitado nem a ata lida. O quadro "A solução proposta é Adesão de ATA?" saiu.
+- **A leitura da ata cria a alternativa.** Guardar registra a adesão com o que a pessoa conferiu no formulário, sem escolhê-la. A mesma ata volta para a alternativa dela, e quem quiser guarda em outra que já exista. Guardada, a leitura se recolhe. Se guardar falhar depois de criar, a nova tentativa usa a criada.
+- **Um botão de IA por momento:** Propor Alternativas até a escolha; depois, Gerar com IA. Propor outras continua em Adicionar Alternativa, e a proposta sem resposta não some da tela.
+- **Sem IA ou com a leitura recusada,** a tela diz como registrar a adesão à mão.
+
+## 218. Preços em poucos cliques e um item por linha (31/12/2026)
+
+- **Buscar Preços já busca,** pelo texto do item, sem código do catálogo. Com mais de um item, escolher o item é o pedido. Mais Opções da Busca guarda o código, o Banco de Preços em Saúde, o tipo, os filtros e o município, e diz quantos estão em uso. A busca do ETP e a de ligar a compra a uma alternativa não mudaram.
+- **Os compatíveis vêm primeiro;** depois os sem marca, os duvidosos e os incompatíveis. Ao marcar o primeiro preço, a ordem se fixa: a marca da IA que chega depois não move a linha debaixo do clique.
+- **No preço coletado,** Corrigir, Desconsiderar, Reconsiderar e Retirar ficam em Opções. Reconferir continua à vista, porque é o próximo passo de quem tem um preço que a base não confirmou. O texto usa a largura toda.
+- **Registrar Preço e Pedir a Fornecedores** ficam em Mais Opções, ao lado de Buscar Preços.
+- **Com mais de três itens** (`MUITOS_ITENS`), cada um é uma linha com a situação, os pendentes primeiro, e abre ao clicar (`LinhaRecolhivel`). O item sem preço já abre buscando. O que a conferência apontou sobre o item fica dentro dele; o do processo segue no topo. A ordem é a de quando a tela abriu.
+- **`LinhaRecolhivel` só monta o conteúdo na primeira abertura,** ao contrário do `BlocoRecolhivel`, e depois o mantém: 80 itens abrem leves e nada digitado se perde.
+- **Análise Crítica e Preço de Referência:** os apontamentos seguem a mesma regra, e a tabela com mais de dez itens mostra os pendentes primeiro, com busca e Ver Todos.
+- **Medida:** 80 itens com 96 ações à vista, contra 976. O preço entra em três cliques: abrir o item, marcar, importar.
+
+## 219. Uma área só para incorporar, e a manifestação pelo que precisa de resposta (31/12/2026)
+
+- **Status:** Aceito em 31/12/2026. Etapa 7 do plano da simplicidade. Muda as decisões 154 e 158 no passo dos documentos.
+- **Contexto:** Incorporar pedia o arquivo em oito áreas, e o servidor leigo precisava saber a diferença entre ETP, TR e Mapa antes de enviar. A tela de Manifestações abria com o quadro e os três caminhos mesmo sem manifestação nenhuma.
+- **Decisão:**
+  - O passo dos documentos tem uma área de envio. O tipo sai do nome (`tipoPeloNome`) e, sem ele, do título que a leitura por regras acha. Sem IA. O que os dois não dizem é perguntado, e segura o passo.
+  - Nome com duas pistas não decide: errar o tipo é pior do que perguntar. A peça que fala de um documento ("parecer sobre o edital") é peça.
+  - O arquivo com tipo não muda de lugar sozinho. Se o título diz outro, o aviso oferece mover, e todo tipo se corrige na linha.
+  - O mesmo arquivo não entra duas vezes, mas pode trazer dois documentos: "Ele Traz Outro Documento" o usa em outro tipo.
+  - Data, autor e número ficam atrás de um botão, com o que já se sabe à vista. Com problema, abrem sozinhos.
+  - Sem manifestação, a tela mostra Anexar Manifestação e a data do edital. Os caminhos surgem com a primeira, ou por Mais Opções. Recomeçar fica em Mais Opções até ser pedido, sugerido ou escolhido.
+  - A manifestação aberta mostra primeiro os itens a responder. Os já respondidos ficam recolhidos.
+  - Um botão de IA por vez: sem item, Ler com IA; com item, Conferir com IA.
+- **Consequências:** O envio, a ordem das versões e o que o servidor recebe não mudaram: os testes de incorporar conferem os mesmos pedidos de antes.
+- **Alternativas consideradas:** mandar o texto à IA para dizer o tipo: custa, demora, e o título por regras já resolve.
+
+## 220. Listas curtas, menu menor e palavras comuns (31/12/2026)
+
+- **Status:** Aceito em 31/12/2026. Etapa 8 do plano da simplicidade. Muda a decisão 163 no menu do coordenador.
+- **Contexto:** Documentos mostrava o acervo inteiro de uma vez. O coordenador tinha a Prontidão numa tela e o lugar de resolver em outra, com quatro seções abertas. As telas usavam siglas que o servidor recém-chegado não conhece.
+- **Decisão:**
+  - **Documentos em páginas de 20,** com os filtros e a busca valendo para todos. Por processo, a página junta processos inteiros até somar 20 documentos (`emPaginasPorDocumento`): o processo nunca se divide. Filtro, busca ou visão nova começa da primeira página; desfeito o filtro, volta-se à página em que se estava. No celular, os números do alto viram uma linha e cada documento ocupa duas.
+  - **Para o coordenador, a Prontidão é o topo dos Padrões do Órgão,** só com o obrigatório que falta; prontos e opcionais a um clique. Ela sai do menu dele, e o endereço antigo leva para lá. Para o servidor, nada muda.
+  - **Timbre, Dados do Órgão, Normas e Modelos nascem recolhidos** (`SecaoDaPagina recolhida`). Abrem no clique, pela âncora, pelo atalho da prontidão, pela ação da seção e pelo rascunho recuperado. O conteúdo fica montado: nada digitado se perde ao fechar.
+  - **`irParaSecao`** leva à seção da própria página. O navegador não avisa a âncora repetida, e por isso o aviso é nosso.
+  - **Palavra comum no lugar da sigla técnica:** Opcional, Código do Catálogo, Preço Máximo da Embalagem, Estado da Tabela, Instrução Normativa 65. Nos documentos gerados, nada muda.
+  - **O Que Dizem as Siglas,** no pé do menu, explica as que ficam. Um teste lê as telas e reprova a sigla sem explicação (`lib/siglas`).
+- **Consequências:** O coordenador tem cinco entradas no menu. O que o servidor da API recebe não mudou.
+- **Alternativas consideradas:** paginar na API: o acervo já vem inteiro para os filtros e as contagens, e a mudança não traria ganho à tela. Explicar cada sigla ao lado dela: enche a tela de texto repetido.
+- **Medida:** 600 documentos em 2.149 px no computador e 2.954 px no celular, contra 56.200 px.
+
+## 221. A área que rola recebe foco do teclado (01/01/2027)
+
+- **Status:** Aceito em 01/01/2027. Etapa 9 do plano da simplicidade.
+- **Contexto:** A prova final passou o verificador de acessibilidade em 29 telas, no computador e no celular, com tudo o que estava recolhido aberto. Sobrou um defeito, antigo: a tabela larga e a lista alta com rolagem própria não recebiam foco. Quem usa só o teclado não alcançava o que ficava fora da vista.
+- **Decisão:** `focoNaRolagem` (`lib/navegador`) é a referência dessas áreas. Ela só entra na ordem do Tab quando há o que rolar e nada dentro recebe foco. No computador, com a tabela inteira à vista, não há parada a mais.
+- **Consequências:** Nenhuma violação grave nas telas alteradas. Área nova com `overflow-x-auto` e só texto dentro usa a mesma referência.
+- **Alternativas consideradas:** `tabIndex={0}` fixo: cria parada inútil no Tab em toda tabela que cabe na tela.
+
+## 222. Documento pronto com menos botões, e a divergência dita uma vez (01/01/2027)
+
+- **Status:** Aceito em 01/01/2027. Etapa 9 do plano da simplicidade. Completa a decisão 215.
+- **Contexto:** Na medida final, o processo com tudo pronto ainda tinha 361 palavras à vista, com meta de 250. Eram quatro botões em cada documento e avisos que repetiam o valor de todos os documentos, inclusive o dos que concordam.
+- **Decisão:**
+  - **Documento pronto:** Visualizar Documento e Retificar à vista. Revisar Seções, Retificado Fora e o fundamento legal ficam em **Mais Opções**. No processo encerrado, nada muda.
+  - **Divergência:** cada valor aparece uma vez, com quem o diz ("Processo, Cotação e TR: R$ 16.037,50 · ETP e Edital: R$ 13.850,00"). A lista completa continua em Ver e Resolver.
+  - A Trilha perdeu o subtítulo, que repetia o título.
+  - **O medidor** deixou de contar separador, asterisco e texto só do leitor de tela.
+- **Consequências:** 272 palavras no mesmo processo, com três divergências abertas (eram 699 antes do plano). As 22 acima da meta são desses avisos, que pedem decisão do servidor e por isso não se escondem.
+- **Alternativas consideradas:** recolher as divergências: o servidor poderia encerrar sem vê-las.

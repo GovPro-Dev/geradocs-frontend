@@ -1,10 +1,13 @@
 "use client"
 
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
+import { BuscaNaLista, useListaCurta, VerTodos } from "@/components/shared/lista-curta"
 import { InfoBanner } from "@/components/ui"
 import { Th } from "@/components/shared/tabela"
 import { INCONGRUENCIA } from "@/lib/api/procurement-client"
 import { useConsolidacaoDaDemanda } from "@/lib/api/hooks"
 import { formatNumeroBR, SEM_VALOR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 
 /**
  * A demanda consolidada de vários DFDs: item × secretaria × total.
@@ -21,11 +24,21 @@ import { formatNumeroBR, SEM_VALOR } from "@/lib/format"
 export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
   const consolidacao = useConsolidacaoDaDemanda(processoId)
 
+  const lista = useListaCurta(
+    consolidacao.data?.itens ?? [],
+    (item) => `${item.descricao} ${item.codigoCatalogo ?? ""}`,
+  )
+
   if (consolidacao.isPending) {
     return <div className="text-sm text-text-muted">Consolidando a demanda...</div>
   }
   if (consolidacao.isError) {
-    return <div className="text-sm text-danger">Não foi possível consolidar a demanda.</div>
+    return (
+      <div className="text-sm text-danger">
+        <PendenciaDoBloco />
+        Não foi possível consolidar a demanda.
+      </div>
+    )
   }
   // Sem item, a consolidação não desenha nada: os dois blocos logo abaixo —
   // o cadastro de DFDs e a tabela de itens — já dizem o que falta e onde
@@ -42,6 +55,7 @@ export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
     <div className="flex flex-col gap-4">
       {consolidacao.data.incongruencias.length > 0 && (
         <div className="flex flex-col gap-2.5">
+          <PendenciaDoBloco />
           {consolidacao.data.incongruencias.map((incongruencia, i) => (
             <InfoBanner key={`${incongruencia.item}-${incongruencia.tipo}-${i}`} tone="warning">
               <div className="font-semibold">
@@ -61,7 +75,9 @@ export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
+      <div>
+      <BuscaNaLista lista={lista} rotulo="Buscar na demanda consolidada" />
+      <div ref={focoNaRolagem} className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full min-w-[640px] border-collapse">
           <thead>
             <tr className="border-b border-border bg-ice">
@@ -73,16 +89,16 @@ export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
             </tr>
           </thead>
           <tbody>
-            {consolidacao.data.itens.map((item, i) => (
+            {lista.visiveis.map((item, i) => (
               <tr
                 key={item.descricao}
-                className={i < consolidacao.data.itens.length - 1 ? "border-b border-ice" : ""}
+                className={i < lista.visiveis.length - 1 ? "border-b border-ice" : ""}
               >
                 <td className="px-4 py-3 text-base font-semibold text-text-1">
                   {item.descricao}
                   {item.codigoCatalogo && (
                     <span className="block font-mono text-2xs font-normal text-text-muted">
-                      CATMAT/CATSER {item.codigoCatalogo}
+                      Código do catálogo {item.codigoCatalogo}
                     </span>
                   )}
                 </td>
@@ -110,6 +126,8 @@ export function ConsolidacaoDaDemanda({ processoId }: { processoId: string }) {
             ))}
           </tbody>
         </table>
+      </div>
+      <VerTodos lista={lista} />
       </div>
     </div>
   )

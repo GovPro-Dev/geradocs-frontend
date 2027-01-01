@@ -2,11 +2,12 @@
 
 import Link from "next/link"
 import { notFound, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { Button, InfoBanner, ProgressBar, SectionBlock } from "@/components/ui"
 import { IconArrowRight, IconCheckCircle, IconCheck } from "@/components/ui/icons"
-import { PainelATA, PainelDaSecao } from "@/components/documentos/paineis"
+import { FalhaDaSecaoDeValor, TextoRecusado } from "@/components/documentos/falha-da-secao-de-valor"
+import { PainelDaSecao } from "@/components/documentos/paineis"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
@@ -15,9 +16,10 @@ import { AvisoDoProcessoEncerrado } from "@/components/processos/aviso-do-proces
 import { esquecerRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
 import { registrarSalvamento } from "@/lib/navegador/salvar-antes-de-sair"
 import { useRevelacaoDaIa } from "@/components/shared/ia-magica"
+import { ApiError } from "@/lib/api/auth-client"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
 import { useToast } from "@/components/shared/providers"
-import { BLOCOS_DEPOIS_DAS_SECOES, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
+import { BLOCOS_DEPOIS_DAS_SECOES, type ModoDaRedacao, type RascunhoEtpComFontes } from "@/lib/api/authoring-client"
 import {
   useAtualizarSecao,
   useDocumentos,
@@ -37,8 +39,14 @@ import {
   useOrcamentoSigiloso,
 } from "@/lib/api/hooks"
 import { CATALOGO, doTipo, porSlug } from "@/lib/documentos"
-import { fontesDaIa } from "@/lib/documentos/fontes-da-ia"
-import { rotaDoDocumentoGerado } from "@/lib/documentos/rotas"
+import { fontesDaIa, usaPesquisaDePrecos } from "@/lib/documentos/fontes-da-ia"
+import {
+  ANCORA_DOS_DADOS,
+  rotaDaSecao,
+  rotaDoBlocoDoProcesso,
+  rotaDoDocumentoGerado,
+  rotaDoProcesso,
+} from "@/lib/documentos/rotas"
 import { CaminhosDaSecao, type Preenchimento } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { OrientacaoDaIaContexto } from "@/components/documentos/orientacao-da-ia"
@@ -58,7 +66,8 @@ import { AvisosDeCoerencia } from "@/components/documentos/avisos-do-texto"
 import { PrecosAntigosDaSecao } from "@/components/documentos/precos-antigos"
 import { MudancasNasOrigens } from "@/components/documentos/origens-da-secao"
 import { RevisaoComIa } from "@/components/documentos/revisao-com-ia"
-import { RevisaoDoEtp } from "@/components/documentos/revisao-do-etp"
+import { RevisaoDoDocumento } from "@/components/documentos/revisao-do-etp"
+import { temRevisaoInteira } from "@/lib/api/revisao-do-etp-client"
 import { DocumentosIncorporados } from "@/components/documentos/base-documental"
 import {
   ApontamentosDaSecao,
@@ -80,8 +89,8 @@ import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
 import { PainelPca } from "@/components/documentos/painel-pca"
-import { AlternativasPropostas } from "@/components/documentos/alternativas-propostas"
-import { exemplosNaSecao, PainelAlternativasMercado } from "@/components/documentos/painel-alternativas-mercado"
+import { LevantamentoDeMercado } from "@/components/documentos/levantamento-de-mercado"
+import { exemplosNaSecao } from "@/components/documentos/painel-alternativas-mercado"
 import {
   foiDispensada,
   foiRetificado,
@@ -94,11 +103,14 @@ import { documentoSemOrcamento, lembreteDoSigilo } from "@/lib/dominio/orcamento
 import { avisoDasTabelas, semLinhasEmBranco } from "@/lib/dominio/tabela"
 import { avisoDaGeracao } from "@/lib/documentos/avisos-do-rascunho"
 import { sugestoesPendentes, trechoNoTexto } from "@/lib/documentos/sugestoes-da-ia"
-import { SugestoesDaIa } from "@/components/documentos/sugestoes-da-ia"
+import { SugestoesDaSecao } from "@/components/documentos/conferencia-no-texto"
 import { DadosDoOrgao } from "@/components/documentos/dados-do-orgao"
 import { CalculoDaQuantidade } from "@/components/documentos/calculo-da-quantidade"
 import { textoComMemoria } from "@/lib/documentos/quantidade"
 import { dadosPendentes } from "@/lib/documentos/dados-do-orgao"
+
+/** Preços Coletados, na Cotação. */
+const SECAO_DOS_PRECOS = "3"
 
 const statusRail: Record<StatusDocumento, { dot: string; chip: string }> = {
   "Completo": { dot: "bg-success", chip: "bg-tint-success-bg text-tint-success-fg" },
@@ -155,7 +167,16 @@ const mesmaOrigem = (usada: OrigemUsada, origem: { documento: TipoDocumento; sec
 const PARAMETRO_DA_SECAO = "secao"
 const PARAMETRO_DO_APONTAMENTO = "apontamento"
 
-export default function EditorDocumento() {
+/**
+ * Cada documento tem o seu editor (decisão 212). Indo direto de um a outro, o Next mantém a tela montada, e a seção
+ * aberta do primeiro sobrava no segundo. Ao desmontar, o texto por salvar segue pela gravação da saída.
+ */
+export default function PaginaDoEditor() {
+  const searchParams = useSearchParams()
+  return <EditorDocumento key={`${searchParams.get("id")}/${searchParams.get("tipo")}`} />
+}
+
+function EditorDocumento() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const showToast = useToast()
@@ -221,6 +242,8 @@ export default function EditorDocumento() {
   })
   const orientacaoDaSecao =
     orientacao.secao === activeSection ? orientacao : { secao: activeSection, texto: "", avisos: [] }
+  // O texto que a plataforma recusou, com o motivo do servidor. Na seção de valor pode faltar preço (decisão 212).
+  const [recusa, setRecusa] = useState<{ secao: string; mensagem: string; deValor: boolean } | null>(null)
   const [fontesDoRascunho, setFontesDoRascunho] = useState<RascunhoEtpComFontes | null>(null)
   /*
     A última escrita automática na seção, da IA ou sem IA (§114). Enquanto o
@@ -769,9 +792,11 @@ export default function EditorDocumento() {
     showToast("Revisão da IA descartada.")
   }
 
-  const handleGerarIA = () => gerarComIa(false)
-  /** "Completar com IA" (ADR 188): mantém o texto da seção e só acrescenta, com o acréscimo como sugestão. */
-  const handleCompletarIA = () => gerarComIa(true)
+  const handleGerarIA = () => gerarComIa("redigir")
+  /** Completar (ADR 188): mantém o texto da seção e só acrescenta, com o acréscimo como sugestão. */
+  const handleCompletarIA = () => gerarComIa("completar")
+  /** Melhorar a Redação (§216): corrige e melhora o texto que está no campo. */
+  const handleMelhorarIA = () => gerarComIa("melhorar")
 
   /*
     As sugestões da IA ainda no texto (ADR 188): as que a seção guarda e as do rascunho da IA que salvar vai
@@ -784,7 +809,7 @@ export default function EditorDocumento() {
         conferidas.secao === active.id ? conferidas.textos : [],
       )
     : []
-  const localizarSugestao = (sugestao: string) => {
+  const localizarTrecho = (sugestao: string) => {
     const campo = campoDoTexto.current ?? areaDaSecao.current?.querySelector("textarea")
     const trecho = trechoNoTexto(rascunho, sugestao)
     if (!campo || !trecho) return
@@ -825,7 +850,7 @@ export default function EditorDocumento() {
     showToast("Memória de cálculo levada ao texto. Confira e salve.")
   }
 
-  const gerarComIa = (completar: boolean, orientacaoComDados?: string) => {
+  const gerarComIa = (modo: ModoDaRedacao, orientacaoComDados?: string) => {
     if (!active) return
     if (gerandoRascunho) return
     const secaoId = active.id
@@ -867,8 +892,10 @@ export default function EditorDocumento() {
     // o mesmo contexto — preços, PCA, mercado, lacunas e evidências.
     const orientacaoDoPedido = orientacaoComDados ?? orientacaoDaSecao.texto
     const texto = orientacaoDoPedido.trim() ? orientacaoDoPedido : undefined
+    const secaoDeValor = usaPesquisaDePrecos(tipo, active, documento.data?.estrutura.codigoDoModelo !== undefined)
+    setRecusa(null)
     gerar.mutate(
-      { secaoId, rascunho, orientacao: texto, ...(completar ? { completar: true } : {}) },
+      { secaoId, rascunho, orientacao: texto, ...(modo === "redigir" ? {} : { modo }) },
       {
         onSuccess: (resultado) => {
           aplicarRascunho(resultado.content, resultado, resultado.proposalId)
@@ -880,6 +907,11 @@ export default function EditorDocumento() {
           // tem culpa.
           if (ehLimiteDaIa(erro)) return
           const mensagem = erro.message || "Não foi possível gerar o rascunho. Tente novamente."
+          // Serviço fora do ar ou ocupado é outra coisa: não há dado a conferir.
+          if (erro instanceof ApiError && erro.code === "AI_GENERATED_DRAFT_REJECTED") {
+            setRecusa({ secao: secaoId, mensagem, deValor: secaoDeValor })
+            return
+          }
           if (texto) setOrientacao({ secao: secaoId, texto, avisos: [], erro: mensagem })
           else showToast(mensagem)
         },
@@ -994,8 +1026,8 @@ export default function EditorDocumento() {
     // minuta e o modelo anterior às origens de cada painel.
     preenchimentos: preenchimentosDoEditor,
     registrarEscrita,
-    // Completar só faz sentido com texto na seção: sem ele, é a redação de sempre (ADR 188).
-    ...(rascunho.trim() ? { onCompletar: handleCompletarIA } : {}),
+    // Completar e melhorar só fazem sentido com texto na seção: sem ele, é a redação de sempre (ADR 188, §216).
+    ...(rascunho.trim() ? { onCompletar: handleCompletarIA, onMelhorar: handleMelhorarIA } : {}),
     ...(desfazerValido && escrita
       ? { desfazer: { rotulo: escrita.rotulo, ia: escrita.ia, onDesfazer: desfazerEscrita } }
       : {}),
@@ -1004,12 +1036,23 @@ export default function EditorDocumento() {
     ...(active ? { chaveDasTabelas: `tabela:${processoId}:${tipo}:${active.id}` } : {}),
   }
 
+  /** No Levantamento de Mercado, o campo é o terceiro passo (§217). */
+  const comLevantamento = (campo: ReactNode) =>
+    active?.painel === "ata" ? (
+      <LevantamentoDeMercado processoId={processoId} encerrado={encerrado} temTexto={rascunho.trim() !== ""}>
+        {campo}
+      </LevantamentoDeMercado>
+    ) : (
+      campo
+    )
+
   return (
     <SomenteLeitura value={encerrado}>
     <NavegacaoDaPesquisa
       value={tipo === "Cotação" && !encerrado ? { destino: destinoDaPesquisa, onIr: irNaPesquisa } : null}
     >
     <OrientacaoDaIaContexto.Provider value={contextoDaOrientacao}>
+    <SugestoesDaSecao.Provider value={encerrado ? null : { sugestoes: sugestoesNaTela, onConferir: conferirSugestao }}>
     {/*
       A área inteira, e não só o campo: o primeiro clique ou tecla durante a
       escrita da IA completa o texto antes de qualquer ação (salvar, trocar de
@@ -1176,7 +1219,7 @@ export default function EditorDocumento() {
                       // dispensada com justificativa registrada.
                       <span className="ml-1.25 text-2xs font-semibold text-royal">Dispensada</span>
                     ) : (
-                      !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opt.</span>
+                      !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opcional</span>
                     )}
                   </span>
                   {s.verificacao && s.status === "Em revisão" && (
@@ -1304,11 +1347,17 @@ export default function EditorDocumento() {
           */}
           {naEtapaFinal && (
             <div className="mb-4 flex flex-col gap-4">
-              {tipo === "ETP" && (
-                <RevisaoDoEtp processoId={processoId} secoes={lista} onAbrirSecao={trocarSecao} />
+              {temRevisaoInteira(tipo) && (
+                <RevisaoDoDocumento processoId={processoId} tipo={tipo} secoes={lista} onAbrirSecao={trocarSecao} />
               )}
               {!encerrado && (
-                <RevisaoComIa processoId={processoId} tipo={tipo} secoes={lista} porSecao={tipo !== "ETP"} />
+                <RevisaoComIa
+                  processoId={processoId}
+                  tipo={tipo}
+                  secoes={lista}
+                  porSecao={tipo !== "ETP"}
+                  complementar={temRevisaoInteira(tipo)}
+                />
               )}
             </div>
           )}
@@ -1421,7 +1470,7 @@ export default function EditorDocumento() {
               secoes={lista}
               alterado={naoGravado}
               pendente={salvar.isPending}
-              onLocalizar={localizarSugestao}
+              onLocalizar={localizarTrecho}
               onValidacaoTecnica={pedirValidacaoTecnica}
             />
           ) : null}
@@ -1437,14 +1486,6 @@ export default function EditorDocumento() {
             </div>
           ) : null}
 
-          {/* Encerrado, não há o que conferir nem campo onde localizar. */}
-          {!naEtapaFinal && !encerrado && active ? (
-            <SugestoesDaIa
-              sugestoes={sugestoesNaTela}
-              onLocalizar={localizarSugestao}
-              onConferir={conferirSugestao}
-            />
-          ) : null}
           {!naEtapaFinal && !encerrado && active?.verificacao ? (
             <DadosDoOrgao
               key={`dados-${active.id}`}
@@ -1452,7 +1493,7 @@ export default function EditorDocumento() {
               gerando={gerandoRascunho}
               onResolver={resolverDado}
               orientacao={orientacaoDaSecao.texto}
-              onUsarRespostas={(orientacao) => gerarComIa(false, orientacao)}
+              onUsarRespostas={(orientacao) => gerarComIa("redigir", orientacao)}
             />
           ) : null}
           {!naEtapaFinal && !encerrado && active?.id === "4" && active.verificacao ? (
@@ -1479,37 +1520,59 @@ export default function EditorDocumento() {
                 />
               </>
             ) : !naEtapaFinal && active ? (
-              <SectionBlock title={active.titulo} hint={active.hint ?? ""}>
-                {active.desvioDaMinuta && (
-                  <div className="mb-3">
-                    <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+              comLevantamento(
+                <SectionBlock hint={active.hint ?? ""}>
+                  {active.desvioDaMinuta && (
+                    <div className="mb-3">
+                      <JustificativaDoDesvio processoId={processoId} tipo={tipo} secao={active} />
+                    </div>
+                  )}
+                  {/*
+                    O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
+                    dos painéis (§112). A seção concluída também os mostra: era só
+                    aqui que o texto da minuta ficava fora de alcance (§114).
+                  */}
+                  <div className="flex flex-col gap-3">
+                    <CampoDaSecao
+                      ref={campoDoTexto}
+                      texto={rascunho}
+                      onChange={setRascunho}
+                      rows={6}
+                      ariaLabel={active.titulo}
+                      placeholder="Preencha o conteúdo desta seção..."
+                    />
+                    <CaminhosDaSecao
+                      gerando={gerandoRascunho}
+                      onGerarComIa={handleGerarIA}
+                      texto={rascunho}
+                      setTexto={setRascunho}
+                      preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
+                    />
                   </div>
-                )}
-                {/*
-                  O campo, as ferramentas do texto e o bloco da IA, na mesma ordem
-                  dos painéis (§112). A seção concluída também os mostra: era só
-                  aqui que o texto da minuta ficava fora de alcance (§114).
-                */}
-                <div className="flex flex-col gap-3">
-                  <CampoDaSecao
-                    ref={campoDoTexto}
-                    texto={rascunho}
-                    onChange={setRascunho}
-                    rows={6}
-                    ariaLabel={active.titulo}
-                    placeholder="Preencha o conteúdo desta seção..."
-                  />
-                  <CaminhosDaSecao
-                    gerando={gerandoRascunho}
-                    onGerarComIa={handleGerarIA}
-                    texto={rascunho}
-                    setTexto={setRascunho}
-                    preenchimentos={active.painel === "ata" ? exemplosNaSecao(exemplos.data) : []}
-                  />
-                </div>
-              </SectionBlock>
+                </SectionBlock>
+              )
             ) : null}
           </div>
+          {!naEtapaFinal && !encerrado && recusa && recusa.secao === active?.id ? (
+            <div role="status" className="mt-3 empty:hidden">
+              {recusa.deValor ? (
+                <FalhaDaSecaoDeValor
+                  processoId={processoId}
+                  mensagem={recusa.mensagem}
+                  comCotacao={processo.data.documentos.includes("Cotação")}
+                  onIrParaPrecos={() =>
+                    tipo === "Cotação"
+                      ? trocarSecao(SECAO_DOS_PRECOS)
+                      : router.push(rotaDaSecao(processoId, "Cotação", SECAO_DOS_PRECOS))
+                  }
+                  onIrParaProcesso={() => router.push(rotaDoProcesso(processoId))}
+                  onVerDados={() => router.push(rotaDoBlocoDoProcesso(processoId, ANCORA_DOS_DADOS))}
+                />
+              ) : (
+                <TextoRecusado mensagem={recusa.mensagem} onVerDados={() => router.push(rotaDoBlocoDoProcesso(processoId, ANCORA_DOS_DADOS))} />
+              )}
+            </div>
+          ) : null}
 
           {/*
             As cláusulas "(Se for o caso)" valem em qualquer seção, inclusive nas de painel próprio: o texto é o mesmo
@@ -1542,11 +1605,6 @@ export default function EditorDocumento() {
               onTextoChange={(texto) => setRascunho(semLinhasEmBranco(texto))}
             />
           )}
-
-          {/* A adesão à ATA e as alternativas de mercado são ferramentas distintas da seção V. */}
-          {active?.painel === "ata" && !encerrado && <PainelATA processoId={processoId} />}
-          {active?.painel === "ata" && <PainelAlternativasMercado processoId={processoId} />}
-          {active?.painel === "ata" && <AlternativasPropostas processoId={processoId} />}
 
           {/*
             As seções da Cotação. A pesquisa de preços é uma só: fontes, preços
@@ -1745,6 +1803,7 @@ export default function EditorDocumento() {
         </div>
       </div>
     </div>
+    </SugestoesDaSecao.Provider>
     </OrientacaoDaIaContexto.Provider>
     </NavegacaoDaPesquisa>
     </SomenteLeitura>

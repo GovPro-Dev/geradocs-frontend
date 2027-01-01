@@ -6,6 +6,7 @@ import { Button, FormField, InfoBanner, Tag, Textarea } from "@/components/ui"
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { useToast } from "@/components/shared/providers"
 import { useJustificarDesvio, useJustificarModelo } from "@/lib/api/hooks"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { temRascunho, useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -146,7 +147,7 @@ export function JustificativaDoDesvio({
                 {faltam === 1 ? "Cláusula fora do texto" : "Cláusulas fora do texto"} ({faltam} de {desvio.clausulas}{" "}
                 {desvio.clausulas === 1 ? "obrigatória" : "obrigatórias"})
               </div>
-              <ul className="m-0 mt-1 flex max-h-40 list-disc flex-col gap-1 overflow-y-auto pl-4 text-xs text-text-3">
+              <ul ref={focoNaRolagem} className="m-0 mt-1 flex max-h-40 list-disc flex-col gap-1 overflow-y-auto pl-4 text-xs text-text-3">
                 {desvio.faltam.map((clausula) => (
                   <li key={clausula}>{clausula}</li>
                 ))}

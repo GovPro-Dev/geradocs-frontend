@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 
 import {
   Button,
@@ -33,6 +33,8 @@ import {
   useConfigTenant,
   useConfirmarContextos,
   useContextosDaContratacao,
+  useDfdsDoProcesso,
+  useDotacoesDoProcesso,
   useDocumentos,
   useDocumentosConcluidos,
   useEncerrarProcesso,
@@ -71,6 +73,8 @@ import { ANCORA_DA_REABERTURA, ReaberturaDoProcesso } from "@/components/process
 import { contarAvisos } from "@/lib/normas/aviso-de-norma"
 import { TrilhaDoProcesso } from "@/components/processos/trilha-do-processo"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
+import { BlocoRecolhivel } from "@/components/shared/bloco-recolhivel"
+import { rolarAte } from "@/lib/navegador/rolar-ate"
 import { SomenteLeitura } from "@/components/shared/somente-leitura"
 import {
   CATALOGO,
@@ -83,7 +87,10 @@ import {
   segmentosDoQuadro,
 } from "@/lib/documentos"
 import {
+  ANCORA_DA_DEMANDA,
+  ANCORA_DOS_DADOS,
   rotaDoDocumentoGerado,
+  rotaDosApontamentos,
   rotaDoProcesso,
   rotaDoProcessoNovo,
   rotaDoRetificadoFora,
@@ -101,6 +108,9 @@ import {
   LEI_14133_PUBLICADA,
   problemaNaAberturaNoOrgao,
   problemaNaDescricao,
+  proximoPasso,
+  type PontoDoDocumento,
+  type ProximoPasso,
   problemaNoNumeroDoIncorporado,
   problemaNoObjetoDaDemanda,
   problemaNoNumeroDoProcessoNovo,
@@ -131,11 +141,8 @@ import {
   type TipoDocumento,
 } from "@/lib/types"
 
-/** Por quanto tempo a capa segue levando ao cartão depois de o processo carregar. */
-const JANELA_DA_ROLAGEM_MS = 4_000
-
-/** O que diz que a pessoa assumiu a página: daí em diante a capa não rola mais sozinha. */
-const GESTOS_DA_PESSOA = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+/** O cartão que encerra, para o próximo passo chegar nele. */
+const ANCORA_DO_ENCERRAMENTO = "encerrar-processo"
 
 /**
  * Rola até o cartão "Reabrir Processo" quando a URL traz a âncora dele.
@@ -143,43 +150,13 @@ const GESTOS_DA_PESSOA = ["wheel", "touchstart", "pointerdown", "keydown"] as co
  * <p>É o endereço do link "Abrir o Processo" do aviso do processo encerrado, na Cotação. O cartão só
  * existe depois de o processo carregar, e a âncora do navegador já passou: sem isto a pessoa cairia
  * no topo da capa, com o cartão perto do fim. Sem o cartão (processo em andamento, ou encerrado pela
- * decisão da autoridade) nada rola. Quem pede menos movimento ao sistema vai direto, sem animação.
- *
- * <p>O cartão aparece antes do que fica acima dele: os valores, a demanda, as manifestações e as
- * outras peças têm consulta própria e empurram o cartão para baixo quando chegam. Por isso a capa
- * rola de novo cada vez que o cartão muda de lugar dentro dela, por alguns segundos, e para assim
- * que a pessoa rola, toca, clica ou usa o teclado. Sem `ResizeObserver` no navegador, rola uma vez.
+ * decisão da autoridade) nada rola.
  */
 function useRolarAteAReabertura(carregado: boolean) {
   useEffect(() => {
     if (!carregado || window.location.hash !== `#${ANCORA_DA_REABERTURA}`) return
     const cartao = document.getElementById(ANCORA_DA_REABERTURA)
-    if (cartao === null) return
-    const reduzido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    const rolar = () => cartao.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "center" })
-    rolar()
-
-    const capa = cartao.parentElement
-    if (capa === null || typeof ResizeObserver === "undefined") return
-    // A distância do cartão ao topo da capa: só muda quando muda a altura do que está acima dele.
-    const distancia = () => cartao.getBoundingClientRect().top - capa.getBoundingClientRect().top
-    let ultima = distancia()
-    const observador = new ResizeObserver(() => {
-      const agora = distancia()
-      if (agora === ultima) return
-      ultima = agora
-      rolar()
-    })
-    let prazo = 0
-    const parar = () => {
-      observador.disconnect()
-      window.clearTimeout(prazo)
-      for (const gesto of GESTOS_DA_PESSOA) window.removeEventListener(gesto, parar)
-    }
-    prazo = window.setTimeout(parar, JANELA_DA_ROLAGEM_MS)
-    for (const gesto of GESTOS_DA_PESSOA) window.addEventListener(gesto, parar, { passive: true })
-    observador.observe(capa)
-    return parar
+    return cartao === null ? undefined : rolarAte(cartao, "center")
   }, [carregado])
 }
 
@@ -206,6 +183,26 @@ function RetificadoFora({
   )
 }
 
+/** O documento pronto mostra o que mais se usa. O resto fica a um clique, com o fundamento (§222). */
+function MaisOpcoesDoDocumento({ titulo, fundamento, children }: { titulo: string; fundamento: string; children: ReactNode }) {
+  const [abertas, setAbertas] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <Button size="sm" variant="ghost" ariaExpanded={abertas} ariaControls={id} onClick={() => setAbertas(!abertas)}>
+        {abertas ? "Menos Opções" : "Mais Opções"}
+        <span className="sr-only">: {titulo}</span>
+      </Button>
+      {abertas && (
+        <div id={id} className="flex w-full flex-wrap items-center gap-2">
+          {children}
+          <span className="w-full font-mono text-xs text-text-muted">{fundamento}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function HubProcesso() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -216,6 +213,7 @@ export default function HubProcesso() {
   const valorDaContratacao = useValorDaContratacao(processoId)
   useRolarAteAReabertura(processo.data != null)
   const documentos = useDocumentos()
+  const dfds = useDfdsDoProcesso(processoId)
   const { data: tenant } = useConfigTenant()
   const atualizar = useAtualizarProcesso()
   const encerrar = useEncerrarProcesso()
@@ -482,7 +480,11 @@ export default function HubProcesso() {
   const adicionarDocumento = (tipo: TipoDocumento) => {
     atualizar.mutate(
       { id: processoId, documentos: ordenar([...proc.documentos, tipo]) },
-      { onSuccess: () => showToast(`${CATALOGO[tipo].titulo} adicionado ao processo.`) }
+      {
+        onSuccess: () => showToast(`${CATALOGO[tipo].titulo} adicionado ao processo.`),
+        onError: (erro) =>
+          showToast(erro instanceof Error ? erro.message : "Não foi possível adicionar o documento."),
+      },
     )
   }
 
@@ -542,7 +544,11 @@ export default function HubProcesso() {
     (t) => !proc.documentos.includes(t),
   )
   const tiposGerados = docsGerados.map((d) => d.tipo)
-  const obrigatoriosDaModalidade = proc.documentos.filter((t) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa))
+  const ehDaModalidade = (t: TipoDocumento) => ehObrigatorio(proc.modalidade, t, proc.formaDaDispensa)
+  // O obrigatório que não está no processo aparece como cartão (decisão 212): antes só a conta, "0 de 1", o denunciava.
+  const obrigatoriosQueFaltam = tiposDisponiveis.filter(ehDaModalidade)
+  const outrosDisponiveis = tiposDisponiveis.filter((t) => !ehDaModalidade(t))
+  const obrigatoriosDaModalidade = ordenar([...proc.documentos.filter(ehDaModalidade), ...obrigatoriosQueFaltam])
   // Um segmento por documento, com o nome (ADR-139 do back-end). Enquanto os
   // documentos não chegam, ou se divergirem da lista, a barra sai das contagens.
   const segmentosDosDocumentos = segmentosDoQuadro(proc, concluidos)
@@ -550,6 +556,35 @@ export default function HubProcesso() {
     { tipo: grupo.tipo, numero: `${i + 1}.`, anexo: false },
     ...grupo.anexos.map((anexo, j) => ({ tipo: anexo, numero: `${i + 1}.${j + 1}`, anexo: true })),
   ])
+
+  // O próximo passo, na ordem dos cartões. Sem todas as consultas, por espera ou por erro, a linha não afirma nada.
+  const secoesDe = (tipo: TipoDocumento) => secoesPorTipo[tipo].data ?? []
+  const pontoDe = (tipo: TipoDocumento): PontoDoDocumento => ({
+    tipo,
+    situacao: !proc.documentos.includes(tipo)
+      ? "falta-adicionar"
+      : tiposGerados.includes(tipo)
+        ? "gerado"
+        : secoesDe(tipo).length > 0 && secoesDe(tipo).every((s) => !s.obrigatoria || s.status === "Completo")
+          ? "pronto-para-gerar"
+          : secoesDe(tipo).some((s) => s.status === "Completo")
+            ? "em-andamento"
+            : "por-comecar",
+  })
+  const doFluxo = ordenar([...documentosDaBarra(proc), ...obrigatoriosQueFaltam])
+  const sabeOPasso =
+    documentos.isSuccess &&
+    dfds.isSuccess &&
+    manifestacoes.isSuccess &&
+    doFluxo.every((tipo) => !proc.documentos.includes(tipo) || secoesPorTipo[tipo].isSuccess)
+  const passo =
+    encerrado || !sabeOPasso
+      ? null
+      : proximoPasso({
+          documentos: doFluxo.map(pontoDe),
+          temItens: (dfds.data ?? []).some((dfd) => dfd.itens.length > 0),
+          apontamentosAbertos,
+        })
 
   /**
    * Cartão de um documento do processo.
@@ -600,6 +635,8 @@ export default function HubProcesso() {
     */
     const bloqueios = pendencias(tipo, proc.documentos, tiposGerados)
     const dependePendente = bloqueios.length > 0 && !finalizado
+    const fundamento = principal ? `${meta.fundamento} · ${principal.fundamento}` : meta.fundamento
+    const comMaisOpcoes = finalizado && !encerrado
     const editorHref = `/processos/documento?id=${encodeURIComponent(processoId)}&tipo=${meta.slug}`
 
     return (
@@ -638,10 +675,7 @@ export default function HubProcesso() {
                 </span>
               )}
             </div>
-            <div className="mt-0.5 font-mono text-xs text-text-muted">
-              {meta.fundamento}
-              {principal && ` · ${principal.fundamento}`}
-            </div>
+            {!comMaisOpcoes && <div className="mt-0.5 font-mono text-xs text-text-muted">{fundamento}</div>}
             {(principal || foraDaModalidade) && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {principal && <Tag tone="neutral">Anexo do {principal.tipo}</Tag>}
@@ -720,9 +754,11 @@ export default function HubProcesso() {
               >
                 Visualizar Documento
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
-                {encerrado ? "Ver Seções" : "Revisar Seções"}
-              </Button>
+              {encerrado && (
+                <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
+                  Ver Seções
+                </Button>
+              )}
               {/*
                 Leva ao editor, e não a um painel aqui: retificar é mudar o
                 texto, e era o que o painel da capa não deixava fazer — pedia a
@@ -734,7 +770,16 @@ export default function HubProcesso() {
                   Retificar
                 </Button>
               )}
-              <RetificadoFora processoId={processoId} tipo={tipo} encerrado={encerrado} />
+              {encerrado ? (
+                <RetificadoFora processoId={processoId} tipo={tipo} encerrado />
+              ) : (
+                <MaisOpcoesDoDocumento titulo={meta.titulo} fundamento={fundamento}>
+                  <Button size="sm" variant="ghost" onClick={() => router.push(editorHref)}>
+                    Revisar Seções
+                  </Button>
+                  <RetificadoFora processoId={processoId} tipo={tipo} encerrado={false} />
+                </MaisOpcoesDoDocumento>
+              )}
             </>
           ) : encerrado ? (
             <Button size="sm" variant="secondary" icon={<IconEye size={13} />} onClick={() => router.push(editorHref)}>
@@ -855,16 +900,9 @@ export default function HubProcesso() {
                 <Tag tone="neutral">Incorporado</Tag>
               </span>
             )}
-            {!editando && (
-              <h1 className="mt-2 mb-0 font-display text-2xl font-extrabold tracking-tight break-words text-text-1">{proc.objeto}</h1>
-            )}
-            {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
-            {incorporacao && (
-              <p className="m-0 mt-1 text-sm text-text-3">
-                Aberto no órgão em {formatData(incorporacao.abertoNoOrgaoEm)}. Incorporado à plataforma em{" "}
-                {formatDataHora(incorporacao.incorporadoEm)}.
-              </p>
-            )}
+            <h1 className="mt-2 mb-0 font-display text-xl font-extrabold tracking-tight break-words text-text-1 sm:text-2xl">
+              {proc.objeto}
+            </h1>
             {/*
               O vínculo nos dois sentidos (ADR-126 do back-end): o antigo fica
               como referência, só para leitura, com os documentos e os downloads.
@@ -894,8 +932,186 @@ export default function HubProcesso() {
               </p>
             )}
           </div>
-          {encerrado ? null : !editando ? (
-            <Button variant="secondary" size="sm" icon={<IconFile size={13} />} onClick={abrirEdicao}>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* O encerrado pela autoridade diz como terminou, sem o "Concluído" verde ao lado (§163). */}
+            {!desfecho && <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>}
+            <Tag tone="info">{rotuloDaModalidade(proc.modalidade, proc.formaDaDispensa)}</Tag>
+            <ArquivamentoSugerido processo={proc} comData />
+            {aviso && <AvisoDaSituacao aviso={aviso} processoId={processoId} />}
+          </div>
+          {/* Um valor só, o que vale nos documentos, com a origem; os outros ficam em Ver Composição (decisão 215). */}
+          <dl className="m-0">
+            <Campo rotulo="Valor Estimado">
+              <span className="font-mono text-md font-bold">
+                {formatBRL(
+                  valorDaContratacao.data?.origem === "PRICE_RESEARCH" ? valorDaContratacao.data.valor : proc.valorEstimado,
+                )}
+              </span>
+              <span className="mt-0.5 block text-xs font-normal text-text-3">
+                {valorDaContratacao.data?.origem === "PRICE_RESEARCH" ? "Da pesquisa de preços" : proc.valorEstimado > 0 ? "Declarado no processo" : "Ainda não informado"}
+              </span>
+              {valorDaContratacao.data?.preliminar && <ValorPreliminar />}
+            </Campo>
+          </dl>
+        </div>
+
+        {passo && (
+          <ProximoPassoDoProcesso
+            passo={passo}
+            pendente={atualizar.isPending}
+            onDocumento={(tipo, situacao) =>
+              situacao === "falta-adicionar"
+                ? adicionarDocumento(tipo)
+                : router.push(
+                    `/processos/documento?id=${encodeURIComponent(processoId)}&tipo=${CATALOGO[tipo].slug}${
+                      situacao === "pronto-para-gerar" ? "&etapa=revisao" : ""
+                    }`,
+                  )
+            }
+            onApontamentos={() => router.push(rotaDosApontamentos(processoId))}
+          />
+        )}
+      </div>
+
+      {/* Documentos do processo — na ordem canônica do fluxo de contratação */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="m-0 font-display text-lg font-bold text-text-1">Documentos do Processo</h2>
+          {/* A dica diz quais são, e cada cartão obrigatório leva o asterisco. */}
+          <span
+            className="mt-1 inline-flex items-start gap-2.5"
+            title={`Obrigatórios nesta modalidade: ${obrigatoriosDaModalidade.map((t) => CATALOGO[t].titulo).join(", ")}.`}
+          >
+            <ProgressoDosObrigatorios processo={proc} barra documentos={segmentosDosDocumentos} />
+            {obrigatoriosDaModalidade.length > 0 && (
+              <span className="text-xs whitespace-nowrap text-text-muted" aria-hidden="true">
+                <span className="text-royal">*</span> obrigatório nesta modalidade
+              </span>
+            )}
+          </span>
+        </div>
+        {/*
+          A juntada só existe com documento gerado: nada é gerado nela (ADR-048).
+          E os documentos do processo também moram em Documentos (ADR-049).
+        */}
+        {docsGerados.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {!montandoJuntada && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<IconDownload size={13} />}
+                onClick={() => setMontandoJuntada(true)}
+              >
+                Exportar Juntada
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => router.push(rotaDosDocumentosDoProcesso(processoId))}>
+              Ver em Documentos
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {montandoJuntada && (
+        <JuntadaDoProcesso
+          processoId={processoId}
+          solicitados={proc.documentos}
+          gerados={docsGerados}
+          onFechar={() => setMontandoJuntada(false)}
+        />
+      )}
+
+      {/* Onde os documentos não dizem a mesma coisa (§179). Orienta, não trava. */}
+      <div className="mb-3 empty:hidden">
+        <ConferenciaDoProcesso processoId={processoId} comTexto={docsGerados.length > 1} />
+      </div>
+
+      {/*
+        Um cartão por documento, na ordem do fluxo, cada um com metade da
+        linha: o anexo vem logo depois do principal, numerado sob ele (4.1) e
+        com a etiqueta "Anexo do Edital", e os cartões de uma linha têm a mesma
+        altura, sem buraco entre eles.
+      */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {obrigatoriosQueFaltam.map((tipo) => (
+          <div
+            key={tipo}
+            role="group"
+            aria-label={`${CATALOGO[tipo].titulo}, falta adicionar`}
+            className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-warning bg-surface p-5"
+          >
+            <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${CATALOGO[tipo].chip}`}>
+              <IconFileText size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-md font-bold text-text-1">{CATALOGO[tipo].titulo}</div>
+              <div className="mt-0.5 text-sm text-text-3">Obrigatório nesta modalidade. Falta adicionar.</div>
+            </div>
+            {!encerrado && (
+              <Button
+                size="sm"
+                icon={<IconPlus size={13} strokeWidth={2.5} />}
+                disabled={atualizar.isPending}
+                onClick={() => adicionarDocumento(tipo)}
+              >
+                Adicionar
+              </Button>
+            )}
+          </div>
+        ))}
+        {cartoesDosDocumentos.map((cartao) => (
+          <div key={cartao.tipo} className="flex flex-col [&>*]:flex-1">
+            {cartaoDocumento(cartao.tipo, cartao.numero, cartao.anexo)}
+          </div>
+        ))}
+      </div>
+
+      {/* Adicionar novos documentos */}
+      {!encerrado && outrosDisponiveis.length > 0 && (
+        <div className="mt-4 rounded-card border border-dashed border-border bg-surface px-5 py-4">
+          <div className="mb-2.5 text-sm font-semibold text-text-2">Adicionar documento ao processo</div>
+          <div className="flex flex-wrap gap-2">
+            {outrosDisponiveis.map((tipo) => (
+              <button
+                key={tipo}
+                type="button"
+                disabled={atualizar.isPending}
+                onClick={() => adicionarDocumento(tipo)}
+                className="flex items-center gap-1.5 rounded-md border border-border bg-ice px-3 py-1.75 text-sm font-semibold text-text-2 transition-colors hover:bg-surface disabled:opacity-50"
+              >
+                <IconPlus size={13} strokeWidth={2.5} />
+                {CATALOGO[tipo].titulo}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {proc.documentos.length === 0 && (
+        <InfoBanner tone="info" className="mt-4">
+          Nenhum documento no processo.{!encerrado && " Adicione um acima."}
+        </InfoBanner>
+      )}
+
+      {/*
+        A capa inteira num bloco: o que se lê, o que se escolhe em lista e o que se descreve. Editar Dados abre o bloco
+        e muda tudo num lugar só.
+      */}
+      <BlocoRecolhivel
+        titulo="Dados da Contratação"
+        ancora={ANCORA_DOS_DADOS}
+        resumo={`${rotuloDaModalidade(proc.modalidade, proc.formaDaDispensa)} · ${proc.secretaria} · ${proc.responsavel}`}
+        abrir={editando}
+        acao={(abrir) =>
+          encerrado ? null : !editando ? (
+            <Button variant="secondary" size="sm" icon={<IconFile size={13} />} onClick={() => {
+                abrir()
+                abrirEdicao()
+              }}>
               Editar Dados
             </Button>
           ) : (
@@ -919,15 +1135,17 @@ export default function HubProcesso() {
                 {pendente ? "Salvando..." : "Salvar"}
               </Button>
             </div>
-          )}
-        </div>
-
-        {/*
-          Tudo é campo, em linhas que ocupam a largura toda: primeiro o que se
-          lê (status, valor, movimentação), depois o que se escolhe em lista
-          (modalidade, secretaria, responsável), e por fim o que se descreve.
-        */}
-        <div className="mt-4 flex flex-col gap-4">
+          )
+        }
+      >
+        <div className="flex flex-col gap-4">
+            {/* Aberto antes, no órgão, e trazido para cá (ADR-103 do back-end). */}
+            {incorporacao && (
+              <p className="m-0 text-sm text-text-3">
+                Aberto no órgão em {formatData(incorporacao.abertoNoOrgaoEm)}. Incorporado à plataforma em{" "}
+                {formatDataHora(incorporacao.incorporadoEm)}.
+              </p>
+            )}
           {editando && localDaCapa.recuperado && (
             <RascunhoRecuperado recuperado={localDaCapa.recuperado} onDescartar={localDaCapa.descartar} />
           )}
@@ -986,27 +1204,11 @@ export default function HubProcesso() {
           )}
 
           <dl className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Campo rotulo="Status">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* O encerrado pela autoridade diz como terminou, sem o "Concluído" verde ao lado (§163). */}
-                {!desfecho && <Tag tone={TOM_DO_STATUS[proc.status]}>{STATUS_PROCESSO_LABEL[proc.status]}</Tag>}
-                <ArquivamentoSugerido processo={proc} comData />
-                {aviso && <AvisoDaSituacao aviso={aviso} processoId={processoId} />}
-              </div>
-            </Campo>
-            <Campo rotulo="Valor Estimado" editando={editando}>
-              {editando ? (
+            {editando && (
+              <Campo rotulo="Valor Estimado" editando>
                 <MoneyInput value={valor} onChange={setValor} ariaLabel="Valor estimado" />
-              ) : valorDaContratacao.data?.origem === "PRICE_RESEARCH" ? (
-                <>
-                  {formatBRL(valorDaContratacao.data.valor)}
-                  <span className="mt-0.5 block text-xs font-normal text-text-3">Da pesquisa de preços</span>
-                  {valorDaContratacao.data.preliminar && <ValorPreliminar />}
-                </>
-              ) : (
-                formatBRL(proc.valorEstimado)
-              )}
-            </Campo>
+              </Campo>
+            )}
             <Campo rotulo="Última Movimentação">{formatDataHora(proc.ultimaMovimentacaoEm)}</Campo>
           </dl>
 
@@ -1201,23 +1403,18 @@ export default function HubProcesso() {
           documentos={proc.documentos}
           somenteLeitura={encerrado}
         />
-      </div>
+      </BlocoRecolhivel>
 
       {/*
-        Consolidação da demanda — só aparece quando há DFD com itens. É o que
-        transforma "três secretarias pediram papel A4" em uma linha de compra, e
-        é onde as divergências aparecem antes de virarem edital.
+        A demanda: o que foi pedido, de onde veio, como acrescentar e o crédito que a suporta. Uma pergunta encadeada,
+        num bloco só.
       */}
-      <div className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 font-display text-lg font-bold text-text-1">Demanda Consolidada</h2>
-        </div>
-        {/*
-          Um cartão só, e não três empilhados. As três partes respondem a uma
-          pergunta encadeada — o que foi pedido, de onde veio, e como acrescentar
-          —, e separá-las em cartões fazia a tela parecer três assuntos.
-        */}
-        <div className="flex flex-col gap-5 rounded-card border border-border bg-surface p-5">
+      <BlocoRecolhivel
+        titulo="Demanda Consolidada"
+        ancora={ANCORA_DA_DEMANDA}
+        resumo={<ResumoDaDemanda processoId={processoId} />}
+      >
+        <div className="flex flex-col gap-5">
           <ConsolidacaoDaDemanda processoId={processoId} />
           {/*
             Duas operações, e não uma. Registrar o DFD é um ato — o documento de
@@ -1235,102 +1432,7 @@ export default function HubProcesso() {
           */}
           <DotacoesDoProcesso processoId={processoId} valorEstimado={valorDaContratacao.data?.valor ?? proc.valorEstimado} />
         </div>
-      </div>
-
-      {/* Documentos do processo — na ordem canônica do fluxo de contratação */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="m-0 font-display text-lg font-bold text-text-1">Documentos do Processo</h2>
-          {/* A dica diz quais são, e cada cartão obrigatório leva o asterisco. */}
-          <span
-            className="mt-1 inline-flex items-start gap-2.5"
-            title={`Obrigatórios nesta modalidade: ${obrigatoriosDaModalidade.map((t) => CATALOGO[t].titulo).join(", ")}.`}
-          >
-            <ProgressoDosObrigatorios processo={proc} barra documentos={segmentosDosDocumentos} />
-            {obrigatoriosDaModalidade.length > 0 && (
-              <span className="text-xs whitespace-nowrap text-text-muted" aria-hidden="true">
-                <span className="text-royal">*</span> obrigatório nesta modalidade
-              </span>
-            )}
-          </span>
-        </div>
-        {/*
-          A juntada só existe com documento gerado: nada é gerado nela (ADR-048).
-          E os documentos do processo também moram em Documentos (ADR-049).
-        */}
-        {docsGerados.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {!montandoJuntada && (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<IconDownload size={13} />}
-                onClick={() => setMontandoJuntada(true)}
-              >
-                Exportar Juntada
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={() => router.push(rotaDosDocumentosDoProcesso(processoId))}>
-              Ver em Documentos
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {montandoJuntada && (
-        <JuntadaDoProcesso
-          processoId={processoId}
-          solicitados={proc.documentos}
-          gerados={docsGerados}
-          onFechar={() => setMontandoJuntada(false)}
-        />
-      )}
-
-      {/* Onde os documentos não dizem a mesma coisa (§179). Orienta, não trava. */}
-      <div className="mb-3 empty:hidden">
-        <ConferenciaDoProcesso processoId={processoId} comTexto={docsGerados.length > 1} />
-      </div>
-
-      {/*
-        Um cartão por documento, na ordem do fluxo, cada um com metade da
-        linha: o anexo vem logo depois do principal, numerado sob ele (4.1) e
-        com a etiqueta "Anexo do Edital", e os cartões de uma linha têm a mesma
-        altura, sem buraco entre eles.
-      */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {cartoesDosDocumentos.map((cartao) => (
-          <div key={cartao.tipo} className="flex flex-col [&>*]:flex-1">
-            {cartaoDocumento(cartao.tipo, cartao.numero, cartao.anexo)}
-          </div>
-        ))}
-      </div>
-
-      {/* Adicionar novos documentos */}
-      {!encerrado && tiposDisponiveis.length > 0 && (
-        <div className="mt-4 rounded-card border border-dashed border-border bg-surface px-5 py-4">
-          <div className="mb-2.5 text-sm font-semibold text-text-2">Adicionar documento ao processo</div>
-          <div className="flex flex-wrap gap-2">
-            {tiposDisponiveis.map((tipo) => (
-              <button
-                key={tipo}
-                type="button"
-                disabled={atualizar.isPending}
-                onClick={() => adicionarDocumento(tipo)}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-ice px-3 py-1.75 text-sm font-semibold text-text-2 transition-colors hover:bg-surface disabled:opacity-50"
-              >
-                <IconPlus size={13} strokeWidth={2.5} />
-                {CATALOGO[tipo].titulo}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {proc.documentos.length === 0 && (
-        <InfoBanner tone="info" className="mt-4">
-          Nenhum documento no processo.{!encerrado && " Adicione um acima."}
-        </InfoBanner>
-      )}
+      </BlocoRecolhivel>
 
       <ManifestacoesDoProcesso processoId={processoId} />
 
@@ -1342,8 +1444,11 @@ export default function HubProcesso() {
 
       {/* Encerramento — a plataforma entrega os documentos; o protocolo é no GPI */}
       {podeEncerrar && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
-          <div className="min-w-0 flex-1">
+        <div
+          id={ANCORA_DO_ENCERRAMENTO}
+          className="mt-6 flex scroll-mt-4 flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5"
+        >
+          <div className="min-w-0 flex-[1_1_220px]">
             <div className="font-display text-md font-bold text-text-1">Encerrar Processo</div>
             <p id="ajuda-encerrar" className="m-0 mt-1 text-sm text-text-3">
               {pendentes.length === 0
@@ -1390,7 +1495,7 @@ export default function HubProcesso() {
       {/* O recomeço (ADR-126 do back-end): um processo novo por antigo, só depois da decisão que encerra. */}
       {podeAbrirProcessoNovo(proc) && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_220px]">
             <div className="font-display text-md font-bold text-text-1">Abrir Processo Novo</div>
             <p className="m-0 mt-1 text-sm text-text-3">
               Com o objeto, a secretaria e a modalidade deste para revisar, sem DFD e sem o valor estimado, e com os
@@ -1410,12 +1515,7 @@ export default function HubProcesso() {
 
       {/* Trilha — o que o servidor registrou, e não o que esta aba viu (ADR-024) */}
       <div className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 font-display text-lg font-bold text-text-1">Trilha do Processo</h2>
-          <span className="text-sm text-text-3">
-            Registro do que aconteceu, com quem agiu e por quê.
-          </span>
-        </div>
+        <h2 className="m-0 mb-3 font-display text-lg font-bold text-text-1">Trilha do Processo</h2>
         {/* O cartão é do próprio componente: é ele o alvo do clique que abre. */}
         <TrilhaDoProcesso processoId={processoId} />
       </div>
@@ -1464,4 +1564,86 @@ function opcoesDeResponsavel(
   if (eu) opcoes.set(eu.id, eu.nome)
   for (const colega of colegas) opcoes.set(colega.id, colega.nome)
   return [...opcoes].map(([value, label]) => ({ value, label }))
+}
+
+/** O resumo do bloco da demanda, na linha: "1 DFD, 80 itens, sem dotação". */
+function ResumoDaDemanda({ processoId }: { processoId: string }) {
+  const dfds = useDfdsDoProcesso(processoId)
+  const dotacoes = useDotacoesDoProcesso(processoId)
+  if (dfds.isPending || dotacoes.isPending) return "Carregando..."
+  if (dfds.isError || dotacoes.isError) return "Não foi possível carregar tudo. Abra para ver."
+  const itens = dfds.data.reduce((soma, dfd) => soma + dfd.itens.length, 0)
+  const conta = (n: number, um: string, varios: string, nenhum: string) =>
+    n === 0 ? nenhum : n === 1 ? `1 ${um}` : `${n} ${varios}`
+  return [
+    conta(dfds.data.length, "DFD", "DFDs", "Sem DFD"),
+    conta(itens, "item", "itens", "sem item"),
+    conta(dotacoes.data.length, "dotação", "dotações", "sem dotação"),
+  ].join(", ")
+}
+
+const SITUACAO_POR_EXTENSO = {
+  "falta-adicionar": "obrigatório nesta modalidade, falta adicionar",
+  "por-comecar": "ainda não começou",
+  "em-andamento": "em andamento",
+  "pronto-para-gerar": "pronto para revisar e gerar",
+} as const
+
+/** Troca a âncora: o bloco se abre por ela, e o cartão de encerrar rola até a vista. Repetir o clique também leva. */
+function irAte(ancora: string) {
+  window.location.hash = ""
+  window.location.hash = ancora
+}
+
+/** O próximo passo do processo, com um botão só (decisão 215). */
+function ProximoPassoDoProcesso({
+  passo,
+  pendente,
+  onDocumento,
+  onApontamentos,
+}: {
+  passo: ProximoPasso
+  pendente: boolean
+  onDocumento: (tipo: TipoDocumento, situacao: Exclude<PontoDoDocumento["situacao"], "gerado">) => void
+  onApontamentos: () => void
+}) {
+  const { texto, botao, onClick } = (() => {
+    switch (passo.acao) {
+      case "itens":
+        return {
+          texto: "cadastrar os itens da demanda",
+          botao: "Ir para a Demanda",
+          onClick: () => irAte(ANCORA_DA_DEMANDA),
+        }
+      case "apontamentos":
+        return { texto: "responder os apontamentos abertos", botao: "Ir para os Apontamentos", onClick: onApontamentos }
+      case "encerrar":
+        return {
+          texto: "documentos prontos, falta encerrar o processo",
+          botao: "Ir para o Encerramento",
+          onClick: () => irAte(ANCORA_DO_ENCERRAMENTO),
+        }
+      case "documento":
+        return {
+          texto: `${CATALOGO[passo.tipo].titulo}, ${SITUACAO_POR_EXTENSO[passo.situacao]}`,
+          botao:
+            passo.situacao === "falta-adicionar"
+              ? "Adicionar Documento"
+              : passo.situacao === "pronto-para-gerar"
+                ? "Ir para a Revisão"
+                : "Ir para o Documento",
+          onClick: () => onDocumento(passo.tipo, passo.situacao),
+        }
+    }
+  })()
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+      <p className="m-0 min-w-0 flex-[1_1_220px] text-base text-text-2">
+        <span className="font-semibold text-text-1">Próximo passo:</span> {texto}.
+      </p>
+      <Button disabled={pendente} onClick={onClick}>
+        {botao}
+      </Button>
+    </div>
+  )
 }

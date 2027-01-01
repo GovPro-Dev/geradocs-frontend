@@ -390,10 +390,16 @@ export async function comProcessoEDocumento(page: Page) {
       },
     }),
   )
-  // A revisão do ETP inteiro (ADR-196): ninguém revisou ainda.
-  await page.route(`${API}/procurement-processes/*/etp-review`, (rota) =>
-    rota.fulfill({ json: { reviewedAt: null, points: [], sections: [] } }),
+  // O tipo da demanda (ADR-227): nem as regras nem a IA reconhecem.
+  await page.route(`${API}/procurement-paths/kind-suggestion`, (rota) =>
+    rota.fulfill({ json: { kind: null, source: "NONE" } }),
   )
+  // A revisão do ETP inteiro (ADR-196): ninguém revisou ainda.
+  for (const endereco of ["etp-review", "documents/*/review"]) {
+    await page.route(`${API}/procurement-processes/*/${endereco}`, (rota) =>
+      rota.fulfill({ json: { reviewedAt: null, points: [], sections: [] } }),
+    )
+  }
   // As outras peças dos autos (ADR-141): o processo de partida não tem nenhuma.
   await page.route(`${API}/procurement-processes/*/other-pieces`, (rota) => rota.fulfill({ json: [] }))
   // A base documental (ADR-143): sem nada de fora, o editor não mostra o painel e a IA não pede ciência.
@@ -587,4 +593,12 @@ export async function comDocumentoDe(
     secoes.set(alvo, corpo.content ?? "")
     await rota.fulfill({ json: documento() })
   })
+}
+
+/** Na seção com texto, as formas de pedir à IA ficam no botão único (decisão 216). */
+export async function melhorarComIa(page: Page, forma: "Completar" | "Melhorar a Redação" | "Gerar de Novo") {
+  const botao = page.getByRole("button", { name: "Melhorar com IA" })
+  await expect(botao).toBeEnabled()
+  await botao.click()
+  await page.getByRole("menuitem", { name: new RegExp(`^${forma}`) }).click()
 }

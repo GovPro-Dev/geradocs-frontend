@@ -8,7 +8,12 @@ import {
   comPecaLida,
   estadoDoCampo,
   fontesLidas,
+  arquivosAnexados,
+  comLeitura,
+  destinosPossiveis,
   moverArquivo,
+  receberArquivos,
+  type ArquivosDoAssistente,
   origemDoAchado,
   sugestoesDosDados,
   type EstadoDaLeitura,
@@ -317,13 +322,14 @@ describe("moverArquivo", () => {
     versoes: { ETP: [{ id: "x", arquivo: tr, autor: "Ana", datadoEm: "2025-03-01", peca: "12" }], TR: [versao("t", "tr-velho.pdf")] },
     dfds: [{ id: "d", arquivo: arquivo("dfd.pdf") }],
     outras: [{ ...pecaDoArquivo("p", arquivo("despacho.pdf")), datadaEm: "2025-04-01", peca: "7" }],
+    semTipo: [{ id: "s", arquivo: arquivo("digitalizado.pdf") }],
   })
 
-  it("da lista de um tipo para outro, por último, com a data e o número da peça", () => {
+  it("da lista de um tipo para outro, por último, com o autor, a data e o número da peça", () => {
     const movido = moverArquivo(base(), "x", "TR")
     expect(movido.versoes.ETP).toEqual([])
     expect(movido.versoes.TR?.map((v) => v.id)).toEqual(["t", "x"])
-    expect(movido.versoes.TR?.[1]).toEqual({ id: "x", arquivo: tr, autor: "", datadoEm: "2025-03-01", peca: "12" })
+    expect(movido.versoes.TR?.[1]).toEqual({ id: "x", arquivo: tr, autor: "Ana", datadoEm: "2025-03-01", peca: "12" })
   })
 
   it("para um tipo ainda sem lista, para os DFDs e para as outras peças com a espécie lida", () => {
@@ -347,6 +353,61 @@ describe("moverArquivo", () => {
     expect(moverArquivo(arquivos, "d", "DFD")).toBe(arquivos)
     const comCopia = { ...arquivos, dfds: [...arquivos.dfds, { id: "y", arquivo: tr }] }
     expect(moverArquivo(comCopia, "x", "DFD")).toBe(comCopia)
+  })
+})
+
+describe("a área única de arquivos (§219)", () => {
+  const vazio = (): ArquivosDoAssistente<{ name: string; size: number }> => ({ versoes: {}, dfds: [], outras: [], semTipo: [] })
+  const novo = (id: string, nome: string) => ({ id, arquivo: arquivo(nome) })
+
+  it("o nome diz a lista; o que ele não diz espera", () => {
+    const { arquivos, repetidos } = receberArquivos(vazio(), [
+      novo("1", "dfd.pdf"),
+      novo("2", "tr-v1.pdf"),
+      novo("3", "tr-v2.pdf"),
+      novo("4", "parecer.pdf"),
+      novo("5", "scan0001.pdf"),
+    ])
+    expect(arquivosAnexados(arquivos).map((item) => [item.id, item.onde])).toEqual([
+      ["5", null],
+      ["1", "DFD"],
+      ["2", "TR"],
+      ["3", "TR"],
+      ["4", "Outras"],
+    ])
+    expect(repetidos).toEqual([])
+  })
+
+  it("o que já está anexado não entra de novo, em qualquer lista", () => {
+    const antes = receberArquivos(vazio(), [novo("1", "tr.pdf"), novo("2", "scan.pdf")]).arquivos
+    const depois = receberArquivos(antes, [novo("3", "scan.pdf"), novo("4", "tr.pdf"), novo("5", "etp.pdf"), novo("6", "etp.pdf")])
+    expect(depois.repetidos.map((item) => item.name)).toEqual(["scan.pdf", "tr.pdf", "etp.pdf"])
+    expect(arquivosAnexados(depois.arquivos)).toHaveLength(3)
+  })
+
+  it("a cópia do mesmo arquivo não pode ir para a lista que já o tem", () => {
+    const antes = receberArquivos(vazio(), [novo("1", "tr.pdf")]).arquivos
+    const comCopia = { ...antes, semTipo: [novo("2", "tr.pdf")] }
+    expect(destinosPossiveis(comCopia, "2", ["DFD", "TR", "ETP"])).toEqual(["DFD", "ETP"])
+    expect(destinosPossiveis(comCopia, "nenhum", ["DFD", "TR"])).toEqual(["DFD", "TR"])
+    expect(comLeitura(comCopia, "2", leitura({ tipo: "TR" }))).toBe(comCopia)
+  })
+
+  it("o título lido dá o tipo a quem não tem, com a data dele", () => {
+    const antes = receberArquivos(vazio(), [novo("1", "scan.pdf")]).arquivos
+    const comoEtp = comLeitura(antes, "1", leitura({ tipo: "ETP", data: achado("2025-06-30") }))
+    expect(comoEtp.semTipo).toEqual([])
+    expect(comoEtp.versoes.ETP?.[0]).toMatchObject({ id: "1", datadoEm: "2025-06-30" })
+    expect(comLeitura(antes, "1", leitura({ especie: "Parecer" })).outras[0]?.especie).toBe("Parecer")
+    expect(comLeitura(antes, "1", leitura())).toBe(antes)
+  })
+
+  it("o que o nome já disse não muda de lugar sozinho: só ganha a data e a espécie", () => {
+    const antes = receberArquivos(vazio(), [novo("1", "tr.pdf"), novo("2", "certidao.pdf")]).arquivos
+    const lido = comLeitura(antes, "1", leitura({ tipo: "ETP", data: achado("2025-06-30") }))
+    expect(lido.versoes.TR?.[0]?.datadoEm).toBe("2025-06-30")
+    expect(lido.versoes.ETP).toBeUndefined()
+    expect(comLeitura(antes, "2", leitura({ especie: "Parecer" })).outras[0]?.especie).toBe("Parecer")
   })
 })
 

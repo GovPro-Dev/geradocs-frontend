@@ -95,6 +95,19 @@ describe("revisão com IA", () => {
     expect(screen.getAllByText(/alterou ou tirou 1 tabela/)).toHaveLength(1)
   })
 
+  it("no documento com revisão inteira, melhorar seção a seção fica em Mais Opções (§216)", async () => {
+    comRevisao({ "1": "Texto um revisado." })
+    renderizar(<RevisaoComIa processoId={PROCESSO} tipo="Edital" complementar secoes={[secao("1", "Texto um.")]} />)
+
+    expect(screen.queryByRole("button", { name: /com IA/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Mais Opções" }))
+    expect(screen.getByRole("heading", { name: "Melhorar o Texto das Seções" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("button", { name: "Melhorar com IA" })).toBeEnabled())
+    await userEvent.click(screen.getByRole("button", { name: "Melhorar com IA" }))
+    expect(await screen.findByRole("status")).toHaveTextContent("1 com sugestão")
+    expect(screen.getByRole("button", { name: "Melhorar de Novo" })).toBeEnabled()
+  })
+
   it("revisa só as escritas, marca a sugestão e grava só ao aceitar", async () => {
     const { pedidos, salvos } = comRevisao({ "1": "Texto um revisado.", "2": "Texto  dois." })
     renderizar(
@@ -109,8 +122,8 @@ describe("revisão com IA", () => {
     await userEvent.click(screen.getByRole("button", { name: "Revisar com IA" }))
 
     expect(await screen.findByRole("status")).toHaveTextContent("1 com sugestão · 1 sem alteração · 1 sem texto")
-    // A seção vazia fica fora, e a tela diz qual é (teste de tela em produção, 10/12/2026).
-    expect(screen.getByText(/Sem texto, e por isso fora da revisão: Seção 3\./)).toBeInTheDocument()
+    // A seção vazia fica fora, e a tela diz (teste de tela em produção, 10/12/2026). Qual é, está em "falta preencher".
+    expect(screen.getByRole("status")).toHaveTextContent("1 sem texto, fora da revisão")
     expect(pedidos).toEqual([
       { secao: "1", corpo: { draft: "Texto um.", mode: "REVIEW" } },
       { secao: "2", corpo: { draft: "Texto dois.", mode: "REVIEW" } },

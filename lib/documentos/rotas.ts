@@ -54,6 +54,15 @@ export function rotaDoProcesso(processoId: string): string {
   return `/processos/detalhe?${new URLSearchParams({ id: processoId }).toString()}`
 }
 
+/** A âncora de cada bloco recolhido da capa: o link chega com ele aberto (decisão 215). */
+export const ANCORA_DOS_DADOS = "dados-da-contratacao"
+export const ANCORA_DA_DEMANDA = "demanda"
+
+/** A capa do processo já no bloco que a pessoa foi procurar. */
+export function rotaDoBlocoDoProcesso(processoId: string, ancora: string): string {
+  return `${rotaDoProcesso(processoId)}#${ancora}`
+}
+
 /** O assistente do processo novo a partir do antigo (ADR-126 do back-end). */
 export function rotaDoProcessoNovo(processoAntigoId: string): string {
   return `/processos/processo-novo?${new URLSearchParams({ id: processoAntigoId }).toString()}`
@@ -130,6 +139,27 @@ export function agruparPorProcesso(documentos: DocumentoGerado[]): DocumentosDoP
       documentos: [...grupo.documentos].sort((a, b) => CATALOGO[a.tipo].ordem - CATALOGO[b.tipo].ordem),
     }))
     .sort((a, b) => b.ultimaGeracao.localeCompare(a.ultimaGeracao))
+}
+
+/**
+ * Os processos do acervo em páginas de até `porPagina` documentos (decisão 220). O processo nunca se divide: o que tem
+ * mais documentos do que cabe ocupa uma página só dele.
+ */
+export function emPaginasPorDocumento(grupos: DocumentosDoProcesso[], porPagina: number): DocumentosDoProcesso[][] {
+  const paginas: DocumentosDoProcesso[][] = []
+  let cabem = 0
+  for (const grupo of grupos) {
+    const quantos = grupo.documentos.length
+    const atual = paginas.at(-1)
+    if (atual && quantos <= cabem) {
+      atual.push(grupo)
+      cabem -= quantos
+    } else {
+      paginas.push([grupo])
+      cabem = porPagina - quantos
+    }
+  }
+  return paginas
 }
 
 /** Os tipos que existem no acervo, na ordem do fluxo, com quantos documentos de cada. */

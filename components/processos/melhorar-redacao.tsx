@@ -5,6 +5,8 @@ import { useState } from "react"
 import { Button, ValidationMsg } from "@/components/ui"
 import { IconSparkles } from "@/components/ui/icons"
 import { IaTrabalhando, TextoRevelado } from "@/components/shared/ia-magica"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
+import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { ApiError } from "@/lib/api/auth-client"
 import { useEscreverDemanda, useEstadoDaIa, useMelhorarSituacaoProblema, type EstadoDaIa } from "@/lib/api/hooks"
 import { ehLimiteDaIa } from "@/lib/api/limite-da-ia"
@@ -48,6 +50,8 @@ type Pedido = "melhorar" | "escrever"
 interface Sugestao {
   texto: string
   perguntas: PerguntaDaDemanda[]
+  /** O que o texto diz diferente do processo. */
+  avisos?: string[]
   /** O texto já foi para o campo; ficam as perguntas, para a pessoa responder. */
   usada?: boolean
 }
@@ -56,7 +60,7 @@ interface Sugestao {
 const normalizar = (texto: string) => texto.replace(/\s+/g, " ").trim()
 
 /**
- * "Melhorar a redação" da situação-problema do DFD (ADR-072 do back-end).
+ * A IA na situação-problema do DFD (ADR-072 do back-end).
  *
  * <p>A IA só reescreve o que a pessoa escreveu, com a mesma informação. A tela
  * mostra a sugestão ao lado do que há no campo, e quem escreveu decide: usar,
@@ -64,7 +68,8 @@ const normalizar = (texto: string) => texto.replace(/\s+/g, " ").trim()
  * salva, como sempre.
  *
  * <p>"Escrever a partir da frase" (ADR-198 do back-end) é para quem só tem uma
- * frase: a IA monta o texto e lista o que falta saber, com onde achar.
+ * frase: a IA monta o texto e lista o que falta saber, com onde achar. As duas
+ * formas ficam num botão só (decisão 216).
  */
 export function MelhorarRedacao({
   processoId,
@@ -104,7 +109,7 @@ export function MelhorarRedacao({
       if (!ehLimiteDaIa(falha)) setErro(mensagemDoErro(falha, pedido))
     }
     if (pedido === "melhorar") {
-      melhorar.mutate(texto, { onSuccess: (resposta) => setSugestao({ texto: resposta, perguntas: [] }), onError })
+      melhorar.mutate(texto, { onSuccess: (resposta) => setSugestao({ ...resposta, perguntas: [] }), onError })
     } else {
       escrever.mutate({ frase: texto, unidade }, { onSuccess: setSugestao, onError })
     }
@@ -115,28 +120,28 @@ export function MelhorarRedacao({
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<IconSparkles size={13} />}
+        <MenuDeOpcoes
+          rotulo={ocupada ? "Trabalhando..." : "Escrever com IA"}
+          icone={<IconSparkles size={13} />}
           disabled={bloqueio !== null || ocupada}
           ariaDescribedBy={idDoMotivo}
-          onClick={() => pedir("escrever")}
-        >
-          {escrever.isPending ? "Escrevendo..." : "Escrever a partir da frase"}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<IconSparkles size={13} />}
-          disabled={bloqueio !== null || ocupada}
-          ariaDescribedBy={idDoMotivo}
-          onClick={() => pedir("melhorar")}
-        >
-          {melhorar.isPending ? "Melhorando..." : "Melhorar a redação"}
-        </Button>
+          opcoes={[
+            {
+              chave: "escrever",
+              rotulo: "Escrever a Partir da Frase",
+              descricao: "A IA monta o texto e lista o que falta saber",
+              onEscolher: () => pedir("escrever"),
+            },
+            {
+              chave: "melhorar",
+              rotulo: "Melhorar a Redação",
+              descricao: "Só melhora a escrita do texto que você já tem",
+              onEscolher: () => pedir("melhorar"),
+            },
+          ]}
+        />
         <span id={idDoMotivo} className="text-xs text-text-3">
-          {bloqueio ?? "Tem só uma frase? A IA monta o texto e lista o que falta. Já tem o texto? Ela só melhora a escrita. Você decide o que usar."}
+          {bloqueio ?? "Você decide se usa o que ela escrever."}
         </span>
       </div>
 
@@ -163,6 +168,7 @@ export function MelhorarRedacao({
               <p className="m-0 text-xs text-text-3">Confira se nenhum fato mudou antes de usar.</p>
             </>
           )}
+          {sugestao.avisos?.map((aviso) => <LinhaDeAtencao key={aviso} fraseLonga>{aviso}</LinhaDeAtencao>)}
           {sugestao.perguntas.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <span className="text-2xs font-semibold tracking-caps text-text-muted uppercase">O que falta saber</span>

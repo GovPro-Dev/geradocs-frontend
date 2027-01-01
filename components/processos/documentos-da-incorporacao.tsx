@@ -1,10 +1,10 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 
 import { Button, DateInput, Dropdown, FileUpload, FormField, InfoBanner, Input, Tag, ValidationMsg } from "@/components/ui"
 import { IconChevronDown, IconX } from "@/components/ui/icons"
-import { LeituraDoArquivo, type LeiturasDaLista } from "@/components/processos/leitura-do-arquivo"
+import { LeituraDoArquivo, TipoDoArquivo, type LeiturasDaLista } from "@/components/processos/leitura-do-arquivo"
 import {
   arquivoJaNaLista,
   datasContradizemAOrdem,
@@ -25,10 +25,11 @@ import {
   type VersoesPorTipo,
 } from "@/lib/dominio"
 import { Lista } from "@/components/shared/lista"
+import { PendenciaDoBloco } from "@/components/shared/bloco-recolhivel"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { LEI_14133_PUBLICADA } from "@/lib/dominio/processo"
 import { doTipo } from "@/lib/documentos"
-import { dataBrasiliaISO, formatarBytes } from "@/lib/format"
+import { dataBrasiliaISO, formatarBytes, formatData } from "@/lib/format"
 import {
   dispensarPendencia,
   nomesQueFaltam,
@@ -57,7 +58,7 @@ export interface DfdDoAssistente {
 let sequencia = 0
 
 /** Identifica a linha enquanto ela sobe e desce; só da tela. */
-function novoId(): string {
+export function novoId(): string {
   sequencia += 1
   return `arquivo-${sequencia}`
 }
@@ -71,8 +72,64 @@ function avisoDeRepetidos(nomes: string[], onde: string): string | null {
     : `${quais} já estão ${onde} e não entraram de novo.`
 }
 
-const classeDoBotaoDaLinha =
+export const classeDoBotaoDaLinha =
   "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-text-3 disabled:cursor-default disabled:opacity-40"
+
+/**
+ * Os dados opcionais de um arquivo. Na área única (§219) eles ficam atrás de um
+ * botão, com o que já se sabe à vista; com problema num deles, abrem sozinhos.
+ */
+function DadosOpcionais({
+  recolher,
+  nome,
+  data,
+  peca,
+  autor = "",
+  comProblema,
+  rotulo,
+  children,
+}: {
+  recolher: boolean
+  nome: string
+  data: string
+  peca: string
+  autor?: string
+  comProblema: boolean
+  rotulo: string
+  children: ReactNode
+}) {
+  const id = useId()
+  const [abertos, setAbertos] = useState(false)
+  if (!recolher) return children
+  const visiveis = abertos || comProblema
+  const resumo = [
+    /^\d{4}-\d{2}-\d{2}$/.test(data) ? `De ${formatData(data)}` : "Sem data",
+    ...(autor.trim() ? [autor.trim()] : []),
+    ...(peca.trim() ? [`peça ${peca.trim()}`] : []),
+  ].join(" · ")
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-text-3">
+        <span>{resumo}</span>
+        {!comProblema && (
+          <button
+            type="button"
+            aria-expanded={visiveis}
+            aria-controls={id}
+            onClick={() => setAbertos(!abertos)}
+            className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+          >
+            {abertos ? "Fechar" : rotulo}
+            <span className="sr-only"> de {nome}</span>
+          </button>
+        )}
+      </div>
+      <div id={id} hidden={!visiveis}>
+        {children}
+      </div>
+    </div>
+  )
+}
 
 /**
  * As versões de um tipo: a lista em ordem, com os dados de cada arquivo, e a
@@ -120,6 +177,8 @@ export function VersoesDoTipo({
   }
   const foraDeOrdem = datasContradizemAOrdem(versoes)
   const repetido = avisoDeRepetidos(repetidos, `na lista ${doTipo(tipo)}`)
+  // Na área única, quem recebe os arquivos é ela (§219).
+  const naArea = leituras?.tiposPara !== undefined
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -127,7 +186,9 @@ export function VersoesDoTipo({
         <>
           <p className="m-0 text-sm text-text-3">
             {versoes.length === 1
-              ? "A versão que o processo tem hoje. Outras versões, retificações ou anteriores, entram abaixo."
+              ? naArea
+                ? "A versão que o processo tem hoje."
+                : "A versão que o processo tem hoje. Outras versões, retificações ou anteriores, entram abaixo."
               : "Da mais antiga à mais nova: a última é a vigente. Use as setas para acertar a ordem."}
           </p>
           <Lista como="ol" dentro>
@@ -191,6 +252,16 @@ export function VersoesDoTipo({
                       msg={`O mesmo arquivo está também em ${outroTipo}. Confira se é o documento certo.`}
                     />
                   )}
+                  <TipoDoArquivo id={versao.id} nome={versao.arquivo.name} onde={tipo} leituras={leituras} />
+                  <DadosOpcionais
+                    recolher={naArea}
+                    nome={versao.arquivo.name}
+                    data={versao.datadoEm}
+                    autor={versao.autor}
+                    peca={versao.peca}
+                    comProblema={(problemaNoAutor ?? problemaNaData ?? problemaNaPeca) !== null}
+                    rotulo="Informar Data, Autor e Nº"
+                  >
                   <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <FormField label="Quem Elaborou" htmlFor={`${linha}-autor`}>
                       <Input
@@ -221,6 +292,7 @@ export function VersoesDoTipo({
                       {problemaNaPeca && <ValidationMsg type="error" msg={problemaNaPeca} />}
                     </FormField>
                   </div>
+                  </DadosOpcionais>
                 </li>
               )
             })}
@@ -239,6 +311,7 @@ export function VersoesDoTipo({
           )}
         </>
       )}
+      {!naArea && (
       <FileUpload
         file={null}
         onChange={() => undefined}
@@ -250,6 +323,7 @@ export function VersoesDoTipo({
             : `Clique para selecionar os arquivos ${doTipo(tipo)}, ou arraste as versões aqui`
         }
       />
+      )}
       {repetido && <ValidationMsg type="warn" msg={repetido} />}
     </div>
   )
@@ -283,6 +357,7 @@ export function DfdsDoIncorporado({
     onChange(novos)
   }
   const repetido = avisoDeRepetidos(repetidos, "entre os DFDs")
+  const naArea = leituras?.tiposPara !== undefined
   return (
     <div className="flex flex-col gap-2.5">
       {dfds.length > 0 && (
@@ -316,11 +391,13 @@ export function DfdsDoIncorporado({
                   <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(dfd.arquivo.size)}</p>
                 )}
                 <LeituraDoArquivo id={dfd.id} onde="DFD" leituras={leituras} />
+                <TipoDoArquivo id={dfd.id} nome={dfd.arquivo.name} onde="DFD" leituras={leituras} />
               </li>
             )
           })}
         </Lista>
       )}
+      {!naArea && (
       <FileUpload
         file={null}
         onChange={() => undefined}
@@ -333,6 +410,7 @@ export function DfdsDoIncorporado({
             : "Clique para selecionar os DFDs do processo, ou arraste os arquivos aqui"
         }
       />
+      )}
       {repetido && <ValidationMsg type="warn" msg={repetido} />}
     </div>
   )
@@ -380,6 +458,7 @@ export function OutrasPecasDaLista({
   const mudar = (indice: number, mudanca: Partial<PecaDoAssistente>) =>
     onChange(pecas.map((peca, i) => (i === indice ? { ...peca, ...mudanca } : peca)))
   const repetido = avisoDeRepetidos(repetidos, "entre as peças")
+  const naArea = leituras?.tiposPara !== undefined
   return (
     <div className="flex flex-col gap-2.5">
       {pecas.length > 0 && (
@@ -418,6 +497,7 @@ export function OutrasPecasDaLista({
                   <p className="m-0 mt-1 text-sm text-text-3">{formatarBytes(peca.arquivo.size)}</p>
                 )}
                 <LeituraDoArquivo id={peca.id} onde="Outras" leituras={leituras} />
+                <TipoDoArquivo id={peca.id} nome={peca.arquivo.name} onde="Outras" leituras={leituras} />
                 <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
                   <FormField label="Espécie" htmlFor={`${linha}-especie`} required>
                     <Dropdown
@@ -437,6 +517,14 @@ export function OutrasPecasDaLista({
                     {problemaNoNome && <ValidationMsg type="error" msg={problemaNoNome} />}
                   </FormField>
                 </div>
+                <DadosOpcionais
+                  recolher={naArea}
+                  nome={peca.arquivo.name}
+                  data={peca.datadaEm}
+                  peca={peca.peca}
+                  comProblema={(problemaNaData ?? problemaNaPeca) !== null}
+                  rotulo="Informar Data e Nº"
+                >
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <FormField label="Data da Peça" htmlFor={`${linha}-data`}>
                     <DateInput
@@ -458,12 +546,13 @@ export function OutrasPecasDaLista({
                     {problemaNaPeca && <ValidationMsg type="error" msg={problemaNaPeca} />}
                   </FormField>
                 </div>
+                </DadosOpcionais>
               </li>
             )
           })}
         </Lista>
       )}
-      {!desabilitada && (
+      {!desabilitada && !naArea && (
         <FileUpload
           file={null}
           onChange={() => undefined}
@@ -503,6 +592,7 @@ export function PendenciaDaIncorporacao({
   if (faltam.length === 0) return null
   return (
     <InfoBanner tone="warning" className="mt-4">
+      <PendenciaDoBloco />
       <span className="block break-words">
         {faltam.length === 1 ? "Não subiu na incorporação" : "Não subiram na incorporação"}: {faltam.join(", ")}.
         {pendencia?.motivo && ` Motivo: ${pendencia.motivo}`}

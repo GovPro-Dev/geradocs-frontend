@@ -64,8 +64,8 @@ export function problemaDoTeto(formulario: FormularioDoTeto, hoje: string): stri
   const registro = formulario.registro.replace(/[.\-/\s]/g, "")
   if (registro !== "" && !/^\d{9,13}$/.test(registro)) return "O registro na Anvisa tem de 9 a 13 dígitos."
   const preco = parseValorBR(formulario.precoDaEmbalagem)
-  if (preco <= 0) return "Informe o PMVG da embalagem."
-  if (preco > MAIOR_PRECO) return "O PMVG passa de R$ 999.999.999,99. Confira as casas decimais."
+  if (preco <= 0) return "Informe o preço máximo da embalagem."
+  if (preco > MAIOR_PRECO) return "O preço máximo passa de R$ 999.999.999,99. Confira as casas decimais."
   const unidades = Number(formulario.unidadesPorEmbalagem)
   if (!Number.isInteger(unidades) || unidades < 1 || unidades > MAIOR_EMBALAGEM) {
     return "Informe quantas unidades há na embalagem, de 1 a 100.000."

@@ -9,7 +9,7 @@ import { useToast } from "@/components/shared/providers"
 import { useSomenteLeitura } from "@/components/shared/somente-leitura"
 import { useCienteDaCoerencia, useCienteDoAviso, useLevarAvisoAoPainel } from "@/lib/api/hooks"
 import { rotaDoEditor } from "@/lib/documentos/rotas"
-import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDoTexto, TipoDocumento } from "@/lib/types"
+import type { AvisoDaPesquisa, AvisoDeCoerencia, AvisoDeEscolha, AvisoDoTexto, TipoDocumento } from "@/lib/types"
 
 function mensagem(erro: unknown, reserva: string): string {
   return erro instanceof Error ? erro.message : reserva
@@ -32,10 +32,16 @@ export function AvisosDoTexto({
   processoId,
   tipo,
   avisos,
+  semTitulo = false,
+  onIrParaSecao,
 }: {
   processoId: string
   tipo: TipoDocumento
   avisos: AvisoDoTexto[]
+  /** Dentro da lista única da etapa final, que já tem o título (§216). */
+  semTitulo?: boolean
+  /** Abre no editor a seção do aviso; sem ele, o botão não aparece. */
+  onIrParaSecao?: (codigo: string) => void
 }) {
   const showToast = useToast()
   const podeMudar = !useSomenteLeitura()
@@ -48,14 +54,17 @@ export function AvisosDoTexto({
 
   return (
     <section aria-label="Avisos do texto" className="flex flex-col gap-2">
-      <div>
-        <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
-        <p className="m-0 text-sm text-text-3">
-          Conferência sem IA.
-          {podeMudar && " Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel."}
-        </p>
-      </div>
+      {!semTitulo && (
+        <div>
+          <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos do Texto ({visiveis.length})</h3>
+          <p className="m-0 text-sm text-text-3">
+            Conferência sem IA.
+            {podeMudar && " Nenhum aviso trava: dê ciência do que está certo ou leve a pendência ao painel."}
+          </p>
+        </div>
+      )}
       {visiveis.map((aviso) => {
+        const { secao } = aviso
         const noPainel = aviso.apontamentoId ?? levados.get(aviso.chave)
         return (
           <LinhaDeAtencao
@@ -63,6 +72,11 @@ export function AvisosDoTexto({
             fraseLonga
             acoes={
               <>
+                {onIrParaSecao && secao && (
+                  <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.codigo)}>
+                    Ir para a Seção
+                  </Button>
+                )}
                 {noPainel ? (
                   <Tag tone="success">No Painel</Tag>
                 ) : (
@@ -141,6 +155,7 @@ export function AvisosDeCoerencia({
   tipo,
   avisos,
   comSecao = false,
+  semTitulo = false,
   onIrParaSecao,
 }: {
   processoId: string
@@ -148,6 +163,7 @@ export function AvisosDeCoerencia({
   avisos: AvisoDeCoerencia[]
   /** Na etapa final a lista é do documento inteiro: cada aviso diz a seção. */
   comSecao?: boolean
+  semTitulo?: boolean
   /** Abre a seção do aviso no editor; sem ele, o botão não aparece. */
   onIrParaSecao?: (codigo: string) => void
 }) {
@@ -158,7 +174,7 @@ export function AvisosDeCoerencia({
 
   return (
     <section aria-label="Avisos de coerência" className="flex flex-col gap-2">
-      {comSecao && (
+      {comSecao && !semTitulo && (
         <div>
           <h3 className="m-0 font-display text-base font-bold text-text-1">Avisos de Coerência ({avisos.length})</h3>
           <p className="m-0 text-sm text-text-3">
@@ -197,11 +213,53 @@ export function AvisosDeCoerencia({
               </>
             }
           >
-            <strong>Coerência</strong>
+            <strong>Dado que mudou</strong>
             {comSecao ? ondeEsta(aviso.secao) : ""}: {fraseDaCoerencia(aviso)} No texto: “{aviso.frase}”
           </LinhaDeAtencao>
         )
       })}
+    </section>
+  )
+}
+
+/**
+ * O texto que contraria o que o processo decidiu (§213): a escolha do edital, o plano anual ou o contexto retirado.
+ * Não há "Ciente": some quando o texto ou a escolha mudam.
+ */
+export function AvisosDasEscolhas({
+  avisos,
+  semTitulo = false,
+  onIrParaSecao,
+}: {
+  avisos: AvisoDeEscolha[]
+  semTitulo?: boolean
+  onIrParaSecao?: (codigo: string) => void
+}) {
+  if (avisos.length === 0) return null
+  return (
+    <section aria-label="Texto diferente das escolhas do processo" className="flex flex-col gap-2">
+      {!semTitulo && (
+        <h3 className="m-0 font-display text-base font-bold text-text-1">
+          Texto Diferente das Escolhas do Processo ({avisos.length})
+        </h3>
+      )}
+      {avisos.map(({ codigo, mensagem, secao }) => (
+        <LinhaDeAtencao
+          key={`${codigo}:${secao?.codigo ?? ""}`}
+          fraseLonga
+          acoes={
+            secao &&
+            onIrParaSecao && (
+              <Button size="sm" variant="ghost" onClick={() => onIrParaSecao(secao.codigo)}>
+                Ir para a Seção
+              </Button>
+            )
+          }
+        >
+          {secao?.titulo && <strong>{secao.titulo}: </strong>}
+          {mensagem}
+        </LinhaDeAtencao>
+      ))}
     </section>
   )
 }

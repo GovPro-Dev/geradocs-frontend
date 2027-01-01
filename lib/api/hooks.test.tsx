@@ -466,7 +466,7 @@ describe("documento: seções, estrutura e geração", () => {
     vi.mocked(authoring.gerarRascunhoDaSecaoComFontes).mockResolvedValue({ content: "completo" } as never)
 
     const { result } = renderHook(() => hooks.useGerarRascunhoDaSecao(PROCESSO, "ETP"), { wrapper })
-    result.current.mutate({ secaoId: "4", rascunho: "texto do servidor", completar: true })
+    result.current.mutate({ secaoId: "4", rascunho: "texto do servidor", modo: "completar" })
 
     await waitFor(() =>
       expect(authoring.gerarRascunhoDaSecaoComFontes).toHaveBeenCalledWith(

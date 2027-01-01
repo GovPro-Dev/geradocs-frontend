@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 import { Button, Dropdown, FormField, InfoBanner, Input, Tag, Textarea } from "@/components/ui"
 import { IconPlus } from "@/components/ui/icons"
 import { Lista } from "@/components/shared/lista"
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { useToast } from "@/components/shared/providers"
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import { CamposDoApontamento } from "@/components/manifestacoes/campos-do-apontamento"
@@ -106,7 +107,28 @@ export function ApontamentosDaManifestacao({
   // Os fatos dos autos aparecem sempre, também no processo encerrado; a conferência com IA só onde dá para mudar.
   const conferencia = useConferenciaDosApontamentos(processoId, manifestacao.id, !manifestacao.excluida)
   const porItem = new Map(conferencia.data?.itens.map((item) => [item.apontamentoId, item]))
-  const abertos = apontamentos.filter((a) => a.situacao === "aberto").length
+  const aResponder = apontamentos.filter((a) => a.situacao === "aberto")
+  const respondidos = apontamentos.filter((a) => a.situacao !== "aberto")
+  const abertos = aResponder.length
+  // Os já respondidos ficam recolhidos enquanto há o que responder (§219).
+  const [vendoRespondidos, setVendoRespondidos] = useState<boolean | null>(null)
+  const verRespondidos = vendoRespondidos ?? abertos === 0
+  // Um botão de IA por vez: sem item, ler; com item, conferir, e ler de novo em Mais Opções.
+  const [querLer, setQuerLer] = useState(false)
+  const podeLer = podeAcrescentar && !registrando && !manifestacao.origem && texto.data !== undefined && !precisaTranscricao
+  const item = (apontamento: Apontamento) => (
+    <ItemDoApontamento
+      key={apontamento.id}
+      processoId={processoId}
+      manifestacaoId={manifestacao.id}
+      apontamento={apontamento}
+      documentos={documentos}
+      texto={texto.data?.texto}
+      podeMudar={podeMudar}
+      conferencia={porItem.get(apontamento.id)}
+      onRascunho={() => setVendoRespondidos(true)}
+    />
+  )
   // O item novo digitado e não registrado volta aberto depois de atualizar a página (decisão 150).
   useAbrirComRascunho(podeAcrescentar ? `apontamento:novo:${manifestacao.id}` : null, () => setRegistrando(true))
 
@@ -116,9 +138,28 @@ export function ApontamentosDaManifestacao({
         <h2 className="m-0 font-display text-lg font-bold text-text-1">Apontamentos</h2>
         {/* Sem o texto não há onde conferir o trecho: o aviso abaixo diz o que fazer. */}
         {podeAcrescentar && !registrando && texto.isSuccess && !precisaTranscricao && (
-          <Button size="sm" icon={<IconPlus size={13} strokeWidth={2.5} />} onClick={() => setRegistrando(true)}>
-            Novo Apontamento
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon={<IconPlus size={13} strokeWidth={2.5} />} onClick={() => setRegistrando(true)}>
+              Novo Apontamento
+            </Button>
+            {podeLer && apontamentos.length > 0 && !querLer && (
+              <MenuDeOpcoes
+                rotulo="Mais Opções"
+                de="dos apontamentos"
+                lado="baixo"
+                alinhar="direita"
+                largo={false}
+                opcoes={[
+                  {
+                    chave: "ler",
+                    rotulo: "Ler com IA",
+                    descricao: "Procurar no arquivo o que ainda não está na lista.",
+                    onEscolher: () => setQuerLer(true),
+                  },
+                ]}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -141,16 +182,17 @@ export function ApontamentosDaManifestacao({
       )}
 
       {/* A ligada é lida pela de origem, que tem o arquivo (ADR-112 do back-end). */}
-      {podeAcrescentar && !registrando && !manifestacao.origem && texto.data && !precisaTranscricao && (
+      {podeLer && texto.data && (
         <LeituraComIa
           processoId={processoId}
           manifestacao={manifestacao}
           documentos={documentos}
           texto={texto.data.texto}
+          discreta={apontamentos.length > 0 && !querLer}
         />
       )}
 
-      {podeAcrescentar && !registrando && apontamentos.length > 0 && (
+      {podeAcrescentar && !registrando && apontamentos.length > 0 && !querLer && (
         <ConferenciaComIa processoId={processoId} manifestacaoId={manifestacao.id} abertos={abertos} />
       )}
 
@@ -176,20 +218,27 @@ export function ApontamentosDaManifestacao({
           {podeAcrescentar && " Registre cada pedido da manifestação, com o trecho copiado dela."}
         </p>
       ) : (
-        <Lista como="ol">
-          {apontamentos.map((apontamento) => (
-            <ItemDoApontamento
-              key={apontamento.id}
-              processoId={processoId}
-              manifestacaoId={manifestacao.id}
-              apontamento={apontamento}
-              documentos={documentos}
-              texto={texto.data?.texto}
-              podeMudar={podeMudar}
-              conferencia={porItem.get(apontamento.id)}
-            />
-          ))}
-        </Lista>
+        <>
+          {abertos > 0 && <Lista como="ol">{aResponder.map(item)}</Lista>}
+          {respondidos.length > 0 && (
+            <>
+              {abertos > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={verRespondidos}
+                  onClick={() => setVendoRespondidos(!verRespondidos)}
+                  className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+                >
+                  {verRespondidos ? "Ocultar os já respondidos" : `Já respondidos (${respondidos.length})`}
+                </button>
+              )}
+              {/* Montados mesmo recolhidos: o rascunho de uma correção abre a lista. */}
+              <div hidden={!verRespondidos}>
+                <Lista como="ol">{respondidos.map(item)}</Lista>
+              </div>
+            </>
+          )}
+        </>
       )}
     </div>
   )
@@ -205,6 +254,7 @@ function ItemDoApontamento({
   texto,
   podeMudar,
   conferencia,
+  onRascunho,
 }: {
   processoId: string
   manifestacaoId: string
@@ -213,6 +263,8 @@ function ItemDoApontamento({
   texto: string | undefined
   podeMudar: boolean
   conferencia: Conferencia | undefined
+  /** Há uma correção digitada e não salva neste item. */
+  onRascunho: () => void
 }) {
   const showToast = useToast()
   const [acao, setAcao] = useState<Acao>("nenhuma")
@@ -221,9 +273,10 @@ function ItemDoApontamento({
   const aberto = apontamento.situacao === "aberto"
   const fechar = () => setAcao("nenhuma")
   useAbrirComRascunho(podeMudar && aberto ? `apontamento:atender:${apontamento.id}` : null, () => setAcao("atender"))
-  useAbrirComRascunho(podeMudar && texto !== undefined ? `apontamento:corrigir:${apontamento.id}` : null, () =>
-    setAcao("corrigir"),
-  )
+  useAbrirComRascunho(podeMudar && texto !== undefined ? `apontamento:corrigir:${apontamento.id}` : null, () => {
+    setAcao("corrigir")
+    onRascunho()
+  })
 
   return (
     <li className="flex flex-col gap-2.5">
@@ -285,14 +338,17 @@ function ItemDoApontamento({
               {reabrir.isPending ? "Reabrindo..." : "Reabrir"}
             </Button>
           )}
-          {texto !== undefined && (
-            <Button size="sm" variant="ghost" onClick={() => setAcao("corrigir")}>
-              Corrigir
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => setAcao("excluir")}>
-            Excluir
-          </Button>
+          <MenuDeOpcoes
+            rotulo="Mais Opções"
+            de={`do item ${apontamento.ordem}`}
+            largo={false}
+            opcoes={[
+              ...(texto !== undefined
+                ? [{ chave: "corrigir", rotulo: "Corrigir", onEscolher: () => setAcao("corrigir") }]
+                : []),
+              { chave: "excluir", rotulo: "Excluir", onEscolher: () => setAcao("excluir") },
+            ]}
+          />
         </div>
       )}
 

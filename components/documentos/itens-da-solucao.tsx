@@ -329,7 +329,7 @@ function CamposDoItem({
         <FormField label="Quantidade" required>
           <QuantityInput value={linha.quantidade} onChange={(quantidade) => onTrocar({ quantidade })} />
         </FormField>
-        <FormField label="CATMAT/CATSER">
+        <FormField label="Código do Catálogo">
           <Input
             value={linha.codigoCatalogo}
             onChange={(e) => onTrocar({ codigoCatalogo: e.target.value.replace(/\D/g, "").slice(0, 9) })}

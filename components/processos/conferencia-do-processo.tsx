@@ -11,6 +11,7 @@ import { Button } from "@/components/ui"
 import { useConferenciaDoProcesso, useJustificarDivergencia } from "@/lib/api/hooks"
 import { CATALOGO } from "@/lib/documentos/catalogo"
 import { rotaDaSecao } from "@/lib/documentos/rotas"
+import { emLista } from "@/lib/implantacao/prontidao"
 import { temRascunho } from "@/lib/navegador/rascunho-local"
 import type { DivergenciaDoProcesso, LadoDaDivergencia, TipoDocumento } from "@/lib/types"
 
@@ -35,9 +36,12 @@ export function ConferenciaDoProcesso({
   processoId,
   tipo,
   comTexto = false,
+  semTitulo = false,
   onIrParaSecao,
 }: {
   processoId: string
+  /** Dentro da lista única da etapa final, que já tem o título (§216). */
+  semTitulo?: boolean
   tipo?: TipoDocumento
   onIrParaSecao?: (codigo: string) => void
   comTexto?: boolean
@@ -64,14 +68,16 @@ export function ConferenciaDoProcesso({
 
   return (
     <section aria-label="Conferência do Processo" className="flex flex-col gap-2">
-      <div>
-        <h3 className="m-0 font-display text-base font-bold text-text-1">
-          Conferência do Processo ({abertas === 1 ? "1 divergência aberta" : `${abertas} divergências abertas`})
-        </h3>
-        {!somenteLeitura && (
-          <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
-        )}
-      </div>
+      {!semTitulo && (
+        <div>
+          <h3 className="m-0 font-display text-base font-bold text-text-1">
+            Conferência do Processo ({abertas === 1 ? "1 divergência aberta" : `${abertas} divergências abertas`})
+          </h3>
+          {!somenteLeitura && (
+            <p className="m-0 text-sm text-text-3">Corrija o texto ou justifique. Nenhuma trava o processo.</p>
+          )}
+        </div>
+      )}
       {divergencias.map((divergencia) => (
         <Divergencia
           key={divergencia.chave}
@@ -115,14 +121,13 @@ function AtalhoDaSecao({
   )
 }
 
-/** "Edital: 12 meses" numa linha só, com cada documento uma vez. */
+/** "ETP e Edital: 12 meses · TR: 24 meses": cada valor uma vez, com quem diz (§222). */
 function resumo(divergencia: DivergenciaDoProcesso): string {
-  const porLado = new Map<string, string[]>()
+  const porValor = new Map<string, Set<string>>()
   for (const lado of divergencia.lados) {
-    const nome = lado.documento ?? "Processo"
-    porLado.set(nome, [...(porLado.get(nome) ?? []), lado.valor])
+    porValor.set(lado.valor, (porValor.get(lado.valor) ?? new Set()).add(lado.documento ?? "Processo"))
   }
-  return [...porLado].map(([nome, valores]) => `${nome}: ${valores.join(" e ")}`).join(" · ")
+  return [...porValor].map(([valor, nomes]) => `${emLista([...nomes])}: ${valor}`).join(" · ")
 }
 
 function Divergencia({

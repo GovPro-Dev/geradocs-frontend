@@ -53,7 +53,15 @@ function textoDaVigencia(situacao: SituacaoDaVigencia, data: string | null): str
  * decide aderir é o servidor. A vigência é conferida pela data, no servidor. A leitura vale para o arquivo que está na
  * tela, e trocar o arquivo a descarta; guardar na alternativa é ato da pessoa, com o que ela conferiu.
  */
-export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arquivo: File | null }) {
+export function RevisaoDaAta({
+  processoId,
+  arquivo,
+  onGuardada,
+}: {
+  processoId: string
+  arquivo: File | null
+  onGuardada: () => void
+}) {
   const revisar = useRevisarAta(processoId)
   const estadoDaIa = useEstadoDaIa()
   const motivoId = useId()
@@ -96,6 +104,11 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
       <p id={motivoId} className="m-0 text-sm text-text-3">
         {motivoDaIa}
       </p>
+      {(erro || estadoDaIa === "sem-modelo" || estadoDaIa === "sem-teto") && (
+        <p className="m-0 text-sm text-text-2">
+          Dá para registrar a adesão sem a leitura: Adicionar Alternativa, Escrever por Conta Própria.
+        </p>
+      )}
       {erro && <ValidationMsg type="error" msg={erro.message || "Não foi possível revisar a ATA pela IA."} />}
 
       {atual && (
@@ -145,7 +158,7 @@ export function RevisaoDaAta({ processoId, arquivo }: { processoId: string; arqu
             </InfoBanner>
           )}
 
-          <GuardarLeituraDaAta key={vez} processoId={processoId} leitura={atual} />
+          <GuardarLeituraDaAta key={vez} processoId={processoId} leitura={atual} onGuardada={onGuardada} />
 
           <p className="m-0 text-xs text-text-3">
             Leitura de apoio da IA, com o trecho da ATA que sustenta cada ponto. Não é parecer jurídico: a validade da

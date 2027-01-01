@@ -83,7 +83,7 @@ describe("as buscas realizadas", () => {
     await clicar("Ver Buscas")
 
     const linhas = within(screen.getByRole("list", { name: "Buscas realizadas" })).getAllByRole("listitem")
-    expect(linhas[0]).toHaveTextContent("Papel A4 · Compras.gov.br · CATMAT 461819")
+    expect(linhas[0]).toHaveTextContent("Papel A4 · Compras.gov.br · código do material 461819")
     expect(linhas[0]).toHaveTextContent("Nenhum preço")
     expect(linhas[0]).toHaveTextContent(
       "UF ES, esfera municipal · de 24/12/2025 a 24/12/2026 · feita em 24/12/2026 às 12:00 por Ana Souza",
@@ -123,6 +123,12 @@ describe("as buscas realizadas", () => {
   })
 })
 
+/** Abre o menu da linha do preço e escolhe Retirar. */
+async function retirar() {
+  await userEvent.click(await screen.findByRole("button", { name: /^Opções/ }))
+  await userEvent.click(screen.getByRole("menuitem", { name: /^Retirar/ }))
+}
+
 describe("retirar um preço, com o motivo", () => {
   function comRetirada() {
     const corpos: unknown[] = []
@@ -138,7 +144,7 @@ describe("retirar um preço, com o motivo", () => {
   it("um toque escolhe o motivo pronto, que pode ser completado, e ele vai com a retirada", async () => {
     const corpos = comRetirada()
     abrir()
-    await clicar("Retirar")
+    await retirar()
 
     // O quadro recebe o foco sem abrir o teclado do celular: o motivo é opcional.
     expect(await screen.findByRole("group", { name: "Retirar o Preço da Pesquisa" })).toHaveFocus()
@@ -152,7 +158,7 @@ describe("retirar um preço, com o motivo", () => {
 
   it("o motivo pronto não apaga o que já foi digitado, e troca o outro pronto", async () => {
     abrir()
-    await clicar("Retirar")
+    await retirar()
     const campo = screen.getByRole("textbox", { name: "Motivo (Opcional)" })
     await clicar("Preço repetido.")
     await clicar("É de outro item.")
@@ -169,7 +175,7 @@ describe("retirar um preço, com o motivo", () => {
 
   it("o motivo pronto que não cabe mais não corta o que foi digitado", async () => {
     abrir()
-    await clicar("Retirar")
+    await retirar()
     const campo = screen.getByRole("textbox", { name: "Motivo (Opcional)" })
     await userEvent.click(campo)
     await userEvent.paste("a".repeat(995))
@@ -180,18 +186,18 @@ describe("retirar um preço, com o motivo", () => {
   it("sem motivo, segue do mesmo jeito", async () => {
     const corpos = comRetirada()
     abrir()
-    await clicar("Retirar")
+    await retirar()
     await clicar("Confirmar")
     await waitFor(() => expect(corpos).toEqual([{}]))
   })
 
   it("cancelar fecha o quadro, esquece o motivo e devolve o foco ao botão", async () => {
     abrir()
-    await clicar("Retirar")
+    await retirar()
     await clicar("Registrado por engano.")
     await clicar("Cancelar")
-    expect(screen.getByRole("button", { name: "Retirar" })).toHaveFocus()
-    await clicar("Retirar")
+    expect(screen.getByRole("button", { name: /^Opções/ })).toHaveFocus()
+    await retirar()
     expect(screen.getByRole("textbox", { name: "Motivo (Opcional)" })).toHaveValue("")
   })
 
@@ -202,7 +208,7 @@ describe("retirar um preço, com o motivo", () => {
       ),
     )
     abrir()
-    await clicar("Retirar")
+    await retirar()
     const campo = screen.getByRole("textbox", { name: "Motivo (Opcional)" })
     await userEvent.click(campo)
     await userEvent.paste("a".repeat(1200))

@@ -6,8 +6,13 @@ import { Button, Checkbox, DateInput, Dropdown, FormField, InfoBanner, Input, Ta
 import { Lista } from "@/components/shared/lista"
 import { useToast } from "@/components/shared/providers"
 import type { ItemNaAta, LeituraDaAta, SituacaoDoItemNaAta } from "@/lib/api/ata-client"
-import { useAlternativasDeMercado, useGuardarLeituraDaAta, useLeiturasDaAta } from "@/lib/api/hooks"
-import { itensParaGuardar, marcasIniciais, oQueFaltaNaLeitura } from "@/lib/dominio/leitura-da-ata"
+import {
+  useAlternativasDeMercado,
+  useGuardarLeituraDaAta,
+  useLeiturasDaAta,
+  useRegistrarAlternativaDeMercado,
+} from "@/lib/api/hooks"
+import { alternativaDaAta, itensParaGuardar, marcasIniciais, oQueFaltaNaLeitura } from "@/lib/dominio/leitura-da-ata"
 import { formatData, formatPrecoUnitario, formatQuantidadeBR } from "@/lib/format"
 
 const SITUACAO: Record<SituacaoDoItemNaAta, { rotulo: string; tom: "success" | "warning" | "neutral" }> = {
@@ -27,30 +32,57 @@ function detalhes(item: Pick<ItemNaAta, "quantidade" | "unidade" | "precoUnitari
     .join(" · ")
 }
 
+/** A escolha de criar a alternativa com o que a ATA diz, no lugar de guardar numa que já existe. */
+const NOVA = "nova"
+
 /**
  * Os itens do processo diante da ATA e a leitura conferida, guardada na alternativa do ETP (ADR-190 do back-end).
  *
- * Só o que a pessoa conferiu vai para os documentos: ela marca o que a ATA registra, ajusta o cabeçalho e escolhe a
- * alternativa. O item que não foi comparado e ficou sem marca não é dito como ausente: ele não é guardado.
+ * Só o que a pessoa conferiu vai para os documentos: ela marca o que a ATA registra, ajusta o cabeçalho e guarda. A
+ * alternativa é criada junto, e a leitura da ATA já guardada volta para a dela (decisão 217). O item que não foi comparado e ficou sem marca não é dito como ausente: ele não é guardado.
  */
-export function GuardarLeituraDaAta({ processoId, leitura }: { processoId: string; leitura: LeituraDaAta }) {
+export function GuardarLeituraDaAta({
+  processoId,
+  leitura,
+  onGuardada,
+}: {
+  processoId: string
+  leitura: LeituraDaAta
+  onGuardada: () => void
+}) {
   const alternativas = useAlternativasDeMercado(processoId)
   const guardadas = useLeiturasDaAta(processoId)
   const { guardar } = useGuardarLeituraDaAta(processoId)
+  const registrar = useRegistrarAlternativaDeMercado(processoId)
   const showToast = useToast()
   const id = useId()
+  /** A que esta leitura criou: se guardar falhar depois, a nova tentativa não cria outra. */
+  const [criada, setCriada] = useState<string | null>(null)
   const [marcados, setMarcados] = useState(() => marcasIniciais(leitura.itens))
-  const [alternativaId, setAlternativaId] = useState(leitura.noPncp?.alternativaId ?? "")
+  const [alternativaId, setAlternativaId] = useState<string | null>(leitura.noPncp?.alternativaId ?? null)
   const [numero, setNumero] = useState(leitura.noPncp?.numero ?? "")
   const [orgao, setOrgao] = useState(leitura.orgaoGerenciador ?? leitura.noPncp?.orgao ?? "")
   const [vigencia, setVigencia] = useState(leitura.dataDaVigencia ?? "")
   const [objeto, setObjeto] = useState(leitura.objetoDaAta ?? "")
 
-  const opcoes = (alternativas.data ?? []).map((alternativa) => ({ value: alternativa.id, label: alternativa.nome }))
+  const existentes = (alternativas.data ?? []).map((alternativa) => ({ value: alternativa.id, label: alternativa.nome }))
+  const opcoes = [{ value: NOVA, label: "Criar a Alternativa desta ATA" }, ...existentes]
+  // A recém-criada vale enquanto a lista não volta do servidor com ela.
+  const existe = (alvo: string | null | undefined) =>
+    existentes.some(({ value }) => value === alvo) || (alvo === criada && (alternativas.isFetching || guardar.isPending))
+  const daMesmaAta = guardadas.data?.find(
+    (outra) => numero.trim() !== "" && outra.numero === numero.trim() && outra.orgaoGerenciador === orgao.trim(),
+  )?.alternativaId
   // A alternativa pode ter sido apagada depois da leitura: só vale a que está na lista.
-  const escolhida = opcoes.some((opcao) => opcao.value === alternativaId) ? alternativaId : ""
-  const falta = oQueFaltaNaLeitura({ alternativaId: escolhida, orgao, numero, objeto })
+  const escolhida =
+    alternativaId !== null && (alternativaId === NOVA || existe(alternativaId))
+      ? alternativaId
+      : daMesmaAta && existe(daMesmaAta)
+        ? daMesmaAta
+        : NOVA
+  const falta = oQueFaltaNaLeitura({ orgao, numero, objeto })
   const substitui = guardadas.data?.some((outra) => outra.alternativaId === escolhida) ?? false
+  const ocupado = guardar.isPending || registrar.isPending || !alternativas.isSuccess || guardadas.isPending
 
   const alternar = (posicao: number) => {
     const novos = new Set(marcados)
@@ -58,10 +90,10 @@ export function GuardarLeituraDaAta({ processoId, leitura }: { processoId: strin
     setMarcados(novos)
   }
 
-  const salvar = () =>
+  const guardarEm = (alvo: string) =>
     guardar.mutate(
       {
-        alternativaId: escolhida,
+        alternativaId: alvo,
         numero: numero.trim() || null,
         orgaoGerenciador: orgao.trim(),
         vigenteAte: vigencia || null,
@@ -69,10 +101,25 @@ export function GuardarLeituraDaAta({ processoId, leitura }: { processoId: strin
         itens: itensParaGuardar(leitura.itens, marcados),
       },
       {
-        onSuccess: () => showToast("Leitura guardada. O ETP e os demais documentos já podem citá-la."),
+        onSuccess: () => {
+          showToast("Leitura guardada. O ETP e os demais documentos já podem citá-la.")
+          onGuardada()
+        },
         onError: (erro) => showToast(erro.message || "Não foi possível guardar a leitura."),
       },
     )
+
+  const salvar = () => {
+    if (escolhida !== NOVA) return guardarEm(escolhida)
+    registrar.mutate(alternativaDaAta({ orgao, numero, objeto, vigencia: vigencia ? formatData(vigencia) : "" }), {
+      onSuccess: ({ id: nova }) => {
+        setCriada(nova)
+        setAlternativaId(nova)
+        guardarEm(nova)
+      },
+      onError: (erro) => showToast(erro.message || "Não foi possível criar a alternativa."),
+    })
+  }
 
   return (
     <div className="flex flex-col gap-3 border-t border-border-soft pt-3">
@@ -116,11 +163,6 @@ export function GuardarLeituraDaAta({ processoId, leitura }: { processoId: strin
         </InfoBanner>
       )}
 
-      {alternativas.isSuccess && opcoes.length === 0 ? (
-        <p className="m-0 text-sm text-text-3">
-          Para guardar esta leitura, registre antes a adesão como alternativa de mercado, nesta seção.
-        </p>
-      ) : (
         <div className="@container flex flex-col gap-2.5">
           <div className="grid grid-cols-1 gap-2.5 @sm:grid-cols-2">
             <FormField label="Alternativa de Mercado" required htmlFor={`${id}-alternativa`}>
@@ -147,21 +189,26 @@ export function GuardarLeituraDaAta({ processoId, leitura }: { processoId: strin
           <span>
             <Button
               size="sm"
-              disabled={falta !== null || guardar.isPending}
+              disabled={falta !== null || ocupado}
               ariaDescribedBy={`${id}-motivo`}
               onClick={salvar}
             >
-              {guardar.isPending ? "Guardando..." : "Guardar na Alternativa"}
+              {guardar.isPending || registrar.isPending
+                ? "Guardando..."
+                : escolhida === NOVA
+                  ? "Guardar e Criar Alternativa"
+                  : "Guardar na Alternativa"}
             </Button>
           </span>
           <p id={`${id}-motivo`} className="m-0 text-xs text-text-3">
             {falta ??
               (substitui
                 ? "Esta leitura substitui a que está guardada na alternativa."
-                : "Guardada, a leitura passa a valer para o ETP e os demais documentos.")}
+                : escolhida === NOVA
+                  ? "A adesão entra nas alternativas com o que está acima. Você escolhe a solução depois."
+                  : "Guardada, a leitura passa a valer para o ETP e os demais documentos.")}
           </p>
         </div>
-      )}
     </div>
   )
 }

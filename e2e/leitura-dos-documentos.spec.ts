@@ -120,9 +120,11 @@ test("só com o TR na inexigibilidade: os dados vêm lidos, com origem e trecho,
   const { lidos, gravados } = await noAssistente(page, { "tr.pdf": trLido })
   await nosDocumentos(page, /Inexigibilidade/)
 
-  await page.getByLabel("Arquivos do TR").setInputFiles(PDF("tr.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("tr.pdf"))
   const tr = linha(page, "TR, versão 1 de 1: tr.pdf")
   // A data lida vai para a linha sem data; a modalidade citada é a vigente, então não há aviso.
+  await expect(tr.getByText("De 23/03/2025")).toBeVisible()
+  await tr.getByRole("button", { name: /Informar Data, Autor e Nº/ }).click()
   await expect(tr.getByLabel("Data do Documento")).toHaveValue("23/03/2025")
   await expect(tr.getByText(/O texto cita/)).toHaveCount(0)
   await expect(tr.getByText(/Parece/)).toHaveCount(0)
@@ -153,7 +155,7 @@ test("só com o TR na inexigibilidade: os dados vêm lidos, com origem e trecho,
   await expect(page.getByLabel("Lido para Valor de Referência Estimado")).toContainText("Lido do TR, p. 2")
 
   // A data de abertura no órgão fica com a pessoa.
-  await expect(page.getByText("Informe a data de abertura do processo no órgão.")).toBeVisible()
+  await expect(page.getByText("Falta preencher: Data de Abertura no Órgão.")).toBeVisible()
   await page.getByLabel(/Data de Abertura no Órgão/).fill("2025-03-10")
 
   // A secretaria lida pode estar errada: a pessoa troca, e a leitura não volta a escrever.
@@ -185,21 +187,21 @@ test("modalidade diferente, arquivo no lugar errado, divergência e nunca escrev
     documentDate: undefined,
   }
   await noAssistente(page, {
-    "tr.pdf": { ...trLido, citedModality: achado("ELECTRONIC_AUCTION", 1, "pregão eletrônico") },
+    "etp-antigo.pdf": { ...trLido, citedModality: achado("ELECTRONIC_AUCTION", 1, "pregão eletrônico") },
     "etp.pdf": etpLido,
     "tr-v2.pdf": trNovo,
   })
   await nosDocumentos(page, /Concorrência/)
 
-  // O TR posto na lista do ETP: aviso com o botão de mover, e a modalidade citada que difere.
-  await page.getByLabel("Arquivos do ETP").setInputFiles([PDF("tr.pdf"), PDF("etp.pdf")])
-  const noEtp = linha(page, "ETP, versão 1 de 2: tr.pdf")
+  // O TR com nome de ETP: aviso com o botão de mover, e a modalidade citada que difere.
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("etp-antigo.pdf"), PDF("etp.pdf")])
+  const noEtp = linha(page, "ETP, versão 1 de 2: etp-antigo.pdf")
   await expect(noEtp.getByText("Parece um TR.")).toBeVisible()
   await expect(
     noEtp.getByText("O texto cita Pregão Eletrônico, e a modalidade vigente é Concorrência.", { exact: false }),
   ).toBeVisible()
   await noEtp.getByRole("button", { name: "Mover para TR" }).click()
-  const noTr = linha(page, "TR, versão 1 de 1: tr.pdf")
+  const noTr = linha(page, "TR, versão 1 de 1: etp-antigo.pdf")
   await expect(noTr).toBeVisible()
   await expect(noTr.getByText("Parece um TR.")).toHaveCount(0)
   // O aviso da modalidade não trava o passo.
@@ -222,7 +224,7 @@ test("modalidade diferente, arquivo no lugar errado, divergência e nunca escrev
   await descricao.fill("Minha descrição do processo")
   await expect(lidoNaDescricao).toContainText("Lido: Contratação de buffet para eventos da Saúde")
   await page.getByRole("button", { name: /Voltar/ }).click()
-  await page.getByLabel("Arquivos do TR").setInputFiles(PDF("tr-v2.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("tr-v2.pdf"))
   await expect(linha(page, "TR, versão 2 de 2: tr-v2.pdf").getByText(/O texto cita Pregão Eletrônico/)).toBeVisible()
   await page.getByRole("button", { name: /Continuar/ }).click()
   await expect(descricao).toHaveValue("Minha descrição do processo")
@@ -260,10 +262,15 @@ test("sem texto, falha com nova tentativa, DOCX sem página e a peça com espéc
   })
   await nosDocumentos(page, /Pregão Eletrônico/)
 
-  await page.getByLabel("Arquivos do DFD").setInputFiles(PDF("digitalizado.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("digitalizado.pdf"))
+  // Nem o nome nem o título dizem o tipo: a pessoa escolhe, e só então o passo segue.
+  await expect(page.getByRole("listitem", { name: "Sem tipo: digitalizado.pdf" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /Continuar/ })).toBeDisabled()
+  await page.getByRole("button", { name: /^Tipo de digitalizado\.pdf/ }).click()
+  await page.getByRole("option", { name: "Documento de Formalização de Demanda (DFD)" }).click()
   await expect(page.getByText(/Sem texto para ler, como num PDF digitalizado/)).toBeVisible()
 
-  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf"))
   const etp = linha(page, "ETP, versão 1 de 1: etp.pdf")
   await expect(etp.getByText(/Não foi possível ler este arquivo/)).toBeVisible()
   await etp.getByRole("button", { name: "Ler de Novo" }).click()
@@ -271,12 +278,13 @@ test("sem texto, falha com nova tentativa, DOCX sem página e a peça com espéc
   expect(falhas).toBe(2)
 
   // A peça: o nome do arquivo não diz a espécie, o texto diz; a data vem do fecho.
-  await page.getByLabel("Arquivos das outras peças").setInputFiles(PDF("documento.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("documento.pdf"))
   const peca = page.getByRole("listitem", { name: "Peça: documento.pdf" })
   await expect(peca.getByRole("button", { name: /Espécie/ })).toContainText("Parecer")
+  await peca.getByRole("button", { name: /Informar Data e Nº/ }).click()
   await expect(peca.getByLabel("Data da Peça")).toHaveValue("02/04/2025")
 
-  await page.getByLabel("Arquivos do TR").setInputFiles(DOCX("tr.docx"))
+  await page.getByLabel("Arquivos do processo").setInputFiles(DOCX("tr.docx"))
   await page.getByRole("button", { name: /Continuar/ }).click()
   await expect(page.getByPlaceholder(/Modernização dos laboratórios/)).toHaveValue("Aquisição de mobiliário escolar")
   // No DOCX não há página: a origem diz só o documento.

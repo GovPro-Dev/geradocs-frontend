@@ -42,24 +42,21 @@ import {
   usePerfil,
   useRegistrarCompletarComIa,
   useAnaliseDosCaminhos,
+  useProporTipoDaDemanda,
 } from "@/lib/api/hooks";
-import type { Necessidade } from "@/lib/api/enquadramento-client";
+import type { Necessidade, TipoDaDemanda } from "@/lib/api/enquadramento-client";
 import type { ChaveDoEnvio, DocumentosDoEnvio, ResultadoDoEnvio } from "@/lib/api/documento-externo-client";
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina";
 import { Lista } from "@/components/shared/lista";
 import { useToast } from "@/components/shared/providers";
 import { EspacoDoOrgao } from "@/components/processos/documento-externo";
+import { emLista } from "@/lib/implantacao/prontidao";
+import { useErrosDepoisDoCampo } from "@/components/processos/erros-depois-do-campo";
 import type { LeiturasDaLista } from "@/components/processos/leitura-do-arquivo";
 import { SugestoesDoCampo } from "@/components/processos/sugestoes-do-campo";
 import { CompletarComIa } from "@/components/processos/completar-com-ia";
-import {
-  DfdsDoIncorporado,
-  OutrasPecasDaLista,
-  VersoesDoTipo,
-  type DfdDoAssistente,
-  type PecaDoAssistente,
-  type VersaoDoAssistente,
-} from "@/components/processos/documentos-da-incorporacao";
+import { ArquivosDoIncorporado } from "@/components/processos/arquivos-do-incorporado";
+import { novoId } from "@/components/processos/documentos-da-incorporacao";
 import {
   CATALOGO,
   REGRA_DA_DISPENSA,
@@ -74,9 +71,11 @@ import {
 import {
   CaminhoInadequado,
   CaminhosDaContratacao,
+  ConfirmarTipo,
+  EscolhaDoTipo,
   type RespostasDoEnquadramento,
   SEM_RESPOSTAS,
-} from "@/components/processos/caminhos-da-contratacao"
+} from "@/components/processos/caminhos-da-contratacao";
 import { NaturezaDoObjetoEmPilulas } from "@/components/processos/natureza-do-objeto";
 import { RascunhoRecuperado } from "@/components/shared/rascunho-recuperado"
 import {
@@ -114,16 +113,21 @@ import {
   opcoesDasDivergencias,
   type ResultadoDoCompletar,
   type SugestoesDosDados,
-  comDataLida,
-  comPecaLida,
+  arquivosAnexados,
+  comLeitura,
+  descricaoDaNecessidade,
   descreveAquisicao,
   fontesLidas,
   moverArquivo,
+  receberArquivos,
+  type ArquivosDoAssistente,
+  naturezaDaNecessidade,
   sugestoesDosDados,
   type CampoLido,
   type DestinoDoArquivo,
   type EstadoDaLeitura,
   type ValoresDosCampos,
+  valorDaNecessidade,
 } from "@/lib/dominio";
 import { guardarPendencias } from "@/lib/navegador/pendencias-da-incorporacao";
 import { useRascunhoLocal } from "@/lib/navegador/rascunho-local"
@@ -252,7 +256,6 @@ const CLASSES_SELECAO: Record<
 };
 
 /** Todos os tipos, na ordem do fluxo: ao incorporar, qualquer um pode ter arquivo. */
-const TODOS_OS_TIPOS = ordenar(Object.keys(CATALOGO) as TipoDocumento[]);
 
 /** O rótulo de uma lista do envio, para dizer o que faltou. */
 const rotuloDoEnvio = (chave: ChaveDoEnvio) =>
@@ -300,6 +303,12 @@ export function AssistenteDeAbertura(
     tenantCarregado && (tenant?.secretarias.length ?? 0) === 0;
 
   const [step, setStep] = useState(1);
+  const raiz = useRef<HTMLDivElement>(null);
+  /** Troca de passo e volta ao começo da tela: o primeiro campo do passo novo não pode nascer escondido. */
+  const irParaOPasso = (novo: number) => {
+    setStep(novo);
+    raiz.current?.scrollIntoView({ block: "start" });
+  };
   /*
     Ao incorporar (§154), a modalidade é a vigente, e os documentos vêm antes
     dos dados: de qualquer tipo, com todas as versões, cada arquivo anexado como
@@ -346,6 +355,12 @@ export function AssistenteDeAbertura(
   const [analisar, setAnalisar] = useState(false);
   const [jaSei, setJaSei] = useState(false);
   const [justificativaDoCaminho, setJustificativaDoCaminho] = useState("");
+  // O tipo que a IA propôs e o servidor ainda não confirmou (decisão 214; ADR-227 do back-end).
+  const [tipoDaIa, setTipoDaIa] = useState<TipoDaDemanda | "">("");
+  // O servidor recusou o tipo proposto: escolhe na lista.
+  const [escolherTipo, setEscolherTipo] = useState(false);
+  // O que a necessidade preencheu sozinha: só isso ela pode trocar depois.
+  const [daNecessidade, setDaNecessidade] = useState({ objeto: "", natureza: "", valor: "" });
 
   // Passo 2 — identificação
   const [secretaria, setSecretaria] = useState(dados?.secretariaId ?? "");
@@ -373,10 +388,9 @@ export function AssistenteDeAbertura(
     setPontos((atuais) => (atuais.includes(chave) ? atuais.filter((c) => c !== chave) : [...atuais, chave]));
 
   // Ao incorporar: as versões de cada tipo, da mais antiga à vigente, e os DFDs.
-  const [versoes, setVersoes] = useState<Partial<Record<TipoDocumento, VersaoDoAssistente[]>>>({});
-  const [dfds, setDfds] = useState<DfdDoAssistente[]>([]);
-  // As outras peças dos autos (ADR-141 do back-end): parecer, despacho, certidão, publicação ou outra.
-  const [outras, setOutras] = useState<PecaDoAssistente[]>([]);
+  // E as outras peças dos autos (ADR-141 do back-end), e os que ainda não têm tipo (§219).
+  const [arquivos, setArquivos] = useState<ArquivosDoAssistente<File>>({ versoes: {}, dfds: [], outras: [], semTipo: [] });
+  const { versoes, dfds, outras, semTipo } = arquivos;
   const versoesDe = (tipo: TipoDocumento) => versoes[tipo] ?? [];
 
   /*
@@ -387,10 +401,7 @@ export function AssistenteDeAbertura(
   */
   const lerDocumento = useLerDocumento();
   const [leituras, setLeituras] = useState<Record<string, EstadoDaLeitura>>({});
-  // As linhas já mandadas para ler: o segundo aviso de mudança, antes do render, não lê de novo.
-  const pedidas = useRef(new Set<string>());
   const ler = (id: string, arquivo: File) => {
-    pedidas.current.add(id);
     if (!arquivoLegivel(arquivo)) {
       setLeituras((atuais) => ({ ...atuais, [id]: { estado: "fora" } }));
       return;
@@ -399,8 +410,7 @@ export function AssistenteDeAbertura(
     lerDocumento.mutateAsync(arquivo).then(
       (leitura) => {
         setLeituras((atuais) => ({ ...atuais, [id]: { estado: "lido", leitura } }));
-        setVersoes((atuais) => comDataLida(atuais, id, leitura));
-        setOutras((atuais) => comPecaLida(atuais, id, leitura));
+        setArquivos((atuais) => comLeitura(atuais, id, leitura));
       },
       (erro: unknown) =>
         setLeituras((atuais) => ({
@@ -409,27 +419,36 @@ export function AssistenteDeAbertura(
         })),
     );
   };
-  const lerOsNovos = (linhas: Array<{ id: string; arquivo: File }>) => {
-    for (const linha of linhas) if (!pedidas.current.has(linha.id)) ler(linha.id, linha.arquivo);
+  // Os da última escolha que já estavam anexados: a tela avisa e oferece usar em outro tipo.
+  const [repetidos, setRepetidos] = useState<File[]>([]);
+  /** A área única (§219): o nome e, depois, o título dizem o tipo; o resto é perguntado. */
+  const receberDoProcesso = (escolhidos: File[]) => {
+    const novos = escolhidos.map((arquivo) => ({ id: novoId(), arquivo }));
+    const recebidos = receberArquivos(arquivos, novos);
+    setArquivos(recebidos.arquivos);
+    setRepetidos(recebidos.repetidos);
+    for (const novo of novos) if (!recebidos.repetidos.includes(novo.arquivo)) ler(novo.id, novo.arquivo);
   };
-  const mudarDfds = (lista: DfdDoAssistente[]) => {
-    setDfds(lista);
-    lerOsNovos(lista);
+  /** Um arquivo só pode trazer dois documentos: entra de novo, para a pessoa dizer o outro tipo. */
+  const usarDeNovo = (arquivo: File) => {
+    const novo = { id: novoId(), arquivo };
+    setRepetidos((atuais) => atuais.filter((item) => item !== arquivo));
+    setArquivos((atuais) => ({ ...atuais, semTipo: [...atuais.semTipo, novo] }));
+    ler(novo.id, arquivo);
   };
-  const mudarOutras = (lista: PecaDoAssistente[]) => {
-    setOutras(lista);
-    lerOsNovos(lista);
+  const mudarArquivos = (mudanca: Partial<ArquivosDoAssistente<File>>) => {
+    setRepetidos([]);
+    setArquivos((atuais) => ({ ...atuais, ...mudanca }));
   };
-  /** O arquivo que parece de outro tipo vai para a lista dele, com a mesma leitura. */
+  /** O arquivo muda de tipo, com a mesma leitura. */
   const mover = (id: string, destino: DestinoDoArquivo) => {
     const estado = leituras[id];
-    const movidos = moverArquivo({ versoes, dfds, outras }, id, destino, estado?.estado === "lido" ? estado.leitura : undefined);
-    setVersoes(movidos.versoes);
-    setDfds(movidos.dfds);
-    setOutras(movidos.outras);
+    setArquivos((atuais) =>
+      moverArquivo(atuais, id, destino, estado?.estado === "lido" ? estado.leitura : undefined),
+    );
   };
   const lerDeNovo = (id: string) => {
-    const linha = [...Object.values(versoes).flat(), ...dfds, ...outras].find((item) => item.id === id);
+    const linha = arquivosAnexados(arquivos).find((item) => item.id === id);
     if (linha) ler(id, linha.arquivo);
   };
   // O processo criado, e até onde o envio dos arquivos chegou; com pendência, a
@@ -462,6 +481,10 @@ export function AssistenteDeAbertura(
     respostas,
     analisar,
     justificativaDoCaminho,
+    jaSei,
+    tipoDaIa,
+    escolherTipo,
+    daNecessidade,
   };
   const local = useRascunhoLocal(
     `abertura:${modo}${partida ? `:${partida.processoId}` : ""}`,
@@ -483,6 +506,10 @@ export function AssistenteDeAbertura(
       respostas: SEM_RESPOSTAS,
       analisar: false,
       justificativaDoCaminho: "",
+      jaSei: false,
+      tipoDaIa: "",
+      escolherTipo: false,
+      daNecessidade: { objeto: "", natureza: "", valor: "" },
     } satisfies typeof preenchido,
     (valores) => {
       setStep(1);
@@ -503,7 +530,10 @@ export function AssistenteDeAbertura(
       setRespostas(valores.respostas ?? SEM_RESPOSTAS);
       setAnalisar(valores.analisar ?? false);
       setJustificativaDoCaminho(valores.justificativaDoCaminho ?? "");
-      setJaSei(false);
+      setJaSei(valores.jaSei ?? (valores.modalidade !== "" && !valores.analisar));
+      setTipoDaIa(valores.tipoDaIa ?? "");
+      setEscolherTipo(valores.escolherTipo ?? false);
+      setDaNecessidade(valores.daNecessidade ?? { objeto: "", natureza: "", valor: "" });
     },
   );
 
@@ -649,42 +679,25 @@ export function AssistenteDeAbertura(
     );
   };
 
-  const mudarVersoes = (tipo: TipoDocumento, lista: VersaoDoAssistente[]) => {
-    setVersoes((atuais) => ({ ...atuais, [tipo]: lista }));
-    lerOsNovos(lista);
-  };
-
-  /**
-   * Ao incorporar: o cartão de seleção e, com o documento no processo, as
-   * versões dele. O que tem arquivo fica marcado até os arquivos saírem.
-   */
-  const documentoComVersoes = (tipo: TipoDocumento, numero: string, anexo = false) => {
-    const lista = versoesDe(tipo);
+  /** Ao incorporar: o cartão de seleção. O que tem arquivo fica marcado até os arquivos saírem. */
+  const documentoDoIncorporado = (tipo: TipoDocumento, numero: string, anexo = false) => {
     const travadoPorArquivo =
-      lista.length > 0 && !(modalidadeSel && ehObrigatorio(modalidadeSel.valor, tipo, forma));
+      versoesDe(tipo).length > 0 && !(modalidadeSel && ehObrigatorio(modalidadeSel.valor, tipo, forma));
     return (
       <div className="flex flex-col gap-2.5">
         {cartaoDocumento(tipo, numero, anexo)}
-        {documentosEscolhidos.includes(tipo) && (
-          <div className="ml-4 sm:ml-6">
-            {travadoPorArquivo && (
-              <p className="m-0 mb-2 text-sm text-text-3">Remova os arquivos para tirar o documento do processo.</p>
-            )}
-            <VersoesDoTipo
-              tipo={tipo}
-              versoes={lista}
-              porTipo={versoes}
-              onChange={(novas) => mudarVersoes(tipo, novas)}
-              leituras={leiturasDaLista}
-            />
-          </div>
+        {travadoPorArquivo && (
+          <p className="m-0 ml-4 text-sm text-text-3 sm:ml-6">
+            Remova os arquivos para tirar o documento do processo.
+          </p>
         )}
       </div>
     );
   };
+  const [verDocumentos, setVerDocumentos] = useState(false);
+  // O que fica para elaborar aqui: os escolhidos que não têm arquivo.
+  const aElaborar = documentosEscolhidos.filter((tipo) => versoesDe(tipo).length === 0);
 
-  // Os tipos fora da modalidade vigente, que ao incorporar entram só com arquivo.
-  const outrosTipos = incorporar ? TODOS_OS_TIPOS.filter((tipo) => !tiposCabiveis.includes(tipo)) : [];
   const obrigatoriosSemArquivo = (regra?.obrigatorios ?? []).filter((tipo) => versoesDe(tipo).length === 0);
 
   // Ao menos um entre DFD e Objeto da Demanda alimenta o ETP — um dos dois é
@@ -722,6 +735,7 @@ export function AssistenteDeAbertura(
       ...dfds.map((dfd) => problemaNoArquivoDoDfd(dfd.arquivo)),
       ...outras.map((peca) => problemaNaPeca(peca)),
       problemaDoEspaco,
+      semTipo.length > 0 ? "Escolha o tipo de cada arquivo." : null,
     ].find((problema) => problema !== null) ?? null;
 
   // Leilão é para alienar (Art. 6º, XL). O incorporado já existe no órgão como está, e a tela não o corrige.
@@ -754,8 +768,69 @@ export function AssistenteDeAbertura(
     caminhoEscolhido?.estado === "NOT_APPLICABLE" && !leilaoParaComprar ? caminhoEscolhido : undefined;
   const faltaJustificar = caminhoInadequado !== undefined && justificativaDoCaminho.trim() === "";
   // Quem já sabe o caminho, ou ficou sem a análise, escolhe na lista de sempre.
-  const mostraALista =
-    !naNecessidade || (!(analisar && analise) && (jaSei || modalidade !== "" || analiseDosCaminhos.isError));
+  const mostraALista = !naNecessidade || (!(analisar && analise) && (jaSei || analiseDosCaminhos.isError));
+  // A análise anterior fica guardada enquanto a nova não chega, mas o caminho de outro pedido ou de outro tipo não aparece.
+  const naAnalise =
+    naNecessidade &&
+    analisar &&
+    analise !== undefined &&
+    analise.texto === necessidade?.texto &&
+    (respostas.tipo === "" || analise.tipo === respostas.tipo);
+  const confirmaTipo = naAnalise && respostas.tipo === "" && tipoDaIa !== "";
+  const escolheTipo = naAnalise && respostas.tipo === "" && !confirmaTipo && (escolherTipo || !analise.tipo);
+  const mostraOCaminho = naAnalise && !confirmaTipo && !escolheTipo;
+  // O caminho indicado tem o seu botão de seguir: o do rodapé seria o segundo.
+  const semContinuar =
+    naNecessidade && (modalidade === "" || (mostraOCaminho && modalidadeSel?.valor === analise.recomendado));
+
+  /*
+    O tipo da demanda sai das regras e, sem elas, da IA. Pedido no clique, e não
+    a cada letra: a IA é paga. Sem resposta, a análise segue só com as regras.
+  */
+  const proporTipo = useProporTipoDaDemanda();
+  const pedidoDoTipo = useRef("");
+  const verOCaminho = () => {
+    const texto = textoDaNecessidade.slice(0, 3000);
+    pedidoDoTipo.current = texto;
+    setJaSei(false);
+    // O valor dito no texto já conta na análise da dispensa.
+    const valor = valorDaNecessidade(objetoDemanda);
+    if (valorRef === daNecessidade.valor) setValorRef(valor);
+    setDaNecessidade({ ...daNecessidade, valor });
+    proporTipo.mutate(texto, {
+      onSettled: (proposta) => {
+        // O texto mudou durante a espera: a resposta é de outro pedido.
+        if (pedidoDoTipo.current !== texto) return;
+        setTipoDaIa(proposta?.origem === "AI" ? (proposta.tipo ?? "") : "");
+        setAnalisar(true);
+      },
+    });
+  };
+  /** O texto novo é outro pedido: o tipo e o caminho do anterior não valem para ele. */
+  const mudarNecessidade = (texto: string) => {
+    setObjetoDemanda(texto);
+    pedidoDoTipo.current = "";
+    setAnalisar(false);
+    setTipoDaIa("");
+    setEscolherTipo(false);
+    setRespostas(SEM_RESPOSTAS);
+  };
+  /** Leva a necessidade para a Identificação: só no campo vazio ou no que ela mesma preencheu. */
+  const levarANecessidade = () => {
+    const texto = objetoDemanda.trim();
+    const novo = {
+      objeto: descricaoDaNecessidade(texto),
+      natureza: naturezaDaNecessidade(analise?.tipo, texto),
+      valor: valorDaNecessidade(texto),
+    };
+    if (objeto.trim() === "" || objeto === daNecessidade.objeto) setObjeto(novo.objeto);
+    if (naturezaDoObjeto === daNecessidade.natureza) setNaturezaDoObjeto(novo.natureza);
+    if (valorRef === daNecessidade.valor) setValorRef(novo.valor);
+    setDaNecessidade(novo);
+    // Com uma secretaria só, não há o que escolher.
+    const [unica, ...outrasSecretarias] = tenant?.secretarias ?? [];
+    if (secretaria === "" && unica && outrasSecretarias.length === 0) setSecretaria(unica.id);
+  };
 
   /*
     O DFD também descreve a necessidade (manual, módulo 1): a leitura por regras
@@ -776,6 +851,18 @@ export function AssistenteDeAbertura(
       () => setLeituraDoDfd("nada"),
     );
   };
+
+  const erros = useErrosDepoisDoCampo();
+  const faltam =
+    passo === "Identificação" || passo === "Dados do Processo" || passo === "Revisão"
+      ? [
+          ...(secretaria === "" ? ["Secretaria Requisitante"] : []),
+          ...(objeto.trim() === "" ? ["Descrição do Processo"] : []),
+          ...(incorporar && numeroNoOrgao.trim() === "" ? ["Número do Processo no Órgão"] : []),
+          ...(incorporar && abertoNoOrgaoEm === "" ? ["Data de Abertura no Órgão"] : []),
+          ...(dfdOuObjeto ? [] : [partida ? "Objeto da Demanda" : "DFD ou Objeto da Demanda"]),
+        ]
+      : [];
 
   const modalidadeDefinida = modalidade !== "" && (!ehDispensa || formaDaDispensa !== "");
   const dadosCompletos =
@@ -1061,8 +1148,8 @@ export function AssistenteDeAbertura(
             enviarOsDocumentos(processo.id);
             return;
           }
-          // A lista já é integrada e exibe o rascunho persistido.
-          router.push("/processos");
+          // Quem cria vai trabalhar nele: cai dentro do processo, e não na lista (decisão 212).
+          router.push(rotaDoProcesso(processo.id));
         },
         onError: (erro) => showToast(erro.message),
       },
@@ -1071,7 +1158,7 @@ export function AssistenteDeAbertura(
 
 
   return (
-    <div className="w-full p-4 sm:p-5 lg:p-7">
+    <div ref={raiz} className="w-full p-4 sm:p-5 lg:p-7">
       <TituloDaPagina
         titulo={
           incorporar ? "Incorporar Processo" : modo === "recomecar" ? "Processo Novo a Partir do Antigo" : "Novo Processo"
@@ -1118,23 +1205,25 @@ export function AssistenteDeAbertura(
                 <>
                   <h2 className={headingClasses}>O Que o Órgão Precisa?</h2>
                   <p className={subtextClasses}>
-                    Escreva com as suas palavras. A análise mostra os caminhos da Lei 14.133/21 que cabem, com o
-                    motivo e o artigo de cada um.
+                    Escreva do seu jeito: cadeiras novas para a escola, conserto do telhado do posto, gasolina para os
+                    carros.
                   </p>
                   <div className="mb-6 flex flex-col gap-4">
-                    <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
-                      <Textarea
-                        value={objetoDemanda}
-                        onChange={(e) => setObjetoDemanda(e.target.value)}
-                        placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
-                        rows={3}
-                      />
-                      {problemaNoObjeto && (
-                        <div className="mt-2">
-                          <ValidationMsg type="error" msg={problemaNoObjeto} />
-                        </div>
-                      )}
-                    </FormField>
+                    <div {...erros.campo("objeto")}>
+                      <FormField label="Necessidade" hint="Vai para o Objeto da Demanda do processo.">
+                        <Textarea
+                          value={objetoDemanda}
+                          onChange={(e) => mudarNecessidade(e.target.value)}
+                          placeholder="Ex: A Secretaria de Saúde precisa de 3 veículos para levar pacientes a consultas em outras cidades"
+                          rows={3}
+                        />
+                        {problemaNoObjeto && erros.mostra("objeto", objetoDemanda.trim() !== "") && (
+                          <div className="mt-2">
+                            <ValidationMsg type="error" msg={problemaNoObjeto} />
+                          </div>
+                        )}
+                      </FormField>
+                    </div>
                     <FormField label="Ou Anexe o DFD">
                       <FileUpload
                         file={dfdFile}
@@ -1154,16 +1243,16 @@ export function AssistenteDeAbertura(
                       )}
                     </FormField>
                     <p id="motivo-analisar" className="sr-only">
-                      Escreva a necessidade para analisar.
+                      Escreva a necessidade para ver o caminho.
                     </p>
                     <div className="flex flex-wrap gap-3">
                       {!analisar && (
                         <Button
-                          disabled={textoDaNecessidade.length < 3}
+                          disabled={objetoDemanda.trim().length < 3 || proporTipo.isPending}
                           ariaDescribedBy="motivo-analisar"
-                          onClick={() => setAnalisar(true)}
+                          onClick={verOCaminho}
                         >
-                          Analisar Caminhos
+                          Ver o Caminho
                         </Button>
                       )}
                       {!mostraALista && !analise && (
@@ -1173,9 +1262,9 @@ export function AssistenteDeAbertura(
                       )}
                     </div>
                   </div>
-                  {analisar && analiseDosCaminhos.isLoading && (
+                  {(proporTipo.isPending || (analisar && !naAnalise && !analiseDosCaminhos.isError)) && (
                     <p role="status" className="m-0 mb-6 text-sm text-text-3">
-                      Analisando os caminhos...
+                      Procurando o caminho...
                     </p>
                   )}
                   {analiseDosCaminhos.isError && (
@@ -1183,7 +1272,20 @@ export function AssistenteDeAbertura(
                       Não foi possível analisar os caminhos agora. Escolha na lista abaixo.
                     </InfoBanner>
                   )}
-                  {analisar && analise && (
+                  {confirmaTipo && (
+                    <ConfirmarTipo
+                      rotulo={analise.tipos.find((tipo) => tipo.valor === tipoDaIa)?.rotulo ?? ""}
+                      onConfirmar={() => setRespostas({ ...respostas, tipo: tipoDaIa })}
+                      onRecusar={() => {
+                        setTipoDaIa("");
+                        setEscolherTipo(true);
+                      }}
+                    />
+                  )}
+                  {escolheTipo && (
+                    <EscolhaDoTipo tipos={analise.tipos} onEscolher={(tipo) => setRespostas({ ...respostas, tipo })} />
+                  )}
+                  {mostraOCaminho && (
                     <div className="mb-6">
                       <CaminhosDaContratacao
                         analise={analise}
@@ -1193,6 +1295,13 @@ export function AssistenteDeAbertura(
                         onValorEstimado={setValorRef}
                         selecionada={modalidadeSel?.valor}
                         onEscolher={(valor) => escolherModalidade(modalidades.find((m) => m.valor === valor)?.key ?? "")}
+                        onSeguir={(valor) => {
+                          escolherModalidade(modalidades.find((m) => m.valor === valor)?.key ?? "");
+                          // O leilão para comprar fica aqui, com o aviso de sempre.
+                          if (problemaNoObjeto || (valor === "Leilão" && descreveAquisicao(textoDaNecessidade))) return;
+                          levarANecessidade();
+                          irParaOPasso(2);
+                        }}
                         iconeDe={(valor) => modalidades.find((m) => m.valor === valor)?.icon}
                       />
                     </div>
@@ -1203,8 +1312,8 @@ export function AssistenteDeAbertura(
                   <h2 className={headingClasses}>Modalidade Vigente</h2>
                   <p className={subtextClasses}>
                     Em que modalidade o processo está hoje? Escolha a que ele segue agora. Se mudou de
-                    modalidade no caminho, os documentos da anterior entram no próximo passo, em Outros
-                    Documentos.
+                    modalidade no caminho, os documentos da anterior entram no próximo passo, com os
+                    demais.
                   </p>
                 </>
               ) : (
@@ -1326,135 +1435,143 @@ export function AssistenteDeAbertura(
               )}
 
               <div className="flex flex-col gap-4.5">
-                <FormField label="Secretaria Requisitante" required>
-                  <Dropdown
-                    value={secretaria}
-                    onChange={setSecretaria}
-                    ariaLabel="Secretaria requisitante"
-                    options={[
-                      { value: "", label: "Selecione a secretaria..." },
-                      ...(tenant?.secretarias ?? []).map((s) => ({
-                        value: s.id,
-                        label: s.nome,
-                      })),
-                    ]}
-                  />
-                  {/*
-                    Sem secretaria cadastrada, o seletor só tem o texto de
-                    instrução — e a tela virava um beco: exigia uma escolha que
-                    não existia e não dizia por quê. O servidor exige a
-                    secretaria (é dela que sai a lotação do processo), então a
-                    saída não é liberar: é dizer quem resolve.
-                  */}
-                  {semSecretariaCadastrada ? (
-                    <div className="mt-2">
-                      <InfoBanner tone="warning">
-                        Nenhuma secretaria cadastrada.{" "}
-                        {perfil === "coordenador" ? (
-                          <>
-                            Cadastre a primeira em{" "}
-                            <Link href="/configuracoes/equipe#secretarias" className="font-semibold underline">
-                              Equipe
-                            </Link>
-                            .
-                          </>
-                        ) : (
-                          "Peça ao coordenador para cadastrar uma."
-                        )}
-                      </InfoBanner>
-                    </div>
-                  ) : (
-                    secretaria === "" && (
-                      <div className="mt-2">
-                        <ValidationMsg
-                          type="error"
-                          msg="Selecione a secretaria requisitante para continuar."
-                        />
-                      </div>
-                    )
-                  )}
-                  <SugestoesDoCampo
-                    campo="Secretaria Requisitante"
-                    atual={secretaria}
-                    opcoes={sugestoesNaTela.secretaria}
-                    onUsar={usarLido("secretaria")}
-                  />
-                </FormField>
-
-                <FormField
-                  label="Descrição do Processo"
-                  required
-                >
-                  <Textarea
-                    value={objeto}
-                    onChange={(e) => setObjeto(e.target.value)}
-                    placeholder="Ex: Modernização dos laboratórios de informática das escolas municipais"
-                    rows={2}
-                  />
-                  {problemaNaDescricaoDoProcesso && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Descrição do Processo"
-                    atual={objeto}
-                    opcoes={sugestoesNaTela.objeto}
-                    onUsar={usarLido("objeto")}
-                  />
-                </FormField>
-
-                <FormField
-                  label="Número do Processo no Órgão"
-                  htmlFor="numero-no-orgao"
-                  required={incorporar}
-                  hint={
-                    incorporar
-                      ? "Como está no protocolo do órgão; sai na abertura dos documentos."
-                      : partida
-                        ? "Opcional. O do processo novo no protocolo do órgão, nunca o do antigo."
-                        : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
-                  }
-                >
-                  <Input
-                    id="numero-no-orgao"
-                    value={numeroNoOrgao}
-                    onChange={(e) => setNumeroNoOrgao(e.target.value)}
-                    placeholder="Ex: 004321/2025"
-                  />
-                  {problemaNoNumero && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNoNumero} />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Número do Processo no Órgão"
-                    atual={numeroNoOrgao}
-                    opcoes={sugestoesNaTela.numeroNoOrgao}
-                    onUsar={usarLido("numeroNoOrgao")}
-                  />
-                </FormField>
-
-                {incorporar && (
-                  <FormField
-                    label="Data de Abertura no Órgão"
-                    htmlFor="aberto-no-orgao-em"
-                    required
-                    hint="O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."
-                  >
-                    <DateInput
-                      id="aberto-no-orgao-em"
-                      value={abertoNoOrgaoEm}
-                      onChange={setAbertoNoOrgaoEm}
-                      min={LEI_14133_PUBLICADA}
-                      max={dataBrasiliaISO()}
+                <div {...erros.campo("secretaria")}>
+                  <FormField label="Secretaria Requisitante" required>
+                    <Dropdown
+                      value={secretaria}
+                      onChange={setSecretaria}
+                      ariaLabel="Secretaria requisitante"
+                      options={[
+                        { value: "", label: "Selecione a secretaria..." },
+                        ...(tenant?.secretarias ?? []).map((s) => ({
+                          value: s.id,
+                          label: s.nome,
+                        })),
+                      ]}
                     />
-                    {problemaNaAbertura && (
+                    {/*
+                      Sem secretaria cadastrada, o seletor só tem o texto de
+                      instrução — e a tela virava um beco: exigia uma escolha que
+                      não existia e não dizia por quê. O servidor exige a
+                      secretaria (é dela que sai a lotação do processo), então a
+                      saída não é liberar: é dizer quem resolve.
+                    */}
+                    {semSecretariaCadastrada ? (
                       <div className="mt-2">
-                        <ValidationMsg type="error" msg={problemaNaAbertura} />
+                        <InfoBanner tone="warning">
+                          Nenhuma secretaria cadastrada.{" "}
+                          {perfil === "coordenador" ? (
+                            <>
+                              Cadastre a primeira em{" "}
+                              <Link href="/configuracoes/equipe#secretarias" className="font-semibold underline">
+                                Equipe
+                              </Link>
+                              .
+                            </>
+                          ) : (
+                            "Peça ao coordenador para cadastrar uma."
+                          )}
+                        </InfoBanner>
+                      </div>
+                    ) : (
+                      secretaria === "" && erros.mostra("secretaria", false) && (
+                        <div className="mt-2">
+                          <ValidationMsg
+                            type="error"
+                            msg="Selecione a secretaria requisitante para continuar."
+                          />
+                        </div>
+                      )
+                    )}
+                    <SugestoesDoCampo
+                      campo="Secretaria Requisitante"
+                      atual={secretaria}
+                      opcoes={sugestoesNaTela.secretaria}
+                      onUsar={usarLido("secretaria")}
+                    />
+                  </FormField>
+                </div>
+
+                <div {...erros.campo("descricao")}>
+                  <FormField
+                    label="Descrição do Processo"
+                    required
+                  >
+                    <Textarea
+                      value={objeto}
+                      onChange={(e) => setObjeto(e.target.value)}
+                      placeholder="Ex: Modernização dos laboratórios de informática das escolas municipais"
+                      rows={2}
+                    />
+                    {problemaNaDescricaoDoProcesso && erros.mostra("descricao", objeto.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNaDescricaoDoProcesso} />
                       </div>
                     )}
+                    <SugestoesDoCampo
+                      campo="Descrição do Processo"
+                      atual={objeto}
+                      opcoes={sugestoesNaTela.objeto}
+                      onUsar={usarLido("objeto")}
+                    />
                   </FormField>
+                </div>
+
+                <div {...erros.campo("numero")}>
+                  <FormField
+                    label="Número do Processo no Órgão"
+                    htmlFor="numero-no-orgao"
+                    required={incorporar}
+                    hint={
+                      incorporar
+                        ? "Como está no protocolo do órgão; sai na abertura dos documentos."
+                        : partida
+                          ? "Opcional. O do processo novo no protocolo do órgão, nunca o do antigo."
+                          : "Opcional. Como está no protocolo do órgão; sai na abertura dos documentos."
+                    }
+                  >
+                    <Input
+                      id="numero-no-orgao"
+                      value={numeroNoOrgao}
+                      onChange={(e) => setNumeroNoOrgao(e.target.value)}
+                      placeholder="Ex: 004321/2025"
+                    />
+                    {problemaNoNumero && erros.mostra("numero", numeroNoOrgao.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNoNumero} />
+                      </div>
+                    )}
+                    <SugestoesDoCampo
+                      campo="Número do Processo no Órgão"
+                      atual={numeroNoOrgao}
+                      opcoes={sugestoesNaTela.numeroNoOrgao}
+                      onUsar={usarLido("numeroNoOrgao")}
+                    />
+                  </FormField>
+                </div>
+
+                {incorporar && (
+                  <div {...erros.campo("abertura")}>
+                    <FormField
+                      label="Data de Abertura no Órgão"
+                      htmlFor="aberto-no-orgao-em"
+                      required
+                      hint="O dia em que o processo foi aberto no órgão, de 01/04/2021 até hoje."
+                    >
+                      <DateInput
+                        id="aberto-no-orgao-em"
+                        value={abertoNoOrgaoEm}
+                        onChange={setAbertoNoOrgaoEm}
+                        min={LEI_14133_PUBLICADA}
+                        max={dataBrasiliaISO()}
+                      />
+                      {problemaNaAbertura && erros.mostra("abertura", abertoNoOrgaoEm !== "") && (
+                        <div className="mt-2">
+                          <ValidationMsg type="error" msg={problemaNaAbertura} />
+                        </div>
+                      )}
+                    </FormField>
+                  </div>
                 )}
 
                 {/*
@@ -1488,43 +1605,45 @@ export function AssistenteDeAbertura(
                 </div>
                 )}
 
-                <FormField
-                  label="Objeto da Demanda"
-                  required={!temDfd}
-                  hint={temDfd ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
-                >
-                  <Textarea
-                    value={objetoDemanda}
-                    onChange={(e) => setObjetoDemanda(e.target.value)}
-                    placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
-                    rows={3}
-                  />
-                  {problemaNoObjeto && (
-                    <div className="mt-2">
-                      <ValidationMsg type="error" msg={problemaNoObjeto} />
-                    </div>
-                  )}
-                  {!dfdOuObjeto && (
-                    <div className="mt-2">
-                      <ValidationMsg
-                        type="error"
-                        msg={
-                          partida
-                            ? "Preencha o Objeto da Demanda para continuar."
-                            : incorporar
-                              ? "Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."
-                              : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
-                        }
-                      />
-                    </div>
-                  )}
-                  <SugestoesDoCampo
-                    campo="Objeto da Demanda"
-                    atual={objetoDemanda}
-                    opcoes={sugestoesNaTela.objetoDemanda}
-                    onUsar={usarLido("objetoDemanda")}
-                  />
-                </FormField>
+                <div {...erros.campo("objeto")}>
+                  <FormField
+                    label="Objeto da Demanda"
+                    required={!temDfd}
+                    hint={temDfd ? undefined : partida ? "Obrigatório: o processo novo abre sem DFD." : "Obrigatório sem DFD."}
+                  >
+                    <Textarea
+                      value={objetoDemanda}
+                      onChange={(e) => setObjetoDemanda(e.target.value)}
+                      placeholder="Ex: Aquisição de 150 microcomputadores tipo desktop e periféricos para os laboratórios..."
+                      rows={3}
+                    />
+                    {problemaNoObjeto && erros.mostra("objeto", objetoDemanda.trim() !== "") && (
+                      <div className="mt-2">
+                        <ValidationMsg type="error" msg={problemaNoObjeto} />
+                      </div>
+                    )}
+                    {!dfdOuObjeto && erros.mostra("objeto", false) && (
+                      <div className="mt-2">
+                        <ValidationMsg
+                          type="error"
+                          msg={
+                            partida
+                              ? "Preencha o Objeto da Demanda para continuar."
+                              : incorporar
+                                ? "Anexe o DFD em Documentos do Processo ou preencha o Objeto da Demanda para continuar."
+                                : "Anexe o DFD ou preencha o Objeto da Demanda para continuar."
+                          }
+                        />
+                      </div>
+                    )}
+                    <SugestoesDoCampo
+                      campo="Objeto da Demanda"
+                      atual={objetoDemanda}
+                      opcoes={sugestoesNaTela.objetoDemanda}
+                      onUsar={usarLido("objetoDemanda")}
+                    />
+                  </FormField>
+                </div>
 
                 <FormField
                   label="Natureza do Objeto"
@@ -1698,101 +1817,66 @@ export function AssistenteDeAbertura(
             <div>
               <h2 className={headingClasses}>Documentos do Processo</h2>
               <p className={subtextClasses}>
-                Anexe tudo o que o processo já tem, de qualquer tipo e com todas as versões. Cada arquivo fica
-                guardado como chegou e serve de base para o que for gerado aqui. Sem arquivo, o documento é
-                elaborado na plataforma.
+                Solte aqui tudo o que o processo já tem, com todas as versões. O tipo de cada arquivo é reconhecido
+                pelo nome e pelo título, e você corrige se precisar.
               </p>
-              <div className="mb-4">
+              {leiturasDaLista && (
+                <ArquivosDoIncorporado
+                  arquivos={arquivos}
+                  cabiveis={tiposCabiveis}
+                  leituras={leiturasDaLista}
+                  repetidos={repetidos}
+                  onReceber={receberDoProcesso}
+                  onUsarDeNovo={usarDeNovo}
+                  onChange={mudarArquivos}
+                />
+              )}
+              <div className="mt-4">
                 <EspacoDoOrgao espaco={espacoExterno.data} problema={problemaDoEspaco} />
               </div>
 
-              <section aria-label="DFD" className="mb-6 rounded-card border border-border bg-surface p-4">
-                <div className="mb-3">
-                  <span className="inline-flex flex-wrap items-center gap-2 font-display text-base font-bold text-text-1">
-                    Documento de Formalização de Demanda (DFD)
-                    <Tag tone="warning">Recomendado</Tag>
-                  </span>
-                  <p className="m-0 mt-1 text-sm text-text-3">
-                    Cada arquivo vira um DFD do processo. Sem DFD, informe o Objeto da Demanda no próximo passo.
-                  </p>
-                </div>
-                <DfdsDoIncorporado dfds={dfds} onChange={mudarDfds} leituras={leiturasDaLista} />
-              </section>
-
-              <span className={`mb-1 block ${labelClasses}`}>Da Modalidade Vigente</span>
-              <p className="m-0 mb-3 text-sm text-text-3">
-                Obrigatórios vêm travados; recomendados entram marcados. Marque o documento para anexar os arquivos dele.
-              </p>
-              <div className="flex flex-col gap-3">
-                {agruparAnexos(tiposCabiveis).map((grupo, i) => (
-                  <div key={grupo.tipo} className="flex flex-col gap-3">
-                    {documentoComVersoes(grupo.tipo, `${i + 1}.`)}
-                    {grupo.anexos.map((anexo, j) => (
-                      <div key={anexo} className="ml-4 border-l-2 border-border pl-3 sm:ml-6 sm:pl-4">
-                        {documentoComVersoes(anexo, `${i + 1}.${j + 1}`, true)}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              {orientacao && (
-                <InfoBanner tone="info" className="mt-3">
-                  {orientacao}
-                </InfoBanner>
-              )}
-
-              {/*
-                O que não cabe na modalidade vigente: o processo pode ter mudado
-                de modalidade, e o documento da anterior é parte dos autos. Só
-                entra com arquivo, como histórico, e a barra não o conta (ADR-139).
-              */}
-              {outrosTipos.length > 0 && (
-                <div className="mt-6">
-                  <span className={`mb-1 block ${labelClasses}`}>Outros Documentos</span>
-                  <p className="m-0 mb-3 text-sm text-text-3">
-                    Os de outra modalidade, se o processo mudou no caminho. Entram só com arquivo, como histórico,
-                    e não contam no progresso.
-                  </p>
-                  <div className="flex flex-col gap-3">
-                    {outrosTipos.map((tipo) => (
-                      <section
-                        key={tipo}
-                        aria-label={CATALOGO[tipo].titulo}
-                        className="rounded-card border border-border bg-surface p-4"
-                      >
-                        <div className="mb-3 flex flex-wrap items-center gap-2">
-                          <span className="font-display text-base font-bold text-text-1">
-                            {CATALOGO[tipo].titulo}
-                          </span>
-                          <Tag tone="neutral">Fora da modalidade vigente</Tag>
+              <section
+                aria-label="Para Elaborar na Plataforma"
+                className="mt-6 rounded-card border border-border bg-surface p-4"
+              >
+                <h3 className="m-0 font-display text-base font-bold text-text-1">Para Elaborar na Plataforma</h3>
+                <p className="m-0 mt-1 text-sm text-text-3">
+                  {aElaborar.length === 0
+                    ? "Nenhum: todos os documentos do processo têm arquivo."
+                    : `Sem arquivo, ficam para elaborar aqui: ${aElaborar.map((tipo) => CATALOGO[tipo].titulo).join(", ")}.`}
+                </p>
+                <button
+                  type="button"
+                  aria-expanded={verDocumentos}
+                  onClick={() => setVerDocumentos(!verDocumentos)}
+                  className="mt-2 cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-royal"
+                >
+                  {verDocumentos ? "Fechar a Escolha" : "Escolher os Documentos do Processo"}
+                </button>
+                {verDocumentos && (
+                  <div className="mt-3">
+                    <p className="m-0 mb-3 text-sm text-text-3">
+                      Obrigatórios vêm travados; recomendados entram marcados.
+                    </p>
+                    <div className="flex flex-col gap-3">
+                      {agruparAnexos(tiposCabiveis).map((grupo, i) => (
+                        <div key={grupo.tipo} className="flex flex-col gap-3">
+                          {documentoDoIncorporado(grupo.tipo, `${i + 1}.`)}
+                          {grupo.anexos.map((anexo, j) => (
+                            <div key={anexo} className="ml-4 border-l-2 border-border pl-3 sm:ml-6 sm:pl-4">
+                              {documentoDoIncorporado(anexo, `${i + 1}.${j + 1}`, true)}
+                            </div>
+                          ))}
                         </div>
-                        <VersoesDoTipo
-                          tipo={tipo}
-                          versoes={versoesDe(tipo)}
-                          porTipo={versoes}
-                          onChange={(lista) => mudarVersoes(tipo, lista)}
-                          leituras={leiturasDaLista}
-                        />
-                      </section>
-                    ))}
+                      ))}
+                    </div>
+                    {orientacao && (
+                      <InfoBanner tone="info" className="mt-3">
+                        {orientacao}
+                      </InfoBanner>
+                    )}
                   </div>
-                </div>
-              )}
-
-              {/*
-                O que fundamenta o processo e não é um dos documentos da
-                plataforma (ADR-141 do back-end): cada arquivo é uma peça, com
-                espécie e nome; a geração passa a consultá-las.
-              */}
-              <section aria-label="Outras Peças dos Autos" className="mt-6 rounded-card border border-border bg-surface p-4">
-                <div className="mb-3">
-                  <span className="font-display text-base font-bold text-text-1">Outras Peças dos Autos</span>
-                  <p className="m-0 mt-1 text-sm text-text-3">
-                    Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. O
-                    nome vem do arquivo e pode ser ajustado; a data e o número da peça são opcionais.
-                  </p>
-                </div>
-                <OutrasPecasDaLista pecas={outras} onChange={mudarOutras} leituras={leiturasDaLista} />
+                )}
               </section>
             </div>
           )}
@@ -1907,7 +1991,7 @@ export function AssistenteDeAbertura(
               <Button
                 variant="secondary"
                 size="lg"
-                onClick={() => setStep((s) => s - 1)}
+                onClick={() => irParaOPasso(step - 1)}
               >
                 Voltar
               </Button>
@@ -1932,7 +2016,7 @@ export function AssistenteDeAbertura(
                   descrição trata de uma aquisição.{" "}
                   <button
                     type="button"
-                    onClick={() => setStep(1)}
+                    onClick={() => irParaOPasso(1)}
                     className="cursor-pointer border-none bg-transparent p-0 font-semibold text-royal"
                   >
                     Escolha outro caminho
@@ -1941,39 +2025,46 @@ export function AssistenteDeAbertura(
                 </span>
               </InfoBanner>
             )}
-            <p id="motivo-avancar" className="sr-only">
-              Preencha os campos obrigatórios desta etapa para avançar.
-            </p>
-            <Button
-              size="lg"
-              disabled={
-                !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
-              }
-              ariaDescribedBy={leilaoParaComprar ? "motivo-leilao" : faltaJustificar ? "motivo-caminho" : "motivo-avancar"}
-              onClick={() => {
-                if (step < ultimoPasso) setStep((s) => s + 1);
-                else handleCreate();
-              }}
-            >
-              {abrirProcessoNovo.isPending
-                ? "Abrindo processo novo..."
-                : enviarDocumentos.isPending
-                ? "Enviando os arquivos..."
-                : criarProcesso.isPending
-                ? incorporar
-                  ? "Incorporando processo..."
-                  : "Criando processo..."
-                : step === ultimoPasso && incorporar
-                  ? "Incorporar Processo →"
-                  : step === ultimoPasso && partida
-                  ? "Abrir Processo Novo →"
-                  : step === ultimoPasso
-                  ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
-                    // lista. Promessa de navegação que não se cumpre é pior que
-                    // rótulo genérico: a pessoa procura a tela que não abriu.
-                    "Criar Processo →"
-                  : "Continuar →"}
-            </Button>
+            {!semContinuar && (
+              <>
+                <p id="motivo-avancar" className={faltam.length > 0 ? "m-0 w-full text-sm text-text-3" : "sr-only"}>
+                  {faltam.length > 0
+                    ? `Falta preencher: ${emLista(faltam)}.`
+                    : "Preencha os campos obrigatórios desta etapa para avançar."}
+                </p>
+                <Button
+                  size="lg"
+                  disabled={
+                    !canProceed || criarProcesso.isPending || enviarDocumentos.isPending || abrirProcessoNovo.isPending
+                  }
+                  ariaDescribedBy={leilaoParaComprar ? "motivo-leilao" : faltaJustificar ? "motivo-caminho" : "motivo-avancar"}
+                  onClick={() => {
+                    if (naNecessidade) levarANecessidade();
+                    if (step < ultimoPasso) irParaOPasso(step + 1);
+                    else handleCreate();
+                  }}
+                >
+                  {abrirProcessoNovo.isPending
+                    ? "Abrindo processo novo..."
+                    : enviarDocumentos.isPending
+                    ? "Enviando os arquivos..."
+                    : criarProcesso.isPending
+                    ? incorporar
+                      ? "Incorporando processo..."
+                      : "Criando processo..."
+                    : step === ultimoPasso && incorporar
+                      ? "Incorporar Processo →"
+                      : step === ultimoPasso && partida
+                      ? "Abrir Processo Novo →"
+                      : step === ultimoPasso
+                      ? // O rótulo prometia levar ao ETP (ou ao DFD) e levava à
+                        // lista. Promessa de navegação que não se cumpre é pior que
+                        // rótulo genérico: a pessoa procura a tela que não abriu.
+                        "Criar Processo →"
+                      : "Continuar →"}
+                </Button>
+              </>
+            )}
           </div>
           )}
         </div>
@@ -2050,17 +2141,13 @@ export function AssistenteDeAbertura(
                       },
                     ]
                   : []),
-              ].map((item) => (
+              ].filter((item) => item.valor).map((item) => (
                 <div key={item.rotulo}>
                   <dt className="text-2xs font-semibold tracking-caps text-text-muted uppercase">
                     {item.rotulo}
                   </dt>
                   <dd className="m-0 mt-0.5 text-base break-words text-text-1">
-                    {item.valor ? (
-                      item.valor
-                    ) : (
-                      <span className="text-text-faint">Não definido</span>
-                    )}
+                    {item.valor}
                   </dd>
                 </div>
               ))}

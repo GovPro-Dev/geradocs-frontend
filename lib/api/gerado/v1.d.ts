@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement-paths/kind-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suggest_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement-processes": {
         parameters: {
             query?: never;
@@ -1791,6 +1807,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentReview"];
+        put?: never;
+        post: operations["reviewDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement-processes/{processId}/documents/{documentType}/review/points/{pointId}/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["dismissDocumentReviewPoint"];
+        post?: never;
+        delete: operations["reopenDocumentReviewPoint"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3895,7 +3943,7 @@ export interface components {
             description: string;
             estimatedValue?: number;
             /** @enum {string} */
-            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             soleSupplier?: boolean;
             usualStandard?: boolean;
             yearSpend?: number;
@@ -4334,6 +4382,13 @@ export interface components {
             /** @enum {string} */
             path: "RECTIFY" | "RESPOND" | "RESTART";
         };
+        ChoiceConflict: {
+            /** @enum {string} */
+            code: "ACCREDITATION_HYPOTHESIS" | "ANNUAL_PLAN" | "ANNUAL_PLAN_YEAR" | "ATA_ADHESION" | "ATA_TERM" | "CONTEXT_REMOVED" | "DISPUTE_MODE" | "PRICE_REGISTRATION";
+            message: string;
+            sectionCode?: string;
+            sectionTitle?: string;
+        };
         CitedProcessCheck: {
             cited: string[];
             expected?: string;
@@ -4365,7 +4420,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
-            datum: "APPROPRIATION" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "QUANTITY" | "SOLUTION" | "VALUE";
+            datum: "APPROPRIATION" | "ATA" | "ATA_MINIMUM_QUANTITY" | "BID_INTERVAL" | "CATALOG_CODE" | "CRITERION" | "DEMAND_NEED" | "DEMAND_OBJECT" | "DEPARTMENT" | "DISPENSATION_GROUND" | "ESTIMATED_VALUE" | "EXPECTED_DATE" | "ITEM" | "ITEM_QUANTITY" | "ITEM_SPECIFICATION" | "LOT" | "MODALITY" | "OBJECT" | "PLATFORM" | "QUANTITY" | "SOLUTION" | "VALUE";
             datumLabel: string;
             id: string;
             newText?: string;
@@ -4611,6 +4666,12 @@ export interface components {
             unit: string;
             unitPrice?: number;
         };
+        DemandKindSuggestionResponse: {
+            /** @enum {string} */
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            /** @enum {string} */
+            source: "AI" | "NONE" | "RULES";
+        };
         DemandPendingItem: {
             question: string;
             whereToFind: string;
@@ -4824,6 +4885,7 @@ export interface components {
             version: number;
         };
         DocumentWarningsResponse: {
+            choices: components["schemas"]["ChoiceConflict"][];
             coherence: components["schemas"]["Coherence"][];
             research: components["schemas"]["Research"][];
             warnings: components["schemas"]["Warning"][];
@@ -5251,6 +5313,7 @@ export interface components {
         };
         ImprovedTextResponse: {
             text: string;
+            warnings: string[];
         };
         IncongruenceView: {
             itemDescription: string;
@@ -6326,7 +6389,7 @@ export interface components {
         };
         ProcurementPathKind: {
             /** @enum {string} */
-            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            code: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             label: string;
         };
         ProcurementPathQuestion: {
@@ -6337,7 +6400,7 @@ export interface components {
         ProcurementPathsResponse: {
             checks: string[];
             /** @enum {string} */
-            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
+            kind?: "ARTIST" | "DISPOSAL" | "ENGINEERING_SERVICE" | "INNOVATION" | "INTELLECTUAL" | "PURCHASE" | "REAL_ESTATE" | "RENTAL" | "SERVICE" | "WORKS" | "WORK_CHOICE";
             kindSuggested: boolean;
             kinds: components["schemas"]["ProcurementPathKind"][];
             paths: components["schemas"]["ProcurementPath"][];
@@ -7633,6 +7696,9 @@ export interface components {
             sourceUrl: string;
             title: string;
             version: string;
+        };
+        SuggestDemandKindRequest: {
+            description: string;
         };
         SuggestedSupplier: {
             alreadyQuoted: boolean;
@@ -9323,6 +9389,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProcurementPathsResponse"];
+                };
+            };
+        };
+    };
+    suggest_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestDemandKindRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DemandKindSuggestionResponse"];
                 };
             };
         };
@@ -11476,6 +11566,104 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SectionReuseResponse"][];
+                };
+            };
+        };
+    };
+    getDocumentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reviewDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    dismissDocumentReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissReviewPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
+                };
+            };
+        };
+    };
+    reopenDocumentReviewPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentType: "AVISO" | "CONTRATO" | "COTACAO" | "EDITAL" | "ETP" | "MAPA" | "TR";
+                pointId: string;
+                processId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EtpReviewResponse"];
                 };
             };
         };

@@ -2,8 +2,9 @@
 
 import { useId, useState } from "react"
 
+import { MenuDeOpcoes } from "@/components/shared/menu-de-opcoes"
 import { Button, FileUpload, InfoBanner, Tag, Textarea, ValidationMsg } from "@/components/ui"
-import { IconDownload, IconUpload } from "@/components/ui/icons"
+import { IconDownload } from "@/components/ui/icons"
 import { useToast } from "@/components/shared/providers"
 import { CamposDaManifestacao } from "@/components/manifestacoes/campos-da-manifestacao"
 import { chaveDoArquivo, RecorteDoPdf } from "@/components/manifestacoes/recorte-do-pdf"
@@ -99,14 +100,20 @@ export function PainelDaManifestacao({
           {detalhes.length > 0 && <p className="m-0 mt-0.5 text-sm text-text-3">{detalhes.join(" · ")}</p>}
         </div>
         {podeMudar && edicao === "nenhuma" && (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setEdicao("dados")}>
-              Corrigir Dados
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEdicao("exclusao")}>
-              Excluir
-            </Button>
-          </div>
+          <MenuDeOpcoes
+            rotulo="Mais Opções"
+            de="da manifestação"
+            lado="baixo"
+            alinhar="direita"
+            largo={false}
+            opcoes={[
+              { chave: "dados", rotulo: "Corrigir Dados", onEscolher: () => setEdicao("dados") },
+              ...(podeMudarOArquivo
+                ? [{ chave: "arquivo", rotulo: "Trocar Arquivo", onEscolher: () => setEdicao("arquivo") }]
+                : []),
+              { chave: "exclusao", rotulo: "Excluir", onEscolher: () => setEdicao("exclusao") },
+            ]}
+          />
         )}
       </div>
 
@@ -166,11 +173,6 @@ export function PainelDaManifestacao({
           </div>
           <div className="flex flex-wrap gap-2">
             <BaixarArquivo processoId={processoId} manifestacaoId={manifestacao.id} arquivo={vigente} />
-            {podeMudarOArquivo && edicao === "nenhuma" && (
-              <Button size="sm" variant="secondary" icon={<IconUpload size={13} />} onClick={() => setEdicao("arquivo")}>
-                Trocar Arquivo
-              </Button>
-            )}
           </div>
         </div>
         {!vigente.temTexto && (

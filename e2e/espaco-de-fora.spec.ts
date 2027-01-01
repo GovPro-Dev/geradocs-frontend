@@ -61,10 +61,10 @@ test("no assistente: os arquivos que, somados, não cabem não criam o processo"
   await expect(page.getByText("Espaço do órgão para documentos de fora: 1 MB livres de 2 MB.")).toBeVisible()
   expect(new Set(lidas)).toEqual(new Set([ORGANIZACAO]))
   const continuar = page.getByRole("button", { name: /Continuar/ })
-  await page.getByLabel("Arquivos do ETP").setInputFiles(PDF("etp.pdf", 600 * 1024))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("etp.pdf", 600 * 1024))
   await expect(continuar).toBeEnabled()
   // Duas versões do mesmo TR somam como dois arquivos.
-  await page.getByLabel("Arquivos do TR").setInputFiles([PDF("tr-v1.pdf", 300 * 1024), PDF("tr-v2.pdf", 300 * 1024)])
+  await page.getByLabel("Arquivos do processo").setInputFiles([PDF("tr-v1.pdf", 300 * 1024), PDF("tr-v2.pdf", 300 * 1024)])
   await expect(
     page.getByText(
       "Os documentos de fora somam 1,2 MB, e restam 1 MB de 2 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
@@ -75,7 +75,7 @@ test("no assistente: os arquivos que, somados, não cabem não criam o processo"
   // O DFD não ocupa o espaço dos documentos de fora (ADR-106 do back-end).
   await page.getByRole("button", { name: "Remover tr-v2.pdf" }).click()
   await expect(page.getByText(/somam/)).toHaveCount(0)
-  await page.getByLabel("Arquivos do DFD").setInputFiles(PDF("dfd.pdf", 600 * 1024))
+  await page.getByLabel("Arquivos do processo").setInputFiles(PDF("dfd.pdf", 600 * 1024))
   await expect(page.getByText(/somam/)).toHaveCount(0)
   await expect(continuar).toBeEnabled()
   expect(criou).toBe(false)

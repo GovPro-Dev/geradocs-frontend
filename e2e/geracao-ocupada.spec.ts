@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
+import { comProcessoEDocumento, comSessao, melhorarComIa, processo, rota } from "./api"
 
 /**
  * A geração por IA e o clique duplo (ADR-067 do back-end).
@@ -68,9 +68,8 @@ test("o clique duplo manda um pedido só, e a recusa por geração em andamento 
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Necessidade descrita pela IA.")
 
   // O servidor ainda ocupado (outra aba, por exemplo): a tela diz o motivo e o texto fica.
-  page.once("dialog", (dialog) => dialog.accept())
-  await gerar.click()
+  await melhorarComIa(page, "Gerar de Novo")
   await expect(page.getByText(MENSAGEM)).toBeVisible()
   await expect(page.getByLabel("Descrição da Necessidade")).toHaveValue("Necessidade descrita pela IA.")
-  await expect(gerar).toBeEnabled()
+  await expect(page.getByRole("button", { name: "Melhorar com IA" })).toBeEnabled()
 })

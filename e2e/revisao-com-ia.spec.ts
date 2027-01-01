@@ -45,7 +45,7 @@ test("a revisão aponta a contradição, e o servidor a afasta com o motivo", as
   await page.getByLabel("Descrição da Necessidade").fill("Necessidade descrita pela secretaria.")
   await salvarSemAvancar(page)
   await page.getByRole("button", { name: /Revisão e Geração/ }).click()
-  await page.getByRole("button", { name: "Revisar o ETP" }).click()
+  await page.getByRole("button", { name: "Revisar com IA" }).click()
 
   await expect(page.getByText("A necessidade não diz qual serviço é afetado.")).toBeVisible()
   await page.getByRole("button", { name: "Não Se Aplica" }).click()
@@ -77,7 +77,9 @@ test("nos outros documentos, a revisão marca a sugestão e grava só a aceita",
   await salvarSemAvancar(page)
 
   await page.getByRole("button", { name: /Revisão e Geração/ }).click()
-  await page.getByRole("button", { name: "Revisar com IA" }).click()
+  // A revisão do documento inteiro é a ação de IA da etapa; seção a seção fica em Mais Opções (§216).
+  await page.getByRole("button", { name: "Mais Opções" }).click()
+  await page.getByRole("button", { name: "Melhorar com IA" }).click()
 
   // Só a seção escrita vai à revisão, com o texto dela e o modo declarado.
   await expect(page.getByText(/1 com sugestão/)).toBeVisible()
@@ -126,7 +128,9 @@ test("no celular, aceitar uma seção marca a outra como desatualizada, e refaze
     await salvarSemAvancar(page)
   }
   await page.goto(rota(`/processos/documento?id=${encodeURIComponent(processo.id)}&tipo=tr&etapa=revisao`))
-  await page.getByRole("button", { name: "Revisar com IA" }).click()
+  // A revisão do documento inteiro é a ação de IA da etapa; seção a seção fica em Mais Opções (§216).
+  await page.getByRole("button", { name: "Mais Opções" }).click()
+  await page.getByRole("button", { name: "Melhorar com IA" }).click()
   const obrigacoes = page.getByRole("article").filter({ hasText: "Obrigações da Contratada" })
   await expect(obrigacoes.locator("ins").filter({ hasText: "30 dias" })).toBeVisible()
   await page.getByRole("button", { name: "Aceitar" }).first().click()

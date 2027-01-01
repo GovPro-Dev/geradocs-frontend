@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { abrirBloco } from "./blocos"
 import { comProcessoEDocumento, comSessao, processo, rota } from "./api"
 
 /**
@@ -51,7 +52,7 @@ test("Editar Dados muda modalidade, responsável, natureza e contextos, e um Sal
 
   await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
   // Tudo é campo: status e modalidade em etiqueta, a movimentação com a hora.
-  await expect(page.getByText("Status", { exact: true })).toBeVisible()
+  await abrirBloco(page, "Dados da Contratação")
   await expect(page.getByText("Modalidade", { exact: true })).toBeVisible()
   await expect(page.getByText(/\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}/).first()).toBeVisible()
   // Nenhum campo tem edição própria: nem lápis na modalidade, nem nos contextos.

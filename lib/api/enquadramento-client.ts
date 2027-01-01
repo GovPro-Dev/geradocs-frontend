@@ -32,6 +32,8 @@ export interface CaminhoAnalisado {
 }
 
 export interface AnaliseDosCaminhos {
+  /** O texto analisado: a tela só mostra o caminho do pedido que está escrito. */
+  texto: string
   /** Ausente quando o texto não permite sugerir: falta o servidor dizer. */
   tipo?: TipoDaDemanda
   /** O tipo veio do texto, e o servidor ainda não o confirmou. */
@@ -58,6 +60,7 @@ export async function analisarCaminhos(necessidade: Necessidade): Promise<Analis
     }),
   })
   return {
+    texto: necessidade.texto,
     tipo: resposta.kind ?? undefined,
     tipoSugerido: resposta.kindSuggested,
     fornecedorUnico: resposta.soleSupplier ?? undefined,
@@ -73,4 +76,20 @@ export async function analisarCaminhos(necessidade: Necessidade): Promise<Analis
     conferencias: resposta.checks,
     recomendado: resposta.recommended ? modalidadeDaApi(resposta.recommended) : undefined,
   }
+}
+
+export interface TipoProposto {
+  /** Ausente quando nem as regras nem a IA reconhecem: o servidor escolhe na lista. */
+  tipo?: TipoDaDemanda
+  /** A IA propõe, e o servidor confirma; as regras só respondem o pedido claro. */
+  origem: components["schemas"]["DemandKindSuggestionResponse"]["source"]
+}
+
+/** O tipo da demanda pelo texto (decisão 214; ADR-227 do back-end): regras primeiro, IA de reserva. */
+export async function proporTipoDaDemanda(texto: string): Promise<TipoProposto> {
+  const resposta = await requisicaoProtegida<components["schemas"]["DemandKindSuggestionResponse"]>(
+    "/procurement-paths/kind-suggestion",
+    { method: "POST", body: JSON.stringify({ description: texto }) },
+  )
+  return { tipo: resposta.kind ?? undefined, origem: resposta.source }
 }

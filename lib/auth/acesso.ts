@@ -80,9 +80,9 @@ export interface ItemNav {
  * <p>Eram duas seções, "Principal" e "Configurações", com onze entradas para o
  * coordenador. O dashboard e a lista de processos viraram uma tela; timbre,
  * dados do órgão, normas e modelos, que são os padrões de cada órgão, viraram
- * outra; secretarias e usuários, que são as pessoas, uma terceira. Com seis
+ * outra; secretarias e usuários, que são as pessoas, uma terceira. Com cinco
  * entradas, a subdivisão deixou de ajudar. Primeiro o trabalho de todo dia,
- * depois o que o coordenador mantém, e por fim a conferência disso tudo.
+ * depois o que o coordenador mantém.
  */
 export function navegacao(perfil: PerfilAcesso): ItemNav[] {
   if (perfil === "admin_geral") {
@@ -92,20 +92,20 @@ export function navegacao(perfil: PerfilAcesso): ItemNav[] {
       { href: "/admin/servidores", label: "Servidores", icone: "servidores" },
     ]
   }
-  // O painel de prontidão (ADR-101) confere o que as telas do coordenador
-  // guardam; o servidor não mantém cadastro nenhum, mas vê o que falta ao órgão.
-  const prontidao: ItemNav = { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" }
   const trabalho: ItemNav[] = [
     { href: ROTA_PROCESSOS, label: "Processos", icone: "processos" },
     { href: "/documentos", label: "Documentos", icone: "documentos" },
   ]
-  if (perfil === "servidor") return [...trabalho, prontidao]
+  // O painel de prontidão (ADR-101) confere o que as telas do coordenador guardam. O servidor não mantém cadastro
+  // nenhum, mas vê o que falta ao órgão; para o coordenador ele é o topo dos Padrões do Órgão (decisão 220).
+  if (perfil === "servidor") {
+    return [...trabalho, { href: "/configuracoes/prontidao", label: "Prontidão do Órgão", icone: "prontidao" }]
+  }
   return [
     ...trabalho,
     { href: "/configuracoes/pca", label: "PCA", icone: "pca" },
     { href: ROTA_PADROES, label: "Padrões do Órgão", icone: "padroes" },
     { href: ROTA_EQUIPE, label: "Equipe", icone: "equipe" },
-    prontidao,
   ]
 }
 

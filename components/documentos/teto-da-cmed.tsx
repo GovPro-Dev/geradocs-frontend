@@ -202,11 +202,11 @@ function Formulario({
             placeholder="Ex: Losartana 50 mg, 30 comprimidos"
           />
         </FormField>
-        <FormField label="PMVG da Embalagem" required hint="Na alíquota de ICMS do seu estado.">
+        <FormField label="Preço Máximo da Embalagem" required hint="O PMVG da lista, na alíquota de ICMS do seu estado.">
           <MoneyInput
             value={formulario.precoDaEmbalagem}
             onChange={(precoDaEmbalagem) => trocar({ precoDaEmbalagem })}
-            ariaLabel="PMVG da Embalagem"
+            ariaLabel="Preço Máximo da Embalagem"
           />
         </FormField>
         <FormField label="Unidades na Embalagem" required hint="Na unidade do item: comprimido, ampola, frasco.">

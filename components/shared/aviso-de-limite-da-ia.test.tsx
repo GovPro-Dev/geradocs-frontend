@@ -49,9 +49,10 @@ describe("aviso de limite de IA", () => {
       </Providers>,
     )
 
-    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
 
     const aviso = await screen.findByRole("alertdialog", { name: "Limite de IA Atingido" })
     expect(aviso).toHaveAccessibleDescription(/limite de geração por IA do plano contratado/)
@@ -66,14 +67,16 @@ describe("aviso de limite de IA", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
 
     // O botão não desliga: tentar de novo abre o aviso de novo.
-    expect(screen.getByRole("button", { name: "Melhorar a redação" })).toBeEnabled()
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    expect(screen.getByRole("button", { name: "Escrever com IA" })).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "Escrever com IA" }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
     expect(await screen.findByRole("alertdialog", { name: "Limite de IA Atingido" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Entendi" }))
 
     // Com o limite renovado, o clique seguinte já funciona, sem recarregar a tela.
     renovar()
-    await userEvent.click(screen.getByRole("button", { name: "Melhorar a redação" }))
+    await userEvent.click(screen.getByRole("button", { name: "Escrever com IA" }))
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
     expect(await screen.findByRole("region", { name: "Sugestão de redação" })).toBeInTheDocument()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(pedidos()).toBe(3)
@@ -95,9 +98,10 @@ describe("aviso de limite de IA", () => {
       </Providers>,
     )
 
-    const botao = await screen.findByRole("button", { name: "Melhorar a redação" })
+    const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     await userEvent.click(botao)
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Melhorar a Redação/ }))
 
     expect(await screen.findByText("Já existe uma geração em andamento.")).toBeInTheDocument()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()

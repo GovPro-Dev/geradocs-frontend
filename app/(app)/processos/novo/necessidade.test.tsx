@@ -76,9 +76,20 @@ async function analisar(texto: string) {
   renderizar(<NovoProcesso />)
   await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })
   escrever(necessidade(), texto)
-  await userEvent.click(screen.getByRole("button", { name: "Analisar Caminhos" }))
+  await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
+  return screen.findByRole("region", { name: "Caminho Indicado" })
+}
+
+const verOutros = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: "Ver Outros Caminhos" }))
   return screen.findByRole("region", { name: "Caminhos Possíveis" })
 }
+
+/** As regras não reconhecem, e quem responde é a rota do tipo. */
+const comTipo = (kind: string | null, source: string) =>
+  servidor.use(
+    http.post(`${urlDaApi}/procurement-paths/kind-suggestion`, () => HttpResponse.json({ kind, source })),
+  )
 
 async function escolher(rotulo: string, opcao: string) {
   await userEvent.click(screen.getByRole("button", { name: rotulo }))
@@ -86,9 +97,93 @@ async function escolher(rotulo: string, opcao: string) {
 }
 
 describe("novo processo: a necessidade antes da modalidade", () => {
-  it("mostra os três grupos, a recomendação e as condições, e nada vem escolhido", async () => {
+  it("mostra um caminho com o motivo e um botão, e o resto fica em Ver Outros Caminhos", async () => {
     comAnalise()
-    const possiveis = await analisar("Veículos para a saúde")
+    const indicado = await analisar("Veículos para a saúde")
+    expect(indicado).toHaveTextContent("Pregão Eletrônico")
+    expect(indicado).toHaveTextContent("É o caminho dos bens comuns.")
+    expect(indicado).not.toHaveTextContent("Base de")
+    expect(screen.queryByRole("region", { name: "Caminhos Possíveis" })).not.toBeInTheDocument()
+    // Um botão só para seguir.
+    expect(screen.queryByRole("button", { name: /Continuar/ })).not.toBeInTheDocument()
+
+    await userEvent.click(within(indicado).getByRole("button", { name: /Seguir por Este Caminho/ }))
+    // O passo seguinte já vem preenchido, e a única secretaria também.
+    expect(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/)).toHaveValue("Veículos para a saúde")
+    expect(screen.getByPlaceholderText(/Modernização dos laboratórios/)).toHaveValue("Veículos para a saúde")
+    expect(screen.getByRole("radio", { name: "Bens" })).toBeChecked()
+    expect(screen.getByRole("button", { name: /Secretaria requisitante/ })).toHaveTextContent("Secretaria de Saúde")
+    expect(continuar()).toBeEnabled()
+  })
+
+  it("cria o processo simples em quatro cliques com uma secretaria só, e o texto novo refaz o que veio dele", async () => {
+    comAnalise()
+    let criado: Corpo = {}
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-processes`, async ({ request }) => {
+        criado = JSON.parse(await ((await request.formData()).get("dados") as Blob).text()) as Corpo
+        return HttpResponse.json(processoApi, { status: 201 })
+      }),
+    )
+    await analisar("Cadeiras por R$ 50 mil")
+    await userEvent.click(screen.getByRole("button", { name: /Seguir por Este Caminho/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
+    escrever(necessidade(), "Mesas por R$ 30 mil")
+    // Texto novo é pedido novo: o caminho do anterior sai da tela.
+    expect(screen.queryByRole("region", { name: "Caminho Indicado" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Seguir por Este Caminho/ }))
+    await userEvent.click(continuar())
+    await userEvent.click(await screen.findByRole("button", { name: /Criar Processo/ }))
+    await waitFor(() => expect(criado.objectDescription).toBe("Mesas por R$ 30 mil"))
+    expect(criado).toMatchObject({ estimatedValue: 30000, objectNature: "GOODS", modality: "ELECTRONIC_AUCTION" })
+  })
+
+  it("a IA propõe o tipo, e o caminho só aparece depois que o servidor confirma", async () => {
+    const pedidos = comAnalise((corpo) => (corpo.kind ? { ...COMPRA, kind: corpo.kind } : semCaminhos))
+    comTipo("PURCHASE", "AI")
+    renderizar(<NovoProcesso />)
+    await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })
+    escrever(necessidade(), "Os alunos sentam no chão")
+    await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
+    const confirmar = await screen.findByRole("region", { name: "Confirme o Tipo da Demanda" })
+    expect(confirmar).toHaveTextContent("Compra de bens")
+    expect(screen.queryByRole("region", { name: "Caminho Indicado" })).not.toBeInTheDocument()
+
+    await userEvent.click(within(confirmar).getByRole("button", { name: "Sim, É Isso" }))
+    expect(await screen.findByRole("region", { name: "Caminho Indicado" })).toBeInTheDocument()
+    expect(pedidos.at(-1)).toMatchObject({ kind: "PURCHASE" })
+  })
+
+  it("a proposta recusada abre a lista curta, com os outros tipos num botão", async () => {
+    comAnalise((corpo) => (corpo.kind ? { ...COMPRA, kind: corpo.kind } : semCaminhos))
+    comTipo("PURCHASE", "AI")
+    renderizar(<NovoProcesso />)
+    await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })
+    escrever(necessidade(), "Os carros velhos do pátio")
+    await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Não, Escolher Outro" }))
+    const lista = screen.getByRole("region", { name: "Escolha o Tipo da Demanda" })
+    expect(within(lista).queryByRole("button", { name: /Venda ou outra/ })).not.toBeInTheDocument()
+    await userEvent.click(within(lista).getByRole("button", { name: "Ver Outros Tipos" }))
+    await userEvent.click(within(lista).getByRole("button", { name: /Venda ou outra/ }))
+    expect(await screen.findByText("Venda ou outra alienação de bens do órgão")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Escolha o Tipo da Demanda" })).not.toBeInTheDocument()
+  })
+
+  it("a rota do tipo fora do ar não trava: valem as regras", async () => {
+    comAnalise()
+    servidor.use(
+      http.post(`${urlDaApi}/procurement-paths/kind-suggestion`, () => HttpResponse.json({}, { status: 500 })),
+    )
+    expect(await analisar("Cadeiras")).toBeInTheDocument()
+  })
+
+  it("os outros caminhos trazem os três grupos, os artigos, as condições e as conferências", async () => {
+    comAnalise()
+    await analisar("Veículos para a saúde")
+    const possiveis = await verOutros()
 
     expect(within(possiveis).getByRole("button", { name: /Pregão Eletrônico/ })).toHaveTextContent(
       "É o caminho dos bens comuns. Base de ELECTRONIC_AUCTION.",
@@ -98,15 +193,13 @@ describe("novo processo: a necessidade antes da modalidade", () => {
     expect(within(condicao).getByText("Junte o atestado de exclusividade.")).toBeInTheDocument()
     const inadequados = screen.getByRole("region", { name: "Caminhos Inadequados" })
     expect(within(inadequados).getAllByRole("button")).toHaveLength(2)
-    expect(screen.getByText(/Recomendado: Pregão Eletrônico/)).toBeInTheDocument()
     expect(screen.getByText("Verifique se uma ata vigente já atende.")).toBeInTheDocument()
-    expect(screen.getByText(/Sugerido pelo que você escreveu/)).toBeInTheDocument()
-    expect(continuar()).toBeDisabled()
 
-    await userEvent.click(within(possiveis).getByRole("button", { name: /Pregão Eletrônico/ }))
-    await userEvent.click(continuar())
-    // A necessidade escrita é o Objeto da Demanda do processo.
-    expect(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/)).toHaveValue("Veículos para a saúde")
+    // Outro caminho escolhido fica à vista, com o Continuar de sempre.
+    await userEvent.click(within(condicao).getByRole("button", { name: /Inexigibilidade/ }))
+    expect(continuar()).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "Ocultar Outros Caminhos" }))
+    expect(screen.queryByRole("region", { name: "Caminhos Possíveis" })).not.toBeInTheDocument()
   })
 
   it("cada resposta refaz a análise, com os números que o servidor informou", async () => {
@@ -116,7 +209,10 @@ describe("novo processo: a necessidade antes da modalidade", () => {
     await analisar("Veículos")
     expect(pedidos).toEqual([{ description: "Veículos" }])
 
+    await userEvent.click(screen.getByRole("button", { name: "Trocar o tipo da demanda" }))
+    expect(screen.getByText(/Sugerido pelo que você escreveu/)).toBeInTheDocument()
     await escolher("Tipo da demanda", "Compra de bens")
+    await verOutros()
     await escolher("Especificação usual de mercado", "Sim")
     await escolher("Fornecedor único", "Não")
     const [valor, gasto] = screen.getAllByPlaceholderText("0,00")
@@ -133,13 +229,14 @@ describe("novo processo: a necessidade antes da modalidade", () => {
       }),
     )
     // As perguntas respondidas continuam na tela, para mudar a resposta.
-    expect(await screen.findByText(/Nenhum caminho pode ser recomendado ainda/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum caminho pode ser indicado ainda/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Fornecedor único" })).toHaveTextContent("Não")
   })
 
   it("o fornecedor único dito no texto já vem respondido", async () => {
     comAnalise(() => ({ ...COMPRA, soleSupplier: true, questions: [] }))
     await analisar("Produto de fornecedor exclusivo")
+    await verOutros()
     expect(screen.getByRole("button", { name: "Fornecedor único" })).toHaveTextContent("Sim")
   })
 
@@ -147,14 +244,14 @@ describe("novo processo: a necessidade antes da modalidade", () => {
     comAnalise((corpo) => (corpo.kind ? COMPRA : semCaminhos))
     renderizar(<NovoProcesso />)
     await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })
-    expect(screen.getByRole("button", { name: "Analisar Caminhos" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Ver o Caminho" })).toBeDisabled()
     escrever(necessidade(), "Atender a secretaria")
-    await userEvent.click(screen.getByRole("button", { name: "Analisar Caminhos" }))
-    expect(await screen.findByText(/O texto não deixa claro/)).toBeInTheDocument()
-    expect(screen.queryByRole("region", { name: "Caminhos Possíveis" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
+    const lista = await screen.findByRole("region", { name: "Escolha o Tipo da Demanda" })
+    expect(screen.queryByRole("region", { name: "Caminho Indicado" })).not.toBeInTheDocument()
 
-    await escolher("Tipo da demanda", "Compra de bens")
-    expect(await screen.findByRole("region", { name: "Caminhos Possíveis" })).toBeInTheDocument()
+    await userEvent.click(within(lista).getByRole("button", { name: "Compra de bens" }))
+    expect(await screen.findByRole("region", { name: "Caminho Indicado" })).toBeInTheDocument()
   })
 
   it("o caminho inadequado pede justificativa, que vai com o processo", async () => {
@@ -167,6 +264,7 @@ describe("novo processo: a necessidade antes da modalidade", () => {
       }),
     )
     await analisar("Notebooks")
+    await verOutros()
     await userEvent.click(screen.getByRole("button", { name: /Concorrência/ }))
     const aviso = await screen.findByRole("region", { name: "Caminho Inadequado" })
     expect(aviso).toHaveTextContent("Bem comum vai a pregão.")
@@ -175,8 +273,6 @@ describe("novo processo: a necessidade antes da modalidade", () => {
 
     escrever(within(aviso).getByRole("textbox"), " O parecer jurídico pede. ")
     await userEvent.click(continuar())
-    await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
-    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Saúde" }))
     escrever(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Notebooks da saúde")
     await userEvent.click(continuar())
     await userEvent.click(await screen.findByRole("button", { name: /Criar Processo/ }))
@@ -210,6 +306,7 @@ describe("novo processo: a necessidade antes da modalidade", () => {
   it("leilão para comprar não avança nem com justificativa", async () => {
     comAnalise()
     await analisar("Aquisição de veículos")
+    await verOutros()
     await userEvent.click(screen.getByRole("button", { name: /Leilão/ }))
     expect(await screen.findByText(/O leilão serve para o órgão vender bens/)).toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Caminho Inadequado" })).not.toBeInTheDocument()
@@ -222,7 +319,7 @@ describe("novo processo: a necessidade antes da modalidade", () => {
     renderizar(<NovoProcesso />)
     await screen.findByRole("heading", { name: "O Que o Órgão Precisa?" })
     escrever(necessidade(), "Notebooks")
-    await userEvent.click(screen.getByRole("button", { name: "Analisar Caminhos" }))
+    await userEvent.click(screen.getByRole("button", { name: "Ver o Caminho" }))
     expect(await screen.findByText(/Não foi possível analisar os caminhos agora/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Concorrência/ }))
     expect(continuar()).toBeEnabled()

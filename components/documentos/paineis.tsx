@@ -9,11 +9,9 @@ import {
   InfoBanner,
   SectionBlock,
 } from "@/components/ui"
-import { IconFileText } from "@/components/ui/icons"
 import { CaminhosDaSecao, dadosDoProcesso } from "@/components/documentos/caminhos-da-secao"
 import { CampoDaSecao } from "@/components/documentos/campo-da-secao"
 import { InlineSpinner } from "@/components/shared/estados"
-import { LeiturasDaAtaGuardadas } from "@/components/documentos/leitura-da-ata-na-alternativa"
 import { RevisaoDaAta } from "@/components/documentos/revisao-da-ata"
 import { ValorPreliminar } from "@/components/shared/valor-preliminar"
 import { useToast } from "@/components/shared/providers"
@@ -46,6 +44,7 @@ import { documentoSemOrcamento, TEXTO_DO_ORCAMENTO_SIGILOSO } from "@/lib/domini
 import { tabelaEmTexto } from "@/lib/dominio/tabela"
 import { rotuloDaUnidade } from "@/lib/dominio/unidades"
 import { formatBRL, formatNumeroBR, formatPrecoUnitario, parseValorBR, SEM_VALOR } from "@/lib/format"
+import { focoNaRolagem } from "@/lib/navegador/foco-na-rolagem"
 import type { PainelSecao, Processo, SecaoDocumento, TipoDocumento } from "@/lib/types"
 
 /**
@@ -118,7 +117,7 @@ function PainelNecessidade({
   const temBase = processo.data != null && registrados.length > 0
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       <div className="flex flex-col gap-3">
         <FormField label="Descrição da Necessidade" required>
           <CampoDaSecao
@@ -228,7 +227,7 @@ function PainelQuantidades({
     consolidacao.isSuccess && !consolidacao.isFetching && alternativas.isSuccess && !alternativas.isFetching
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       {consolidacao.isPending ? (
         <InlineSpinner label="Somando o que as secretarias pediram..." />
       ) : consolidacao.isError ? (
@@ -296,7 +295,7 @@ function PainelQuantidades({
 /** O que cada secretaria pediu e o total por item. */
 function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div ref={focoNaRolagem} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-ice">
@@ -313,7 +312,7 @@ function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
                 {item.descricao}
                 {item.codigoCatalogo && (
                   <span className="block font-mono text-2xs font-normal text-text-muted">
-                    CATMAT/CATSER {item.codigoCatalogo}
+                    Código do catálogo {item.codigoCatalogo}
                   </span>
                 )}
               </td>
@@ -631,7 +630,7 @@ function PainelValor({
   }
 
   return (
-    <SectionBlock title={secao.titulo} hint={secao.hint ?? ""}>
+    <SectionBlock hint={secao.hint ?? ""}>
       {erroDosItens ? (
         // A consulta em erro não é demanda vazia: a tela não diz que o processo não tem itens.
         <InfoBanner tone="warning">
@@ -951,47 +950,36 @@ export function memoriaDoValor(
  * Adesão a Ata de Registro de Preços — acompanha o Levantamento de Mercado
  * (Art. 18, § 1º, V), onde a adesão é avaliada como alternativa de solução.
  */
-export function PainelATA({ processoId }: { processoId: string }) {
-  const [aberto, setAberto] = useState(false)
+export function PainelATA({ processoId, onFechar }: { processoId: string; onFechar: () => void }) {
   const [ataFile, setATAFile] = useState<string | null>(null)
   const [ataArquivo, setATAArquivo] = useState<File | null>(null)
 
   return (
-    <div className="mt-5">
-      <div className="on-dark flex flex-wrap items-start gap-4 rounded-card px-5 py-4.5 gradient-panel">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-on-dark-electric-chip text-electric">
-          <IconFileText size={18} />
-        </span>
-        <div className="flex-1">
-          <div className="mb-1 font-display text-md font-bold text-on-dark">A solução proposta é Adesão de ATA?</div>
-          <p className="m-0 text-base text-on-dark-65">
-            Anexe a ATA para a IA ler e apontar o que ela diz. Para procurar uma, use Buscar Atas e Compras Anteriores,
-            abaixo. A escolha é sua.
+    <div className="border-t border-border pt-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <h4 className="m-0 font-display text-md font-bold text-text-1">Aderir a uma Ata</h4>
+          <p className="m-0 mt-1 text-sm text-text-3">
+            A IA lê a ata, compara com os itens do processo, e a alternativa é criada com o que você conferir. Ainda não
+            tem uma? Use Buscar Compras Parecidas.
           </p>
         </div>
-        <Button size="sm" onClick={() => setAberto(!aberto)}>
-          {aberto ? "Fechar" : "Anexar ATA"}
+        <Button size="sm" variant="ghost" onClick={onFechar}>
+          Fechar
         </Button>
       </div>
-
-      {aberto && (
-        <div className="mt-2.5 rounded-card border border-border bg-surface px-5.5 py-5">
-          <h4 className="m-0 mb-1 font-display text-md font-bold text-text-1">Leitura da Ata de Registro de Preços</h4>
-          <FormField label="Anexar ATA" required>
-            <div>
-              <FileUpload
-                file={ataFile}
-                onChange={setATAFile}
-                onArquivo={setATAArquivo}
-                placeholder="Clique para selecionar a ATA (PDF ou DOCX)"
-                accept=".pdf,.docx"
-              />
-              <RevisaoDaAta processoId={processoId} arquivo={ataArquivo} />
-            </div>
-          </FormField>
+      <FormField label="Anexar ATA" required>
+        <div>
+          <FileUpload
+            file={ataFile}
+            onChange={setATAFile}
+            onArquivo={setATAArquivo}
+            placeholder="Clique para selecionar a ATA (PDF ou DOCX)"
+            accept=".pdf,.docx"
+          />
+          <RevisaoDaAta processoId={processoId} arquivo={ataArquivo} onGuardada={onFechar} />
         </div>
-      )}
-      <LeiturasDaAtaGuardadas processoId={processoId} />
+      </FormField>
     </div>
   )
 }

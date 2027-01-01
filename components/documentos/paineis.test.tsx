@@ -164,7 +164,7 @@ describe("painel de quantidades", () => {
     const { setRascunho } = renderizarPainel("quantidades")
 
     // O código aparece também na tabela do painel, sob o nome do item.
-    expect(await screen.findByText("CATMAT/CATSER 461777")).toBeInTheDocument()
+    expect(await screen.findByText("Código do catálogo 461777")).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
 
     const texto = setRascunho.mock.calls[0]?.[0] as string
@@ -897,9 +897,9 @@ describe("o mesmo painel em outros documentos", () => {
       />,
     )
 
-    // O painel se rotula pela seção que o hospeda: no TR e na Cotação ele não
-    // pode anunciar o inciso do ETP.
-    expect(await screen.findByText(titulo)).toBeInTheDocument()
+    // Quem dá o título é o cabeçalho do editor: no TR e na Cotação o painel não
+    // pode anunciar o do ETP.
+    expect(screen.queryByText(TITULOS.valor)).not.toBeInTheDocument()
     expect(
       await screen.findByRole("button", { name: "Fonte de pesquisa de preços" }),
     ).toBeInTheDocument()
@@ -921,7 +921,9 @@ describe("o mesmo painel em outros documentos", () => {
       />,
     )
 
-    expect(await screen.findByText("Definição do Objeto")).toBeInTheDocument()
+    // O título é do cabeçalho do editor (decisão 212); o painel não anuncia o do ETP.
+    expect(await screen.findByRole("textbox", { name: /Memória de Cálculo/ })).toBeInTheDocument()
+    expect(screen.queryByText(TITULOS.quantidades)).not.toBeInTheDocument()
   })
 })
 

@@ -39,6 +39,14 @@ describe("a Conferência do Processo (§179)", () => {
     )
   })
 
+  it("junta quem diz o mesmo valor (§222)", async () => {
+    const base = divergenciaApi()
+    const lado = (documentType: string, value: string) => ({ ...base.statements[0]!, documentType, value })
+    comDivergencias([{ ...base, statements: [lado("TR", "R$ 10,00"), lado("TR", "R$ 10,00"), lado("ETP", "R$ 8,00"), lado("EDITAL", "R$ 8,00")] }])
+    renderizar(<ConferenciaDoProcesso processoId={PROCESSO} />)
+    expect(await screen.findByText(/: TR: R\$ 10,00 · ETP e Edital: R\$ 8,00\./)).toBeInTheDocument()
+  })
+
   it("justifica com um motivo pronto, e a linha fica resolvida", async () => {
     const gravadas = comDivergencias([divergenciaApi()])
     renderizar(<ConferenciaDoProcesso processoId={PROCESSO} />)

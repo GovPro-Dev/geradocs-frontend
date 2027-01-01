@@ -68,14 +68,14 @@ describe("a norma dita em frase", () => {
   })
 
   it("o motivo só é dito quando explica por que a norma vale", () => {
-    expect(fraseDoMotivo(norma())).toBe("O órgão ainda não escolheu a norma: vale a IN 65.")
+    expect(fraseDoMotivo(norma())).toBe("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")
     expect(fraseDoMotivo(norma({ reason: "CONFIGURED" }))).toBeNull()
     expect(fraseDoMotivo(norma({ reason: "UNION_TRANSFER" }))).toContain("art. 1º, § 2º")
     expect(fraseDoMotivo(norma({ reason: "REGULATION_NOT_IN_FORCE", regulationCitation: "Decreto nº 10/2025" }))).toBe(
-      "Decreto nº 10/2025 não está mais em vigor: vale a IN 65 até o órgão escolher outra norma.",
+      "Decreto nº 10/2025 não está mais em vigor: vale a Instrução Normativa 65 até o órgão escolher outra norma.",
     )
     expect(fraseDoMotivo(norma({ reason: "REGULATION_NOT_IN_FORCE" }))).toBe(
-      "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma.",
+      "A norma escolhida saiu do acervo: vale a Instrução Normativa 65 até o órgão escolher outra norma.",
     )
     const substituida = { reason: "REGULATION_REPLACED", regulationCitation: "Decreto nº 10/2026" }
     expect(fraseDoMotivo(norma({ ...substituida, replacedCitation: "Decreto nº 9/2023" }))).toBe(

@@ -22,7 +22,8 @@ vi.mock("@/components/shared/providers", async (importOriginal) => ({
  * secretaria (é dela que sai a lotação do processo), então a saída não é
  * liberar o passo: é dizer de quem é a próxima ação.
  */
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
 
 const ORGANIZACAO = sessaoServidor.organization.id
 
@@ -349,6 +350,7 @@ describe("novo processo: o número no órgão", () => {
   it("acima de 60 caracteres, diz o limite e não segue", async () => {
     await preencherIdentificacao()
     await userEvent.type(screen.getByLabelText("Número do Processo no Órgão"), "9".repeat(61))
+    await userEvent.tab()
 
     expect(screen.getByText("O número do processo no órgão tem até 60 caracteres.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
@@ -408,7 +410,9 @@ describe("novo processo: o digitado e não criado (decisão 150)", () => {
     renderizar(<NovoProcesso />)
     await userEvent.click(await screen.findByRole("button", { name: "Descartar o recuperado" }))
     expect(screen.queryByText("Recuperamos o que você digitou aqui e não salvou.")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
+    // Sem necessidade escrita nem caminho, só há o que escrever e o que analisar.
+    expect(screen.queryByRole("button", { name: /Continuar/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ver o Caminho" })).toBeDisabled()
     expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
   })
 })
@@ -442,5 +446,65 @@ describe("novo processo: o duplo clique", () => {
 
     fireEvent.click(criar)
     await waitFor(() => expect(pedidos).toBe(2))
+  })
+})
+
+describe("novo processo: a tela não abre com erro", () => {
+  const secretaria = { id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }
+  const descricao = () => screen.getByPlaceholderText(/Modernização dos laboratórios/)
+
+  it("ao chegar, nada em vermelho: uma linha diz o que falta preencher", async () => {
+    // Com uma só, a secretaria já viria escolhida (decisão 214).
+    comSecretarias([secretaria, { id: "02753761-6201-45f7-a9d9-2a1abf6d4f3d", name: "Secretaria de Obras" }])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+
+    expect(screen.queryByText(/para continuar\.$/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText("Falta preencher: Secretaria Requisitante, Descrição do Processo e DFD ou Objeto da Demanda."),
+    ).toBeVisible()
+    expect(screen.getByRole("button", { name: /Continuar/ })).toBeDisabled()
+  })
+
+  it("o campo deixado em branco avisa só depois que a pessoa sai dele", async () => {
+    comSecretarias([secretaria])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+
+    await userEvent.click(descricao())
+    expect(screen.queryByText("Informe a descrição do processo para continuar.")).not.toBeInTheDocument()
+    await userEvent.tab()
+    expect(screen.getByText("Informe a descrição do processo para continuar.")).toBeInTheDocument()
+    await userEvent.type(descricao(), "Mesas para a sede")
+    expect(screen.queryByText("Informe a descrição do processo para continuar.")).not.toBeInTheDocument()
+  })
+
+  it("o resumo mostra só o que já foi preenchido", async () => {
+    comSecretarias([secretaria])
+    renderizar(<NovoProcesso />)
+    await screen.findByText("Gerado na criação")
+    expect(screen.queryByText("Não definido")).not.toBeInTheDocument()
+    expect(screen.queryByText("Descrição", { selector: "dt" })).not.toBeInTheDocument()
+
+    await irParaIdentificacao()
+    await userEvent.type(descricao(), "Mesas para a sede")
+    expect(screen.getByText("Descrição", { selector: "dt" }).nextElementSibling).toHaveTextContent("Mesas para a sede")
+  })
+})
+
+describe("novo processo: depois de criar", () => {
+  it("a pessoa cai dentro do processo criado, e não na lista", async () => {
+    servidor.use(http.post(`${urlDaApi}/procurement-processes`, () => HttpResponse.json(processoApi, { status: 201 })))
+    comSecretarias([{ id: "02753761-6201-45f7-a9d9-2a1abf6d4f3c", name: "Secretaria de Meio Ambiente" }])
+    renderizar(<NovoProcesso />)
+    await irParaIdentificacao()
+    await userEvent.click(screen.getByRole("button", { name: /Secretaria requisitante/ }))
+    await userEvent.click(await screen.findByRole("option", { name: "Secretaria de Meio Ambiente" }))
+    await userEvent.type(screen.getByPlaceholderText(/Modernização dos laboratórios/), "Reforma da escola")
+    await userEvent.type(screen.getByPlaceholderText(/Aquisição de 150 microcomputadores/), "Reforma")
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/ }))
+    push.mockClear()
+    await userEvent.click(await screen.findByRole("button", { name: /Criar Processo/ }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/processos/detalhe?id=${processoApi.id}`))
   })
 })

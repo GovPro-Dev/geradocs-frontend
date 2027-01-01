@@ -88,7 +88,7 @@ test("os endereços antigos levam o coordenador à seção que os substituiu (§
     ["/modelos", /\/configuracoes\/orgao\/?#modelos$/, "Modelos"],
     ["/normas", /\/configuracoes\/orgao\/?#normas$/, "Normas"],
     ["/configuracoes/timbre", /\/configuracoes\/orgao\/?#timbre$/, "Timbre"],
-    ["/configuracoes", /\/configuracoes\/orgao\/?$/, "Timbre"],
+    ["/configuracoes", /\/configuracoes\/orgao\/?$/, "Prontidão"],
     ["/configuracoes/secretarias", /\/configuracoes\/equipe\/?#secretarias$/, "Secretarias"],
     ["/configuracoes/usuarios", /\/configuracoes\/equipe\/?#usuarios$/, "Usuários"],
   ] as const) {

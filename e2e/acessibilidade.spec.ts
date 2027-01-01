@@ -1,5 +1,6 @@
+import { abrirBloco } from "./blocos"
 import AxeBuilder from "@axe-core/playwright"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import {
   comNormasGerais,
@@ -63,6 +64,10 @@ async function violacoesGraves(page: Parameters<typeof AxeBuilder>[0]["page"]) {
   // (2 em 110 execuções, já antes do §85).
   await expect(page).toHaveTitle(/GeraDocs/)
   await page.waitForLoadState("networkidle")
+  // A cor de um atalho no meio da transição não é a cor dele.
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)),
+  )
   const { violations } = await new AxeBuilder({ page }).analyze()
   return violations
     .filter((violacao) => graves.includes(violacao.impact ?? ""))
@@ -148,7 +153,10 @@ test("a análise da necessidade, com os três grupos e o caminho inadequado, nã
   )
   await page.goto(rota("/processos/novo"))
   await page.getByLabel("Necessidade").fill("Notebooks para as escolas")
-  await page.getByRole("button", { name: "Analisar Caminhos" }).click()
+  await page.getByRole("button", { name: "Ver o Caminho" }).click()
+  await expect(page.getByRole("region", { name: "Caminho Indicado" })).toBeVisible()
+  expect(await violacoesGraves(page)).toEqual([])
+  await page.getByRole("button", { name: "Ver Outros Caminhos" }).click()
   await expect(page.getByRole("region", { name: "Caminhos Possíveis" })).toBeVisible()
   await page.getByRole("button", { name: /Concorrência/ }).click()
   await expect(page.getByRole("region", { name: "Caminho Inadequado" })).toBeVisible()
@@ -169,13 +177,17 @@ test("os documentos da incorporação, com versões, DFDs e avisos, não têm vi
   await page.getByRole("button", { name: /Pregão Eletrônico/ }).click()
   await page.getByRole("button", { name: /Continuar/ }).click()
   const pdf = (nome: string) => ({ name: nome, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") })
-  await page.getByLabel("Arquivos do DFD").setInputFiles(pdf("dfd.pdf"))
-  await page.getByLabel("Arquivos do TR").setInputFiles([pdf("tr-v1.pdf"), pdf("tr-v2.pdf")])
+  await page.getByLabel("Arquivos do processo").setInputFiles(pdf("dfd.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles([pdf("tr-v1.pdf"), pdf("tr-v2.pdf")])
   // As datas fora de ordem trazem o aviso com o botão de ordenar.
+  await page.getByRole("button", { name: "Informar Data, Autor e Nº de tr-v1.pdf" }).click()
   await page.getByRole("listitem", { name: "TR, versão 1 de 2: tr-v1.pdf" }).getByLabel("Data do Documento").fill("2025-06-01")
+  await page.getByRole("button", { name: "Informar Data, Autor e Nº de tr-v2.pdf" }).click()
   await page.getByRole("listitem", { name: "TR, versão 2 de 2: tr-v2.pdf" }).getByLabel("Data do Documento").fill("2025-01-01")
   await expect(page.getByRole("button", { name: "Ordenar pela Data" })).toBeVisible()
-  await page.getByLabel("Arquivos do Aviso").setInputFiles(pdf("aviso.pdf"))
+  await page.getByLabel("Arquivos do processo").setInputFiles([pdf("aviso.pdf"), pdf("scan0001.pdf")])
+  await expect(page.getByRole("region", { name: "Escolha o Tipo" })).toBeVisible()
+  await page.getByRole("button", { name: "Escolher os Documentos do Processo" }).click()
 
   expect(await violacoesGraves(page)).toEqual([])
 })
@@ -190,9 +202,16 @@ test("a conferência da divisão do documento feito fora não tem violação gra
 test("a etapa final com avisos do texto e de coerência não tem violação grave", async ({ page }) => {
   await comAvisos(page)
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=etp&etapa=revisao`))
-  await expect(page.getByRole("heading", { name: "Avisos de Coerência (1)" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /^O Que Conferir no Documento/ })).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
 })
+
+/** Abre as seções recolhidas dos Padrões do Órgão. */
+async function abrirSecoes(page: Page) {
+  for (const nome of ["Timbre", "Dados do Órgão", "Normas", "Modelos"]) {
+    await page.getByRole("button", { name: nome, exact: true }).click()
+  }
+}
 
 const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } }
 
@@ -210,14 +229,18 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   await page.goto(rota("/configuracoes/orgao"))
 
   await expect(page.getByRole("heading", { level: 1, name: "Padrões do Órgão" })).toBeVisible()
+  // As seções nascem recolhidas (§220): com todas abertas, a varredura passa por tudo.
+  expect(await violacoesGraves(page)).toEqual([])
+  await abrirSecoes(page)
   // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
   await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
   await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
   await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
   await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
-  // As quatro seções, na ordem pedida: o timbre, os dados, as normas e os modelos.
+  // As seções, na ordem pedida: a prontidão, o timbre, os dados, as normas e os modelos.
   await expect(page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link")).toHaveText([
+    "Prontidão",
     "Timbre",
     "Dados do Órgão",
     "Normas",
@@ -237,7 +260,7 @@ test("os padrões do órgão com a norma da pesquisa de preços em erro não tê
     r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
   )
   await page.route("**/api/v1/price-search/research-norm", (r) => r.abort())
-  await page.goto(rota("/configuracoes/orgao"))
+  await page.goto(rota("/configuracoes/orgao#normas"))
 
   await expect(page.getByText("Não foi possível ler a norma da pesquisa de preços.")).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
@@ -261,6 +284,7 @@ test("no alto das páginas com seções, as linhas coincidem com as do menu late
 
   // Rolada, a navegação fica na altura do logo.
   await page.goto(rota("/configuracoes/orgao"))
+  await abrirSecoes(page)
   await expect(page.getByRole("button", { name: "Salvar Cabeçalho e Rodapé" })).toBeVisible()
   await page.locator("main").evaluate((area) => area.scrollTo(0, 400))
   await expect.poll(() => fim("main nav")).toBeCloseTo(await fim("aside > div:nth-child(1)"), 0)
@@ -353,6 +377,52 @@ test("o detalhe do processo não tem violação grave", async ({ page }) => {
   await comSessao(page)
   await comProcessoEDocumento(page)
   await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("o detalhe do processo com os blocos abertos não tem violação grave", async ({ page }) => {
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+  await abrirBloco(page, "Dados da Contratação")
+  await abrirBloco(page, "Demanda Consolidada")
+  await abrirBloco(page, "Outras Peças dos Autos")
+
+  expect(await violacoesGraves(page)).toEqual([])
+})
+
+test("no celular, a tabela larga da demanda recebe foco do teclado para rolar (§221)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await comSessao(page)
+  await comProcessoEDocumento(page)
+  const secretarias = ["Educação", "Saúde", "Obras"]
+  const item = { id: "item-1", description: "Papel sulfite A4", unit: "RESMA", total: 90, summable: true, catalogCode: null }
+  await page.route("**/api/v1/procurement-processes/*/dfds", (r) =>
+    r.fulfill({
+      json: secretarias.map((departmentName, i) => ({
+        id: `dfd-${i}`, fileName: `dfd-${i}.pdf`, departmentName, departmentId: `s-${i}`, submittedAt: "2026-08-10T10:00:00-03:00",
+        items: [{ description: item.description, unit: item.unit, quantity: 30, catalogCode: null }],
+        file: null, expectedCompletionDate: null, problemDescription: null,
+      })),
+    }),
+  )
+  await page.route("**/api/v1/procurement-processes/*/demand-consolidation", (r) =>
+    r.fulfill({
+      json: {
+        items: [{ ...item, byDepartment: secretarias.map((departmentName) => ({ departmentName, quantity: 30, unit: item.unit })) }],
+        incongruences: [],
+      },
+    }),
+  )
+  await page.goto(rota(`/processos/detalhe?id=${encodeURIComponent(processo.id)}`))
+  await abrirBloco(page, "Demanda Consolidada")
+  const areas = page.locator("main .overflow-x-auto:has(table)")
+  await expect(areas.first()).toBeVisible()
+  const semFoco = await areas.evaluateAll(
+    (todas) => todas.filter((a) => a.scrollWidth > a.clientWidth && a.getAttribute("tabindex") !== "0" && !a.querySelector("a,button,input")).length,
+  )
+  expect(semFoco).toBe(0)
 
   expect(await violacoesGraves(page)).toEqual([])
 })
