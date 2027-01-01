@@ -100,7 +100,7 @@ export function Input({
   autoFocus?: boolean
 }) {
   const rotulo = useRotuloDoCampo(ariaLabel)
-  const disabledCls = disabled ? "cursor-not-allowed bg-ice text-text-3" : ""
+  const disabledCls = disabled ? "cursor-not-allowed disabled:bg-ice text-text-3" : ""
   if (prefix) {
     return (
       <div className="relative">

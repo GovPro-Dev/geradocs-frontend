@@ -218,7 +218,7 @@ describe("normas do órgão", () => {
 
     comNormas([])
     renderizar(<NormasDoOrgao />)
-    expect(await screen.findByText(/Nenhuma norma cadastrada/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhuma norma própria cadastrada/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Lei 14.133 já incluída" })).toBeInTheDocument()
   })
 

@@ -2749,3 +2749,10 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 
 - **O bloco Dados do Órgão** (número de servidores e média de processos por mês) sai dos Padrões do Órgão, e o item dele, dos opcionais da Prontidão. Pedia trabalho ao coordenador, com asterisco de obrigatório, e não mudava nada no sistema.
 - **O que já foi preenchido fica no banco.** A API continua igual (ADR-097 do back-end); só a tela deixou de usá-la.
+
+## 227. Normas mais claras (01/01/2027)
+
+- **Dois quadros, dois nomes.** A norma da pesquisa de preços "já vem com o GeraDocs e vale até o órgão escolher outra norma". Abaixo, o título "Normas do Órgão" separa o acervo próprio, e a lista vazia diz "Nenhuma norma própria cadastrada", numa linha.
+- **"Só a Lei nº 14.133/2021" vira "Lei nº 14.133/2021"**, como a API já escrevia.
+- **Validade da pesquisa:** o check "Sem prazo próprio" desabilita o campo. Desmarcado, os meses são obrigatórios. O que vai à API não muda.
+- **Aprovação da autoridade** ganha rótulo e moldura, como os outros campos.

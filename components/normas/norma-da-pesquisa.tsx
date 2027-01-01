@@ -97,6 +97,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
   )
   const [tentou, setTentou] = useState(false)
   const aprovacaoId = useId()
+  const semPrazoId = useId()
 
   // Só norma em vigor que não seja jurisprudência: é o que o servidor da API aceita.
   const disponiveis = (normas.data ?? []).filter((n) => n.vigente && n.especie !== "JURISPRUDENCE")
@@ -188,28 +189,44 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
               />
               {tentou && erros.mesesDoOrcamento && <ValidationMsg type="error" msg={erros.mesesDoOrcamento} />}
             </FormField>
-            <FormField label="Validade da pesquisa, em meses">
-              <Input
-                value={formulario.mesesDeValidade}
-                onChange={(e) => alterar("mesesDeValidade", e.target.value)}
-                inputMode="numeric"
-                ariaLabel="Validade da pesquisa, em meses"
-                placeholder="Em branco, sem prazo próprio"
-              />
+            <FormField label="Validade da pesquisa, em meses" required={!formulario.semPrazoProprio}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="min-w-36 flex-1">
+                  <Input
+                    value={formulario.semPrazoProprio ? "" : formulario.mesesDeValidade}
+                    onChange={(e) => alterar("mesesDeValidade", e.target.value)}
+                    inputMode="numeric"
+                    ariaLabel="Validade da pesquisa, em meses"
+                    placeholder={formulario.semPrazoProprio ? "Não se aplica" : "Ex.: 6"}
+                    disabled={formulario.semPrazoProprio}
+                  />
+                </div>
+                <label htmlFor={semPrazoId} className="flex cursor-pointer items-center gap-2 text-base text-text-1">
+                  <Checkbox
+                    id={semPrazoId}
+                    checked={formulario.semPrazoProprio}
+                    onChange={(marcada) => alterar("semPrazoProprio", marcada)}
+                  />
+                  Sem prazo próprio
+                </label>
+              </div>
               {tentou && erros.mesesDeValidade && <ValidationMsg type="error" msg={erros.mesesDeValidade} />}
             </FormField>
           </div>
-          <label htmlFor={aprovacaoId} className="flex cursor-pointer items-start gap-2 text-sm text-text-1">
-            <Checkbox
-              id={aprovacaoId}
-              checked={formulario.aprovacaoAbaixoDoMinimo}
-              onChange={(marcada) => alterar("aprovacaoAbaixoDoMinimo", marcada)}
-              className="mt-0.5"
-            />
-            <span>
-              Item abaixo do mínimo pede aprovação da autoridade: a Cotação sai com a linha &quot;De acordo&quot; para assinar.
-            </span>
-          </label>
+          <FormField label="Aprovação da autoridade">
+            <label
+              htmlFor={aprovacaoId}
+              className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface px-3.5 py-3 text-base text-text-1"
+            >
+              <Checkbox
+                id={aprovacaoId}
+                checked={formulario.aprovacaoAbaixoDoMinimo}
+                onChange={(marcada) => alterar("aprovacaoAbaixoDoMinimo", marcada)}
+                className="mt-0.5"
+              />
+              <span>Pedir quando o item ficar abaixo do mínimo. A Cotação sai com a linha &quot;De acordo&quot; para assinar.</span>
+            </label>
+          </FormField>
         </>
       )}
 

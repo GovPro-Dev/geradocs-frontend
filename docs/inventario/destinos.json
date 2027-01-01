@@ -120,5 +120,6 @@
   "campo · Ex.: 120": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
   "campo · Média de processos por mês": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
   "campo · Ex.: 6": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
-  "opção · Dados do Órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)"
+  "opção · Dados do Órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "campo · Em branco, sem prazo próprio": "Mesmo lugar, agora o check Sem prazo próprio, ao lado do campo (§227)"
 }

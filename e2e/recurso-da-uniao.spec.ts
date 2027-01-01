@@ -18,7 +18,7 @@ test("respondido que sim, a norma do órgão dá lugar à IN 65, e a resposta se
     norm: resposta
       ? { ...CONFERENCIA_NEUTRA.norm, reason: "UNION_TRANSFER" }
       : {
-          label: "Só a Lei nº 14.133/2021",
+          label: "Lei nº 14.133/2021",
           reason: "CONFIGURED",
           regulationCitation: null,
           parameters: { ...CONFERENCIA_NEUTRA.norm.parameters, kind: "LAW_ONLY", minimumPrices: 1 },
@@ -36,7 +36,7 @@ test("respondido que sim, a norma do órgão dá lugar à IN 65, e a resposta se
   await page.goto(rota(`/processos/documento?id=${processo.id}&tipo=cotacao`))
   await page.getByRole("button", { name: /Metodologia e Preço de Referência/ }).first().click()
   const tela = page.getByRole("main")
-  await expect(tela.getByText("Só a Lei nº 14.133/2021")).toBeVisible()
+  await expect(tela.getByText("Lei nº 14.133/2021")).toBeVisible()
   await expect(tela.getByText("Sem resposta, vale a norma do órgão.")).toBeVisible()
 
   await tela.getByRole("button", { name: "Sim", exact: true }).click()

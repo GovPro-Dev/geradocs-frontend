@@ -68,7 +68,7 @@ describe("a norma dita em frase", () => {
   })
 
   it("o motivo só é dito quando explica por que a norma vale", () => {
-    expect(fraseDoMotivo(norma())).toBe("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")
+    expect(fraseDoMotivo(norma())).toBe("Já vem com o GeraDocs e vale até o órgão escolher outra norma.")
     expect(fraseDoMotivo(norma({ reason: "CONFIGURED" }))).toBeNull()
     expect(fraseDoMotivo(norma({ reason: "UNION_TRANSFER" }))).toContain("art. 1º, § 2º")
     expect(fraseDoMotivo(norma({ reason: "REGULATION_NOT_IN_FORCE", regulationCitation: "Decreto nº 10/2025" }))).toBe(
@@ -98,6 +98,7 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "12",
       mesesDoOrcamento: "6",
       aprovacaoAbaixoDoMinimo: true,
+      semPrazoProprio: true,
       mesesDeValidade: "",
     })
   })
@@ -120,6 +121,7 @@ describe("o formulário da norma", () => {
       mesesDaSimilar: "10",
       mesesDoOrcamento: "4",
       aprovacaoAbaixoDoMinimo: false,
+      semPrazoProprio: true,
       mesesDeValidade: "",
     })
     // A lei não tem norma do órgão: o campo fica vazio.
@@ -131,11 +133,16 @@ describe("o formulário da norma", () => {
     const comValidade = formularioDaNorma({ ...parametros, mesesDeValidade: 6 })
     expect(comValidade.mesesDeValidade).toBe("6")
     expect(escolhaDaNorma(comValidade).mesesDeValidade).toBe(6)
-    expect(escolhaDaNorma({ ...comValidade, mesesDeValidade: " " })).not.toHaveProperty("mesesDeValidade")
-    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "" })).toEqual({})
-    expect(errosDaNorma({ ...comValidade, mesesDeValidade: "0" })).toEqual({
-      mesesDeValidade: "De 1 a 12 meses, ou em branco.",
-    })
+    // Sem prazo próprio, o que foi digitado antes não vai nem é conferido (§227).
+    const semPrazo = { ...comValidade, semPrazoProprio: true, mesesDeValidade: "0" }
+    expect(comValidade.semPrazoProprio).toBe(false)
+    expect(escolhaDaNorma(semPrazo)).not.toHaveProperty("mesesDeValidade")
+    expect(errosDaNorma(semPrazo)).toEqual({})
+    for (const invalido of ["", "0", "13"]) {
+      expect(errosDaNorma({ ...comValidade, mesesDeValidade: invalido })).toEqual({
+        mesesDeValidade: "De 1 a 12 meses, ou marque Sem prazo próprio.",
+      })
+    }
     expect(fraseDosParametros({ ...parametros, mesesDeValidade: 6 })).toMatch(/ · pesquisa concluída vale por 6 meses$/)
     expect(fraseDosParametros({ ...parametros, mesesDeValidade: 1 })).toMatch(/ · pesquisa concluída vale por 1 mês$/)
   })
