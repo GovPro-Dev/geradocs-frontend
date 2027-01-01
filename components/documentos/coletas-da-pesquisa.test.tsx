@@ -83,7 +83,7 @@ describe("as buscas realizadas", () => {
     await clicar("Ver Buscas")
 
     const linhas = within(screen.getByRole("list", { name: "Buscas realizadas" })).getAllByRole("listitem")
-    expect(linhas[0]).toHaveTextContent("Papel A4 · Compras.gov.br · CATMAT 461819")
+    expect(linhas[0]).toHaveTextContent("Papel A4 · Compras.gov.br · código do material 461819")
     expect(linhas[0]).toHaveTextContent("Nenhum preço")
     expect(linhas[0]).toHaveTextContent(
       "UF ES, esfera municipal · de 24/12/2025 a 24/12/2026 · feita em 24/12/2026 às 12:00 por Ana Souza",

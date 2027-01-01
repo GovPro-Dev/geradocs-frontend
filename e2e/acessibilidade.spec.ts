@@ -1,6 +1,6 @@
 import { abrirBloco } from "./blocos"
 import AxeBuilder from "@axe-core/playwright"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import {
   comNormasGerais,
@@ -64,6 +64,10 @@ async function violacoesGraves(page: Parameters<typeof AxeBuilder>[0]["page"]) {
   // (2 em 110 execuções, já antes do §85).
   await expect(page).toHaveTitle(/GeraDocs/)
   await page.waitForLoadState("networkidle")
+  // A cor de um atalho no meio da transição não é a cor dele.
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)),
+  )
   const { violations } = await new AxeBuilder({ page }).analyze()
   return violations
     .filter((violacao) => graves.includes(violacao.impact ?? ""))
@@ -202,6 +206,13 @@ test("a etapa final com avisos do texto e de coerência não tem violação grav
   expect(await violacoesGraves(page)).toEqual([])
 })
 
+/** Abre as seções recolhidas dos Padrões do Órgão. */
+async function abrirSecoes(page: Page) {
+  for (const nome of ["Timbre", "Dados do Órgão", "Normas", "Modelos"]) {
+    await page.getByRole("button", { name: nome, exact: true }).click()
+  }
+}
+
 const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } }
 
 test("os padrões do órgão não têm violação grave: timbre, dados, normas e modelos", async ({ page }) => {
@@ -218,14 +229,18 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   await page.goto(rota("/configuracoes/orgao"))
 
   await expect(page.getByRole("heading", { level: 1, name: "Padrões do Órgão" })).toBeVisible()
+  // As seções nascem recolhidas (§220): com todas abertas, a varredura passa por tudo.
+  expect(await violacoesGraves(page)).toEqual([])
+  await abrirSecoes(page)
   // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
   await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
   await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
   await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
   await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
-  // As quatro seções, na ordem pedida: o timbre, os dados, as normas e os modelos.
+  // As seções, na ordem pedida: a prontidão, o timbre, os dados, as normas e os modelos.
   await expect(page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link")).toHaveText([
+    "Prontidão",
     "Timbre",
     "Dados do Órgão",
     "Normas",
@@ -245,7 +260,7 @@ test("os padrões do órgão com a norma da pesquisa de preços em erro não tê
     r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
   )
   await page.route("**/api/v1/price-search/research-norm", (r) => r.abort())
-  await page.goto(rota("/configuracoes/orgao"))
+  await page.goto(rota("/configuracoes/orgao#normas"))
 
   await expect(page.getByText("Não foi possível ler a norma da pesquisa de preços.")).toBeVisible()
   expect(await violacoesGraves(page)).toEqual([])
@@ -269,6 +284,7 @@ test("no alto das páginas com seções, as linhas coincidem com as do menu late
 
   // Rolada, a navegação fica na altura do logo.
   await page.goto(rota("/configuracoes/orgao"))
+  await abrirSecoes(page)
   await expect(page.getByRole("button", { name: "Salvar Cabeçalho e Rodapé" })).toBeVisible()
   await page.locator("main").evaluate((area) => area.scrollTo(0, 400))
   await expect.poll(() => fim("main nav")).toBeCloseTo(await fim("aside > div:nth-child(1)"), 0)

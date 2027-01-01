@@ -85,10 +85,10 @@ export function CamposDaFontePublicada({
               placeholder="Ex: 88309"
             />
           </FormField>
-          <FormField label="UF da Tabela" required={deObra}>
+          <FormField label="Estado da Tabela" required={deObra}>
             <Dropdown
               value={formulario.uf}
-              ariaLabel="UF da Tabela"
+              ariaLabel="Estado da Tabela"
               options={UFS_DA_TABELA}
               onChange={(uf) => trocar({ uf })}
             />

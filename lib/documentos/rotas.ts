@@ -141,6 +141,27 @@ export function agruparPorProcesso(documentos: DocumentoGerado[]): DocumentosDoP
     .sort((a, b) => b.ultimaGeracao.localeCompare(a.ultimaGeracao))
 }
 
+/**
+ * Os processos do acervo em páginas de até `porPagina` documentos (decisão 220). O processo nunca se divide: o que tem
+ * mais documentos do que cabe ocupa uma página só dele.
+ */
+export function emPaginasPorDocumento(grupos: DocumentosDoProcesso[], porPagina: number): DocumentosDoProcesso[][] {
+  const paginas: DocumentosDoProcesso[][] = []
+  let cabem = 0
+  for (const grupo of grupos) {
+    const quantos = grupo.documentos.length
+    const atual = paginas.at(-1)
+    if (atual && quantos <= cabem) {
+      atual.push(grupo)
+      cabem -= quantos
+    } else {
+      paginas.push([grupo])
+      cabem = porPagina - quantos
+    }
+  }
+  return paginas
+}
+
 /** Os tipos que existem no acervo, na ordem do fluxo, com quantos documentos de cada. */
 export function tiposNoAcervo(documentos: DocumentoGerado[]): { tipo: TipoDocumento; quantidade: number }[] {
   const tipos = ordenar([...new Set(documentos.map((documento) => documento.tipo))])

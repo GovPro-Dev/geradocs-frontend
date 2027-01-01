@@ -40,10 +40,10 @@ GeraDocs/
 │       ├── documentos/page.tsx   # Repositório de documentos gerados ......... rota  /documentos
 │       ├── configuracoes/       # Config da entidade (coordenador), em três telas (§163)
 │       │   ├── page.tsx          # Redirect legado → /configuracoes/orgao
-│       │   ├── orgao/page.tsx    # Padrões do Órgão: timbre, dados, normas e modelos . rota  /configuracoes/orgao
+│       │   ├── orgao/page.tsx    # Padrões do Órgão: prontidão, timbre, dados, normas e modelos . rota  /configuracoes/orgao
 │       │   ├── equipe/page.tsx   # Equipe: secretarias e usuários ............ rota  /configuracoes/equipe
 │       │   ├── pca/page.tsx      # Plano de Contratações Anual ............... rota  /configuracoes/pca
-│       │   ├── prontidao/page.tsx # Prontidão do Órgão (ADR-101) ............. rota  /configuracoes/prontidao
+│       │   ├── prontidao/page.tsx # Prontidão do servidor; o coordenador vai a orgao/ ........ rota  /configuracoes/prontidao
 │       │   └── timbre/, secretarias/, usuarios/  # Redirects legados → a seção em orgao/ ou equipe/
 │       ├── normas/, modelos/     # Redirects legados → /configuracoes/orgao#normas e #modelos
 │       ├── perfil/page.tsx       # Meu Perfil (servidor/coordenador) ......... rota  /perfil

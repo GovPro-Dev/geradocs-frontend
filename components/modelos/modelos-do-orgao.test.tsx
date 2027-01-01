@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { ModelosDoOrgao } from "@/components/modelos/modelos-do-orgao"
 import { sessaoServidor } from "@/lib/teste/fixtures-api"
@@ -43,6 +43,11 @@ const secoes = [
   { code: "PC00", number: "", title: "Preâmbulo", legalBasis: "Art. 25", hint: "", required: true, modelText: "Torna-se público.", notes: [] },
   { code: "PC01", number: "1", title: "Do Objeto", legalBasis: "Art. 25", hint: "", required: true, modelText: "O objeto é [objeto].", notes: [] },
 ]
+
+beforeEach(() => {
+  // A seção nasce recolhida (§220): a âncora a abre.
+  window.history.replaceState(null, "", "/configuracoes/orgao#modelos")
+})
 
 function comPerfil(perfil: "SERVIDOR" | "COORDENADOR") {
   servidor.use(

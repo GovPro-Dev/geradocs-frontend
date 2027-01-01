@@ -13,7 +13,11 @@ vi.mock("@/components/shared/providers", async (original) => ({
   useToast: () => toast,
 }))
 
-beforeEach(() => toast.mockReset())
+beforeEach(() => {
+  toast.mockReset()
+  // A seção nasce recolhida (§220): a âncora a abre.
+  window.history.replaceState(null, "", "/configuracoes/orgao#normas")
+})
 
 /**
  * Normas do Órgão (ADR-043 do back-end).

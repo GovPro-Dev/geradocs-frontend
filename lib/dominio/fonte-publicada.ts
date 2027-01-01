@@ -148,7 +148,7 @@ export function problemaDaFontePublicada(formulario: FormularioDaFonte, diaDaCol
   if (codigo !== "" && !CODIGO_DA_TABELA.test(codigo)) {
     return "O código da tabela tem letra, número, ponto, barra ou hífen."
   }
-  if (ehTabelaDeObra(tipo) && formulario.uf === "") return "Informe a UF da tabela."
+  if (ehTabelaDeObra(tipo) && formulario.uf === "") return "Informe o estado da tabela."
   const mes = mesDigitado(formulario.mes)
   if (mes === null) return "Informe o mês de referência da tabela, como 11/2026."
   if (mes > diaDaColeta.slice(0, 7)) return "O mês de referência é posterior à data da coleta."

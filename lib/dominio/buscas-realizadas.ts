@@ -19,11 +19,11 @@ const RECORTE = new Map([
   ["REGISTRY", "só compras com Ata vigente"],
 ])
 
-/** O que se procurou: o código com a sigla do catálogo, ou as palavras entre aspas. */
+/** O que se procurou: o código do catálogo, ou as palavras entre aspas. */
 export function criterioDaBusca({ base, catalogo, procurado }: BuscaRealizada): string {
   return base === NO_PNCP || catalogo === null
     ? `“${procurado}”`
-    : `${catalogo === "MATERIAL" ? "CATMAT" : "CATSER"} ${procurado}`
+    : `${catalogo === "MATERIAL" ? "código do material" : "código do serviço"} ${procurado}`
 }
 
 /** Os filtros da busca, sempre com a abrangência. O índice do PNCP guarda os estados carregados, e não o país. */

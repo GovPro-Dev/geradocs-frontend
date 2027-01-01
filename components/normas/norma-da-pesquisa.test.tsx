@@ -81,12 +81,12 @@ describe("pesquisa de preços: a norma da entidade", () => {
     expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Pesquisa de Preços" })).toBeInTheDocument()
     expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument()
-    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a IN 65.")).toBeInTheDocument()
+    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeInTheDocument()
     expect(screen.getByText("Quem escolhe a norma é a coordenação do órgão.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Alterar Norma" })).not.toBeInTheDocument()
   })
 
-  it("a norma escolhida que saiu de vigor é avisada: vale a IN 65 até a troca", async () => {
+  it("a norma escolhida que saiu de vigor é avisada: vale a Instrução Normativa 65 até a troca", async () => {
     comNormaDaPesquisa(
       normaDaPesquisaApi({
         configured: { ...parametrosDaIn65Api, kind: "ORGANIZATION", regulationId: REVOGADA.id },
@@ -97,7 +97,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
 
     expect(
       await screen.findByText(
-        "Decreto nº 8.000, de 05/03/2025 não está mais em vigor: vale a IN 65 até o órgão escolher outra norma.",
+        "Decreto nº 8.000, de 05/03/2025 não está mais em vigor: vale a Instrução Normativa 65 até o órgão escolher outra norma.",
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText("Quem escolhe a norma é a coordenação do órgão.")).not.toBeInTheDocument()
@@ -110,7 +110,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     renderizar(<NormaDaPesquisaDePrecos coordenador />)
 
     expect(await screen.findByText("Só a Lei nº 14.133/2021")).toBeInTheDocument()
-    expect(screen.queryByText(/vale a IN 65/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/vale a Instrução Normativa 65/)).not.toBeInTheDocument()
   })
 
   it("a coordenação troca para só a lei: vai o tipo, e o quadro mostra a resposta", async () => {

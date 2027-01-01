@@ -18,6 +18,8 @@ import { servidor } from "@/lib/teste/servidor-msw"
  * cabeçalho e rodapé saem na mesma folha, e a prévia mostra a folha inteira.
  */
 beforeEach(() => {
+  // A seção nasce recolhida (§220): a âncora a abre.
+  window.history.replaceState(null, "", "/configuracoes/orgao#timbre")
   Object.assign(URL, {
     createObjectURL: vi.fn(() => "blob:brasao"),
     revokeObjectURL: vi.fn(),

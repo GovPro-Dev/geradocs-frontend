@@ -73,14 +73,14 @@ export function TimbreDoOrgao() {
 
   if (timbre.isPending) {
     return (
-      <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO}>
+      <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO} recolhida>
         <LoadingState label="Carregando o timbre..." />
       </SecaoDaPagina>
     )
   }
   if (timbre.isError) {
     return (
-      <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO}>
+      <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO} recolhida>
         <div className="rounded-card border border-border bg-surface">
           <ErrorState onRetry={() => void timbre.refetch()} />
         </div>
@@ -130,7 +130,7 @@ export function TimbreDoOrgao() {
     )
 
   return (
-    <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO}>
+    <SecaoDaPagina id={ID_DA_SECAO} titulo="Timbre" descricao={DESCRICAO} recolhida>
       <RascunhoRecuperado recuperado={local.recuperado} onDescartar={local.descartar} className="mb-3" />
       <CartaoComLateral lateral={<PreviaDoTimbre logoUrl={brasaoUrl} cabecalho={cabecalho} rodape={rodape} />}>
         <div className="flex flex-col gap-4">

@@ -37,7 +37,7 @@ export function errosDaFicha(ficha: FichaEmEdicao): Partial<Record<keyof FichaEm
   const erros: Partial<Record<keyof FichaEmEdicao, string>> = {}
   if (ficha.email.trim() && !validaEmail(ficha.email.trim())) erros.email = "Informe um e-mail institucional válido."
   if (ficha.endereco.trim().length > 300) erros.endereco = "O endereço tem no máximo 300 caracteres."
-  if (ficha.ug.trim().length > 40) erros.ug = "A UG tem no máximo 40 caracteres."
+  if (ficha.ug.trim().length > 40) erros.ug = "A unidade gestora (UG) tem no máximo 40 caracteres."
   const secretario = ficha.secretario.trim()
   if (secretario && secretario.length < 3) erros.secretario = "Informe o nome completo do secretário."
   if (ficha.cpfNovo.trim() && !validaCPF(ficha.cpfNovo)) erros.cpfNovo = "CPF inválido."

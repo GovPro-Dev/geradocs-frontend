@@ -2685,3 +2685,18 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
   - Um botão de IA por vez: sem item, Ler com IA; com item, Conferir com IA.
 - **Consequências:** O envio, a ordem das versões e o que o servidor recebe não mudaram: os testes de incorporar conferem os mesmos pedidos de antes.
 - **Alternativas consideradas:** mandar o texto à IA para dizer o tipo: custa, demora, e o título por regras já resolve.
+
+## 220. Listas curtas, menu menor e palavras comuns (31/12/2026)
+
+- **Status:** Aceito em 31/12/2026. Etapa 8 do plano da simplicidade. Muda a decisão 163 no menu do coordenador.
+- **Contexto:** Documentos mostrava o acervo inteiro de uma vez. O coordenador tinha a Prontidão numa tela e o lugar de resolver em outra, com quatro seções abertas. As telas usavam siglas que o servidor recém-chegado não conhece.
+- **Decisão:**
+  - **Documentos em páginas de 20,** com os filtros e a busca valendo para todos. Por processo, a página junta processos inteiros até somar 20 documentos (`emPaginasPorDocumento`): o processo nunca se divide. Filtro, busca ou visão nova começa da primeira página; desfeito o filtro, volta-se à página em que se estava. No celular, os números do alto viram uma linha e cada documento ocupa duas.
+  - **Para o coordenador, a Prontidão é o topo dos Padrões do Órgão,** só com o obrigatório que falta; prontos e opcionais a um clique. Ela sai do menu dele, e o endereço antigo leva para lá. Para o servidor, nada muda.
+  - **Timbre, Dados do Órgão, Normas e Modelos nascem recolhidos** (`SecaoDaPagina recolhida`). Abrem no clique, pela âncora, pelo atalho da prontidão, pela ação da seção e pelo rascunho recuperado. O conteúdo fica montado: nada digitado se perde ao fechar.
+  - **`irParaSecao`** leva à seção da própria página. O navegador não avisa a âncora repetida, e por isso o aviso é nosso.
+  - **Palavra comum no lugar da sigla técnica:** Opcional, Código do Catálogo, Preço Máximo da Embalagem, Estado da Tabela, Instrução Normativa 65. Nos documentos gerados, nada muda.
+  - **O Que Dizem as Siglas,** no pé do menu, explica as que ficam. Um teste lê as telas e reprova a sigla sem explicação (`lib/siglas`).
+- **Consequências:** O coordenador tem cinco entradas no menu. O que o servidor da API recebe não mudou.
+- **Alternativas consideradas:** paginar na API: o acervo já vem inteiro para os filtros e as contagens, e a mudança não traria ganho à tela. Explicar cada sigla ao lado dela: enche a tela de texto repetido.
+- **Medida:** 600 documentos em 2.149 px no computador e 2.954 px no celular, contra 56.200 px.

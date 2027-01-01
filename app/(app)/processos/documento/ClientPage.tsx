@@ -1219,7 +1219,7 @@ function EditorDocumento() {
                       // dispensada com justificativa registrada.
                       <span className="ml-1.25 text-2xs font-semibold text-royal">Dispensada</span>
                     ) : (
-                      !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opt.</span>
+                      !s.obrigatoria && <span className="ml-1.25 text-2xs text-text-muted">Opcional</span>
                     )}
                   </span>
                   {s.verificacao && s.status === "Em revisão" && (

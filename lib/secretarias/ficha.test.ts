@@ -66,7 +66,7 @@ describe("ficha da secretaria", () => {
     expect(errosDaFicha(ruim)).toEqual({
       email: "Informe um e-mail institucional válido.",
       endereco: "O endereço tem no máximo 300 caracteres.",
-      ug: "A UG tem no máximo 40 caracteres.",
+      ug: "A unidade gestora (UG) tem no máximo 40 caracteres.",
       secretario: "Informe o nome completo do secretário.",
       cpfNovo: "CPF inválido.",
       decretoDeNomeacao: "O decreto de nomeação tem no máximo 160 caracteres.",

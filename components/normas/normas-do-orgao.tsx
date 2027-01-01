@@ -53,6 +53,8 @@ export function NormasDoOrgao() {
   return (
     <SecaoDaPagina
       id="normas"
+      recolhida
+      abrir={cadastrando || mostrarRevogadas}
       titulo="Normas"
       descricao="Decretos, portarias e instruções do órgão que regulamentam a Lei nº 14.133/2021."
       acoes={

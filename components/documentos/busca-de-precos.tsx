@@ -321,7 +321,7 @@ export function BuscaDePrecos({
               : porTexto
                 ? "Compras publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
                 : deSaude
-                  ? "Medicamentos e materiais de saúde, no banco do Ministério da Saúde, pelo CATMAT. O preço é conferido ao importar."
+                  ? "Medicamentos e materiais de saúde, no banco do Ministério da Saúde, pelo código do catálogo. O preço é conferido ao importar."
                   : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
           </p>
         </div>
@@ -347,7 +347,7 @@ export function BuscaDePrecos({
             <FormField
               label="Código do Catálogo"
               required
-              hint={deSaude ? "CATMAT, só dígitos." : "CATMAT ou CATSER, só dígitos."}
+              hint={deSaude ? "O do material (CATMAT), só dígitos." : "O do material (CATMAT) ou do serviço (CATSER), só dígitos."}
             >
               <Input
                 value={codigo}

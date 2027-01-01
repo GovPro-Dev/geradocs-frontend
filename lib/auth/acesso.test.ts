@@ -75,14 +75,13 @@ describe("navegação por perfil", () => {
     expect(hrefs("admin_geral")).toEqual(["/painel", "/admin/entidades", "/admin/servidores"])
   })
 
-  it("o coordenador tem seis entradas, numa lista só: o trabalho, o que ele mantém e a conferência (§163)", () => {
+  it("o coordenador tem cinco entradas, numa lista só: o trabalho e o que ele mantém (§163); a prontidão é o topo dos Padrões (§220)", () => {
     expect(navegacao("coordenador").map((item) => item.label)).toEqual([
       "Processos",
       "Documentos",
       "PCA",
       "Padrões do Órgão",
       "Equipe",
-      "Prontidão do Órgão",
     ])
     expect(hrefs("coordenador")).toEqual([
       "/processos",
@@ -90,7 +89,6 @@ describe("navegação por perfil", () => {
       "/configuracoes/pca",
       "/configuracoes/orgao",
       "/configuracoes/equipe",
-      "/configuracoes/prontidao",
     ])
   })
 

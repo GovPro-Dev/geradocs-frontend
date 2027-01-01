@@ -35,8 +35,8 @@ describe("as buscas realizadas", () => {
   })
 
   it("diz o que foi procurado: o código com a sigla do catálogo, ou as palavras entre aspas", async () => {
-    expect(criterioDaBusca(await lida())).toBe("CATMAT 461819")
-    expect(criterioDaBusca(await lida({ catalogKind: "SERVICE", query: "24376" }))).toBe("CATSER 24376")
+    expect(criterioDaBusca(await lida())).toBe("código do material 461819")
+    expect(criterioDaBusca(await lida({ catalogKind: "SERVICE", query: "24376" }))).toBe("código do serviço 24376")
     expect(criterioDaBusca(await lida({ source: "PNCP_INDEX", query: "papel a4" }))).toBe("“papel a4”")
     expect(criterioDaBusca(await lida({ catalogKind: null, query: "dipirona" }))).toBe("“dipirona”")
   })

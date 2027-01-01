@@ -243,7 +243,7 @@ export function ItensDaDemanda({ processoId }: { processoId: string }) {
                           {vinculado.item.descricao}
                           {vinculado.item.codigoCatalogo && (
                             <span className="block font-mono text-2xs font-normal text-text-muted">
-                              CATMAT/CATSER {vinculado.item.codigoCatalogo}
+                              Código do catálogo {vinculado.item.codigoCatalogo}
                             </span>
                           )}
                         </td>
@@ -432,7 +432,7 @@ function FormularioDoItem({
           É a coluna que a minuta da AGU pede na tabela do objeto, e o que o
           Painel de Preços usa para achar o mesmo item. Só dígitos, até nove.
         */}
-        <FormField label="CATMAT/CATSER">
+        <FormField label="Código do Catálogo">
           <Input
             id={campoDoCodigo}
             value={codigoCatalogo}

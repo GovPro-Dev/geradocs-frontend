@@ -164,7 +164,7 @@ describe("painel de quantidades", () => {
     const { setRascunho } = renderizarPainel("quantidades")
 
     // O código aparece também na tabela do painel, sob o nome do item.
-    expect(await screen.findByText("CATMAT/CATSER 461777")).toBeInTheDocument()
+    expect(await screen.findByText("Código do catálogo 461777")).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Preencher com dados do processo" }))
 
     const texto = setRascunho.mock.calls[0]?.[0] as string

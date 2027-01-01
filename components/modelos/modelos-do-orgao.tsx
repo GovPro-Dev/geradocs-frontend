@@ -48,6 +48,8 @@ export function ModelosDoOrgao() {
   return (
     <SecaoDaPagina
       id="modelos"
+      recolhida
+      abrir={editando !== null}
       titulo="Modelos"
       descricao="Minutas da AGU com o texto-padrão do órgão."
       acoes={

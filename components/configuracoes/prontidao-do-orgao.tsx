@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { ErrorState, LoadingState } from "@/components/shared/estados"
@@ -8,6 +9,8 @@ import { Lista } from "@/components/shared/lista"
 import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import { Button, InfoBanner, ProgressoSegmentado, Tag } from "@/components/ui"
 import { usePerfil, useProntidao } from "@/lib/api/hooks"
+import { ROTA_PADROES } from "@/lib/auth/acesso"
+import { irParaSecao } from "@/lib/navegador/ir-para-secao"
 import {
   avisosDaPlataforma,
   painelDeProntidao,
@@ -55,17 +58,7 @@ export function ProntidaoDoOrgao() {
         </div>
       ) : (
         <div className="flex flex-col gap-7">
-          {/* O que é da plataforma só aparece quando muda a conferência: o órgão não tem o que fazer. */}
-          {avisos.length > 0 && (
-            <InfoBanner>
-              {avisos.map((aviso) => (
-                <p key={aviso} className="m-0">
-                  {aviso}
-                </p>
-              ))}
-              <p className="m-0">Quem atualiza é o GeraDocs. O órgão não precisa fazer nada.</p>
-            </InfoBanner>
-          )}
+          <AvisosDaPlataforma avisos={avisos} />
           <SecaoDaPagina
             id="obrigatorios"
             titulo="Obrigatórios"
@@ -85,6 +78,119 @@ export function ProntidaoDoOrgao() {
         </div>
       )}
     </>
+  )
+}
+
+/**
+ * A prontidão no topo dos Padrões do Órgão, para o coordenador (decisão 220): quantos obrigatórios estão prontos e só
+ * o que falta, com o atalho. Os prontos e os opcionais ficam a um clique.
+ */
+export function ProntidaoNosPadroes() {
+  const prontidao = useProntidao()
+  const [todos, setTodos] = useState(false)
+  const painel = prontidao.data ? painelDeProntidao(prontidao.data) : { obrigatorios: [], opcionais: [] }
+  const faltam = painel.obrigatorios.filter((item) => !item.pronto)
+  const prontos = painel.obrigatorios.filter((item) => item.pronto)
+  return (
+    <SecaoDaPagina
+      id="prontidao"
+      titulo="Prontidão do Órgão"
+      descricao="O que o GeraDocs precisa do órgão. Com pendência, os processos seguem normalmente."
+      acoes={
+        prontidao.data && (
+          <Button size="sm" variant="secondary" onClick={() => void prontidao.refetch()} disabled={prontidao.isFetching}>
+            {prontidao.isFetching ? "Conferindo..." : "Conferir de Novo"}
+          </Button>
+        )
+      }
+    >
+      {prontidao.isPending ? (
+        <LoadingState label="Conferindo a prontidão do órgão..." />
+      ) : prontidao.isError ? (
+        <div className="rounded-card border border-border bg-surface">
+          <ErrorState message={prontidao.error?.message} onRetry={() => void prontidao.refetch()} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <AvisosDaPlataforma avisos={avisosDaPlataforma(prontidao.data)} />
+          <div>
+            <Progresso itens={painel.obrigatorios} rotulo="Itens obrigatórios prontos" />
+            {faltam.length > 0 && (
+              <Lista rotulo="Itens obrigatórios pendentes">
+                {faltam.map((item) => (
+                  <Item key={item.chave} item={item} coordenador />
+                ))}
+              </Lista>
+            )}
+          </div>
+          <div>
+            <Button size="sm" variant="ghost" onClick={() => setTodos(!todos)}>
+              {todos ? "Ocultar Prontos e Opcionais" : `Ver Prontos e Opcionais (${prontos.length + painel.opcionais.length})`}
+            </Button>
+          </div>
+          {todos && (
+            <>
+              {prontos.length > 0 && (
+                <Lista rotulo="Itens obrigatórios prontos">
+                  {prontos.map((item) => (
+                    <Item key={item.chave} item={item} coordenador />
+                  ))}
+                </Lista>
+              )}
+              <div>
+                <h3 className="m-0 mb-1 text-md font-bold text-text-1">Opcionais</h3>
+                <p className="m-0 mb-2 text-sm text-text-3">Use se quiser. Não contam como pendência.</p>
+                <Progresso itens={painel.opcionais} rotulo="Itens opcionais prontos" />
+                <Lista rotulo="Itens opcionais">
+                  {painel.opcionais.map((item) => (
+                    <Item key={item.chave} item={item} coordenador />
+                  ))}
+                </Lista>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </SecaoDaPagina>
+  )
+}
+
+/** O que é da plataforma só aparece quando muda a conferência: o órgão não tem o que fazer. */
+function AvisosDaPlataforma({ avisos }: { avisos: string[] }) {
+  if (avisos.length === 0) return null
+  return (
+    <InfoBanner>
+      {avisos.map((aviso) => (
+        <p key={aviso} className="m-0">
+          {aviso}
+        </p>
+      ))}
+      <p className="m-0">Quem atualiza é o GeraDocs. O órgão não precisa fazer nada.</p>
+    </InfoBanner>
+  )
+}
+
+const CLASSE_DO_ATALHO =
+  "inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-surface px-3 text-sm font-semibold text-royal no-underline transition-colors hover:bg-ice"
+
+/** O atalho para a tela do item. Na própria página dos Padrões é uma âncora, que abre a seção recolhida. */
+function Atalho({ href, tela }: ItemDoPainel["atalho"]) {
+  const secao = href.startsWith(`${ROTA_PADROES}#`) ? href.slice(ROTA_PADROES.length + 1) : null
+  return secao ? (
+    <a
+      href={`#${secao}`}
+      onClick={(evento) => {
+        evento.preventDefault()
+        irParaSecao(secao)
+      }}
+      className={CLASSE_DO_ATALHO}
+    >
+      Abrir {tela}
+    </a>
+  ) : (
+    <Link href={href} className={CLASSE_DO_ATALHO}>
+      Abrir {tela}
+    </Link>
   )
 }
 
@@ -123,12 +229,7 @@ function Item({ item, coordenador }: { item: ItemDoPainel; coordenador: boolean 
         )}
       </div>
       {coordenador && (
-        <Link
-          href={item.atalho.href}
-          className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-surface px-3 text-sm font-semibold text-royal no-underline transition-colors hover:bg-ice"
-        >
-          Abrir {item.atalho.tela}
-        </Link>
+        <Atalho {...item.atalho} />
       )}
     </li>
   )

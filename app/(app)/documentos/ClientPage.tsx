@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, useRef, useState, type ReactNode } from "react"
 
 import { Button, DocPill, Dropdown, FilterTabs, Input, StatCard } from "@/components/ui"
 import {
@@ -17,6 +17,7 @@ import { BaixarArquivos } from "@/components/documentos/baixar-arquivos"
 import { JuntadasExportadas } from "@/components/documentos/juntadas-exportadas"
 import { JuntadaDoProcesso } from "@/components/processos/juntada-do-processo"
 import { Lista } from "@/components/shared/lista"
+import { Paginacao } from "@/components/shared/paginacao"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/shared/estados"
 import { TituloDaPagina } from "@/components/layout/titulo-da-pagina"
 import { Th } from "@/components/shared/tabela"
@@ -25,6 +26,7 @@ import type { Juntada } from "@/lib/api/generation-client"
 import { CATALOGO, porSlug } from "@/lib/documentos"
 import {
   agruparPorProcesso,
+  emPaginasPorDocumento,
   rotaDoDocumentoGerado,
   tiposNoAcervo,
   type DocumentosDoProcesso,
@@ -34,6 +36,9 @@ import { formatarBytes, formatContagemBR, formatDataHora } from "@/lib/format"
 import type { DocumentoGerado } from "@/lib/types"
 
 type Visao = "processo" | "arquivos"
+
+/** Quantos documentos por vez (decisão 220). Os filtros e a busca valem para todos. */
+const POR_PAGINA = 20
 
 /** Chip de filtro: marcado em royal, com o nome completo do tipo na dica. */
 function ChipDeFiltro({
@@ -59,6 +64,25 @@ function ChipDeFiltro({
     >
       {children}
     </button>
+  )
+}
+
+/** Baixar e abrir, na linha de um arquivo. */
+function AcoesDoArquivo({ documento }: { documento: DocumentoGerado }) {
+  const router = useRouter()
+  return (
+    <div className="flex items-center justify-end gap-1.5">
+      <BaixarArquivos documento={documento} />
+      <button
+        type="button"
+        aria-label={`Abrir ${CATALOGO[documento.tipo].titulo} de ${documento.processoNumero}`}
+        title="Abrir o documento"
+        onClick={() => router.push(rotaDoDocumentoGerado(documento.processoId, documento.tipo))}
+        className="flex size-7 cursor-pointer items-center justify-center rounded-sm border border-border bg-ice text-royal"
+      >
+        <IconArrowRight size={13} strokeWidth={2.5} />
+      </button>
+    </div>
   )
 }
 
@@ -97,7 +121,12 @@ function ProcessoNoAcervo({
           <Button
             size="sm"
             variant="ghost"
-            icon={<IconArrowRight size={13} />}
+            // Sem o ícone no celular, os dois botões cabem numa linha.
+            icon={
+              <span className="hidden xs:flex">
+                <IconArrowRight size={13} />
+              </span>
+            }
             onClick={() => router.push(`/processos/detalhe?id=${encodeURIComponent(grupo.processoId)}`)}
           >
             Abrir Processo
@@ -120,25 +149,32 @@ function ProcessoNoAcervo({
         {grupo.documentos.map((documento) => (
           <li
             key={documento.id}
-            className="flex flex-wrap items-center gap-3 border-t border-border-soft py-2.5 first:border-t-0"
+            // No celular, duas linhas: o nome com Abrir, e a data com os arquivos. O tipo já está no nome.
+            className="grid grid-cols-[1fr_auto] items-center gap-x-3 border-t border-border-soft py-2 first:border-t-0 xs:grid-cols-[auto_1fr_auto_auto] xs:py-2.5"
           >
-            <DocPill status={documento.tipo} classes={CATALOGO[documento.tipo].chip} />
-            <span className="min-w-0 flex-[1_1_200px]">
-              <span className="block text-base font-semibold text-text-1">
-                {CATALOGO[documento.tipo].titulo}
-                <span className="ml-2 font-mono text-xs font-normal text-text-muted">{rotuloDaVersao(documento.versao)}</span>
-              </span>
-              <span className="block text-xs text-text-muted">Gerado em {formatDataHora(documento.geradoEm)}</span>
+            <span className="row-span-2 hidden xs:block">
+              <DocPill status={documento.tipo} classes={CATALOGO[documento.tipo].chip} nome={CATALOGO[documento.tipo].titulo} />
             </span>
-            <BaixarArquivos documento={documento} />
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<IconArrowRight size={13} />}
-              onClick={() => router.push(rotaDoDocumentoGerado(documento.processoId, documento.tipo))}
-            >
-              Abrir
-            </Button>
+            <span className="min-w-0 text-base font-semibold text-text-1">
+              {CATALOGO[documento.tipo].titulo}
+              <span className="ml-2 font-mono text-xs font-normal text-text-muted">{rotuloDaVersao(documento.versao)}</span>
+            </span>
+            <span className="col-start-1 row-start-2 text-xs text-text-muted xs:col-start-2">
+              Gerado em {formatDataHora(documento.geradoEm)}
+            </span>
+            <span className="col-start-2 row-start-2 justify-self-end xs:col-start-3 xs:row-span-2 xs:row-start-1">
+              <BaixarArquivos documento={documento} />
+            </span>
+            <span className="col-start-2 row-start-1 justify-self-end xs:col-start-4 xs:row-span-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<IconArrowRight size={13} />}
+                onClick={() => router.push(rotaDoDocumentoGerado(documento.processoId, documento.tipo))}
+              >
+                Abrir
+              </Button>
+            </span>
           </li>
         ))}
       </ul>
@@ -160,6 +196,7 @@ function ProcessoNoAcervo({
  * os documentos se usam, com a juntada e as juntadas exportadas de cada um — e
  * **todos os arquivos**, a lista corrida para achar um documento ou versão. Os
  * filtros vão no endereço, para que "os documentos do processo X" tenha link.
+ * A lista sai em páginas de vinte documentos, sem dividir processo (decisão 220).
  */
 export default function Documentos() {
   const router = useRouter()
@@ -201,7 +238,20 @@ export default function Documentos() {
         (d.processoNumero ?? "").toLowerCase().includes(termo) ||
         (d.processoObjeto ?? "").toLowerCase().includes(termo)),
   )
-  const grupos = agruparPorProcesso(docs)
+  // Filtro ou busca nova começa da primeira página.
+  const recorte = [visao, processoFiltrado, tipoFiltrado, versaoFiltrada, termo].join("|")
+  const [naPagina, setNaPagina] = useState({ recorte, pagina: 1 })
+  const paginasDeProcessos = emPaginasPorDocumento(agruparPorProcesso(docs), POR_PAGINA)
+  const totalPaginas = visao === "processo" ? paginasDeProcessos.length : Math.ceil(docs.length / POR_PAGINA)
+  const pagina = naPagina.recorte === recorte ? Math.min(naPagina.pagina, Math.max(1, totalPaginas)) : 1
+  const grupos = paginasDeProcessos[pagina - 1] ?? []
+  const arquivos = docs.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
+  const aVista = visao === "processo" ? grupos.reduce((soma, grupo) => soma + grupo.documentos.length, 0) : arquivos.length
+  const inicioDaLista = useRef<HTMLDivElement>(null)
+  const irParaPagina = (nova: number) => {
+    setNaPagina({ recorte, pagina: nova })
+    inicioDaLista.current?.scrollIntoView({ block: "start" })
+  }
   const temFiltro = busca.trim() !== "" || tipoFiltrado !== null || versaoFiltrada !== "" || processoFiltrado !== ""
   const limparFiltros = () => {
     setBusca("")
@@ -216,7 +266,13 @@ export default function Documentos() {
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <TituloDaPagina titulo="Documentos Gerados" />
-      <div className="mb-6 grid grid-cols-1 gap-3 xs:grid-cols-3">
+      {/* No celular os três números cabem numa linha, e a lista começa logo. */}
+      <p className="m-0 mb-4 text-base text-text-2 xs:hidden">
+        {r
+          ? `${formatContagemBR(r.total)} no total, ${formatContagemBR(r.esteMes)} neste mês, ${formatContagemBR(r.ultimosSeteDias)} em 7 dias.`
+          : "..."}
+      </p>
+      <div className="mb-6 hidden grid-cols-3 gap-3 xs:grid">
         <StatCard label="Total de Documentos" value={r ? formatContagemBR(r.total) : "..."} icon={IconFileText} tone="royal" />
         <StatCard label="Gerados este Mês" value={r ? formatContagemBR(r.esteMes) : "..."} icon={IconCalendar} tone="teal" />
         {/* O ritmo da semana, e não o espaço ocupado: esse número só serve à GovPro (§163). */}
@@ -250,7 +306,7 @@ export default function Documentos() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-3">
-          <span className="mr-1 text-xs font-semibold tracking-caps text-text-muted uppercase">Tipo</span>
+          <span className="mr-1 hidden text-xs font-semibold tracking-caps text-text-muted uppercase xs:inline">Tipo</span>
           <div role="group" aria-label="Filtrar por tipo de documento" className="flex flex-wrap gap-1.5">
             <ChipDeFiltro ativo={tipoFiltrado === null} onClick={() => filtrar("tipo", null)}>
               Todos <span className="font-mono text-2xs">{todos.length}</span>
@@ -305,6 +361,7 @@ export default function Documentos() {
         )}
       </div>
 
+      <div ref={inicioDaLista} className="scroll-mt-4" />
       {documentos.isPending && (
         <div className="rounded-card border border-border bg-surface">
           <SkeletonRows rows={5} />
@@ -345,15 +402,15 @@ export default function Documentos() {
                   <Th className="hidden @4xl:table-cell">Formato</Th>
                   <Th className="hidden @2xl:table-cell">Gerado em</Th>
                   <Th className="hidden @4xl:table-cell">Tamanho</Th>
-                  <Th>
+                  <Th className="hidden @lg:table-cell">
                     <span className="sr-only">Ações</span>
                   </Th>
                 </tr>
               </thead>
               <tbody>
-                {docs.map((doc, i) => (
-                  <tr key={doc.id} className={`transition-colors hover:bg-ice ${i < docs.length - 1 ? "border-b border-ice" : ""}`}>
-                    <td className="px-4 py-3.25">
+                {arquivos.map((doc, i) => (
+                  <tr key={doc.id} className={`transition-colors hover:bg-ice ${i < arquivos.length - 1 ? "border-b border-ice" : ""}`}>
+                    <td className="px-4 py-2.5 @lg:py-3.25">
                       <div className="text-base font-semibold text-text-1">{doc.processoObjeto}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-royal">{doc.processoNumero}</span>
@@ -367,14 +424,20 @@ export default function Documentos() {
                           {rotuloDaVersao(doc.versao)}
                         </span>
                       </div>
-                      {/* No cartão estreito, o tipo e a data vêm aqui, no lugar das colunas. */}
-                      <div className="mt-1 text-xs text-text-muted @2xl:hidden">
-                        <span className="@lg:hidden">{CATALOGO[doc.tipo].titulo} · </span>
-                        {`Gerado em ${formatDataHora(doc.geradoEm)}`}
+                      {/* No cartão estreito, o tipo, a data e os botões vêm aqui, no lugar das colunas. */}
+                      <div className="mt-1 flex items-center justify-between gap-2 @2xl:hidden">
+                        <div className="text-xs text-text-muted">
+                          <span className="@lg:hidden">{CATALOGO[doc.tipo].titulo} · </span>
+                          <span className="hidden @lg:inline">Gerado em </span>
+                          {formatDataHora(doc.geradoEm)}
+                        </div>
+                        <div className="shrink-0 @lg:hidden">
+                          <AcoesDoArquivo documento={doc} />
+                        </div>
                       </div>
                     </td>
                     <td className="hidden px-4 py-3.25 @lg:table-cell">
-                      <DocPill status={doc.tipo} classes={CATALOGO[doc.tipo].chip} />
+                      <DocPill status={doc.tipo} classes={CATALOGO[doc.tipo].chip} nome={CATALOGO[doc.tipo].titulo} />
                     </td>
                     <td className="hidden px-4 py-3.25 text-sm text-text-3 @4xl:table-cell">
                       {doc.arquivos.map((arquivo) => arquivo.formato).join(" + ") || "Sem arquivo"}
@@ -383,25 +446,23 @@ export default function Documentos() {
                     <td className="hidden px-4 py-3.25 font-mono text-sm text-text-muted @4xl:table-cell">
                       {doc.arquivos.length > 0 ? formatarBytes(totalDeBytes(doc.arquivos)) : "Sem arquivo"}
                     </td>
-                    <td className="px-4 py-3.25">
-                      <div className="flex flex-wrap items-center justify-end gap-1.5 @lg:flex-nowrap">
-                        <BaixarArquivos documento={doc} />
-                        <button
-                          type="button"
-                          aria-label={`Abrir ${CATALOGO[doc.tipo].titulo} de ${doc.processoNumero}`}
-                          title="Abrir o documento"
-                          onClick={() => router.push(rotaDoDocumentoGerado(doc.processoId, doc.tipo))}
-                          className="flex size-7 cursor-pointer items-center justify-center rounded-sm border border-border bg-ice text-royal"
-                        >
-                          <IconArrowRight size={13} strokeWidth={2.5} />
-                        </button>
-                      </div>
+                    <td className="hidden px-4 py-3.25 @lg:table-cell">
+                      <AcoesDoArquivo documento={doc} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {totalPaginas > 1 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="m-0 text-sm text-text-3">
+            {`Exibindo ${formatContagemBR(aVista)} de ${formatContagemBR(docs.length)} documentos`}
+          </p>
+          <Paginacao pagina={pagina} totalPaginas={totalPaginas} onPagina={irParaPagina} />
         </div>
       )}
 

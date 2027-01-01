@@ -97,7 +97,6 @@ test.describe("navegação por perfil", () => {
       "PCA",
       "Padrões do Órgão",
       "Equipe",
-      "Prontidão do Órgão",
     ])
   })
 
