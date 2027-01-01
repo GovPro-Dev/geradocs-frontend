@@ -81,7 +81,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Pesquisa de Preços" })).toBeInTheDocument()
     expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument()
-    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeInTheDocument()
+    expect(screen.getByText("Já vem com o GeraDocs e vale até o órgão escolher outra norma.")).toBeInTheDocument()
     expect(screen.getByText("Quem escolhe a norma é a coordenação do órgão.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Alterar Norma" })).not.toBeInTheDocument()
   })
@@ -105,11 +105,11 @@ describe("pesquisa de preços: a norma da entidade", () => {
 
   it("a norma escolhida e em vigor aparece só com o nome e os parâmetros", async () => {
     comNormaDaPesquisa(
-      normaDaPesquisaApi({ effective: normaQueValeApi({ label: "Só a Lei nº 14.133/2021", reason: "CONFIGURED" }) }),
+      normaDaPesquisaApi({ effective: normaQueValeApi({ label: "Lei nº 14.133/2021", reason: "CONFIGURED" }) }),
     )
     renderizar(<NormaDaPesquisaDePrecos coordenador />)
 
-    expect(await screen.findByText("Só a Lei nº 14.133/2021")).toBeInTheDocument()
+    expect(await screen.findByText("Lei nº 14.133/2021")).toBeInTheDocument()
     expect(screen.queryByText(/vale a Instrução Normativa 65/)).not.toBeInTheDocument()
   })
 
@@ -117,21 +117,21 @@ describe("pesquisa de preços: a norma da entidade", () => {
     const corpos = comTroca(
       normaDaPesquisaApi({
         configured: { ...parametrosDaIn65Api, kind: "LAW_ONLY", minimumPrices: 1, approvalWhenBelowMinimum: false },
-        effective: normaQueValeApi({ label: "Só a Lei nº 14.133/2021", reason: "CONFIGURED" }),
+        effective: normaQueValeApi({ label: "Lei nº 14.133/2021", reason: "CONFIGURED" }),
       }),
     )
     renderizar(<NormaDaPesquisaDePrecos coordenador />)
 
     await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
     expect(screen.getByText(/Mínimo de 3 preços por item, contratação de até 12 meses, orçamento de até 6 meses e aprovação da autoridade abaixo do mínimo\./)).toBeInTheDocument()
-    await escolher("Norma da pesquisa de preços", "Só a Lei nº 14.133/2021")
+    await escolher("Norma da pesquisa de preços", "Lei nº 14.133/2021")
     expect(screen.getByText(/Sem regulamento próprio: valem só os prazos do Art. 23, § 1º/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Norma da pesquisa de preços salva."))
     expect(corpos).toEqual([{ kind: "LAW_ONLY" }])
     expect(await screen.findByRole("button", { name: "Alterar Norma" })).toBeInTheDocument()
-    expect(screen.getByText("Só a Lei nº 14.133/2021")).toBeInTheDocument()
+    expect(screen.getByText("Lei nº 14.133/2021")).toBeInTheDocument()
   })
 
   it("a norma do órgão pede a norma e os parâmetros, e só oferece norma em vigor que não seja jurisprudência", async () => {
@@ -169,7 +169,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
       await userEvent.clear(screen.getByRole("textbox", { name: campo }))
       await userEvent.type(screen.getByRole("textbox", { name: campo }), valor)
     }
-    await userEvent.click(screen.getByRole("checkbox"))
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Pedir quando o item ficar abaixo do mínimo/ }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
 
     await waitFor(() =>
@@ -200,7 +200,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
     expect(screen.getByRole("textbox", { name: "Mínimo de preços por item" })).toHaveValue("2")
     expect(await screen.findByRole("button", { name: "Norma do órgão" })).toHaveTextContent("Decreto nº 10.210")
-    expect(screen.getByRole("checkbox")).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: /^Pedir quando o item ficar abaixo do mínimo/ })).toBeChecked()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
 
     expect(screen.getByRole("button", { name: "Alterar Norma" })).toBeInTheDocument()
@@ -223,13 +223,41 @@ describe("pesquisa de preços: a norma da entidade", () => {
     await userEvent.clear(campo)
     await userEvent.type(campo, "13")
     await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
-    expect(screen.getByText("De 1 a 12 meses, ou em branco.")).toBeInTheDocument()
+    expect(screen.getByText("De 1 a 12 meses, ou marque Sem prazo próprio.")).toBeInTheDocument()
     expect(corpos).toEqual([])
 
     await userEvent.clear(campo)
     await userEvent.type(campo, "8")
     await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
     await waitFor(() => expect(corpos).toMatchObject([{ kind: "ORGANIZATION", researchValidityMonths: 8 }]))
+  })
+
+  it("sem prazo próprio desabilita a validade, e desmarcar pede os meses (§227)", async () => {
+    comNormas([DECRETO])
+    comNormaDaPesquisa(
+      normaDaPesquisaApi({ configured: { ...parametrosDaIn65Api, kind: "ORGANIZATION", regulationId: DECRETO.id } }),
+    )
+    const corpos = comTroca(normaDaPesquisaApi())
+    renderizar(<NormaDaPesquisaDePrecos coordenador />)
+
+    await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
+    const campo = screen.getByRole("textbox", { name: "Validade da pesquisa, em meses" })
+    const semPrazo = screen.getByRole("checkbox", { name: "Sem prazo próprio" })
+    expect(semPrazo).toBeChecked()
+    expect(campo).toBeDisabled()
+
+    await userEvent.click(semPrazo)
+    expect(campo).toBeEnabled()
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
+    expect(screen.getByText("De 1 a 12 meses, ou marque Sem prazo próprio.")).toBeInTheDocument()
+    expect(corpos).toEqual([])
+
+    await userEvent.type(campo, "6")
+    await userEvent.click(semPrazo)
+    expect(campo).toHaveValue("")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).not.toHaveProperty("researchValidityMonths")
   })
 
   it("a norma substituída: o quadro diz qual vale no lugar, e o formulário abre com a nova (§199)", async () => {

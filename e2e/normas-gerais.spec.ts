@@ -96,7 +96,7 @@ test("com o back-end ainda sem a base geral, a tela de Normas segue sem a seçã
   })
 
   await page.goto(rota("/configuracoes/orgao#normas"))
-  await expect(page.getByText(/Nenhuma norma cadastrada/)).toBeVisible()
+  await expect(page.getByText(/Nenhuma norma própria cadastrada/)).toBeVisible()
   await expect.poll(() => pedidos).toBe(1)
   await expect(page.getByRole("button", { name: "Lei 14.133 já incluída" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: /tentar novamente/i })).toHaveCount(0)

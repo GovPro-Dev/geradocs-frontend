@@ -195,7 +195,7 @@ function CampoDeCalendario({
           }
           onKeyDown?.(e)
         }}
-        className={`${controleBase} pr-10 ${disabled ? "cursor-not-allowed bg-ice text-text-3" : ""}`}
+        className={`${controleBase} pr-10 ${disabled ? "cursor-not-allowed disabled:bg-ice text-text-3" : ""}`}
       />
       <button
         type="button"
