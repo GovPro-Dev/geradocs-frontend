@@ -85,7 +85,7 @@ export interface TipoProposto {
   origem: components["schemas"]["DemandKindSuggestionResponse"]["source"]
 }
 
-/** O tipo da demanda pelo texto (decisão 214; ADR-226 do back-end): regras primeiro, IA de reserva. */
+/** O tipo da demanda pelo texto (decisão 214; ADR-227 do back-end): regras primeiro, IA de reserva. */
 export async function proporTipoDaDemanda(texto: string): Promise<TipoProposto> {
   const resposta = await requisicaoProtegida<components["schemas"]["DemandKindSuggestionResponse"]>(
     "/procurement-paths/kind-suggestion",

@@ -390,7 +390,7 @@ export async function comProcessoEDocumento(page: Page) {
       },
     }),
   )
-  // O tipo da demanda (ADR-226): nem as regras nem a IA reconhecem.
+  // O tipo da demanda (ADR-227): nem as regras nem a IA reconhecem.
   await page.route(`${API}/procurement-paths/kind-suggestion`, (rota) =>
     rota.fulfill({ json: { kind: null, source: "NONE" } }),
   )
