@@ -311,7 +311,7 @@ function TabelaDeQuantidades({ itens }: { itens: ItemConsolidado[] }) {
                 {item.descricao}
                 {item.codigoCatalogo && (
                   <span className="block font-mono text-2xs font-normal text-text-muted">
-                    CATMAT/CATSER {item.codigoCatalogo}
+                    Código do catálogo {item.codigoCatalogo}
                   </span>
                 )}
               </td>

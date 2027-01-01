@@ -48,7 +48,7 @@ describe("barra lateral: o menu (§163)", () => {
   const menu = () => screen.getByRole("navigation", { name: "Menu principal" })
   const entradas = () => Array.from(menu().querySelectorAll("a")).map((link) => link.textContent)
 
-  it("o coordenador vê seis entradas numa lista só, sem os títulos Principal e Configurações", async () => {
+  it("o coordenador vê cinco entradas numa lista só, sem os títulos Principal e Configurações", async () => {
     comTimbre(false)
     servidor.use(
       http.get(`${urlDaApi}/me`, () =>
@@ -58,7 +58,7 @@ describe("barra lateral: o menu (§163)", () => {
     renderizar(<Sidebar aberta={false} onNavigate={() => {}} />)
 
     await screen.findByRole("link", { name: "Padrões do Órgão" })
-    expect(entradas()).toEqual(["Processos", "Documentos", "PCA", "Padrões do Órgão", "Equipe", "Prontidão do Órgão"])
+    expect(entradas()).toEqual(["Processos", "Documentos", "PCA", "Padrões do Órgão", "Equipe"])
     expect(screen.queryByText("Principal")).not.toBeInTheDocument()
     expect(screen.queryByText("Configurações")).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument()

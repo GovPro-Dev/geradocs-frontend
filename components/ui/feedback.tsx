@@ -50,10 +50,10 @@ const docCfg: Record<StatusDocumento, string> = {
   "Não iniciado": "bg-border-soft text-slate-strong",
 }
 
-export function DocPill({ status, classes }: { status: string; classes?: string }) {
+export function DocPill({ status, classes, nome }: { status: string; classes?: string; nome?: string }) {
   const cor = classes ?? docCfg[status as StatusDocumento] ?? docCfg["Não iniciado"]
   return (
-    <span className={`inline-block rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${cor}`}>
+    <span title={nome} className={`inline-block rounded-sm px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${cor}`}>
       {status}
     </span>
   )

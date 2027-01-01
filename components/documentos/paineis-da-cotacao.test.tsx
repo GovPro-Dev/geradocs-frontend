@@ -3065,7 +3065,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
 
     expect(await screen.findByText("IN SEGES/ME nº 65/2021")).toBeInTheDocument();
     expect(screen.getByText(/mínimo de 3 preços por item · contratação similar de até 12 meses/)).toBeInTheDocument();
-    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a IN 65.")).toBeInTheDocument();
+    expect(screen.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeInTheDocument();
     expect(screen.getByText(/Forma de cálculo sugerida pela dispersão dos preços/)).toHaveTextContent(
       "Mediana dos preços obtidos",
     );
@@ -3075,7 +3075,7 @@ describe("a conferência da pesquisa nas seções (§172)", () => {
     await userEvent.click(sim);
 
     expect(await screen.findByText("Respondido: sim.")).toBeInTheDocument();
-    expect(screen.getByText(/O processo usa recurso da União por transferência voluntária: vale a IN 65/)).toBeInTheDocument();
+    expect(screen.getByText(/O processo usa recurso da União por transferência voluntária: vale a Instrução Normativa 65/)).toBeInTheDocument();
     // Marcar de novo a resposta atual volta a "não respondido".
     await userEvent.click(screen.getByRole("button", { name: "Sim" }));
     await waitFor(() => expect(corpos).toEqual([{ unionVoluntaryTransfer: true }, { unionVoluntaryTransfer: null }]));
@@ -3361,7 +3361,7 @@ describe("fontes complementares", () => {
     await escolher("Tabela", "SINAPI");
     expect(registrar()).toHaveAccessibleDescription("Informe o código da composição ou do insumo.");
     await userEvent.type(screen.getByLabelText("Código na Tabela"), "88309");
-    await escolher("UF da Tabela", "ES");
+    await escolher("Estado da Tabela", "ES");
     await userEvent.type(screen.getByLabelText("Mês de Referência"), "102026");
     expect(screen.getByLabelText("Mês de Referência")).toHaveValue("10/2026");
     expect(registrar()).toHaveAccessibleDescription("Informe o regime dos encargos sociais.");
@@ -3569,7 +3569,7 @@ describe("o teto da CMED no preço de referência", () => {
     const salvar = teto.getByRole("button", { name: "Salvar Teto" });
     expect(salvar).toHaveAccessibleDescription("Copie da lista o produto e a apresentação.");
     await userEvent.type(teto.getByLabelText("Produto e Apresentação"), "Losartana 50 mg, 30 comprimidos");
-    await userEvent.type(teto.getByLabelText("PMVG da Embalagem"), "2,50");
+    await userEvent.type(teto.getByLabelText("Preço Máximo da Embalagem"), "2,50");
     await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "30 cp");
     await userEvent.type(teto.getByLabelText("Data da Lista"), "10122");
     expect(salvar).toHaveAccessibleDescription("Data incompleta. Use dd/mm/aaaa.");
@@ -3654,7 +3654,7 @@ describe("o teto da CMED no preço de referência", () => {
     await teto.findByText("Papel A4");
     await userEvent.click(teto.getByRole("button", { name: "Corrigir" }));
     expect(teto.getByLabelText("Medicamento")).toBeDisabled();
-    expect(teto.getByLabelText("PMVG da Embalagem")).toHaveValue("2,50");
+    expect(teto.getByLabelText("Preço Máximo da Embalagem")).toHaveValue("2,50");
     await userEvent.clear(teto.getByLabelText("Unidades na Embalagem"));
     await userEvent.type(teto.getByLabelText("Unidades na Embalagem"), "60");
     await userEvent.click(teto.getByRole("button", { name: "Salvar Teto" }));

@@ -621,7 +621,7 @@ function FichaNoDfd({ dfd }: { dfd: DfdAnexado }) {
   const ficha = dfd.fichaDaSecretaria;
   const faltam = pendenciasDaFicha(ficha);
   const partes = [
-    ficha.ug && `UG ${ficha.ug}`,
+    ficha.ug && `Unidade gestora ${ficha.ug}`,
     ficha.email,
     ficha.endereco,
     ficha.secretario &&

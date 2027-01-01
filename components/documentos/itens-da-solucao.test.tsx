@@ -99,7 +99,7 @@ describe("a solução escolhida define o que se cota (decisão 181)", () => {
     await userEvent.click(await screen.findByRole("option", { name: "Outra (informar)" }))
     await userEvent.type(item.getByRole("textbox", { name: "Unidade: informe qual" }), "Página")
     await userEvent.type(item.getByRole("textbox", { name: /Quantidade/ }), "100000")
-    await userEvent.type(item.getByRole("textbox", { name: /CATMAT/ }), "27.502")
+    await userEvent.type(item.getByRole("textbox", { name: /Código do Catálogo/ }), "27.502")
     // O total só aparece no item que soma: as secretarias pediram o papel em unidades diferentes.
     expect(item.getByRole("checkbox", { name: /Toner preto \(40,00/ })).not.toBeChecked()
     expect(item.getByRole("checkbox", { name: "Papel A4" })).toBeInTheDocument()

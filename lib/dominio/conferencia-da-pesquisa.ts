@@ -52,13 +52,13 @@ export function menosQueOMinimo(conferencia?: ConferenciaDaPesquisa): string {
 export function fraseDoMotivo(norma: NormaQueVale): string | null {
   switch (norma.motivo) {
     case "DEFAULT":
-      return "O órgão ainda não escolheu a norma: vale a IN 65."
+      return "O órgão ainda não escolheu a norma: vale a Instrução Normativa 65."
     case "UNION_TRANSFER":
-      return "O processo usa recurso da União por transferência voluntária: vale a IN 65 (art. 1º, § 2º)."
+      return "O processo usa recurso da União por transferência voluntária: vale a Instrução Normativa 65 (art. 1º, § 2º)."
     case "REGULATION_NOT_IN_FORCE":
       return norma.citacaoDaNormaDoOrgao
-        ? `${norma.citacaoDaNormaDoOrgao} não está mais em vigor: vale a IN 65 até o órgão escolher outra norma.`
-        : "A norma escolhida saiu do acervo: vale a IN 65 até o órgão escolher outra norma."
+        ? `${norma.citacaoDaNormaDoOrgao} não está mais em vigor: vale a Instrução Normativa 65 até o órgão escolher outra norma.`
+        : "A norma escolhida saiu do acervo: vale a Instrução Normativa 65 até o órgão escolher outra norma."
     case "REGULATION_REPLACED":
       return norma.citacaoDaSubstituida
         ? `${norma.citacaoDaSubstituida}: norma substituída por ${norma.citacaoDaNormaDoOrgao}, que passou a valer nesta pesquisa. Os prazos e o mínimo do quadro foram mantidos.`

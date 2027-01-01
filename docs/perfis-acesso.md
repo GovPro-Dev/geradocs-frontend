@@ -23,7 +23,7 @@ Fonte única: `lib/auth/acesso.ts` (`rotaPermitida`, `rotaInicial`, `navegacao`)
 | `/painel` (painel do sistema) | ✅ | ❌ | ❌ |
 | `/processos` (primeira tela do órgão), `/documentos` | ❌ | ✅ | ✅ |
 | `/configuracoes/orgao` (Padrões do Órgão), `/configuracoes/equipe`, `/configuracoes/pca` | ❌ | ✅ | ❌ |
-| `/configuracoes/prontidao` | ❌ | ✅ | ✅ |
+| `/configuracoes/prontidao` (para o coordenador, leva ao topo dos Padrões do Órgão) | ❌ | ✅ | ✅ |
 | `/admin/entidades`, `/admin/servidores` | ✅ | ❌ | ❌ |
 | `/perfil` (Meu Perfil) | ❌¹ | ✅ | ✅ |
 

@@ -56,7 +56,7 @@ export function SugestaoDoCodigo({ descricao, onUsar }: { descricao: string; onU
           Sugerir Código
         </Button>
         <p id={oQueFalta} className={procuravel ? "sr-only" : "m-0 text-xs text-text-muted"}>
-          {procuravel ? "Procura no CATMAT e no CATSER pela descrição." : "Descreva o item para sugerir o código."}
+          {procuravel ? "Procura no catálogo de compras do governo pela descrição." : "Descreva o item para sugerir o código."}
         </p>
       </div>
 

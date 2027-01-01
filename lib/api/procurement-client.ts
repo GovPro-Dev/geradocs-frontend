@@ -616,7 +616,7 @@ export const INCONGRUENCIA: Record<TipoDeIncongruencia, { rotulo: string; conseq
     consequencia: "O contrato não pode cumprir os dois prazos ao mesmo tempo.",
   },
   CATALOG_CODE: {
-    rotulo: "Códigos CATMAT/CATSER divergentes",
+    rotulo: "Códigos do catálogo divergentes",
     consequencia: "A pesquisa de preços e a tabela do objeto não sabem qual item é.",
   },
 };

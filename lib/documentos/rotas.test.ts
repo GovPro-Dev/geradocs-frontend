@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   agruparPorProcesso,
   depoisDaConferencia,
+  emPaginasPorDocumento,
   rotaDaConferenciaDaDivisao,
   rotaDoRetificadoFora,
   rotaDasManifestacoes,
@@ -133,5 +134,16 @@ describe("rotas entre o processo e os documentos", () => {
       { tipo: "TR", quantidade: 1 },
     ])
     expect(tiposNoAcervo([])).toEqual([])
+  })
+
+  it("as páginas somam até o limite de documentos sem dividir processo", () => {
+    const grupos = agruparPorProcesso(
+      [3, 2, 1, 7, 1].flatMap((quantos, processo) =>
+        Array.from({ length: quantos }, (_, i) => gerado(`p-${processo}`, "ETP", `2026-10-${20 - processo}T10:00:0${i}Z`)),
+      ),
+    )
+    const paginas = emPaginasPorDocumento(grupos, 5)
+    expect(paginas.map((pagina) => pagina.map((grupo) => grupo.documentos.length))).toEqual([[3, 2], [1], [7], [1]])
+    expect(emPaginasPorDocumento([], 5)).toEqual([])
   })
 })

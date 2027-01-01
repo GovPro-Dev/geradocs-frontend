@@ -42,5 +42,9 @@
   "ação · Excluir": "Manifestações: Mais Opções, da manifestação e de cada item (§219). Nas outras telas, igual",
   "ação · Corrigir": "Apontamentos: Mais Opções do item (§219). Nas outras telas, igual",
   "ação · Corrigir Dados": "Manifestação aberta: Mais Opções (§219)",
-  "ação · Trocar Arquivo": "Manifestação aberta: Mais Opções; o envio do arquivo segue igual (§219)"
+  "ação · Trocar Arquivo": "Manifestação aberta: Mais Opções; o envio do arquivo segue igual (§219)",
+  "ação · {…} Opt. {…}": "Mesmo lugar, agora Opcional (§220)",
+  "campo · UF da Tabela": "Mesmo campo, agora Estado da Tabela (§220)",
+  "campo · CATMAT/CATSER": "Mesmo campo, agora Código do Catálogo; as siglas estão em O Que Dizem as Siglas, no menu (§220)",
+  "campo · PMVG da Embalagem": "Mesmo campo, agora Preço Máximo da Embalagem, com a sigla na dica (§220)"
 }

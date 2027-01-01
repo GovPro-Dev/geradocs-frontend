@@ -38,7 +38,7 @@ test("a coordenação troca a norma da pesquisa de preços para só a lei", asyn
   await page.goto(rota("/configuracoes/orgao#normas"))
   const quadro = page.getByRole("region", { name: "Pesquisa de Preços" })
   await expect(quadro.getByText("IN SEGES/ME nº 65/2021")).toBeVisible()
-  await expect(quadro.getByText("O órgão ainda não escolheu a norma: vale a IN 65.")).toBeVisible()
+  await expect(quadro.getByText("O órgão ainda não escolheu a norma: vale a Instrução Normativa 65.")).toBeVisible()
 
   await quadro.getByRole("button", { name: "Alterar Norma" }).click()
   await quadro.getByRole("button", { name: "Norma da pesquisa de preços" }).click()

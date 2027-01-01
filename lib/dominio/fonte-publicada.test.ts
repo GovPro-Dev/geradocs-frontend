@@ -88,7 +88,7 @@ describe("o que falta na fonte", () => {
     expect(falta({ tipo: "" })).toBe("Diga de que tabela, sítio ou publicação é o preço.")
     expect(falta({ codigo: " " })).toBe("Informe o código da composição ou do insumo.")
     expect(falta({ codigo: "88 309" })).toBe("O código da tabela tem letra, número, ponto, barra ou hífen.")
-    expect(falta({ uf: "" })).toBe("Informe a UF da tabela.")
+    expect(falta({ uf: "" })).toBe("Informe o estado da tabela.")
     expect(falta({ mes: "13/2026" })).toBe("Informe o mês de referência da tabela, como 11/2026.")
     expect(falta({ encargos: "" })).toBe("Informe o regime dos encargos sociais.")
     // O endereço é opcional na tabela, mas o digitado precisa ser um.

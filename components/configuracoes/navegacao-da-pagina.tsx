@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
+import { irParaSecao } from "@/lib/navegador/ir-para-secao"
 import { EVENTOS_DA_PESSOA, segurarNaSecao } from "@/lib/navegador/segurar-na-secao"
 
 export interface SecaoNavegavel {
@@ -77,13 +78,19 @@ export function NavegacaoDaPagina({ secoes }: { secoes: SecaoNavegavel[] }) {
     return segurarNaSecao(alvo, area, navRef.current?.parentElement ?? area)
   }, [ids])
 
-  const irPara = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
-    // O endereço acompanha, para a seção ter link; sem entrada nova no histórico.
-    window.history.replaceState(window.history.state, "", `#${id}`)
-    pedidaRef.current = true
-    setAtual(id)
-  }
+  // A âncora que muda com a página aberta: o clique nesta faixa ou o atalho de dentro da página (decisão 220).
+  useEffect(() => {
+    const aoMudarAncora = () => {
+      const alvo = decodeURIComponent(window.location.hash.slice(1))
+      if (!ids.split(",").includes(alvo)) return
+      pedidaRef.current = true
+      setAtual(alvo)
+      // No quadro seguinte a seção recolhida já abriu, e a rolagem tem até onde ir.
+      requestAnimationFrame(() => document.getElementById(alvo)?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    }
+    window.addEventListener("hashchange", aoMudarAncora)
+    return () => window.removeEventListener("hashchange", aoMudarAncora)
+  }, [ids])
 
   return (
     <nav
@@ -100,7 +107,7 @@ export function NavegacaoDaPagina({ secoes }: { secoes: SecaoNavegavel[] }) {
             aria-current={ativa ? "location" : undefined}
             onClick={(evento) => {
               evento.preventDefault()
-              irPara(secao.id)
+              irParaSecao(secao.id)
             }}
             className={`rounded-sm px-3 py-1.25 text-sm font-semibold whitespace-nowrap no-underline transition-colors ${
               ativa ? "bg-navy text-surface" : "text-text-3 hover:bg-border-soft hover:text-text-1"
