@@ -51,7 +51,7 @@ test("escolhe a solução, confere a proposta da IA e grava o que se cota", asyn
   await page.getByRole("button", { name: "Escolher Esta Solução Outsourcing" }).click()
   await page.getByRole("button", { name: "Cotar Outros Itens" }).click()
   await page.getByRole("button", { name: "Propor com IA" }).click()
-  await expect(page.getByText("Proposta da IA. Confira cada item e a conta antes de salvar.")).toBeVisible()
+  await expect(page.getByText("Proposta da IA. Confira os itens e a conta.")).toBeVisible()
   await expect(page.getByRole("checkbox", { name: /Toner preto/ })).toBeChecked()
   expect(estado.itens).toEqual([])
   const { violations } = await new AxeBuilder({ page }).include("main").analyze()

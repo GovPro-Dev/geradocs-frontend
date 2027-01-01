@@ -230,9 +230,9 @@ describe("decisão da autoridade", () => {
     comManifestacoes([MANIFESTACOES[0], MANIFESTACOES[2], MANIFESTACOES[3]])
     renderizar(<DecisaoDaAutoridade processo={SUGERIDO} />)
     await userEvent.click(await screen.findByRole("button", { name: "Registrar Decisão" }))
-    expect(await screen.findByText(/Anexe a manifestação do tipo Homologação ou decisão da autoridade/)).toBeInTheDocument()
+    expect(await screen.findByText(/Para registrar o desfecho, anexe a manifestação do tipo Homologação ou decisão da autoridade\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
-    expect(screen.queryByText(/Anexe a manifestação/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Para registrar o desfecho, anexe a manifestação do tipo Homologação ou decisão da autoridade\./)).not.toBeInTheDocument()
   })
 
   it("a falha ao ler as manifestações oferece tentar de novo", async () => {
@@ -312,7 +312,7 @@ describe("decisão da autoridade", () => {
     )
     renderizar(<DecisaoDaAutoridade processo={ENCERRADO} />)
     await userEvent.click(await screen.findByRole("button", { name: "Desfazer Registro" }))
-    expect(screen.getByText(/volta à elaboração e ao arquivamento sugerido/)).toBeInTheDocument()
+    expect(screen.getByText(/O processo volta à elaboração\./)).toBeInTheDocument()
     const confirmar = screen.getByRole("button", { name: "Confirmar e Desfazer" })
     expect(confirmar).toBeDisabled()
     expect(document.getElementById(confirmar.getAttribute("aria-describedby") as string)).toHaveTextContent(
@@ -422,7 +422,7 @@ describe("o digitado e não registrado sobrevive à atualização da página (de
     expect(screen.getByLabelText(/Manifestação com a decisão/)).toHaveTextContent(ROTULO_1)
     // O desfecho voltou escolhido: o aviso de encerrar só aparece com ele.
     expect(screen.getByText(/será encerrado como arquivado e não poderá ser reaberto/)).toBeInTheDocument()
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
   })
 
   it("o motivo de desfazer volta aberto", async () => {

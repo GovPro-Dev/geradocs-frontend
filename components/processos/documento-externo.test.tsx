@@ -64,7 +64,7 @@ describe("a versão 0 no cartão", () => {
     expect(screen.getByText("etp-r1.pdf")).toBeInTheDocument()
     expect(screen.getByText(/PDF · 178 KB · anexado por Ana Souza em/)).toBeInTheDocument()
     expect(screen.getByText("Elaborado por Maria da Silva, datado de 20/10/2025")).toBeInTheDocument()
-    expect(screen.queryByText(/não tem texto selecionável/)).toBeNull()
+    expect(screen.queryByText(/Arquivo sem texto para ler\./)).toBeNull()
     expect(screen.queryByRole("button", { name: /revis(ão|ões) anterior/ })).toBeNull()
   })
 
@@ -80,7 +80,7 @@ describe("a versão 0 no cartão", () => {
 
   it("avisa quando o arquivo não tem texto, como o PDF digitalizado", () => {
     renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(1, { vigente: true, temTexto: false })]} />)
-    expect(screen.getByText(/não tem texto selecionável, como um PDF digitalizado/)).toBeInTheDocument()
+    expect(screen.getByText(/Arquivo sem texto para ler\./)).toBeInTheDocument()
   })
 
   it("as revisões anteriores ficam recolhidas e se abrem, cada uma baixável", async () => {
@@ -288,7 +288,7 @@ describe("o número da peça na capa (ADR-109 do back-end)", () => {
 
     renderizar(<VersaoZero processoId={PROCESSO} revisoes={[revisao(2, { peca: "16" })]} podeCorrigirPeca />)
     await waitFor(() => expect(screen.getByLabelText("Nº da Peça")).toHaveValue("167"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:peca:${PROCESSO}:ETP:2`)).toBeNull()
   })
@@ -382,7 +382,7 @@ describe("anexar pelo cartão", () => {
     const fechar = vi.fn()
     renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="ETP" jaTemRevisao={false} onFechar={fechar} />)
     const regiao = screen.getByRole("region", { name: "Anexar ETP feito fora" })
-    expect(within(regiao).getByText(/fica guardado como chegou, como versão 0/)).toBeInTheDocument()
+    expect(within(regiao).getByText(/Fica guardado como chegou, como versão 0\./)).toBeInTheDocument()
     const anexar = within(regiao).getByRole("button", { name: "Anexar" })
     expect(anexar).toBeDisabled()
 
@@ -423,7 +423,7 @@ describe("anexar pelo cartão", () => {
     )
     const fechar = vi.fn()
     renderizar(<AnexarDocumentoExterno processoId={PROCESSO} entidadeId={ENTIDADE} tipo="TR" jaTemRevisao onFechar={fechar} />)
-    expect(screen.getByText(/vira a revisão seguinte da versão 0/)).toBeInTheDocument()
+    expect(screen.getByText(/Vira a revisão seguinte da versão 0\./)).toBeInTheDocument()
     escolher(new File(["%PDF-1.7"], "tr.pdf"))
     await userEvent.click(screen.getByRole("button", { name: "Anexar" }))
 
@@ -526,9 +526,9 @@ describe("a versão anterior pelo cartão (ADR-140 do back-end)", () => {
     )
     const regiao = screen.getByRole("region", { name: "Anexar versão anterior do TR" })
     expect(
-      within(regiao).getByText(/entra no histórico, antes da vigente. A vigente, a versão do processo e a divisão conferida não mudam/),
+      within(regiao).getByText(/Entra no histórico, antes da vigente\./),
     ).toBeInTheDocument()
-    expect(within(regiao).queryByText(/vira a revisão seguinte/)).toBeNull()
+    expect(within(regiao).queryByText(/Vira a revisão seguinte da versão 0\./)).toBeNull()
     escolher(new File(["%PDF-1.7"], "antiga.pdf", { type: "application/pdf" }))
     fireEvent.change(screen.getByLabelText("Data do Documento"), { target: { value: "2025-03-02" } })
     await userEvent.click(within(regiao).getByRole("button", { name: "Anexar" }))
@@ -632,7 +632,7 @@ describe("o espaço do órgão no painel de anexar", () => {
     escolher(pdfDe(1.5 * MB + 1))
     expect(
       screen.getByText(
-        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite.",
+        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1,5 MB de 2 MB. Fale com o administrador.",
       ),
     ).toBeInTheDocument()
     const anexar = screen.getByRole("button", { name: "Anexar" })
@@ -689,7 +689,7 @@ describe("o espaço do órgão no painel de anexar", () => {
   it("a recusa por espaço do servidor aparece uma vez só, e trocar o arquivo a apaga", async () => {
     // O espaço lido ainda cabia; outra pessoa enviou antes e o servidor recusou.
     const recusa =
-      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1 MB de 2 MB. Fale com o administrador da plataforma para ampliar o limite."
+      "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 1 MB de 2 MB. Fale com o administrador."
     let leituras = 0
     servidor.use(
       http.get(`${urlDaApi}/organizations/${ENTIDADE}/external-storage`, () => {

@@ -203,10 +203,10 @@ export function GuardarLeituraDaAta({
           <p id={`${id}-motivo`} className="m-0 text-xs text-text-3">
             {falta ??
               (substitui
-                ? "Esta leitura substitui a que está guardada na alternativa."
+                ? "Substitui a leitura guardada."
                 : escolhida === NOVA
-                  ? "A adesão entra nas alternativas com o que está acima. Você escolhe a solução depois."
-                  : "Guardada, a leitura passa a valer para o ETP e os demais documentos.")}
+                  ? "A adesão entra nas alternativas. Você escolhe a solução depois."
+                  : "A leitura passa a valer em todos os documentos.")}
           </p>
         </div>
     </div>

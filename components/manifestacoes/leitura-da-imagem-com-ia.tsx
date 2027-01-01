@@ -102,10 +102,10 @@ export function LeituraDaImagemComIa({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. Cole a transcrição."
+        ? "IA não configurada. Cole a transcrição."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA lê as páginas digitalizadas e devolve a transcrição e os apontamentos. Nada é gravado até você conferir."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA transcreve as páginas e aponta os pedidos. Nada é gravado até você conferir."
 
   const abrir = (novo: Pedido) => {
     ler.reset()
@@ -237,7 +237,7 @@ function PreviaDaImagem({
     <>
       {previa.homologacaoJaLigada && (
         <InfoBanner tone="info">
-          A homologação deste arquivo já foi registrada. A IA não aponta outra, e o item novo dela vai para a registrada.
+          A homologação deste arquivo já foi registrada. Item novo dela vai para a registrada.
         </InfoBanner>
       )}
 
@@ -284,8 +284,7 @@ function PreviaDaImagem({
 
       {semIntervalo ? (
         <InfoBanner tone="warning">
-          O arquivo passa de {previa.maxPaginas} páginas. Escolha o intervalo das páginas da manifestação e atualize a
-          prévia.
+          O arquivo passa de {previa.maxPaginas} páginas. Escolha as páginas da manifestação e atualize a prévia.
         </InfoBanner>
       ) : (
         <p className="m-0 text-sm text-text-3">
@@ -296,8 +295,7 @@ function PreviaDaImagem({
       )}
 
       <InfoBanner tone="warning">
-        As páginas vão como estão, sem mascaramento: nomes, CPF, assinaturas e outros dados pessoais que estiverem nelas
-        chegam à IA. Envie só as páginas da manifestação.
+        As páginas vão sem mascaramento: nomes, CPF e assinaturas chegam à IA. Envie só as da manifestação.
       </InfoBanner>
 
       <label htmlFor={`${id}-ciencia`} className="flex cursor-pointer items-start gap-2 text-sm text-text-2">
@@ -308,8 +306,7 @@ function PreviaDaImagem({
           className="mt-0.5"
         />
         <span>
-          Estou ciente de que as páginas escolhidas vão como estão para a IA de um terceiro, com os dados pessoais que
-          tiverem.
+          Estou ciente de que as páginas vão para a IA de um terceiro com os dados pessoais que tiverem.
         </span>
       </label>
 
@@ -450,29 +447,25 @@ function TranscricaoDaImagem({
             ? `Página ${leitura.paginaInicial} lida`
             : `Páginas ${leitura.paginaInicial} a ${leitura.paginaFinal} lidas`}{" "}
           em {plural(leitura.chamadas, "chamada", "chamadas")}, {formatarBytes(leitura.bytesEnviados)} enviados.
-          Confira cada página com o arquivo, corrija o que a IA leu errado e desmarque o que não for apontamento. Nada
-          foi gravado.
+          Confira cada página, corrija e desmarque o que não for apontamento. Nada foi gravado.
         </p>
       </div>
 
       {leitura.processo.diverge && (
         <InfoBanner tone="warning">
           A transcrição cita {leitura.processo.citados.length === 1 ? "o processo" : "os processos"}{" "}
-          {leitura.processo.citados.join(", ")}, e este é o {leitura.processo.esperado}. Confira se o arquivo é deste
-          processo antes de gravar.
+          {leitura.processo.citados.join(", ")}, e este é o {leitura.processo.esperado}. Confira se o arquivo é o certo.
         </InfoBanner>
       )}
       {leitura.maisApontamentos && (
         <InfoBanner tone="warning">
-          A IA achou mais apontamentos do que cabem numa leitura. Depois de gravar a transcrição, leia o texto com a IA
-          para ver o que falta.
+          Há mais apontamentos do que cabem numa leitura. Grave a transcrição e leia o texto com a IA.
         </InfoBanner>
       )}
 
       {leitura.interrompida && (
         <InfoBanner tone="warning">
-          A IA falhou antes de ler todo o texto transcrito. Depois de gravar a transcrição, leia o texto com a IA para
-          ver o que falta.
+          A IA não leu todo o texto. Grave a transcrição e leia o texto com a IA.
         </InfoBanner>
       )}
 
@@ -489,7 +482,7 @@ function TranscricaoDaImagem({
             />
           ) : arquivo.falhou ? (
             <InfoBanner tone="warning">
-              Não foi possível abrir o arquivo aqui. Baixe-o no painel da manifestação para conferir as páginas.
+              Não foi possível abrir o arquivo. Baixe-o no painel da manifestação.
             </InfoBanner>
           ) : (
             <InlineSpinner label="Abrindo o arquivo... aguarde." />

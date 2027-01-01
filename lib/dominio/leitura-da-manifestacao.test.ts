@@ -86,7 +86,7 @@ describe("problemaNaConfirmacaoDaLeitura", () => {
         null,
         TEXTO,
       ),
-    ).toBe("Proposta 2: O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela.")
+    ).toBe("Proposta 2: Trecho não encontrado na manifestação. Copie exatamente como está.")
   })
 
   it("confere os dados da homologação", () => {

@@ -295,7 +295,7 @@ describe("limite de usuários da entidade", () => {
     renderizar(<AdminEntidades />)
     await waitFor(() => expect(screen.getByLabelText(/Nome da Entidade/)).toHaveValue("Câmara Municipal"))
     expect(screen.getByRole("button", { name: /Tipo da entidade/ })).toHaveTextContent("Câmara")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Nova Entidade/ }))
     expect(screen.queryByLabelText(/Nome da Entidade/)).not.toBeInTheDocument()
     expect(window.sessionStorage.getItem("geradocs:rascunho:entidade-nova")).toBeNull()
@@ -312,7 +312,7 @@ describe("limite de usuários da entidade", () => {
 
     renderizar(<AdminEntidades />)
     await waitFor(() => expect(screen.getByLabelText(/Limite de Usuários/)).toHaveValue("25"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem(`geradocs:rascunho:entidade:${ENTIDADE.id}`)).toBeNull()
   })

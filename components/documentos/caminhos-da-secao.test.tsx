@@ -36,12 +36,12 @@ describe("caminhos da seção", () => {
 
     const botao = await screen.findByRole("button", { name: /Gerar com IA/ })
     await waitFor(() => expect(botao).toBeDisabled())
-    expect(screen.getByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument()
+    expect(screen.getByText(/IA não configurada\./)).toBeInTheDocument()
     // O guarda-corpo nº 7: motivo desenhado, mas não anunciado, é motivo que só
     // existe para quem enxerga a tela.
     const descrito = botao.getAttribute("aria-describedby")
     expect(document.getElementById(descrito as string)).toHaveTextContent(
-      /Nenhum modelo de IA configurado/,
+      /IA não configurada\./,
     )
     expect(screen.getByText("Indisponível")).toBeInTheDocument()
   })
@@ -211,7 +211,7 @@ describe("caminhos da seção", () => {
       const ver = screen.getByRole("button", { name: "Ver detalhes" })
       expect(ver).toHaveAttribute("aria-expanded", "false")
       await userEvent.click(ver)
-      expect(screen.getByText(/É informativo/)).toBeInTheDocument()
+      expect(screen.getByText(/O que a IA recebeu para escrever\./)).toBeInTheDocument()
       expect(screen.getByText("Lacunas no DFD")).toBeInTheDocument()
       expect(screen.getByText("Processo: Objeto: Papel A4")).toBeInTheDocument()
       expect(screen.queryByText("Fontes não integradas")).not.toBeInTheDocument()
@@ -593,10 +593,10 @@ describe("caminhos da seção", () => {
       // Não é um toast que some: fica na seção, e diz a quem recorrer.
       expect(await screen.findByText(/não está liberada para esta entidade/)).toBeInTheDocument()
       expect(botao).toBeDisabled()
-      expect(screen.getByText(/Fale com o administrador da plataforma/)).toBeInTheDocument()
+      expect(screen.getByText(/A IA não está liberada para esta entidade\./)).toBeInTheDocument()
       expect(screen.getByText("Indisponível")).toBeInTheDocument()
       expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
-        /administrador da plataforma/,
+        /Fale com o administrador/,
       )
 
       await userEvent.click(botao)
@@ -621,8 +621,8 @@ describe("caminhos da seção", () => {
       comTeto({ spentAmount: 0, defined: false, available: false })
       renderizarCaminhos()
 
-      await waitFor(() => expect(screen.getByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument())
-      expect(screen.queryByText(/administrador da plataforma/)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByText(/IA não configurada\./)).toBeInTheDocument())
+      expect(screen.queryByText(/Fale com o administrador/)).not.toBeInTheDocument()
     })
   })
 })

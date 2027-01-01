@@ -167,7 +167,7 @@ test.describe("no detalhe do processo", () => {
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
     await expect(page.getByText("1 manifestação, sem apontamento a responder.")).toBeVisible()
-    await expect(page.getByText("Obrigatórios gerados. Protocole os arquivos no sistema da entidade.")).toBeVisible()
+    await expect(page.getByText("Obrigatórios gerados. Protocole os arquivos.")).toBeVisible()
     await page.getByRole("button", { name: "Encerrar Processo" }).click()
     await expect.poll(() => encerrou).toBe(true)
     await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -221,7 +221,7 @@ test.describe("na página das manifestações", () => {
     await page.getByRole("button", { name: "Novo Apontamento" }).click()
     await page.getByLabel(/Resumo/).fill("Incluir a memória de cálculo do quantitativo")
     await page.getByLabel(/Trecho da Manifestação/).fill("justificativa do quantitativo inventado")
-    await expect(page.getByText(/O trecho não está no texto da manifestação/)).toBeVisible()
+    await expect(page.getByText(/Trecho não encontrado na manifestação\./)).toBeVisible()
     await expect(page.getByRole("button", { name: "Registrar Apontamento" })).toBeDisabled()
 
     // A quebra de linha do PDF no meio do trecho não conta.
@@ -886,7 +886,7 @@ test.describe("a leitura da imagem pela IA", () => {
     await page.getByRole("button", { name: "Ler a Imagem com IA" }).click()
     await expect(page.getByText(/O arquivo tem 30 páginas, 3,0 MB/)).toBeVisible()
     await expect(page.getByText(/O arquivo passa de 15 páginas/)).toBeVisible()
-    await expect(page.getByText(/As páginas vão como estão, sem mascaramento/)).toBeVisible()
+    await expect(page.getByText(/As páginas vão sem mascaramento: nomes, CPF e assinaturas chegam à IA\./)).toBeVisible()
     await page.getByRole("checkbox", { name: /Estou ciente/ }).check()
     await expect(page.getByRole("button", { name: "Enviar à IA" })).toBeDisabled()
 

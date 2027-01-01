@@ -89,7 +89,7 @@ test.describe("dispensa em razão do valor", () => {
 
     await page.goto(rota(`/processos/detalhe?id=${processo.id}`))
 
-    await expect(page.getByText("Documentos do Processo")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Documentos do Processo" })).toBeVisible()
     await expect(page.getByText(/limite da dispensa/)).toHaveCount(0)
   })
 

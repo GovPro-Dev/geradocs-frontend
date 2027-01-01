@@ -89,8 +89,7 @@ export function OutrasPecasDoProcesso({
     >
       <PendenciaDoBloco quando={pecas.isError} />
       <p className="m-0 mb-3 text-sm text-text-3">
-        Pareceres, despachos, certidões, publicações e qualquer documento que fundamente o processo. Cada peça fica
-        guardada como chegou.
+        Pareceres, despachos, certidões e outros documentos do processo.
       </p>
 
       {pecas.data && (
@@ -175,8 +174,7 @@ function AnexarPecas({
   return (
     <section aria-label="Anexar peças" className="mb-3 rounded-md border border-border p-3.5">
       <p className="m-0 mb-3 text-sm text-text-3">
-        PDF ou DOCX até 20 MB cada. O nome vem do arquivo e pode ser ajustado; a data e o número da peça são
-        opcionais e se corrigem depois.
+        PDF ou DOCX até 20 MB cada. Data e número da peça são opcionais.
       </p>
       <OutrasPecasDaLista
         pecas={pecas}
@@ -426,8 +424,7 @@ function RetirarPeca({ processoId, peca, onFechar }: { processoId: string; peca:
   return (
     <div className="mt-3 rounded-md border border-border p-3.5">
       <p className="m-0 mb-3 text-sm text-text-3">
-        O arquivo sai do processo e o espaço do órgão volta. A peça continua listada, com quem retirou, quando e o
-        motivo.
+        O arquivo sai do processo. A peça continua listada, com quem retirou, quando e o motivo.
       </p>
       <FormField label="Motivo da Retirada" htmlFor={`${id}-motivo`} required>
         <Textarea

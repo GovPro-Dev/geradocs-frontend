@@ -332,7 +332,7 @@ describe("o documento retificado fora", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Comparar com a v1" }))
     await screen.findByRole("region", { name: "Comparação e confirmação" })
     await waitFor(() => expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("Prazo corrigido"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     // A natureza também voltou: confirmar não pede mais nada.
     expect(screen.queryByText("Diga se a retificação é erro material ou alteração substancial.")).not.toBeInTheDocument()
 

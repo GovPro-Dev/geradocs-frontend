@@ -28,6 +28,6 @@ describe("limite de IA do plano", () => {
     expect(LINK_PARA_AMPLIAR_O_LIMITE).toBe(
       "mailto:contato@govpro.com.br?subject=Amplia%C3%A7%C3%A3o%20do%20limite%20de%20IA%20do%20GeraDocs",
     )
-    expect(MOTIVO_DO_LIMITE_ESGOTADO).toMatch(/plano contratado.*GovPro/)
+    expect(MOTIVO_DO_LIMITE_ESGOTADO).toMatch(/O limite de IA do plano acabou neste mês\./)
   })
 })

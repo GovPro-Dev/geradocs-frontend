@@ -143,7 +143,7 @@ describe("o apontamento", () => {
     [
       "trecho fora do texto",
       { trecho: "nada disso está no parecer" },
-      "O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela.",
+      "Trecho não encontrado na manifestação. Copie exatamente como está.",
     ],
     ["página zero", { pagina: 0 }, "A página começa em 1."],
     ["página fracionada", { pagina: 1.5 }, "A página começa em 1."],

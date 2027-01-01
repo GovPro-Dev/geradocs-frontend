@@ -89,7 +89,7 @@ export function problemaNaConfirmacaoDaImagem(
   }
   const inicio = homologacao ? inicioDaHomologacao(transcricao, homologacao.abertura) : null
   if (homologacao && inicio === null) {
-    return "O começo da homologação não está no começo de uma linha da transcrição. Confira o texto da página."
+    return "A homologação deve começar no início de uma linha. Confira a transcrição."
   }
   for (const item of itens) {
     const problema = problemaNoApontamento(item.apontamento, transcricao)

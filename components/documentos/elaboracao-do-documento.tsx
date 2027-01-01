@@ -93,7 +93,7 @@ function EscolhaDoServidor({
             <IconSearch size={14} />
             {busca.trim()
               ? "Nenhum servidor encontrado com essa busca."
-              : "Nenhum outro servidor ativo com CPF no cadastro. Use Pessoa Externa para digitar os dados."}
+              : "Nenhum outro servidor com CPF cadastrado. Use Pessoa Externa."}
           </p>
         ) : (
           lista.map((s) => (
@@ -199,7 +199,7 @@ export function ElaboracaoDoDocumento({
           <DadosDoCadastro nome={sessao?.usuario.nome ?? ""} cpf={meuCpf} />
           {/* O aviso aponta a saída que está nesta tela, e não outra pessoa (§168). */}
           {sessao && !sessao.usuario.cpf && (
-            <ValidationMsg type="warn" msg="Seu cadastro não tem CPF. Escolha Pessoa Externa e informe seu nome e CPF." />
+            <ValidationMsg type="warn" msg="Seu cadastro não tem CPF. Use Pessoa Externa." />
           )}
         </>
       )}

@@ -21,4 +21,4 @@ export const LINK_PARA_AMPLIAR_O_LIMITE = `mailto:${CONTATO_DA_GOVPRO}?subject=$
 )}`
 
 /** O que a revisão diz no resumo quando para no limite. */
-export const MOTIVO_DO_LIMITE_ESGOTADO = "O limite de IA do plano contratado acabou neste mês. Fale com a GovPro para ampliar."
+export const MOTIVO_DO_LIMITE_ESGOTADO = "O limite de IA do plano acabou neste mês. Para ampliar, fale com a GovPro."

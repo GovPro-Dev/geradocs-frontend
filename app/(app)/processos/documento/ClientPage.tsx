@@ -88,6 +88,7 @@ import {
 import { LinhaDeAtencao } from "@/components/shared/linha-de-atencao"
 import { PainelDotacao } from "@/components/documentos/painel-dotacao"
 import { BaixarVersaoExterna } from "@/components/processos/documento-externo"
+import { OndeFicaAgora } from "@/components/processos/onde-fica-agora"
 import { PainelPca } from "@/components/documentos/painel-pca"
 import { LevantamentoDeMercado } from "@/components/documentos/levantamento-de-mercado"
 import { exemplosNaSecao } from "@/components/documentos/painel-alternativas-mercado"
@@ -1086,6 +1087,13 @@ function EditorDocumento() {
             <div className="font-mono text-xs text-text-muted">{processo.data.numero}</div>
             <div className="mt-0.5 text-base leading-snug font-bold break-words text-text-1">{processo.data.objeto}</div>
             <div className="mt-0.75 text-xs text-text-3">{processo.data.secretaria}</div>
+            {!encerrado && (
+              <OndeFicaAgora
+                tela={tipo === "Cotação" ? "precos" : "editor"}
+                criadoEm={processo.data.criadoEm}
+                className="mt-2"
+              />
+            )}
             {documento.data && (
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-text-muted">
                 <span>{documento.data.estrutura.titulo}</span>
@@ -1812,9 +1820,9 @@ function EditorDocumento() {
 
 /**
  * O que o trilho mostra no lugar do número: o da minuta, quando ela o define
- * (o preâmbulo não tem, e mostra um traço), ou o próprio código.
+ * (o preâmbulo não tem, e mostra um ponto), ou o próprio código.
  */
 function numeroNoTrilho(secao: SecaoDocumento): string {
   if (secao.numero === undefined) return secao.id
-  return secao.numero === "" ? "–" : secao.numero
+  return secao.numero === "" ? "•" : secao.numero
 }

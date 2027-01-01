@@ -96,9 +96,9 @@ export function LeituraComIa({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. Registre os apontamentos à mão."
+        ? "IA não configurada. Registre os apontamentos à mão."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
           : "A IA propõe os apontamentos com o trecho de cada um. Nada é gravado até você confirmar."
 
   const abrir = (novo: Pedido) => {
@@ -176,7 +176,7 @@ export function LeituraComIa({
         <>
           {restante && (
             <InfoBanner tone="warning">
-              {restante.mais && "A IA achou mais apontamentos do que cabem numa leitura. "}
+              {restante.mais && "Há mais apontamentos do que cabem numa leitura. "}
               {restante.sobra
                 ? `O texto ${ondeParou(restante.sobra)} não foi lido. Leia o resto para ver o que falta.`
                 : "Leia de novo para ver o que falta."}
@@ -273,13 +273,12 @@ function Previa({
       {previa.processo.diverge && (
         <InfoBanner tone="warning">
           A manifestação cita {previa.processo.citados.length === 1 ? "o processo" : "os processos"}{" "}
-          {previa.processo.citados.join(", ")}, e este é o {previa.processo.esperado}. Confira se o arquivo é deste
-          processo antes de enviar.
+          {previa.processo.citados.join(", ")}, e este é o {previa.processo.esperado}. Confira se o arquivo é o certo.
         </InfoBanner>
       )}
       {previa.homologacaoJaLigada && (
         <InfoBanner tone="info">
-          A homologação deste arquivo já foi registrada. A IA não aponta outra, e o item novo dela vai para a registrada.
+          A homologação deste arquivo já foi registrada. Item novo dela vai para a registrada.
         </InfoBanner>
       )}
 
@@ -326,7 +325,7 @@ function Previa({
         <>
           <p className="m-0 text-sm text-text-2">
             {previa.paginas !== undefined ? `O arquivo tem ${plural(previa.paginas, "página", "páginas")}. ` : ""}
-            Vão à IA os parágrafos marcados, com os dados pessoais trocados por marcadores. Tire o que não deve ir.
+            Vão à IA os parágrafos marcados. Tire o que não deve ir.
           </p>
           <Lista dentro rotulo="Parágrafos" className="max-h-96 overflow-y-auto">
             {previa.paragrafos.map((paragrafo) => {
@@ -386,8 +385,7 @@ function Previa({
               className="mt-0.5"
             />
             <span>
-              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB saem
-              mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+              Estou ciente de que os parágrafos marcados vão para a IA de um terceiro. CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
             </span>
           </label>
         </>
@@ -505,15 +503,14 @@ function PropostasDaLeitura({
         <h3 className="m-0 font-display text-md font-bold text-text-1">Propostas da IA</h3>
         <p className="m-0 mt-0.5 text-sm text-text-3">
           {plural(leitura.paragrafosEnviados, "parágrafo lido", "parágrafos lidos")} em{" "}
-          {plural(leitura.chamadas, "chamada", "chamadas")}. Confira cada trecho no arquivo, edite o que precisar e
-          desmarque o que não for apontamento. Nada foi gravado.
+          {plural(leitura.chamadas, "chamada", "chamadas")}. Confira cada trecho, edite e desmarque o que não for apontamento. Nada foi gravado.
         </p>
       </div>
 
       {(leitura.maisApontamentos || leitura.sobra) && (
         <InfoBanner tone="warning">
           {leitura.interrompida && "A IA falhou no meio da leitura. "}
-          {leitura.maisApontamentos && "A IA achou mais apontamentos do que cabem numa leitura. "}
+          {leitura.maisApontamentos && "Há mais apontamentos do que cabem numa leitura. "}
           {leitura.sobra
             ? `O texto ${ondeParou(leitura.sobra)} não foi lido. Depois de confirmar, leia o resto.`
             : "Depois de confirmar, leia de novo para ver o que falta."}

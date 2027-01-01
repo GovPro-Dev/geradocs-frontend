@@ -48,7 +48,7 @@ export function CalculoDaQuantidade({
           <p className="mt-1 mb-0 text-base text-text-muted">
             {calculo.total
               ? `Quantidade calculada: ${calculo.total}.`
-              : "Informe os números, e o sistema faz a conta. Se já tem a memória pronta, escreva direto no texto."}
+              : "Informe os números, e o sistema faz a conta. Se já tem a memória, escreva no texto."}
           </p>
         </div>
         {calculo.memoria && (

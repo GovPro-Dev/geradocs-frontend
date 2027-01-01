@@ -64,7 +64,7 @@ export function LeituraDoArquivo({
       {avisos.semTexto && (
         <span className="flex items-start gap-1.5">
           <IconInfo size={14} />
-          Sem texto para ler, como num PDF digitalizado. Os dados deste arquivo ficam com você.
+          Arquivo sem texto para ler. Preencha os dados à mão.
         </span>
       )}
       {avisos.pareceOutro && (
@@ -82,8 +82,7 @@ export function LeituraDoArquivo({
       {avisos.modalidadeCitada && (
         <span>
           O texto cita {MODALIDADE_LABEL[avisos.modalidadeCitada]}, e a modalidade vigente é{" "}
-          {leituras.vigente && MODALIDADE_LABEL[leituras.vigente]}. Se o processo mudou de
-          modalidade, está certo; se não, confira a modalidade escolhida.
+          {leituras.vigente && MODALIDADE_LABEL[leituras.vigente]}. Confira a modalidade escolhida.
         </span>
       )}
     </div>

@@ -69,7 +69,7 @@ describe("revisão com IA", () => {
     const botao = screen.getByRole("button", { name: "Revisar com IA" })
     expect(botao).toHaveAccessibleDescription("Verificando a IA...")
     await waitFor(() =>
-      expect(botao).toHaveAccessibleDescription("Nenhum modelo de IA configurado nesta instalação."),
+      expect(botao).toHaveAccessibleDescription("IA não configurada."),
     )
     expect(botao).toBeDisabled()
   })
@@ -272,7 +272,7 @@ describe("revisão com IA", () => {
     await userEvent.click(screen.getByRole("button", { name: "Revisar com IA" }))
 
     expect(
-      await screen.findByText(/Não foi possível revisar: Seção 1\. O limite de IA do plano contratado acabou/),
+      await screen.findByText(/Não foi possível revisar: Seção 1\. O limite de IA do plano acabou/),
     ).toBeInTheDocument()
     // As outras seções seriam recusadas igual: nenhum pedido a mais.
     expect(pedidos).toEqual(["1"])

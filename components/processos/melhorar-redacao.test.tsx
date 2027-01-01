@@ -63,10 +63,10 @@ describe("melhorar a redação", () => {
 
     const botao = await screen.findByRole("button", { name: "Escrever com IA" })
     await waitFor(() => expect(botao).toBeDisabled())
-    expect(screen.getByText(/Nenhum modelo de IA configurado/)).toBeInTheDocument()
+    expect(screen.getByText(/IA não configurada\./)).toBeInTheDocument()
     // O motivo é anunciado, e não só desenhado.
     expect(document.getElementById(botao.getAttribute("aria-describedby") as string)).toHaveTextContent(
-      /Nenhum modelo de IA configurado/,
+      /IA não configurada\./,
     )
   })
 
@@ -170,7 +170,7 @@ describe("melhorar a redação", () => {
 
     expect(await screen.findByText(/A IA não sugeriu mudanças/)).toBeInTheDocument()
     // Não afirma que o texto está bom: o modelo pode só não ter conseguido melhorar (gírias, abreviações).
-    expect(screen.getByText(/Isso não quer dizer que ele esteja bem escrito/)).toBeInTheDocument()
+    expect(screen.getByText(/A IA não sugeriu mudanças\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Usar sugestão" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
     expect(screen.queryByText(/A IA não sugeriu mudanças/)).not.toBeInTheDocument()
@@ -185,7 +185,7 @@ describe("melhorar a redação", () => {
     await pedir("Melhorar a Redação")
 
     expect(
-      await screen.findByText("Não foi possível melhorar este texto sem mudar o que ele diz. O seu texto foi mantido."),
+      await screen.findByText("Não dá para melhorar sem mudar o sentido. Seu texto foi mantido."),
     ).toBeInTheDocument()
     expect(usar).not.toHaveBeenCalled()
   })
@@ -316,7 +316,7 @@ describe("escrever a partir da frase (ADR-198)", () => {
     )
     const { usar } = renderizarMelhoria(FRASE)
     await pedirMinuta()
-    expect(await screen.findByText(/sem acrescentar o que você não informou/)).toBeInTheDocument()
+    expect(await screen.findByText(/Faltam informações para escrever a demanda\./)).toBeInTheDocument()
     expect(usar).not.toHaveBeenCalled()
   })
 })

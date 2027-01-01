@@ -49,7 +49,7 @@ describe("dados que só o órgão tem (decisão 202)", () => {
       <DadosDoOrgao dados={[garagem]} orientacao="" gerando={false} onResolver={vi.fn()} onUsarRespostas={vi.fn()} />,
     )
     await userEvent.type(screen.getByLabelText(/Vagas na garagem/), "4")
-    expect(await screen.findByText(/Nenhum modelo de IA configurado/)).toBeVisible()
+    expect(await screen.findByText(/IA não configurada\./)).toBeVisible()
     expect(screen.getByRole("button", { name: "Gerar com as Respostas" })).toBeDisabled()
   })
 })

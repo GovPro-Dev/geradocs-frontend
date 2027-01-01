@@ -44,7 +44,7 @@ describe("credenciais de primeiro acesso", () => {
     // Só a senha não basta: quem cadastra precisa saber que se entra com o CPF.
     expect(screen.getByText("111.444.777-35")).toBeInTheDocument()
     expect(senhaNaTela(SENHA)).toBeInTheDocument()
-    expect(screen.getByText(/só agora/)).toBeInTheDocument()
+    expect(screen.getByText(/A senha só aparece/)).toBeInTheDocument()
   })
 
   it("separa a senha em blocos para ditar, sem pôr espaço no texto", () => {
@@ -140,7 +140,7 @@ describe("credenciais de primeiro acesso", () => {
     await userEvent.click(screen.getByRole("button", { name: "Já anotei" }))
     // Anotar à mão é legítimo; o que se evita é o clique no reflexo.
     expect(fechar).not.toHaveBeenCalled()
-    expect(screen.getByText(/Fechar mesmo assim\?/)).toBeInTheDocument()
+    expect(screen.getByText(/A senha não foi copiada e não aparece de novo\./)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Fechar sem Copiar" }))
     expect(fechar).toHaveBeenCalled()

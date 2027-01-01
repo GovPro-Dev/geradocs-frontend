@@ -410,7 +410,7 @@ describe("a redação do despacho pela IA", () => {
     const botao = screen.getByRole("button", { name: "Redigir com IA" })
     await waitFor(() =>
       expect(botao).toHaveAccessibleDescription(
-        "Nenhum modelo de IA configurado nesta instalação. O texto proposto continua disponível.",
+        "IA não configurada. O texto proposto continua disponível.",
       ),
     )
     expect(botao).toBeDisabled()
@@ -446,7 +446,7 @@ describe("a redação do despacho pela IA", () => {
     const botao = screen.getByRole("button", { name: "Redigir com IA" })
     await waitFor(() => expect(botao).toBeEnabled())
     expect(botao).toHaveAccessibleDescription(
-      "A IA redige o parágrafo de cada item resolvido citando só o que está nas suas notas e nas normas.",
+      "A IA redige cada item resolvido só com as suas notas e as normas.",
     )
     await userEvent.click(botao)
 
@@ -549,7 +549,7 @@ describe("o digitado e não confirmado sobrevive à atualização da página (de
 
     renderizarDespacho()
     await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${TEXTO_PROPOSTO} Ajustado.`))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Confirmar e Gerar" }))
     await waitFor(() => expect(avisos).toHaveBeenCalledWith("Despacho versão 1 gerado."))
     expect(window.sessionStorage.getItem(CHAVE)).toBeNull()
@@ -566,7 +566,7 @@ describe("o digitado e não confirmado sobrevive à atualização da página (de
     texto = `${TEXTO_PROPOSTO}\n2. Corrigir o prazo: atendido.`
     renderizarDespacho()
     await waitFor(() => expect(screen.getByLabelText("Texto do despacho")).toHaveValue(`${TEXTO_PROPOSTO} Ajustado.`))
-    expect(screen.getByText(/O texto salvo mudou depois disso/)).toBeInTheDocument()
+    expect(screen.getByText(/O texto salvo mudou depois: confira\./)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Voltar ao texto proposto" }))
     expect(window.sessionStorage.getItem(CHAVE)).toBeNull()

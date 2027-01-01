@@ -104,7 +104,7 @@ describe("cadastro de servidores", () => {
     await waitFor(() => expect(screen.getByLabelText(/Nome Completo/)).toHaveValue("Maria Costa Andrade"))
     expect(screen.getByLabelText(/^CPF/)).toHaveValue("")
     expect((screen.getByLabelText(/E-mail/) as HTMLInputElement).value).toMatch(/^maria\.costa@/)
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Novo Servidor/ }))
     expect(screen.queryByLabelText(/Nome Completo/)).not.toBeInTheDocument()
     expect(window.sessionStorage.getItem("geradocs:rascunho:servidor-novo:admin")).toBeNull()

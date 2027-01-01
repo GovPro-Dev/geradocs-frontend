@@ -104,10 +104,10 @@ export function ClausulasCondicionais({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação."
+        ? "IA não configurada."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA lê o objeto, a modalidade, o valor e os itens do DFD, e só sugere: nada sai sem o seu clique."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA só sugere: nada sai sem o seu clique."
   const iaIndisponivel = estadoDaIa !== "disponivel"
 
   const alternar = (id: string) => {
@@ -123,7 +123,7 @@ export function ClausulasCondicionais({
         onSuccess: (resposta) => {
           mudarSelecao({ sugestoes: resposta })
           if (resposta.every((sugestao) => sugestao.veredito !== "provavelmente-nao-se-aplica")) {
-            showToast("A IA não achou cláusula que claramente não se aplique. Decida pelo texto de cada uma.")
+            showToast("A IA não achou cláusula a tirar. Decida pelo texto de cada uma.")
           }
         },
         onError: (erro) => {
@@ -172,9 +172,7 @@ export function ClausulasCondicionais({
         {clausulas.length > 0 && <Tag tone="info">{plural(clausulas.length, "cláusula", "cláusulas")}</Tag>}
       </div>
       <p className="m-0 text-sm text-text-3">
-        A minuta traz cláusulas marcadas com &quot;(Se for o caso)&quot;. Tire as que não se aplicam a esta
-        contratação: tirar a cláusula que não é o caso é o uso esperado da minuta e não pede justificativa. O texto só
-        é gravado quando você salvar a seção.
+        Tire as cláusulas &quot;Se for o caso&quot; que não se aplicam. Não precisa justificar. Salve a seção para gravar.
       </p>
 
       {desfazer && (
@@ -281,7 +279,7 @@ export function ClausulasCondicionais({
 
           {gruposInteiros(clausulas, escolhidas).length > 0 && (
             <InfoBanner tone="warning">
-              Você marcou todas as alternativas de um mesmo assunto. Deixe uma, se ele fizer parte da contratação.
+              Todas as alternativas de um assunto estão marcadas. Deixe uma, se ele se aplicar.
             </InfoBanner>
           )}
           <div className="flex flex-col gap-1.5">
@@ -299,9 +297,9 @@ export function ClausulasCondicionais({
               {!emDia
                 ? "Atualizando a lista com o texto atual..."
                 : escolhidas.size === 0
-                  ? "Marque as cláusulas que não se aplicam a esta contratação."
+                  ? "Marque as cláusulas que não se aplicam."
                   : saem > escolhidas.size
-                    ? "Os subitens das cláusulas marcadas saem junto. Você pode desfazer depois."
+                    ? "Os subitens saem junto. Você pode desfazer."
                     : "Você pode desfazer depois."}
             </p>
           </div>

@@ -40,8 +40,7 @@ export function AvisoDeSenhaProvisoria() {
         <IconLock size={16} />
       </span>
       <p className="m-0 min-w-0 flex-1 text-sm text-tint-warning-fg">
-        Sua senha foi gerada pelo sistema e é conhecida por quem cadastrou seu acesso.
-        Escolha uma senha só sua.
+        Sua senha é provisória e conhecida por quem cadastrou você. Escolha uma só sua.
       </p>
       <div className="flex shrink-0 items-center gap-2">
         <Link

@@ -190,7 +190,7 @@ describe("painel de previsão no PCA", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Informar o item do PCA" }))
     const registrar = screen.getByRole("button", { name: "Registrar item informado" })
     expect(registrar).toBeDisabled()
-    expect(screen.getByText(/sem dizer onde não demonstra a previsão/)).toBeInTheDocument()
+    expect(screen.getByText(/Informe o item do plano: só dizer que está no PCA não basta\./)).toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText(/Item do PCA/), "2026-0731")
     await userEvent.click(screen.getByRole("button", { name: "Registrar item informado" }))
@@ -226,7 +226,7 @@ describe("painel de previsão no PCA", () => {
 
     renderizar(painel())
     await waitFor(() => expect(screen.getByLabelText(/Item do PCA/)).toHaveValue("2026-0731"))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     // Voltou na demanda certa: a outra segue com o botão.
     expect(screen.getAllByRole("button", { name: "Informar o item do PCA" })).toHaveLength(1)
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))

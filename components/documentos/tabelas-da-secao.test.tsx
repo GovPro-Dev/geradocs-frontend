@@ -150,7 +150,7 @@ describe("a grade aberta na aba", () => {
 
     renderizar(<NoEditor inicial={"Antes.\n\nA | B\n1 | 2"} />)
     expect(await screen.findByLabelText("Linha 1, coluna 2")).toHaveValue("25")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Salvar tabela" }))
     expect(campo().value).toBe("Antes.\n\nA | B\n1 | 25")
     expect(window.sessionStorage.getItem(`geradocs:rascunho:${CHAVE}`)).toBeNull()

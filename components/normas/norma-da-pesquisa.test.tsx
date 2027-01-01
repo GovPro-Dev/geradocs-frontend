@@ -123,7 +123,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     renderizar(<NormaDaPesquisaDePrecos coordenador />)
 
     await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
-    expect(screen.getByText(/Mínimo de 3 preços por item, contratação similar de até 12 meses/)).toBeInTheDocument()
+    expect(screen.getByText(/Mínimo de 3 preços por item, contratação de até 12 meses, orçamento de até 6 meses e aprovação da autoridade abaixo do mínimo\./)).toBeInTheDocument()
     await escolher("Norma da pesquisa de preços", "Só a Lei nº 14.133/2021")
     expect(screen.getByText(/Sem regulamento próprio: valem só os prazos do Art. 23, § 1º/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Salvar Norma" }))
@@ -264,7 +264,7 @@ describe("pesquisa de preços: a norma da entidade", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Alterar Norma" }))
     await escolher("Norma da pesquisa de preços", "Norma do órgão")
 
-    expect(await screen.findByText(/Nenhuma norma em vigor no acervo/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhuma norma em vigor\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Norma do órgão" })).not.toBeInTheDocument()
   })
 

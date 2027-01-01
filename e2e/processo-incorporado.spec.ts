@@ -207,5 +207,5 @@ test("o processo nativo segue sem etiqueta, sem datas e sem o campo da abertura"
   await page.getByRole("button", { name: "Editar Dados" }).click()
   await expect(page.getByRole("textbox", { name: "Número do processo no órgão" })).toBeVisible()
   await expect(page.getByLabel("Data de abertura no órgão")).toHaveCount(0)
-  await expect(page.getByText(/Opcional\. Sai na abertura dos documentos/)).toBeVisible()
+  await expect(page.getByText(/Opcional\./)).toBeVisible()
 })

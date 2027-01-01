@@ -47,7 +47,7 @@ export function MudancasNasOrigens({
       {secoes && !semTitulo && (
         <div>
           <h3 className="m-0 font-display text-base font-bold text-text-1">Origens que Mudaram ({origens.length})</h3>
-          <p className="m-0 text-sm text-text-3">Seções escritas a partir de outro documento ou de um dado do processo, que mudou depois.</p>
+          <p className="m-0 text-sm text-text-3">O dado que embasou estas seções mudou depois.</p>
         </div>
       )}
       {origens.map((origem) => {

@@ -76,10 +76,10 @@ export function ConferenciaComIa({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. Os fatos dos autos continuam em cada item."
+        ? "IA não configurada. Os fatos dos autos continuam em cada item."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA confere cada pedido aberto com as normas do acervo. Quem decide é você."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA confere cada pedido com as normas. Quem decide é você."
 
   const abrir = () => {
     conferir.reset()
@@ -209,8 +209,7 @@ function Previa({
   return (
     <>
       <p className="m-0 text-sm text-text-2">
-        Vão à IA os itens marcados, com os dados pessoais trocados por marcadores, e os dados do processo abaixo. Para
-        cada item vão até 3 artigos das normas do órgão e 3 das normas gerais.
+        Vão à IA os itens marcados, os dados do processo abaixo e até 6 artigos de normas por item.
       </p>
       <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 rounded-md bg-ice px-3 py-2 text-sm sm:grid-cols-2">
         <Dado rotulo="Objeto" valor={processo.objeto} />
@@ -249,7 +248,7 @@ function Previa({
                   <span className="line-clamp-2 text-sm break-words text-text-2 italic">“{item.trecho}”</span>
                   {item.semNorma ? (
                     <span className="text-xs text-text-3">
-                      Não há norma cadastrada que trate deste ponto: não vai à IA e fica indeterminado.
+                      Sem norma cadastrada sobre este ponto: não vai à IA.
                     </span>
                   ) : (
                     <span className="text-xs text-text-3">Normas: {item.normas.join("; ")}</span>
@@ -285,14 +284,14 @@ function Previa({
       </p>
       {semNorma > 0 && (
         <InfoBanner tone="info">
-          Sem a norma no acervo, a IA não aponta divergência. Cadastre a norma do órgão em Normas para conferir com ela.
+          Sem a norma, a IA não aponta divergência. Cadastre-a em Normas.
         </InfoBanner>
       )}
       {foraDoEnvio > 0 && (
         <InfoBanner tone="warning">
           O envio leva até {MAX_ITENS_DA_CONFERENCIA} itens, em até {vai.maxChamadas} chamadas de{" "}
           {plural(vai.tamanhoDaChamada, "caractere", "caracteres")}.{" "}
-          {plural(foraDoEnvio, "item fica", "itens ficam")} de fora: tire outros e confira de novo depois.
+          {plural(foraDoEnvio, "item fica", "itens ficam")} de fora: confira depois.
         </InfoBanner>
       )}
 
@@ -304,8 +303,7 @@ function Previa({
           className="mt-0.5"
         />
         <span>
-          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, RG, matrícula, conta bancária, e-mail, telefone
-          e OAB saem mascarados; nomes de pessoas não são reconhecidos e vão como estão.
+          Estou ciente de que os itens marcados e os dados do processo vão para a IA de um terceiro. CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não.
         </span>
       </label>
 
@@ -396,7 +394,7 @@ export function ConferenciaDoItem({ conferencia }: { conferencia: Conferencia })
           )}
           {ultima.situacao === "possivel_divergencia" && aberto && (
             <p className="m-0 text-text-3">
-              Quem decide é você: registre o atendimento e diga na nota o que fica de fora e por quê.
+              Quem decide é você: registre o atendimento e explique na nota.
             </p>
           )}
           <p className="m-0 text-xs text-text-muted">

@@ -1023,7 +1023,7 @@ describe("o valor apurado na pesquisa", () => {
       screen.getByText("1 de 1 item com preço apurado na pesquisa (média dos preços obtidos)"),
     ).toBeInTheDocument()
     expect(screen.queryByText(/preço preliminar/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Declare a forma de cálculo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument()
   })
 
   it("o total é o que o servidor calculou, e não uma conta refeita na tela", async () => {
@@ -1112,7 +1112,7 @@ describe("o valor apurado na pesquisa", () => {
     expect(await screen.findByText("R$ 2.500,00")).toBeInTheDocument()
     expect(screen.getByText("1 de 1 item com preço informado")).toBeInTheDocument()
     // Declarar a forma não traria esses preços para a estimativa: a tela não pede.
-    expect(screen.queryByText(/Declare a forma de cálculo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument()
     expect(
       screen.getByText("Total com o preço preliminar dos DFDs, sem preço apurado na Cotação."),
     ).toBeInTheDocument()
@@ -1146,7 +1146,7 @@ describe("o valor apurado na pesquisa", () => {
       screen.getByText("Total com o preço preliminar dos DFDs, sem preço apurado na Cotação."),
     ).toBeInTheDocument()
     expect(screen.getByText("1 de 1 item com preço informado")).toBeInTheDocument()
-    expect(screen.queryByText(/Declare a forma de cálculo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument()
     // Sem preço coletado, o item é só contado.
     expect(screen.queryByText(/Com preço coletado na Cotação/)).not.toBeInTheDocument()
   })
@@ -1520,7 +1520,7 @@ describe("o valor apurado na pesquisa", () => {
     expect(
       screen.getByText("1 de 1 item com preço apurado na pesquisa (mediana dos preços obtidos)"),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/Declare a forma de cálculo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument()
 
     // A memória não chama de preliminar um preço que a pesquisa apurou.
     const texto = await memoriaEscrita(setRascunho)
@@ -1546,7 +1546,7 @@ describe("o valor apurado na pesquisa", () => {
     // O total é o apurado, R$ 3.000,00, e não os R$ 2.500,00 da preliminar.
     expect(await screen.findByText("R$ 3.000,00")).toBeInTheDocument()
     expect(screen.getByText("1 de 1 item com preço apurado na pesquisa")).toBeInTheDocument()
-    expect(screen.queryByText(/Declare a forma de cálculo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Declare abaixo a forma de cálculo\./)).not.toBeInTheDocument()
     expect(screen.queryByText(/preço preliminar/)).not.toBeInTheDocument()
 
     // A memória escreve a origem pelos preços considerados, e não como preliminar do DFD.

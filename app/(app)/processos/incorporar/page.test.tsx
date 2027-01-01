@@ -498,7 +498,7 @@ describe("incorporar processo: os documentos do processo", () => {
 
     dizerTipo("scan1.pdf", "Estudo Técnico Preliminar")
     expect(versoesNaTela("ETP")).toEqual(["ETP, versão 1 de 1: scan1.pdf"])
-    expect(screen.getByText(/Não deu para reconhecer este arquivo/)).toBeInTheDocument()
+    expect(screen.getByText(/Arquivo não reconhecido\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Remover scan2.pdf" }))
     expect(continuar()).toBeEnabled()
 
@@ -613,11 +613,11 @@ describe("incorporar processo: os documentos do processo", () => {
       target: { value: "2025-10-01" },
     })
 
-    expect(screen.getByText(/As datas informadas não seguem a ordem da lista/)).toBeInTheDocument()
+    expect(screen.getByText(/As datas não seguem a ordem da lista\./)).toBeInTheDocument()
     expect(continuar()).toBeEnabled()
     await userEvent.click(screen.getByRole("button", { name: "Ordenar pela Data" }))
     expect(versoesNaTela("TR")).toEqual(["TR, versão 1 de 2: original.pdf", "TR, versão 2 de 2: retificado.pdf"])
-    expect(screen.queryByText(/As datas informadas não seguem a ordem da lista/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/As datas não seguem a ordem da lista\./)).not.toBeInTheDocument()
   })
 
   it("o opcional com arquivo fica no processo até os arquivos saírem", async () => {
@@ -1109,7 +1109,7 @@ describe("incorporar processo: o espaço do órgão", () => {
     escolher("Arquivos do TR", pdf("tr-v2.pdf", 9 * MB))
     expect(
       screen.getByText(
-        "Os documentos de fora somam 21 MB, e restam 20 MB de 20 MB no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.",
+        "Os documentos de fora somam 21 MB, e restam 20 MB de 20 MB no espaço do órgão. Fale com o administrador.",
       ),
     ).toBeInTheDocument()
     expect(continuar()).toBeDisabled()
@@ -1131,7 +1131,7 @@ describe("incorporar processo: o espaço do órgão", () => {
     escolher("Arquivos do ETP", pdf("etp.pdf", 6 * MB))
     expect(
       screen.getByText(
-        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 5 MB de 20 MB. Fale com o administrador da plataforma para ampliar o limite.",
+        "O arquivo não cabe no espaço dos documentos feitos fora do órgão: restam 5 MB de 20 MB. Fale com o administrador.",
       ),
     ).toBeInTheDocument()
     expect(continuar()).toBeDisabled()

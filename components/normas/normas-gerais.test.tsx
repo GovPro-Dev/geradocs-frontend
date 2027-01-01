@@ -47,7 +47,7 @@ describe("normas gerais", () => {
     const lei = await screen.findByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })
     expect(within(lei).getByText("Texto vigente, lido no Planalto em 12/12/2026.")).toBeInTheDocument()
     expect(screen.getByRole("article", { name: "Decreto nº 12.807, de 29 de dezembro de 2025" })).toBeInTheDocument()
-    expect(screen.getByText(/Não precisa cadastrá-las/)).toBeInTheDocument()
+    expect(screen.getByText(/Já vêm com o GeraDocs e se atualizam sozinhas\./)).toBeInTheDocument()
     for (const acao of ["Editar dados", "Trocar arquivo", "Revogar", "Excluir"]) {
       expect(screen.queryByRole("button", { name: acao })).not.toBeInTheDocument()
     }

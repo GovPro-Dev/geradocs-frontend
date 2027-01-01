@@ -140,7 +140,7 @@ test("o limite de IA do plano esgotado abre o aviso com o contato da GovPro, e o
 
   const aviso = page.getByRole("alertdialog", { name: "Limite de IA Atingido" })
   await expect(aviso).toBeVisible()
-  await expect(aviso).toContainText("limite de geração por IA do plano contratado")
+  await expect(aviso).toContainText("limite de IA do plano acabou neste mês")
   await expect(aviso).toContainText("fale com a GovPro")
   await expect(aviso.getByRole("link", { name: "Falar com a GovPro" })).toHaveAttribute(
     "href",

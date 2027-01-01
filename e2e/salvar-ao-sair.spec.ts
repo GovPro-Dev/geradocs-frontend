@@ -65,7 +65,7 @@ test("sair do editor grava, e voltar mostra o texto novo, sem nada por salvar", 
   await page.goBack()
   await expect(campo(page)).toHaveValue("Texto dois.")
   await expect(estado(page)).toHaveText("")
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toHaveCount(0)
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toHaveCount(0)
 
   // Sair de novo sem mexer não grava o texto antigo por cima do novo.
   await irPara(page, "Documentos")
@@ -123,7 +123,7 @@ test("a gravação da saída que falha não perde o texto: ele volta com o aviso
   await page.waitForTimeout(300)
 
   await page.goBack()
-  await expect(page.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeVisible()
+  await expect(page.getByText("Recuperamos o que você não salvou.")).toBeVisible()
   await expect(campo(page)).toHaveValue("Texto que não chegou.")
   falhar = false
   await salvarSemAvancar(page)

@@ -156,8 +156,7 @@ export function HomologacaoNoArquivo({
           className="mt-0.5"
         />
         <span>
-          Registrar a homologação como manifestação própria, ligada a este arquivo, sem anexar de novo. Os
-          apontamentos dela ficam nela.
+          Registrar a homologação como manifestação própria, ligada a este arquivo.
         </span>
       </label>
       {registrar && <CamposDaManifestacao valor={dados} onChange={onDados} tipoFixo />}
@@ -246,7 +245,7 @@ export function ListaDePropostas({
             {p.proposta.avisoDaCondicao && <p className="m-0 text-sm text-text-3">{p.proposta.avisoDaCondicao}</p>}
             {p.proposta.secaoPrevista && p.valor.secaoAlvo && (
               <p className="m-0 text-sm text-text-3">
-                A seção é a prevista no modelo: o documento ainda não foi aberto ou dividido.
+                Seção prevista no modelo: o documento ainda não foi aberto.
               </p>
             )}
             {p.proposta.refereA?.map((citado) => (

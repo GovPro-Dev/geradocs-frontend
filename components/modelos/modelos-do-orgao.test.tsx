@@ -160,7 +160,7 @@ describe("modelos do órgão", () => {
     renderizar(<ModelosDoOrgao />)
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Edital do Município"))
     expect(screen.getByRole("textbox", { name: /Do Objeto/ })).toHaveValue("O objeto é [objeto].")
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo")).toBeNull()
     expect(window.sessionStorage.getItem("geradocs:rascunho:modelo-novo:AGU-EDITAL-PC")).toBeNull()

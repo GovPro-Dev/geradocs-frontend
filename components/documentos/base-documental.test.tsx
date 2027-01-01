@@ -80,7 +80,7 @@ describe("o painel Documentos Incorporados", () => {
 
     const painel = screen.getByRole("dialog", { name: "Documentos Incorporados" })
     expect(painel).toHaveAttribute("aria-modal", "true")
-    expect(painel).toHaveAccessibleDescription(/A IA consulta trechos destes documentos/)
+    expect(painel).toHaveAccessibleDescription(/A IA consulta estes documentos ao redigir, com CPF, RG, contatos e conta bancária mascarados\./)
     const lista = within(painel).getByRole("list", { name: "Documentos incorporados" })
     const linhas = within(lista).getAllByRole("listitem")
     expect(linhas).toHaveLength(3)
@@ -89,7 +89,7 @@ describe("o painel Documentos Incorporados", () => {
     expect(linhas[1]).toHaveTextContent("Histórico")
     expect(linhas[2]).toHaveTextContent("Sem Texto")
     expect(linhas[2]).toHaveTextContent("precos.xlsx · Arquivo")
-    expect(within(painel).getByText(/1 documento sem texto/)).toBeInTheDocument()
+    expect(within(painel).getByText(/1 documento digitalizado ou planilha não é lido pela IA\./)).toBeInTheDocument()
     expect(within(painel).getByText(/pede a ciência antes da primeira redação/)).toBeInTheDocument()
   })
 
@@ -109,7 +109,7 @@ describe("o painel Documentos Incorporados", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Documentos Incorporados/ }))
 
     expect(screen.getByText(/Ciência dada por Ana Souza em/)).toBeInTheDocument()
-    expect(screen.getByText(/2 documentos sem texto/)).toBeInTheDocument()
+    expect(screen.getByText(/2 documentos digitalizados ou planilhas/)).toBeInTheDocument()
   })
 
   it("ciência dada sem o nome de quem deu: mostra só quando", async () => {
@@ -341,7 +341,7 @@ describe("o diálogo da ciência", () => {
     const resultado = redigir(trabalho)
 
     const dialogo = await screen.findByRole("dialog", { name: "Ciência dos Documentos Incorporados" })
-    expect(dialogo).toHaveAccessibleDescription(/O texto deles vai ao provedor de IA/)
+    expect(dialogo).toHaveAccessibleDescription(/A IA de um terceiro vai ler trechos dos documentos incorporados, com CPF, RG, contatos e conta bancária mascarados; nomes de pessoas, não\./)
     const lista = await within(dialogo).findByRole("list", { name: "Documentos consultados" })
     expect(within(lista).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "TR, revisão 2 (vigente)",

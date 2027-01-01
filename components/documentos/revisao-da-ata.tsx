@@ -43,7 +43,7 @@ const ROTULO_DO_ASSUNTO: Record<AssuntoDoAchado, string> = {
 function textoDaVigencia(situacao: SituacaoDaVigencia, data: string | null): string {
   if (situacao === "vigente") return `A vigência declarada vai até ${formatData(data ?? "")}: ainda não terminou.`
   if (situacao === "vencida") return `A vigência declarada terminou em ${formatData(data ?? "")}: a ATA está vencida.`
-  return "Não há data de vigência legível no texto da ATA. Confira a vigência no documento."
+  return "Vigência não encontrada no texto da ATA. Confira no documento."
 }
 
 /**
@@ -75,10 +75,10 @@ export function RevisaoDaAta({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação."
+        ? "IA não configurada."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
-          : "A IA lê o texto da ATA e o compara com o objeto e os itens do processo. É apoio à conferência, e não parecer: nada é gravado sem você guardar."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
+          : "A IA compara a ATA com o objeto e os itens do processo. Nada é gravado sem você guardar."
   const iaIndisponivel = estadoDaIa !== "disponivel"
 
   if (!arquivo) return null
@@ -154,15 +154,14 @@ export function RevisaoDaAta({
 
           {atual.textoCortado && (
             <InfoBanner tone="warning">
-              A ATA é longa, e a IA leu só as partes principais. Confira o restante no documento.
+              A ATA é longa: a IA leu só as partes principais. Confira o resto.
             </InfoBanner>
           )}
 
           <GuardarLeituraDaAta key={vez} processoId={processoId} leitura={atual} onGuardada={onGuardada} />
 
           <p className="m-0 text-xs text-text-3">
-            Leitura de apoio da IA, com o trecho da ATA que sustenta cada ponto. Não é parecer jurídico: a validade da
-            ATA e os limites da adesão (Art. 86 da Lei 14.133/21) são conferidos por quem decide aderir.
+            Leitura de apoio, não parecer jurídico. Confira a validade da ATA e os limites da adesão (Art. 86 da Lei 14.133/21).
           </p>
         </section>
       )}

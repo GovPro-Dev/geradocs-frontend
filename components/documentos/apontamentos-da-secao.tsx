@@ -130,7 +130,7 @@ export function ApontamentosDaSecao({
         <p className="m-0 text-sm text-text-3">
           {abertos(itens).length === 0
             ? "Todos os apontamentos desta seção foram resolvidos."
-            : "Retifique o texto à mão ou marque os itens e peça à IA uma revisão que os atenda."}
+            : "Corrija à mão ou marque os itens e peça a revisão à IA."}
         </p>
       </div>
       {atendidosNoTexto.length > 0 && (

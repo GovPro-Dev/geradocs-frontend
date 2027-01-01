@@ -133,7 +133,7 @@ export function RevisaoComIa({
   const motivo = ia.isPending
     ? "Verificando a IA..."
     : ia.data !== true
-      ? "Nenhum modelo de IA configurado nesta instalação."
+      ? "IA não configurada."
       : escritas.length === 0
         ? "Nenhuma seção escrita."
         : refazendo.size > 0
@@ -307,8 +307,8 @@ export function RevisaoComIa({
           </h3>
           <p className="m-0 mt-1 text-sm text-text-3">
             {comRevisar
-              ? "Confere cada seção com a minuta, os dados do processo e as normas do órgão. Nada muda sem você aceitar."
-              : "A IA propõe o texto que atende a cada apontamento em aberto. Nada muda sem você aceitar."}
+              ? "Confere cada seção com a minuta, o processo e as normas. Nada muda sem você aceitar."
+              : "Propõe o texto de cada apontamento. Nada muda sem você aceitar."}
           </p>
         </div>
         {andamento == null && (
@@ -398,8 +398,8 @@ export function RevisaoComIa({
       {atender.semSecao > 0 && (
         <InfoBanner tone="info">
           {atender.semSecao === 1
-            ? "1 apontamento aberto é do documento, sem seção, e fica fora de Atender Apontamentos."
-            : `${atender.semSecao} apontamentos abertos são do documento, sem seção, e ficam fora de Atender Apontamentos.`}{" "}
+            ? "1 apontamento sem seção fica fora de Atender Apontamentos."
+            : `${atender.semSecao} apontamentos sem seção ficam fora de Atender Apontamentos.`}{" "}
           Vincule cada um a uma seção no editor.
         </InfoBanner>
       )}
@@ -422,7 +422,7 @@ export function RevisaoComIa({
         <InfoBanner tone="info">
           Não revisadas, porque a IA revisa seções de até {formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas:{" "}
           {`${resultado.grandes.map((g) => `${g.titulo} tem ${formatContagemBR(g.tamanho)} caracteres`).join("; ")}.`}{" "}
-          Revise à mão ou tire as alternativas da minuta que não se aplicam.
+          Revise à mão ou tire da minuta o que não se aplica.
         </InfoBanner>
       )}
       {resultado && resultado.falhas.length > 0 && (

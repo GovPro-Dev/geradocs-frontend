@@ -124,15 +124,15 @@ export function problemaDeEspaco(tamanhos: number[], espaco: EspacoExterno | und
   const total = tamanhos.reduce((soma, tamanho) => soma + tamanho, 0)
   if (espaco === undefined || total === 0 || total <= espaco.restante) return null
   if (espaco.teto === 0) {
-    return "O envio de documentos feitos fora está desligado para o órgão. Fale com o administrador da plataforma para liberar."
+    return "O envio de documentos feitos fora está desligado para o órgão. Fale com o administrador."
   }
   if (espaco.restante === 0) {
-    return `Os documentos feitos fora do órgão chegaram ao limite de ${formatarMegabytes(espaco.teto)}. Fale com o administrador da plataforma para enviar outro arquivo.`
+    return `Os documentos feitos fora do órgão chegaram ao limite de ${formatarMegabytes(espaco.teto)}. Fale com o administrador.`
   }
   const quanto = `restam ${tamanhoNoAviso(espaco.restante)} de ${formatarMegabytes(espaco.teto)}`
   return tamanhos.filter((tamanho) => tamanho > 0).length > 1
-    ? `Os documentos de fora somam ${tamanhoNoAviso(total)}, e ${quanto} no espaço do órgão. Fale com o administrador da plataforma para ampliar o limite.`
-    : `O arquivo não cabe no espaço dos documentos feitos fora do órgão: ${quanto}. Fale com o administrador da plataforma para ampliar o limite.`
+    ? `Os documentos de fora somam ${tamanhoNoAviso(total)}, e ${quanto} no espaço do órgão. Fale com o administrador.`
+    : `O arquivo não cabe no espaço dos documentos feitos fora do órgão: ${quanto}. Fale com o administrador.`
 }
 
 /** O espaço em uma linha, para quem vai anexar. */

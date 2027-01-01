@@ -74,8 +74,7 @@ export function AvisoDeLimiteDaIa({ onFechar }: { onFechar: () => void }) {
               Limite de IA Atingido
             </h2>
             <p id={descricaoId} className="m-0 text-sm text-text-2">
-              Sua entidade usou todo o limite de geração por IA do plano contratado neste mês. Para contratar mais
-              limite de uso, fale com a GovPro.
+              O limite de IA do plano acabou neste mês. Para ampliar, fale com a GovPro.
             </p>
           </div>
         </div>

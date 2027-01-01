@@ -110,8 +110,7 @@ export function PesquisaDireta({ processoId, somenteLeitura }: { processoId: str
           {/* Com o processo encerrado não há o que gerar nem registrar. */}
           {!somenteLeitura ? (
             <p className="m-0 mt-0.5 text-sm text-text-3">
-              Gere o ofício, envie pelo e-mail ou protocolo do órgão e registre aqui. Consulte pelo menos 3 (Art. 23,
-              § 1º, IV).
+              Gere o ofício, envie e registre aqui. Consulte ao menos 3 (Art. 23, § 1º, IV).
             </p>
           ) : (
             pedidos.data?.length === 0 && (
@@ -327,7 +326,7 @@ function Pedido({
       {painel === null && !somenteLeitura && pedido.situacao === "ANSWERED" && pedido.coletas.length > 0 && (
         <p className="m-0 text-xs text-text-muted">
           {pedido.coletas.length === 1 ? "1 preço está" : `${formatContagemBR(pedido.coletas.length)} preços estão`} em
-          Preços Coletados. Para refazer a resposta, retire-os de lá antes.
+          Preços Coletados. Para refazer, retire-os de lá antes.
         </p>
       )}
 
@@ -433,7 +432,7 @@ function FormularioDoPedido(props: {
       <InfoBanner tone="warning">
         {consolidacao.isError
           ? "Não foi possível carregar os itens do processo. Recarregue a página."
-          : "O processo ainda não tem itens. Cadastre-os na Demanda Consolidada e volte para gerar o pedido."}{" "}
+          : "O processo ainda não tem itens. Cadastre-os na Demanda Consolidada."}{" "}
         <Button size="sm" variant="ghost" onClick={props.onPronto}>
           Fechar
         </Button>
@@ -674,8 +673,8 @@ function Sugestoes({
       ) : sugestoes.data.fornecedores.length === 0 ? (
         <p className="m-0 text-sm text-text-3">
           {sugestoes.data.indiceVazio
-            ? "As compras do PNCP ainda não foram carregadas. Informe o fornecedor abaixo."
-            : "Não vieram vencedores de compras parecidas dos últimos 12 meses. Informe o fornecedor abaixo."}
+            ? "Compras do PNCP indisponíveis. Informe o fornecedor abaixo."
+            : "Nenhum vencedor de compra parecida em 12 meses. Informe o fornecedor abaixo."}
         </p>
       ) : (
         <>
@@ -789,8 +788,7 @@ function RegistroSemResposta({
     <Quadro rotulo={`Registrar que não houve proposta no pedido nº ${pedido.numero}`}>
       {pedido.prazoDeResposta >= hoje && (
         <p className="m-0 mb-3 text-sm text-text-3">
-          O prazo vai até {formatData(pedido.prazoDeResposta)}. Você pode registrar agora e seguir: a resposta que
-          chegar depois ainda entra.
+          O prazo vai até {formatData(pedido.prazoDeResposta)}. Registre agora: a resposta que chegar depois ainda entra.
         </p>
       )}
       <div className={GRADE}>

@@ -121,11 +121,11 @@ export function CaminhosDaSecao({
     estado === "verificando"
       ? "Verificando a IA..."
       : semModelo
-        ? "Nenhum modelo de IA configurado nesta instalação."
+        ? "IA não configurada."
         : semTeto
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
           : grandeDemais
-            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas, e esta tem ${formatContagemBR(tamanhoParaAIa(texto))}. Edite o texto à mão ou tire as alternativas da minuta que não se aplicam.`
+            ? `A IA lê seções de até ${formatContagemBR(LIMITE_DO_TEXTO_PARA_A_IA)} caracteres, sem contar tabelas, e esta tem ${formatContagemBR(tamanhoParaAIa(texto))}. Edite à mão ou tire da minuta o que não se aplica.`
             : null
   // De onde a IA tira o rascunho fica na dica do botão (§111): escrito no
   // cartão, repetia o que o próprio botão já diz.
@@ -454,7 +454,7 @@ function BaseDoRascunho({ fontes, acao }: { fontes: RascunhoEtpComFontes; acao: 
       )}
       {aberta && (
         <div id={detalhesId} className="flex flex-col gap-2 text-text-3">
-          <p className="m-0">O que a IA recebeu para escrever. É informativo: não comprova cada frase do rascunho.</p>
+          <p className="m-0">O que a IA recebeu para escrever. Não comprova cada frase.</p>
           {avisos.demais.length > 0 && <ListaDaBase titulo="Fontes não integradas" itens={avisos.demais} />}
           {fontes.missingFacts.length > 0 && <ListaDaBase titulo="Lacunas no DFD" itens={fontes.missingFacts} />}
           {lidas.length > 0 && <ListaDaBase titulo="Seções lidas" itens={lidas} />}

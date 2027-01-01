@@ -79,7 +79,7 @@ const CAUSAS: Record<CausaDoSemLugar, string> = {
   sem_sugestao: "A IA não sugeriu destino.",
   tem_conteudo: "A IA sugeriu deixar fora, mas o trecho tem conteúdo.",
   assunto_de_outra: "O título trata do assunto de outra seção.",
-  nao_lido: "A IA não leu daqui em diante: o trecho passa do tamanho de uma chamada.",
+  nao_lido: "A IA não leu daqui em diante: o trecho é longo demais.",
 }
 
 const FORA = "fora"
@@ -286,7 +286,7 @@ export function ConferenciaDaDivisao({
         <InfoBanner tone={daIa.sugeridos === 0 ? "warning" : "info"}>
           <span className="block">
             {daIa.sugeridos === 0
-              ? "A IA não achou destino seguro para o texto sem lugar. Escolha à mão."
+              ? "A IA não achou destino seguro. Escolha à mão."
               : `A IA sugeriu ${daIa.sugeridos === 1 ? "1 destino" : `${daIa.sugeridos} destinos`}. Confira cada um antes de confirmar.`}
             {daIa.foraDoEnvio > 0 &&
               ` ${daIa.foraDoEnvio === 1 ? "1 trecho não coube no envio" : `${daIa.foraDoEnvio} trechos não couberam no envio`} e segue sem sugestão.`}

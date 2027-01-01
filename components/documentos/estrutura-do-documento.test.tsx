@@ -86,7 +86,7 @@ describe("estrutura do documento", () => {
 
     expect(botao).toBeDisabled()
     const motivo = botao.getAttribute("aria-describedby")
-    expect(document.getElementById(motivo!)?.textContent).toMatch(/em que ela se ancora/i)
+    expect(document.getElementById(motivo!)?.textContent).toMatch(/Informe o título e onde ela entra\./i)
   })
 
   it("acrescenta com título, âncora e tipo, e recolhe o formulário", async () => {

@@ -212,7 +212,7 @@ describe("etapa final do documento", () => {
 
     const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
     await waitFor(() => expect(screen.getByLabelText("O que está sendo retificado")).toHaveValue("Prazo de entrega alterado."))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     expect(screen.getByPlaceholderText("Ex.: José Pereira")).toHaveValue("José Pereira")
     expect(screen.getByRole("textbox", { name: "CPF de quem elaborou" })).toHaveValue("")
     await userEvent.type(screen.getByRole("textbox", { name: "CPF de quem elaborou" }), "52998224725")
@@ -245,7 +245,7 @@ describe("etapa final do documento", () => {
     const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")], true)
 
     expect(await screen.findByText(/2 apontamentos das manifestações seguem abertos/)).toBeInTheDocument()
-    expect(screen.getByText(/A geração não espera por eles/)).toBeInTheDocument()
+    expect(screen.getByText(/Não impedem gerar: atenda nas seções ou registre a solução\./)).toBeInTheDocument()
 
     // Regeração não leva detalhe; a retificação traz o pronto, que o servidor pode mudar.
     await userEvent.click(screen.getByText("Regeração"))
@@ -368,7 +368,7 @@ describe("etapa final do documento", () => {
     const { gerar } = renderizarEtapa([secao("1", true, "Completo", "Necessidade descrita.")])
     const aviso = await screen.findByText("2 pontos de atenção herdados seguem abertos")
     expect(aviso.tagName).toBe("STRONG")
-    expect(screen.getByText(/nas Orientações herdadas do processo antigo\. A geração não espera por eles/)).toBeInTheDocument()
+    expect(screen.getByText(/nas Orientações herdadas do processo antigo\. Não impedem gerar/)).toBeInTheDocument()
     expect(screen.queryByText(/apontamentos? das manifestações/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Gerar/ }))
     expect(gerar).toHaveBeenCalled()
@@ -734,7 +734,7 @@ describe("etapa final: quem elaborou", () => {
     renderizarDo("TR")
 
     await userEvent.click(await screen.findByRole("button", { name: /Servidor do Órgão/ }))
-    expect(await screen.findByText(/Nenhum outro servidor ativo/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum outro servidor com CPF cadastrado\./)).toBeInTheDocument()
     await userEvent.type(screen.getByRole("textbox", { name: "Buscar servidor do órgão" }), "Carlos")
     expect(screen.getByText("Nenhum servidor encontrado com essa busca.")).toBeInTheDocument()
   })
@@ -747,7 +747,7 @@ describe("etapa final: quem elaborou", () => {
     expect(await screen.findByText("Não foi possível carregar os servidores.")).toBeInTheDocument()
     servidor.use(http.get(`${urlDaApi}/staff`, () => HttpResponse.json([])))
     await userEvent.click(screen.getByRole("button", { name: "Tentar Novamente" }))
-    expect(await screen.findByText(/Nenhum outro servidor ativo/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum outro servidor com CPF cadastrado\./)).toBeInTheDocument()
   })
 
   it("mostra quem ficou salvo na última versão gerada", async () => {
@@ -848,12 +848,12 @@ describe("etapa final da Cotação: a conferência da pesquisa de preços (§172
     const pendencias = quadro.getByText("Para gerar a versão final, resolva nas seções da Cotação:").parentElement
     expect(pendencias).toHaveTextContent("Declare a forma de cálculo da estimativa: média, mediana ou menor preço.")
     expect(pendencias).toHaveTextContent("Papel A4: 2 preços considerados; a norma pede ao menos 3.")
-    expect(quadro.getByText(/a Análise Crítica sai com a linha "De acordo" para a assinatura/)).toBeInTheDocument()
+    expect(quadro.getByText(/Item abaixo do mínimo pede aprovação da autoridade: a Análise Crítica sai com a linha "De acordo" para assinar\./)).toBeInTheDocument()
 
     const botao = screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })
     expect(botao).toBeDisabled()
     expect(botao).toHaveAccessibleDescription(
-      "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços.",
+      "Falta resolver a Conferência da Pesquisa de Preços.",
     )
     await userEvent.click(botao)
     expect(gerar).not.toHaveBeenCalled()
@@ -878,7 +878,7 @@ describe("etapa final da Cotação: a conferência da pesquisa de preços (§172
     const botao = screen.getByRole("button", { name: /Regerar Cotação/ })
     expect(botao).toBeDisabled()
     expect(botao).toHaveAccessibleDescription(
-      "A pesquisa de preços ainda tem pendência: veja a Conferência da Pesquisa de Preços.",
+      "Falta resolver a Conferência da Pesquisa de Preços.",
     )
   })
 
@@ -896,7 +896,7 @@ describe("etapa final da Cotação: a conferência da pesquisa de preços (§172
     const { gerar } = renderizarEtapa(completas, false, {}, "Cotação")
 
     expect(
-      await screen.findByText("Não foi possível conferir a pesquisa de preços. O servidor confere ao gerar e diz o que faltar."),
+      await screen.findByText("Não foi possível conferir a pesquisa de preços agora. Ela é conferida ao gerar."),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" })).toBeEnabled())
     await userEvent.click(screen.getByRole("button", { name: "Finalizar e Gerar Cotação" }))

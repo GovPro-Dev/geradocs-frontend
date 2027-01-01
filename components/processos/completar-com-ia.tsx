@@ -96,16 +96,16 @@ export function CompletarComIa({
     estadoDaIa === "verificando"
       ? "Verificando a IA..."
       : estadoDaIa === "sem-modelo"
-        ? "Nenhum modelo de IA configurado nesta instalação. Preencha os campos à mão."
+        ? "IA não configurada. Preencha os campos à mão."
         : estadoDaIa === "sem-teto"
-          ? "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+          ? "A IA não está liberada para esta entidade. Fale com o administrador."
           : lendo > 0
             ? "Espere terminar a leitura dos documentos."
             : !temTexto
               ? "Nenhum documento vigente com texto para a IA ler."
               : campos.length === 0
                 ? "Todos os campos estão preenchidos. A IA só completa os vazios."
-                : "A IA lê os documentos anexados e sugere só os campos vazios, com a origem e o trecho. Nada é gravado até você criar o processo."
+                : "A IA sugere só os campos vazios, com a origem. Nada é gravado até você criar o processo."
   const pode = estadoDaIa === "disponivel" && lendo === 0 && temTexto && campos.length > 0
 
   const abrir = () => {
@@ -175,8 +175,7 @@ export function CompletarComIa({
           )}
           {ultimo && ultimo.divergem.length > 0 && (
             <InfoBanner tone="warning">
-              Os documentos divergem em: {ultimo.divergem.map((campo) => ROTULO_DO_CAMPO[campo]).join(", ")}. Os valores
-              estão embaixo de cada campo: escolha o certo.
+              Os documentos divergem em: {ultimo.divergem.map((campo) => ROTULO_DO_CAMPO[campo]).join(", ")}. Escolha o valor certo embaixo de cada campo.
             </InfoBanner>
           )}
           {ultimo && <AvisoDoSigilo sigilosos={ultimo.sigilosos} />}
@@ -187,8 +186,7 @@ export function CompletarComIa({
       {aberta && (
         <>
           <p className="m-0 text-sm text-text-2">
-            Vão à IA os documentos vigentes, na ordem abaixo, com CPF, RG, matrícula, conta bancária, e-mail, telefone e OAB trocados por marcadores.
-            Nomes de pessoas não são reconhecidos e vão como estão.
+            Vão à IA os documentos vigentes, na ordem abaixo, com CPF, RG, contatos e conta bancária mascarados. Nomes de pessoas vão como estão.
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-text-3">
             <span>Campos a completar:</span>

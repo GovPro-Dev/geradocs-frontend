@@ -87,7 +87,7 @@ export function SugestaoDoCodigo({ descricao, onUsar }: { descricao: string; onU
             </p>
           ) : nadaCarregado && itens.length === 0 ? (
             <p role="status" className="m-0 text-sm text-text-muted">
-              O catálogo ainda não foi carregado nesta instalação. Informe o código no campo acima.
+              O catálogo ainda não foi carregado. Informe o código acima.
             </p>
           ) : (
             <>

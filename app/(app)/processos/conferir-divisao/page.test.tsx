@@ -215,7 +215,7 @@ describe("conferir a divisão", () => {
     const pedidos = comProposta("ETP")
     abrir({ id: PROCESSO, tipo: "etp" })
 
-    expect(await screen.findByText(/não tem texto selecionável/)).toHaveTextContent("e o ETP se escreve no editor")
+    expect(await screen.findByText(/Arquivo sem texto para ler\./)).toHaveTextContent("e o ETP se escreve no editor")
     expect(pedidos).toEqual([])
   })
 

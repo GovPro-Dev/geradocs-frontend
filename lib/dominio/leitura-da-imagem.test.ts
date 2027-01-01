@@ -91,7 +91,7 @@ describe("a confirmação", () => {
   it("cada trecho é conferido na transcrição, e o da homologação no texto dela", () => {
     expect(problemaNaConfirmacaoDaImagem(paginas, [item("juntar a certidão negativa")], null)).toBeNull()
     expect(problemaNaConfirmacaoDaImagem(paginas, [item("um trecho que não está na transcrição", false, 2)], null)).toBe(
-      "Proposta 2: O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela.",
+      "Proposta 2: Trecho não encontrado na manifestação. Copie exatamente como está.",
     )
     const homologacao = { abertura: "DESPACHO DE HOMOLOGAÇÃO", dados: DADOS }
     expect(
@@ -107,7 +107,7 @@ describe("a confirmação", () => {
   it("a homologação começa no começo de uma linha e tem os dados", () => {
     expect(
       problemaNaConfirmacaoDaImagem(paginas, [], { abertura: "HOMOLOGAÇÃO HOMOLOGO", dados: DADOS }),
-    ).toBe("O começo da homologação não está no começo de uma linha da transcrição. Confira o texto da página.")
+    ).toBe("A homologação deve começar no início de uma linha. Confira a transcrição.")
     expect(
       problemaNaConfirmacaoDaImagem(paginas, [], { abertura: "DESPACHO DE HOMOLOGAÇÃO", dados: { ...DADOS, emissor: "" } }),
     ).toMatch(/^Homologação: /)

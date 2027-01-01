@@ -171,7 +171,7 @@ describe("Atender Apontamentos na revisão final", () => {
     expect(
       screen.getByText(`Seção 3, ${PARECER}, item 4: Escreva o texto da seção antes: a IA revisa o que já está escrito.`),
     ).toBeInTheDocument()
-    expect(screen.getByText(/1 apontamento aberto é do documento, sem seção/)).toBeInTheDocument()
+    expect(screen.getByText(/1 apontamento sem seção fica fora de Atender Apontamentos\./)).toBeInTheDocument()
 
     // Aceitar salva com a proposta da IA e oferece marcar os dois itens.
     await userEvent.click(within(sugestao).getByRole("button", { name: "Aceitar" }))
@@ -233,9 +233,9 @@ describe("Atender Apontamentos na revisão final", () => {
     await screen.findByRole("status")
 
     expect(chamadas.revistas).toEqual([])
-    expect(screen.getByText(`Seção 1, ${PARECER}, item 2: Nenhum modelo de IA configurado nesta instalação.`)).toBeInTheDocument()
+    expect(screen.getByText(`Seção 1, ${PARECER}, item 2: IA não configurada.`)).toBeInTheDocument()
     // Sem recusa da troca, vale o motivo da IA.
-    expect(screen.getByText(`Seção 2, ${PARECER}, item 3: Nenhum modelo de IA configurado nesta instalação.`)).toBeInTheDocument()
+    expect(screen.getByText(`Seção 2, ${PARECER}, item 3: IA não configurada.`)).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Seção 1" })).toBeInTheDocument()
   })
 
@@ -284,12 +284,12 @@ describe("Atender Apontamentos na revisão final", () => {
     const botao = await screen.findByRole("button", { name: "Atender Apontamentos" })
     expect(botao).toBeDisabled()
     expect(botao).toHaveAccessibleDescription("Nenhum apontamento aberto e marcado está numa seção do documento.")
-    expect(screen.getByText(/1 apontamento aberto é do documento/)).toBeInTheDocument()
+    expect(screen.getByText(/1 apontamento sem seção fica fora de Atender Apontamentos\./)).toBeInTheDocument()
     unmount()
 
     comServidor({ lista: [item("a-5", 5, null), item("a-8", 8, null)] })
     const segundo = renderizar(<RevisaoComIa processoId={PROCESSO} tipo="ETP" secoes={SECOES} />)
-    expect(await screen.findByText(/2 apontamentos abertos são do documento/)).toBeInTheDocument()
+    expect(await screen.findByText(/2 apontamentos sem seção/)).toBeInTheDocument()
     segundo.unmount()
 
     comServidor({ lista: [item("a-7", 7, "2", { finding: { status: "ATTENDED", statusLabel: "Atendido" } })] })

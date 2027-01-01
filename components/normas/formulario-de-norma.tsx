@@ -132,7 +132,7 @@ export function FormularioDeNorma({
           />
           {substitui !== NENHUMA && (
             <p className="m-0 mt-1 text-xs text-text-3">
-              Ao cadastrar, a substituída é revogada e os documentos em elaboração que a citam recebem aviso.
+              A substituída é revogada, e os documentos que a citam recebem aviso.
             </p>
           )}
         </FormField>

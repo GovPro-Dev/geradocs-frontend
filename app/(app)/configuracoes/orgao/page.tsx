@@ -44,7 +44,7 @@ export default function PadroesDoOrgao() {
           id="dados-do-orgao"
           recolhida
           titulo="Dados do Órgão"
-          descricao="O porte do órgão. É só informativo: não muda limite de usuários nem de armazenamento."
+          descricao="O porte do órgão. Só informativo."
         >
           <DadosDoOrgao />
         </SecaoDaPagina>

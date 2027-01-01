@@ -73,8 +73,8 @@ export function rotuloDoItem(item: ApontamentoDoDocumento): string {
 /** Por que o "Atender com IA" não segue agora; nulo quando segue. */
 export function motivoParaNaoAtender(estado: EstadoDaIa, texto: string, marcados: number): string | null {
   if (estado === "verificando") return "Verificando a IA..."
-  if (estado === "sem-modelo") return "Nenhum modelo de IA configurado nesta instalação."
-  if (estado === "sem-teto") return "A IA não está liberada para esta entidade. Fale com o administrador da plataforma."
+  if (estado === "sem-modelo") return "IA não configurada."
+  if (estado === "sem-teto") return "A IA não está liberada para esta entidade. Fale com o administrador."
   if (texto.trim() === "") return "Escreva o texto da seção antes: a IA revisa o que já está escrito."
   if (marcados === 0) return "Marque ao menos um apontamento."
   if (marcados > LIMITE_DE_APONTAMENTOS) {

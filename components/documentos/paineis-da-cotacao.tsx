@@ -229,8 +229,7 @@ export function PainelDasFontes(props: PropsDoPainel) {
             ) : (
               !usouPrioritaria && (
                 <InfoBanner tone="warning">
-                  Nenhuma fonte dos incisos I e II do Art. 23, § 1º, Lei 14.133/21 foi usada (sistemas oficiais de
-                  preços e contratações similares). Se o regulamento do órgão as preferir, justifique nesta seção.
+                  Nenhum preço de sistema oficial ou contratação similar (Art. 23, § 1º, I e II, Lei 14.133/21). Se o regulamento do órgão os preferir, justifique aqui.
                 </InfoBanner>
               )
             )}
@@ -619,7 +618,7 @@ function OrigemDoPreco({ origem }: { origem: OrigemDaColeta }) {
       ) : (
         <Tag tone="neutral">Não conferida</Tag>
       )}
-      {origem.semSituacao && <span>Resultado confirmado. O PNCP não informou se a compra ainda vale: reconfira.</span>}
+      {origem.semSituacao && <span>Resultado confirmado. Reconfira se a compra ainda vale.</span>}
       {origem.ataEmVigor && <Tag tone="info">Ata em vigor na importação</Tag>}
       {!origem.precoConfere && <Tag tone="warning">Preço alterado depois da importação</Tag>}
     </p>
@@ -1028,8 +1027,7 @@ function FormularioDaColeta({
       {semItens && (
         <div className="mb-3.5">
           <InfoBanner tone="warning">
-            O processo ainda não tem itens. Cadastre-os na <strong>Demanda Consolidada</strong> e volte para
-            registrar os preços.{" "}
+            O processo ainda não tem itens. Cadastre-os na <strong>Demanda Consolidada</strong>.{" "}
             <Link className="font-semibold underline" href={rotaDoBlocoDoProcesso(processoId, ANCORA_DA_DEMANDA)}>
               Abrir a Demanda Consolidada
             </Link>
@@ -1283,13 +1281,13 @@ export function PainelDaAnaliseCritica(props: PropsDoPainel) {
               <>
                 {itens.some((i) => i.serieCurta) && (
                   <InfoBanner tone="warning">
-                    Item com menos de três preços: justifique a série curta nesta seção.
+                    Item com menos de três preços: justifique nesta seção.
                   </InfoBanner>
                 )}
                 {itens.some((i) => i.paraExame.length > 0) && (
                   <InfoBanner tone="info">
-                    Há preços que destoam da mediana. Mantenha-os, justificando nesta seção, ou desconsidere-os com o
-                    motivo em <strong>Preços Coletados</strong>.
+                    Há preços que destoam da mediana. Justifique aqui ou desconsidere em{" "}
+                    <strong>Preços Coletados</strong>.
                   </InfoBanner>
                 )}
               </>
@@ -1363,8 +1361,8 @@ function PedidoDaFormaDeCalculo({ processo }: { processo: Processo | undefined }
   return (
     <InfoBanner tone="warning">
       {processo && processo.status !== "concluido"
-        ? "Declare a forma de cálculo abaixo para apurar o preço de referência."
-        : "A forma de cálculo não foi declarada. Sem ela não há preço de referência."}
+        ? "Declare abaixo a forma de cálculo."
+        : "Sem a forma de cálculo não há preço de referência."}
     </InfoBanner>
   );
 }
@@ -1512,7 +1510,7 @@ function NumerosDoPrecoDeReferencia({
         */}
         <Tag tone={dados.completo ? "info" : "warning"}>
           {dados.completo
-            ? "É este valor que embasa a estimativa do ETP e do TR"
+            ? "Embasa a estimativa do ETP e do TR"
             : "Parcial: há item da demanda sem preço de referência"}
         </Tag>
       </div>
@@ -1575,7 +1573,7 @@ function IndiceDeAtualizacaoDoProcesso({
       <p className="m-0 mt-1 text-sm text-text-3">
         {quantos}{" "}
         {atualizacao.indice === "NONE"
-          ? "Sem atualização, eles entram no cálculo como vieram da fonte."
+          ? "Sem atualização, valem como vieram da fonte."
           : "O valor atualizado é o que entra no cálculo (Art. 23, § 1º, I e II, Lei 14.133/21)."}
       </p>
     </div>

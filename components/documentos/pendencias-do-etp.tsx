@@ -57,8 +57,7 @@ export function PendenciasDoEtp({
       <div>
         <h3 className="m-0 font-display text-base font-bold text-text-1">Pendências para Concluir o ETP</h3>
         <p id="pendencias-do-etp" className="m-0 text-sm text-text-3">
-          O ETP é concluído quando todas as seções estão aprovadas ou dispensadas com justificativa. Até lá, ele sai como
-          minuta, identificada e com esta lista.
+          Aprove ou dispense todas as seções para concluir. Até lá, o ETP sai como minuta, com esta lista.
         </p>
       </div>
       <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">

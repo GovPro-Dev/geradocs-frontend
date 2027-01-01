@@ -64,7 +64,7 @@ describe("reabertura do processo", () => {
     renderizar(<ReaberturaDoProcesso processoId={PROCESSO} />)
 
     expect(
-      screen.getByText("O processo volta a ser editado, e a reabertura fica na trilha com o motivo."),
+      screen.getByText("O processo volta a ser editado, e o motivo fica na trilha."),
     ).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Reabrir Processo" })).toBeEnabled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
@@ -85,7 +85,7 @@ describe("reabertura do processo", () => {
     const dialogo = screen.getByRole("dialog", { name: "Reabrir Processo" })
     expect(dialogo).toHaveAttribute("aria-modal", "true")
     expect(dialogo).toHaveAccessibleDescription(
-      "O processo volta a ser editado. O motivo fica na trilha, com autor e data.",
+      "O processo volta a ser editado, e o motivo fica na trilha.",
     )
     expect(campo()).toHaveFocus()
   })
@@ -217,7 +217,7 @@ describe("reabertura do processo", () => {
     renderizar(<ReaberturaDoProcesso processoId={PROCESSO} />)
 
     await waitFor(() => expect(campo()).toHaveValue(MOTIVO))
-    expect(screen.getByText("Recuperamos o que você digitou aqui e não salvou.")).toBeInTheDocument()
+    expect(screen.getByText("Recuperamos o que você não salvou.")).toBeInTheDocument()
     expect(confirmar()).toBeEnabled()
   })
 

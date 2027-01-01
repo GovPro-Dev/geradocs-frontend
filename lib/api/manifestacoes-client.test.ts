@@ -474,14 +474,14 @@ describe("o apontamento", () => {
     servidor.use(
       http.post(`${BASE}/manifestations/${MANIFESTACAO}/findings`, () =>
         HttpResponse.json(
-          { detail: "O trecho não está no texto da manifestação. Copie o trecho exatamente como está nela." },
+          { detail: "Trecho não encontrado na manifestação. Copie exatamente como está." },
           { status: 400 },
         ),
       ),
     )
     const { registrarApontamento } = await cliente()
     await expect(registrarApontamento(PROCESSO, MANIFESTACAO, NOVO)).rejects.toThrow(
-      "O trecho não está no texto da manifestação.",
+      "Trecho não encontrado na manifestação.",
     )
   })
 

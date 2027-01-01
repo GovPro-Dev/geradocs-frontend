@@ -163,8 +163,7 @@ export function CredenciaisIniciais({
           <IconLock size={14} />
         </span>
         <span>
-          A senha aparece <strong>só agora</strong>. Depois de fechar, só dá para redefini-la. No
-          primeiro acesso, o sistema pede para {nome.split(" ")[0]} criar uma senha nova.
+          A senha só aparece <strong>agora</strong>. No primeiro acesso, {nome.split(" ")[0]} cria uma nova.
         </span>
       </p>
 
@@ -172,7 +171,7 @@ export function CredenciaisIniciais({
         {confirmandoFechar ? (
           <>
             <p className="m-0 mr-1 text-sm text-text-3">
-              Nada foi copiado. Depois de fechar, a senha não aparece de novo. Fechar mesmo assim?
+              A senha não foi copiada e não aparece de novo. Fechar assim mesmo?
             </p>
             <Button size="sm" variant="secondary" onClick={() => setConfirmandoFechar(false)}>
               Voltar

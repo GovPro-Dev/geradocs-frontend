@@ -84,9 +84,8 @@ export function ImportarPca({ anos }: { anos: { value: string; label: string }[]
           )}
 
           <p className="m-0 text-xs text-text-muted">
-            Colunas lidas na primeira aba: <code>código</code>, <code>descrição</code>,{" "}
-            <code>unidade</code>, <code>quantidade</code> e <code>valor</code>. CSV separado por
-            ponto e vírgula.
+            Colunas da primeira aba: <code>código</code>, <code>descrição</code>,{" "}
+            <code>unidade</code>, <code>quantidade</code> e <code>valor</code>. CSV com ponto e vírgula.
           </p>
           {importar.isError && (
             <InfoBanner tone="warning">

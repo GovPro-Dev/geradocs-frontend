@@ -129,8 +129,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
 
       {formulario.tipo === "IN_65" && (
         <p className="m-0 text-sm text-text-3">
-          Mínimo de 3 preços por item, contratação similar de até 12 meses, orçamento de fornecedor de até 6 meses
-          e aprovação da autoridade quando faltar o mínimo.
+          Mínimo de 3 preços por item, contratação de até 12 meses, orçamento de até 6 meses e aprovação da autoridade abaixo do mínimo.
         </p>
       )}
       {formulario.tipo === "LAW_ONLY" && (
@@ -146,7 +145,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
               <InlineSpinner label="Carregando normas..." />
             ) : disponiveis.length === 0 ? (
               <p className="m-0 text-sm text-text-3">
-                Nenhuma norma em vigor no acervo. Cadastre o regulamento em Nova Norma e volte aqui.
+                Nenhuma norma em vigor. Cadastre o regulamento em Nova Norma.
               </p>
             ) : (
               <Dropdown
@@ -208,8 +207,7 @@ function FormularioDaNormaDaPesquisa({ norma, onFechar }: { norma: Norma; onFech
               className="mt-0.5"
             />
             <span>
-              A norma pede a aprovação da autoridade quando o item fica abaixo do mínimo. A Cotação sai com a linha
-              &quot;De acordo&quot; para a assinatura, sem esperar por ela.
+              Item abaixo do mínimo pede aprovação da autoridade: a Cotação sai com a linha &quot;De acordo&quot; para assinar.
             </span>
           </label>
         </>

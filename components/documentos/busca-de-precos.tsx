@@ -94,7 +94,7 @@ const SUGESTOES_A_VISTA = 5;
 
 const IA_SEM_RESPOSTA = "A IA não respondeu agora. A busca segue sem as marcas.";
 const INDICE_SEM_CARGA =
-  "As compras do PNCP ainda não foram carregadas nesta instalação. A busca pelo código, em Mais Opções, e o preço digitado seguem funcionando.";
+  "As compras do PNCP ainda não foram carregadas. Busque pelo código, em Mais Opções, ou digite o preço.";
 
 /** A busca que liga contratações a uma alternativa do estudo de mercado, em vez de importar preços (§199). */
 export interface LigacaoDaBusca {
@@ -319,10 +319,10 @@ export function BuscaDePrecos({
                     : "A ligada entra na faixa de preço da alternativa."
                 }`
               : porTexto
-                ? "Compras publicadas no PNCP, pelo texto. O preço é conferido no PNCP ao importar."
+                ? "Compras do PNCP, pelo texto. O preço é conferido ao importar."
                 : deSaude
-                  ? "Medicamentos e materiais de saúde, no banco do Ministério da Saúde, pelo código do catálogo. O preço é conferido ao importar."
-                  : "Compras.gov.br, pelo código do catálogo. O preço entra com a origem e a cópia do registro."}
+                  ? "Medicamentos e materiais de saúde, pelo código do catálogo. O preço é conferido ao importar."
+                  : "Compras.gov.br, pelo código do catálogo."}
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={onFechar}>
@@ -423,17 +423,17 @@ export function BuscaDePrecos({
             </p>
           ) : !sugestoes.data.catalogoCarregado ? (
             <p className="m-0 text-sm text-text-muted">
-              O catálogo ainda não foi carregado nesta instalação. Informe o código no campo acima.
+              O catálogo ainda não foi carregado. Informe o código acima.
             </p>
           ) : listadas.length === 0 ? (
             <p className="m-0 text-sm text-text-muted">
-              Nenhum código casa com este texto. Procure com outras palavras ou informe o código.
+              Nenhum código encontrado. Use outras palavras ou informe o código.
             </p>
           ) : (
             <>
               {!deSaude && sugestoes.data.usoPendente && (
                 <p role="status" className="m-0 text-sm text-text-muted">
-                  A base pública ainda está respondendo. As contagens chegam em instantes, sem recarregar a tela.
+                  A base pública está respondendo. Aguarde alguns instantes.
                 </p>
               )}
               <Lista dentro rotulo="Sugestões de Código">
@@ -621,14 +621,14 @@ function MunicipioDeReferencia() {
           {referencia.isPending ? (
             "Carregando o município de referência..."
           ) : referencia.isError ? (
-            "Não foi possível ler o município de referência. A busca segue sem a ordem por proximidade."
+            "Município de referência indisponível: a busca segue sem ordenar por distância."
           ) : atual ? (
             <>
               As compras mais próximas de <span className="font-semibold text-text-1">{nomeDoMunicipio(atual)}</span>{" "}
               vêm primeiro.
             </>
           ) : (
-            "Informe o município da entidade para ver primeiro as compras mais próximas."
+            "Informe o município para ver primeiro as compras próximas."
           )}
         </p>
         {!aberto && !referencia.isPending && (
@@ -943,7 +943,7 @@ function ResultadoDaBusca({
                 ? semRespostaDoPncp(0)
                 : texto
                   ? vazioDaBusca(texto.escopo, cnpjs)
-                  : "Nenhum preço para este código com estes filtros. Troque o código, o período ou a UF."}
+                  : "Nenhum preço encontrado. Troque o código, o período ou a UF."}
             </p>
             <div className="flex flex-wrap items-center gap-2 empty:hidden">{atalhos}</div>
           </div>

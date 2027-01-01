@@ -121,7 +121,7 @@ describe("sugestão da IA na divisão", () => {
   it("sem IA na instalação, o botão fica desligado e diz por quê; a conferência segue à mão (ADR-029)", async () => {
     montar()
     expect(botaoSugerir()).toBeDisabled()
-    expect(await screen.findByText(/Nenhum modelo de IA configurado nesta instalação/)).toBeInTheDocument()
+    expect(await screen.findByText(/IA não configurada\./)).toBeInTheDocument()
     expect(botaoSugerir()).toHaveAccessibleDescription(/Escolha os destinos à mão/)
   })
 
@@ -153,7 +153,7 @@ describe("sugestão da IA na divisão", () => {
     montar({ codigoDoModelo: "ETP-AGU" })
 
     await waitFor(() => expect(botaoSugerir()).toBeEnabled())
-    expect(screen.getByText(/A IA sugere o destino só do texto que ficou sem lugar/)).toBeInTheDocument()
+    expect(screen.getByText(/A IA sugere o destino do texto sem lugar\./)).toBeInTheDocument()
     await userEvent.click(botaoSugerir())
 
     const enviarPreambulo = await screen.findByRole("checkbox", { name: "Enviar Texto antes do primeiro título" })
@@ -163,7 +163,7 @@ describe("sugestão da IA na divisão", () => {
     const dados = screen.getByRole("list", { name: "Dados pessoais em Texto antes do primeiro título" })
     expect(dados).toHaveTextContent("E-mail: a@b.com.br")
     expect(screen.queryByRole("list", { name: "Dados pessoais em 9. DAS QUANTIDADES" })).not.toBeInTheDocument()
-    expect(screen.getByText(/nomes de pessoas não são reconhecidos e vão como estão/)).toBeInTheDocument()
+    expect(screen.getByText(/CPF, RG, contatos e conta bancária saem mascarados; nomes de pessoas, não\./)).toBeInTheDocument()
 
     const enviar = screen.getByRole("button", { name: "Enviar à IA" })
     expect(enviar).toBeDisabled()
@@ -339,7 +339,7 @@ describe("sugestão da IA na divisão", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enviar à IA" }))
     expect(
       await screen.findByText(
-        "A IA não achou destino seguro para o texto sem lugar. Escolha à mão. 1 trecho não coube no envio e segue sem sugestão. 1 trecho foi só em parte, por ser maior que uma chamada.",
+        "A IA não achou destino seguro. Escolha à mão. 1 trecho não coube no envio e segue sem sugestão. 1 trecho foi só em parte, por ser maior que uma chamada.",
       ),
     ).toBeInTheDocument()
   })
@@ -395,7 +395,7 @@ describe("sugestão da IA na divisão", () => {
     montar()
     await waitFor(() => expect(botaoSugerir()).toBeEnabled())
     await userEvent.click(botaoSugerir())
-    expect(await screen.findByText("Todo o texto já tem lugar. Não há o que pedir à IA.")).toBeInTheDocument()
+    expect(await screen.findByText("Todo o texto já tem lugar.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }))
 
     comPrevia()

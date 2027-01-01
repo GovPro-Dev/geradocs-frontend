@@ -166,7 +166,7 @@ export function PainelPca({
               {sugerir.isPending ? "Procurando no Plano..." : "Procurar no Plano com IA"}
             </Button>
             <p className="m-0 text-sm text-text-3">
-              A IA compara os itens sem previsão com os do plano. Nada é registrado sem a sua confirmação.
+              A IA compara os itens com o plano. Nada é registrado sem você confirmar.
             </p>
           </div>
         )}
@@ -486,8 +486,8 @@ function FormularioDaPrevisao({
       </FormField>
       <p id={motivoId} className="m-0 text-xs text-text-muted">
         {vazio
-          ? "Informe o item do plano: “está no PCA” sem dizer onde não demonstra a previsão."
-          : "A plataforma registra que esta previsão foi informada por você, e não conferida por ela."}
+          ? "Informe o item do plano: só dizer que está no PCA não basta."
+          : "Fica registrado que a previsão foi informada por você."}
       </p>
       <div className="flex flex-wrap gap-2.5">
         <Button size="sm" disabled={pendente || vazio} ariaDescribedBy={motivoId} onClick={onRegistrar}>
