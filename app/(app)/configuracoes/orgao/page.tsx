@@ -1,9 +1,7 @@
 "use client"
 
 import { CabecalhoComSecoes } from "@/components/configuracoes/cabecalho-com-secoes"
-import { DadosDoOrgao } from "@/components/configuracoes/dados-do-orgao"
 import { ProntidaoNosPadroes } from "@/components/configuracoes/prontidao-do-orgao"
-import { SecaoDaPagina } from "@/components/configuracoes/secao-da-pagina"
 import { TimbreDoOrgao } from "@/components/configuracoes/timbre-do-orgao"
 import { ModelosDoOrgao } from "@/components/modelos/modelos-do-orgao"
 import { NormasDoOrgao } from "@/components/normas/normas-do-orgao"
@@ -12,7 +10,6 @@ import { NormasDoOrgao } from "@/components/normas/normas-do-orgao"
 const SECOES = [
   { id: "prontidao", rotulo: "Prontidão" },
   { id: "timbre", rotulo: "Timbre" },
-  { id: "dados-do-orgao", rotulo: "Dados do Órgão" },
   { id: "normas", rotulo: "Normas" },
   { id: "modelos", rotulo: "Modelos" },
 ]
@@ -27,27 +24,19 @@ const SECOES = [
  * e a navegação no alto. Os endereços antigos levam à seção correspondente.
  *
  * A Prontidão do Órgão é o topo (decisão 220): diz o que falta e leva à seção onde
- * se resolve. As outras seções nascem recolhidas.
+ * se resolve. As outras seções nascem recolhidas. Dados do Órgão saiu (decisão 226).
  */
 export default function PadroesDoOrgao() {
   return (
     <div className="w-full p-4 sm:p-5 lg:p-7">
       <CabecalhoComSecoes
         titulo="Padrões do Órgão"
-        descricao="O timbre, os dados, as normas e os modelos que valem para todos os documentos do órgão."
+        descricao="O timbre, as normas e os modelos que valem para todos os documentos do órgão."
         secoes={SECOES}
       />
       <div className="flex flex-col gap-4">
         <ProntidaoNosPadroes />
         <TimbreDoOrgao />
-        <SecaoDaPagina
-          id="dados-do-orgao"
-          recolhida
-          titulo="Dados do Órgão"
-          descricao="O porte do órgão. Só informativo."
-        >
-          <DadosDoOrgao />
-        </SecaoDaPagina>
         <NormasDoOrgao />
         <ModelosDoOrgao />
       </div>

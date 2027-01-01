@@ -2744,3 +2744,8 @@ O back completa o rascunho com o fato do processo que faltou e avisa de onde vei
 - **Decisão:** A folha desenhada leva só o timbre da entidade. A seção de segurança jurídica passa a dizer o que o documento traz: o timbre, a assinatura de quem elaborou e o processo e a versão no nome do arquivo.
 - **Também sai** o texto de rodapé com o nome da plataforma que o front montava para a entidade e nenhuma tela usava.
 - **Revê** a §125 e a §167 no que desenham ou anunciam da marca no documento.
+
+## 226. Dados do Órgão sai da tela (01/01/2027)
+
+- **O bloco Dados do Órgão** (número de servidores e média de processos por mês) sai dos Padrões do Órgão, e o item dele, dos opcionais da Prontidão. Pedia trabalho ao coordenador, com asterisco de obrigatório, e não mudava nada no sistema.
+- **O que já foi preenchido fica no banco.** A API continua igual (ADR-097 do back-end); só a tela deixou de usá-la.

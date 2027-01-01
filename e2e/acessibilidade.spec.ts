@@ -208,23 +208,20 @@ test("a etapa final com avisos do texto e de coerência não tem violação grav
 
 /** Abre as seções recolhidas dos Padrões do Órgão. */
 async function abrirSecoes(page: Page) {
-  for (const nome of ["Timbre", "Dados do Órgão", "Normas", "Modelos"]) {
+  for (const nome of ["Timbre", "Normas", "Modelos"]) {
     await page.getByRole("button", { name: nome, exact: true }).click()
   }
 }
 
 const coordenador = { ...sessaoServidor, user: { ...sessaoServidor.user, profileAccess: "COORDENADOR" } }
 
-test("os padrões do órgão não têm violação grave: timbre, dados, normas e modelos", async ({ page }) => {
+test("os padrões do órgão não têm violação grave: timbre, normas e modelos", async ({ page }) => {
   // A tela é do coordenador: com o servidor, ela levava à lista de processos e
   // a varredura passava pela lista.
   await comSessao(page, coordenador)
   await comNormasGerais(page)
   await page.route("**/api/v1/organizations/*/letterhead", (r) =>
     r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
-  )
-  await page.route("**/api/v1/organization-sizing", (r) =>
-    r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
   )
   await page.goto(rota("/configuracoes/orgao"))
 
@@ -235,14 +232,12 @@ test("os padrões do órgão não têm violação grave: timbre, dados, normas e
   // O axe aceita o placeholder como nome: o nome de cada campo é conferido à parte.
   await expect(page.getByRole("textbox", { name: "Cabeçalho dos Documentos" })).toBeVisible()
   await expect(page.getByRole("textbox", { name: "Rodapé dos Documentos" })).toBeVisible()
-  await expect(page.getByText(/Processos abertos neste mês/)).toBeVisible()
   await page.getByRole("button", { name: "Lei 14.133 já incluída" }).click()
   await expect(page.getByRole("article", { name: "Lei nº 14.133, de 1º de abril de 2021" })).toBeVisible()
-  // As seções, na ordem pedida: a prontidão, o timbre, os dados, as normas e os modelos.
+  // As seções, na ordem pedida: a prontidão, o timbre, as normas e os modelos.
   await expect(page.getByRole("navigation", { name: "Seções desta página" }).getByRole("link")).toHaveText([
     "Prontidão",
     "Timbre",
-    "Dados do Órgão",
     "Normas",
     "Modelos",
   ])
@@ -255,9 +250,6 @@ test("os padrões do órgão com a norma da pesquisa de preços em erro não tê
   await comNormasGerais(page)
   await page.route("**/api/v1/organizations/*/letterhead", (r) =>
     r.fulfill({ json: { hasLogo: false, headerText: "Prefeitura Municipal de Ecoporanga", footerText: "", version: 1 } }),
-  )
-  await page.route("**/api/v1/organization-sizing", (r) =>
-    r.fulfill({ json: { staffCount: 120, monthlyProcesses: 6, processesOpenedThisMonth: 4, version: 0 } }),
   )
   await page.route("**/api/v1/price-search/research-norm", (r) => r.abort())
   await page.goto(rota("/configuracoes/orgao#normas"))

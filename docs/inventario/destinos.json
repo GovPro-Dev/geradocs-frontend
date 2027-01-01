@@ -111,5 +111,14 @@
   "campo · Explique por que o processo pode ser encerrado sem esses documentos e com apontamentos abertos.": "Mesmo lugar, com menos palavras (§223)",
   "aviso · Todo o texto já tem lugar. Não há o que pedir à IA.": "Mesmo lugar, com menos palavras (§223)",
   "aviso · O catálogo ainda não foi carregado nesta instalação. Informe o código no campo acima.": "Mesmo lugar, com menos palavras (§223)",
-  "aviso · Recuperamos o que você digitou aqui e não salvou. O texto salvo mudou depois disso: confira antes de salvar. Descartar o recuperado": "Mesmo lugar, com menos palavras (§223)"
+  "aviso · Recuperamos o que você digitou aqui e não salvou. O texto salvo mudou depois disso: confira antes de salvar. Descartar o recuperado": "Mesmo lugar, com menos palavras (§223)",
+  "ação · Salvando...": "Saiu só a de Dados do Órgão (§226). Nas outras telas, igual",
+  "bloco · Dados do Órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "ação · Salvar": "Saiu só a de Dados do Órgão (§226). Nas outras telas, igual",
+  "bloco · Carregando os dados do órgão...": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "campo · Número de servidores do órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "campo · Ex.: 120": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "campo · Média de processos por mês": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "campo · Ex.: 6": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)",
+  "opção · Dados do Órgão": "Saiu a pedido do dono do produto, com o bloco Dados do Órgão (§226)"
 }
