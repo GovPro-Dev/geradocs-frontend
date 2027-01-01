@@ -8,7 +8,7 @@ import { SIGLAS } from "@/lib/siglas/siglas"
 
 /** Fora do glossário: formato de arquivo, tamanho, algarismo romano, e o que não é sigla ou não está nas telas do órgão. */
 const FORA = new Set([
-  ..."PDF DOCX DOC TXT PNG JPEG CSV XLSX MB KB API IP DDD OBJETO".split(" "),
+  ..."PDF DOCX DOC TXT PNG JPEG CSV XLSX XLS ODS MB KB API IP DDD OBJETO".split(" "),
   // Vem com o nome por extenso ao lado, na mesma frase: "Instrução Normativa nº 65 (IN 65)".
   "IN",
 ])
